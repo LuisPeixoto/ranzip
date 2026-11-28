@@ -727,3 +727,29 @@ impl McpManager {
         }
     }
 }
+
+/// The most a run waits for a server that is connecting before it is told its tool is not there.
+const ARRIVAL_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+#[async_trait]
+impl zorix_core::ToolArrivals for McpManager {
+    async fn arrive(&self, tool_id: &str) {
+        let Some((server, _)) = tool_id.strip_prefix("mcp.").and_then(|rest| rest.split_once('.')) else { return };
+        // Subscribed before the first look, so a change in between is not missed.
+        let mut changes = self.subscribe();
+        let deadline = tokio::time::Instant::now() + ARRIVAL_WAIT;
+        loop {
+            let connecting = self.inner.servers.lock().values().any(|runtime| {
+                let status = runtime.status.lock();
+                status.name == server && matches!(status.state, ServerState::Starting | ServerState::Restarting { .. })
+            });
+            if !connecting {
+                return;
+            }
+            match tokio::time::timeout_at(deadline, changes.recv()).await {
+                Ok(Ok(_) | Err(broadcast::error::RecvError::Lagged(_))) => {}
+                Ok(Err(broadcast::error::RecvError::Closed)) | Err(_) => return,
+            }
+        }
+    }
+}

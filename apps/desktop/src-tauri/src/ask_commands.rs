@@ -2,6 +2,7 @@
 //! window when the list changes.
 
 use tauri::{AppHandle, Emitter, State};
+use tokio::sync::broadcast::Receiver;
 use zorix_core::{Answer, AskId, PendingAsk, Question, ServerAsk};
 use zorix_mcp::{BrowserOpener, SystemBrowser};
 use zorix_runtime::Engine;
@@ -10,8 +11,8 @@ use crate::state::AppState;
 use crate::ui_error::UiError;
 
 /// Holding this watch says that somebody can answer: while the app is open, a request waits for the person.
-pub fn forward_asks(app: AppHandle, engine: Engine) {
-    let mut changed = engine.asks().watch();
+pub fn forward_asks(app: AppHandle, engine: &Engine, watching: Option<Receiver<()>>) {
+    let mut changed = watching.unwrap_or_else(|| engine.asks().watch());
     tauri::async_runtime::spawn(async move {
         // The engine lives as long as the app; a lagging receiver only means the list is read once more.
         while !matches!(changed.recv().await, Err(tokio::sync::broadcast::error::RecvError::Closed)) {

@@ -160,3 +160,44 @@ async fn temporary_tool_errors_are_retried_for_a_tool_that_may_be_repeated() {
     let record = &h.engine.detail(&local(), done.id).await.unwrap().tool_calls[0];
     assert_eq!((record.status, record.attempts), (ToolCallStatus::Succeeded, 3));
 }
+
+/// Brings its tool only when asked, like a server that is still connecting when the program has just started.
+struct Late {
+    registry: std::sync::Arc<zorix_runtime::InMemoryToolRegistry>,
+    tool: std::sync::Arc<Counting>,
+}
+
+#[async_trait::async_trait]
+impl zorix_core::ToolArrivals for Late {
+    async fn arrive(&self, tool_id: &str) {
+        use zorix_core::ToolRegistry;
+        assert_eq!(tool_id, "files.write");
+        self.registry.register(self.tool.clone()).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_tool_still_on_its_way_is_waited_for_instead_of_being_called_missing() {
+    use std::sync::Arc;
+    use zorix_core::ToolRegistry;
+    let registry = Arc::new(zorix_runtime::InMemoryToolRegistry::new());
+    let write = Counting::new("files.write", Behaviour::Write);
+    registry.register(write.clone()).unwrap();
+    let model = Arc::new(zorix_sim::ScriptedModel::new([
+        Turn::call("files.write", json!({"path": "a", "content": "b"})),
+        Turn::Say("written".into()),
+    ]));
+    let engine = zorix_runtime::Engine::builder(Arc::new(zorix_runtime::MemoryRepository::new()), model)
+        .tools(registry.clone())
+        .arrivals(Arc::new(Late { registry: registry.clone(), tool: write.clone() }))
+        .config(fast_config())
+        .build();
+    let waiting = run(&engine, request("write it", &["files.write"])).await;
+    assert_eq!(waiting.state, S::WaitingForApproval, "{:?}", waiting.failure);
+    // The program restarted: the person answers before the server that offers the tool is back.
+    registry.unregister("files.write");
+    answer(&engine, waiting.id, true, None).await;
+    let done = settled(&engine, waiting.id).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    assert_eq!(write.count(), 1, "the tool ran, once");
+}

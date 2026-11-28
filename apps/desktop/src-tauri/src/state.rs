@@ -23,6 +23,8 @@ use zorix_tools::{BuiltinConfig, register_builtin};
 pub struct Services {
     /// The engine.
     pub engine: Engine,
+    /// Watching a server's requests since before anything resumed, so that somebody can answer them (taken by the window).
+    pub asks_changed: Mutex<Option<tokio::sync::broadcast::Receiver<()>>>,
     /// Whose data the app shows.
     pub tenant: TenantId,
     /// Routes model references to providers. Keys are read when a call is made, so a new key works at once.
@@ -220,6 +222,8 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         .install(
             Engine::builder(repository, gateway)
                 .tools(registry)
+                // A run that resumes while a server is still connecting waits for its tool.
+                .arrivals(Arc::new(hub.manager.clone()))
                 .delegation(hub.planner(router.clone()))
                 .calibration(calibration.clone())
                 .settings(app_settings.clone())
@@ -236,19 +240,19 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
             let _ = calibration.backfill();
         });
     }
+    // Servers that were left on start connecting before anything resumes; each shows its state as it gets there. This does not wait
+    // for them: a run that needs one of their tools does.
+    if let Err(error) = hub.manager.start_all().await {
+        tracing::warn!(%error, "some MCP servers did not start");
+    }
+    // Watched from here on: what a resumed run's server asks waits for the person, who sees it when the window opens.
+    let asks_changed = engine.asks().watch();
     match engine.recover().await {
         Ok(report) if !report.requeued.is_empty() || !report.needs_decision.is_empty() => {
             tracing::info!(requeued = report.requeued.len(), needs_decision = report.needs_decision.len(), "recovered");
         }
         Ok(_) => {}
         Err(error) => tracing::warn!(%error, "recovery failed"),
-    }
-    {
-        // Servers that were left on start in the background; each shows its state as it gets there.
-        let hub = hub.clone();
-        tokio::spawn(async move {
-            let _ = hub.manager.start_all().await;
-        });
     }
     let workflows =
         zorix_workflows::Workflows::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone())
@@ -274,6 +278,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     };
     Ok(Arc::new(Services {
         engine,
+        asks_changed: Mutex::new(Some(asks_changed)),
         hub,
         workflows,
         projects,

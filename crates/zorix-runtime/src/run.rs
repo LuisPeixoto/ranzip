@@ -857,6 +857,15 @@ impl Run {
 
     /// Handle the first pending tool call: validate, decide, maybe suspend for approval, run, record.
     async fn tool_call(&mut self, call: ToolCallRequest) -> Step {
+        // A server that is still connecting (the program has just started) is waited for, so its tool is not reported as missing.
+        if self.engine.inner.tools.get(&call.tool).is_none()
+            && let Some(arrivals) = self.engine.inner.arrivals.clone()
+        {
+            tokio::select! {
+                _ = arrivals.arrive(&call.tool) => {}
+                _ = self.control.cancel.cancelled() => return Err(self.cancelled_or_shutdown().await),
+            }
+        }
         let tool = self.engine.inner.tools.get(&call.tool);
         let idempotent = tool.as_ref().is_some_and(|t| t.spec().annotations.idempotent);
         let hash = call_hash(&call.tool, &call.arguments);

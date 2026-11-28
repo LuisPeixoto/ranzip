@@ -63,6 +63,9 @@ start of its branch and dropped, with a note here, if the test cannot show it.
 | F33 | 2, 8 | On Windows, `workspace.read` could refuse a file (*outside the workspace*, or *no such file*) while another run was writing it, because replacing a file is not instant there. Found by the concurrency test of F7, on the Windows runner | Medium | [#83](https://github.com/LuisPeixoto/zorix/issues/83) | `fix/workspace-windows-concurrency` |
 | F34 | 5, 6 | `workspace.write` could write inside `.git` (`.git/hooks/pre-commit`, `.git/config`), which git runs or obeys the next time the person uses it. Found while designing the git tool | High | [#84](https://github.com/LuisPeixoto/zorix/issues/84) | `fix/workspace-git-folder` |
 | F35 | 4, 6 | A sandbox folder written through a link showed as a second folder, and the wider rule won unseen. Found looking at the drawer in the app | Medium | [#86](https://github.com/LuisPeixoto/zorix/issues/86) | `fix/sandbox-folder-twice` |
+| F36 | 8 | An interrupted run resumed before its MCP server had connected was told the tool did not exist (app and `zorix serve`; `serve` started no server at all). Found reopening the app | Medium | [#87](https://github.com/LuisPeixoto/zorix/issues/87) | `fix/recover-after-servers` |
+| F37 | 2, 8 | A run granted one MCP tool by name did not get that server started by the command line | Medium | [#88](https://github.com/LuisPeixoto/zorix/issues/88) | `fix/recover-after-servers` |
+| F38 | 4, 11 | Focusing a switch or a checkbox scrolled the whole app out of the window, with no way back. Found validating Settings | High | [#89](https://github.com/LuisPeixoto/zorix/issues/89) | `fix/switch-focus-scroll` |
 
 The audit keeps going while the fixes are written. A new row is added, with its issue, whenever a fix or a feature shows one.
 Still to look at: MCP conformance against both eras beyond the rows above, the output cap of every tool, OAuth refresh under

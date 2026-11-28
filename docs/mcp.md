@@ -60,6 +60,10 @@ Tool ids are `mcp.<server>.<tool>`; the server name is the one you chose.
   environment plus the variables you named (secrets from the keychain), in a folder of its own (`<data folder>/mcp/<server id>`
   unless you named one, never the folder ZORIX was started from), and keeps the last 1 MB of what it wrote on its error stream,
   with secrets removed. The interface says all of this before you turn one on.
+- **Runs wait for a server that is connecting.** The app and `zorix serve` start the servers you left on as they open, and resume
+  interrupted runs at the same time; a run that calls a tool of a server still connecting waits for it (30 seconds at most)
+  instead of being told the tool does not exist. In the app, what the server asks during a resumed run waits for you like any
+  other request.
 - **What a server starts goes when the server goes.** On macOS and Linux the server leads its own process group; when it is stopped
   (its input is closed, then after three seconds the group is asked to end, and after two more it is killed) or when it leaves
   by itself or crashes, whatever is left in the group is killed. On Windows the server is put in a Job Object right after it

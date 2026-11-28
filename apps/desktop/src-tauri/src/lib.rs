@@ -31,7 +31,8 @@ pub fn run() {
             app.manage(state);
             if let Ok(services) = app.state::<AppState>().services_arc() {
                 crate::integration_commands::forward_status(app.handle().clone(), services.hub.manager.clone());
-                crate::ask_commands::forward_asks(app.handle().clone(), services.engine.clone());
+                let watching = services.asks_changed.lock().take();
+                crate::ask_commands::forward_asks(app.handle().clone(), &services.engine, watching);
             }
             // Folders marked "check at start" are brought up to date in the background.
             let handle = app.handle().clone();
