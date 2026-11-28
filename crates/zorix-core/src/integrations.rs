@@ -4,6 +4,8 @@
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+
+use crate::reason::Reason;
 use serde_json::Value;
 
 use crate::error::Result;
@@ -38,7 +40,7 @@ pub struct EnvVar {
 /// Check the environment variables of a stdio server: each name is an ordinary variable name, and no two differ only by case. Windows
 /// reads `FOO` and `foo` as one variable, and ZORIX keeps one secret per name written in lowercase, so two such names would share a
 /// secret and one value would silently replace the other.
-pub fn validate_env(vars: &[EnvVar]) -> Result<(), String> {
+pub fn validate_env(vars: &[EnvVar]) -> Result<(), Reason> {
     let mut seen: std::collections::HashMap<String, &str> = std::collections::HashMap::new();
     for var in vars {
         let ok = !var.name.is_empty()
@@ -46,19 +48,13 @@ pub fn validate_env(vars: &[EnvVar]) -> Result<(), String> {
             && var.name.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
             && var.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
         if !ok {
-            return Err(format!(
-                "“{}” is not a variable name: use letters, digits and '_', not starting with a digit.",
-                var.name
-            ));
+            return Err(Reason::new("mcp.env_name_invalid", [("name", var.name.clone())]));
         }
         if let Some(first) = seen.insert(var.name.to_ascii_lowercase(), &var.name) {
             return Err(if first == var.name {
-                format!("The variable {first} is listed twice.")
+                Reason::new("mcp.env_twice", [("name", first.to_string())])
             } else {
-                format!(
-                    "The variables {first} and {} differ only by case, which Windows reads as one variable and ZORIX keeps one secret for. Keep one of them.",
-                    var.name
-                )
+                Reason::new("mcp.env_case", [("first", first.to_string()), ("second", var.name.clone())])
             });
         }
     }
@@ -165,25 +161,25 @@ impl ServerSandbox {
     }
 
     /// Check the folders: each an absolute path with no `..`, not a filesystem root, not a folder that holds credentials.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), Reason> {
         if self.folders.len() > MAX_SANDBOX_FOLDERS {
-            return Err(format!("A server may be given at most {MAX_SANDBOX_FOLDERS} folders."));
+            return Err(Reason::new("sandbox.too_many_folders", [("max", MAX_SANDBOX_FOLDERS.to_string())]));
         }
         for folder in &self.folders {
             let path = std::path::Path::new(&folder.path);
             let text = &folder.path;
             if !path.is_absolute() || text.chars().any(char::is_control) || text.contains('"') {
-                return Err(format!("“{text}” is not a folder ZORIX can give a server: use an absolute path."));
+                return Err(Reason::new("sandbox.folder_not_absolute", [("folder", text.clone())]));
             }
             if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-                return Err(format!("“{text}” goes up with “..”; write the folder itself."));
+                return Err(Reason::new("sandbox.folder_parent", [("folder", text.clone())]));
             }
             if path.parent().is_none() {
-                return Err(format!("“{text}” is the whole disk. Give a server only the folder it needs."));
+                return Err(Reason::new("sandbox.folder_whole_disk", [("folder", text.clone())]));
             }
             let private = [".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", "gcloud", "Keychains"];
             if path.components().any(|c| private.iter().any(|p| c.as_os_str() == *p)) {
-                return Err(format!("“{text}” holds credentials and is never given to a server."));
+                return Err(Reason::new("sandbox.folder_credentials", [("folder", text.clone())]));
             }
         }
         Ok(())

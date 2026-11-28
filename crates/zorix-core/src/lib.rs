@@ -100,7 +100,7 @@ pub use project::{
     RunOutcome, RunRequest, Task, TaskCount, TaskKey, TaskLink, TaskPriority, TaskRun, TaskState, Who,
     check_dependencies,
 };
-pub use reason::{CODES, Coded, Reason};
+pub use reason::{CODES, Coded, Reason, english};
 pub use redact::{redact, redact_text};
 pub use repository::{
     Checkpoint, Commit, Committed, CreateOutcome, ExecutionRepository, HistorySummary, ListFilter, LoopState,

@@ -26,6 +26,9 @@ pub enum Error {
     /// The storage layer failed.
     #[error("The storage failed: {0}")]
     Storage(String),
+    /// The request is not acceptable, for a reason with a code the interface writes in its own words.
+    #[error("Invalid request: {}", crate::reason::english(.0))]
+    Refused(Box<crate::reason::Reason>),
     /// A bug or an impossible situation inside the runtime.
     #[error("Internal error: {0}")]
     Internal(String),
