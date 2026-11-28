@@ -17,6 +17,8 @@
 #                                  the manager's plan and report, the schedule); the demo model only
 #   tools/live-tests.sh phase11    reading scans (downloads the real OCR models), a watched folder, attached files and OpenTelemetry export
 #                                  through the real command line on a throwaway data folder; `phase11 ocr|watch|attach|telemetry` runs one
+#   tools/live-tests.sh phase12    the MCP sandbox, what a server asks, `mcp serve` approvals, the git tools against a local remote
+#                                  and watching a public repository, through the real command line
 #   tools/live-tests.sh embeddings embeddings and memory: Ollama (all-minilm, plus qwen3:1.7b for the run that cites a
 #                                  document) and, with a stored key, OpenAI and Gemini embeddings
 #
@@ -57,6 +59,10 @@ fi
 
 if [ "$filter" = phase11 ]; then
   exec tools/live-memory.sh "${2:-all}"
+fi
+
+if [ "$filter" = phase12 ]; then
+  exec tools/live-tools.sh
 fi
 
 if [ "$filter" = embeddings ]; then
