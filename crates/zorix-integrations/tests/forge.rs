@@ -93,10 +93,20 @@ fn issue_json() -> Value {
 #[tokio::test]
 async fn the_tools_say_which_ones_change_things_and_those_always_ask() {
     let rig = rig();
-    assert_eq!(rig.tools.len(), 20, "ten operations on each of two forges");
+    assert_eq!(rig.tools.len(), 26, "thirteen operations on each of two forges");
     for tool in &rig.tools {
         let spec = tool.spec();
-        let writes = ["create_issue", "comment", "update_issue"].iter().any(|w| spec.id.ends_with(w));
+        let writes = [
+            "create_issue",
+            "comment",
+            "update_issue",
+            "create_pull_request",
+            "create_merge_request",
+            "review_comment",
+            "merge_request_note",
+        ]
+        .iter()
+        .any(|w| spec.id.ends_with(w));
         assert_eq!(spec.requires_approval, writes, "{}", spec.id);
         assert_eq!(spec.annotations.read_only, !writes, "{}", spec.id);
         assert!(spec.id.starts_with("github.") || spec.id.starts_with("gitlab."));
@@ -484,4 +494,103 @@ async fn which_connection_is_used_is_clear_and_never_guessed() {
     let rig = self::rig();
     rig.connect(ConnectionKind::Github, "plain", "http://ghe.example.com/api/v3", Some("tok")).await;
     assert!(message(rig.call("github.get_issue", read("github", "o/r"), args).await.unwrap_err()).contains("HTTPS"));
+}
+
+#[tokio::test]
+async fn pull_requests_are_opened_read_and_commented_on_both_forges() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/repos/o/r/pulls"))
+        .and(body_json(json!({"title": "Bound answers", "head": "fix/limits", "base": "main", "body": "Why.", "draft": true})))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"number": 9, "title": "Bound answers", "state": "open", "draft": true, "head": {"ref": "fix/limits", "sha": "abc"}, "base": {"ref": "main"}})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/repos/o/r/pulls/9/files"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([{"filename": "src/a.rs", "status": "modified", "additions": 1, "deletions": 1, "patch": "@@ -1 +1 @@\n-a\n+b"}])))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/repos/o/r/pulls/9"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"head": {"sha": "abc123"}})))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/repos/o/r/pulls/9/comments"))
+        .and(body_json(
+            json!({"body": "Name this.", "commit_id": "abc123", "path": "src/a.rs", "line": 1, "side": "RIGHT"}),
+        ))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id": 1, "html_url": "https://x"})))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v4/projects/g%2Fp/merge_requests"))
+        .and(body_json(
+            json!({"title": "Draft: T", "source_branch": "fix", "target_branch": "main", "description": null}),
+        ))
+        .respond_with(ResponseTemplate::new(201).set_body_json(
+            json!({"iid": 3, "title": "Draft: T", "state": "opened", "source_branch": "fix", "target_branch": "main"}),
+        ))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v4/projects/g%2Fp/merge_requests/3"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"diff_refs": {"base_sha": "b", "start_sha": "s", "head_sha": "h"}})),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v4/projects/g%2Fp/merge_requests/3/discussions"))
+        .and(body_json(json!({"body": "Why?", "position": {"position_type": "text", "base_sha": "b", "start_sha": "s", "head_sha": "h", "new_path": "a.py", "old_path": "a.py", "new_line": 4}})))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id": "d1"})))
+        .mount(&server)
+        .await;
+    let rig = rig();
+    rig.connect(ConnectionKind::Github, "work", &server.uri(), Some("ghp_t")).await;
+    rig.connect(ConnectionKind::Gitlab, "lab", &server.uri(), Some("glpat")).await;
+    let open = json!({"repo": "o/r", "head": "fix/limits", "base": "main", "title": "Bound answers", "body": "Why.", "draft": true});
+    let refused =
+        message(rig.call("github.create_pull_request", read("github", "o/r"), open.clone()).await.unwrap_err());
+    assert!(refused.contains("write github:o/r"), "{refused}");
+    let opened = rig.call("github.create_pull_request", write("github", "o/r"), open).await.unwrap();
+    assert_eq!((opened["number"].as_u64(), opened["head_sha"].as_str()), (Some(9), Some("abc")));
+    for (head, base) in [("other:main", "main"), ("main", "main"), ("-x", "main"), ("a b", "main")] {
+        let args = json!({"repo": "o/r", "head": head, "base": base, "title": "t"});
+        assert!(rig.call("github.create_pull_request", write("github", "o/r"), args).await.is_err(), "{head} → {base}");
+    }
+    let files = rig
+        .call("github.pull_request_files", read("github", "o/r"), json!({"repo": "o/r", "number": 9}))
+        .await
+        .unwrap();
+    assert_eq!(files["files"][0]["path"], "src/a.rs");
+    assert!(files["files"][0]["patch"].as_str().unwrap().contains("+b"));
+    rig.call(
+        "github.review_comment",
+        write("github", "o/r"),
+        json!({"repo": "o/r", "number": 9, "path": "src/a.rs", "line": 1, "body": "Name this."}),
+    )
+    .await
+    .unwrap();
+    for bad in ["../x", "/etc/passwd"] {
+        let args = json!({"repo": "o/r", "number": 9, "path": bad, "line": 1, "body": "x"});
+        assert!(rig.call("github.review_comment", write("github", "o/r"), args).await.is_err(), "{bad}");
+    }
+    let mr = rig
+        .call(
+            "gitlab.create_merge_request",
+            write("gitlab", "g/p"),
+            json!({"repo": "g/p", "head": "fix", "base": "main", "title": "T", "draft": true}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mr["number"], 3);
+    rig.call(
+        "gitlab.merge_request_note",
+        write("gitlab", "g/p"),
+        json!({"repo": "g/p", "number": 3, "path": "a.py", "line": 4, "body": "Why?"}),
+    )
+    .await
+    .unwrap();
 }
