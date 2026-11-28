@@ -222,6 +222,7 @@ impl Hub {
                     sandbox.folders.push(one);
                 }
             }
+            let sandbox = real_folders(sandbox);
             if !sandbox.folders.is_empty() {
                 server = self.store.set_mcp_sandbox(&self.tenant, server.id, Some(sandbox), self.now()).await?;
             }
@@ -268,6 +269,7 @@ impl Hub {
                 [("name", name.to_string()), ("command", command.to_string())],
             ));
         }
+        let sandbox = real_folders(sandbox);
         let changed = self.store.set_mcp_sandbox(&self.tenant, server.id, Some(sandbox), self.now()).await?;
         // A running server keeps the confinement it started with, so it is stopped and, if it is on, started again.
         let running = self
@@ -436,4 +438,22 @@ impl Hub {
             .map_err(|e| HubError::new(e.to_string()))?
             .map_err(|e| HubError::coded("mcp.secret_not_kept", [("detail", e.to_string())]))
     }
+}
+
+/// Folders by their real place, each once with the last choice for it: the sandbox decides by real paths, so one folder written two
+/// ways (through a link) would show as two rules and the wider one would win unseen. A folder that is not there keeps its text.
+fn real_folders(mut sandbox: ServerSandbox) -> ServerSandbox {
+    let mut folders: Vec<SandboxFolder> = Vec::new();
+    for mut folder in sandbox.folders {
+        if let Ok(real) = std::fs::canonicalize(&folder.path) {
+            // Windows writes canonical paths with a `\\?\` prefix, which people do not read and programs do not all take.
+            let text = real.display().to_string();
+            folder.path =
+                text.strip_prefix(r"\\?\").filter(|rest| !rest.starts_with("UNC")).unwrap_or(&text).to_string();
+        }
+        folders.retain(|f| f.path != folder.path);
+        folders.push(folder);
+    }
+    sandbox.folders = folders;
+    sandbox
 }

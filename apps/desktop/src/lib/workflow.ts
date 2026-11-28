@@ -33,7 +33,7 @@ export const KINDS: KindInfo[] = [
   { kind: "webhook", label: tr("workflow.webhook"), icon: "webhook", cls: "trigger", group: "triggers", word: tr("workflow.webhook") },
   { kind: "event", label: tr("workflow.event"), icon: "zap", cls: "trigger", group: "triggers", word: tr("workflow.event") },
   { kind: "after_workflow", label: tr("workflow.afterWorkflow"), icon: "workflow", cls: "trigger", group: "triggers", word: tr("workflow.afterWorkflow") },
-  { kind: "new_ticket", label: tr("workflow.newTicket"), icon: "inbox", cls: "trigger", group: "triggers", word: tr("workflow.newTicket") },
+  { kind: "new_ticket", label: tr("workflow.newTicket"), icon: "bell", cls: "trigger", group: "triggers", word: tr("workflow.newTicket") },
   { kind: "manual", label: tr("workflow.manual"), icon: "play", cls: "trigger", group: "triggers", word: tr("workflow.manual") },
   { kind: "agent", label: tr("common.agent"), icon: "bot", cls: "agent", group: "work", word: tr("common.agent") },
   { kind: "team", label: tr("workflow.team"), icon: "users", cls: "agent", group: "work", word: tr("workflow.team") },

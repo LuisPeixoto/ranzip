@@ -139,7 +139,8 @@
   const names = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
   const chosen_ = (picked: Record<string, boolean>) => Object.entries(picked).filter(([, on]) => on).map(([k]) => k);
 
-  const isOn = (id: string) => overrides[id] ?? !id.startsWith("workspace.");
+  // File and git tools need a folder and grants of their own, so they start off.
+  const isOn = (id: string) => overrides[id] ?? !(id.startsWith("workspace.") || id.startsWith("git."));
 
   const how = (t: { requires_approval: boolean; annotations: { read_only: boolean } }) =>
     t.requires_approval ? tr("newRun.asksFirst") : t.annotations.read_only ? "read-only" : tr("newRun.changesThings");

@@ -208,3 +208,28 @@ async fn errors_about_servers_and_connections_carry_a_code_and_say_the_same_in_e
     assert_eq!(twice.reason().code, "connection.exists");
     assert_eq!(twice.to_string(), "Invalid request: There is already a connection called bot.");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn one_folder_written_two_ways_is_one_rule_and_the_last_choice() {
+    use zorix_core::{McpTransport, NewMcpServer, SandboxFolder, ServerSandbox};
+    let (hub, _, dir) = hub();
+    let real = dir.path().join("notes");
+    std::fs::create_dir(&real).unwrap();
+    let link = dir.path().join("shortcut");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let new = NewMcpServer {
+        name: "files".into(),
+        transport: McpTransport::Stdio { command: "some-server".into(), args: vec![], env: vec![], cwd: None },
+    };
+    let server = hub.add_server(new, vec![]).await.unwrap();
+    let mut sandbox: ServerSandbox = server.sandbox.unwrap();
+    sandbox.folders = vec![
+        SandboxFolder { path: link.display().to_string(), write: true },
+        SandboxFolder { path: real.display().to_string(), write: false },
+    ];
+    // The sandbox decides by the real place, so two spellings shown apart would hide which rule wins.
+    let changed = hub.set_sandbox("files", sandbox).await.unwrap();
+    let folders = changed.sandbox.unwrap().folders;
+    assert_eq!(folders, vec![SandboxFolder { path: real.canonicalize().unwrap().display().to_string(), write: false }]);
+}
