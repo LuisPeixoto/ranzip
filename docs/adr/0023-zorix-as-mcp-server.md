@@ -13,8 +13,9 @@ People want Claude Code, Cursor or another MCP client to use ZORIX's memory and 
 - Default tools: `memory.search`, `knowledge.search`, `history.search`, over the **reader** (no data-folder lock, so it works while
   the desktop app is open), scoped by `--tenant` and `--project`.
 - `--allow-runs` adds `zorix.run`, `zorix.status` and `zorix.result` (the last two follow only runs the server started, unless `--allow-read-runs`, after the Phase 12 audit found they read any run of the tenant). These take the data-folder lock. The tool grants of the new
-  execution come from flags (`--grant`); a run that needs approval answers "waiting for approval in ZORIX", and approval happens in
-  ZORIX, never through the MCP client.
+  execution come from flags (`--allow`, `--allow-read`, `--allow-write`, `--allow-access`); a run that needs approval answers
+  "waiting for approval", and approval happens in ZORIX unless the server was started with `--allow-approvals`
+  ([ADR-0052](0052-runs-and-approvals-over-mcp.md)).
 - Nothing writes memory through this server.
 - stdout carries only protocol messages; logs go to stderr.
 
