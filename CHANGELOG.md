@@ -22,6 +22,9 @@ Phase 12: the tools, integrations and sandbox audited against the engineering gu
 
 ### Fixed
 
+- **Focusing a switch or a checkbox no longer makes the app disappear.** Reaching one with the keyboard could scroll the whole window away with no way back ([#89](https://github.com/LuisPeixoto/zorix/issues/89)).
+- **A run that resumes when ZORIX opens waits for its MCP server** instead of being told the tool does not exist, and `zorix serve` now starts the servers you left on ([#87](https://github.com/LuisPeixoto/zorix/issues/87)).
+- **A run granted one MCP tool by name gets its server started** by the command line ([#88](https://github.com/LuisPeixoto/zorix/issues/88)).
 - **A folder of a server's sandbox written through a link showed twice**, and switching writing off on one row left it on through the other. Folders are kept by their real path, once ([#86](https://github.com/LuisPeixoto/zorix/issues/86)).
 - **Errors about MCP servers and connections are the interface's own sentences**: they carry codes that a translation can write, and the app no longer shows them after "Invalid request:". The command line prints the same text as before ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
 - **A run could plant a git hook**: `workspace.write` could write inside `.git` (a hook, or a `config` that names a program), which git then ran as you. Nothing is written inside a `.git` folder now, by name or through a link ([#84](https://github.com/LuisPeixoto/zorix/issues/84)).
