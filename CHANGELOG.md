@@ -22,6 +22,7 @@ Phase 12: the tools, integrations and sandbox audited against the engineering gu
 
 ### Fixed
 
+- **A folder of a server's sandbox written through a link showed twice**, and switching writing off on one row left it on through the other. Folders are kept by their real path, once ([#86](https://github.com/LuisPeixoto/zorix/issues/86)).
 - **Errors about MCP servers and connections are the interface's own sentences**: they carry codes that a translation can write, and the app no longer shows them after "Invalid request:". The command line prints the same text as before ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
 - **A run could plant a git hook**: `workspace.write` could write inside `.git` (a hook, or a `config` that names a program), which git then ran as you. Nothing is written inside a `.git` folder now, by name or through a link ([#84](https://github.com/LuisPeixoto/zorix/issues/84)).
 - **A Jira search could be widened to other projects** by a query whose parentheses did not close (`x = 1) OR project = OTHER OR (x = 1`): the person's part is wrapped in a group, and a `)` ended the wrap. A query that does not balance, or a sort clause that is more than field names, is now refused before anything is sent, and the project must be a project key ([#52](https://github.com/LuisPeixoto/zorix/issues/52)).
