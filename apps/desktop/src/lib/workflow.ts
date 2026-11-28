@@ -33,6 +33,7 @@ export const KINDS: KindInfo[] = [
   { kind: "webhook", label: tr("workflow.webhook"), icon: "webhook", cls: "trigger", group: "triggers", word: tr("workflow.webhook") },
   { kind: "event", label: tr("workflow.event"), icon: "zap", cls: "trigger", group: "triggers", word: tr("workflow.event") },
   { kind: "after_workflow", label: tr("workflow.afterWorkflow"), icon: "workflow", cls: "trigger", group: "triggers", word: tr("workflow.afterWorkflow") },
+  { kind: "new_ticket", label: tr("workflow.newTicket"), icon: "inbox", cls: "trigger", group: "triggers", word: tr("workflow.newTicket") },
   { kind: "manual", label: tr("workflow.manual"), icon: "play", cls: "trigger", group: "triggers", word: tr("workflow.manual") },
   { kind: "agent", label: tr("common.agent"), icon: "bot", cls: "agent", group: "work", word: tr("common.agent") },
   { kind: "team", label: tr("workflow.team"), icon: "users", cls: "agent", group: "work", word: tr("workflow.team") },
@@ -128,13 +129,17 @@ export function triggerLabel(kind: StepKind): string | null {
     }
     case "after_workflow":
       return tr("workflow.after", { workflow: kind.workflow });
+    case "new_ticket":
+      return tr("workflow.newIssueIn", { source: sourceName(kind.source), project: kind.project });
     default:
       return null;
   }
 }
 
 export type TriggerChipKind = "schedule" | "webhook" | "event" | "manual" | "workflow";
-export const chipKind = (kind: StepKindName): TriggerChipKind => (kind === "after_workflow" ? "workflow" : (kind as TriggerChipKind));
+export const chipKind = (kind: StepKindName): TriggerChipKind => (kind === "after_workflow" ? "workflow" : kind === "new_ticket" ? "event" : (kind as TriggerChipKind));
+
+const sourceName = (source: "github" | "gitlab" | "jira"): string => (source === "github" ? tr("common.github") : source === "gitlab" ? tr("workflow.gitlab") : tr("workflow.jira"));
 
 export function ms(value: number): string {
   const minutes = Math.round(value / 60_000);
@@ -192,6 +197,8 @@ export function detailLine(step: WfStep): string {
       return k.agent ?? tr("workflow.anyAgentOrTeam");
     case "after_workflow":
       return k.workflow;
+    case "new_ticket":
+      return clip(tr("workflow.everyMinutes", { minutes: k.every_minutes ?? 5 }), 30);
     case "agent":
     case "team":
     case "loop":
@@ -331,6 +338,7 @@ const TITLES: Record<StepKindName, string> = {
   webhook: tr("workflow.aRequestArrives"),
   event: tr("workflow.aRunEnds"),
   after_workflow: tr("workflow.anotherWorkflowEnds"),
+  new_ticket: tr("workflow.aNewTicket"),
   agent: tr("workflow.askTheAgent"),
   team: tr("workflow.askTheTeam"),
   condition: tr("workflow.isItAYes"),
@@ -356,6 +364,8 @@ export function defaultKind(kind: StepKindName, known: Known, previous?: string)
       return { type: "event", on: "finished", agent: null };
     case "after_workflow":
       return { type: "after_workflow", workflow: known.workflows[0] ?? "", on: "finished" };
+    case "new_ticket":
+      return { type: "new_ticket", source: "github", project: "owner/repository", every_minutes: 5 };
     case "agent":
       return { type: "agent", agent: known.agents[0] ?? "researcher", prompt: tr("workflow.describeWhatThisStep") };
     case "team":
