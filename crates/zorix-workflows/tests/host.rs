@@ -10,11 +10,12 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use sha2::Sha256;
 use zorix_core::{
-    AgentSlug, Day, Edge, EventOn, ExecutionId, ManualClock, Result, RunState, Step, StepKind, TenantId, Timestamp,
-    When, WorkflowId, WorkflowSlug, WorkflowSpec, WorkflowStore,
+    AgentSlug, Day, Edge, EventOn, ExecutionId, ManualClock, Result, RunState, Step, StepKind, TenantId, TicketSource,
+    Timestamp, When, WorkflowId, WorkflowSlug, WorkflowSpec, WorkflowStore,
 };
 use zorix_providers::MemoryStore;
 use zorix_store::SqliteWorkflowStore;
+use zorix_workflows::host::{TicketError, TicketFeed, TicketLook};
 use zorix_workflows::{
     ExecutionFeed, FinishedExecution, HostConfig, Outcome, RunStart, StepLauncher, ToolCall, WorkflowEngine,
     WorkflowHost,
@@ -71,6 +72,10 @@ struct Rig {
 const START: i64 = 1_795_161_570_000;
 
 async fn rig(webhook: bool) -> Rig {
+    rig_with(webhook, None).await
+}
+
+async fn rig_with(webhook: bool, tickets: Option<Arc<dyn TicketFeed>>) -> Rig {
     let tenant = TenantId::new("local").unwrap();
     let store = Arc::new(SqliteWorkflowStore::open_in_memory().unwrap());
     let fake = Fake::default();
@@ -81,6 +86,7 @@ async fn rig(webhook: bool) -> Rig {
         webhook: webhook.then(|| "127.0.0.1:0".parse().unwrap()),
         tick: Duration::from_secs(3600),
         tickers: Vec::new(),
+        tickets,
     };
     let host =
         WorkflowHost::start(engine, Arc::new(feed.clone()), Arc::new(MemoryStore::default()), clock.clone(), config)
@@ -518,4 +524,78 @@ async fn nothing_listens_unless_asked_and_shutdown_stops_the_listener() {
     on.host.shutdown().await;
     assert!(tokio::net::TcpStream::connect(addr).await.is_err(), "the port is closed after shutdown");
     let _ = (on.tenant, on.fake);
+}
+
+/// Stands for a service: answers the next of `looks`, and remembers the cursors it was given.
+#[derive(Clone, Default)]
+struct Tickets {
+    looks: Arc<parking_lot::Mutex<std::collections::VecDeque<std::result::Result<TicketLook, TicketError>>>>,
+    cursors: Arc<parking_lot::Mutex<Vec<Option<Value>>>>,
+}
+
+#[async_trait]
+impl TicketFeed for Tickets {
+    async fn look(
+        &self,
+        source: TicketSource,
+        _: Option<&str>,
+        project: &str,
+        cursor: Option<Value>,
+    ) -> std::result::Result<TicketLook, TicketError> {
+        assert_eq!((source, project), (TicketSource::Github, "acme/api"));
+        self.cursors.lock().push(cursor);
+        self.looks.lock().pop_front().unwrap_or_else(|| Ok(TicketLook { tickets: vec![], cursor: json!("same") }))
+    }
+}
+
+fn found(ids: &[(&str, &str)], cursor: &str) -> std::result::Result<TicketLook, TicketError> {
+    let tickets = ids.iter().map(|(id, title)| json!({"ticket": id, "title": title})).collect();
+    Ok(TicketLook { tickets, cursor: json!(cursor) })
+}
+
+#[tokio::test]
+async fn new_tickets_start_a_run_each_once_when_due_and_failures_wait_longer() {
+    let tickets = Tickets::default();
+    tickets.looks.lock().extend([
+        found(&[], "c1"),
+        found(&[("github:acme/api#1", "Crash"), ("github:acme/api#2", "Typo")], "c2"),
+        found(&[("github:acme/api#1", "Crash")], "c3"),
+        Err(TicketError::Later(Some(Duration::from_secs(600)), "limited".into())),
+    ]);
+    let rig = rig_with(false, Some(Arc::new(tickets.clone()))).await;
+    let spec = with_trigger(StepKind::NewTicket {
+        source: TicketSource::Github,
+        connection: None,
+        project: "acme/api".into(),
+        every_minutes: Some(2),
+        filter: Some("title contains \"Crash\"".into()),
+    });
+    let id = rig.publish("triage", spec, true).await;
+    rig.host.beat_now().await.unwrap();
+    assert!(rig.runs_of(id).await.is_empty(), "the first look marks where to start");
+    // Not again before the interval.
+    rig.advance(60_000);
+    rig.host.beat_now().await.unwrap();
+    assert_eq!(tickets.cursors.lock().len(), 1);
+    rig.advance(61_000);
+    rig.host.beat_now().await.unwrap();
+    let runs = rig.runs_of(id).await;
+    assert_eq!(runs.len(), 1, "the filter leaves the typo out");
+    assert_eq!(runs[0].fired.payload["title"], "Crash");
+    assert_eq!(tickets.cursors.lock().last().unwrap(), &Some(json!("c1")), "the cursor is carried");
+    // The same ticket seen again starts nothing.
+    rig.advance(121_000);
+    rig.host.beat_now().await.unwrap();
+    assert_eq!(rig.runs_of(id).await.len(), 1);
+    // A rate limit: nothing for the ten minutes asked.
+    rig.advance(121_000);
+    rig.host.beat_now().await.unwrap();
+    let looked = tickets.cursors.lock().len();
+    rig.advance(9 * 60_000);
+    rig.host.beat_now().await.unwrap();
+    assert_eq!(tickets.cursors.lock().len(), looked);
+    rig.advance(2 * 60_000);
+    rig.host.beat_now().await.unwrap();
+    assert_eq!(tickets.cursors.lock().len(), looked + 1);
+    assert_eq!(tickets.cursors.lock().last().unwrap(), &Some(json!("c3")));
 }
