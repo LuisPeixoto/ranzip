@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-28
+
 Phase 12: the tools, integrations and sandbox audited against the engineering guidelines (thirty-eight findings, [the audit](docs/audits/phase-12-tools-integrations-sandbox.md)) and completed.
 
 ### Added
@@ -19,6 +21,14 @@ Phase 12: the tools, integrations and sandbox audited against the engineering gu
 - **Eleven more MCP servers in the catalogue** (22 in all): Neon, Supabase, Vercel, Asana, Stripe, Hugging Face, Context7, and the reference *Git*, *Memory*, *Sequential thinking* and *Time* servers, each tried against its real address or package on the day.
 - **Local catalogue servers are pinned to one exact version** (`@playwright/mcp` was `@latest`, the others unpinned), so the code behind the tools you approved does not change under you. A server added before keeps its command ([#75](https://github.com/LuisPeixoto/zorix/issues/75)).
 - **Sandbox escape tests on every system**: paths that name the host, links that lead out of a folder the program was shown, mounts that try to take another's place and writes where only reading was allowed are tried by a program inside the sandbox, on macOS, Linux and Windows ([#79](https://github.com/LuisPeixoto/zorix/issues/79)). None found a way out.
+
+### Changed
+
+- **The database is upgraded to schema 17 the first time 0.12 opens it** (each local MCP server gets its sandbox setting). A 0.11 program refuses the upgraded data folder, so back it up first if you may go back ([persistence](docs/persistence.md)).
+- **A local MCP server you add now starts sandboxed.** One you added before keeps running as before until you choose; a server that needs a folder or the network gets it in *Details › Sandbox* or with `zorix mcp sandbox`.
+- **`zorix serve` starts the MCP servers you left on**, as the app does.
+- **`zorix mcp serve --allow-runs` follows only the runs it started**; `--allow-read-runs` opens the others.
+- **Some things that were accepted are refused now**: a grant with a `*` glued to a host name, a short Windows file name such as `NOTES~1.TXT`, a workflow HTTP step whose host comes from run data, and anything written inside a `.git` folder.
 
 ### Fixed
 
