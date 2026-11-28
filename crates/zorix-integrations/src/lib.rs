@@ -15,6 +15,7 @@ pub mod postgres_db;
 pub mod signin;
 pub mod slack;
 pub mod sqlite_db;
+pub mod watch;
 
 use zorix_core::ConnectionId;
 

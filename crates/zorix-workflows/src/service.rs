@@ -513,6 +513,22 @@ impl WorkflowService {
                         out.push(Missing { step: step.id.clone(), kind: "team", name: team.to_string() });
                     }
                 }
+                StepKind::NewTicket { source, connection, .. } => {
+                    let wanted = match source {
+                        zorix_core::TicketSource::Github => ConnectionKind::Github,
+                        zorix_core::TicketSource::Gitlab => ConnectionKind::Gitlab,
+                        zorix_core::TicketSource::Jira => ConnectionKind::Jira,
+                    };
+                    // GitHub's public issues can be read without a connection.
+                    let found = (wanted == ConnectionKind::Github && connection.is_none())
+                        || connections
+                            .iter()
+                            .any(|c| c.kind == wanted && connection.as_deref().is_none_or(|n| c.name == n));
+                    if !found {
+                        let name = connection.clone().unwrap_or_else(|| format!("{source:?}"));
+                        out.push(Missing { step: step.id.clone(), kind: "connection", name });
+                    }
+                }
                 StepKind::PullRequest { host, connection, .. } => {
                     let wanted = match host {
                         zorix_core::CodeHost::Github => ConnectionKind::Github,
@@ -684,6 +700,17 @@ fn settings(kind: &StepKind) -> Vec<(&'static str, String)> {
             out.push(("on", format!("{on:?}").to_lowercase()));
             if let Some(agent) = agent {
                 out.push(("agent", agent.to_string()));
+            }
+        }
+        StepKind::NewTicket { source, connection, project, every_minutes, filter } => {
+            out.push(("source", format!("{source:?}").to_lowercase()));
+            if let Some(connection) = connection {
+                out.push(("connection", connection.clone()));
+            }
+            out.push(("project", project.clone()));
+            out.push(("every", format!("{} min", every_minutes.unwrap_or(5))));
+            if let Some(filter) = filter {
+                out.push(("filter", filter.clone()));
             }
         }
         StepKind::AfterWorkflow { workflow, on } => {

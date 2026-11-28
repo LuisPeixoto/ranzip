@@ -999,6 +999,7 @@ export type StepKind =
   | { type: "webhook"; source: string; label?: string | null; filter?: string | null; signed?: boolean }
   | { type: "event"; on: EventOn; agent?: string | null }
   | { type: "after_workflow"; workflow: string; on: EventOn }
+  | { type: "new_ticket"; source: "github" | "gitlab" | "jira"; connection?: string | null; project: string; every_minutes?: number | null; filter?: string | null }
   | { type: "agent"; agent: string; prompt: string; version?: number | null; model?: string | null; max_cost_micros?: number | null }
   | { type: "team"; team: string; prompt: string; model?: string | null; max_cost_micros?: number | null }
   | { type: "condition"; expr: string }

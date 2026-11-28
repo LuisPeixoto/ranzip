@@ -270,6 +270,23 @@
           {/if}
         {/if}
       </div>
+    {:else if kind.type === "new_ticket"}
+      <div>
+        <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.where")}</p>
+        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.source, (v) => set({ source: v })} options={[{ value: "github", label: "GitHub" }, { value: "gitlab", label: "GitLab" }, { value: "jira", label: "Jira" }]} />
+      </div>
+      <Field label={kind.source === "jira" ? tr("workflows.stepInspector.projectKey") : tr("workflows.stepInspector.repository")}>
+        {#snippet children(f)}<Input id={f.id} mono value={kind.project} oninput={(e) => set({ project: e.currentTarget.value })} />{/snippet}
+      </Field>
+      <Field label={tr("workflows.stepInspector.connection")} hint={tr("workflows.stepInspector.emptyTheOnlyOne")}>
+        {#snippet children(f)}<Input id={f.id} value={kind.connection ?? ""} oninput={(e) => set({ connection: orNull(e.currentTarget.value) })} />{/snippet}
+      </Field>
+      <Field label={tr("workflows.stepInspector.lookEveryMinutes")} hint={tr("workflows.stepInspector.theFirstLookOnly")}>
+        {#snippet children(f)}<Input id={f.id} type="number" min="1" max="1440" value={String(kind.every_minutes ?? 5)} oninput={(e) => set({ every_minutes: e.currentTarget.value ? Number(e.currentTarget.value) : null })} />{/snippet}
+      </Field>
+      <Field label={tr("workflows.stepInspector.onlyWhen")} hint={tr("workflows.stepInspector.aConditionOverTheTicket")}>
+        {#snippet children(f)}<Input id={f.id} mono value={kind.filter ?? ""} placeholder={tr("workflows.stepInspector.titleContainsCrash")} oninput={(e) => set({ filter: orNull(e.currentTarget.value) })} />{/snippet}
+      </Field>
     {:else if kind.type === "event" || kind.type === "after_workflow"}
       <div>
         <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.startsWhen")}</p>

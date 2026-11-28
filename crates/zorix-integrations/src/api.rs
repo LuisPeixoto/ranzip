@@ -119,6 +119,18 @@ impl Api {
         accept: Option<&str>,
         body: Option<&Value>,
     ) -> Result<Reply, ToolError> {
+        let extra: Vec<(&str, &str)> = accept.map(|a| ("Accept", a)).into_iter().collect();
+        self.send_with(method, path, &extra, body).await
+    }
+
+    /// [`send`](Self::send) with headers of this request only (such as `If-None-Match`).
+    pub async fn send_with(
+        &self,
+        method: Method,
+        path: &str,
+        extra: &[(&str, &str)],
+        body: Option<&Value>,
+    ) -> Result<Reply, ToolError> {
         let url = Url::parse(&format!("{}{}", self.base.as_str().trim_end_matches('/'), path))
             .map_err(|_| failed("The request address is not valid."))?;
         // A name can lead somewhere the written address does not show. When the lookup fails here the request is left to fail (or
@@ -137,8 +149,8 @@ impl Api {
         for (name, value) in &self.headers {
             call = call.header(name, value);
         }
-        if let Some(accept) = accept {
-            call = call.header("Accept", accept);
+        for (name, value) in extra {
+            call = call.header(*name, *value);
         }
         if let Some(body) = body {
             call = call.json(body);
@@ -160,6 +172,7 @@ impl Api {
                 matches!(
                     name.as_str(),
                     "link"
+                        | "etag"
                         | "x-next-page"
                         | "x-total"
                         | "x-ratelimit-remaining"

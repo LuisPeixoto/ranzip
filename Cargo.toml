@@ -57,7 +57,7 @@ sha2 = "0.10"
 tempfile = "3"
 thiserror = "2"
 toml = { version = "1", default-features = false, features = ["parse", "serde", "display"] }
-time = { version = "0.3", features = ["formatting", "macros"] }
+time = { version = "0.3", features = ["formatting", "macros", "parsing"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "signal", "net"] }
 tokio-util = "0.7"
 tracing = "0.1"

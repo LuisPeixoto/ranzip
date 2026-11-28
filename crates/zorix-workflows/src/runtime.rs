@@ -4,15 +4,18 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
+use async_trait::async_trait;
+use serde_json::Value;
 use zorix_agents::ModelResolver;
-use zorix_core::{Error, ExecutionEngine, Result, SystemClock, TenantId};
+use zorix_core::{Error, ExecutionEngine, Result, SystemClock, TenantId, TicketSource};
 use zorix_hub::Hub;
+use zorix_integrations::watch::{LookError, Source, new_tickets};
 use zorix_providers::SecretStore;
 use zorix_runtime::Engine;
 use zorix_store::{SqliteWorkflowStore, database_path};
 
 use crate::engine::WorkflowEngine;
-use crate::host::{EngineFeed, HostConfig, WorkflowHost};
+use crate::host::{EngineFeed, HostConfig, TicketError, TicketFeed, TicketLook, WorkflowHost};
 use crate::launcher::HubLauncher;
 use crate::service::WorkflowService;
 
@@ -29,6 +32,7 @@ pub struct Workflows {
     /// What the screens and commands ask that needs no running engine.
     pub service: WorkflowService,
     executions: Arc<dyn ExecutionEngine>,
+    tickets: Arc<dyn TicketFeed>,
 }
 
 impl Workflows {
@@ -43,9 +47,10 @@ impl Workflows {
         let store = Arc::new(SqliteWorkflowStore::open(&database_path(home))?);
         let executions: Arc<dyn ExecutionEngine> = Arc::new(executions);
         let launcher = Arc::new(HubLauncher::new(hub.clone(), executions.clone(), resolver, tenant.clone()));
+        let tickets = Arc::new(HubTickets { hub: hub.clone(), tenant: tenant.clone() });
         let engine = Arc::new(WorkflowEngine::new(store.clone(), launcher, Arc::new(SystemClock), tenant.clone()));
         let service = WorkflowService::new(store.clone(), tenant, hub, Arc::new(SystemClock));
-        Ok(Self { store, engine, service, executions })
+        Ok(Self { store, engine, service, executions, tickets })
     }
 
     /// Start the host: schedules, events, and webhooks when an address is given.
@@ -66,9 +71,41 @@ impl Workflows {
             feed,
             secrets,
             Arc::new(SystemClock),
-            HostConfig { webhook, tickers, ..HostConfig::default() },
+            HostConfig { webhook, tickers, tickets: Some(self.tickets.clone()), ..HostConfig::default() },
         )
         .await
+    }
+}
+
+/// "New ticket" triggers look through the hub's connections.
+struct HubTickets {
+    hub: Arc<Hub>,
+    tenant: TenantId,
+}
+
+#[async_trait]
+impl TicketFeed for HubTickets {
+    async fn look(
+        &self,
+        source: TicketSource,
+        connection: Option<&str>,
+        project: &str,
+        cursor: Option<Value>,
+    ) -> std::result::Result<TicketLook, TicketError> {
+        let source = match source {
+            TicketSource::Github => Source::Github,
+            TicketSource::Gitlab => Source::Gitlab,
+            TicketSource::Jira => Source::Jira,
+        };
+        let cursor = cursor.and_then(|c| serde_json::from_value(c).ok());
+        let found = new_tickets(&self.hub.services(), &self.tenant, source, connection, project, cursor)
+            .await
+            .map_err(|e| match e {
+                LookError::Later(wait, why) => TicketError::Later(wait, why),
+                LookError::Failed(why) => TicketError::Failed(why),
+            })?;
+        let cursor = serde_json::to_value(&found.cursor).map_err(|e| TicketError::Failed(e.to_string()))?;
+        Ok(TicketLook { tickets: found.tickets, cursor })
     }
 }
 
