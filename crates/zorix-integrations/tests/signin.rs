@@ -52,6 +52,8 @@ impl SignInUi for Browser {
         let redirect = query["redirect_uri"].clone();
         let state = query["state"].clone();
         let wrong = self.wrong_state_first;
+        // The browser's own client needs the TLS provider installed; no code of ZORIX has to have run first.
+        let _ = rustls::crypto::ring::default_provider().install_default();
         tokio::spawn(async move {
             if wrong {
                 let _ = reqwest::get(format!("{redirect}?code=stolen&state=not-ours")).await;
