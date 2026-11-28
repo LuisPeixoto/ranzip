@@ -593,3 +593,26 @@ mod remote {
         panic!("never failed");
     }
 }
+
+#[tokio::test]
+async fn waiting_for_a_tool_ends_when_its_server_is_ready_and_at_once_when_none_is_coming() {
+    use zorix_core::ToolArrivals;
+    let rig = rig();
+    let server = add(&rig, "fake", &["--era", "modern"], vec![]).await;
+    rig.manager.start(server.id).await.unwrap();
+    until(&rig, server.id, "ready", |s| s.state == ServerState::Ready).await;
+    rig.manager.review(server.id, "echo", PinAction::approve(), "luis").await.unwrap();
+    rig.manager.stop(server.id).await;
+    assert!(mcp_ids(&rig).is_empty());
+
+    // Starting again, as the program does when it opens: the wait gives the tool back.
+    rig.manager.start(server.id).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), rig.manager.arrive("mcp.fake.echo")).await.expect("it arrives");
+    assert_eq!(mcp_ids(&rig), ["mcp.fake.echo"]);
+
+    // Nothing is connecting for these, so nothing is waited for.
+    for absent in ["mcp.fake.nothing", "mcp.stranger.echo", "notes.put", "mcp.broken"] {
+        tokio::time::timeout(Duration::from_secs(1), rig.manager.arrive(absent)).await.expect(absent);
+    }
+    rig.manager.shutdown().await;
+}
