@@ -115,7 +115,8 @@ pub use state::{ExecutionState, InvalidTransition, Trigger, transition};
 pub use time::{Clock, ManualClock, SystemClock, Timestamp};
 pub use tokens::{Calibration, InMemoryCalibration, NoCalibration, TokenCalibration, TokenSample};
 pub use tool::{
-    PinnedTool, Tool, ToolAnnotations, ToolContext, ToolDefinition, ToolError, ToolRegistry, ToolSource, ToolSpec,
+    PinnedTool, Tool, ToolAnnotations, ToolArrivals, ToolContext, ToolDefinition, ToolError, ToolRegistry, ToolSource,
+    ToolSpec,
 };
 pub use workflow::{
     Ask, CodeHost, Confirm, Confirmation, Day, Edge, EventOn, Fired, MAX_ACTIVE_STEPS, MAX_CHAIN, MAX_LOOP_ITEMS,

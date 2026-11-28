@@ -249,6 +249,15 @@ pub trait Tool: Send + Sync {
     }
 }
 
+/// Tools that may still be on their way, such as those of a server that is connecting. A run asks before it says that a tool does
+/// not exist: work that resumes as the program starts would otherwise be told so a moment too early.
+#[async_trait]
+pub trait ToolArrivals: Send + Sync {
+    /// Return once `tool_id` has been registered or is not coming: nothing that offers it is connecting. Implementations bound the
+    /// wait themselves.
+    async fn arrive(&self, tool_id: &str);
+}
+
 /// Where tools are registered and found.
 pub trait ToolRegistry: Send + Sync {
     /// Add a tool. Fails if the id is taken or the spec is not valid.

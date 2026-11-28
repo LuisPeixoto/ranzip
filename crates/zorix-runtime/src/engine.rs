@@ -76,6 +76,7 @@ pub(crate) struct Inner {
     pub repository: Arc<dyn ExecutionRepository>,
     pub model: Arc<dyn ModelGateway>,
     pub tools: Arc<dyn ToolRegistry>,
+    pub arrivals: Option<Arc<dyn zorix_core::ToolArrivals>>,
     pub policy: Arc<dyn PolicyEngine>,
     pub context: Arc<dyn ContextBuilder>,
     pub calibration: Arc<dyn TokenCalibration>,
@@ -102,6 +103,7 @@ pub struct EngineBuilder {
     repository: Arc<dyn ExecutionRepository>,
     model: Arc<dyn ModelGateway>,
     tools: Option<Arc<dyn ToolRegistry>>,
+    arrivals: Option<Arc<dyn zorix_core::ToolArrivals>>,
     policy: Option<Arc<dyn PolicyEngine>>,
     context: Option<Arc<dyn ContextBuilder>>,
     calibration: Option<Arc<dyn TokenCalibration>>,
@@ -121,6 +123,7 @@ impl EngineBuilder {
             repository,
             model,
             tools: None,
+            arrivals: None,
             policy: None,
             context: None,
             calibration: None,
@@ -155,6 +158,12 @@ impl EngineBuilder {
     /// The context builder.
     pub fn context(mut self, context: Arc<dyn ContextBuilder>) -> Self {
         self.context = Some(context);
+        self
+    }
+
+    /// Whoever may still be bringing tools (the MCP servers). A call to a tool that is not registered yet waits for it.
+    pub fn arrivals(mut self, arrivals: Arc<dyn zorix_core::ToolArrivals>) -> Self {
+        self.arrivals = Some(arrivals);
         self
     }
 
@@ -212,6 +221,7 @@ impl EngineBuilder {
             asks: crate::asks::Asks::default(),
             model: self.model,
             tools: self.tools.unwrap_or_else(|| Arc::new(InMemoryToolRegistry::new())),
+            arrivals: self.arrivals,
             policy: self.policy.unwrap_or_else(|| Arc::new(DefaultPolicy::default())),
             context: self.context.unwrap_or_else(|| Arc::new(DefaultContextBuilder::new())),
             calibration: self.calibration.unwrap_or_else(|| Arc::new(NoCalibration)),
