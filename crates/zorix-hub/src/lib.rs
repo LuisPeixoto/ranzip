@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    Clock, EnvValue, Grants, IntegrationStore, McpServer, McpTransport, NewMcpServer, Permission, SandboxFolder,
-    SandboxMode, Secret, ServerSandbox, SystemClock, TenantId, Timestamp,
+    Clock, Coded, EnvValue, Grants, IntegrationStore, McpServer, McpTransport, NewMcpServer, Permission, Reason,
+    SandboxFolder, SandboxMode, Secret, ServerSandbox, SystemClock, TenantId, Timestamp,
 };
 use zorix_integrations::{Services, db_tools, discord_tools, forge_tools, http_tools, jira_tools, slack_tools};
 use zorix_mcp::catalog::SecretNeeded;
@@ -33,11 +33,40 @@ use zorix_store::{SqliteAgentStore, SqliteIntegrationStore, database_path};
 
 /// Something a person can act on, as one sentence.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HubError(pub String);
+pub struct HubError {
+    message: String,
+    reason: Reason,
+}
+
+impl HubError {
+    /// An error whose own sentence is all there is (a library's, the system's).
+    pub fn new(message: impl Into<String>) -> Self {
+        let message = message.into();
+        let reason = Reason::new("message", [("detail", message.clone())]);
+        Self { message, reason }
+    }
+
+    /// An error with a code the interface writes in its own words; the sentence is the English of that code.
+    pub fn coded<const N: usize>(code: &'static str, args: [(&'static str, String); N]) -> Self {
+        let reason = Reason::new(code, args);
+        Self { message: zorix_core::english(&reason), reason }
+    }
+
+    /// The sentence a person reads.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl Coded for HubError {
+    fn reason(&self) -> Reason {
+        self.reason.clone()
+    }
+}
 
 impl std::fmt::Display for HubError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -45,19 +74,20 @@ impl std::error::Error for HubError {}
 
 impl From<zorix_core::Error> for HubError {
     fn from(error: zorix_core::Error) -> Self {
-        HubError(error.to_string())
+        // The code of the core's reason is kept; the sentence stays the core's.
+        Self { message: error.to_string(), reason: error.reason() }
     }
 }
 
 impl From<zorix_mcp::McpError> for HubError {
     fn from(error: zorix_mcp::McpError) -> Self {
-        HubError(error.to_string())
+        HubError::new(error.to_string())
     }
 }
 
 impl From<zorix_sandbox::SandboxError> for HubError {
     fn from(error: zorix_sandbox::SandboxError) -> Self {
-        HubError(error.to_string())
+        HubError::new(error.to_string())
     }
 }
 
@@ -166,7 +196,7 @@ impl Hub {
         self.store
             .mcp_server_named(&self.tenant, name)
             .await?
-            .ok_or_else(|| HubError(format!("There is no MCP server called {name}. `zorix mcp list` shows them.")))
+            .ok_or_else(|| HubError::coded("mcp.no_server", [("name", name.to_string())]))
     }
 
     /// Every server, by name.
@@ -216,10 +246,12 @@ impl Hub {
         name: Option<&str>,
         inputs: &std::collections::HashMap<String, String>,
     ) -> Result<(McpServer, Vec<SecretNeeded>), HubError> {
-        let entry = catalog().entries.iter().find(|e| e.id == id).ok_or_else(|| {
-            HubError(format!("The catalogue has no entry called {id}. `zorix mcp catalog` lists them."))
-        })?;
-        let (new, needed) = entry.to_new_server(name, inputs).map_err(HubError)?;
+        let entry = catalog()
+            .entries
+            .iter()
+            .find(|e| e.id == id)
+            .ok_or_else(|| HubError::coded("mcp.no_catalog_entry", [("id", id.to_string())]))?;
+        let (new, needed) = entry.to_new_server(name, inputs).map_err(HubError::new)?;
         let server = self.add_server(new, Vec::new()).await?;
         Ok((server, needed))
     }
@@ -228,14 +260,13 @@ impl Hub {
     pub async fn set_sandbox(&self, name: &str, sandbox: ServerSandbox) -> Result<McpServer, HubError> {
         let server = self.server(name).await?;
         let McpTransport::Stdio { command, .. } = &server.transport else {
-            return Err(HubError(format!(
-                "{name} is a remote server: it runs elsewhere, so there is nothing here to confine."
-            )));
+            return Err(HubError::coded("sandbox.remote_server", [("name", name.to_string())]));
         };
         if sandbox.mode == SandboxMode::Container && zorix_mcp::container_launcher(command).is_none() {
-            return Err(HubError(format!(
-                "A container runs servers started with npx, node, uvx, uv or python; {name} is started with {command}."
-            )));
+            return Err(HubError::coded(
+                "sandbox.container_command",
+                [("name", name.to_string()), ("command", command.to_string())],
+            ));
         }
         let changed = self.store.set_mcp_sandbox(&self.tenant, server.id, Some(sandbox), self.now()).await?;
         // A running server keeps the confinement it started with, so it is stopped and, if it is on, started again.
@@ -243,12 +274,12 @@ impl Hub {
             .manager
             .status(changed.id)
             .await
-            .map_err(|e| HubError(e.to_string()))?
+            .map_err(|e| HubError::new(e.to_string()))?
             .is_some_and(|s| !matches!(s.state, zorix_mcp::ServerState::Stopped));
         if running {
             self.manager.stop(changed.id).await;
             if changed.enabled {
-                self.manager.start(changed.id).await.map_err(|e| HubError(e.to_string()))?;
+                self.manager.start(changed.id).await.map_err(|e| HubError::new(e.to_string()))?;
             }
         }
         Ok(changed)
@@ -264,14 +295,17 @@ impl Hub {
         match (variable, &server.transport) {
             (Some(variable), McpTransport::Stdio { env, .. }) => {
                 if !env.iter().any(|e| e.name == variable && e.value == EnvValue::Secret) {
-                    return Err(HubError(format!("{} does not take a secret called {variable}.", server.name)));
+                    return Err(HubError::coded(
+                        "mcp.no_such_secret",
+                        [("name", server.name.clone()), ("variable", variable.to_string())],
+                    ));
                 }
                 self.keep(env_secret_name(server.id, variable), value).await
             }
             (None, McpTransport::Http { auth, .. }) if *auth == zorix_core::HttpAuth::Bearer => {
                 self.keep(token_secret_name(server.id), value).await
             }
-            _ => Err(HubError(format!("{} does not take that secret.", server.name))),
+            _ => Err(HubError::coded("mcp.not_that_secret", [("name", server.name.clone())])),
         }
     }
 
@@ -317,9 +351,9 @@ impl Hub {
         let server = self.server(name).await?;
         let McpTransport::Http { url, auth: zorix_core::HttpAuth::OAuth { client_id, scopes } } = &server.transport
         else {
-            return Err(HubError(format!("{name} does not sign in with a browser.")));
+            return Err(HubError::coded("mcp.no_browser_sign_in", [("name", name.to_string())]));
         };
-        let url = url::Url::parse(url).map_err(|_| HubError("The server's address is not valid.".into()))?;
+        let url = url::Url::parse(url).map_err(|_| HubError::coded("mcp.bad_address", []))?;
         let client =
             OAuthClient::new(Vault::new(self.secrets.clone(), &secret_base(server.id)), Arc::new(SystemClock))?;
         let summary = client
@@ -386,7 +420,7 @@ impl Hub {
                 .manager
                 .status(server.id)
                 .await?
-                .ok_or_else(|| HubError(format!("{name} disappeared while starting.")))?;
+                .ok_or_else(|| HubError::coded("mcp.disappeared", [("name", name.to_string())]))?;
             let settled = !matches!(status.state, ServerState::Starting | ServerState::Restarting { .. });
             if settled || Instant::now() >= deadline {
                 return Ok(status);
@@ -399,7 +433,7 @@ impl Hub {
         let secrets = self.secrets.clone();
         tokio::task::spawn_blocking(move || secrets.set(&name, &value))
             .await
-            .map_err(|e| HubError(e.to_string()))?
-            .map_err(|e| HubError(format!("The secret could not be kept ({e}).")))
+            .map_err(|e| HubError::new(e.to_string()))?
+            .map_err(|e| HubError::coded("mcp.secret_not_kept", [("detail", e.to_string())]))
     }
 }

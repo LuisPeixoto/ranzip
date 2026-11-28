@@ -30,7 +30,7 @@ pub async fn estimate(
     let samples = repository
         .recent_samples(tenant, planned.agent, planned.model, MAX_SAMPLES)
         .await
-        .map_err(|e| HubError(e.to_string()))?;
+        .map_err(|e| HubError::new(e.to_string()))?;
     let input =
         EstimateInput { prompt_chars: planned.prompt_chars, attached_chars: planned.attached_chars, token_factor: 1.0 };
     let model = planned.model;

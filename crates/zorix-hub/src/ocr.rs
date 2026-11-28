@@ -128,7 +128,7 @@ pub async fn attach(stack: &MemoryStack, home: &Path, on: bool) -> Result<State,
         return Ok(State::Off);
     }
     let dir = home.to_path_buf();
-    let found = tokio::task::spawn_blocking(move || installed(&dir)).await.map_err(|e| HubError(e.to_string()))?;
+    let found = tokio::task::spawn_blocking(move || installed(&dir)).await.map_err(|e| HubError::new(e.to_string()))?;
     let Some(files) = found else {
         stack.set_ocr(None);
         return Ok(State::Missing);
@@ -137,8 +137,8 @@ pub async fn attach(stack: &MemoryStack, home: &Path, on: bool) -> Result<State,
         zorix_memory::index::ocr::OcrReader::from_files(&files.detection, &files.recognition)
     })
     .await
-    .map_err(|e| HubError(e.to_string()))?
-    .map_err(HubError)?;
+    .map_err(|e| HubError::new(e.to_string()))?
+    .map_err(HubError::new)?;
     stack.set_ocr(Some(Arc::new(reader)));
     Ok(State::Ready)
 }
@@ -152,7 +152,7 @@ pub async fn enable(
     install(home, progress).await?;
     match attach(stack, home, true).await? {
         State::Ready => Ok(()),
-        _ => Err(HubError("The OCR models were downloaded but could not be loaded.".into())),
+        _ => Err(HubError::new("The OCR models were downloaded but could not be loaded.")),
     }
 }
 
@@ -186,14 +186,14 @@ pub async fn install_into(
         return Ok(files);
     }
     for model in models {
-        let url = Url::parse(model.url).map_err(|_| HubError("The address of an OCR model is not valid.".into()))?;
+        let url = Url::parse(model.url).map_err(|_| HubError::new("The address of an OCR model is not valid."))?;
         if !allowed(&url) {
-            return Err(HubError("The OCR models must be fetched over https.".into()));
+            return Err(HubError::new("The OCR models must be fetched over https."));
         }
     }
     tokio::fs::create_dir_all(dir)
         .await
-        .map_err(|e| HubError(format!("The folder for the OCR models could not be made: {e}.")))?;
+        .map_err(|e| HubError::new(format!("The folder for the OCR models could not be made: {e}.")))?;
     // Like every client in ZORIX: the provider is installed once, and an error means one is already there.
     let _ = rustls::crypto::ring::default_provider().install_default();
     let client = reqwest::Client::builder()
@@ -204,7 +204,7 @@ pub async fn install_into(
             if attempt.previous().len() < 5 && allowed(attempt.url()) { attempt.follow() } else { attempt.stop() }
         }))
         .build()
-        .map_err(|e| HubError(format!("The download could not be prepared: {e}.")))?;
+        .map_err(|e| HubError::new(format!("The download could not be prepared: {e}.")))?;
     let mut done = 0u64;
     for model in models {
         let target = dir.join(model.name);
@@ -216,8 +216,7 @@ pub async fn install_into(
         fetch(&client, model, &target, done, total, progress).await?;
         done += model.size;
     }
-    installed_in(dir, models)
-        .ok_or_else(|| HubError("The OCR models were downloaded but could not be read back.".into()))
+    installed_in(dir, models).ok_or_else(|| HubError::new("The OCR models were downloaded but could not be read back."))
 }
 
 /// Download one model to a temporary file next to its place, check it and move it there. A failure leaves nothing behind.
@@ -229,13 +228,12 @@ async fn fetch(
     total: u64,
     progress: &(dyn Fn(Progress) + Send + Sync),
 ) -> Result<(), HubError> {
-    let mut response = client
-        .get(model.url)
-        .send()
-        .await
-        .map_err(|e| HubError(format!("The OCR model {} could not be downloaded: {}.", model.name, reason(&e))))?;
+    let mut response =
+        client.get(model.url).send().await.map_err(|e| {
+            HubError::new(format!("The OCR model {} could not be downloaded: {}.", model.name, reason(&e)))
+        })?;
     if !response.status().is_success() {
-        return Err(HubError(format!(
+        return Err(HubError::new(format!(
             "The OCR model {} could not be downloaded: the server answered {}.",
             model.name,
             response.status().as_u16()
@@ -246,10 +244,9 @@ async fn fetch(
     }
     let mut body: Vec<u8> = Vec::with_capacity(model.size as usize);
     loop {
-        let chunk = response
-            .chunk()
-            .await
-            .map_err(|e| HubError(format!("The OCR model {} could not be downloaded: {}.", model.name, reason(&e))))?;
+        let chunk = response.chunk().await.map_err(|e| {
+            HubError::new(format!("The OCR model {} could not be downloaded: {}.", model.name, reason(&e)))
+        })?;
         let Some(chunk) = chunk else { break };
         if body.len() as u64 + chunk.len() as u64 > model.size {
             return Err(wrong(model, "it is larger than expected"));
@@ -271,13 +268,13 @@ async fn fetch(
     .await;
     if let Err(error) = kept {
         let _ = tokio::fs::remove_file(&part).await;
-        return Err(HubError(format!("The OCR model {} could not be saved: {error}.", model.name)));
+        return Err(HubError::new(format!("The OCR model {} could not be saved: {error}.", model.name)));
     }
     Ok(())
 }
 
 fn wrong(model: &ModelFile, why: &str) -> HubError {
-    HubError(format!(
+    HubError::new(format!(
         "The file downloaded for the OCR model {} is not the one ZORIX expects ({why}). Nothing was kept.",
         model.name
     ))

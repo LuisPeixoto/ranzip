@@ -58,7 +58,7 @@ macro_rules! coded {
     };
 }
 
-coded!(Error, ModelError, ToolError, zorix_core::IdError);
+coded!(Error, ModelError, ToolError, zorix_core::IdError, zorix_hub::HubError);
 
 /// Errors of libraries and of the other crates whose own sentence is what a person reads: the code is `message` and the sentence is its value.
 macro_rules! sentence {
@@ -72,7 +72,6 @@ macro_rules! sentence {
 }
 
 sentence!(
-    zorix_hub::HubError,
     zorix_providers::SecretError,
     zorix_mcp::McpError,
     zorix_agents::SkillError,

@@ -35,7 +35,7 @@ impl From<zorix_core::Error> for CliError {
 
 impl From<zorix_hub::HubError> for CliError {
     fn from(error: zorix_hub::HubError) -> Self {
-        CliError(error.0)
+        CliError(error.to_string())
     }
 }
 
