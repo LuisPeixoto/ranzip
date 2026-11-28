@@ -17,7 +17,9 @@ use zorix_core::{
 
 use crate::expr::Expr;
 use crate::graph::{Readiness, readiness};
-use crate::launcher::{Outcome, RunStart, StepLauncher, Target, ToolCall, authority_is_literal, http_call, send_call};
+use crate::launcher::{
+    Outcome, RunStart, StepLauncher, Target, ToolCall, authority_is_literal, http_call, pull_request_call, send_call,
+};
 use crate::schedule::next_time_of_day;
 use crate::template::{render, render_prompt, render_value};
 
@@ -246,7 +248,7 @@ impl WorkflowEngine {
                 .steps
                 .iter()
                 .filter(|s| {
-                    matches!(s.kind, StepKind::Send { .. } | StepKind::Http { .. })
+                    matches!(s.kind, StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. })
                         && run.steps[&s.id].state == StepState::Running
                 })
                 .cloned()
@@ -784,34 +786,38 @@ impl WorkflowEngine {
                 }
                 Err(error) => self.fail(run, id, error.to_string(), now),
             },
-            StepKind::Send { .. } | StepKind::Http { .. } => match self.action_call(&step, &ctx) {
-                Ok(call) => {
-                    let ask = match &step.kind {
-                        StepKind::Send { ask, .. } | StepKind::Http { ask, .. } => *ask,
-                        _ => Ask::Always,
-                    };
-                    if ask == Ask::Never && !run.test {
-                        self.execute_action(run, id, call, now).await?;
-                    } else {
-                        let message = describe_call(&step, &call);
-                        let shown = json!({"tool": call.tool, "arguments": call.arguments});
-                        self.open_wait(
-                            run,
-                            &step,
-                            WaitKind::Action,
-                            message,
-                            shown,
-                            None,
-                            Then::Refuse,
-                            None,
-                            None,
-                            now,
-                        )
-                        .await?;
+            StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. } => {
+                match self.action_call(&step, &ctx) {
+                    Ok(call) => {
+                        let ask = match &step.kind {
+                            StepKind::Send { ask, .. }
+                            | StepKind::Http { ask, .. }
+                            | StepKind::PullRequest { ask, .. } => *ask,
+                            _ => Ask::Always,
+                        };
+                        if ask == Ask::Never && !run.test {
+                            self.execute_action(run, id, call, now).await?;
+                        } else {
+                            let message = describe_call(&step, &call);
+                            let shown = json!({"tool": call.tool, "arguments": call.arguments});
+                            self.open_wait(
+                                run,
+                                &step,
+                                WaitKind::Action,
+                                message,
+                                shown,
+                                None,
+                                Then::Refuse,
+                                None,
+                                None,
+                                now,
+                            )
+                            .await?;
+                        }
                     }
+                    Err(error) => self.fail(run, id, error, now),
                 }
-                Err(error) => self.fail(run, id, error, now),
-            },
+            }
             // A trigger is settled when the run starts.
             _ => {
                 let record = run.steps.get_mut(id).expect("step exists");
@@ -949,6 +955,19 @@ impl WorkflowEngine {
         match &step.kind {
             StepKind::Send { service, connection, channel, text, .. } => {
                 Ok(send_call(*service, connection.as_deref(), &fill(channel)?, &fill(text)?))
+            }
+            StepKind::PullRequest { host, connection, repo, head, base, title, body, draft, .. } => {
+                let body = body.as_deref().map(fill).transpose()?;
+                Ok(pull_request_call(
+                    *host,
+                    connection.as_deref(),
+                    repo,
+                    &fill(head)?,
+                    base,
+                    &fill(title)?,
+                    body.as_deref(),
+                    *draft,
+                ))
             }
             StepKind::Http { method, url, body, .. } => {
                 // Checked here as well as when publishing: a workflow stored before the rule existed is held to it too.
@@ -1092,6 +1111,11 @@ fn describe_call(step: &Step, call: &ToolCall) -> String {
         StepKind::Http { method, .. } => {
             format!("{} — {method} {}", step.title, call.arguments["url"].as_str().unwrap_or_default())
         }
+        StepKind::PullRequest { repo, base, .. } => format!(
+            "{} — open a pull request from {} into {base} in {repo}",
+            step.title,
+            call.arguments["head"].as_str().unwrap_or_default()
+        ),
         _ => step.title.clone(),
     }
 }

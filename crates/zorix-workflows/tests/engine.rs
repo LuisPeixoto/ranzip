@@ -804,3 +804,31 @@ async fn a_reminder_goes_out_once_and_the_wait_stays_open() {
     assert_eq!(calls[0].arguments["connection"], "acme");
     assert_eq!(rig.engine.advance(run.id).await.unwrap().state, RunState::Waiting);
 }
+
+#[tokio::test]
+async fn a_pull_request_step_asks_first_and_data_never_chooses_the_repository() {
+    use zorix_core::CodeHost;
+    let rig = rig();
+    let kind = |repo: &str, base: &str| StepKind::PullRequest {
+        host: CodeHost::Github,
+        connection: None,
+        repo: repo.into(),
+        head: "fix/{{trigger.payload.ticket}}".into(),
+        base: base.into(),
+        title: "Fix {{trigger.payload.ticket}}".into(),
+        body: None,
+        draft: true,
+        ask: Ask::Always,
+    };
+    for (repo, base) in [("{{trigger.payload.repo}}", "main"), ("acme/api", "{{trigger.payload.base}}")] {
+        let mut s = spec(vec![post("post", Ask::Never)], vec![edge("start", "post", None)]);
+        s.steps[1].kind = kind(repo, base);
+        assert!(s.validate().is_err(), "{repo} {base}");
+    }
+    let mut s = spec(vec![post("post", Ask::Never)], vec![edge("start", "post", None)]);
+    s.steps[1].kind = kind("acme/api", "main");
+    let id = rig.publish(s).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({"ticket": "ENG-7"}))).await.unwrap();
+    assert_eq!(run.state, RunState::Waiting, "{:?}", run.error);
+    assert!(rig.fake.calls().is_empty(), "nothing is opened before a yes");
+}
