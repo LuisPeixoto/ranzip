@@ -1007,7 +1007,8 @@ export type StepKind =
   | { type: "approval"; message: string; show?: string[]; timeout_ms?: number | null; then?: Then; remind?: Remind | null }
   | { type: "question"; question: string; default?: string | null; timeout_ms?: number | null; then?: Then }
   | { type: "send"; service: "slack" | "discord"; connection?: string | null; channel: string; text: string; ask?: Ask }
-  | { type: "http"; method: string; url: string; body?: string | null; ask?: Ask };
+  | { type: "http"; method: string; url: string; body?: string | null; ask?: Ask }
+  | { type: "pull_request"; host: "github" | "gitlab"; connection?: string | null; repo: string; head: string; base: string; title: string; body?: string | null; draft?: boolean; ask?: Ask };
 export type StepKindName = StepKind["type"];
 export interface WfStep {
   id: string;
