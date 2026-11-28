@@ -192,3 +192,19 @@ async fn a_sign_in_is_refused_before_anything_opens_when_it_cannot_work() {
     }
     assert!(hub.connections().await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn errors_about_servers_and_connections_carry_a_code_and_say_the_same_in_english() {
+    use zorix_core::Coded;
+    let (hub, _, _dir) = hub();
+    let missing = hub.add_connection(request(ConnectionKind::Postgres, "db", json!({}), None)).await.unwrap_err();
+    assert_eq!((missing.reason().code, missing.to_string().as_str()), ("connection.needs_host", "The host is needed."));
+    let none = hub.connection("nope").await.unwrap_err();
+    assert_eq!(none.reason().code, "connection.none");
+    assert_eq!(none.reason().args["name"], "nope");
+    // A refusal of the store keeps its own code through the hub, and the sentence the command line always printed.
+    hub.add_connection(request(ConnectionKind::Discord, "bot", json!({}), Some("t"))).await.unwrap();
+    let twice = hub.add_connection(request(ConnectionKind::Discord, "bot", json!({}), Some("t"))).await.unwrap_err();
+    assert_eq!(twice.reason().code, "connection.exists");
+    assert_eq!(twice.to_string(), "Invalid request: There is already a connection called bot.");
+}

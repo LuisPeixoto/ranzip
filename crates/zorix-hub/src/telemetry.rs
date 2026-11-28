@@ -98,9 +98,9 @@ pub fn channel() -> (Slot, Telemetry) {
 /// The address a collector listens on: `https`, or `http` only for a collector on this computer; no credentials in it; the path defaults to
 /// `/v1/traces`.
 pub fn parse_endpoint(text: &str) -> Result<Url, HubError> {
-    let bad = |why: &str| Err(HubError(why.to_string()));
+    let bad = |why: &str| Err(HubError::new(why.to_string()));
     let url =
-        Url::parse(text.trim()).map_err(|_| HubError("The telemetry address is not a valid web address.".into()))?;
+        Url::parse(text.trim()).map_err(|_| HubError::new("The telemetry address is not a valid web address."))?;
     let loopback = match url.host() {
         Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
         Some(url::Host::Ipv4(ip)) => IpAddr::V4(ip).is_loopback(),
@@ -134,10 +134,10 @@ pub fn parse_endpoint(text: &str) -> Result<Url, HubError> {
 pub fn check_header(name: &str, value: &str) -> Result<(), HubError> {
     let token = |c: char| c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c);
     if name.is_empty() || name.len() > 64 || !name.chars().all(token) {
-        return Err(HubError("A header name has letters, digits and - only, and at most 64 characters.".into()));
+        return Err(HubError::new("A header name has letters, digits and - only, and at most 64 characters."));
     }
     if value.is_empty() || value.len() > MAX_HEADER_VALUE || !value.chars().all(|c| (' '..='~').contains(&c)) {
-        return Err(HubError("A header value is one line of printable characters.".into()));
+        return Err(HubError::new("A header value is one line of printable characters."));
     }
     Ok(())
 }
@@ -150,7 +150,7 @@ fn client_for(url: &Url) -> Result<reqwest::blocking::Client, HubError> {
     if matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")) {
         builder = builder.no_proxy();
     }
-    builder.build().map_err(|e| HubError(format!("Could not prepare the connection to the collector: {e}")))
+    builder.build().map_err(|e| HubError::new(format!("Could not prepare the connection to the collector: {e}")))
 }
 
 fn build_provider(url: &Url, header: Option<(String, String)>) -> Result<SdkTracerProvider, HubError> {
@@ -167,7 +167,7 @@ fn build_provider(url: &Url, header: Option<(String, String)>) -> Result<SdkTrac
         .with_headers(headers)
         .with_timeout(EXPORT_TIMEOUT)
         .build()
-        .map_err(|e| HubError(format!("Could not prepare the export: {e}")))?;
+        .map_err(|e| HubError::new(format!("Could not prepare the export: {e}")))?;
     let batch = BatchConfigBuilder::default()
         .with_max_queue_size(QUEUE)
         .with_max_export_batch_size(BATCH)
@@ -196,12 +196,12 @@ impl Telemetry {
         // The blocking HTTP client makes its own runtime, which must not be made or dropped on an async thread.
         let built = tokio::task::spawn_blocking(move || build_provider(&url, header))
             .await
-            .map_err(|e| HubError(format!("Could not prepare the export: {e}")))??;
+            .map_err(|e| HubError::new(format!("Could not prepare the export: {e}")))??;
         let tracer = built.tracer("zorix");
         let boxed: BoxedLayer = Box::new(tracing_opentelemetry::layer().with_tracer(tracer));
         self.handle
             .modify(|slot| *slot = Some(boxed))
-            .map_err(|e| HubError(format!("Could not start the export: {e}")))?;
+            .map_err(|e| HubError::new(format!("Could not start the export: {e}")))?;
         let old = self.provider.lock().replace(built);
         if let Some(old) = old {
             let _ = tokio::task::spawn_blocking(move || old.shutdown_with_timeout(FLUSH)).await;
@@ -216,11 +216,11 @@ impl Telemetry {
         let header = header_of(settings, secrets);
         // The blocking HTTP client makes its own runtime: build it on a thread that is in none.
         let built = std::thread::scope(|scope| scope.spawn(|| build_provider(&url, header)).join())
-            .map_err(|_| HubError("Could not prepare the export.".into()))??;
+            .map_err(|_| HubError::new("Could not prepare the export."))??;
         let boxed: BoxedLayer = Box::new(tracing_opentelemetry::layer().with_tracer(built.tracer("zorix")));
         self.handle
             .modify(|slot| *slot = Some(boxed))
-            .map_err(|e| HubError(format!("Could not start the export: {e}")))?;
+            .map_err(|e| HubError::new(format!("Could not start the export: {e}")))?;
         *self.provider.lock() = Some(built);
         Ok(())
     }

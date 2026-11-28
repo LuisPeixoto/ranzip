@@ -63,7 +63,7 @@ impl Hub {
     pub async fn templates(&self) -> Result<Vec<TemplateInfo>, HubError> {
         let mut out = Vec::new();
         for starter in starters::all() {
-            let parsed = format::parse(starter.agent).map_err(HubError)?;
+            let parsed = format::parse(starter.agent).map_err(HubError::new)?;
             let slug = parsed.spec.slug.clone();
             let installed = self.agents.agent_by_slug(&self.tenant, &slug).await?.is_some();
             out.push(TemplateInfo {
@@ -85,7 +85,7 @@ impl Hub {
     pub async fn add_template(&self, id: &str, rename: Option<&str>) -> Result<TemplateInstalled, HubError> {
         let starter = starters::get(id).ok_or_else(|| {
             let known: Vec<&str> = starters::all().iter().map(|s| s.id).collect();
-            HubError(format!("There is no template called {id}. The templates are: {}.", known.join(", ")))
+            HubError::new(format!("There is no template called {id}. The templates are: {}.", known.join(", ")))
         })?;
         let now = SystemClock.now();
         let mut skills = Vec::new();
@@ -96,16 +96,16 @@ impl Hub {
                 library.import_files(files, Some(name), Some("built-in template".to_string()), now)
             })
             .await
-            .map_err(|e| HubError(e.to_string()))?
-            .map_err(|e| HubError(e.to_string()))?;
+            .map_err(|e| HubError::new(e.to_string()))?
+            .map_err(|e| HubError::new(e.to_string()))?;
             self.agents.record_skill(&self.tenant, record.clone()).await?;
             skills.push(record);
         }
         let imported = self.import_agent(starter.agent, rename, Some(format!("From the {id} template."))).await?;
         let mut cases = 0;
         for text in starter.cases {
-            let case: EvalCase = serde_json::from_str(text).map_err(|e| HubError(e.to_string()))?;
-            case.validate().map_err(|e| HubError(e.to_string()))?;
+            let case: EvalCase = serde_json::from_str(text).map_err(|e| HubError::new(e.to_string()))?;
+            case.validate().map_err(|e| HubError::new(e.to_string()))?;
             self.agents.put_eval_case(&self.tenant, imported.agent.id, case, now).await?;
             cases += 1;
         }
@@ -119,17 +119,16 @@ impl Hub {
 
     /// One agent by name, with its newest version.
     pub async fn agent(&self, slug: &str) -> Result<(Agent, AgentVersion), HubError> {
-        let slug = AgentSlug::new(slug).map_err(HubError)?;
-        let agent = self
-            .agents
-            .agent_by_slug(&self.tenant, &slug)
-            .await?
-            .ok_or_else(|| HubError(format!("There is no agent called {slug}. `zorix agent list` shows them.")))?;
+        let slug = AgentSlug::new(slug).map_err(HubError::new)?;
+        let agent =
+            self.agents.agent_by_slug(&self.tenant, &slug).await?.ok_or_else(|| {
+                HubError::new(format!("There is no agent called {slug}. `zorix agent list` shows them."))
+            })?;
         let version = self
             .agents
             .version(&self.tenant, agent.id, agent.current_version)
             .await?
-            .ok_or_else(|| HubError(format!("The newest version of {slug} is missing.")))?;
+            .ok_or_else(|| HubError::new(format!("The newest version of {slug} is missing.")))?;
         Ok((agent, version))
     }
 
@@ -143,7 +142,7 @@ impl Hub {
                     .agents
                     .version(&self.tenant, agent.id, n)
                     .await?
-                    .ok_or_else(|| HubError(format!("{} has no version {n}.", agent.slug)))?;
+                    .ok_or_else(|| HubError::new(format!("{} has no version {n}.", agent.slug)))?;
                 Ok((agent, found))
             }
         }
@@ -158,18 +157,18 @@ impl Hub {
         rename: Option<&str>,
         note: Option<String>,
     ) -> Result<Imported, HubError> {
-        let parsed = format::parse(file).map_err(HubError)?;
+        let parsed = format::parse(file).map_err(HubError::new)?;
         let mut current: HashMap<String, String> = HashMap::new();
         for skill in parsed.skills.iter().filter(|s| s.hash.is_none()) {
             if let Some(record) = self.agents.skill(&self.tenant, &skill.name).await? {
                 current.insert(skill.name.clone(), record.hash);
             }
         }
-        let mut spec = parsed.into_spec(|name| current.get(name).cloned()).map_err(HubError)?;
+        let mut spec = parsed.into_spec(|name| current.get(name).cloned()).map_err(HubError::new)?;
         // A pinned skill whose files are not here would fail at the first run: say so now.
         for pin in &spec.skills {
             if !self.skills.has(&pin.hash) {
-                return Err(HubError(format!(
+                return Err(HubError::new(format!(
                     "The skill {} ({}) is not in the library. Import its folder first (`zorix skill import`), or give the folder with `zorix agent import FILE --skills DIR`.",
                     pin.name,
                     &pin.hash[..pin.hash.len().min(8)]
@@ -177,7 +176,7 @@ impl Hub {
             }
         }
         if let Some(rename) = rename {
-            spec.slug = AgentSlug::new(rename).map_err(HubError)?;
+            spec.slug = AgentSlug::new(rename).map_err(HubError::new)?;
         }
         self.save_spec(spec, note).await
     }
@@ -219,27 +218,28 @@ impl Hub {
         let mut written = Vec::new();
         for pin in &found.spec.skills {
             if !self.skills.has(&pin.hash) {
-                return Err(HubError(format!(
+                return Err(HubError::new(format!(
                     "The files of the skill {} are not in the library any more (they were cleaned up).",
                     pin.name
                 )));
             }
             let target = dir.join(&pin.name);
             if target.exists() {
-                return Err(HubError(format!("{} already exists. Choose an empty folder.", target.display())));
+                return Err(HubError::new(format!("{} already exists. Choose an empty folder.", target.display())));
             }
             let record = self.agents.skill_version(&self.tenant, &pin.name, &pin.hash).await?;
             let files: Vec<String> = match record {
                 Some(r) => r.files.into_iter().map(|f| f.path).collect(),
-                None => return Err(HubError(format!("The skill {} is not known here.", pin.name))),
+                None => return Err(HubError::new(format!("The skill {} is not known here.", pin.name))),
             };
             for rel in files {
-                let bytes = self.skills.read(&pin.hash, &rel, 20 * 1024 * 1024).map_err(|e| HubError(e.to_string()))?;
+                let bytes =
+                    self.skills.read(&pin.hash, &rel, 20 * 1024 * 1024).map_err(|e| HubError::new(e.to_string()))?;
                 let out = target.join(&rel);
                 if let Some(parent) = out.parent() {
-                    std::fs::create_dir_all(parent).map_err(|e| HubError(e.to_string()))?;
+                    std::fs::create_dir_all(parent).map_err(|e| HubError::new(e.to_string()))?;
                 }
-                std::fs::write(&out, bytes).map_err(|e| HubError(e.to_string()))?;
+                std::fs::write(&out, bytes).map_err(|e| HubError::new(e.to_string()))?;
             }
             written.push(pin.name.clone());
         }
@@ -263,7 +263,7 @@ impl Hub {
     pub async fn rollback_agent(&self, slug: &str, to: u32) -> Result<AgentVersion, HubError> {
         let (agent, _) = self.agent(slug).await?;
         if self.agents.version(&self.tenant, agent.id, to).await?.is_none() {
-            return Err(HubError(format!(
+            return Err(HubError::new(format!(
                 "{} has no version {to}. `zorix agent versions {}` lists them.",
                 agent.slug, agent.slug
             )));
@@ -280,7 +280,7 @@ impl Hub {
         resolver: &dyn ModelResolver,
     ) -> Result<NewExecution, HubError> {
         let (agent, found) = self.agent_version(slug, version).await?;
-        prepare(&agent, &found, ask, &*self.agents, resolver).await.map_err(|e| HubError(e.to_string()))
+        prepare(&agent, &found, ask, &*self.agents, resolver).await.map_err(|e| HubError::new(e.to_string()))
     }
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -296,8 +296,8 @@ impl Hub {
             if is_zip { library.import_zip(&owned, None, now) } else { library.import_folder(&owned, None, now) }
         })
         .await
-        .map_err(|e| HubError(e.to_string()))?
-        .map_err(|e| HubError(e.to_string()))?;
+        .map_err(|e| HubError::new(e.to_string()))?
+        .map_err(|e| HubError::new(e.to_string()))?;
         self.agents.record_skill(&self.tenant, record.clone()).await?;
         Ok(record)
     }
@@ -312,7 +312,7 @@ impl Hub {
         self.agents
             .skill(&self.tenant, name)
             .await?
-            .ok_or_else(|| HubError(format!("There is no skill called {name}. `zorix skill list` shows them.")))
+            .ok_or_else(|| HubError::new(format!("There is no skill called {name}. `zorix skill list` shows them.")))
     }
 
     /// Forget a skill. Agents that pinned it keep working until its files are cleaned up.
@@ -320,7 +320,7 @@ impl Hub {
         if self.agents.remove_skill(&self.tenant, name).await? {
             Ok(())
         } else {
-            Err(HubError(format!("There is no skill called {name}.")))
+            Err(HubError::new(format!("There is no skill called {name}.")))
         }
     }
 
@@ -331,7 +331,7 @@ impl Hub {
         let library = self.skills.clone();
         tokio::task::spawn_blocking(move || library.gc(&keep))
             .await
-            .map_err(|e| HubError(e.to_string()))?
-            .map_err(|e| HubError(e.to_string()))
+            .map_err(|e| HubError::new(e.to_string()))?
+            .map_err(|e| HubError::new(e.to_string()))
     }
 }

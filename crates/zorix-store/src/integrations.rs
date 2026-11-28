@@ -12,8 +12,8 @@ use serde_json::Value;
 use zorix_core::integrations::{MAX_CONNECTIONS, MAX_MCP_SERVERS, MAX_TOOLS_PER_SERVER};
 use zorix_core::{
     Connection, ConnectionId, ConnectionKind, ConnectionPatch, ConnectionTest, Error, IntegrationStore, McpServer,
-    McpServerId, McpToolPin, McpTransport, NewConnection, NewMcpServer, ObservedTool, PinAction, PinStatus, Result,
-    ServerSandbox, TenantId, Timestamp, ToolTrust, valid_name,
+    McpServerId, McpToolPin, McpTransport, NewConnection, NewMcpServer, ObservedTool, PinAction, PinStatus, Reason,
+    Result, ServerSandbox, TenantId, Timestamp, ToolTrust, valid_name,
 };
 
 /// Stores integrations in the same SQLite file as everything else.
@@ -22,8 +22,8 @@ pub struct SqliteIntegrationStore {
     conn: Arc<Mutex<Db>>,
 }
 
-fn invalid(what: impl Into<String>) -> Error {
-    Error::InvalidInput(what.into())
+fn refused<const N: usize>(code: &'static str, args: [(&'static str, String); N]) -> Error {
+    Error::Refused(Box::new(Reason::new(code, args)))
 }
 
 fn parse<T: serde::de::DeserializeOwned>(text: &str) -> Result<T> {
@@ -247,27 +247,24 @@ impl IntegrationStore for SqliteIntegrationStore {
 
     async fn add_mcp_server(&self, tenant: &TenantId, new: NewMcpServer, now: Timestamp) -> Result<McpServer> {
         if !valid_name(&new.name) {
-            return Err(invalid(format!(
-                "“{}” is not a valid server name: use 1 to 32 lowercase letters, digits, '-' or '_', starting with a letter or digit.",
-                new.name
-            )));
+            return Err(refused("mcp.server_name_invalid", [("name", new.name.clone())]));
         }
         if let McpTransport::Stdio { env, .. } = &new.transport {
-            zorix_core::integrations::validate_env(env).map_err(invalid)?;
+            zorix_core::integrations::validate_env(env).map_err(|reason| Error::Refused(Box::new(reason)))?;
         }
         self.with(|conn| {
             let count: i64 = conn
                 .query_row("SELECT COUNT(*) FROM mcp_servers WHERE tenant = ?1", params![tenant.as_str()], |r| r.get(0))
                 .map_err(storage)?;
             if count >= MAX_MCP_SERVERS as i64 {
-                return Err(invalid(format!("There are already {MAX_MCP_SERVERS} MCP servers. Remove one first.")));
+                return Err(refused("mcp.too_many_servers", [("max", MAX_MCP_SERVERS.to_string())]));
             }
             let taken: Option<i64> = conn
                 .query_row("SELECT 1 FROM mcp_servers WHERE tenant = ?1 AND name = ?2", params![tenant.as_str(), new.name], |r| r.get(0))
                 .optional()
                 .map_err(storage)?;
             if taken.is_some() {
-                return Err(invalid(format!("There is already an MCP server called {}.", new.name)));
+                return Err(refused("mcp.server_exists", [("name", new.name.clone())]));
             }
             let id = McpServerId::new();
             // Every new local server starts confined, whoever added it and however: the default is decided here, once.
@@ -296,7 +293,7 @@ impl IntegrationStore for SqliteIntegrationStore {
 
     async fn update_mcp_server(&self, tenant: &TenantId, server: McpServer, now: Timestamp) -> Result<McpServer> {
         if let McpTransport::Stdio { env, .. } = &server.transport {
-            zorix_core::integrations::validate_env(env).map_err(invalid)?;
+            zorix_core::integrations::validate_env(env).map_err(|reason| Error::Refused(Box::new(reason)))?;
         }
         self.with(|conn| {
             let changed = conn
@@ -326,7 +323,7 @@ impl IntegrationStore for SqliteIntegrationStore {
         now: Timestamp,
     ) -> Result<McpServer> {
         if let Some(sandbox) = &sandbox {
-            sandbox.validate().map_err(invalid)?;
+            sandbox.validate().map_err(|reason| Error::Refused(Box::new(reason)))?;
         }
         self.with(|conn| {
             let changed = conn
@@ -393,10 +390,10 @@ impl IntegrationStore for SqliteIntegrationStore {
         now: Timestamp,
     ) -> Result<Vec<McpToolPin>> {
         if observed.len() > MAX_TOOLS_PER_SERVER {
-            return Err(invalid(format!(
-                "The server lists {} tools; ZORIX keeps at most {MAX_TOOLS_PER_SERVER} per server.",
-                observed.len()
-            )));
+            return Err(refused(
+                "mcp.too_many_tools",
+                [("count", observed.len().to_string()), ("max", MAX_TOOLS_PER_SERVER.to_string())],
+            ));
         }
         self.with(|conn| {
             owns(conn, tenant, server)?;
@@ -455,7 +452,7 @@ impl IntegrationStore for SqliteIntegrationStore {
         now: Timestamp,
     ) -> Result<McpToolPin> {
         if by.trim().is_empty() {
-            return Err(invalid("Say who is reviewing."));
+            return Err(refused("mcp.reviewer_needed", []));
         }
         self.with(|conn| {
             owns(conn, tenant, server)?;
@@ -463,14 +460,12 @@ impl IntegrationStore for SqliteIntegrationStore {
             match action {
                 PinAction::Approve { hash } => {
                     if !pin.listed {
-                        return Err(invalid(format!("The server does not list {tool} any more, so there is nothing to approve.")));
+                        return Err(refused("mcp.tool_gone", [("tool", tool.to_string())]));
                     }
                     if let Some(shown) = hash
                         && *shown != pin.seen_hash
                     {
-                        return Err(invalid(format!(
-                            "The server changed {tool} after you looked at it, so it was not approved. Read what it says now and approve again."
-                        )));
+                        return Err(refused("mcp.tool_changed", [("tool", tool.to_string())]));
                     }
                     conn.execute(
                         "UPDATE mcp_tool_pins SET status = 'pinned', approved_hash = seen_hash, approved = seen, approved_by = ?3, approved_at = ?4, updated_at = ?4 WHERE server_id = ?1 AND tool = ?2",
@@ -502,13 +497,11 @@ impl IntegrationStore for SqliteIntegrationStore {
             let pin = load_pin(conn, server, tool)?;
             if trust == ToolTrust::ReadOnlyNoAsk {
                 if pin.status != PinStatus::Pinned {
-                    return Err(invalid("Approve the tool's definition before choosing not to be asked."));
+                    return Err(refused("mcp.approve_first", []));
                 }
                 let approved = pin.approved.as_ref().unwrap_or(&pin.seen);
                 if !reports_read_only(approved) {
-                    return Err(invalid(format!(
-                        "{tool} does not report itself as read-only (or it reaches outside the server), so it always asks."
-                    )));
+                    return Err(refused("mcp.not_read_only", [("tool", tool.to_string())]));
                 }
             }
             conn.execute(
@@ -544,20 +537,17 @@ impl IntegrationStore for SqliteIntegrationStore {
 
     async fn add_connection(&self, tenant: &TenantId, new: NewConnection, now: Timestamp) -> Result<Connection> {
         if !valid_name(&new.name) {
-            return Err(invalid(format!(
-                "“{}” is not a valid connection name: use 1 to 32 lowercase letters, digits, '-' or '_', starting with a letter or digit.",
-                new.name
-            )));
+            return Err(refused("connection.name_invalid", [("name", new.name.clone())]));
         }
         self.with(|conn| {
             let count: i64 = conn
                 .query_row("SELECT COUNT(*) FROM connections WHERE tenant = ?1", params![tenant.as_str()], |r| r.get(0))
                 .map_err(storage)?;
             if count >= MAX_CONNECTIONS as i64 {
-                return Err(invalid(format!("There are already {MAX_CONNECTIONS} connections. Remove one first.")));
+                return Err(refused("connection.too_many", [("max", MAX_CONNECTIONS.to_string())]));
             }
             if one_connection(conn, tenant, "name", &new.name)?.is_some() {
-                return Err(invalid(format!("There is already a connection called {}.", new.name)));
+                return Err(refused("connection.exists", [("name", new.name.clone())]));
             }
             let id = ConnectionId::new();
             conn.execute(

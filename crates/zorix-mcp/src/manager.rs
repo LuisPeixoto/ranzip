@@ -561,7 +561,9 @@ impl McpManager {
                 .await
             {
                 Ok(_) => approved += 1,
-                Err(zorix_core::Error::InvalidInput(_)) => {}
+                // Changed or gone since it was shown: left waiting for another look.
+                Err(zorix_core::Error::Refused(reason))
+                    if matches!(reason.code, "mcp.tool_changed" | "mcp.tool_gone") => {}
                 Err(other) => return Err(other),
             }
         }

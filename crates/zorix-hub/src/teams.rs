@@ -75,12 +75,11 @@ impl Hub {
 
     /// One team by name.
     pub async fn team(&self, slug: &str) -> Result<TeamCard, HubError> {
-        let slug = AgentSlug::new(slug).map_err(HubError)?;
-        let team = self
-            .agents
-            .team(&self.tenant, &slug)
-            .await?
-            .ok_or_else(|| HubError(format!("There is no team called {slug}. `zorix team list` shows them.")))?;
+        let slug = AgentSlug::new(slug).map_err(HubError::new)?;
+        let team =
+            self.agents.team(&self.tenant, &slug).await?.ok_or_else(|| {
+                HubError::new(format!("There is no team called {slug}. `zorix team list` shows them."))
+            })?;
         self.team_card(team).await
     }
 
@@ -92,7 +91,7 @@ impl Hub {
         let cards = self.agent_cards(false).await?;
         for name in std::iter::once(&team.lead).chain(team.members.iter()) {
             if !cards.iter().any(|c| c.slug == name.as_str()) {
-                return Err(HubError(format!(
+                return Err(HubError::new(format!(
                     "There is no agent called {name} (or it is archived), so it cannot be in a team. `zorix agent list` shows them."
                 )));
             }
@@ -103,11 +102,11 @@ impl Hub {
 
     /// Delete a team. The agents in it stay.
     pub async fn remove_team(&self, slug: &str) -> Result<(), HubError> {
-        let parsed = AgentSlug::new(slug).map_err(HubError)?;
+        let parsed = AgentSlug::new(slug).map_err(HubError::new)?;
         if self.agents.remove_team(&self.tenant, &parsed).await? {
             Ok(())
         } else {
-            Err(HubError(format!("There is no team called {slug}.")))
+            Err(HubError::new(format!("There is no team called {slug}.")))
         }
     }
 
@@ -120,7 +119,7 @@ impl Hub {
     ) -> Result<NewExecution, HubError> {
         let card = self.team(slug).await?;
         if let Some(gone) = card.missing.first() {
-            return Err(HubError(format!(
+            return Err(HubError::new(format!(
                 "The team {slug} lists {gone}, which is not an agent any more. Change the team (or add that agent back)."
             )));
         }
@@ -133,7 +132,7 @@ impl Hub {
     pub async fn team_templates(&self) -> Result<Vec<TeamTemplate>, HubError> {
         let mut out = Vec::new();
         for t in starters::teams() {
-            let slug = AgentSlug::new(t.id).map_err(HubError)?;
+            let slug = AgentSlug::new(t.id).map_err(HubError::new)?;
             out.push(TeamTemplate {
                 id: t.id.into(),
                 name: t.name.into(),
@@ -153,23 +152,30 @@ impl Hub {
     pub async fn add_team_template(&self, id: &str) -> Result<TeamInstalled, HubError> {
         let template = starters::team(id).ok_or_else(|| {
             let known: Vec<&str> = starters::teams().iter().map(|t| t.id).collect();
-            HubError(format!("There is no team template called {id}. The team templates are: {}.", known.join(", ")))
+            HubError::new(format!(
+                "There is no team template called {id}. The team templates are: {}.",
+                known.join(", ")
+            ))
         })?;
         let mut added = Vec::new();
         for agent in std::iter::once(&template.lead).chain(template.members.iter()) {
-            let slug = AgentSlug::new(*agent).map_err(HubError)?;
+            let slug = AgentSlug::new(*agent).map_err(HubError::new)?;
             if self.agents.agent_by_slug(&self.tenant, &slug).await?.is_none() {
                 added.push(self.add_template(agent, None).await?);
             }
         }
         let team = Team {
             tenant: self.tenant.clone(),
-            slug: AgentSlug::new(template.id).map_err(HubError)?,
+            slug: AgentSlug::new(template.id).map_err(HubError::new)?,
             name: template.name.into(),
             description: template.description.into(),
             avatar: Avatar { emoji: template.emoji.into(), color: template.color.into() },
-            lead: AgentSlug::new(template.lead).map_err(HubError)?,
-            members: template.members.iter().map(|m| AgentSlug::new(*m).map_err(HubError)).collect::<Result<_, _>>()?,
+            lead: AgentSlug::new(template.lead).map_err(HubError::new)?,
+            members: template
+                .members
+                .iter()
+                .map(|m| AgentSlug::new(*m).map_err(HubError::new))
+                .collect::<Result<_, _>>()?,
             updated_at: SystemClock.now(),
         };
         let saved = self.save_team(team).await?;
