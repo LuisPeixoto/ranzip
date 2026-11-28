@@ -162,6 +162,8 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
         .install(
             Engine::builder(repository, gateway)
                 .tools(registry)
+                // A call to a tool of a server that is still connecting waits for it.
+                .arrivals(Arc::new(hub.manager.clone()))
                 .delegation(hub.planner(router.clone()))
                 .calibration(calibration.clone())
                 .settings(settings)

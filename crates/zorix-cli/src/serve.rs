@@ -25,6 +25,10 @@ pub async fn serve(home: &Path, tenant: TenantId, printer: Printer, args: ServeA
         .map_err(|e| CliError(e.to_string()))?;
     let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =
         vec![zorix_projects::runtime::ticker(&app.projects), zorix_workforce::runtime::ticker(&app.workforce)];
+    // The servers that were left on, as in the app: workflows use their tools. This does not wait for them; a run that needs one does.
+    if let Err(error) = app.hub.manager.start_all().await {
+        eprintln!("zorix: some MCP servers did not start: {error}");
+    }
     let host =
         workflows.start_host_with(secrets(&config), webhook, tickers).await.map_err(|e| CliError(e.to_string()))?;
 
