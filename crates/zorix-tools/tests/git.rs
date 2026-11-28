@@ -205,11 +205,19 @@ async fn a_repository_that_could_run_something_is_not_used_and_nothing_runs() {
         }
         git(&rig.work, &["config", "--unset", key]);
     }
-    // The same through an included file.
-    write(&rig.work.join(".git/extra"), &format!("[core]\n\tsshCommand = {command}\n"));
+    // The same through an included file. Git writes it, so a Windows path in the command is escaped as git reads it.
+    git(&rig.work, &["config", "--file", ".git/extra", "core.sshCommand", &command]);
     git(&rig.work, &["config", "include.path", "extra"]);
     assert!(call(&rig, "git.status", everything(), json!({})).await.unwrap_err().contains("include.path"));
     assert!(!marker.exists(), "nothing the repository configured ran");
+    // A configuration git cannot read is said to be that, not "this is no repository".
+    git(&rig.work, &["config", "--unset", "include.path"]);
+    let config = rig.work.join(".git/config");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("[broken\n");
+    std::fs::write(&config, text).unwrap();
+    let error = call(&rig, "git.status", everything(), json!({})).await.unwrap_err();
+    assert!(error.contains("bad config"), "{error}");
 }
 
 #[tokio::test]

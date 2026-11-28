@@ -217,7 +217,11 @@ impl Repo {
             )
             .await?;
         if !found.ok {
-            return Err(failed("The workspace folder is not the top of a git repository."));
+            // Git's own words say whether there is no repository or one it cannot read.
+            return Err(failed(format!(
+                "The workspace folder is not the top of a git repository git can use: {}",
+                found.stderr
+            )));
         }
         let mut lines = found.stdout.lines();
         let real = |line: Option<&str>| line.and_then(|l| std::fs::canonicalize(repo.root.join(l)).ok());
