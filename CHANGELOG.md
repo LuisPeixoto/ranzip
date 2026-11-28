@@ -9,6 +9,7 @@ Phase 12: the tools, integrations and sandbox audited against the engineering gu
 
 ### Added
 
+- **New ticket trigger** ([ADR-0056](docs/adr/0056-new-ticket-trigger.md)): a workflow starts when an issue is created on GitHub, GitLab or Jira, looked for every few minutes; nothing old fires, each ticket once.
 - **Pull requests** ([ADR-0055](docs/adr/0055-pull-requests.md)): open them, read their changed files and comment on a line, on GitHub and GitLab, and a workflow **Pull request** step whose repository and target branch are written in the step.
 - **Git tools** ([ADR-0054](docs/adr/0054-git-tool.md)): `git.status`, `git.diff`, `git.log`, `git.branch`, `git.commit` and `git.push` on the repository of the workspace, with their own grants (`--allow-git`, `--allow-git-push`), nothing the repository configures ever run, and approvals that show the diff. A push sends exactly the approved commit and is never forced.
 - **Sign in to GitHub, GitLab and Jira** ([ADR-0053](docs/adr/0053-sign-in-for-native-integrations.md)) instead of pasting a token: a device code for GitHub, your browser for GitLab and Jira, with ZORIX's app ids when a build has them or your own. Tokens are renewed and kept in the keychain; pasted tokens keep working. Slack keeps taking a bot token.

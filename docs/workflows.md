@@ -21,6 +21,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | Webhook | Starts when a request arrives. A *filter* (a condition over the body) ignores requests; *signed* requires `X-Hub-Signature-256` |
 | Event | An agent or team run ended well, failed, or either, optionally one agent. Runs that workflows started do not start workflows |
 | After workflow | Another workflow finished, failed or ended. A chain is cut at 4, and a workflow never follows itself |
+| New ticket | An issue was created in a GitHub or GitLab repository or a Jira project, looked for every few minutes while the app or `zorix serve` runs ([below](#new-tickets)) |
 | Manual | `zorix workflow run`, *Test run*, the list, or *Run as › Workflow* in New run. What you write there arrives as `trigger.payload.prompt` |
 | Agent, Team | Ask an agent (a version, a model and a cost limit are optional) or a team through its lead |
 | Condition | A yes/no expression |
@@ -32,7 +33,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | HTTP request | `GET`, `POST`, `PUT`, `PATCH` or `DELETE` |
 | Pull request | Opens a pull or merge request on GitHub or GitLab, as a draft or not. The repository and the target branch are written in the step; the head branch, title and description may use values |
 
-Not yet: a "new ticket" event, an on-call rotation as the approver, and workflow budgets per period.
+Not yet: an on-call rotation as the approver, and workflow budgets per period.
 
 ## Cron expressions
 
@@ -85,6 +86,14 @@ one program owns the data folder, so only one host exists.
 
 - A schedule that fires while nothing runs is **skipped and recorded** ("Missed 3 runs while ZORIX was closed"), not replayed: a morning report is not sent at night.
 - Webhooks are **off** until you turn them on (Settings › General, or `zorix serve --webhooks`). They listen on `127.0.0.1:7788` unless you give another address.
+
+### New tickets
+
+A *New ticket* trigger ([ADR-0056](adr/0056-new-ticket-trigger.md)) names the service, the repository or project, how often to
+look (5 minutes by default) and optionally a condition such as `title contains "crash"`. The first look only marks where to
+start. Each ticket starts the workflow once, with `trigger.payload.title`, `.body`, `.author`, `.labels`, `.number`, `.url`;
+that text was written by whoever opened the ticket, so treat it as data. It uses your connection (GitHub's public issues need
+none), keeps within the service's rate limits and waits longer after failures.
 
 ### Webhooks
 
