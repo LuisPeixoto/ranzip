@@ -5,7 +5,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Phase 12: the tools, integrations and sandbox audited against the engineering guidelines (thirty findings, [the audit](docs/audits/phase-12-tools-integrations-sandbox.md)) and completed.
+Phase 12: the tools, integrations and sandbox audited against the engineering guidelines (thirty-eight findings, [the audit](docs/audits/phase-12-tools-integrations-sandbox.md)) and completed.
 
 ### Added
 
