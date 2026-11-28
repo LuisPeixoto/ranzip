@@ -233,3 +233,25 @@ async fn one_folder_written_two_ways_is_one_rule_and_the_last_choice() {
     let folders = changed.sandbox.unwrap().folders;
     assert_eq!(folders, vec![SandboxFolder { path: real.canonicalize().unwrap().display().to_string(), write: false }]);
 }
+
+#[tokio::test]
+async fn a_run_granted_one_tool_by_name_gets_that_server_started() {
+    use zorix_core::{Grants, NewMcpServer, Permission};
+    use zorix_mcp::ServerState;
+    let (hub, _, _dir) = hub();
+    for name in ["named", "unused"] {
+        let transport =
+            McpTransport::Stdio { command: "zorix-no-such-program".into(), args: vec![], env: vec![], cwd: None };
+        hub.add_server(NewMcpServer { name: name.into(), transport }, vec![]).await.unwrap();
+        hub.set_enabled(name, true).await.unwrap();
+        hub.manager.stop(hub.server(name).await.unwrap().id).await;
+    }
+    let grants = Grants::new(vec![Permission::use_tool("mcp.named.echo")]);
+
+    let trouble = hub.start_for(&grants, std::time::Duration::from_millis(300)).await.unwrap();
+
+    let names: Vec<&str> = trouble.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, vec!["named"], "its server is started and waited for");
+    let unused = hub.manager.status(hub.server("unused").await.unwrap().id).await.unwrap().unwrap().state;
+    assert!(matches!(unused, ServerState::Stopped), "{unused:?}");
+}

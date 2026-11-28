@@ -381,7 +381,13 @@ impl Hub {
         let mut wanted = Vec::new();
         for server in self.servers().await?.into_iter().filter(|s| s.enabled) {
             let probe = Permission::use_tool(&format!("mcp.{}.x", server.name));
-            let named = grants.iter().any(|g| g.resource.starts_with("mcp.") && g.covers(&probe));
+            // One of its tools by name (`mcp.files.read`), or a pattern that takes them all (`mcp.files.*`, `mcp.*`).
+            let own = format!("mcp.{}.", server.name);
+            let named = grants.iter().any(|g| {
+                g.resource.starts_with("mcp.")
+                    && g.action == probe.action
+                    && (g.resource.starts_with(&own) || g.covers(&probe))
+            });
             if named {
                 self.manager.start(server.id).await?;
                 wanted.push(server);
