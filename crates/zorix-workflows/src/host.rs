@@ -16,12 +16,13 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AgentSlug, Clock, Error, EventOn, Result, RunState, Secret, StepKind, TenantId, Timestamp, TriggerState, Workflow,
-    WorkflowId, WorkflowRun, WorkflowSpec,
+    AgentSlug, Clock, Error, EventOn, Result, RunState, Secret, StepKind, TenantId, TicketSource, Timestamp,
+    TriggerState, Workflow, WorkflowId, WorkflowRun, WorkflowSpec, canonical_hash,
 };
 use zorix_providers::SecretStore;
 
 use crate::engine::{StartRequest, WorkflowEngine};
+use crate::expr::Expr;
 use crate::schedule::{fires_between, next_fire};
 
 /// A schedule that is later than this when the host looks at it was missed, not late: it is recorded and not run.
@@ -42,6 +43,44 @@ pub trait Ticker: Send + Sync {
     async fn tick(&self);
 }
 
+/// What a look for new tickets found.
+#[derive(Clone, Debug, Default)]
+pub struct TicketLook {
+    /// The new tickets, oldest first, each with its own `ticket` id.
+    pub tickets: Vec<Value>,
+    /// Where the next look starts, kept by the host.
+    pub cursor: Value,
+}
+
+/// Why a look failed.
+#[derive(Clone, Debug)]
+pub enum TicketError {
+    /// Look again later, after at least this long when the service said.
+    Later(Option<Duration>, String),
+    /// A person has to fix something.
+    Failed(String),
+}
+
+/// Looks for tickets created since the last look. The first look (no cursor) reports nothing.
+#[async_trait]
+pub trait TicketFeed: Send + Sync {
+    /// One look.
+    async fn look(
+        &self,
+        source: TicketSource,
+        connection: Option<&str>,
+        project: &str,
+        cursor: Option<Value>,
+    ) -> std::result::Result<TicketLook, TicketError>;
+}
+
+/// Minutes between looks for tickets when the trigger names none.
+const DEFAULT_LOOK_MINUTES: u32 = 5;
+/// The longest wait after failures.
+const LONGEST_WAIT: Duration = Duration::from_secs(3600);
+/// How long a broken look (a missing connection, no permission) waits before it is tried again.
+const BROKEN_WAIT: Duration = Duration::from_secs(15 * 60);
+
 /// What the host does.
 #[derive(Clone)]
 pub struct HostConfig {
@@ -51,6 +90,8 @@ pub struct HostConfig {
     pub tick: Duration,
     /// Other work done at the end of every beat.
     pub tickers: Vec<Arc<dyn Ticker>>,
+    /// Where "new ticket" triggers look; none means they never fire.
+    pub tickets: Option<Arc<dyn TicketFeed>>,
 }
 
 impl std::fmt::Debug for HostConfig {
@@ -65,7 +106,7 @@ impl std::fmt::Debug for HostConfig {
 
 impl Default for HostConfig {
     fn default() -> Self {
-        Self { webhook: None, tick: Duration::from_secs(1), tickers: Vec::new() }
+        Self { webhook: None, tick: Duration::from_secs(1), tickers: Vec::new(), tickets: None }
     }
 }
 
@@ -150,6 +191,16 @@ pub(crate) struct Inner {
     refresh: AtomicBool,
     live: Mutex<Live>,
     tickers: Vec<Arc<dyn Ticker>>,
+    tickets: Option<Arc<dyn TicketFeed>>,
+    looks: Mutex<Looks>,
+}
+
+/// The state of the looks for tickets, per trigger.
+#[derive(Default)]
+struct Looks {
+    /// When each is looked at next, and how many looks in a row failed.
+    next: HashMap<(WorkflowId, String), (Timestamp, u32)>,
+    running: HashMap<(WorkflowId, String), JoinHandle<()>>,
 }
 
 #[derive(Default)]
@@ -463,20 +514,124 @@ impl Inner {
     }
 
     // -------------------------------------------------------------------------------------------------------------
+    // New tickets
+
+    /// Start the looks that are due, each on a task of its own, so a slow service never delays schedules or other workflows.
+    async fn look_for_tickets(self: &Arc<Self>, now: Timestamp) -> Result<()> {
+        let Some(feed) = self.tickets.clone() else { return Ok(()) };
+        for (workflow, spec) in self.workflows(now, false).await? {
+            for trigger in spec.triggers() {
+                let StepKind::NewTicket { source, connection, project, every_minutes, filter } = &trigger.kind else {
+                    continue;
+                };
+                let key = (workflow.id, trigger.id.clone());
+                let mut looks = self.looks.lock();
+                if looks.running.get(&key).is_some_and(|task| !task.is_finished())
+                    || looks.next.get(&key).is_some_and(|(at, _)| *at > now)
+                {
+                    continue;
+                }
+                let every = Duration::from_secs(u64::from(every_minutes.unwrap_or(DEFAULT_LOOK_MINUTES).max(1)) * 60);
+                let trigger = TicketTrigger {
+                    source: *source,
+                    connection: connection.clone(),
+                    project: project.clone(),
+                    filter: filter.clone(),
+                    every,
+                };
+                let (inner, feed, workflow) = (self.clone(), feed.clone(), workflow.clone());
+                let step = key.1.clone();
+                let task = tokio::spawn(async move { inner.look(feed, workflow, step, trigger, now).await });
+                looks.running.insert(key, task);
+            }
+        }
+        Ok(())
+    }
+
+    async fn look(
+        self: Arc<Self>,
+        feed: Arc<dyn TicketFeed>,
+        workflow: Workflow,
+        step: String,
+        trigger: TicketTrigger,
+        now: Timestamp,
+    ) {
+        let key = (workflow.id, step.clone());
+        // A trigger pointed somewhere else starts afresh: its cursor belongs to what it watched.
+        let watched = canonical_hash(&json!([trigger.source, trigger.connection, trigger.project]));
+        let meta = format!("cursor.ticket.{}.{step}.{}", workflow.id, &watched[..16]);
+        let store = self.engine.store();
+        let cursor = match store.meta(&self.tenant, &meta).await {
+            Ok(text) => text.and_then(|t| serde_json::from_str(&t).ok()),
+            Err(error) => {
+                tracing::warn!(workflow = %workflow.slug, "the ticket cursor could not be read: {error}");
+                return;
+            }
+        };
+        let failures = self.looks.lock().next.get(&key).map_or(0, |(_, failures)| *failures);
+        let (wait, failures) =
+            match feed.look(trigger.source, trigger.connection.as_deref(), &trigger.project, cursor).await {
+                Ok(found) => {
+                    for ticket in found.tickets {
+                        let Some(id) = ticket["ticket"].as_str().map(str::to_string) else { continue };
+                        if let Some(filter) = &trigger.filter
+                            && !Expr::parse(filter).is_ok_and(|expr| expr.test(&ticket))
+                        {
+                            continue;
+                        }
+                        match self.already_fired(workflow.id, "ticket", &id).await {
+                            Ok(false) => {
+                                self.fire(&workflow, &step, ticket, 0, None).await;
+                            }
+                            Ok(true) => {}
+                            Err(error) => tracing::warn!(workflow = %workflow.slug, "{error}"),
+                        }
+                    }
+                    // Kept after firing: a stop in between looks again, and what already ran is not run twice.
+                    if let Err(error) = store.set_meta(&self.tenant, &meta, &found.cursor.to_string()).await {
+                        tracing::warn!(workflow = %workflow.slug, "the ticket cursor could not be kept: {error}");
+                    }
+                    (trigger.every, 0)
+                }
+                Err(TicketError::Later(asked, why)) => {
+                    tracing::warn!(workflow = %workflow.slug, step, "looking for tickets will be tried later: {why}");
+                    let backoff = trigger.every.saturating_mul(2u32.saturating_pow(failures.min(10))).min(LONGEST_WAIT);
+                    (asked.unwrap_or_default().max(backoff), failures + 1)
+                }
+                Err(TicketError::Failed(why)) => {
+                    tracing::warn!(workflow = %workflow.slug, step, "looking for tickets failed: {why}");
+                    (trigger.every.max(BROKEN_WAIT), failures + 1)
+                }
+            };
+        let at = Timestamp(now.millis().saturating_add(i64::try_from(wait.as_millis()).unwrap_or(i64::MAX)));
+        self.looks.lock().next.insert(key, (at, failures));
+    }
+
+    // -------------------------------------------------------------------------------------------------------------
     // One beat
 
-    async fn beat(&self) -> Result<()> {
+    async fn beat(self: &Arc<Self>) -> Result<()> {
         let now = self.clock.now();
         let force = self.refresh.swap(false, Ordering::SeqCst);
         self.reconcile(now, force).await?;
         self.fire_due(now).await?;
         self.poll_events(now).await?;
+        self.look_for_tickets(now).await?;
         self.engine.tick().await?;
         for ticker in &self.tickers {
             ticker.tick().await;
         }
         Ok(())
     }
+}
+
+/// What one "new ticket" trigger watches.
+struct TicketTrigger {
+    source: TicketSource,
+    connection: Option<String>,
+    project: String,
+    filter: Option<String>,
+    every: Duration,
 }
 
 fn matches(on: EventOn, ok: bool, failed: bool) -> bool {
@@ -507,6 +662,8 @@ impl WorkflowHost {
             refresh: AtomicBool::new(false),
             live: Mutex::new(Live::default()),
             tickers: config.tickers.clone(),
+            tickets: config.tickets.clone(),
+            looks: Mutex::default(),
         });
         inner.engine.recover().await?;
         let cancel = CancellationToken::new();
@@ -560,7 +717,13 @@ impl WorkflowHost {
 
     /// One round of everything, now. For tests and for a command that should not wait for the next beat.
     pub async fn beat_now(&self) -> Result<()> {
-        self.inner.beat().await
+        self.inner.beat().await?;
+        // The looks that started are part of the round.
+        let looking: Vec<JoinHandle<()>> = self.inner.looks.lock().running.drain().map(|(_, task)| task).collect();
+        for task in looking {
+            let _ = task.await;
+        }
+        Ok(())
     }
 
     /// The secret in a workflow's webhook address, made when first asked.

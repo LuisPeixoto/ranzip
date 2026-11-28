@@ -8704,6 +8704,7 @@ dependencies = [
  "zorix-agents",
  "zorix-core",
  "zorix-hub",
+ "zorix-integrations",
  "zorix-providers",
  "zorix-runtime",
  "zorix-store",

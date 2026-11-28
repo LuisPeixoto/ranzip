@@ -396,6 +396,22 @@ pub enum StepKind {
         #[serde(default)]
         ask: Ask,
     },
+    /// Starts when an issue is created in a repository or project (looked for every few minutes).
+    NewTicket {
+        /// Where to look.
+        source: TicketSource,
+        /// The connection to use; the only one of that service when absent.
+        #[serde(default)]
+        connection: Option<String>,
+        /// The repository (`owner/name`, `group/project`) or the Jira project key.
+        project: String,
+        /// Minutes between looks (5 when absent, at least 1).
+        #[serde(default)]
+        every_minutes: Option<u32>,
+        /// A condition over the ticket; tickets that do not match are ignored.
+        #[serde(default)]
+        filter: Option<String>,
+    },
     /// Opens a pull request (merge request).
     PullRequest {
         /// Where the repository is.
@@ -421,6 +437,18 @@ pub enum StepKind {
         #[serde(default)]
         ask: Ask,
     },
+}
+
+/// Where tickets are looked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TicketSource {
+    /// GitHub issues.
+    Github,
+    /// GitLab issues.
+    Gitlab,
+    /// Jira issues.
+    Jira,
 }
 
 /// Where a repository is hosted.
@@ -457,7 +485,8 @@ impl StepKind {
             | StepKind::Schedule { .. }
             | StepKind::Webhook { .. }
             | StepKind::Event { .. }
-            | StepKind::AfterWorkflow { .. } => StepClass::Trigger,
+            | StepKind::AfterWorkflow { .. }
+            | StepKind::NewTicket { .. } => StepClass::Trigger,
             StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. } => StepClass::Agent,
             StepKind::Condition { .. } | StepKind::Wait { .. } => StepClass::Logic,
             StepKind::Approval { .. } | StepKind::Question { .. } => StepClass::Approval,
@@ -478,6 +507,7 @@ impl StepKind {
             StepKind::Webhook { .. } => "webhook",
             StepKind::Event { .. } => "event",
             StepKind::AfterWorkflow { .. } => "after_workflow",
+            StepKind::NewTicket { .. } => "new_ticket",
             StepKind::Agent { .. } => "agent",
             StepKind::Team { .. } => "team",
             StepKind::Condition { .. } => "condition",
@@ -512,6 +542,14 @@ impl StepKind {
                 }
             }
             StepKind::AfterWorkflow { workflow, .. } => format!("After {workflow}"),
+            StepKind::NewTicket { source, project, .. } => {
+                let name = match source {
+                    TicketSource::Github => "GitHub",
+                    TicketSource::Gitlab => "GitLab",
+                    TicketSource::Jira => "Jira",
+                };
+                format!("{name} · new issue in {project}")
+            }
             _ => return None,
         })
     }
@@ -809,6 +847,18 @@ fn validate_kind(step: &Step) -> Result<()> {
         }
         StepKind::Event { .. } => {}
         StepKind::AfterWorkflow { .. } => {}
+        StepKind::NewTicket { project, every_minutes, filter, .. } => {
+            text_ok(&format!("Step {id}: the repository or project"), project, 200)?;
+            if project.contains("{{") {
+                return bad(format!("Step {id}: the repository or project is written in the step."));
+            }
+            if every_minutes.is_some_and(|m| !(1..=1440).contains(&m)) {
+                return bad(format!("Step {id}: it is looked for every 1 to 1440 minutes."));
+            }
+            if let Some(filter) = filter {
+                text_ok(&format!("Step {id}: the filter"), filter, 500)?;
+            }
+        }
         StepKind::Agent { prompt, version, max_cost_micros, .. } => {
             text_ok(&format!("Step {id}: the prompt"), prompt, MAX_TEXT)?;
             if *version == Some(0) {

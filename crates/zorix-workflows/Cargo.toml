@@ -13,6 +13,7 @@ publish.workspace = true
 zorix-core.workspace = true
 zorix-agents.workspace = true
 zorix-hub.workspace = true
+zorix-integrations.workspace = true
 zorix-runtime.workspace = true
 zorix-store.workspace = true
 async-trait.workspace = true
