@@ -31,7 +31,7 @@ fn failed(message: impl Into<String>) -> ToolError {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Forge {
+pub(crate) enum Forge {
     Github,
     Gitlab,
 }
@@ -290,7 +290,11 @@ fn number(args: &Value) -> Result<u64, ToolError> {
 }
 
 fn repo_of(forge: Forge, args: &Value) -> Result<String, ToolError> {
-    let repo = text(args, "repo").ok_or_else(|| failed("repo is missing."))?;
+    repo_name(forge, text(args, "repo").ok_or_else(|| failed("repo is missing."))?)
+}
+
+/// A repository named as the forge names it, with nothing that could wander in a path.
+pub(crate) fn repo_name(forge: Forge, repo: &str) -> Result<String, ToolError> {
     let parts: Vec<&str> = repo.split('/').collect();
     let part_ok = |p: &&str| {
         !p.is_empty()
@@ -412,53 +416,61 @@ fn comment(forge: Forge, v: &Value) -> Value {
     json!({"author": author, "created_at": v["created_at"], "body": v["body"].as_str().map(|b| clip(b, BODY_CHARS))})
 }
 
+/// The API client of a forge for a connection (none: GitHub's public API, read anonymously).
+pub(crate) async fn forge_api(
+    services: &Services,
+    forge: Forge,
+    connection: Option<zorix_core::Connection>,
+    writing: bool,
+) -> Result<Api, ToolError> {
+    let token = match &connection {
+        Some(c) => services.secret(c).await?,
+        None => None,
+    };
+    if writing && token.is_none() {
+        return Err(failed(format!(
+            "Writing to {} needs a connection with a token. Add one with `zorix connect add {} <name>`.",
+            forge.label(),
+            forge.name()
+        )));
+    }
+    let configured = connection.as_ref().and_then(|c| c.settings["base_url"].as_str()).map(str::to_string);
+    let (base, mut headers) = match forge {
+        Forge::Github => (
+            configured.unwrap_or_else(|| GITHUB_API.to_string()),
+            vec![
+                ("Accept".to_string(), "application/vnd.github+json".to_string()),
+                ("X-GitHub-Api-Version".to_string(), "2022-11-28".to_string()),
+            ],
+        ),
+        Forge::Gitlab => {
+            if connection.is_none() {
+                return Err(failed("There is no GitLab connection. Add one with `zorix connect add gitlab <name>`."));
+            }
+            let mut base = configured.unwrap_or_else(|| GITLAB_API.to_string());
+            if !base.trim_end_matches('/').ends_with("/api/v4") {
+                base = format!("{}/api/v4", base.trim_end_matches('/'));
+            }
+            (base, Vec::new())
+        }
+    };
+    if let Some(token) = token {
+        match forge {
+            Forge::Github => headers.push(("Authorization".into(), format!("Bearer {token}"))),
+            // A token from signing in is a bearer token; GitLab takes it only that way.
+            Forge::Gitlab if connection.as_ref().is_some_and(crate::connections::signed_in) => {
+                headers.push(("Authorization".into(), format!("Bearer {token}")));
+            }
+            Forge::Gitlab => headers.push(("PRIVATE-TOKEN".into(), token)),
+        }
+    }
+    Api::new(forge.label(), &base, headers)
+}
+
 impl ForgeTool {
     async fn api(&self, ctx: &ToolContext, args: &Value, writing: bool) -> Result<Api, ToolError> {
         let connection = self.services.pick(&ctx.tenant, self.forge.kind(), text(args, "connection")).await?;
-        let token = match &connection {
-            Some(c) => self.services.secret(c).await?,
-            None => None,
-        };
-        if writing && token.is_none() {
-            return Err(failed(format!(
-                "Writing to {} needs a connection with a token. Add one with `zorix connect add {} <name>`.",
-                self.forge.label(),
-                self.forge.name()
-            )));
-        }
-        let configured = connection.as_ref().and_then(|c| c.settings["base_url"].as_str()).map(str::to_string);
-        let (base, mut headers) = match self.forge {
-            Forge::Github => (
-                configured.unwrap_or_else(|| GITHUB_API.to_string()),
-                vec![
-                    ("Accept".to_string(), "application/vnd.github+json".to_string()),
-                    ("X-GitHub-Api-Version".to_string(), "2022-11-28".to_string()),
-                ],
-            ),
-            Forge::Gitlab => {
-                if connection.is_none() {
-                    return Err(failed(
-                        "There is no GitLab connection. Add one with `zorix connect add gitlab <name>`.",
-                    ));
-                }
-                let mut base = configured.unwrap_or_else(|| GITLAB_API.to_string());
-                if !base.trim_end_matches('/').ends_with("/api/v4") {
-                    base = format!("{}/api/v4", base.trim_end_matches('/'));
-                }
-                (base, Vec::new())
-            }
-        };
-        if let Some(token) = token {
-            match self.forge {
-                Forge::Github => headers.push(("Authorization".into(), format!("Bearer {token}"))),
-                // A token from signing in is a bearer token; GitLab takes it only that way.
-                Forge::Gitlab if connection.as_ref().is_some_and(crate::connections::signed_in) => {
-                    headers.push(("Authorization".into(), format!("Bearer {token}")));
-                }
-                Forge::Gitlab => headers.push(("PRIVATE-TOKEN".into(), token)),
-            }
-        }
-        Api::new(self.forge.label(), &base, headers)
+        forge_api(&self.services, self.forge, connection, writing).await
     }
 
     fn project(&self, repo: &str) -> String {

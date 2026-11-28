@@ -257,7 +257,7 @@ fn order_by_at(jql: &str) -> Result<Option<usize>, String> {
 }
 
 /// A Jira project key: a letter, then letters, digits or underscores. It goes into a JQL string and into a path, so nothing else is let through.
-fn is_project_key(key: &str) -> bool {
+pub(crate) fn is_project_key(key: &str) -> bool {
     let mut chars = key.chars();
     chars.next().is_some_and(|c| c.is_ascii_uppercase())
         && key.len() <= 50
@@ -287,6 +287,40 @@ fn issue(v: &Value, with_description: bool) -> Value {
     out
 }
 
+/// The API client of a Jira connection.
+pub(crate) async fn jira_api(
+    services: &Services,
+    connection: &zorix_core::Connection,
+    writing: bool,
+) -> Result<Api, ToolError> {
+    let (token, gateway) = services.credential(connection).await?;
+    if token.is_none() {
+        return Err(failed(format!(
+            "The Jira connection {} has no token stored.{}",
+            connection.name,
+            if writing { " Writing needs one." } else { "" }
+        )));
+    }
+    let token = token.unwrap_or_default();
+    // A signed-in connection answers at Atlassian's gateway for its site, not at the site itself.
+    let base = match &gateway {
+        Some(gateway) => gateway.as_str(),
+        None => connection.settings["base_url"]
+            .as_str()
+            .ok_or_else(|| failed("The Jira connection has no site address."))?,
+    };
+    let authorization = match connection.settings["auth"].as_str().unwrap_or("basic") {
+        "bearer" | "oauth" => format!("Bearer {token}"),
+        _ => {
+            let email = connection.settings["email"]
+                .as_str()
+                .ok_or_else(|| failed("The Jira connection has no account email."))?;
+            format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{email}:{token}")))
+        }
+    };
+    Api::new("Jira", base, vec![("Authorization".into(), authorization), ("Accept".into(), "application/json".into())])
+}
+
 impl JiraTool {
     async fn api(&self, ctx: &ToolContext, args: &Value, writing: bool) -> Result<Api, ToolError> {
         let name = args.get("connection").and_then(Value::as_str);
@@ -295,36 +329,7 @@ impl JiraTool {
             .pick(&ctx.tenant, ConnectionKind::Jira, name)
             .await?
             .ok_or_else(|| failed("There is no Jira connection. Add one with `zorix connect add jira <name>`."))?;
-        let (token, gateway) = self.services.credential(&connection).await?;
-        if token.is_none() {
-            return Err(failed(format!(
-                "The Jira connection {} has no token stored.{}",
-                connection.name,
-                if writing { " Writing needs one." } else { "" }
-            )));
-        }
-        let token = token.unwrap_or_default();
-        // A signed-in connection answers at Atlassian's gateway for its site, not at the site itself.
-        let base = match &gateway {
-            Some(gateway) => gateway.as_str(),
-            None => connection.settings["base_url"]
-                .as_str()
-                .ok_or_else(|| failed("The Jira connection has no site address."))?,
-        };
-        let authorization = match connection.settings["auth"].as_str().unwrap_or("basic") {
-            "bearer" | "oauth" => format!("Bearer {token}"),
-            _ => {
-                let email = connection.settings["email"]
-                    .as_str()
-                    .ok_or_else(|| failed("The Jira connection has no account email."))?;
-                format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{email}:{token}")))
-            }
-        };
-        Api::new(
-            "Jira",
-            base,
-            vec![("Authorization".into(), authorization), ("Accept".into(), "application/json".into())],
-        )
+        jira_api(&self.services, &connection, writing).await
     }
 
     fn need(&self, ctx: &ToolContext, action: Action, project: &str) -> Result<(), ToolError> {
