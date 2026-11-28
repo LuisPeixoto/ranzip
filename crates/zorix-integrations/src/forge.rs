@@ -71,10 +71,13 @@ enum Op {
     CreateIssue,
     Comment,
     UpdateIssue,
+    CreatePull,
+    PullFiles,
+    ReviewComment,
 }
 
 impl Op {
-    const ALL: [Op; 10] = [
+    const ALL: [Op; 13] = [
         Op::SearchIssues,
         Op::GetIssue,
         Op::ListIssues,
@@ -85,10 +88,20 @@ impl Op {
         Op::CreateIssue,
         Op::Comment,
         Op::UpdateIssue,
+        Op::CreatePull,
+        Op::PullFiles,
+        Op::ReviewComment,
     ];
 
-    fn id(self) -> &'static str {
+    /// The tool's name on a forge: each calls a pull request by its own word.
+    fn id(self, forge: Forge) -> &'static str {
         match self {
+            Op::CreatePull if forge == Forge::Github => "create_pull_request",
+            Op::CreatePull => "create_merge_request",
+            Op::PullFiles if forge == Forge::Github => "pull_request_files",
+            Op::PullFiles => "merge_request_changes",
+            Op::ReviewComment if forge == Forge::Github => "review_comment",
+            Op::ReviewComment => "merge_request_note",
             Op::SearchIssues => "search_issues",
             Op::GetIssue => "get_issue",
             Op::ListIssues => "list_issues",
@@ -103,7 +116,7 @@ impl Op {
     }
 
     fn writes(self) -> bool {
-        matches!(self, Op::CreateIssue | Op::Comment | Op::UpdateIssue)
+        matches!(self, Op::CreateIssue | Op::Comment | Op::UpdateIssue | Op::CreatePull | Op::ReviewComment)
     }
 }
 
@@ -196,6 +209,33 @@ fn schema(op: Op, forge: Forge) -> (String, Value) {
             ],
             vec!["repo", "number", "body"],
         ),
+        Op::CreatePull => (
+            "Open a pull request (merge request) from a branch of this repository into another. A person approves it first."
+                .into(),
+            vec![
+                ("head", json!({"type": "string", "minLength": 1, "maxLength": 200, "description": "The branch with the changes."})),
+                ("base", json!({"type": "string", "minLength": 1, "maxLength": 200, "description": "The branch to merge into."})),
+                ("title", json!({"type": "string", "minLength": 1, "maxLength": 256})),
+                ("body", json!({"type": "string", "maxLength": 20000})),
+                ("draft", json!({"type": "boolean"})),
+            ],
+            vec!["repo", "head", "base", "title"],
+        ),
+        Op::PullFiles => (
+            "The files a pull request (merge request) changes, with their diffs.".into(),
+            vec![("number", number), ("per_page", per), ("page", page)],
+            vec!["repo", "number"],
+        ),
+        Op::ReviewComment => (
+            "Comment on one line of a pull request's changes (a line of the new version). A person approves it first.".into(),
+            vec![
+                ("number", number),
+                ("path", json!({"type": "string", "minLength": 1, "maxLength": 512})),
+                ("line", json!({"type": "integer", "minimum": 1})),
+                ("body", json!({"type": "string", "minLength": 1, "maxLength": 20000})),
+            ],
+            vec!["repo", "number", "path", "line", "body"],
+        ),
         Op::UpdateIssue => (
             "Change an issue's state, title or text. A person approves it first.".into(),
             vec![
@@ -220,8 +260,8 @@ pub fn forge_tools(services: Arc<Services>) -> Vec<Arc<dyn Tool>> {
         for op in Op::ALL {
             let (describe, input) = schema(op, forge);
             let mut spec = ToolSpec::new(
-                format!("{}.{}", forge.name(), op.id()),
-                format!("{} {}", forge.label(), op.id().replace('_', " ")),
+                format!("{}.{}", forge.name(), op.id(forge)),
+                format!("{} {}", forge.label(), op.id(forge).replace('_', " ")),
                 format!("{describe} On {}.", forge.label()),
                 input,
             );
@@ -284,6 +324,24 @@ fn need(ctx: &ToolContext, forge: Forge, action: Action, repo: &str) -> Result<(
     }
 }
 
+/// A branch of this repository, never `owner:branch` (a fork's) or anything that reads as something else.
+fn branch(args: &Value, name: &str) -> Result<String, ToolError> {
+    let value = text(args, name).ok_or_else(|| failed(format!("{name} is missing.")))?;
+    let ok = !value.starts_with(['-', '/'])
+        && !value.contains("..")
+        && !value.chars().any(|c| c.is_whitespace() || c.is_control() || ":~^?*[\\".contains(c));
+    if ok { Ok(value.to_string()) } else { Err(failed(format!("{name} must be a branch of the repository."))) }
+}
+
+/// A path inside the repository.
+fn file_path(args: &Value) -> Result<String, ToolError> {
+    let path = text(args, "path").ok_or_else(|| failed("path is missing."))?;
+    if path.starts_with('/') || path.split('/').any(|p| p == "..") || path.chars().any(char::is_control) {
+        return Err(failed("The path must be relative to the repository, without `..`."));
+    }
+    Ok(path.to_string())
+}
+
 /// A search may not widen itself to other repositories with qualifiers of its own.
 fn safe_query(query: &str) -> Result<(), ToolError> {
     let lower = query.to_ascii_lowercase();
@@ -337,12 +395,12 @@ fn pull(forge: Forge, v: &Value) -> Value {
         Forge::Github => json!({
             "number": v["number"], "title": v["title"], "state": v["state"], "draft": v["draft"], "merged": v["merged"],
             "author": v["user"]["login"], "source_branch": v["head"]["ref"], "target_branch": v["base"]["ref"], "url": v["html_url"],
-            "changed_files": v["changed_files"], "additions": v["additions"], "deletions": v["deletions"],
+            "head_sha": v["head"]["sha"], "changed_files": v["changed_files"], "additions": v["additions"], "deletions": v["deletions"],
             "body": v["body"].as_str().map(|b| clip(b, BODY_CHARS)),
         }),
         Forge::Gitlab => json!({
             "number": v["iid"], "title": v["title"], "state": if v["state"] == "opened" { json!("open") } else { v["state"].clone() },
-            "draft": v["draft"], "merged": v["state"] == "merged", "author": v["author"]["username"],
+            "draft": v["draft"], "head_sha": v["sha"], "merged": v["state"] == "merged", "author": v["author"]["username"],
             "source_branch": v["source_branch"], "target_branch": v["target_branch"], "url": v["web_url"], "changes": v["changes_count"],
             "body": v["description"].as_str().map(|b| clip(b, BODY_CHARS)),
         }),
@@ -562,6 +620,9 @@ impl ForgeTool {
                 )
             }
             Op::GetFile => self.file(&api, &base, args).await,
+            Op::CreatePull => self.create_pull(&api, &base, args).await,
+            Op::PullFiles => self.pull_files(&api, &base, args).await,
+            Op::ReviewComment => self.review_comment(&api, &base, args).await,
             Op::CreateIssue => {
                 let title = text(args, "title").ok_or_else(|| failed("title is missing."))?;
                 let labels: Vec<String> = args
@@ -626,6 +687,97 @@ impl ForgeTool {
                 Ok(issue(forge, &reply.json()?))
             }
         }
+    }
+
+    async fn create_pull(&self, api: &Api, base: &str, args: &Value) -> Result<Value, ToolError> {
+        let (head, target) = (branch(args, "head")?, branch(args, "base")?);
+        if head == target {
+            return Err(failed("The branch with the changes and the branch to merge into are the same."));
+        }
+        let title = text(args, "title").ok_or_else(|| failed("title is missing."))?;
+        let draft = args.get("draft").and_then(Value::as_bool).unwrap_or(false);
+        let body = args.get("body").and_then(Value::as_str);
+        let (path, request) = match self.forge {
+            Forge::Github => (
+                format!("{base}/pulls"),
+                json!({"title": title, "head": head, "base": target, "body": body, "draft": draft}),
+            ),
+            // GitLab marks a draft by the title.
+            Forge::Gitlab => (
+                format!("{base}/merge_requests"),
+                json!({"title": if draft { format!("Draft: {title}") } else { title.to_string() }, "source_branch": head, "target_branch": target, "description": body}),
+            ),
+        };
+        let reply = api.send(Method::POST, &path, None, Some(&request)).await?;
+        api.check(&reply, "opening the pull request")?;
+        Ok(pull(self.forge, &reply.json()?))
+    }
+
+    async fn pull_files(&self, api: &Api, base: &str, args: &Value) -> Result<Value, ToolError> {
+        let n = number(args)?;
+        let [per, page] = self.page(args);
+        let path = match self.forge {
+            Forge::Github => format!("{base}/pulls/{n}/files{}", query(&[per, page])),
+            Forge::Gitlab => format!("{base}/merge_requests/{n}/diffs{}", query(&[per, page])),
+        };
+        let forge = self.forge;
+        self.listing(
+            api,
+            &path,
+            args,
+            |v| match forge {
+                Forge::Github => json!({
+                    "path": v["filename"], "status": v["status"], "additions": v["additions"], "deletions": v["deletions"],
+                    "patch": v["patch"].as_str().map(|p| clip(p, BODY_CHARS)),
+                }),
+                Forge::Gitlab => json!({
+                    "path": v["new_path"], "old_path": v["old_path"],
+                    "status": if v["new_file"] == true { "added" } else if v["deleted_file"] == true { "removed" } else if v["renamed_file"] == true { "renamed" } else { "modified" },
+                    "patch": v["diff"].as_str().map(|p| clip(p, BODY_CHARS)),
+                }),
+            },
+            "files",
+        )
+        .await
+    }
+
+    /// A comment on a line of the newest version of the change; the commit it is about is read from the pull request itself.
+    async fn review_comment(&self, api: &Api, base: &str, args: &Value) -> Result<Value, ToolError> {
+        let n = number(args)?;
+        let path = file_path(args)?;
+        let line =
+            args.get("line").and_then(Value::as_u64).filter(|l| *l >= 1).ok_or_else(|| failed("line is missing."))?;
+        let body = text(args, "body").ok_or_else(|| failed("body is missing."))?;
+        let about = match self.forge {
+            Forge::Github => format!("{base}/pulls/{n}"),
+            Forge::Gitlab => format!("{base}/merge_requests/{n}"),
+        };
+        let reply = api.send(Method::GET, &about, None, None).await?;
+        api.check(&reply, "that pull request")?;
+        let found = reply.json()?;
+        let (url, request) = match self.forge {
+            Forge::Github => {
+                let commit = found["head"]["sha"].as_str().ok_or_else(|| failed("The pull request has no commit."))?;
+                (
+                    format!("{about}/comments"),
+                    json!({"body": body, "commit_id": commit, "path": path, "line": line, "side": "RIGHT"}),
+                )
+            }
+            Forge::Gitlab => {
+                let refs = &found["diff_refs"];
+                if !refs["head_sha"].is_string() {
+                    return Err(failed("The merge request has no changes to comment on yet."));
+                }
+                (
+                    format!("{about}/discussions"),
+                    json!({"body": body, "position": {"position_type": "text", "base_sha": refs["base_sha"], "start_sha": refs["start_sha"], "head_sha": refs["head_sha"], "new_path": path, "old_path": path, "new_line": line}}),
+                )
+            }
+        };
+        let reply = api.send(Method::POST, &url, None, Some(&request)).await?;
+        api.check(&reply, "adding the review comment")?;
+        let v = reply.json()?;
+        Ok(json!({"id": v["id"], "url": v.get("html_url").cloned().unwrap_or(Value::Null), "path": path, "line": line}))
     }
 
     async fn file(&self, api: &Api, base: &str, args: &Value) -> Result<Value, ToolError> {
@@ -720,7 +872,19 @@ impl Tool for ForgeTool {
                 };
                 format!("{what} #{} in {repo} on {on}", args.get("number").and_then(Value::as_u64).unwrap_or(0))
             }
-            other => format!("{} in {repo} on {on}", other.id().replace('_', " ")),
+            Op::CreatePull => format!(
+                "Open a pull request “{}” from {} into {} in {repo} on {on}",
+                clip(text(args, "title").unwrap_or(""), 80),
+                clip(text(args, "head").unwrap_or(""), 80),
+                clip(text(args, "base").unwrap_or(""), 80)
+            ),
+            Op::ReviewComment => format!(
+                "Comment on {} line {} of #{} in {repo} on {on}",
+                clip(text(args, "path").unwrap_or(""), 80),
+                args.get("line").and_then(Value::as_u64).unwrap_or(0),
+                args.get("number").and_then(Value::as_u64).unwrap_or(0)
+            ),
+            other => format!("{} in {repo} on {on}", other.id(self.forge).replace('_', " ")),
         })
     }
 }
