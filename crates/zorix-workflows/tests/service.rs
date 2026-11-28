@@ -241,6 +241,33 @@ async fn what_a_workflow_names_and_the_computer_lacks_is_listed() {
     let digest = rig.service.add_template("daily-digest").await.unwrap();
     let names: Vec<&str> = rig.service.missing(&digest.draft).await.unwrap().iter().map(|m| m.kind).collect();
     assert_eq!(names, vec!["connection"], "only the Slack connection is still missing");
+
+    // A step that needs a code host names it the way people write it; GitHub's public issues need no connection to be watched.
+    let mut spec = zorix_core::WorkflowSpec::blank("Triage");
+    spec.steps[0].kind = StepKind::NewTicket {
+        source: zorix_core::TicketSource::Github,
+        connection: None,
+        project: "acme/api".into(),
+        every_minutes: None,
+        filter: None,
+    };
+    spec.steps.push(step(
+        "pr",
+        StepKind::PullRequest {
+            host: zorix_core::CodeHost::Github,
+            connection: None,
+            repo: "acme/api".into(),
+            head: "fix".into(),
+            base: "main".into(),
+            title: "T".into(),
+            body: None,
+            draft: true,
+            ask: Ask::Always,
+        },
+    ));
+    let names: Vec<(String, String)> =
+        rig.service.missing(&spec).await.unwrap().into_iter().map(|m| (m.step, m.name)).collect();
+    assert_eq!(names, vec![("pr".to_string(), "GitHub".to_string())]);
 }
 
 #[tokio::test]
