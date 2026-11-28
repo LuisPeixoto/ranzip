@@ -43,7 +43,10 @@ Every typed error has a code (`zorix_core::Reason`, from the `Coded` trait: the 
 catalogue (`reason.<code>`), falling back to the English `message` for a code it does not know. `crates/zorix-core/reasons.json` is generated from the code table, and a test compares it with the interface's catalogue word for word. The command line
 prints exactly what it printed.
 
-**What is not done:** about 170 validation sentences are plain `String`s (`Error::InvalidInput(String)` and the validators of the core and the services). They travel as the codes `invalid`, `missing` and `message` with their English sentence as the value, so a
+**Since Phase 12** the validation sentences of MCP servers, their sandbox and connections have codes (`mcp.*`,
+`sandbox.*`, `connection.*`; `Error::Refused` and `HubError` carry them). The rest are moved by the audit of their area ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
+
+**What is not done:** about 120 validation sentences are plain `String`s (`Error::InvalidInput(String)` and the validators of the core and the services). They travel as the codes `invalid`, `missing` and `message` with their English sentence as the value, so a
 translated interface shows them in English. Moving each to a code of its own is the work of the audits of Phases 11 to 14, one area at a time, tracked in [#26](https://github.com/LuisPeixoto/zorix/issues/26); doing all of it here would have been a rewrite of every
 service with nothing to show for it in English.
 
