@@ -155,6 +155,17 @@ server's drawer). This is deliberate: a changed description is a changed tool.
 The run was not granted the server (`--allow 'mcp.<server>.*'`), the server was not running or not approved when the run
 started, or the tool is off. Runs pin their tools when they start, so approving afterwards helps the next run.
 
+## Git tools say the repository's configuration sets something
+
+The repository's own `.git/config` (or a file it includes) names a program or redirects git, so ZORIX does not use it
+([why](adr/0054-git-tool.md)). If the setting is yours, move it to your global configuration (`git config --global …`) and
+remove it from the repository.
+
+## Signing in to GitLab or Jira says port 53682 is in use
+
+The app you registered accepts only `http://127.0.0.1:53682/callback`, so ZORIX must listen there. Close the program using the
+port (another sign-in waiting in ZORIX, for example) and try again.
+
 ## `http.get` says a host is not allowed, or an address is refused
 
 A run reaches only hosts it was granted (`--allow-http <host>`). Addresses on this computer or a private network (`localhost`,
