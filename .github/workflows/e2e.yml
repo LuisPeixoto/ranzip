@@ -53,6 +53,9 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node tools/e2e/smoke.mjs "$app" 120; else node tools/e2e/smoke.mjs "$app" 120; fi
 
       # Linux: the scenarios.
+      - name: Build the command line and the test MCP server (Linux scenarios)
+        if: runner.os == 'Linux'
+        run: cargo build -p zorix-cli -p zorix-mcp --bins
       - name: Install tauri-driver
         if: runner.os == 'Linux'
         run: cargo install tauri-driver --locked
