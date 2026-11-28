@@ -25,6 +25,8 @@ const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^
 let failures = 0;
 for (const scenario of scenarios) {
   const home = mkdtempSync(join(tmpdir(), "zorix-e2e-"));
+  // A scenario may fill the data folder with the command line before the app opens it.
+  scenario.setup?.(home);
   // The driver starts the app, so the app inherits the driver's environment: a throwaway data folder, never the person's own.
   const driver = spawn("tauri-driver", [...(nativeDriver ? ["--native-driver", nativeDriver] : []), "--port", String(PORT)], {
     env: { ...process.env, ZORIX_HOME: home },
