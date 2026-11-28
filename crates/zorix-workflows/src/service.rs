@@ -525,7 +525,14 @@ impl WorkflowService {
                             .iter()
                             .any(|c| c.kind == wanted && connection.as_deref().is_none_or(|n| c.name == n));
                     if !found {
-                        let name = connection.clone().unwrap_or_else(|| format!("{source:?}"));
+                        let name = connection.clone().unwrap_or_else(|| {
+                            match source {
+                                zorix_core::TicketSource::Github => "GitHub",
+                                zorix_core::TicketSource::Gitlab => "GitLab",
+                                zorix_core::TicketSource::Jira => "Jira",
+                            }
+                            .to_string()
+                        });
                         out.push(Missing { step: step.id.clone(), kind: "connection", name });
                     }
                 }
@@ -538,7 +545,13 @@ impl WorkflowService {
                         .iter()
                         .any(|c| c.kind == wanted && connection.as_deref().is_none_or(|name| c.name == name));
                     if !found {
-                        let name = connection.clone().unwrap_or_else(|| format!("{host:?}"));
+                        let name = connection.clone().unwrap_or_else(|| {
+                            match host {
+                                zorix_core::CodeHost::Github => "GitHub",
+                                zorix_core::CodeHost::Gitlab => "GitLab",
+                            }
+                            .to_string()
+                        });
                         out.push(Missing { step: step.id.clone(), kind: "connection", name });
                     }
                 }
