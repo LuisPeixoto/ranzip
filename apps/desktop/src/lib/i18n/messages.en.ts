@@ -954,7 +954,7 @@ export const en = {
   "newRun.steps": "Steps",
   "newRun.theAgent": "the agent",
   "newRun.theBuiltInDemo": "the built-in demo model",
-  "newRun.theFileToolsAre": "The file tools are confined to this folder. With none, they refuse every call.",
+  "newRun.theFileToolsAre": "The file and git tools are confined to this folder. With none, they refuse every call.",
   "newRun.theRoute": "The route",
   "newRun.theTeam": "the team",
   "newRun.thingsYouAskedIt": "Things you asked it to remember, and past work",

@@ -19,6 +19,11 @@ export class Session {
     return (await request(this.base, method, `/session/${this.id}${path}`, body)).value;
   }
 
+  /** Run `script` in the page and give what it returns. */
+  async execute(script) {
+    return this.call("POST", "/execute/sync", { script, args: [] });
+  }
+
   async find(xpath) {
     const found = await this.call("POST", "/elements", { using: "xpath", value: xpath });
     return found.map((element) => Object.values(element)[0]);
