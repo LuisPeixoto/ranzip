@@ -1,0 +1,13 @@
+name: Windows check
+on:
+  push:
+    branches: [fix/git-tool-windows]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Every test, not stopping at the first binary that fails
+        run: cargo test --workspace --exclude zorix-desktop --no-fail-fast
