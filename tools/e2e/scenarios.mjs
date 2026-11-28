@@ -1,6 +1,13 @@
 // The flows the end-to-end job drives through the built app (ADR-0042). Each scenario gets a session on a fresh data folder and writes in
 // English, the language the app is in. They use what a person sees (a button's text, a page's title) and nothing the code could rename.
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
 import { containingText, withText } from "./webdriver.mjs";
+
+// The command line and the test MCP server the job builds, for scenarios that need data already there.
+const CLI = resolve(process.env.ZORIX_CLI ?? "target/debug/zorix");
+const FAKE_MCP = resolve(process.env.ZORIX_FAKE_MCP ?? "target/debug/zorix-fake-mcp");
+const zorix = (home, ...args) => execFileSync(CLI, ["--home", home, ...args], { env: { ...process.env, ZORIX_SECRETS: "env" }, stdio: "inherit" });
 
 const nav = (label) => `//nav//button[contains(normalize-space(.), ${JSON.stringify(label)})]`;
 const title = (text) => `//h1[normalize-space(.)=${JSON.stringify(text)}]`;
@@ -106,6 +113,74 @@ export const scenarios = [
       await s.waitFor(title("Workforce"));
       await s.waitFor(containingText("*", "No workers yet"), { label: "the empty state" });
       await s.waitFor(button("Hire a worker"), { label: "the hire button" });
+    },
+  },
+  {
+    name: "a new local MCP server shows how it is sandboxed",
+    setup(home) {
+      zorix(home, "mcp", "add", "probe", "--command", "some-server");
+    },
+    async run(s) {
+      await s.clickOn(nav("Integrations"));
+      await s.clickOn(containingText("button", "probe"), { label: "the server's card" });
+      await s.clickOn(button("Details"), { label: "the Details tab" });
+      await s.waitFor(`//section[@aria-label="Sandbox"]`, { label: "the sandbox section" });
+    },
+  },
+  {
+    name: "what a server asks while its tool runs is answered in the run",
+    setup(home) {
+      zorix(home, "mcp", "add", "fake", "--command", FAKE_MCP, "--arg=--era", "--arg=legacy", "--arg=--ask");
+      // The test server is the built binary, which a sandbox would not let run from here.
+      zorix(home, "mcp", "sandbox", "fake", "--mode", "off");
+      zorix(home, "mcp", "enable", "fake", "--yes");
+      zorix(home, "mcp", "tools", "fake");
+      zorix(home, "mcp", "review", "fake", "--approve", "echo");
+    },
+    async run(s) {
+      await s.clickOn(newRun);
+      await s.waitFor(title("New run"));
+      const [prompt] = await s.find(`//textarea[@id="prompt"]`);
+      if (!prompt) throw new Error("New run has no prompt.");
+      await s.type(prompt, "Try it [tool:mcp.fake.echo]");
+      await s.clickOn(`//button[@aria-pressed and contains(normalize-space(.), "fake")]`, { label: "the fake server" });
+      await s.clickOn(button("Start run"));
+      await s.clickOn(button("Approve"), { timeout: 60_000, label: "the tool's approval" });
+      // The server asks for the model and a question at once; they are answered in whatever order they appear.
+      const answered = new Set();
+      for (let i = 0; i < 240 && answered.size < 2; i++) {
+        const [allow] = await s.find(button("Allow once"));
+        if (allow && !answered.has("model")) {
+          await s.click(allow);
+          answered.add("model");
+        }
+        const [send] = await s.find(button("Send answer"));
+        if (send && !answered.has("question")) {
+          const [repo] = await s.find(`//label[normalize-space(.)="repo*" or normalize-space(.)="repo"]/following::input[1]`);
+          if (repo) {
+            await s.type(repo, "zorix");
+            await s.click(send);
+            answered.add("question");
+          }
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if (answered.size < 2) throw new Error(`Only these requests appeared: ${[...answered].join(", ") || "none"}`);
+      await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
+    },
+  },
+  {
+    name: "the workflow editor offers the New ticket trigger and the Pull request step",
+    async run(s) {
+      await s.clickOn(nav("Workflows"));
+      await s.clickOn(button("New workflow"));
+      const [name] = await s.find(`//input[@maxlength="80"]`);
+      if (!name) throw new Error("The new-workflow form has no name field.");
+      await s.type(name, "Triage");
+      await s.clickOn(button("Create"));
+      for (const step of ["New ticket", "Pull request"]) {
+        await s.waitFor(`//aside//button[contains(normalize-space(.), ${JSON.stringify(step)})]`, { label: `“${step}” in the palette` });
+      }
     },
   },
 ];

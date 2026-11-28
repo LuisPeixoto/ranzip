@@ -25,6 +25,9 @@ export class Session {
   }
 
   async click(id) {
+    // Brought to the middle first: the driver scrolls only as far as the edge, where a screen's sticky bar covers it.
+    const element = { "element-6066-11e4-a52e-4f735466cecf": id };
+    await this.call("POST", "/execute/sync", { script: "arguments[0].scrollIntoView({ block: 'center' })", args: [element] });
     await this.call("POST", `/element/${id}/click`, {});
   }
 
