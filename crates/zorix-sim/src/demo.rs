@@ -3,7 +3,8 @@
 //! network calls.
 //!
 //! Directives in the prompt trigger behaviour that is hard to get otherwise: `[fail]` makes the call fail for good,
-//! `[flaky]` fails the first two calls of the execution with a temporary error, `[hang]` never answers.
+//! `[flaky]` fails the first two calls of the execution with a temporary error, `[hang]` never answers, and `[tool:ID]` calls
+//! that offered tool once (with `{"text": "from the demo model"}`), to try an MCP or integration tool.
 
 use std::collections::HashMap;
 
@@ -184,6 +185,15 @@ fn next_step(prompt: &str, tools: &[String], seen: &[Seen]) -> Option<(&'static 
     None
 }
 
+/// The tool a `[tool:ID]` directive names.
+fn directive_tool(prompt: &str) -> Option<String> {
+    let (_, rest) = prompt.split_once("[tool:")?;
+    let (id, _) = rest.split_once(']')?;
+    let id = id.trim();
+    (!id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')))
+        .then(|| id.to_string())
+}
+
 fn answer(prompt: &str, seen: &[Seen]) -> String {
     if seen.is_empty() {
         return format!("I have no tool for that, so I can only restate the request: {prompt}");
@@ -235,13 +245,17 @@ impl ModelGateway for DemoModel {
         let seen = results_of(&request.messages);
         // A failed step ends the plan: report it instead of trying again.
         let blocked = seen.iter().any(|s| !s.ok);
-        let (text, tool_calls, finish) = match (!blocked).then(|| next_step(&prompt, &tools, &seen)).flatten() {
+        let asked = directive_tool(&prompt)
+            .filter(|id| tools.contains(id) && !seen.iter().any(|s| &s.tool == id))
+            .map(|id| (id, json!({"text": "from the demo model"})));
+        let planned = || next_step(&prompt, &tools, &seen).map(|(tool, args)| (tool.to_string(), args));
+        let (text, tool_calls, finish) = match (!blocked).then(|| asked.or_else(planned)).flatten() {
             Some((tool, arguments)) => (
                 format!("I will use {tool}."),
                 vec![ToolCallRequest {
                     id: ToolCallId(String::new()),
                     provider_id: Some(format!("demo_{}", seen.len())),
-                    tool: tool.into(),
+                    tool,
                     arguments,
                 }],
                 FinishReason::ToolCalls,
@@ -397,5 +411,17 @@ mod tests {
         let mut no_tools = request("What is 2+2?", vec![]);
         no_tools.tools.clear();
         assert!(ask(&model, no_tools).await.tool_calls.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_tool_directive_calls_that_offered_tool_once() {
+        let model = DemoModel::new();
+        let mut asked = request("Try it [tool:mcp.fake.echo]", vec![]);
+        asked.tools.push(tool("mcp.fake.echo"));
+        let calls = ask(&model, asked).await.tool_calls;
+        assert_eq!(calls[0].tool, "mcp.fake.echo");
+        assert_eq!(calls[0].arguments["text"], "from the demo model");
+        // A tool that is not offered is never called, whatever the prompt says.
+        assert!(ask(&model, request("[tool:mcp.other.x]", vec![])).await.tool_calls.is_empty());
     }
 }
