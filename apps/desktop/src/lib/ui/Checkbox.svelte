@@ -9,7 +9,8 @@
   let { checked = $bindable(false), description, disabled = false, class: klass = "", children, ...rest }: Props = $props();
 </script>
 
-<label class={cn("flex items-start gap-2.5", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer", klass)}>
+<!-- `relative`: see Switch.svelte. -->
+<label class={cn("relative flex items-start gap-2.5", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer", klass)}>
   <input type="checkbox" bind:checked {disabled} class="peer sr-only" {...rest} />
   <span
     class="mt-px grid size-4 shrink-0 place-items-center rounded-sm border border-line-strong bg-panel text-accent-fg transition duration-150 peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:ring-3 peer-focus-visible:ring-accent-soft peer-checked:[&>svg]:scale-100 peer-checked:[&>svg]:opacity-100"

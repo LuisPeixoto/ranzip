@@ -8,7 +8,9 @@
   let { checked = $bindable(false), disabled = false, class: klass = "", children, ...rest }: Props = $props();
 </script>
 
-<label class={cn("inline-flex items-center gap-2.5", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer", klass)}>
+<!-- `relative`: the hidden input is absolutely placed. Without a positioned parent it lands far down the document, and focusing it
+     scrolls the whole app out of the window. -->
+<label class={cn("relative inline-flex items-center gap-2.5", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer", klass)}>
   <input type="checkbox" role="switch" bind:checked {disabled} class="peer sr-only" {...rest} />
   <span
     class="relative h-4.5 w-8 shrink-0 rounded-full bg-line-strong transition duration-200 peer-checked:bg-accent peer-focus-visible:ring-3 peer-focus-visible:ring-accent-soft peer-checked:[&>span]:translate-x-3.5"
