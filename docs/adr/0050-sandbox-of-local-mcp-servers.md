@@ -38,6 +38,8 @@ limits what a *run* asks of it, not what the program itself does, and most serve
 
 ## Security review
 
+- **One folder, one rule:** folders are stored by their real path, each once with the last choice (audit F35).
+
 - **Escapes tried in tests** (`zorix-mcp/tests/sandbox.rs`, macOS and Linux in CI): reading keys, notes, ZORIX's database and
   other folders; writing outside and into read-only folders; TCP and Unix connections; reaching a credential folder through a wider
   folder that was given; and the same attempts without a sandbox succeeding, so they are real. Tried by hand on macOS: `open`
