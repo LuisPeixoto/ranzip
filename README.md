@@ -43,9 +43,11 @@ everything. It is not tied to one model or provider, and the core does not know 
   past work, found by keyword and, if you choose a model, by meaning. Give a run a file with `@`, the Attach button or by dropping it.
   What a run was given is recorded and shown. See [memory](docs/memory.md) and [knowledge](docs/knowledge.md).
 - **Connects to the outside, under your rules.** An [MCP client](docs/mcp.md) (stdio and HTTP, OAuth) whose tools are pinned and
-  reviewed by you, [native integrations](docs/integrations.md) (HTTP, GitHub, GitLab, Jira, Slack, Discord, SQLite, Postgres)
-  behind per-resource grants, a [WebAssembly sandbox](docs/sandbox.md) for code, and `zorix mcp serve` to share your memory with
-  other tools, read-only.
+  reviewed by you, local servers [sandboxed](docs/mcp.md#the-sandbox-of-a-local-server) and anything they ask put to you,
+  [native integrations](docs/integrations.md) (HTTP, GitHub, GitLab, Jira, Slack, Discord, SQLite, Postgres) behind per-resource
+  grants, with sign-in and pull requests, [git tools](docs/tools.md#git) that let a repository run nothing, a
+  [WebAssembly sandbox](docs/sandbox.md) for code, and `zorix mcp serve` to share your memory with other tools, or to run and
+  approve from them.
 - **Agents you can trust to change.** Reusable [agents](docs/agents.md) with instructions, [skills](docs/skills.md), tools, memory of their own and
   a list of models they may use. Every change is a version, every run records which one it used, and [evaluations](docs/evals.md) tell you whether a change made
   the agent worse. Start from four ready-made agents, chat with them in the app, or call them over MCP.
