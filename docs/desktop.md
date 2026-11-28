@@ -53,6 +53,13 @@ its method, address and body, and code shows its source.
 
 ![An MCP tool waiting for approval](screenshots-0.4.0/approval-mcp-light.png)
 
+Since 0.12 a local server's drawer shows its [sandbox](mcp.md#the-sandbox-of-a-local-server); what a server
+[asks while its tool runs](mcp.md#what-a-server-may-ask-while-its-tool-runs) shows as a card in the run and in the Inbox; GitHub,
+GitLab and Jira connections can be [signed in to](integrations.md#signing-in-instead-of-pasting-a-token); New run grants
+[git](tools.md#git) in the workspace folder, and the approval of a commit or a push shows the diff; the workflow editor has the
+*New ticket* trigger and the *Pull request* step; and *Settings › General* builds the command that serves ZORIX to other MCP
+clients.
+
 <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>K</kbd> opens a command palette to jump to a screen, a run or a server. See [MCP](mcp.md) and
 [integrations](integrations.md).
 

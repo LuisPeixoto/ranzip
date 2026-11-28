@@ -17,4 +17,5 @@ cancellation token, workspace root) and no ambient access to the environment.
 ## Consequences
 
 - An MCP adapter implements `Tool` by forwarding `tools/call`; no engine change.
-- Output is truncated at `max_output_bytes` *before* serialisation, with a marker, never cut mid-JSON.
+- An output whose JSON is over `max_output_bytes` is replaced by a small object that says so, with its original size and the
+  start of the text as a string, so what the model gets is always valid JSON, never cut in the middle.

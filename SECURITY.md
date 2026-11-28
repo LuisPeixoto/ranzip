@@ -92,6 +92,10 @@ These notes grow with each feature that handles data, files, network or permissi
 - **Git is run deaf to the repository** ([ADR-0054](docs/adr/0054-git-tool.md)): hooks and drivers off, a repository whose
   configuration could run a program refused, only the repository kept in the workspace, files filtered by the run's grants, and a
   push of one approved commit, never forced, that a person must approve.
+- **Pull requests and new tickets** ([ADR-0055](docs/adr/0055-pull-requests.md), [ADR-0056](docs/adr/0056-new-ticket-trigger.md)):
+  opening a pull or merge request needs a grant on the repository and asks, or is confirmed when its workflow is published; the
+  repository and base branch are never filled from run data. A ticket that starts a workflow was written by someone else: it
+  arrives as untrusted data, only tickets created after the trigger was first seen fire, and each fires once.
 - **Data leaves the computer when a cloud provider is used.** The conversation, including tool results, is sent to that
   provider. `--local-only` (or `local_only = true` in `providers.toml`) restricts routing to servers on loopback addresses.
   Choosing a provider is a decision about where data goes; read the provider's terms.

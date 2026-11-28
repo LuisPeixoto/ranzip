@@ -49,8 +49,8 @@ Phase 11 added summaries of long conversations, watched folders, OCR for scanned
 - The CLI (`mcp`, `connect`, `sandbox`, run flags), the **Integrations screens**, approval cards per kind of call, a command
   palette and design system v2.
 
-Inbound webhooks arrived with workflows (Phase 7). Later (Phase 12): sandboxing of stdio MCP servers, MCP sampling and elicitation, OAuth for the native
-integrations, more catalogue entries. Cloud providers' APIs are in [Ideas](#ideas).
+Inbound webhooks arrived with workflows (Phase 7), and sandboxing of stdio MCP servers, MCP sampling and elicitation, OAuth for the native
+integrations and more catalogue entries in Phase 12. Cloud providers' APIs are in [Ideas](#ideas).
 
 ## ✅ Phase 5 — AI Agent Engine · v0.5.0
 
@@ -105,9 +105,8 @@ Decisions: [ADR-0033](adr/0033-workflows-are-versioned-graphs-that-create-execut
 [ADR-0035](adr/0035-people-steps-and-unattended-actions.md) (people steps; unattended actions are confirmed when publishing).
 The screens add *Workflow run* to the design system, logged in `design/local-additions.md`.
 
-Later: a **pull request** action (no tool creates branches or commits yet), the **new ticket** event (needs polling of integrations),
-per-period workflow budgets and sub-workflows (Phase 14, on the tools of Phase 12), and an **on-call rotation** as the approver (needs people and
-accounts, Phase 16).
+The **pull request** action and the **new ticket** event arrived with Phase 12. Later: per-period workflow budgets and sub-workflows
+(Phase 14), and an **on-call rotation** as the approver (needs people and accounts, Phase 16).
 
 ## ✅ Phase 8 — Task & Project Management · v0.8.0
 
@@ -181,12 +180,17 @@ Guides: [knowledge](knowledge.md), [memory](memory.md), [runtime](runtime.md), [
 **What is left, each tracked:** summaries fold the history of one run, and the exchanges of earlier runs of a conversation are still dropped, not summarised ([#49](https://github.com/LuisPeixoto/zorix/issues/49)) · the webhook settings still live in `settings.json`, not in the settings table ([#50](https://github.com/LuisPeixoto/zorix/issues/50)) · a failure of the telemetry exporter is not reported
 in the app ([#51](https://github.com/LuisPeixoto/zorix/issues/51)) · about 170 validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26), moved area by area in Phases 12 to 14) · driving the flows through WebDriver on Windows ([#27](https://github.com/LuisPeixoto/zorix/issues/27)) · GitHub Sponsors ([#4](https://github.com/LuisPeixoto/zorix/issues/4)).
 
-## Phase 12 — Tools, integrations and sandbox · v0.12.0
+## ✅ Phase 12 — Tools, integrations and sandbox · v0.12.0
 
-Audit and complete Phase 4. In progress: [the audit](audits/phase-12-tools-integrations-sandbox.md) lists 30 findings, each an issue in the milestone.
+Phase 4 audited against the guidelines ([the audit](audits/phase-12-tools-integrations-sandbox.md): thirty-four findings, each an issue and each fixed with a regression test) and completed.
+Fixed, security first: a Jira search could be **widened to other projects** · a workflow's HTTP step could be **aimed at any machine by the data that started it** · a link in the workspace walked around a grant ·
+a remote server could make ZORIX call **private addresses** while signing in · a `*` in a host grant matched hosts others register · a tool could be approved after it had changed · **a run could plant a git hook** by writing into `.git`.
+Completed: local MCP servers run in a **sandbox**, native or in a container ([ADR-0050](adr/0050-sandbox-of-local-mcp-servers.md), schema 17) · MCP **sampling and elicitation**, asked of you each time ([ADR-0051](adr/0051-sampling-and-elicitation.md)) ·
+**runs and approvals over `zorix mcp serve`**, each answer confirmed by you ([ADR-0052](adr/0052-runs-and-approvals-over-mcp.md)) · **sign-in** to GitHub, GitLab and Jira ([ADR-0053](adr/0053-sign-in-for-native-integrations.md)) ·
+**git tools** that let a repository run nothing ([ADR-0054](adr/0054-git-tool.md)) · **pull requests**, from runs and workflows ([ADR-0055](adr/0055-pull-requests.md)) · a **new ticket** trigger ([ADR-0056](adr/0056-new-ticket-trigger.md)) · 22 catalogue entries, each local one pinned to a version.
 
-- **Audit focus:** SSRF and redirects in HTTP, path confinement, MCP conformance for both protocol eras, OAuth token storage and refresh, sandbox escape tests on all three systems (including the Windows WASI case fixed in 0.9.x), and output caps.
-- **Completion:** sandboxing of stdio MCP servers · MCP **sampling** and **elicitation** · **OAuth** for the native integrations · more catalogue entries · a **git tool** (branch, commit, push, through grants and approvals) · a **pull request** tool for GitHub and GitLab · **polling** of integrations for new events, which the "new ticket" workflow event needs · an **MCP server that exposes ZORIX itself** (runs, approvals, agents), beside the read-only memory.
+**What is left, each tracked:** Windows confines a local server's processes only (files and network need container mode) · Slack takes a pasted token ·
+the sign-in flows were tried against mock services, not the real ones · parts of the audit not examined ([#85](https://github.com/LuisPeixoto/zorix/issues/85)) · about 120 validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
 
 ## Phase 13 — Agents, teams and orchestration · v0.13.0
 
@@ -200,7 +204,7 @@ Audit and complete Phases 5 and 6.
 Audit and complete Phases 7 to 9.
 
 - **Audit focus:** schedules and the missed-fire rule across time zones and daylight saving, webhook signing, unattended actions, the autonomy table at every level, spend figures that never count twice, and migrations 6 to 8 with real data.
-- **Completion:** the **pull request** action and the **new ticket** event (on the tools of Phase 12) · per-period workflow budgets and **sub-workflows** · **custom lanes**, **recurring tasks**, a **workflow step and trigger for tasks** and **import and export of a project** · moving workers between departments by dragging, **teams as workers** and **importing an org chart**.
+- **Completion:** per-period workflow budgets and **sub-workflows** · **custom lanes**, **recurring tasks**, a **workflow step and trigger for tasks** and **import and export of a project** · moving workers between departments by dragging, **teams as workers** and **importing an org chart**.
 
 ## Phase 15 — Interface and languages · v0.15.0
 

@@ -2,7 +2,7 @@
 
 2026-11-28 · commit `1bd2e86` (v0.11.0) · audited by reading the code of Phase 4 against
 [sections 2 to 14](../engineering-guidelines.md) of the guidelines, with the questions written in the
-[template](README.md). Status: **open**, closed with the release of v0.12.0.
+[template](README.md). Status: **closed** with v0.12.0: every finding is fixed.
 
 ## Scope
 
@@ -67,9 +67,10 @@ start of its branch and dropped, with a note here, if the test cannot show it.
 | F37 | 2, 8 | A run granted one MCP tool by name did not get that server started by the command line | Medium | [#88](https://github.com/LuisPeixoto/zorix/issues/88) | `fix/recover-after-servers` |
 | F38 | 4, 11 | Focusing a switch or a checkbox scrolled the whole app out of the window, with no way back. Found validating Settings | High | [#89](https://github.com/LuisPeixoto/zorix/issues/89) | `fix/switch-focus-scroll` |
 
-The audit keeps going while the fixes are written. A new row is added, with its issue, whenever a fix or a feature shows one.
-Still to look at: MCP conformance against both eras beyond the rows above, the output cap of every tool, OAuth refresh under
-concurrent calls, proxy and certificate variables for stdio servers, Slack channel paging, and hard links inside a workspace.
+A row was added, with its issue, whenever a fix or a feature showed one. **Not examined**, and tracked in
+[#85](https://github.com/LuisPeixoto/zorix/issues/85): MCP conformance against both eras beyond the rows above, the output cap of every tool, proxy and
+certificate variables for stdio servers, Slack channel paging, and hard links inside a workspace. (OAuth refresh under concurrent
+calls is covered by the sign-in tests.)
 
 Kept as designed, and written down so nobody has to rediscover it:
 
@@ -97,4 +98,9 @@ Kept as designed, and written down so nobody has to rediscover it:
 - The full pass over the interface of these areas (Phase 15 audits every screen).
 - Real accounts: GitHub, GitLab, Jira, Slack and Discord are checked against mock servers, and the live script uses public
   data without a token.
-- Windows and Linux for the new work, until CI runs it.
+- The new features end to end against real services: no OAuth app is registered, no pull request was opened on a real
+  repository, and container mode was only tried on the Linux CI runner.
+- `zorix mcp serve --allow-approvals` with a real client (Claude Code, without a person to ask) was seen to refuse and leave
+  the approval waiting; saying yes through a real client was only tried with a scripted one.
+- The new screens were looked at in the app on macOS only (light, dark, and the smallest window for the run and workflow
+  screens). The end-to-end scenarios drive them on Linux.
