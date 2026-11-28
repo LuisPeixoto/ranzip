@@ -43,6 +43,7 @@ export const KINDS: KindInfo[] = [
   { kind: "question", label: tr("workflow.askAQuestion"), icon: "message", cls: "approval", group: "people", word: tr("workflow.question") },
   { kind: "send", label: tr("workflow.sendMessage"), icon: "send", cls: "action", group: "actions", word: tr("workflow.action") },
   { kind: "http", label: tr("workflow.httpRequest"), icon: "globe", cls: "action", group: "actions", word: tr("workflow.action") },
+  { kind: "pull_request", label: tr("workflow.pullRequest"), icon: "git-branch", cls: "action", group: "actions", word: tr("workflow.action") },
 ];
 
 export const PALETTE_GROUPS: PaletteGroup[] = ["triggers", "work", "logic", "people", "actions"];
@@ -172,6 +173,8 @@ export function kindLine(step: WfStep): string {
       return `${word} · ${k.service === "slack" ? tr("common.slack") : tr("common.discord")}`;
     case "http":
       return `${word} · ${k.method}`;
+    case "pull_request":
+      return `${word} · ${k.host === "github" ? tr("common.github") : tr("workflow.gitlab")}`;
     default:
       return word;
   }
@@ -205,6 +208,8 @@ export function detailLine(step: WfStep): string {
       return k.channel;
     case "http":
       return clip(k.url.replace(/^https?:\/\//, ""), 30);
+    case "pull_request":
+      return clip(`${k.repo} · ${k.base}`, 30);
     default:
       return "";
   }
@@ -335,6 +340,7 @@ const TITLES: Record<StepKindName, string> = {
   question: tr("workflow.askAQuestion"),
   send: tr("workflow.sendAMessage"),
   http: tr("workflow.callAWebAddress"),
+  pull_request: tr("workflow.openAPullRequest"),
 };
 
 /** The settings a new step of a kind starts with: valid, and easy to change. */
@@ -368,6 +374,8 @@ export function defaultKind(kind: StepKindName, known: Known, previous?: string)
       return { type: "send", service: "slack", channel: "#general", text: tr("workflow.helloFromZorix"), ask: "always" };
     case "http":
       return { type: "http", method: "POST", url: "https://example.com/hook", ask: "always" };
+    case "pull_request":
+      return { type: "pull_request", host: "github", repo: "owner/repository", head: "fix/change", base: "main", title: tr("workflow.openAPullRequest"), draft: true, ask: "always" };
   }
 }
 
@@ -376,7 +384,7 @@ export function addStep(spec: WorkflowSpec, kind: StepKindName, known: Known, af
   if (spec.steps.length >= MAX_STEPS) return { error: tr("workflow.aWorkflowHasSteps", { MAX_STEPS }) };
   if (kind === "after_workflow" && known.workflows.length === 0) return { error: tr("workflow.thereIsNoOther") };
   const anchor = after ? spec.steps.find((s) => s.id === after) : undefined;
-  const id = uniqueId(kind === "send" ? "message" : kind === "http" ? "request" : kind, spec.steps);
+  const id = uniqueId(kind === "send" ? "message" : kind === "http" ? "request" : kind === "pull_request" ? "pull-request" : kind, spec.steps);
   const prior = anchor && !kindIsTrigger(anchor.kind.type) ? anchor.id : undefined;
   const step: WfStep = { id, title: TITLES[kind], ...(at ? { x: snap(at.x), y: snap(at.y) } : freeSpot(spec.steps, anchor)), kind: defaultKind(kind, known, prior) };
   return { spec: { ...spec, steps: [...spec.steps, step] }, id };

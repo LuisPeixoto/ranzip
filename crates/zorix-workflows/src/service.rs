@@ -513,6 +513,19 @@ impl WorkflowService {
                         out.push(Missing { step: step.id.clone(), kind: "team", name: team.to_string() });
                     }
                 }
+                StepKind::PullRequest { host, connection, .. } => {
+                    let wanted = match host {
+                        zorix_core::CodeHost::Github => ConnectionKind::Github,
+                        zorix_core::CodeHost::Gitlab => ConnectionKind::Gitlab,
+                    };
+                    let found = connections
+                        .iter()
+                        .any(|c| c.kind == wanted && connection.as_deref().is_none_or(|name| c.name == name));
+                    if !found {
+                        let name = connection.clone().unwrap_or_else(|| format!("{host:?}"));
+                        out.push(Missing { step: step.id.clone(), kind: "connection", name });
+                    }
+                }
                 StepKind::Send { service, connection, .. } => {
                     let wanted = match service {
                         Service::Slack => ConnectionKind::Slack,
@@ -745,6 +758,20 @@ fn settings(kind: &StepKind) -> Vec<(&'static str, String)> {
             }
             out.push(("channel", channel.clone()));
             out.push(("message", text.clone()));
+            out.push(("ask", ask(*a).into()));
+        }
+        StepKind::PullRequest { host, connection, repo, head, base, title, body, draft, ask: a } => {
+            out.push(("service", format!("{host:?}").to_lowercase()));
+            if let Some(connection) = connection {
+                out.push(("connection", connection.clone()));
+            }
+            out.push(("repository", repo.clone()));
+            out.push(("branches", format!("{head} → {base}")));
+            out.push(("title", title.clone()));
+            if let Some(body) = body {
+                out.push(("body", body.clone()));
+            }
+            out.push(("draft", draft.to_string()));
             out.push(("ask", ask(*a).into()));
         }
         StepKind::Http { method, url, body, ask: a } => {

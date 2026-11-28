@@ -436,6 +436,33 @@
         {#snippet children(f)}<Textarea id={f.id} rows={4} value={kind.text} oninput={(e) => set({ text: e.currentTarget.value })} />{/snippet}
       </Field>
       {@render askRow(kind.ask)}
+    {:else if kind.type === "pull_request"}
+      <div>
+        <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.where")}</p>
+        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.host, (v) => set({ host: v })} options={[{ value: "github", label: "GitHub" }, { value: "gitlab", label: "GitLab" }]} />
+      </div>
+      <Field label={tr("workflows.stepInspector.connection")} hint={tr("workflows.stepInspector.emptyTheOnlyOne")}>
+        {#snippet children(f)}<Input id={f.id} value={kind.connection ?? ""} oninput={(e) => set({ connection: orNull(e.currentTarget.value) })} />{/snippet}
+      </Field>
+      <Field label={tr("workflows.stepInspector.repository")} hint={tr("workflows.stepInspector.writtenHereNeverFromData")}>
+        {#snippet children(f)}<Input id={f.id} mono value={kind.repo} oninput={(e) => set({ repo: e.currentTarget.value })} />{/snippet}
+      </Field>
+      <div class="grid grid-cols-2 gap-3">
+        <Field label={tr("workflows.stepInspector.from")}>
+          {#snippet children(f)}<Input id={f.id} mono value={kind.head} oninput={(e) => set({ head: e.currentTarget.value })} />{/snippet}
+        </Field>
+        <Field label={tr("workflows.stepInspector.into")}>
+          {#snippet children(f)}<Input id={f.id} mono value={kind.base} oninput={(e) => set({ base: e.currentTarget.value })} />{/snippet}
+        </Field>
+      </div>
+      <Field label={tr("workflows.stepInspector.titleOfThePull")}>
+        {#snippet children(f)}<Input id={f.id} value={kind.title} oninput={(e) => set({ title: e.currentTarget.value })} />{/snippet}
+      </Field>
+      <Field label={tr("workflows.stepInspector.description")} hint={tr("workflows.stepInspector.useStepsIdOutput", { value: '{{', value2: '}}' })}>
+        {#snippet children(f)}<Textarea id={f.id} rows={3} value={kind.body ?? ""} oninput={(e) => set({ body: orNull(e.currentTarget.value) })} />{/snippet}
+      </Field>
+      <ToggleRow label={tr("workflows.stepInspector.asADraft")} bind:checked={() => kind.draft ?? false, (v) => set({ draft: v })} class="px-0" />
+      {@render askRow(kind.ask)}
     {:else if kind.type === "http"}
       <div class="grid grid-cols-[6rem_1fr] gap-3">
         <Field label={tr("workflows.stepInspector.method")}>

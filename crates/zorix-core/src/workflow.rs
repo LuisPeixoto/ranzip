@@ -396,6 +396,41 @@ pub enum StepKind {
         #[serde(default)]
         ask: Ask,
     },
+    /// Opens a pull request (merge request).
+    PullRequest {
+        /// Where the repository is.
+        host: CodeHost,
+        /// The connection to use; the only one of that service when absent.
+        #[serde(default)]
+        connection: Option<String>,
+        /// The repository: written here, never filled from data.
+        repo: String,
+        /// The branch with the changes; may use `{{…}}` templates.
+        head: String,
+        /// The branch to merge into: written here, never filled from data.
+        base: String,
+        /// The title; may use `{{…}}` templates.
+        title: String,
+        /// The description; may use `{{…}}` templates.
+        #[serde(default)]
+        body: Option<String>,
+        /// Open it as a draft.
+        #[serde(default)]
+        draft: bool,
+        /// Whether a person approves each one.
+        #[serde(default)]
+        ask: Ask,
+    },
+}
+
+/// Where a repository is hosted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodeHost {
+    /// GitHub, or GitHub Enterprise.
+    Github,
+    /// GitLab.
+    Gitlab,
 }
 
 /// The five kinds of node in the design system, which set a step's colour.
@@ -426,7 +461,7 @@ impl StepKind {
             StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. } => StepClass::Agent,
             StepKind::Condition { .. } | StepKind::Wait { .. } => StepClass::Logic,
             StepKind::Approval { .. } | StepKind::Question { .. } => StepClass::Approval,
-            StepKind::Send { .. } | StepKind::Http { .. } => StepClass::Action,
+            StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. } => StepClass::Action,
         }
     }
 
@@ -452,6 +487,7 @@ impl StepKind {
             StepKind::Question { .. } => "question",
             StepKind::Send { .. } => "send",
             StepKind::Http { .. } => "http",
+            StepKind::PullRequest { .. } => "pull_request",
         }
     }
 
@@ -486,6 +522,7 @@ impl StepKind {
             self,
             StepKind::Send { ask: Ask::Never, .. }
                 | StepKind::Http { ask: Ask::Never, .. }
+                | StepKind::PullRequest { ask: Ask::Never, .. }
                 | StepKind::Approval { remind: Some(_), .. }
         )
     }
@@ -822,6 +859,23 @@ fn validate_kind(step: &Step) -> Result<()> {
         StepKind::Send { channel, text, .. } => {
             text_ok(&format!("Step {id}: the channel"), channel, 200)?;
             text_ok(&format!("Step {id}: the message"), text, 4000)?;
+        }
+        StepKind::PullRequest { repo, head, base, title, body, .. } => {
+            text_ok(&format!("Step {id}: the repository"), repo, 200)?;
+            text_ok(&format!("Step {id}: the branch with the changes"), head, 200)?;
+            text_ok(&format!("Step {id}: the branch to merge into"), base, 200)?;
+            text_ok(&format!("Step {id}: the title"), title, 256)?;
+            // A trigger's data must not choose where a published step writes.
+            if repo.contains("{{") || base.contains("{{") {
+                return bad(format!(
+                    "Step {id}: the repository and the branch to merge into are written in the step, not filled in from data."
+                ));
+            }
+            if let Some(body) = body
+                && body.chars().count() > MAX_TEXT
+            {
+                return bad(format!("Step {id}: the description has at most {MAX_TEXT} characters."));
+            }
         }
         StepKind::Http { method, url, body, .. } => {
             if !["GET", "POST", "PUT", "PATCH", "DELETE"].contains(&method.as_str()) {

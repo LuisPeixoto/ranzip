@@ -101,6 +101,13 @@ pub fn validate(spec: &WorkflowSpec) -> Result<(), String> {
                 template_ok(spec, id, channel, false)?;
                 template_ok(spec, id, text, false)?;
             }
+            StepKind::PullRequest { head, title, body, .. } => {
+                template_ok(spec, id, head, false)?;
+                template_ok(spec, id, title, false)?;
+                if let Some(body) = body {
+                    template_ok(spec, id, body, false)?;
+                }
+            }
             StepKind::Http { url, body, .. } => {
                 crate::launcher::authority_is_literal(url).map_err(|e| format!("Step {id}: {e}"))?;
                 template_ok(spec, id, url, false)?;

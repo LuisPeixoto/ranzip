@@ -142,6 +142,32 @@ pub fn http_call(method: &str, url: &str, body: Option<&str>) -> ToolCall {
     ToolCall { tool: "http.request".into(), arguments }
 }
 
+/// The arguments of the tool a Pull request step calls.
+#[allow(clippy::too_many_arguments)]
+pub fn pull_request_call(
+    host: zorix_core::CodeHost,
+    connection: Option<&str>,
+    repo: &str,
+    head: &str,
+    base: &str,
+    title: &str,
+    body: Option<&str>,
+    draft: bool,
+) -> ToolCall {
+    let tool = match host {
+        zorix_core::CodeHost::Github => "github.create_pull_request",
+        zorix_core::CodeHost::Gitlab => "gitlab.create_merge_request",
+    };
+    let mut arguments = json!({"repo": repo, "head": head, "base": base, "title": title, "draft": draft});
+    if let Some(body) = body {
+        arguments["body"] = json!(body);
+    }
+    if let Some(connection) = connection {
+        arguments["connection"] = json!(connection);
+    }
+    ToolCall { tool: tool.into(), arguments }
+}
+
 /// Whether the part of an authored address that decides where a request goes (the scheme and the host, with a port) is written in
 /// the step itself. Text filled in from data may only come after it: a webhook payload that could name the host would send a
 /// published, unattended step to any machine, this computer's own services and the local network included.
@@ -183,6 +209,15 @@ pub fn grants_for(call: &ToolCall) -> Result<Grants, String> {
             permissions.push(Permission::new(Action::Write, format!("slack:#{}", channel.trim_start_matches('#'))));
             permissions.push(Permission::new(Action::Read, format!("slack:{}", channel.trim_start_matches('#'))));
             permissions.push(Permission::new(Action::Read, format!("slack:#{}", channel.trim_start_matches('#'))));
+        }
+        "github.create_pull_request" | "gitlab.create_merge_request" => {
+            let forge = if call.tool.starts_with("github.") { "github" } else { "gitlab" };
+            let repo = call.arguments["repo"].as_str().unwrap_or_default();
+            // A name with a `*` would widen the grant to every repository it matches.
+            if repo.contains('*') {
+                return Err("A repository name cannot contain *.".into());
+            }
+            permissions.push(Permission::new(Action::Write, format!("{forge}:{repo}")));
         }
         "discord.send_message" => {
             let channel = call.arguments["channel_id"].as_str().unwrap_or_default();
@@ -380,6 +415,12 @@ mod tests {
         assert!(ported.allows(&Permission::new(Action::Network, "http:127.0.0.1:8080")));
         assert!(!ported.allows(&Permission::new(Action::Network, "http:127.0.0.1:9090")));
         assert!(grants_for(&http_call("GET", "not a url", None)).is_err());
+        let pr = pull_request_call(zorix_core::CodeHost::Github, None, "acme/api", "fix", "main", "T", None, false);
+        let grants = grants_for(&pr).unwrap();
+        assert!(grants.allows(&Permission::new(Action::Write, "github:acme/api")));
+        assert!(!grants.allows(&Permission::new(Action::Write, "github:acme/other")));
+        let wide = pull_request_call(zorix_core::CodeHost::Gitlab, None, "acme/*", "fix", "main", "T", None, false);
+        assert!(grants_for(&wide).is_err(), "a * would widen the grant");
         assert!(grants_for(&ToolCall { tool: "db.execute".into(), arguments: json!({}) }).is_err());
     }
 

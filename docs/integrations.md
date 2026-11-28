@@ -7,7 +7,7 @@ ADR [0021](adr/0021-integrations-and-grants.md).
 | Family | Tools | Grant |
 |---|---|---|
 | Web | `http.get`, `http.request`, `webhook.send` | `network` on `http:<host>` |
-| GitHub, GitLab | `github.*`, `gitlab.*`: issues, pull or merge requests, files, comments, search | `read` / `write` on `github:<owner>/<repo>` |
+| GitHub, GitLab | `github.*`, `gitlab.*`: issues, pull or merge requests (read, open, review a line), files, comments, search | `read` / `write` on `github:<owner>/<repo>` |
 | Jira | `jira.*`: search, get, comments, transitions, create | `read` / `write` on `jira:<KEY>` |
 | Slack, Discord | `slack.*`, `discord.*`: list channels, read, send | `read` / `write` on `slack:<channel>` |
 | Databases | `db.schema`, `db.query`, `db.execute` (SQLite and Postgres) | `read` / `write` on `db:<connection>` |
@@ -73,7 +73,8 @@ cloud metadata address and the other link-local, multicast, broadcast and reserv
 connection and again, as what its name resolves to, before each request, so a token is never sent there. These calls use the system
 proxy; a proxy that resolves names this computer cannot does not stop them.
 
-**GitHub and GitLab.** Reads work without a token on public data; writes (create or update an issue, comment) need a token
+**GitHub and GitLab.** Reads work without a token on public data; writes (create or update an issue, comment, open a pull or
+merge request, comment on a line of its changes) need a token
 in a connection, a `:write` grant, and your approval, which shows the target and the text. Pagination is bounded per call.
 
 **Jira.** Search runs JQL that is **always ANDed with the project you granted**, so a query cannot escape it: a query whose parentheses or quotes do not close is refused (it is never repaired), and after `ORDER BY` only field names are accepted. Writes ask.

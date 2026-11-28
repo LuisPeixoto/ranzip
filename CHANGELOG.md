@@ -9,6 +9,7 @@ Phase 12: the tools, integrations and sandbox audited against the engineering gu
 
 ### Added
 
+- **Pull requests** ([ADR-0055](docs/adr/0055-pull-requests.md)): open them, read their changed files and comment on a line, on GitHub and GitLab, and a workflow **Pull request** step whose repository and target branch are written in the step.
 - **Git tools** ([ADR-0054](docs/adr/0054-git-tool.md)): `git.status`, `git.diff`, `git.log`, `git.branch`, `git.commit` and `git.push` on the repository of the workspace, with their own grants (`--allow-git`, `--allow-git-push`), nothing the repository configures ever run, and approvals that show the diff. A push sends exactly the approved commit and is never forced.
 - **Sign in to GitHub, GitLab and Jira** ([ADR-0053](docs/adr/0053-sign-in-for-native-integrations.md)) instead of pasting a token: a device code for GitHub, your browser for GitLab and Jira, with ZORIX's app ids when a build has them or your own. Tokens are renewed and kept in the keychain; pasted tokens keep working. Slack keeps taking a bot token.
 - **MCP sampling and elicitation** ([ADR-0051](docs/adr/0051-sampling-and-elicitation.md)): while one of its tools runs, a server may ask to use your model, ask you a question or ask you to open a page. Each request waits for your answer (a card in the run and the Inbox, or a prompt on the terminal), nothing is asked when nobody is watching, a model call is charged to the run, and refusals are in the server's log and the run's events ([#77](https://github.com/LuisPeixoto/zorix/issues/77)).
