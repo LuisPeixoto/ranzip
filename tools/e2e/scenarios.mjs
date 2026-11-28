@@ -90,6 +90,14 @@ export const scenarios = [
       for (const card of ["Long conversations", "Keep runs", "Telemetry"]) {
         await s.waitFor(containingText("*", card), { label: `the “${card}” card` });
       }
+      // Reaching a switch with the keyboard moves the page's own scroll area, never the window: the app once left the screen.
+      const moved = await s.execute(`
+        const switches = [...document.querySelectorAll('input[type="checkbox"]:not(:disabled)')];
+        switches.at(-1).focus();
+        return { switches: switches.length, window: document.documentElement.scrollTop };
+      `);
+      if (!moved.switches) throw new Error("Settings has no switch to reach.");
+      if (moved.window !== 0) throw new Error(`Focusing a switch scrolled the whole window by ${moved.window} px.`);
       await s.clickOn(nav("Documents"));
       await s.waitFor(title("Documents"));
       await s.waitFor(containingText("*", "Reading scans"), { label: "the reading scans card" });
