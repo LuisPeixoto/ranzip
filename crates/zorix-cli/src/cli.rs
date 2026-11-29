@@ -906,6 +906,9 @@ pub struct AgentImportArgs {
     /// Import the skills the file names from `DIR/<skill name>` first.
     #[arg(long, value_name = "DIR")]
     pub skills: Option<PathBuf>,
+    /// Save it even if it lets an agent that is already here do more than it does now.
+    #[arg(long)]
+    pub accept_wider: bool,
     /// A note for the version history.
     #[arg(long)]
     pub note: Option<String>,
