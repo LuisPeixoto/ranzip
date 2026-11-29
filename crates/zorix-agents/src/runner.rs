@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 use zorix_core::{
     Action, Agent, AgentBinding, AgentStore, AgentVersion, ConversationId, ExecutionId, Grants, Limits, MemoryOptions,
-    NewExecution, Permission, RecallMode, StepPhase, TaskRequest, TenantId, model_allowed,
+    NewExecution, Permission, RecallMode, StepPhase, TaskRequest, TenantId, model_allowed, shared_models,
 };
 use zorix_providers::Router;
 
@@ -37,6 +37,8 @@ pub struct AgentAsk {
     pub attachments: Vec<zorix_core::Attachment>,
     /// A model to use instead of the agent's default. Must be allowed.
     pub model: Option<String>,
+    /// The models the run that asked allows. The new run gets only what its agent and this list both allow.
+    pub models: Option<Vec<String>>,
     /// The conversation it belongs to.
     pub conversation: Option<ConversationId>,
     /// The folder file tools work in.
@@ -221,6 +223,17 @@ pub async fn prepare(
     let mut binding = AgentBinding::of(agent, version);
     binding.agent_memory = binding.agent_memory && ask.agent_memory.unwrap_or(true);
 
+    // The list of the run that asked bounds this one, and through it everything it asks in turn.
+    if let Some(above) = &ask.models {
+        binding.allowed_models = shared_models(&binding.allowed_models, above);
+        if binding.allowed_models.is_empty() {
+            return Err(RunnerError::Refused(format!(
+                "{} and the run that asked share no allowed model, so the work cannot be handed over.",
+                agent.slug
+            )));
+        }
+    }
+
     // 1. The model: asked for, or the default, and at least one candidate must be allowed.
     let model = ask.model.clone().filter(|m| !m.trim().is_empty()).unwrap_or_else(|| spec.models.default.clone());
     let candidates = resolver.candidates(&model).map_err(RunnerError::Refused)?;
@@ -270,10 +283,15 @@ pub async fn prepare(
         None => spec.memory,
     };
 
-    // The agents this run may ask, from its own access and from a team.
+    // The agents this run may ask, from its own access and from a team, and only those its narrowed grants still allow.
     let mut asking: Vec<String> = spec.access.clone();
     asking.extend(ask.extra_access.iter().cloned());
-    let askable = askable_agents(&asking, agent, store).await?;
+    let mut askable = askable_agents(&asking, agent, store).await?;
+    askable.retain(|(slug, _, _)| grants.allows(&Permission::new(Action::Execute, format!("agent:{slug}"))));
+    // A skill the run cannot load is not mentioned to the model either.
+    if !grants.allows(&Permission::use_tool("skill.load")) {
+        described.clear();
+    }
 
     // 5. Labels: the agent's, the request's, and which version made the run.
     let mut metadata = spec.metadata.clone();
