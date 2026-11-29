@@ -14,7 +14,9 @@ events) holds for a run made by an agent. The design is in ADRs [0024](adr/0024-
   with a skill and a few evaluation cases. The four templates are `researcher`, `code-reviewer`, `data-analyst` and `writer`.
   Once added they are ordinary agents.
 - **From options.** `zorix agent create calc --name Calculator --model demo --tool math.evaluate --instructions "You calculate carefully."`
-- **From a file.** `zorix agent import agent.md`, or paste a file in the app (*Import a file*).
+- **From a file.** `zorix agent import agent.md`, or paste a file in the app (*Import a file*). A file over an agent you already have is not
+  allowed to give it more without a word: new tools or access, more models, new skill content or higher limits are listed, and nothing is
+  saved until you accept them (`--accept-wider`, or *Accept and import*). A file over 512 KB is refused.
 - **In the app.** The *Definition* tab is the whole agent as a form.
 
 ## What an agent is made of
@@ -112,7 +114,7 @@ may ask) is the shortcut for that. A child run gets only what both it and its pa
 ## From the command line
 
 ```
-zorix agent list [--all] | show NAME [--version N] | create NAME … | edit NAME | import FILE [--as NAME] [--skills DIR]
+zorix agent list [--all] | show NAME [--version N] | create NAME … | edit NAME | import FILE [--as NAME] [--skills DIR] [--accept-wider]
 zorix agent export NAME [-o FILE] [--with-skills DIR] | versions NAME | diff NAME A B | rollback NAME N
 zorix agent archive NAME [--undo] | remove NAME --yes | add --template NAME [--as NAME] | templates
 zorix skill list | show NAME | import PATH | remove NAME | gc

@@ -116,7 +116,7 @@ Text that looks like a credential is refused. `forget` asks unless `--yes` is gi
 ### `zorix agent …`, `zorix skill …`, `zorix eval …`
 
 Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `create NAME [--from-file F | --instructions T …]`, `edit NAME`
-(opens `$VISUAL` or `$EDITOR`; a saved change is a new version), `import FILE [--as NAME] [--skills DIR] [--note T]`,
+(opens `$VISUAL` or `$EDITOR`; a saved change is a new version), `import FILE [--as NAME] [--skills DIR] [--accept-wider] [--note T]`,
 `export NAME [--version N] [-o FILE] [--with-skills DIR]`, `versions NAME`, `diff NAME A B`, `rollback NAME N`, `archive NAME [--undo]`,
 `remove NAME --yes`, `add --template researcher|code-reviewer|data-analyst|writer [--as NAME]` and `templates`.
 Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `remove NAME`, `gc`.
