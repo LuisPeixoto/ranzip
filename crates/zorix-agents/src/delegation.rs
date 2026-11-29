@@ -173,6 +173,7 @@ impl DelegationPlanner for AgentPlanner {
                 narrow: Some(parent.grants.clone()),
                 limits: Some(limits),
                 memory: Some(parent.memory),
+                models: parent.agent.as_ref().map(|a| a.allowed_models.clone()),
                 workspace: parent.workspace.clone(),
                 metadata,
                 parent: Some(parent.id),

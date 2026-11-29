@@ -302,6 +302,60 @@ async fn the_parents_list_of_models_holds_for_every_model_a_child_might_use() {
 }
 
 #[tokio::test]
+async fn the_roots_list_of_models_holds_two_levels_down() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:middle", "agent:writer"], |s| s.models.allowed = vec!["demo".into()]).await;
+    make(&w.store, "middle", &["agent:writer"], |_| {}).await;
+    make(&w.store, "writer", &[], |s| s.models.default = "anthropic/claude-test".into()).await;
+    let done = w.run("lead", "ASK middle: ASK writer: draft").await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let tree = w.tree(done.id).await;
+    assert_eq!(tree.len(), 2, "the writer was never started");
+    let middle = tree.iter().find(|e| e.parent.is_some()).unwrap();
+    let text = middle.result.as_ref().unwrap().text.clone();
+    assert!(text.contains("is not allowed to use") && text.contains("anthropic/claude-test"), "{text}");
+}
+
+#[tokio::test]
+async fn a_childs_list_of_models_is_what_both_it_and_its_parent_allow() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:wide", "agent:tight"], |s| {
+        s.models.allowed = vec!["demo".into(), "anthropic/*".into()]
+    })
+    .await;
+    make(&w.store, "wide", &[], |_| {}).await;
+    make(&w.store, "tight", &[], |s| {
+        s.models.allowed = vec!["demo".into(), "anthropic/claude-test".into(), "openai/*".into()]
+    })
+    .await;
+    let done = w.run("lead", "ASK wide: a | tight: b").await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let tree = w.tree(done.id).await;
+    let models = |slug: &str| {
+        let run = tree.iter().find(|e| e.agent.as_ref().is_some_and(|a| a.slug.as_str() == slug)).unwrap();
+        let mut list = run.agent.as_ref().unwrap().allowed_models.clone();
+        list.sort();
+        list
+    };
+    assert_eq!(models("wide"), ["anthropic/*", "demo"], "this list also bounds routing and sampling");
+    assert_eq!(models("tight"), ["anthropic/claude-test", "demo"]);
+}
+
+#[tokio::test]
+async fn a_child_is_only_told_about_the_agents_its_narrowed_access_leaves_it() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:middle"], |_| {}).await;
+    make(&w.store, "middle", &["agent:writer"], |_| {}).await;
+    make(&w.store, "writer", &[], |_| {}).await;
+    let done = w.run("lead", "ASK middle: think").await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let tree = w.tree(done.id).await;
+    let middle = tree.iter().find(|e| e.parent.is_some()).unwrap();
+    let told = middle.request.instructions.clone().unwrap_or_default();
+    assert!(!told.contains("- writer:"), "the lead may not ask the writer, so neither may its child: {told}");
+}
+
+#[tokio::test]
 async fn the_available_agents_are_listed_for_access_and_for_a_team_and_a_team_is_recorded() {
     let w = world().await;
     make(&w.store, "lead", &["agent:researcher"], |_| {}).await;

@@ -142,6 +142,45 @@ pub fn model_allowed(patterns: &[String], provider: Option<&str>, model: &str) -
     })
 }
 
+/// What two allow-lists both allow, as one list. Used when a run delegates: a child may only use a model its own agent and the
+/// run that asked it both allow, so the list of the top of a tree holds for everything below it (ADR-0027, ADR-0030).
+///
+/// An empty answer means the two share nothing. It must not be stored as a list, because an empty list allows any model.
+pub fn shared_models(own: &[String], above: &[String]) -> Vec<String> {
+    let any = |list: &[String]| list.is_empty() || list.iter().any(|p| p == "*");
+    if any(above) {
+        return own.to_vec();
+    }
+    if any(own) {
+        return above.to_vec();
+    }
+    // The narrower of two patterns, when one covers the other.
+    let both = |a: &str, b: &str| -> Option<String> {
+        if a == b {
+            return Some(a.to_string());
+        }
+        match (a.split_once('/'), b.split_once('/')) {
+            (Some((pa, "*")), Some((pb, _))) if pa == pb => Some(b.to_string()),
+            (Some((pa, _)), Some((pb, "*"))) if pa == pb => Some(a.to_string()),
+            // The simulated models are written `demo` and also `sim/demo`.
+            (Some(("sim", m)), None) if m == "*" || m == b => Some(format!("sim/{b}")),
+            (None, Some(("sim", m))) if m == "*" || m == a => Some(format!("sim/{a}")),
+            _ => None,
+        }
+    };
+    let mut shared: Vec<String> = Vec::new();
+    for a in own {
+        for b in above {
+            if let Some(pattern) = both(a, b)
+                && !shared.contains(&pattern)
+            {
+                shared.push(pattern);
+            }
+        }
+    }
+    shared
+}
+
 /// Check one entry of an allow-list.
 pub fn validate_model_pattern(pattern: &str) -> std::result::Result<(), String> {
     let ok = pattern == "*"
@@ -961,6 +1000,14 @@ mod tests {
         assert!(model_allowed(&p(&["demo"]), Some("sim"), "demo"), "the router calls the simulated provider sim");
         assert!(!model_allowed(&p(&["demo"]), Some("openai"), "demo"));
         assert!(!model_allowed(&p(&["anthropic/*"]), None, "demo"));
+
+        // Two lists share only what both allow, and `*` or an empty list adds no bound.
+        assert_eq!(shared_models(&p(&["*"]), &p(&["openai/gpt-5"])), p(&["openai/gpt-5"]));
+        assert_eq!(shared_models(&p(&["openai/gpt-5"]), &p(&[])), p(&["openai/gpt-5"]));
+        assert_eq!(shared_models(&p(&["anthropic/*", "demo"]), &p(&["anthropic/a", "openai/*"])), p(&["anthropic/a"]));
+        assert_eq!(shared_models(&p(&["openai/a"]), &p(&["openai/*"])), p(&["openai/a"]));
+        assert_eq!(shared_models(&p(&["demo"]), &p(&["sim/*"])), p(&["sim/demo"]));
+        assert!(shared_models(&p(&["openai/*"]), &p(&["anthropic/*"])).is_empty(), "nothing in common");
     }
 
     #[test]
