@@ -87,11 +87,16 @@ pub async fn agent_save(state: State<'_, AppState>, spec: AgentSpec, note: Optio
 }
 
 #[tauri::command]
-pub async fn agent_import(state: State<'_, AppState>, file: String, rename: Option<String>) -> Result<Saved, UiError> {
+pub async fn agent_import(
+    state: State<'_, AppState>,
+    file: String,
+    rename: Option<String>,
+    accept_wider: Option<bool>,
+) -> Result<Saved, UiError> {
     let rename = rename.filter(|r| !r.trim().is_empty());
     services(&state)?
         .hub
-        .import_agent(&file, rename.as_deref(), Some("imported".into()))
+        .import_agent(&file, rename.as_deref(), Some("imported".into()), accept_wider.unwrap_or(false))
         .await
         .map(Into::into)
         .map_err(text)

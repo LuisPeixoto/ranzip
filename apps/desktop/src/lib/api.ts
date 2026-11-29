@@ -879,7 +879,7 @@ export interface AskAgent {
 export const agentsList = (includeArchived = false) => invoke<AgentCard[]>("agents_list", { includeArchived });
 export const agentGet = (slug: string, version?: number) => invoke<AgentDetail>("agent_get", { slug, version });
 export const agentSave = (spec: AgentSpec, note?: string) => invoke<Saved>("agent_save", { spec, note });
-export const agentImport = (file: string, rename?: string) => invoke<Saved>("agent_import", { file, rename });
+export const agentImport = (file: string, rename?: string, acceptWider?: boolean) => invoke<Saved>("agent_import", { file, rename, acceptWider });
 export const agentExport = (slug: string, version?: number) => invoke<string>("agent_export", { slug, version });
 export const agentVersions = (slug: string) => invoke<AgentVersion[]>("agent_versions", { slug });
 export const agentDiff = (slug: string, from: number, to: number) => invoke<DiffRow[]>("agent_diff", { slug, from, to });

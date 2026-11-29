@@ -17,6 +17,13 @@
   let file = $state("");
   let rename = $state("");
   let importing = $state(false);
+  // What the file would add to an agent that is already here, until the person accepts it or changes the file.
+  let wider = $state<string | null>(null);
+  $effect(() => {
+    void file;
+    void rename;
+    wider = null;
+  });
 
   async function add(id: string) {
     adding = id;
@@ -27,13 +34,14 @@
 
   async function doImport() {
     importing = true;
-    const slug = await agents.importFile(file, rename);
+    const result = await agents.importFile(file, rename, wider !== null);
     importing = false;
-    if (slug) {
+    wider = result.wider ?? null;
+    if (result.slug) {
       importOpen = false;
       file = "";
       rename = "";
-      void agents.open(slug);
+      void agents.open(result.slug);
     }
   }
 
@@ -151,10 +159,13 @@
       <Field label={tr("agents.agents.importUnderAnotherName")} hint={tr("agents.agents.optionalLowercaseLettersDigits")}>
         {#snippet children(f)}<Input id={f.id} bind:value={rename} placeholder="my-agent-copy" />{/snippet}
       </Field>
+      {#if wider}
+        <Callout tone="warn" title={tr("agents.agents.importWidensTitle")}>{wider}</Callout>
+      {/if}
     </div>
     {#snippet footer()}
       <Button onclick={() => (importOpen = false)}>{tr("common.cancel")}</Button>
-      <Button variant="primary" icon="check" loading={importing} disabled={!file.trim()} onclick={doImport}>{tr("agents.agents.import")}</Button>
+      <Button variant="primary" icon="check" loading={importing} disabled={!file.trim()} onclick={doImport}>{wider ? tr("agents.agents.importAnyway") : tr("agents.agents.import")}</Button>
     {/snippet}
   </Modal>
 {/if}
