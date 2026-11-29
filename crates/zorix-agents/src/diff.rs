@@ -1,7 +1,8 @@
 //! What changed between two versions of an agent, line by line, over their Markdown form.
 
 use similar::{ChangeTag, TextDiff};
-use zorix_core::AgentSpec;
+use zorix_core::access::compile_access;
+use zorix_core::{AgentSpec, Grants, Limits, shared_models, tool_grant};
 
 use crate::format;
 
@@ -41,6 +42,66 @@ pub fn diff(old: &AgentSpec, new: &AgentSpec) -> Vec<DiffLine> {
         .collect()
 }
 
+/// What `new` may do that `old` could not, in words a person can check before saving it. Empty when it only keeps or narrows.
+///
+/// Tools and access are compared by what they cover, not by how they are written. A skill counts when its content is new,
+/// because its scripts are new code.
+pub fn widened(old: &AgentSpec, new: &AgentSpec) -> Vec<String> {
+    let had = old.grants().unwrap_or_else(|_| Grants::none());
+    let beyond = |grants: Result<Grants, String>| match grants {
+        Ok(grants) => grants.iter().any(|p| !had.allows(p)),
+        // An entry that does not compile is refused when saved; naming it here hides nothing.
+        Err(_) => true,
+    };
+    let mut wider = Vec::new();
+    for tool in &new.tools {
+        if beyond(tool_grant(tool).map(|p| Grants::none().with(p))) {
+            wider.push(format!("tool {tool}"));
+        }
+    }
+    for entry in &new.access {
+        if beyond(compile_access(std::slice::from_ref(entry))) {
+            wider.push(format!("access {entry}"));
+        }
+    }
+    let any = |list: &[String]| list.is_empty() || list.iter().any(|p| p == "*");
+    if !any(&old.models.allowed) {
+        if any(&new.models.allowed) {
+            wider.push("any model".into());
+        } else {
+            for pattern in &new.models.allowed {
+                let one = std::slice::from_ref(pattern);
+                if shared_models(one, &old.models.allowed) != one {
+                    wider.push(format!("model {pattern}"));
+                }
+            }
+        }
+    }
+    for pin in &new.skills {
+        if !old.skills.contains(pin) {
+            wider.push(format!("skill {}", pin.name));
+        }
+    }
+    wider.extend(raised_limits(&old.limits, &new.limits));
+    wider
+}
+
+fn raised_limits(old: &Limits, new: &Limits) -> Vec<String> {
+    // `None` is no limit at all, which is the highest there is.
+    let up = |a: Option<u64>, b: Option<u64>| a.is_some_and(|a| b.is_none_or(|b| b > a));
+    [
+        ("tokens", up(old.max_total_tokens, new.max_total_tokens)),
+        ("cost", up(old.max_cost_micros, new.max_cost_micros)),
+        ("tool calls", new.max_tool_calls > old.max_tool_calls),
+        ("steps", new.max_iterations > old.max_iterations),
+        ("time", new.max_active_ms > old.max_active_ms),
+    ]
+    .into_iter()
+    .filter(|(_, raised)| *raised)
+    .map(|(name, _)| format!("a higher limit of {name}"))
+    .collect()
+}
+
 /// How many lines were added and removed.
 pub fn summarize(lines: &[DiffLine]) -> (usize, usize) {
     let count = |kind| lines.iter().filter(|l| l.kind == kind).count();
@@ -49,6 +110,27 @@ pub fn summarize(lines: &[DiffLine]) -> (usize, usize) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_what_is_more_than_before_counts_as_widening() {
+        let mut old = AgentSpec::new(zorix_core::AgentSlug::new("a").unwrap(), "A", "demo");
+        old.tools = vec!["math.evaluate".into()];
+        old.access = vec!["read:*".into()];
+        old.models.allowed = vec!["openai/*".into()];
+        old.limits.max_cost_micros = Some(100);
+        assert!(widened(&old, &old).is_empty());
+        let mut less = old.clone();
+        less.access = vec!["read:docs/*".into()];
+        less.tools.clear();
+        less.models.allowed = vec!["openai/gpt-5".into()];
+        less.limits.max_cost_micros = Some(50);
+        assert!(widened(&old, &less).is_empty(), "{:?}", widened(&old, &less));
+        let mut more = old.clone();
+        more.access.push("write:*".into());
+        more.models.allowed.clear();
+        more.limits.max_cost_micros = None;
+        assert_eq!(widened(&old, &more), ["access write:*", "any model", "a higher limit of cost"]);
+    }
+
     use super::*;
     use zorix_core::AgentSlug;
 

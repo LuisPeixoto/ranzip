@@ -175,6 +175,11 @@ pub fn render(spec: &AgentSpec, version: Option<u32>) -> String {
 }
 
 /// Split a file into its frontmatter and its body.
+/// What is said of a file over [`MAX_AGENT_FILE`].
+pub fn too_large() -> String {
+    format!("The agent file is too large: {} KB at most.", MAX_AGENT_FILE / 1024)
+}
+
 pub(crate) fn split(text: &str) -> Result<(String, String), String> {
     let text = text.replace("\r\n", "\n");
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
@@ -256,8 +261,14 @@ fn optional_keys(what: &str) -> &'static [&'static str] {
     }
 }
 
+/// The largest agent file that is read: the longest instructions and definition there can be, with room to spare.
+pub const MAX_AGENT_FILE: usize = 512 * 1024;
+
 /// Read an agent file. Skill names come back as references; use [`ParsedAgent::into_spec`] to pin them.
 pub fn parse(file: &str) -> Result<ParsedAgent, String> {
+    if file.len() > MAX_AGENT_FILE {
+        return Err(too_large());
+    }
     let (front, body) = split(file)?;
     let value = yaml::parse(&front)?;
     let top = object(&value, "The definition")?;
