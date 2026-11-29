@@ -768,7 +768,7 @@ pub async fn team(home: &Path, tenant: &TenantId, printer: Printer, command: Tea
                 );
                 if !t.missing.is_empty() {
                     println!(
-                        "Missing      {}  (not agents any more: `zorix team edit` fixes the team)",
+                        "Missing      {}  (archived or removed: `zorix team edit` fixes the team)",
                         t.missing.join(", ")
                     );
                 }

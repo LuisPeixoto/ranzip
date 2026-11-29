@@ -295,6 +295,9 @@ impl Hub {
         resolver: &dyn ModelResolver,
     ) -> Result<NewExecution, HubError> {
         let (agent, found) = self.agent_version(slug, version).await?;
+        if agent.archived {
+            return Err(HubError::coded("agent.archived", [("slug", agent.slug.to_string())]));
+        }
         prepare(&agent, &found, ask, &*self.agents, resolver).await.map_err(|e| HubError::new(e.to_string()))
     }
 

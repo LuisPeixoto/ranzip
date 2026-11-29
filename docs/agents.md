@@ -72,6 +72,9 @@ its canonical JSON). `zorix agent versions calc`, `diff calc 1 2` and `rollback 
 writes a **new** version that copies the old one, so nothing is lost. Every run records the agent, the version and the hash it
 used, so you can always say which definition produced an answer.
 
+An **archived** agent keeps its history and memory but does not run: not by name, not from a workflow or the MCP server, and not
+through a team that lists it.
+
 ![Versions and what changed](screenshots-0.5.0/agents-versions-light.png)
 
 ## How an agent becomes a run

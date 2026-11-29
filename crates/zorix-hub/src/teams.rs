@@ -56,11 +56,12 @@ impl Hub {
         let find = |slug: &AgentSlug| cards.iter().find(|c| c.slug == slug.as_str()).cloned();
         let lead = find(&team.lead);
         let members: Vec<AgentCard> = team.members.iter().filter_map(find).collect();
-        let mut missing: Vec<String> = Vec::new();
-        if lead.is_none() {
-            missing.push(team.lead.to_string());
-        }
-        missing.extend(team.members.iter().filter(|m| find(m).is_none()).map(|m| m.to_string()));
+        // An archived agent still has its card, so the team can show who it is, but it cannot work.
+        let missing: Vec<String> = std::iter::once(&team.lead)
+            .chain(team.members.iter())
+            .filter(|slug| find(slug).is_none_or(|card| card.archived))
+            .map(|slug| slug.to_string())
+            .collect();
         Ok(TeamCard { team, lead, members, missing })
     }
 
@@ -120,7 +121,7 @@ impl Hub {
         let card = self.team(slug).await?;
         if let Some(gone) = card.missing.first() {
             return Err(HubError::new(format!(
-                "The team {slug} lists {gone}, which is not an agent any more. Change the team (or add that agent back)."
+                "The team {slug} lists {gone}, which is archived or not an agent any more. Change the team (or bring that agent back)."
             )));
         }
         ask.team = Some(card.team.slug.to_string());
