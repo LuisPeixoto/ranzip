@@ -225,4 +225,4 @@ running the team.
 
 ## "…is not an agent any more" when running a team
 
-The team lists an agent that was deleted. `zorix team show NAME` names it; remove it with `zorix team edit NAME --remove-member AGENT` or bring the agent back.
+The team lists an agent that was deleted or archived. `zorix team show NAME` names it; remove it with `zorix team edit NAME --remove-member AGENT` or bring the agent back (`zorix agent archive AGENT --undo` for an archived one).
