@@ -492,3 +492,43 @@ async fn a_python_script_runs_and_a_missing_package_comes_with_a_hint() {
     assert_ne!(missing["exit_code"], 0);
     assert!(missing["hint"].as_str().unwrap().contains("standard library"), "{missing}");
 }
+
+/// Rewrite every entry of a zip to claim it unpacks to one byte, in the local headers and in the central directory.
+fn claim_one_byte(path: &Path) {
+    let mut bytes = std::fs::read(path).unwrap();
+    for at in 0..bytes.len().saturating_sub(30) {
+        let offset = match &bytes[at..at + 4] {
+            b"PK\x03\x04" => 22,
+            b"PK\x01\x02" => 24,
+            _ => continue,
+        };
+        bytes[at + offset..at + offset + 4].copy_from_slice(&1u32.to_le_bytes());
+    }
+    std::fs::write(path, bytes).unwrap();
+}
+
+#[test]
+fn a_zip_cannot_pass_the_total_size_by_lying_in_its_headers() {
+    let dir = tempfile::tempdir().unwrap();
+    let md = skill_md("zipped-skill", "Zipped. Use when zipped.");
+    let (_home, library) = library();
+    let part = vec![0u8; 1024 * 1024 + 900 * 1024];
+    let names: Vec<String> = (0..6).map(|n| format!("data/{n}.bin")).collect();
+    // Deflated and stored entries are read by different paths of the zip reader.
+    for method in [zip::CompressionMethod::Deflated, zip::CompressionMethod::Stored] {
+        let path = dir.path().join(format!("liar-{method}.zip"));
+        let mut writer = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let options = zip::write::SimpleFileOptions::default().compression_method(method);
+        writer.start_file("SKILL.md", options).unwrap();
+        writer.write_all(md.as_bytes()).unwrap();
+        for name in &names {
+            writer.start_file(name.as_str(), options).unwrap();
+            writer.write_all(&part).unwrap();
+        }
+        writer.finish().unwrap();
+        claim_one_byte(&path);
+        // 11 MB really unpacked, 7 bytes claimed: nothing of it may be imported.
+        assert!(library.import_zip(&path, None, NOW).is_err(), "{method}");
+    }
+    assert_eq!(std::fs::read_dir(library.root()).map(|d| d.count()).unwrap_or(0), 0);
+}
