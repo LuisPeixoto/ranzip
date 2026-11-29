@@ -62,6 +62,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("id.invalid", "{detail}"),
     ("message", "{detail}"),
     // Agents.
+    ("agent.archived", "{slug} is archived, so it cannot run. Bring it back first."),
     ("agent.widens_access", "This file would let {slug} do more than it does now: {items}."),
     // MCP servers, their sandbox and connections.
     (

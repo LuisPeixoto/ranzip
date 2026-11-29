@@ -329,3 +329,24 @@ async fn a_team_needs_agents_that_exist_and_says_so_when_one_goes_away() {
     assert!(hub.remove_team("duo").await.unwrap_err().to_string().contains("no team called duo"));
     assert_eq!(hub.teams().await.unwrap().len(), 0);
 }
+
+#[tokio::test]
+async fn an_archived_agent_does_not_run_alone_or_in_a_team() {
+    let (hub, _dir) = hub();
+    hub.add_team_template("research-desk").await.unwrap();
+    let ask = || AgentAsk { prompt: "go".into(), ..AgentAsk::default() };
+    hub.archive_agent("writer", true).await.unwrap();
+
+    let error = hub.prepare_agent_run("writer", None, ask(), &Anything).await.unwrap_err().to_string();
+    assert!(error.contains("writer") && error.contains("archived"), "{error}");
+    let error = hub.prepare_agent_run("writer", Some(1), ask(), &Anything).await.unwrap_err().to_string();
+    assert!(error.contains("archived"), "an old version of it neither: {error}");
+
+    let card = hub.team("research-desk").await.unwrap();
+    assert_eq!(card.missing, ["writer"]);
+    let error = hub.prepare_team_run("research-desk", ask(), &Anything).await.unwrap_err().to_string();
+    assert!(error.contains("writer") && error.contains("archived"), "{error}");
+
+    hub.archive_agent("writer", false).await.unwrap();
+    hub.prepare_team_run("research-desk", ask(), &Anything).await.unwrap();
+}
