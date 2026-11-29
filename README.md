@@ -67,6 +67,13 @@ everything. It is not tied to one model or provider, and the core does not know 
 
 | | |
 |---|---|
+| ![A git push waiting for approval, with the remote, branch, commit and diff](docs/screenshots-0.12.0/approval-git-push-light.png) | ![The sandbox of a local MCP server](docs/screenshots-0.12.0/server-sandbox-light.png) |
+| A push asks with the exact commit and its diff, and never forces. | A local MCP server starts sandboxed: its folders, the network, and what this computer enforces. |
+| ![A workflow that starts on a new ticket and opens a pull request](docs/screenshots-0.12.0/workflow-new-ticket-dark.png) | ![The command that lets other MCP clients use ZORIX](docs/screenshots-0.12.0/settings-mcp-serve-dark.png) |
+| A workflow that starts when an issue is created and opens a pull request. | Other MCP clients can use ZORIX; starting runs and answering approvals are off until you choose. |
+
+| | |
+|---|---|
 | ![Documents: folders that are watched, with scanned PDFs read on this computer](docs/screenshots-0.11.0/documents-light.png) | ![New run with files attached and what it is expected to cost](docs/screenshots-0.11.0/new-run-attachments-dark.png) |
 | Documents: folders kept up to date as they change, files read from scans (*2 via OCR*) and a scan that could not be read. | New run: files attached with `@` or by dropping them, and what the run is expected to cost, from your last similar runs. |
 | ![Settings: long conversations, how long runs are kept, and telemetry](docs/screenshots-0.11.0/settings-dark.png) | |
