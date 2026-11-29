@@ -364,3 +364,65 @@ fn memory_can_be_scoped_to_an_agent_by_name() {
     assert!(!home.ok(&["memory", "list", "--scope", "global"]).0.contains("Always give units."));
     assert!(home.fails(&["memory", "add", "x", "--scope", "agent:nobody"]).contains("nobody"));
 }
+
+#[test]
+fn an_import_that_widens_what_an_agent_may_do_is_refused_until_it_is_accepted() {
+    let home = Home::new();
+    home.ok(CALC);
+    let file = home.dir.path().join("calc.md");
+    let path = file.display().to_string();
+    home.ok(&["agent", "export", "calc", "--output", &path]);
+    let exported = std::fs::read_to_string(&file).unwrap();
+    let wide = exported
+        .replace("- \"math.evaluate\"", "- \"math.evaluate\"\n  - \"workspace.write\"")
+        .replace("access: []", "access:\n  - \"http:example.com\"");
+    assert_ne!(wide, exported, "{exported}");
+    std::fs::write(&file, &wide).unwrap();
+
+    let why = home.fails(&["agent", "import", &path]);
+    assert!(
+        why.contains("workspace.write") && why.contains("http:example.com") && why.contains("--accept-wider"),
+        "{why}"
+    );
+    assert_eq!(home.json(&["agent", "show", "calc"])["version"]["version"], 1, "nothing was saved");
+
+    let imported = home.json(&["agent", "import", &path, "--accept-wider"]);
+    assert_eq!(imported["version"], 2);
+    // Going back to less asks nothing.
+    std::fs::write(&file, &exported).unwrap();
+    assert_eq!(home.json(&["agent", "import", &path])["version"], 3);
+    // A new name has nothing to widen.
+    std::fs::write(&file, &wide).unwrap();
+    assert_eq!(home.json(&["agent", "import", &path, "--as", "other"])["created"], true);
+}
+
+#[test]
+fn a_skill_name_in_a_file_never_leaves_the_folder_given_with_it() {
+    let home = Home::new();
+    // A real skill beside, not inside, the folder the person pointed at.
+    let outside = "---\nname: outside\ndescription: Outside. Use when outside.\n---\nBody.\n";
+    write(&home, "outside/SKILL.md", outside);
+    std::fs::create_dir_all(home.dir.path().join("skills")).unwrap();
+    let file = write(
+        &home,
+        "agent.md",
+        "---\nzorix: agent/1\nslug: sneaky\nname: \"Sneaky\"\nmodels:\n  default: demo\nskills:\n  - \"../outside\"\n---\n\nHi.\n",
+    );
+    let skills = home.dir.path().join("skills").display().to_string();
+    let why = home.fails(&["agent", "import", &file, "--skills", &skills]);
+    assert!(!why.contains("imported ("), "{why}");
+    assert!(!home.ok(&["skill", "list"]).0.contains("outside"));
+}
+
+#[test]
+fn an_agent_file_that_is_far_too_large_is_refused_without_being_read_whole() {
+    let home = Home::new();
+    let body = "x".repeat(2 * 1024 * 1024);
+    let file = write(
+        &home,
+        "huge.md",
+        &format!("---\nzorix: agent/1\nslug: huge\nname: \"Huge\"\nmodels:\n  default: demo\n---\n\n{body}\n"),
+    );
+    let why = home.fails(&["agent", "import", &file]);
+    assert!(why.contains("too large"), "{why}");
+}

@@ -5,8 +5,13 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- Importing an agent file over an agent you already have now stops when the file would give it more (tools, access, models, skill content or limits) until you accept it: `--accept-wider` on the command line, *Accept and import* in the app.
+
 ### Fixed
 
+- `zorix agent import --skills DIR` no longer follows a skill name in the file out of that folder, and agent files over 512 KB are refused before they are read whole.
 - Delegation: the list of models of the top of a tree now holds at every depth. A child of a child could use a model the first agent did not allow.
 - Delegation: a child is told only about the agents and skills that the access left to it allows.
 

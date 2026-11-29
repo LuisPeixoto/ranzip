@@ -155,9 +155,9 @@ async fn create(hub: &Hub, printer: Printer, args: AgentCreateArgs) -> Result<Ex
         )));
     }
     let imported = if let Some(file) = &args.from_file {
-        let text =
-            std::fs::read_to_string(file).map_err(|e| CliError(format!("{} cannot be read: {e}", file.display())))?;
-        hub.import_agent(&text, Some(&args.agent), Some("created from a file".into())).await?
+        let text = read_agent_file(file)?;
+        // The name is new (checked above), so there is nothing the file could widen.
+        hub.import_agent(&text, Some(&args.agent), Some("created from a file".into()), false).await?
     } else {
         let instructions = args
             .instructions
@@ -204,17 +204,37 @@ async fn edit(hub: &Hub, printer: Printer, arg: AgentSlugArg) -> Result<Exit, Cl
         return Err(CliError("The editor did not finish normally, so nothing was saved.".into()));
     }
     let edited = std::fs::read_to_string(&path).map_err(|e| CliError(e.to_string()))?;
-    let imported = hub.import_agent(&edited, Some(&arg.agent), Some("edited".into())).await?;
+    // The person wrote this change in their own editor.
+    let imported = hub.import_agent(&edited, Some(&arg.agent), Some("edited".into()), true).await?;
     report(printer, "Made", &imported)?;
     Ok(Exit::Done)
 }
 
+/// An agent file's text, reading no more of it than an agent file can be.
+fn read_agent_file(path: &std::path::Path) -> Result<String, CliError> {
+    use std::io::Read;
+    let cannot = |e: std::io::Error| CliError(format!("{} cannot be read: {e}", path.display()));
+    let mut text = String::new();
+    std::fs::File::open(path)
+        .map_err(cannot)?
+        .take(format::MAX_AGENT_FILE as u64 + 1)
+        .read_to_string(&mut text)
+        .map_err(cannot)?;
+    if text.len() > format::MAX_AGENT_FILE {
+        return Err(CliError(format::too_large()));
+    }
+    Ok(text)
+}
+
 async fn import(hub: &Hub, printer: Printer, args: AgentImportArgs) -> Result<Exit, CliError> {
-    let text = std::fs::read_to_string(&args.file)
-        .map_err(|e| CliError(format!("{} cannot be read: {e}", args.file.display())))?;
+    let text = read_agent_file(&args.file)?;
     if let Some(dir) = &args.skills {
         let parsed = format::parse(&text).map_err(CliError)?;
         for skill in &parsed.skills {
+            // The name comes from the file: it must be a skill's name before it names a folder.
+            if !zorix_core::valid_skill_name(&skill.name) {
+                return Err(CliError(format!("“{}” is not a skill's name.", skill.name)));
+            }
             let folder = dir.join(&skill.name);
             if folder.is_dir() {
                 let record = hub.import_skill(&folder).await?;
@@ -222,7 +242,13 @@ async fn import(hub: &Hub, printer: Printer, args: AgentImportArgs) -> Result<Ex
             }
         }
     }
-    let imported = hub.import_agent(&text, args.rename.as_deref(), args.note.clone()).await?;
+    let imported = hub
+        .import_agent(&text, args.rename.as_deref(), args.note.clone(), args.accept_wider)
+        .await
+        .map_err(|e| match zorix_core::Coded::reason(&e).code {
+            "agent.widens_access" => CliError(format!("{e} Run it again with --accept-wider to accept that.")),
+            _ => e.into(),
+        })?;
     report(printer, "Imported", &imported)?;
     Ok(Exit::Done)
 }

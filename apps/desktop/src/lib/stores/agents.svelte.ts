@@ -96,15 +96,17 @@ class AgentsStore {
     }
   }
 
-  async importFile(file: string, rename?: string): Promise<string | null> {
+  /** Import an agent file. `wider` is what the file would add to an agent that is already here: nothing was saved, and the person decides. */
+  async importFile(file: string, rename?: string, acceptWider = false): Promise<{ slug?: string; wider?: string }> {
     try {
-      const saved = await agentImport(file, rename?.trim() || undefined);
+      const saved = await agentImport(file, rename?.trim() || undefined, acceptWider);
       toast.ok(saved.created ? tr("stores.agents.imported", { slug: saved.slug }) : saved.changed ? tr("stores.agents.isNowAtV", { slug: saved.slug, version: saved.version }) : tr("stores.agents.isUnchanged", { slug: saved.slug }));
       await this.refresh();
-      return saved.slug;
+      return { slug: saved.slug };
     } catch (e) {
+      if ((e as { code?: string }).code === "agent.widens_access") return { wider: errorText(e) };
       toast.err(errorText(e));
-      return null;
+      return {};
     }
   }
 

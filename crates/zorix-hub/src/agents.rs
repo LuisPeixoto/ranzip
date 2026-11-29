@@ -101,7 +101,8 @@ impl Hub {
             self.agents.record_skill(&self.tenant, record.clone()).await?;
             skills.push(record);
         }
-        let imported = self.import_agent(starter.agent, rename, Some(format!("From the {id} template."))).await?;
+        let imported =
+            self.import_agent(starter.agent, rename, Some(format!("From the {id} template.")), false).await?;
         let mut cases = 0;
         for text in starter.cases {
             let case: EvalCase = serde_json::from_str(text).map_err(|e| HubError::new(e.to_string()))?;
@@ -156,6 +157,7 @@ impl Hub {
         file: &str,
         rename: Option<&str>,
         note: Option<String>,
+        accept_wider: bool,
     ) -> Result<Imported, HubError> {
         let parsed = format::parse(file).map_err(HubError::new)?;
         let mut current: HashMap<String, String> = HashMap::new();
@@ -177,6 +179,19 @@ impl Hub {
         }
         if let Some(rename) = rename {
             spec.slug = AgentSlug::new(rename).map_err(HubError::new)?;
+        }
+        // A file may come from anywhere. It does not silently give an agent that is already here more than it has.
+        if !accept_wider && let Some(agent) = self.agents.agent_by_slug(&self.tenant, &spec.slug).await? {
+            let current = self.agents.version(&self.tenant, agent.id, agent.current_version).await?;
+            if let Some(current) = current {
+                let wider = zorix_agents::diff::widened(&current.spec, &spec);
+                if !wider.is_empty() {
+                    return Err(HubError::coded(
+                        "agent.widens_access",
+                        [("slug", spec.slug.to_string()), ("items", wider.join(", "))],
+                    ));
+                }
+            }
         }
         self.save_spec(spec, note).await
     }

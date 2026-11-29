@@ -61,6 +61,8 @@ pub const CODES: &[(&str, &str)] = &[
     ("tool.temporary", "{detail}"),
     ("id.invalid", "{detail}"),
     ("message", "{detail}"),
+    // Agents.
+    ("agent.widens_access", "This file would let {slug} do more than it does now: {items}."),
     // MCP servers, their sandbox and connections.
     (
         "mcp.server_name_invalid",
