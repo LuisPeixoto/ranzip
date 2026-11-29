@@ -5,6 +5,11 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- Delegation: the list of models of the top of a tree now holds at every depth. A child of a child could use a model the first agent did not allow.
+- Delegation: a child is told only about the agents and skills that the access left to it allows.
+
 ## [0.12.0] - 2026-11-28
 
 Phase 12: the tools, integrations and sandbox audited against the engineering guidelines (thirty-eight findings, [the audit](docs/audits/phase-12-tools-integrations-sandbox.md)) and completed.
