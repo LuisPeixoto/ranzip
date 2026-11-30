@@ -979,6 +979,16 @@ export interface SaveTeam {
 }
 
 export const runTree = (id: string) => invoke<Execution[]>("run_tree", { id });
+
+/** A note the runs of one tree share. */
+export interface TreeNote {
+  key: string;
+  value: string;
+  author: string;
+  version: number;
+  updated_at: number;
+}
+export const treeNotes = (id: string) => invoke<TreeNote[]>("tree_notes", { id });
 export const treeApprovals = (id: string) => invoke<TreeApproval[]>("tree_approvals", { id });
 export const subRunCounts = (ids: string[]) => invoke<Record<string, number>>("sub_run_counts", { ids });
 export const teamsList = () => invoke<TeamView[]>("teams_list");

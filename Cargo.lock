@@ -8287,6 +8287,7 @@ dependencies = [
  "zorix-sandbox",
  "zorix-sim",
  "zorix-store",
+ "zorix-tools",
 ]
 
 [[package]]

@@ -369,6 +369,7 @@ pub async fn call_registered_tool(
     }
     let ctx = ToolContext {
         execution_id: ExecutionId::new(),
+        root: None,
         tenant: tenant.clone(),
         call_id: ToolCallId("workflow-action".into()),
         grants,

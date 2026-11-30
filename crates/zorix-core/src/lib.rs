@@ -27,6 +27,7 @@ pub mod project;
 pub mod reason;
 pub mod redact;
 pub mod repository;
+pub mod scratch;
 pub mod secret;
 pub mod settings;
 pub mod state;
@@ -105,6 +106,10 @@ pub use redact::{redact, redact_text};
 pub use repository::{
     Checkpoint, Commit, Committed, CreateOutcome, ExecutionRepository, HistorySummary, ListFilter, LoopState,
     ToolCallRecord, ToolCallStatus,
+};
+pub use scratch::{
+    MAX_TREE_KEY, MAX_TREE_NOTE, MAX_TREE_NOTES, MAX_TREE_NOTES_BYTES, ScratchStore, TreeNote, check_note_write,
+    valid_note_key,
 };
 pub use secret::{REDACTED, Secret};
 pub use settings::{

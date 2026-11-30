@@ -19,7 +19,7 @@ Every screen of ZORIX at version 1.0, the components it is built from, and the o
 | 4 · Tools | Settings · General: use ZORIX from other tools | Card, ToggleRow, CodeBlock, Button | Copy command |
 | 7 · Workflows | Ticket trigger and pull request step | Segmented, Field, ToggleRow, Callout | Publish workflow |
 | 5 · Agents | Agents: gallery, chat, definition, versions, evals | Card, Avatar, ChatBubble, Composer, VersionTimeline, DiffView, ScoreMatrix | Open chat |
-| 6 · Orchestration | Teams, work tree | DelegationCard, TreeView, Avatar, Sparkbar, ReasoningBlock | Ask the team |
+| 6 · Orchestration | Teams, work tree, shared notes | DelegationCard, TreeView, Avatar, Sparkbar, ReasoningBlock, Card | Ask the team |
 | 7 · Workflows | Workflow list, editor, run view | WorkflowCanvas, WorkflowNode, TriggerChip, Drawer, VersionTimeline, ApprovalCard | Publish workflow |
 | 8 · Projects | Projects, board, list, timeline, task | TaskBoard, TaskCard, Avatar, Drawer, Stepper | New task |
 | 9 · Workforce | Organisation, worker profile, autonomy | OrgChart, WorkerCard, AutonomyDial, MetricTile, LogStream | Hire a worker |

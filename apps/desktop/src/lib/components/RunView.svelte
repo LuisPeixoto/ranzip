@@ -6,7 +6,7 @@
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Card, Icon, IconButton, KeyValue, List, ListRow, Markdown, ReasoningBlock, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
-  import { type Execution, type TreeApproval, errorText, runTree, treeApprovals } from "../api.ts";
+  import { type Execution, type TreeApproval, errorText, runTree, treeApprovals, treeNotes, type TreeNote } from "../api.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { buildTree, totals } from "../tree.ts";
   import TreeApprovals from "./agents/TreeApprovals.svelte";
@@ -37,15 +37,17 @@
   let family = $state<Execution[]>([]);
   let waitingBelow = $state<TreeApproval[]>([]);
   let familyError = $state<string | null>(null);
+  let notes = $state<TreeNote[]>([]);
   let familyTimer: ReturnType<typeof setTimeout> | null = null;
   const topId = $derived(run?.root ?? run?.id);
   async function loadFamily() {
     const id = topId;
     if (!id) return;
     try {
-      const [all, waiting] = await Promise.all([runTree(id), treeApprovals(id)]);
+      const [all, waiting, shared] = await Promise.all([runTree(id), treeApprovals(id), treeNotes(id)]);
       if (topId === id) {
         family = all;
+        notes = shared;
         waitingBelow = waiting.filter((w) => w.execution !== run?.id);
         familyError = null;
       }
@@ -62,6 +64,7 @@
     family = [];
     waitingBelow = [];
     familyError = null;
+    notes = [];
     void loadFamily();
     return () => {
       if (familyTimer) clearTimeout(familyTimer);
@@ -174,6 +177,18 @@
           {#if run.result}
             <Card title={t("runView.result")} icon="check-circle">
               {#if run.agent}<Markdown text={run.result.text} />{:else}<pre class="selectable font-sans text-md leading-relaxed whitespace-pre-wrap">{run.result.text}</pre>{/if}
+            </Card>
+          {/if}
+          {#if notes.length}
+            <Card title={t("runView.sharedNotes")} icon="book">
+              <ul class="space-y-3">
+                {#each notes as note (note.key)}
+                  <li>
+                    <p class="flex items-baseline gap-2 text-sm"><span class="mono font-medium">{note.key}</span><span class="text-xs text-faint">{t("runView.noteVersion", { version: note.version })}</span></p>
+                    <p class="selectable mt-0.5 max-h-32 overflow-y-auto text-sm whitespace-pre-wrap text-muted">{note.value}</p>
+                  </li>
+                {/each}
+              </ul>
             </Card>
           {/if}
           {#if thoughts.length}

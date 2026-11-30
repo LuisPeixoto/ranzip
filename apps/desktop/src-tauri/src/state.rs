@@ -178,6 +178,9 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     let repository = Arc::new(SqliteRepository::open(&database_path(home)).map_err(ui)?);
     let registry = Arc::new(InMemoryToolRegistry::new());
     register_builtin(&*registry, &BuiltinConfig { notes_file: home.join("notes.json") }).map_err(ui)?;
+    for tool in zorix_tools::scratch_tools(repository.clone()) {
+        zorix_core::ToolRegistry::register(&*registry, tool).map_err(ui)?;
+    }
     let config = EngineConfig { sole_owner: true, ..EngineConfig::default() };
     let providers = ProvidersConfig::load(&config_path(home))?;
     let keychain = std::env::var("ZORIX_SECRETS").map(|v| v != "env").unwrap_or(true);

@@ -215,6 +215,8 @@ pub enum ToolError {
 pub struct ToolContext {
     /// The execution calling.
     pub execution_id: ExecutionId,
+    /// The top of the tree the execution is part of, when something delegated it.
+    pub root: Option<ExecutionId>,
     /// Its tenant.
     pub tenant: TenantId,
     /// The call.

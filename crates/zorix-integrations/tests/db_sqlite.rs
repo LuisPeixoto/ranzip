@@ -67,6 +67,7 @@ impl Rig {
     async fn call(&self, id: &str, grants: Grants, args: Value) -> Result<Value, ToolError> {
         let ctx = ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: TenantId::local(),
             call_id: zorix_core::ToolCallId("c".into()),
             grants,

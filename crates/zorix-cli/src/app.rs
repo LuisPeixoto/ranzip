@@ -87,6 +87,10 @@ pub struct App {
 pub fn builtin_registry(home: &Path) -> Result<Arc<InMemoryToolRegistry>, CliError> {
     let registry = Arc::new(InMemoryToolRegistry::new());
     register_builtin(&*registry, &BuiltinConfig { notes_file: home.join("notes.json") })?;
+    // The notebook the runs of a tree share, kept in the same database as the runs.
+    for tool in zorix_tools::scratch_tools(Arc::new(SqliteRepository::open(&database_path(home))?)) {
+        zorix_core::ToolRegistry::register(&*registry, tool)?;
+    }
     Ok(registry)
 }
 

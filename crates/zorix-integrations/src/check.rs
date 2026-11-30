@@ -185,6 +185,7 @@ async fn discord(connection: &zorix_core::Connection, token: Option<String>) -> 
 fn context(tenant: &TenantId, grants: Grants) -> ToolContext {
     ToolContext {
         execution_id: ExecutionId::new(),
+        root: None,
         tenant: tenant.clone(),
         call_id: ToolCallId("test".into()),
         grants,

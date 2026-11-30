@@ -546,6 +546,19 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE mcp_servers ADD COLUMN sandbox TEXT;
     ",
+    // 18: the notebook the runs of a tree share (ADR-0059).
+    "
+    CREATE TABLE tree_notes (
+        tenant TEXT NOT NULL,
+        root TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        author TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (tenant, root, key)
+    ) STRICT;
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -789,6 +802,25 @@ mod tests {
         let sandbox: Option<String> =
             conn.query_row("SELECT sandbox FROM mcp_servers WHERE id = 's1'", [], |r| r.get(0)).unwrap();
         assert_eq!(sandbox, None, "nothing is decided for a server that was there before");
+    }
+
+    #[test]
+    fn a_database_of_schema_17_upgrades_to_shared_notes_and_keeps_its_runs() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(17) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO executions (id, tenant, conversation, state, version, created_at, doc) VALUES ('e1','local',NULL,'completed',1,1,'{}')",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        assert_eq!(version(&conn), LATEST);
+        let runs: i64 = conn.query_row("SELECT COUNT(*) FROM executions", [], |r| r.get(0)).unwrap();
+        let notes: i64 = conn.query_row("SELECT COUNT(*) FROM tree_notes", [], |r| r.get(0)).unwrap();
+        assert_eq!((runs, notes), (1, 0));
     }
 
     #[test]

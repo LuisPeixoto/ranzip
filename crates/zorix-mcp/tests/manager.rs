@@ -87,6 +87,7 @@ fn mcp_ids(rig: &Rig) -> Vec<String> {
 fn ctx() -> ToolContext {
     ToolContext {
         execution_id: zorix_core::ExecutionId::new(),
+        root: None,
         tenant: TenantId::local(),
         call_id: zorix_core::ToolCallId("c1".into()),
         grants: Grants::none(),

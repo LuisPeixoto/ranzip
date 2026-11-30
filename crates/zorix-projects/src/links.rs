@@ -56,6 +56,7 @@ impl PullReader for HubPullReader {
         let tool = self.hub.registry.get(&id)?;
         let ctx = ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: self.tenant.clone(),
             call_id: ToolCallId("task-link".into()),
             grants: Grants::new(vec![

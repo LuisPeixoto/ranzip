@@ -58,6 +58,7 @@ They exist to prove the architecture. Use `zorix tools` to list them.
 | `text.stats` | Characters, words, lines | read-only |
 | `notes.get` | Reads a note (per tenant) | read-only |
 | `notes.put` | Saves a note (per tenant, 1000 at most, 4 KiB each) | **asks first** |
+| `scratch.list`, `scratch.read`, `scratch.write` | The notebook the agents of one task share (64 notes, 8 KB each, 256 KB per tree; see [orchestration](orchestration.md#shared-notes)) | runs without asking |
 | `workspace.list` | Lists a folder of the workspace (200 entries at most) | read-only |
 | `workspace.read` | Reads a text file (first 64 KiB) | read-only |
 | `workspace.write` | Creates or replaces a file (256 KiB at most) | **asks first** |

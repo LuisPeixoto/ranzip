@@ -350,6 +350,7 @@ impl World {
     fn ctx(&self, grants: Grants, agent: bool) -> ToolContext {
         ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: TenantId::local(),
             call_id: ToolCallId("c".into()),
             grants,
