@@ -49,6 +49,11 @@ test("a collapsed node hides what is inside it and rows say how deep they are", 
     ["a1", 2, false, false],
     ["b", 1, false, false],
   ]);
+  const places = flatten(tree, new Set()).map((r) => [r.node.run.id, r.position, r.siblings]);
+  assert.deepEqual(places[0], ["root", 1, 1]);
+  const under = flatten(tree, new Set()).filter((r) => r.depth === 1);
+  assert.deepEqual(under.map((r) => r.position), under.map((_, i) => i + 1));
+  assert.ok(under.every((r) => r.siblings === under.length));
   assert.deepEqual(flatten(tree, new Set(["a"])).map((r) => r.node.run.id), ["root", "a", "b"]);
   assert.deepEqual(flatten(tree, new Set(["root"])).map((r) => r.node.run.id), ["root"]);
 });
