@@ -573,6 +573,16 @@ const MIGRATIONS: &[&str] = &[
     INSERT INTO team_versions (tenant, slug, version, note, created_at, doc)
         SELECT tenant, slug, 1, NULL, updated_at, doc FROM teams;
     ",
+    // 20: a person's agreement to the packages of one version of a skill (ADR-0064). Nothing was approved before.
+    "
+    CREATE TABLE skill_approvals (
+        tenant TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        approved_by TEXT NOT NULL,
+        approved_at INTEGER NOT NULL,
+        PRIMARY KEY (tenant, hash)
+    ) WITHOUT ROWID;
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -1097,6 +1107,26 @@ mod tests {
         assert_eq!(found, 1);
         let settings: u32 = conn.query_row("SELECT COUNT(*) FROM org_settings", [], |r| r.get(0)).unwrap();
         assert_eq!(settings, 1);
+    }
+}
+
+#[cfg(test)]
+mod packages_upgrade {
+    use super::*;
+
+    #[test]
+    fn a_database_of_schema_19_upgrades_to_skill_approvals_and_keeps_its_skills() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(19) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute("INSERT INTO skills (tenant, name, current_hash, updated_at) VALUES ('local', 'a', 'h', 1)", [])
+            .unwrap();
+        migrate(&mut conn).unwrap();
+        let approvals: u32 = conn.query_row("SELECT COUNT(*) FROM skill_approvals", [], |r| r.get(0)).unwrap();
+        let skills: u32 = conn.query_row("SELECT COUNT(*) FROM skills", [], |r| r.get(0)).unwrap();
+        assert_eq!((approvals, skills), (0, 1));
     }
 }
 

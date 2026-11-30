@@ -3,8 +3,8 @@
 
 use zorix_core::{
     AgentBinding, AgentSlug, AgentSpec, AgentStore, ConversationId, EvalCase, EvalCheck, EvalRun, EvalRunId, Execution,
-    ExecutionId, ExecutionRepository, ListFilter, NewExecution, SkillFile, SkillPin, SkillRecord, TaskRequest,
-    TenantId, Timestamp,
+    ExecutionId, ExecutionRepository, ListFilter, NewExecution, SkillApproval, SkillFile, SkillPin, SkillRecord,
+    TaskRequest, TenantId, Timestamp,
 };
 use zorix_store::{SqliteAgentStore, SqliteRepository};
 
@@ -30,6 +30,7 @@ fn skill(name: &str, hash: &str) -> SkillRecord {
         compatibility: None,
         metadata: Default::default(),
         allowed_tools: vec![],
+        packages: Vec::new(),
         source: Some("test".into()),
         imported_at: NOW,
     }
@@ -347,4 +348,20 @@ fn new_execution(parent: Option<ExecutionId>, root: Option<ExecutionId>, depth: 
         ..NewExecution::default()
     };
     Execution::new(ExecutionId::new(), new, NOW)
+}
+
+#[tokio::test]
+async fn an_approval_of_a_skills_packages_is_per_tenant_and_hash_and_the_first_is_kept() {
+    let store = SqliteAgentStore::open_in_memory().unwrap();
+    let hash = "a".repeat(64);
+    assert_eq!(store.skill_approval(&tenant("a"), &hash).await.unwrap(), None);
+    let first = SkillApproval { hash: hash.clone(), by: "ana".into(), at: NOW };
+    store.approve_skill(&tenant("a"), first.clone()).await.unwrap();
+    store
+        .approve_skill(&tenant("a"), SkillApproval { hash: hash.clone(), by: "bo".into(), at: Timestamp(9) })
+        .await
+        .unwrap();
+    assert_eq!(store.skill_approval(&tenant("a"), &hash).await.unwrap(), Some(first));
+    assert_eq!(store.skill_approval(&tenant("b"), &hash).await.unwrap(), None, "tenants never share an approval");
+    assert_eq!(store.skill_approval(&tenant("a"), &"b".repeat(64)).await.unwrap(), None, "another version asks again");
 }

@@ -556,6 +556,66 @@ pub struct SkillFile {
     pub sha256: String,
 }
 
+/// Where a skill's package comes from (ADR-0064).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ecosystem {
+    /// A Python wheel.
+    Pypi,
+    /// An npm tarball.
+    Npm,
+}
+
+impl Ecosystem {
+    /// The word a `SKILL.md` and the screens use.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Ecosystem::Pypi => "pypi",
+            Ecosystem::Npm => "npm",
+        }
+    }
+}
+
+/// A package a skill needs, pinned to one file: where it is fetched from, its size and its SHA-256 (ADR-0064).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillPackage {
+    /// Where it comes from.
+    pub ecosystem: Ecosystem,
+    /// Its name in that registry.
+    pub name: String,
+    /// The exact version.
+    pub version: String,
+    /// The size of its file in bytes.
+    pub size: u64,
+    /// The SHA-256 of its file.
+    pub sha256: String,
+    /// Where the file is.
+    pub url: String,
+}
+
+impl SkillPackage {
+    /// The file's own name: the last part of its address.
+    pub fn file_name(&self) -> &str {
+        self.url.rsplit('/').next().unwrap_or(&self.url)
+    }
+
+    /// Whether it holds native code: a wheel built for one system. It runs only in a container.
+    pub fn is_native(&self) -> bool {
+        self.ecosystem == Ecosystem::Pypi && !self.file_name().ends_with("-none-any.whl")
+    }
+}
+
+/// A person's agreement that the packages of one version of a skill may be fetched and run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillApproval {
+    /// The skill's hash: a changed skill needs a new agreement.
+    pub hash: String,
+    /// Who agreed.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
 /// A skill as known to the library: what its `SKILL.md` says and what it contains.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillRecord {
@@ -579,6 +639,9 @@ pub struct SkillRecord {
     /// The tools it asks to be pre-approved. Shown to a person; never granted.
     #[serde(default)]
     pub allowed_tools: Vec<String>,
+    /// The packages its scripts need, pinned. They are fetched and run only once a person approves them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub packages: Vec<SkillPackage>,
     /// Where it came from (a folder, a zip, a template).
     #[serde(default)]
     pub source: Option<String>,
@@ -947,6 +1010,10 @@ pub trait AgentStore: Send + Sync {
     async fn remove_skill(&self, tenant: &TenantId, name: &str) -> Result<bool>;
     /// Every skill hash some agent version or current skill still names.
     async fn referenced_skill_hashes(&self, tenant: &TenantId) -> Result<Vec<String>>;
+    /// The agreement to the packages of the skill with this hash, when a person gave it.
+    async fn skill_approval(&self, tenant: &TenantId, hash: &str) -> Result<Option<SkillApproval>>;
+    /// Record a person's agreement to the packages of the skill with this hash. The first agreement is kept.
+    async fn approve_skill(&self, tenant: &TenantId, approval: SkillApproval) -> Result<()>;
 
     /// The cases of an agent, by name.
     async fn eval_cases(&self, tenant: &TenantId, agent: AgentId) -> Result<Vec<StoredCase>>;

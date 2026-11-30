@@ -1180,3 +1180,25 @@ fn the_day_a_week_of_budgets_starts_is_a_setting_of_the_organisation() {
     assert!(!refused.status.success());
     assert!(text(&refused.stderr).contains("not a day"), "{}", text(&refused.stderr));
 }
+
+#[test]
+fn skill_lock_says_when_there_is_nothing_to_lock_and_refuses_what_is_not_a_dependency() {
+    let zorix = Zorix::new();
+    let skill = zorix.dir.path().join("reports");
+    std::fs::create_dir_all(&skill).unwrap();
+    let write = |front: &str| {
+        std::fs::write(
+            skill.join("SKILL.md"),
+            format!("---\nname: reports\ndescription: Reports.\n{front}---\n\nSteps.\n"),
+        )
+        .unwrap();
+    };
+    write("");
+    let out = zorix.run(&["skill", "lock", skill.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(text(&out.stderr).contains("nothing to lock"), "{}", text(&out.stderr));
+    write("dependencies:\n  - pypi pypdf>=5\n");
+    let out = zorix.run(&["skill", "lock", skill.to_str().unwrap()]);
+    assert!(!out.status.success());
+    assert!(text(&out.stderr).contains("name==version"), "{}", text(&out.stderr));
+}

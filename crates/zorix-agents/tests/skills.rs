@@ -584,3 +584,23 @@ fn a_zip_cannot_pass_the_total_size_by_lying_in_its_headers() {
     }
     assert_eq!(std::fs::read_dir(library.root()).map(|d| d.count()).unwrap_or(0), 0);
 }
+
+#[test]
+fn a_skill_with_packages_is_kept_only_once_they_are_locked() {
+    let (_home, library) = library();
+    let parent = tempfile::tempdir().unwrap();
+    let dir = skill_folder(parent.path(), "pdf-report");
+    let front = |deps: &str| {
+        format!("---\nname: pdf-report\ndescription: Writes a PDF. Use for reports.\ndependencies:\n  - {deps}\n---\n\nSteps.\n")
+    };
+    write(&dir, "SKILL.md", &front("pypi pypdf==5.1.0"));
+    let error = invalid(library.import_folder(&dir, None, NOW).unwrap_err());
+    assert!(error.contains("not locked yet") && error.contains("zorix skill lock"), "{error}");
+    let sha = "0".repeat(64);
+    let url = "https://files.pythonhosted.org/p/pypdf-5.1.0-py3-none-any.whl";
+    write(&dir, "SKILL.md", &front(&format!("pypi pypdf==5.1.0 10 {sha} {url}")));
+    let record = library.import_folder(&dir, None, NOW).unwrap();
+    assert_eq!(record.packages.len(), 1);
+    assert_eq!((record.packages[0].name.as_str(), record.packages[0].size), ("pypdf", 10));
+    assert_eq!(record.packages[0].file_name(), "pypdf-5.1.0-py3-none-any.whl");
+}

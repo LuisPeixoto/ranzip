@@ -347,6 +347,19 @@ impl SkillLibrary {
             return Err(invalid(format!("SKILL.md is larger than {} KB.", MAX_SKILL_MD / 1024)));
         }
         let (meta, _) = parse_skill_md(text, folder).map_err(invalid)?;
+        // What is not locked cannot be checked, so it is not kept.
+        let packages = meta
+            .requirements
+            .iter()
+            .map(|r| {
+                r.package().ok_or_else(|| {
+                    invalid(format!(
+                        "The dependency {} is not locked yet. `zorix skill lock <folder>` writes its file, size and hash.",
+                        r.line()
+                    ))
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let mut listed: Vec<SkillFile> = files
             .iter()
             .map(|(rel, bytes)| SkillFile {
@@ -391,6 +404,7 @@ impl SkillLibrary {
             compatibility: meta.compatibility,
             metadata: meta.metadata,
             allowed_tools: meta.allowed_tools,
+            packages,
             source,
             imported_at: now,
         })

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 use zorix_core::valid_skill_name;
 
+use super::packages::{Requirement, check_list, parse_requirement};
 use crate::{format, yaml};
 
 /// Longest `SKILL.md`, in bytes.
@@ -27,11 +28,14 @@ pub struct SkillMeta {
     pub metadata: BTreeMap<String, String>,
     /// Tools it asks to be pre-approved (never granted).
     pub allowed_tools: Vec<String>,
+    /// The packages its scripts need, locked or not yet.
+    pub requirements: Vec<Requirement>,
     /// Keys the specification does not define, which were ignored.
     pub ignored: Vec<String>,
 }
 
-const KNOWN: &[&str] = &["name", "description", "license", "compatibility", "metadata", "allowed-tools"];
+const KNOWN: &[&str] =
+    &["name", "description", "license", "compatibility", "metadata", "allowed-tools", "dependencies"];
 
 fn text(value: &Value, what: &str) -> Result<String, String> {
     match value {
@@ -96,9 +100,21 @@ pub fn parse_skill_md(file: &str, folder: Option<&str>) -> Result<(SkillMeta, St
         Some(Value::Array(items)) => items.iter().map(|i| text(i, "an allowed tool")).collect::<Result<_, _>>()?,
         Some(_) => return Err("allowed-tools is a space-separated list.".into()),
     };
+    let requirements = match top.get("dependencies") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| parse_requirement(&text(item, "a dependency")?))
+            .collect::<Result<Vec<_>, String>>()?,
+        Some(_) => return Err("dependencies is a list, one package per line.".into()),
+    };
+    check_list(&requirements)?;
     let ignored = top.keys().filter(|k| !KNOWN.contains(&k.as_str())).cloned().collect();
     let instructions = body.trim_start_matches('\n').to_string();
-    Ok((SkillMeta { name, description, license, compatibility, metadata, allowed_tools, ignored }, instructions))
+    Ok((
+        SkillMeta { name, description, license, compatibility, metadata, allowed_tools, requirements, ignored },
+        instructions,
+    ))
 }
 
 #[cfg(test)]
@@ -130,6 +146,20 @@ mod tests {
         assert_eq!(meta.metadata["author"], "acme");
         assert_eq!(meta.metadata["version"], "1.0");
         assert_eq!(meta.allowed_tools, ["Bash(git:*)", "Bash(jq:*)", "Read"]);
+    }
+
+    #[test]
+    fn dependencies_are_read_as_packages_locked_or_not() {
+        let sha = "0".repeat(64);
+        let front = format!(
+            "name: a\ndescription: x\ndependencies:\n  - pypi pypdf==5.1.0 10 {sha} https://files.pythonhosted.org/p/pypdf-5.1.0-py3-none-any.whl\n  - npm nanoid==5.0.9\n"
+        );
+        let (meta, _) = parse_skill_md(&file(&front, "b"), None).unwrap();
+        assert_eq!(meta.requirements.len(), 2);
+        assert!(meta.requirements[0].package().is_some() && meta.requirements[1].package().is_none());
+        assert!(meta.ignored.is_empty());
+        let error = parse_skill_md(&file("name: a\ndescription: x\ndependencies: pypdf\n", "b"), None).unwrap_err();
+        assert!(error.contains("one package per line"), "{error}");
     }
 
     #[test]

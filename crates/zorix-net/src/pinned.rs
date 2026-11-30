@@ -103,24 +103,15 @@ fn on_this_computer(url: &Url) -> bool {
     }
 }
 
-/// Where the transfer is written while it arrives.
-fn partial(dest: &Path) -> PathBuf {
-    let mut name = dest.file_name().unwrap_or_default().to_os_string();
-    name.push(".part");
-    dest.with_file_name(name)
-}
-
-/// Fetch `want` into `dest`. `progress` is told how many bytes have arrived. Nothing is left at `dest` or beside it unless the
-/// file matched.
-pub async fn fetch(want: &Fetch<'_>, dest: &Path, progress: &(dyn Fn(u64) + Send + Sync)) -> Result<(), PinError> {
+/// Ask for `url`, following only the redirects `follow` allows, and give back a successful answer.
+async fn get(url: &str, follow: Follow, timeout: Duration) -> Result<reqwest::Response, PinError> {
     // Installed once; an error means one is already there.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let url = Url::parse(want.url)
-        .map_err(|e| PinError::Request { reason: "the address is not valid", detail: e.to_string() })?;
-    let follow = want.follow.clone();
+    let url =
+        Url::parse(url).map_err(|e| PinError::Request { reason: "the address is not valid", detail: e.to_string() })?;
     let builder = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
-        .timeout(want.timeout)
+        .timeout(timeout)
         .user_agent(concat!("zorix/", env!("CARGO_PKG_VERSION")))
         .redirect(Policy::custom(move |attempt| {
             if attempt.previous().len() < 5 && follow(attempt.url()) {
@@ -131,10 +122,40 @@ pub async fn fetch(want: &Fetch<'_>, dest: &Path, progress: &(dyn Fn(u64) + Send
         }));
     let builder = if on_this_computer(&url) { builder.no_proxy() } else { builder };
     let client = builder.build().map_err(request_error)?;
-    let mut response = client.get(url).send().await.map_err(request_error)?;
+    let response = client.get(url).send().await.map_err(request_error)?;
     if !response.status().is_success() {
         return Err(PinError::Status(response.status().as_u16()));
     }
+    Ok(response)
+}
+
+/// Read at most `max` bytes from `url`, such as a registry's description of a package. Nothing is written.
+pub async fn download(url: &str, follow: Follow, max: u64) -> Result<Vec<u8>, PinError> {
+    let mut response = get(url, follow, Duration::from_secs(120)).await?;
+    if response.content_length().is_some_and(|n| n > max) {
+        return Err(PinError::TooLarge);
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(request_error)? {
+        if body.len() as u64 + chunk.len() as u64 > max {
+            return Err(PinError::TooLarge);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+/// Where the transfer is written while it arrives.
+fn partial(dest: &Path) -> PathBuf {
+    let mut name = dest.file_name().unwrap_or_default().to_os_string();
+    name.push(".part");
+    dest.with_file_name(name)
+}
+
+/// Fetch `want` into `dest`. `progress` is told how many bytes have arrived. Nothing is left at `dest` or beside it unless the
+/// file matched.
+pub async fn fetch(want: &Fetch<'_>, dest: &Path, progress: &(dyn Fn(u64) + Send + Sync)) -> Result<(), PinError> {
+    let mut response = get(want.url, want.follow.clone(), want.timeout).await?;
     if let Size::Exact(size) = want.size
         && response.content_length().is_some_and(|n| n != size)
     {

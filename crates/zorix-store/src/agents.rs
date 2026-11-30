@@ -11,7 +11,8 @@ use rusqlite::{Connection as Db, OptionalExtension, params};
 use zorix_core::agent::{MAX_AGENTS, MAX_TEAMS, MAX_VERSIONS};
 use zorix_core::{
     Agent, AgentConversation, AgentId, AgentSlug, AgentSpec, AgentStore, AgentVersion, ConversationId, Error, EvalCase,
-    EvalCaseId, EvalRun, EvalRunId, Result, SkillRecord, StoredCase, Team, TeamVersion, TenantId, Timestamp,
+    EvalCaseId, EvalRun, EvalRunId, Result, SkillApproval, SkillRecord, StoredCase, Team, TeamVersion, TenantId,
+    Timestamp,
 };
 
 /// Stores agents in the same SQLite file as everything else.
@@ -435,6 +436,29 @@ impl AgentStore for SqliteAgentStore {
                 .map_err(storage)?;
             tx.commit().map_err(storage)?;
             Ok(removed > 0)
+        })
+    }
+
+    async fn skill_approval(&self, tenant: &TenantId, hash: &str) -> Result<Option<SkillApproval>> {
+        self.with(|db| {
+            db.query_row(
+                "SELECT approved_by, approved_at FROM skill_approvals WHERE tenant = ?1 AND hash = ?2",
+                params![tenant.as_str(), hash],
+                |row| Ok(SkillApproval { hash: hash.to_string(), by: row.get(0)?, at: Timestamp(row.get(1)?) }),
+            )
+            .optional()
+            .map_err(storage)
+        })
+    }
+
+    async fn approve_skill(&self, tenant: &TenantId, approval: SkillApproval) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT OR IGNORE INTO skill_approvals (tenant, hash, approved_by, approved_at) VALUES (?1, ?2, ?3, ?4)",
+                params![tenant.as_str(), approval.hash, approval.by, approval.at.millis()],
+            )
+            .map_err(storage)?;
+            Ok(())
         })
     }
 

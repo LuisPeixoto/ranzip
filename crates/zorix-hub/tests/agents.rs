@@ -88,6 +88,7 @@ async fn a_skill_named_in_a_file_is_pinned_to_the_librarys_current_version_or_th
         compatibility: None,
         metadata: Default::default(),
         allowed_tools: vec![],
+        packages: Vec::new(),
         source: None,
         imported_at: Timestamp(1),
     };
