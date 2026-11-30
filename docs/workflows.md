@@ -17,7 +17,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 
 | Kind | What it does |
 |---|---|
-| Schedule | Every N minutes (at least 5), at times on chosen days ("Weekdays 08:00"), or a [cron expression](#cron-expressions), in a time zone (the computer's by default) |
+| Schedule | Every N minutes (at least 5), at times on chosen days ("Weekdays 08:00"), or a [cron expression](#cron-expressions), in a time zone (the computer's by default, and it follows the computer when that changes) |
 | Webhook | Starts when a request arrives. A *filter* (a condition over the body) ignores requests; *signed* requires `X-Hub-Signature-256` |
 | Event | An agent or team run ended well, failed, or either, optionally one agent. Runs that workflows started do not start workflows |
 | After workflow | Another workflow finished, failed or ended. A chain is cut at 4, and a workflow never follows itself |
