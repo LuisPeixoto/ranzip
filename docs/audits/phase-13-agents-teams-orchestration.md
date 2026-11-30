@@ -2,7 +2,7 @@
 
 2026-11-29 · commit `c8e184a` (v0.12.0) · audited by reading the code of Phases 5 and 6 against
 [sections 2 to 14](../engineering-guidelines.md) of the guidelines, with the questions written in the
-[template](README.md). Status: **open**.
+[template](README.md). Status: **closed** with v0.13.0: every finding is fixed or dropped with its reason.
 
 ## Scope
 
@@ -63,4 +63,7 @@ proved with a test that fails at the start of its branch, which removes the mark
 
 ## Not verified
 
-Filled in when the audit closes.
+- Reasoning, batches and the new provider requests against the **real** Anthropic, OpenAI, Gemini and Ollama services: they are tested against mock servers with the documented shapes; no keys were used.
+- Borrowing between sub-runs under real concurrency with slow models; it is tested with one worker, and the lock that guards it with the engine's tests.
+- The end-to-end scenarios run on Linux only (macOS has no WebDriver for its web view; Windows is [#27](https://github.com/LuisPeixoto/zorix/issues/27)). The new screens were looked at in the app on macOS: the replay comparison, reasoning and shared notes, a team's page and the evaluations tab. Not looked at in the app: the replay dialog, the team versions list in full, importing a team file, an evaluation waiting for a batch, and the smallest window.
+- Migrations 18 and 19 are tested from databases built by the tests, not from a copy of a long-used data folder.

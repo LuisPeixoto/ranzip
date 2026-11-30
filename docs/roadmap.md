@@ -192,19 +192,23 @@ Completed: local MCP servers run in a **sandbox**, native or in a container ([AD
 **What is left, each tracked:** Windows confines a local server's processes only (files and network need container mode) · Slack takes a pasted token ·
 the sign-in flows were tried against mock services, not the real ones · parts of the audit not examined ([#85](https://github.com/LuisPeixoto/zorix/issues/85)) · about 120 validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
 
-## Phase 13 — Agents, teams and orchestration · v0.13.0
+## ✅ Phase 13 — Agents, teams and orchestration · v0.13.0
 
-Audit and complete Phases 5 and 6.
+Phases 5 and 6 audited against the guidelines ([the audit](audits/phase-13-agents-teams-orchestration.md): twenty-one suspicions, nineteen proved and fixed with a test that failed first, two dropped with the reason) and completed.
+Fixed, security first: the top run's **list of models did not hold two levels down** · an imported file could **widen an agent unseen** or name a skill folder outside the one given · **archived agents still ran** · a **cancel during delegation was undone** · a crash could leave a tree **stuck for ever** · the **sub-run cap could be raced** · a tree could work **past its root's time** · a cancelled tree's **cost disappeared** · evaluations did not see or isolate what **delegated agents** did.
+Completed: **reasoning** shown as it arrives and kept ([ADR-0057](adr/0057-reasoning-shown-and-kept.md)) · **budgets by weight** that sub-runs can borrow from finished siblings ([ADR-0058](adr/0058-adaptive-budget-shares.md)) ·
+**shared notes** for the agents of one task ([ADR-0059](adr/0059-a-notebook-for-a-tree.md), schema 18) · **team versions** and a team file ([ADR-0060](adr/0060-team-versions-and-files.md), schema 19) ·
+**replay** of a run on another model, from its record or live ([ADR-0061](adr/0061-replaying-a-run.md)) · **quality suites** with weighted criteria, references and a regression gate, run in CI ([ADR-0062](adr/0062-quality-suites.md)) · **judging in batches** at half the price ([ADR-0063](adr/0063-judging-in-batches.md)).
 
-- **Audit focus:** delegation limits and budget roll-up under failure, approvals up the tree, children never widening grants, the agent file format round-trip, behavioural regressions when instructions, models or tools change (evaluation suites run in CI on the simulated models), and a test matrix over several models.
-- **Completion:** **reasoning-token streaming** · skills that need native packages, inside the sandbox · **adaptive budget splits** · a **scratchpad shared by siblings** · **team versions** and a team file format · **replaying an execution against another model** to compare · **answer-quality evaluation suites** · batch APIs for running evaluations at lower cost.
+**What is left, each tracked:** skills that need packages moved to Phase 14 ([#113](https://github.com/LuisPeixoto/zorix/issues/113)) · only the judge's calls are batched, the cases themselves run one by one · batches and reasoning were tried against mock servers, not real providers ·
+interface text still in the code on screens outside agents and runs ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · an end-to-end scenario that sometimes leaves its run unfinished ([#112](https://github.com/LuisPeixoto/zorix/issues/112)) · about 130 validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
 
 ## Phase 14 — Workflows, projects and workforce · v0.14.0
 
 Audit and complete Phases 7 to 9.
 
 - **Audit focus:** schedules and the missed-fire rule across time zones and daylight saving, webhook signing, unattended actions, the autonomy table at every level, spend figures that never count twice, and migrations 6 to 8 with real data.
-- **Completion:** per-period workflow budgets and **sub-workflows** · **custom lanes**, **recurring tasks**, a **workflow step and trigger for tasks** and **import and export of a project** · moving workers between departments by dragging, **teams as workers** and **importing an org chart**.
+- **Completion:** **skills that need packages**, inside the sandbox ([#113](https://github.com/LuisPeixoto/zorix/issues/113)) · per-period workflow budgets and **sub-workflows** · **custom lanes**, **recurring tasks**, a **workflow step and trigger for tasks** and **import and export of a project** · moving workers between departments by dragging, **teams as workers** and **importing an org chart**.
 
 ## Phase 15 — Interface and languages · v0.15.0
 
