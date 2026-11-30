@@ -1003,6 +1003,68 @@ pub enum TeamCommand {
     Add(TeamAddArgs),
     /// List the ready-made teams.
     Templates,
+    /// Write a team as a file.
+    Export(TeamExportArgs),
+    /// Make or change a team from a file.
+    Import(TeamImportArgs),
+    /// List a team's versions.
+    Versions(TeamNameArg),
+    /// Show what changed between two versions.
+    Diff(TeamDiffArgs),
+    /// Go back to an older version by saving a new version that copies it.
+    Rollback(TeamRollbackArgs),
+}
+
+/// Options for `team export`.
+#[derive(Debug, Args)]
+pub struct TeamExportArgs {
+    /// The team's name.
+    #[arg(value_parser = parse_slug)]
+    pub team: String,
+    /// A version other than the newest.
+    #[arg(long, value_name = "N")]
+    pub version: Option<u32>,
+    /// Write to this file instead of standard output.
+    #[arg(long, short, value_name = "FILE")]
+    pub output: Option<PathBuf>,
+}
+
+/// Options for `team import`.
+#[derive(Debug, Args)]
+pub struct TeamImportArgs {
+    /// The team file.
+    pub file: PathBuf,
+    /// Import it under this name instead of the one in the file.
+    #[arg(long = "as", value_name = "NAME", value_parser = parse_slug)]
+    pub rename: Option<String>,
+    /// Save it even if it lets a team that is already here ask more agents, or changes its lead.
+    #[arg(long)]
+    pub accept_wider: bool,
+    /// A note for the version history.
+    #[arg(long)]
+    pub note: Option<String>,
+}
+
+/// Options for `team diff`.
+#[derive(Debug, Args)]
+pub struct TeamDiffArgs {
+    /// The team's name.
+    #[arg(value_parser = parse_slug)]
+    pub team: String,
+    /// The older version.
+    pub from: u32,
+    /// The newer version.
+    pub to: u32,
+}
+
+/// Options for `team rollback`.
+#[derive(Debug, Args)]
+pub struct TeamRollbackArgs {
+    /// The team's name.
+    #[arg(value_parser = parse_slug)]
+    pub team: String,
+    /// The version to copy.
+    pub version: u32,
 }
 
 /// A team's name (slug).

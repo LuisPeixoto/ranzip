@@ -390,9 +390,33 @@ pub struct Team {
     pub members: Vec<AgentSlug>,
     /// When it was last changed.
     pub updated_at: Timestamp,
+    /// The version of this content, from 1. The store sets it; a change of content makes the next one (ADR-0060).
+    #[serde(default = "first_version")]
+    pub version: u32,
+}
+
+fn first_version() -> u32 {
+    1
+}
+
+/// One version of a team, as it was when it was saved.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TeamVersion {
+    /// The team's content at this version.
+    pub team: Team,
+    /// Why it was saved, when the person said.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// When.
+    pub created_at: Timestamp,
 }
 
 impl Team {
+    /// Whether two records say the same about the team (who it is and who is in it), whatever their version and time.
+    pub fn same_content(&self, other: &Team) -> bool {
+        (&self.name, &self.description, &self.avatar, &self.lead, &self.members)
+            == (&other.name, &other.description, &other.avatar, &other.lead, &other.members)
+    }
     /// Check what a person typed.
     pub fn validate(&self) -> Result<()> {
         if self.name.trim().is_empty() || self.name.chars().count() > 80 {
@@ -483,6 +507,9 @@ pub struct AgentBinding {
     /// The team the run was made for, when one was asked (ADR-0031).
     #[serde(default)]
     pub team: Option<String>,
+    /// The version of that team the run was made with (ADR-0060).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_version: Option<u32>,
     /// How much the run may do without asking, when the workforce started it (ADR-0039).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autonomy: Option<crate::autonomy::Autonomy>,
@@ -504,6 +531,7 @@ impl AgentBinding {
             allowed_models: allowed,
             agent_memory: version.spec.agent_memory,
             team: None,
+            team_version: None,
             autonomy: None,
         }
     }
@@ -892,8 +920,11 @@ pub trait AgentStore: Send + Sync {
     async fn teams(&self, tenant: &TenantId) -> Result<Vec<Team>>;
     /// One team.
     async fn team(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<Option<Team>>;
-    /// Make a team, or replace the one with the same slug. Fails when the tenant has [`MAX_TEAMS`].
-    async fn put_team(&self, tenant: &TenantId, team: Team) -> Result<Team>;
+    /// Make a team, or change the one with the same slug. A change of content is a new version, kept with `note`; saving the
+    /// same content makes none. Fails when the tenant has [`MAX_TEAMS`].
+    async fn put_team(&self, tenant: &TenantId, team: Team, note: Option<String>) -> Result<Team>;
+    /// Every version of a team, newest first.
+    async fn team_versions(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<Vec<TeamVersion>>;
     /// Delete a team. The agents in it are not touched.
     async fn remove_team(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<bool>;
 }
@@ -910,6 +941,7 @@ mod tests {
             lead: AgentSlug::new(lead).unwrap(),
             members: members.iter().map(|m| AgentSlug::new(*m).unwrap()).collect(),
             updated_at: Timestamp(1),
+            version: 1,
         }
     }
 

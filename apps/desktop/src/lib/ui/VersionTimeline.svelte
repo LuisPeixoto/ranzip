@@ -34,7 +34,7 @@
           <span class="flex items-center gap-2">
             <span class="text-md font-semibold">v{item.version}</span>
             {#if item.current}<Badge tone="accent">{t("ui.versionTimeline.current")}</Badge>{/if}
-            <span class="mono text-xs text-faint">{item.hash.slice(0, 8)}</span>
+            {#if item.hash}<span class="mono text-xs text-faint">{item.hash.slice(0, 8)}</span>{/if}
           </span>
           <span class="mt-0.5 block truncate text-sm text-muted">{item.note || t("ui.versionTimeline.noNote")}</span>
           <span class="block text-xs text-faint">{item.at}</span>

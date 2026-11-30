@@ -559,6 +559,20 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (tenant, root, key)
     ) STRICT;
     ",
+    // 19: versions of teams (ADR-0060). Every team that was there before starts at version 1, which is what it is now.
+    "
+    CREATE TABLE team_versions (
+        tenant TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        note TEXT,
+        created_at INTEGER NOT NULL,
+        doc TEXT NOT NULL,
+        PRIMARY KEY (tenant, slug, version)
+    ) WITHOUT ROWID;
+    INSERT INTO team_versions (tenant, slug, version, note, created_at, doc)
+        SELECT tenant, slug, 1, NULL, updated_at, doc FROM teams;
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -821,6 +835,25 @@ mod tests {
         let runs: i64 = conn.query_row("SELECT COUNT(*) FROM executions", [], |r| r.get(0)).unwrap();
         let notes: i64 = conn.query_row("SELECT COUNT(*) FROM tree_notes", [], |r| r.get(0)).unwrap();
         assert_eq!((runs, notes), (1, 0));
+    }
+
+    #[test]
+    fn a_database_of_schema_18_upgrades_and_every_team_starts_at_version_one() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(18) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        let doc = r#"{"tenant":"local","slug":"desk","name":"Desk","lead":"lead","members":["a"],"updated_at":5}"#;
+        conn.execute("INSERT INTO teams (tenant, slug, updated_at, doc) VALUES ('local','desk',5,?1)", [doc]).unwrap();
+        migrate(&mut conn).unwrap();
+        assert_eq!(version(&conn), LATEST);
+        let (number, kept): (i64, String) = conn
+            .query_row("SELECT version, doc FROM team_versions WHERE slug = 'desk'", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert_eq!(number, 1);
+        let team: zorix_core::Team = serde_json::from_str(&kept).unwrap();
+        assert_eq!((team.name.as_str(), team.version, team.members.len()), ("Desk", 1, 1));
     }
 
     #[test]

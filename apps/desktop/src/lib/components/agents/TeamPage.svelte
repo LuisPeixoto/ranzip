@@ -8,6 +8,7 @@
   import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Modal, Skeleton } from "../../ui/index.ts";
   import StatusBadge from "../StatusBadge.svelte";
   import TeamEditor from "./TeamEditor.svelte";
+  import TeamVersions from "./TeamVersions.svelte";
 
   let { slug }: { slug: string } = $props();
   const view = $derived(agents.team(slug));
@@ -129,6 +130,7 @@
           </ul>
         {/if}
       </section>
+      <TeamVersions {slug} current={team.version} />
     {:else}
       <Callout tone="err" title={t("agents.teamPage.thisTeamCouldNot")}>{t("agents.teamPage.itMayHaveBeen")} <button type="button" class="underline" onclick={() => agents.openTeams(null)}>{t("agents.teamPage.backToTheTeams")}</button></Callout>
     {/if}

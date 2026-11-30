@@ -263,6 +263,7 @@ fn team(slug: &str, lead: &str, members: &[&str]) -> zorix_core::Team {
         lead: AgentSlug::new(lead).unwrap(),
         members: members.iter().map(|m| AgentSlug::new(*m).unwrap()).collect(),
         updated_at: NOW,
+        version: 1,
     }
 }
 
@@ -272,7 +273,7 @@ async fn teams_are_saved_replaced_listed_per_tenant_and_removed() {
     let (local, other) = (tenant("local"), tenant("acme"));
     assert!(store.teams(&local).await.unwrap().is_empty());
 
-    let made = store.put_team(&local, team("desk", "lead", &["researcher", "writer"])).await.unwrap();
+    let made = store.put_team(&local, team("desk", "lead", &["researcher", "writer"]), None).await.unwrap();
     assert_eq!(made.members.len(), 2);
     let slug = AgentSlug::new("desk").unwrap();
     assert_eq!(store.team(&local, &slug).await.unwrap().unwrap().lead.as_str(), "lead");
@@ -280,19 +281,19 @@ async fn teams_are_saved_replaced_listed_per_tenant_and_removed() {
     // The same slug replaces the team; the members are the new ones.
     let mut changed = team("desk", "lead", &["researcher"]);
     changed.updated_at = Timestamp(2_000);
-    store.put_team(&local, changed).await.unwrap();
+    store.put_team(&local, changed, None).await.unwrap();
     let all = store.teams(&local).await.unwrap();
     assert_eq!(all.len(), 1);
     assert_eq!((all[0].members.len(), all[0].updated_at), (1, Timestamp(2_000)));
 
     // Another tenant never sees it, and may use the same name. Its tenant is the one asked for, not what the record says.
     assert!(store.team(&other, &slug).await.unwrap().is_none());
-    store.put_team(&other, team("desk", "boss", &[])).await.unwrap();
+    store.put_team(&other, team("desk", "boss", &[]), None).await.unwrap();
     assert_eq!(store.team(&other, &slug).await.unwrap().unwrap().lead.as_str(), "boss");
     assert_eq!(store.team(&local, &slug).await.unwrap().unwrap().lead.as_str(), "lead");
 
     // A team that does not make sense is refused with a reason.
-    let error = store.put_team(&local, team("bad", "lead", &["lead"])).await.unwrap_err().to_string();
+    let error = store.put_team(&local, team("bad", "lead", &["lead"]), None).await.unwrap_err().to_string();
     assert!(error.contains("not also a member"), "{error}");
 
     assert!(store.remove_team(&local, &slug).await.unwrap());
@@ -306,12 +307,12 @@ async fn a_tenant_may_have_only_so_many_teams() {
     let store = SqliteAgentStore::open_in_memory().unwrap();
     let local = tenant("local");
     for i in 0..zorix_core::MAX_TEAMS {
-        store.put_team(&local, team(&format!("t{i}"), "lead", &[])).await.unwrap();
+        store.put_team(&local, team(&format!("t{i}"), "lead", &[]), None).await.unwrap();
     }
-    let error = store.put_team(&local, team("one-too-many", "lead", &[])).await.unwrap_err().to_string();
+    let error = store.put_team(&local, team("one-too-many", "lead", &[]), None).await.unwrap_err().to_string();
     assert!(error.contains("most"), "{error}");
     // Replacing an existing one is still fine.
-    store.put_team(&local, team("t0", "lead", &["a"])).await.unwrap();
+    store.put_team(&local, team("t0", "lead", &["a"]), None).await.unwrap();
 }
 
 #[tokio::test]

@@ -1,0 +1,112 @@
+//! A team as one file, `zorix: team/1`: the same shape as an agent file, with nothing after the definition (ADR-0060).
+
+use zorix_core::{AgentSlug, Avatar, Team, TenantId, Timestamp};
+
+use crate::format::{MAX_AGENT_FILE, object, quote, split, text, too_large};
+use crate::yaml;
+
+/// The format this build writes and reads.
+pub const TEAM_FORMAT: &str = "team/1";
+
+const KEYS: &[&str] = &["zorix", "slug", "name", "description", "avatar", "lead", "members", "version"];
+
+/// The file of a team.
+pub fn render(team: &Team) -> String {
+    let mut out = format!("---\nzorix: {TEAM_FORMAT}\n");
+    out.push_str(&format!("slug: {}\n", team.slug));
+    out.push_str(&format!("name: {}\n", quote(&team.name)));
+    out.push_str(&format!("description: {}\n", quote(&team.description)));
+    out.push_str(&format!("avatar:\n  emoji: {}\n  color: {}\n", quote(&team.avatar.emoji), quote(&team.avatar.color)));
+    out.push_str(&format!("lead: {}\n", team.lead));
+    if team.members.is_empty() {
+        out.push_str("members: []\n");
+    } else {
+        out.push_str("members:\n");
+        for member in &team.members {
+            out.push_str(&format!("  - {member}\n"));
+        }
+    }
+    out.push_str(&format!("version: {}\n---\n", team.version));
+    out
+}
+
+/// Read a team file. The tenant, time and version are the caller's to set.
+pub fn parse(file: &str) -> Result<Team, String> {
+    if file.len() > MAX_AGENT_FILE {
+        return Err(too_large());
+    }
+    let (front, body) = split(file)?;
+    if !body.trim().is_empty() {
+        return Err("A team file has nothing after its definition.".into());
+    }
+    let value = yaml::parse(&front)?;
+    let top = object(&value, "The definition")?;
+    if let Some(unknown) = top.keys().find(|k| !KEYS.contains(&k.as_str())) {
+        return Err(format!("The definition has a setting this version does not know: {unknown}."));
+    }
+    match top.get("zorix").and_then(|v| v.as_str()) {
+        Some(TEAM_FORMAT) => {}
+        _ => return Err(format!("This is not a team file: it needs `zorix: {TEAM_FORMAT}`.")),
+    }
+    let required = |key: &str| top.get(key).ok_or_else(|| format!("The definition needs `{key}`."));
+    let slug = |value: &str| AgentSlug::new(value);
+    let mut avatar = Avatar::default();
+    if let Some(v) = top.get("avatar").filter(|v| !v.is_null()) {
+        let m = object(v, "avatar")?;
+        if let Some(emoji) = m.get("emoji") {
+            avatar.emoji = text(emoji, "avatar.emoji")?;
+        }
+        if let Some(color) = m.get("color") {
+            avatar.color = text(color, "avatar.color")?;
+        }
+    }
+    let members = match top.get("members") {
+        None | Some(serde_json::Value::Null) => Vec::new(),
+        Some(serde_json::Value::Array(list)) => {
+            list.iter().map(|m| slug(&text(m, "a member")?)).collect::<Result<_, _>>()?
+        }
+        Some(_) => return Err("members is a list of agent names.".into()),
+    };
+    Ok(Team {
+        tenant: TenantId::local(),
+        slug: slug(&text(required("slug")?, "slug")?)?,
+        name: text(required("name")?, "name")?,
+        description: top.get("description").map(|v| text(v, "description")).transpose()?.unwrap_or_default(),
+        avatar,
+        lead: slug(&text(required("lead")?, "lead")?)?,
+        members,
+        updated_at: Timestamp(0),
+        version: 1,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_team_file_round_trips_and_invented_settings_are_refused() {
+        let team = Team {
+            tenant: TenantId::local(),
+            slug: AgentSlug::new("desk").unwrap(),
+            name: "Research \"desk\"".into(),
+            description: "Finds things.\nTwice.".into(),
+            avatar: Avatar::default(),
+            lead: AgentSlug::new("lead").unwrap(),
+            members: vec![AgentSlug::new("researcher").unwrap()],
+            updated_at: Timestamp(0),
+            version: 3,
+        };
+        let read = parse(&render(&team)).unwrap();
+        assert!(read.same_content(&team), "{read:?}");
+        assert_eq!(read.slug, team.slug);
+        assert!(
+            parse(&render(&team).replace("lead: lead", "lead: lead\naccess: [\"write:*\"]"))
+                .unwrap_err()
+                .contains("access")
+        );
+        assert!(parse("---\nzorix: agent/1\nslug: a\n---\n").unwrap_err().contains("not a team file"));
+        assert!(parse(&format!("{}\nBody", render(&team))).unwrap_err().contains("nothing after"));
+        assert!(parse(&"x".repeat(MAX_AGENT_FILE + 1)).unwrap_err().contains("too large"));
+    }
+}

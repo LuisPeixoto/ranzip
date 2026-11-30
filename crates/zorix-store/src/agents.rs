@@ -11,7 +11,7 @@ use rusqlite::{Connection as Db, OptionalExtension, params};
 use zorix_core::agent::{MAX_AGENTS, MAX_TEAMS, MAX_VERSIONS};
 use zorix_core::{
     Agent, AgentConversation, AgentId, AgentSlug, AgentSpec, AgentStore, AgentVersion, ConversationId, Error, EvalCase,
-    EvalCaseId, EvalRun, EvalRunId, Result, SkillRecord, StoredCase, Team, TenantId, Timestamp,
+    EvalCaseId, EvalRun, EvalRunId, Result, SkillRecord, StoredCase, Team, TeamVersion, TenantId, Timestamp,
 };
 
 /// Stores agents in the same SQLite file as everything else.
@@ -597,7 +597,7 @@ impl AgentStore for SqliteAgentStore {
         })
     }
 
-    async fn put_team(&self, tenant: &TenantId, mut team: Team) -> Result<Team> {
+    async fn put_team(&self, tenant: &TenantId, mut team: Team, note: Option<String>) -> Result<Team> {
         team.tenant = tenant.clone();
         team.validate()?;
         self.with(|db| {
@@ -619,18 +619,71 @@ impl AgentStore for SqliteAgentStore {
             if known.is_none() && existing as usize >= MAX_TEAMS {
                 return Err(invalid(format!("There are {MAX_TEAMS} teams already, which is the most.")));
             }
+            // The version is the store's to give: the next one when the content changed, the same one otherwise.
+            let current: Option<Team> = db
+                .query_row(
+                    "SELECT doc FROM teams WHERE tenant = ?1 AND slug = ?2",
+                    params![tenant.as_str(), team.slug.as_str()],
+                    |r| r.get::<_, String>(0),
+                )
+                .optional()
+                .map_err(storage)?
+                .map(|d| parse(&d))
+                .transpose()?;
+            let latest: i64 = db
+                .query_row(
+                    "SELECT COALESCE(MAX(version), 0) FROM team_versions WHERE tenant = ?1 AND slug = ?2",
+                    params![tenant.as_str(), team.slug.as_str()],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            let changed = current.as_ref().is_none_or(|c| !c.same_content(&team));
+            team.version = if changed { u32::try_from(latest + 1).unwrap_or(u32::MAX) } else { current.map_or(1, |c| c.version) };
+            if changed && latest as usize >= MAX_VERSIONS {
+                return Err(invalid(format!("This team has {MAX_VERSIONS} versions already, which is the most.")));
+            }
             db.execute(
                 "INSERT INTO teams (tenant, slug, updated_at, doc) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (tenant, slug) DO UPDATE SET updated_at = excluded.updated_at, doc = excluded.doc",
                 params![tenant.as_str(), team.slug.as_str(), team.updated_at.millis(), encode(&team)?],
             )
             .map_err(storage)?;
+            if changed {
+                db.execute(
+                    "INSERT INTO team_versions (tenant, slug, version, note, created_at, doc) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![tenant.as_str(), team.slug.as_str(), team.version, note, team.updated_at.millis(), encode(&team)?],
+                )
+                .map_err(storage)?;
+            }
             Ok(team.clone())
+        })
+    }
+
+    async fn team_versions(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<Vec<TeamVersion>> {
+        self.with(|db| {
+            let mut statement = db
+                .prepare("SELECT note, created_at, doc FROM team_versions WHERE tenant = ?1 AND slug = ?2 ORDER BY version DESC")
+                .map_err(storage)?;
+            let rows = statement
+                .query_map(params![tenant.as_str(), slug.as_str()], |r| {
+                    Ok((r.get::<_, Option<String>>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+                })
+                .map_err(storage)?;
+            rows.map(|row| {
+                let (note, created_at, doc) = row.map_err(storage)?;
+                Ok(TeamVersion { team: parse(&doc)?, note, created_at: Timestamp(created_at) })
+            })
+            .collect()
         })
     }
 
     async fn remove_team(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<bool> {
         self.with(|db| {
+            db.execute(
+                "DELETE FROM team_versions WHERE tenant = ?1 AND slug = ?2",
+                params![tenant.as_str(), slug.as_str()],
+            )
+            .map_err(storage)?;
             let n = db
                 .execute("DELETE FROM teams WHERE tenant = ?1 AND slug = ?2", params![tenant.as_str(), slug.as_str()])
                 .map_err(storage)?;

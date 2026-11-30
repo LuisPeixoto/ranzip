@@ -80,7 +80,7 @@ impl ParsedAgent {
     }
 }
 
-fn quote(text: &str) -> String {
+pub(crate) fn quote(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into())
 }
 
@@ -198,11 +198,11 @@ pub(crate) fn split(text: &str) -> Result<(String, String), String> {
     Ok((yaml.to_string(), body.to_string()))
 }
 
-fn object<'a>(value: &'a Value, what: &str) -> Result<&'a Map<String, Value>, String> {
+pub(crate) fn object<'a>(value: &'a Value, what: &str) -> Result<&'a Map<String, Value>, String> {
     value.as_object().ok_or_else(|| format!("{what} must be a group of settings."))
 }
 
-fn text(value: &Value, what: &str) -> Result<String, String> {
+pub(crate) fn text(value: &Value, what: &str) -> Result<String, String> {
     match value {
         Value::String(s) => Ok(s.clone()),
         Value::Number(n) => Ok(n.to_string()),
