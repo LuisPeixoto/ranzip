@@ -63,6 +63,13 @@ pub enum LiveEvent {
         /// The piece.
         delta: String,
     },
+    /// The next piece of what the model is thinking.
+    Reasoning {
+        /// The execution that is writing.
+        execution: ExecutionId,
+        /// The piece.
+        delta: String,
+    },
     /// Forget the pieces so far: another model is taking over.
     Reset {
         /// The execution that is writing.
