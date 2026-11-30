@@ -14,12 +14,12 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AppSettings, Approval, ApprovalDecision, ApprovalId, ApprovalStatus, ChildResult, Clock, Commit, ContextBuilder,
-    ContextSettings, CreateOutcome, DelegateRequest, DelegateTask, DelegationPlanner, Error, EventKind, EventPublisher,
-    Execution, ExecutionDetail, ExecutionEngine, ExecutionEvent, ExecutionId, ExecutionRepository, ExecutionScheduler,
-    ExecutionState, InvalidTransition, ListFilter, MAX_DEPTH, ModelGateway, NewEvent, NewExecution, NoCalibration,
-    PolicyEngine, RecoveryReport, Result, ResultValidator, SettingsCell, SystemClock, TenantId, Timestamp,
-    TokenCalibration, ToolCallRecord, ToolCallStatus, ToolRegistry, Trigger, Usage,
+    AppSettings, Approval, ApprovalDecision, ApprovalId, ApprovalStatus, Borrowed, ChildResult, Clock, Commit,
+    ContextBuilder, ContextSettings, CreateOutcome, DelegateRequest, DelegateTask, DelegationPlanner, Error, EventKind,
+    EventPublisher, Execution, ExecutionDetail, ExecutionEngine, ExecutionEvent, ExecutionId, ExecutionRepository,
+    ExecutionScheduler, ExecutionState, InvalidTransition, ListFilter, MAX_DEPTH, ModelGateway, NewEvent, NewExecution,
+    NoCalibration, PolicyEngine, RecoveryReport, Result, ResultValidator, SettingsCell, SystemClock, TenantId,
+    Timestamp, TokenCalibration, ToolCallRecord, ToolCallStatus, ToolRegistry, Trigger, Usage,
 };
 
 use crate::context::DefaultContextBuilder;
@@ -96,6 +96,8 @@ pub(crate) struct Inner {
     pub delegating: tokio::sync::Mutex<()>,
     /// Held while an ended run takes in what its sub-runs spent, so it is added once.
     pub absorbing: tokio::sync::Mutex<()>,
+    /// Held while a sub-run works out and takes what its siblings left, so it is taken once.
+    pub lending: tokio::sync::Mutex<()>,
     /// The executions a worker of this engine is driving right now: a second worker that picks one up waits for the first to finish.
     pub driving: Mutex<std::collections::HashSet<ExecutionId>>,
     pub shutdown: CancellationToken,
@@ -248,6 +250,7 @@ impl EngineBuilder {
             runs: Mutex::new(HashMap::new()),
             delegating: Default::default(),
             absorbing: Default::default(),
+            lending: Default::default(),
             driving: Mutex::new(std::collections::HashSet::new()),
             shutdown: CancellationToken::new(),
             workers: Mutex::new(Vec::new()),
@@ -391,6 +394,37 @@ impl Engine {
             .unwrap_or_default())
     }
 
+    /// What the finished sub-runs that `parent` is waiting for did not spend of their shares, minus what has been borrowed
+    /// already by any of them. Only sub-runs of the same call share this: earlier calls were added up into the parent when they
+    /// finished.
+    pub(crate) async fn spare_of_siblings(
+        &self,
+        tenant: &TenantId,
+        parent: ExecutionId,
+        me: ExecutionId,
+    ) -> Result<Borrowed> {
+        let (mut left, mut lent) = (Borrowed::default(), Borrowed::default());
+        for id in self.delegated_children(parent).await? {
+            let Some(child) = self.inner.repository.get(tenant, id).await? else { continue };
+            lent.tool_calls += child.borrowed.tool_calls;
+            lent.tokens += child.borrowed.tokens;
+            lent.cost_micros += child.borrowed.cost_micros;
+            if id == me || !child.state.is_terminal() {
+                continue;
+            }
+            let unspent = |limit: Option<u64>, used: u64| limit.map_or(0, |limit| limit.saturating_sub(used));
+            left.tool_calls +=
+                u64::from(child.limits.max_tool_calls).saturating_sub(u64::from(child.tool_calls_requested));
+            left.tokens += unspent(child.limits.max_total_tokens, child.usage.total_tokens());
+            left.cost_micros += unspent(child.limits.max_cost_micros, child.usage.cost_micros);
+        }
+        Ok(Borrowed {
+            tool_calls: left.tool_calls.saturating_sub(lent.tool_calls),
+            tokens: left.tokens.saturating_sub(lent.tokens),
+            cost_micros: left.cost_micros.saturating_sub(lent.cost_micros),
+        })
+    }
+
     /// Start the children of `parent` that have not been started: the ones just made, or the ones a program that stopped left
     /// behind. A child that cannot be started is cancelled, so its parent is told about it and does not wait for ever.
     pub(crate) async fn start_delegated(&self, tenant: &TenantId, parent_id: ExecutionId) -> Result<()> {
@@ -446,6 +480,7 @@ impl Engine {
                     expected_output: None,
                     context: Vec::new(),
                     files: Vec::new(),
+                    weight: None,
                 });
                 ChildResult::of(&task, child)
             })

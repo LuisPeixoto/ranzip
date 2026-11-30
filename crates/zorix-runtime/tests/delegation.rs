@@ -26,11 +26,18 @@ struct Planner {
     /// How long planning takes, and the word that planning has begun.
     delay: Mutex<Duration>,
     entered: tokio::sync::Notify,
+    /// A token share for each child, and the most the child's agent would ever allow.
+    tokens: Mutex<Option<(u64, u64)>>,
 }
 
 impl Planner {
     fn new() -> Arc<Self> {
-        Arc::new(Self { refuse: Mutex::new(None), delay: Mutex::new(Duration::ZERO), entered: Default::default() })
+        Arc::new(Self {
+            refuse: Mutex::new(None),
+            delay: Mutex::new(Duration::ZERO),
+            entered: Default::default(),
+            tokens: Mutex::new(None),
+        })
     }
 }
 
@@ -45,6 +52,8 @@ impl DelegationPlanner for Planner {
         if let Some(why) = self.refuse.lock().clone() {
             return Err(why);
         }
+        // Read once: two locks of it in one expression would wait for each other.
+        let tokens = *self.tokens.lock();
         Ok(request
             .tasks
             .iter()
@@ -53,7 +62,14 @@ impl DelegationPlanner for Planner {
                 new: NewExecution {
                     request: TaskRequest { prompt: task.task.clone(), model: "sim".into(), ..TaskRequest::default() },
                     grants: context.parent.grants.clone(),
-                    limits: context.parent.limits,
+                    limits: match tokens {
+                        Some((share, _)) => {
+                            zorix_core::Limits { max_total_tokens: Some(share), ..context.parent.limits }
+                        }
+                        None => context.parent.limits,
+                    },
+                    ceiling: tokens
+                        .map(|(_, most)| zorix_core::Limits { max_total_tokens: Some(most), ..context.parent.limits }),
                     ..NewExecution::default()
                 },
             })
@@ -123,6 +139,14 @@ impl ModelGateway for ByPrompt {
             return Ok(match results {
                 Some(_) => say(&request, "nested".into()),
                 None => call(&request, TOOL, delegate_args(&["quick", "HANG deep"])),
+            });
+        }
+        // Three model calls (15 tokens each): two that ask for a tool nobody has, then the answer.
+        if prompt.starts_with("THRICE") {
+            let asked = request.messages.iter().filter(|m| m.role == Role::Tool).count();
+            return Ok(match asked {
+                0 | 1 => call(&request, "nothing.here", json!({})),
+                _ => say(&request, "thrice".into()),
             });
         }
         if prompt.starts_with("FAN") {
@@ -617,4 +641,31 @@ async fn what_a_cancelled_tree_spent_still_reaches_its_root() {
     let all = tree(&w.engine, started.id).await;
     assert_eq!(all[0].usage.cost_micros, 300);
     assert!(all.iter().filter(|e| e.parent == Some(started.id)).all(|e| e.usage.cost_micros == 200));
+}
+
+#[tokio::test]
+async fn a_sub_run_may_borrow_what_a_finished_sibling_left_but_never_more_than_its_agent_allows() {
+    // One worker runs the siblings in order: the first spends 15 of its 25 tokens, the second passes 25 before its third call.
+    for (most, completes) in [(100, true), (25, false)] {
+        let w = world(1);
+        *w.planner.tokens.lock() = Some((25, most));
+        let mut start = root("ASK quick | THRICE");
+        start.limits.max_total_tokens = Some(1_000);
+        let done = run(&w.engine, start).await;
+        assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+        let all = tree(&w.engine, done.id).await;
+        let second = all.iter().find(|e| e.request.prompt == "THRICE").unwrap();
+        if completes {
+            assert_eq!(second.state, S::Completed, "{:?}", second.failure);
+            assert!(second.borrowed.tokens >= 5 && second.borrowed.tokens <= 10, "{:?}", second.borrowed);
+            assert_eq!(second.limits.max_total_tokens, Some(25 + second.borrowed.tokens));
+            let names = kinds(&w.engine, second.id).await;
+            assert!(names.contains(&"execution.budget.extended"), "{names:?}");
+        } else {
+            assert_eq!(second.state, S::Failed, "its agent allows no more than 25");
+            assert!(second.borrowed.is_empty());
+        }
+        let spent: u64 = all.iter().filter(|e| e.parent.is_some()).map(|e| e.usage.total_tokens()).sum();
+        assert!(spent <= 60 || !completes, "one call may pass a limit, never more: {spent}");
+    }
 }

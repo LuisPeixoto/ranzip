@@ -222,6 +222,7 @@ async fn run(home: &Path, tenant: TenantId, printer: Printer, args: RunArgs) -> 
             idempotency_key: args.idempotency_key.clone(),
             memory,
             agent: None,
+            ceiling: None,
         }
     };
     let engine = &app.engine;
