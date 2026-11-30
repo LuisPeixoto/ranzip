@@ -72,6 +72,10 @@ Runs a **finished** execution again on another model: the same request, agent ve
 again. Ends with a comparison of the two (model, state, steps, tool calls, tokens, cost; with `--json`, their answers too)
 ([ADR-0061](adr/0061-replaying-a-run.md)).
 
+### `zorix eval suite <FILE> [--model M] [--baseline F] [--write-baseline F] [--max-drop D]`
+
+Runs the cases of the agents a suite file names, and with a baseline fails only for what got worse ([evals](evals.md#suites-and-regressions)).
+
 ### `zorix show <ID> [--context]`
 
 Model, steps, tool calls with timings, usage, pending approvals, failure or result. `--context` adds what memory put into the run (facts, earlier exchanges, document pieces with their sources, which search found each) and what each part of the first request cost in tokens. `--json` prints `{summary, execution, approvals, context}` (`context` is `null` without `--context`).

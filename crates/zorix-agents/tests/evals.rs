@@ -263,8 +263,13 @@ async fn a_judge_grades_against_the_rubric_and_a_low_score_or_a_broken_reply_fai
     .await;
     let judged = |name: &str| {
         let mut c = case(name, "Explain it", vec![]);
-        c.case.judge =
-            Some(EvalJudge { rubric: "The answer is clear.".into(), model: "judge-model".into(), pass_score: 4 });
+        c.case.judge = Some(EvalJudge {
+            rubric: "The answer is clear.".into(),
+            model: "judge-model".into(),
+            pass_score: 4,
+            criteria: vec![],
+            reference: None,
+        });
         c
     };
     let record = run(&w, vec![judged("clear"), judged("muddled"), judged("broken")], one()).await;
@@ -280,7 +285,8 @@ async fn a_judge_grades_against_the_rubric_and_a_low_score_or_a_broken_reply_fai
 async fn a_case_with_a_judge_but_no_judge_model_says_so() {
     let w = world(vec![Turn::Say("x".into())], None, |_| {}).await;
     let mut c = case("needs-judge", "Explain", vec![]);
-    c.case.judge = Some(EvalJudge { rubric: "Good.".into(), model: "m".into(), pass_score: 3 });
+    c.case.judge =
+        Some(EvalJudge { rubric: "Good.".into(), model: "m".into(), pass_score: 3, criteria: vec![], reference: None });
     let record = run(&w, vec![c], one()).await;
     assert!(!record.results[0].passed);
     assert!(record.results[0].checks.iter().any(|c| c.detail.contains("no judge model")));

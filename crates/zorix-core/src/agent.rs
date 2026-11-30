@@ -676,6 +676,26 @@ pub struct EvalJudge {
     /// The lowest score (1 to 5) that passes.
     #[serde(default = "pass_score")]
     pub pass_score: u8,
+    /// Qualities graded apart and averaged by weight. Empty: one grade for the rubric.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub criteria: Vec<EvalCriterion>,
+    /// A good answer to compare with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+}
+
+/// One quality a judge grades on its own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvalCriterion {
+    /// What it is, for example `accuracy`.
+    pub name: String,
+    /// How much it counts beside the others, from 1 to 10.
+    #[serde(default = "one_weight")]
+    pub weight: u8,
+}
+
+fn one_weight() -> u8 {
+    1
 }
 
 fn pass_score() -> u8 {
@@ -736,7 +756,15 @@ impl EvalCase {
             }
         }
         if let Some(judge) = &self.judge
-            && (judge.rubric.trim().is_empty() || !(1..=5).contains(&judge.pass_score))
+            && (judge.rubric.trim().is_empty()
+                || !(1..=5).contains(&judge.pass_score)
+                || judge.criteria.len() > 8
+                || judge
+                    .criteria
+                    .iter()
+                    .any(|c| c.name.trim().is_empty() || c.name.chars().count() > 80 || !(1..=10).contains(&c.weight))
+                || judge.criteria.iter().enumerate().any(|(i, c)| judge.criteria[..i].iter().any(|d| d.name == c.name))
+                || judge.reference.as_ref().is_some_and(|r| r.chars().count() > 8_000))
         {
             return Err(refused("case.judge", []));
         }
@@ -1086,7 +1114,20 @@ mod tests {
         empty.checks.clear();
         assert!(empty.validate().is_err());
         let mut judged = empty.clone();
-        judged.judge = Some(EvalJudge { rubric: "Polite".into(), model: "demo".into(), pass_score: 4 });
+        judged.judge = Some(EvalJudge {
+            rubric: "Polite".into(),
+            model: "demo".into(),
+            pass_score: 4,
+            criteria: vec![],
+            reference: None,
+        });
+        assert!(judged.validate().is_ok());
+        let criterion = |name: &str, weight| EvalCriterion { name: name.into(), weight };
+        judged.judge.as_mut().unwrap().criteria = vec![criterion("tone", 2), criterion("tone", 1)];
+        assert!(judged.validate().is_err(), "a criterion is named once");
+        judged.judge.as_mut().unwrap().criteria = vec![criterion("tone", 11)];
+        assert!(judged.validate().is_err());
+        judged.judge.as_mut().unwrap().criteria = vec![criterion("tone", 2), criterion("facts", 3)];
         assert!(judged.validate().is_ok());
         judged.judge.as_mut().unwrap().pass_score = 9;
         assert!(judged.validate().is_err());

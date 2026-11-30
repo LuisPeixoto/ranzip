@@ -71,3 +71,40 @@ a line says how many cases the newest run fixed or broke compared with the one b
 Start small: three to five cases that would embarrass you if they failed, tagged `smoke`. Add a case when you find a mistake. Keep
 checks about what matters (a fact, a format, a tool that must not be used), not exact wording, so a better answer does not fail.
 Run the suite before and after you change instructions, skills or the model, and keep the run that was good.
+
+## Graded by quality
+
+A judge may grade several qualities apart, weighted, and compare with a good answer:
+
+```json
+"judge": {
+  "rubric": "A correct, friendly answer.",
+  "model": "anthropic/claude-haiku-5-5",
+  "pass_score": 4,
+  "criteria": [{"name": "accuracy", "weight": 3}, {"name": "tone", "weight": 1}],
+  "reference": "Canberra is the capital of Australia (source: …)."
+}
+```
+
+At most 8 criteria, weights 1 to 10; the case's score is their weighted average, and the judge must score every one. The reference
+is shown to the judge as untrusted text, like the answer.
+
+## Suites and regressions
+
+A suite runs the cases of several agents at once:
+
+```yaml
+suite: release
+agents:
+  - researcher
+  - agent: writer
+    tags: [smoke]
+```
+
+`zorix eval suite release.yaml` fails when a case fails. With `--write-baseline base.json` the results are kept; with
+`--baseline base.json` it fails only for what got **worse**: a case that passed and now fails, a case that no longer runs, or the
+average graded score falling by more than `--max-drop` (0.5). `--model script:answers.json` runs a scripted model, so a suite can
+run in CI without any provider.
+
+The starter agents' own suites run on simulated models in every CI build, on the three systems: a good answer passes every case,
+a model that refuses fails the ones that ask for something, and one that reaches for a destructive tool is caught.

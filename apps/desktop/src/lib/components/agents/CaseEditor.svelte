@@ -91,7 +91,8 @@
       input: initial?.input,
       tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
       checks: [...rows.filter((r) => r.value.trim()).map(toCheck), ...kept],
-      judge: judging ? { rubric, model: judgeModel.trim() || "default", pass_score: Number(passScore) } : null,
+      // Criteria and a reference are written in the case file; editing the case here keeps them.
+      judge: judging ? { ...initial?.judge, rubric, model: judgeModel.trim() || "default", pass_score: Number(passScore) } : null,
       approve: initial?.approve ?? [],
       allow_writes: initial?.allow_writes ?? false,
     });

@@ -2253,7 +2253,7 @@ export const en = {
   "reason.case.prompt_length": "A case prompt has 1 to 20000 characters.",
   "reason.case.needs_check": "A case needs at least one check or a judge.",
   "reason.case.too_much": "A case has 32 checks, 16 tags and 16 approvals at most.",
-  "reason.case.judge": "A judge needs a rubric and a pass score from 1 to 5.",
+  "reason.case.judge": "A judge needs a rubric, a pass score from 1 to 5, at most 8 criteria named once with weights from 1 to 10, and a reference of at most 8000 characters.",
   "reason.agent.archived": "{slug} is archived, so it cannot run. Bring it back first.",
   "reason.agent.widens_access": "This file would let {slug} do more than it does now: {items}.",
   "reason.mcp.server_exists": "There is already an MCP server called {name}.",
