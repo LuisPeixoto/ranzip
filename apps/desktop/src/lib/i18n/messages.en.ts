@@ -2131,6 +2131,7 @@ export const en = {
   "runView.key.model": "Model",
   "runView.key.steps": "Steps",
   "runView.key.toolsAsked": "Tools asked for",
+  "runView.treeNotLoaded": "The runs below this one could not be loaded, so an approval waiting there is not shown",
   "runView.you": "you",
   "runView.ofTheLoop": "{count} of the loop",
   "agents.agentChat.messageCount": { one: "{count} message", other: "{count} messages" },

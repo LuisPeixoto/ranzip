@@ -21,7 +21,7 @@
   import { ago, shorten } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Input, ScoreMatrix, Switch } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Input, ScoreMatrix, Skeleton, Switch } from "../../ui/index.ts";
   import CaseEditor from "./CaseEditor.svelte";
 
   let { detail }: { detail: AgentDetail } = $props();
@@ -30,6 +30,8 @@
   let cases = $state<StoredCase[]>([]);
   let runs = $state<EvalRun[]>([]);
   let running = $state(false);
+  // Until the first answer arrives there is nothing to say about the cases: not even that there are none.
+  let loaded = $state(false);
   let models = $state("");
   let offline = $state(false);
   let selected = $state<{ caseName: string; runId: string } | null>(null);
@@ -63,6 +65,7 @@
     } catch (e) {
       error = errorText(e);
     }
+    loaded = true;
     if (alive && (running || runs.some((r) => r.status === "running"))) {
       if (timer) clearTimeout(timer);
       timer = setTimeout(load, 1000);
@@ -70,6 +73,7 @@
   }
   $effect(() => {
     void slug;
+    loaded = false;
     void load();
   });
   onDestroy(() => {
@@ -140,7 +144,9 @@
         {/if}
       </div>
 
-      {#if cases.length === 0}
+      {#if !loaded}
+        <Skeleton class="h-40 rounded-2xl" />
+      {:else if cases.length === 0}
         <EmptyState icon="flask" title={tr("agents.agentEvals.noCasesYet")} text={tr("agents.agentEvals.aCaseIsSomething")} />
       {:else if shown.length === 0}
         <EmptyState icon="flask" title={tr("agents.agentEvals.notRunYet")} text={tr("agents.agentEvals.runTheEvaluationTo")} />
