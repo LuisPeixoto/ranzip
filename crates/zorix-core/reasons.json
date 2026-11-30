@@ -193,7 +193,7 @@
   ],
   [
     "case.judge",
-    "A judge needs a rubric and a pass score from 1 to 5."
+    "A judge needs a rubric, a pass score from 1 to 5, at most 8 criteria named once with weights from 1 to 10, and a reference of at most 8000 characters."
   ],
   [
     "agent.archived",
