@@ -6,7 +6,7 @@ import { t } from "./i18n/index.ts";
 export type ThreadItem =
   | { kind: "user"; id: string; runId: string; text: string; at: number }
   | { kind: "tool"; id: string; runId: string; call: ToolCall; approval: Approval | null }
-  | { kind: "answer"; id: string; runId: string; text: string; at: number; version: number | null; streaming: boolean }
+  | { kind: "answer"; id: string; runId: string; text: string; at: number; version: number | null; streaming: boolean; reasoning?: string }
   | { kind: "problem"; id: string; runId: string; tone: "err" | "muted"; title: string; text: string }
   | { kind: "waiting"; id: string; runId: string; text: string };
 
@@ -14,6 +14,7 @@ export type ThreadItem =
 export interface Live {
   runId: string;
   text: string;
+  reasoning?: string;
 }
 
 const WORKING = new Set(["created", "queued", "running", "waiting_for_model", "waiting_for_tool"]);
@@ -40,8 +41,8 @@ export function buildThread(runs: ThreadRun[], live: Live | null = null): Thread
     } else if (run.state === "paused") {
       items.push({ kind: "waiting", id: `${run.id}:waiting`, runId: run.id, text: t("thread.paused") });
     } else if (WORKING.has(run.state)) {
-      const text = live && live.runId === run.id ? live.text : "";
-      items.push({ kind: "answer", id: `${run.id}:answer`, runId: run.id, text, at: run.updated_at, version, streaming: true });
+      const mine = live && live.runId === run.id ? live : null;
+      items.push({ kind: "answer", id: `${run.id}:answer`, runId: run.id, text: mine?.text ?? "", at: run.updated_at, version, streaming: true, reasoning: mine?.reasoning || undefined });
     }
   }
   return items;

@@ -149,6 +149,10 @@ pub struct ModelResponse {
     pub provider: Option<String>,
     /// The text. May be empty when the model only asks for tools.
     pub text: String,
+    /// What the model said it was thinking, when the provider gives it in a readable form. It is a record for a person: it is
+    /// never sent back to a model, remembered or summarised.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<String>,
     /// The tools asked for, in order. Empty means the text is the final answer.
     pub tool_calls: Vec<ToolCallRequest>,
     /// The provider's raw turn, to be replayed unchanged to the same model.
@@ -172,7 +176,17 @@ impl ModelResponse {
         usage: Usage,
         finish: FinishReason,
     ) -> Self {
-        Self { model: model.into(), provider: None, text, tool_calls, native: None, usage, finish, route: None }
+        Self {
+            model: model.into(),
+            provider: None,
+            text,
+            reasoning: None,
+            tool_calls,
+            native: None,
+            usage,
+            finish,
+            route: None,
+        }
     }
 }
 
@@ -299,6 +313,9 @@ fn priced_by_default() -> bool {
 pub trait TextSink: Send + Sync {
     /// The next piece of the answer.
     fn text(&self, delta: &str);
+
+    /// The next piece of what the model is thinking, before and between the pieces of the answer. Ignored unless a sink shows it.
+    fn reasoning(&self, _delta: &str) {}
 
     /// Forget what was sent for this call: a router is about to try another model.
     fn reset(&self) {}

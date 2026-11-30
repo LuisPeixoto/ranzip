@@ -366,13 +366,24 @@ impl ModelGateway for OllamaGateway {
         let mut reader = self.http.ndjson(response);
         let (mut text, mut calls, mut done) = (String::new(), Vec::<ToolCallRequest>::new(), None::<Value>);
         let mut think = crate::adapter::ThinkFilter::default();
+        let mut reasoning = String::new();
         while let Some(line) = reader.next(&cancel).await? {
             if let Some(error) = line["error"].as_str() {
                 return Err(line_error(error));
             }
             let piece = line["message"]["content"].as_str().unwrap_or("");
             text.push_str(piece);
+            // Newer servers send a thinking model's thoughts in a field of their own.
+            let apart = line["message"]["thinking"].as_str().unwrap_or("");
+            reasoning.push_str(apart);
+            if !apart.is_empty() {
+                sink.reasoning(apart);
+            }
             let visible = think.push(piece);
+            let thought = think.take_thought();
+            if !thought.is_empty() {
+                sink.reasoning(&thought);
+            }
             if !visible.is_empty() {
                 sink.text(&visible);
             }
@@ -423,6 +434,7 @@ impl ModelGateway for OllamaGateway {
         let model = done["model"].as_str().unwrap_or(&request.model).to_string();
         let mut result = ModelResponse::new(model, strip_think(&text), calls, usage, finish);
         result.provider = Some(self.name.clone());
+        result.reasoning = Some(reasoning + &crate::openai_chat::think_spans(&text)).filter(|r| !r.is_empty());
         Ok(result)
     }
 

@@ -26,7 +26,7 @@
   import { toast } from "../../stores/toast.svelte.ts";
   import { DELEGATE, childRows } from "../../delegation.ts";
   import { buildThread, canSend, openRun } from "../../thread.ts";
-  import { Avatar, Badge, Button, Card, ChatBubble, Chip, Composer, DelegationCard, Icon, KeyValue, Markdown, ToolCallCard } from "../../ui/index.ts";
+  import { Avatar, Badge, Button, Card, ChatBubble, Chip, Composer, DelegationCard, ReasoningBlock, Icon, KeyValue, Markdown, ToolCallCard } from "../../ui/index.ts";
   import { usd } from "../../shell.ts";
   import TreeApprovals from "./TreeApprovals.svelte";
   import { AttachedFiles } from "../../stores/attachments.svelte.ts";
@@ -51,7 +51,7 @@
   let threads = $state<AgentConversation[]>([]);
   let active = $state<string | null>(null);
   let runs = $state<ThreadRun[]>([]);
-  let live = $state<{ runId: string; text: string } | null>(null);
+  let live = $state<{ runId: string; text: string; reasoning: string } | null>(null);
   let draft = $state("");
   let sending = $state(false);
   let suggestions = $state<StoredCase[]>([]);
@@ -156,10 +156,14 @@
       }
       if (id && watching !== id) {
         watching = id;
-        live = { runId: id, text: "" };
+        live = { runId: id, text: "", reasoning: "" };
         void watchLive(id, (batch) => {
           if (watching !== id) return;
-          live = { runId: id, text: batch.reset ? batch.text : (live?.text ?? "") + batch.text };
+          live = {
+            runId: id,
+            text: batch.reset ? batch.text : (live?.text ?? "") + batch.text,
+            reasoning: batch.reset ? batch.reasoning : (live?.reasoning ?? "") + batch.reasoning,
+          };
         }).catch(() => {});
       }
     });
@@ -285,6 +289,7 @@
           {:else if item.kind === "answer"}
             <ChatBubble role="assistant" name={spec.name} time={item.streaming ? "writing…" : `${ago(item.at)}${item.version ? " · v" + item.version : ""}`} streaming={item.streaming}>
               {#snippet avatar()}<Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} />{/snippet}
+              {#if item.reasoning}<ReasoningBlock class="mb-2" text={item.reasoning} live={item.streaming && !item.text} />{/if}
               {#if item.text}<Markdown text={item.text} onlink={(href) => void openExternal(href).catch((e) => toast.err(errorText(e)))} />{:else}<span class="text-muted">{tr("agents.agentChat.thinking")}</span>{/if}
             </ChatBubble>
           {:else if item.kind === "tool" && item.call.tool === DELEGATE}

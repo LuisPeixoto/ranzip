@@ -5,7 +5,7 @@
   import { usd } from "../shell.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, Icon, IconButton, KeyValue, List, ListRow, Markdown, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
+  import { Badge, Button, Callout, Card, Icon, IconButton, KeyValue, List, ListRow, Markdown, ReasoningBlock, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
   import { type Execution, type TreeApproval, errorText, runTree, treeApprovals } from "../api.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { buildTree, totals } from "../tree.ts";
@@ -19,6 +19,12 @@
   const detail = $derived(store.detail);
   const run = $derived(detail?.execution);
   const pending = $derived(detail?.approvals.filter((a) => a.status === "pending") ?? []);
+  // What the model said it was thinking at each step, from the record of the step.
+  const thoughts = $derived(
+    store.events
+      .filter((e) => e.kind === "execution.model.responded" && typeof e.payload.reasoning === "string")
+      .map((e) => ({ seq: e.seq, step: Number(e.payload.iteration), text: String(e.payload.reasoning), cut: e.payload.reasoning_cut === true })),
+  );
   const modelSteps = $derived(detail?.summary.steps.filter((s) => s.kind === "model") ?? []);
 
   // The context is read again when the run changes state: the recall is made when the first model step starts.
@@ -169,6 +175,14 @@
             <Card title={t("runView.result")} icon="check-circle">
               {#if run.agent}<Markdown text={run.result.text} />{:else}<pre class="selectable font-sans text-md leading-relaxed whitespace-pre-wrap">{run.result.text}</pre>{/if}
             </Card>
+          {/if}
+          {#if thoughts.length}
+            <div class="space-y-2">
+              {#each thoughts as thought (thought.seq)}
+                <p class="text-xs text-faint">{t("runView.reasoningOfStep", { step: thought.step })}</p>
+                <ReasoningBlock text={thought.text} cut={thought.cut} />
+              {/each}
+            </div>
           {/if}
           {#if run.failure}
             <Callout tone="err" title={t("runView.itDidNotFinish")}><span class="selectable">{run.failure.message}</span></Callout>

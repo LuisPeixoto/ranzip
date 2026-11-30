@@ -18,7 +18,7 @@ use zorix_providers::sse::SseEvent;
 use zorix_providers::{Catalog, HttpClient, HttpConfig, OllamaGateway, OllamaOptions, validate_base_url};
 
 #[derive(Default)]
-struct Pieces(Mutex<Vec<String>>);
+struct Pieces(Mutex<Vec<String>>, Mutex<String>);
 
 impl Pieces {
     fn all(&self) -> Vec<String> {
@@ -29,6 +29,10 @@ impl Pieces {
 impl TextSink for Pieces {
     fn text(&self, delta: &str) {
         self.0.lock().push(delta.to_string());
+    }
+
+    fn reasoning(&self, delta: &str) {
+        self.1.lock().push_str(delta);
     }
 }
 
@@ -70,7 +74,9 @@ fn anthropic_text_goes_out_as_it_arrives_and_thinking_does_not() {
         a.on_event(&e).unwrap();
     }
     assert_eq!(pieces.all(), ["Hel", "lo"]);
-    assert_eq!(a.finish("m", &ToolNameMap::default()).unwrap().text, "Hello");
+    assert_eq!(*pieces.1.lock(), "hmm", "the thinking goes out apart from the answer");
+    let done = a.finish("m", &ToolNameMap::default()).unwrap();
+    assert_eq!((done.text.as_str(), done.reasoning.as_deref()), ("Hello", Some("hmm")));
 }
 
 #[test]
@@ -84,7 +90,10 @@ fn chat_text_hides_think_tags_even_when_a_tag_is_split() {
     a.on_event(&plain("[DONE]")).unwrap();
     let live: String = pieces.all().concat();
     assert_eq!(live, "The answer <b>.");
-    assert_eq!(a.finish("m", &ToolNameMap::default()).unwrap().text, live);
+    assert_eq!(*pieces.1.lock(), "secret");
+    let done = a.finish("m", &ToolNameMap::default()).unwrap();
+    assert_eq!(done.text, live);
+    assert_eq!(done.reasoning.as_deref(), Some("secret"));
 }
 
 #[test]
@@ -112,6 +121,7 @@ fn gemini_thoughts_stay_out_of_the_live_text() {
     a.on_event(&plain(&json!({"candidates": [{"content": {"parts": []}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 2}}).to_string())).unwrap();
     assert_eq!(pieces.all(), ["Four", "."]);
     assert_eq!(a.finish("m", &ToolNameMap::default()).unwrap().text, "Four.");
+    assert_eq!(*pieces.1.lock(), "pondering", "and go out apart");
 }
 
 #[tokio::test]
@@ -178,4 +188,37 @@ async fn a_gateway_that_cannot_stream_sends_its_whole_answer_once() {
         .await
         .unwrap();
     assert_eq!((pieces.all(), response.text.as_str()), (vec!["all at once".to_string()], "all at once"));
+}
+
+#[test]
+fn chat_servers_that_send_reasoning_apart_are_read_under_either_name() {
+    for name in ["reasoning_content", "reasoning"] {
+        let pieces = Arc::new(Pieces::default());
+        let mut a = ChatAggregator::new().with_sink(pieces.clone());
+        a.on_event(&plain(&json!({"choices": [{"delta": {name: "weigh it"}}]}).to_string())).unwrap();
+        a.on_event(&plain(&json!({"choices": [{"delta": {"content": "Yes."}, "finish_reason": "stop"}]}).to_string()))
+            .unwrap();
+        a.on_event(&plain("[DONE]")).unwrap();
+        assert_eq!(pieces.all().concat(), "Yes.", "{name}");
+        assert_eq!(*pieces.1.lock(), "weigh it", "{name}");
+        assert_eq!(a.finish("m", &ToolNameMap::default()).unwrap().reasoning.as_deref(), Some("weigh it"), "{name}");
+    }
+}
+
+#[test]
+fn responses_reasoning_summaries_go_out_apart_and_are_kept() {
+    let pieces = Arc::new(Pieces::default());
+    let mut a = ResponsesAggregator::new().with_sink(pieces.clone());
+    for e in [
+        json!({"type": "response.reasoning_summary_text.delta", "delta": "plan"}),
+        json!({"type": "response.output_text.delta", "delta": "Done"}),
+        json!({"type": "response.completed", "response": {"model": "m", "status": "completed", "output": [
+            {"type": "reasoning", "summary": [{"type": "summary_text", "text": "plan"}]},
+            {"type": "message", "content": [{"type": "output_text", "text": "Done"}]}
+        ], "usage": {"input_tokens": 1, "output_tokens": 2}}}),
+    ] {
+        a.on_event(&plain(&e.to_string())).unwrap();
+    }
+    assert_eq!((pieces.all().concat(), pieces.1.lock().clone()), ("Done".into(), "plan".into()));
+    assert_eq!(a.finish("m", &ToolNameMap::default()).unwrap().reasoning.as_deref(), Some("plan"));
 }

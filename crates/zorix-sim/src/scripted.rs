@@ -84,6 +84,13 @@ pub enum Turn {
         /// What to do afterwards.
         then: Box<Turn>,
     },
+    /// Think this first (written to the live reasoning and kept with the response), then do the inner turn.
+    Think {
+        /// What the model thinks.
+        thought: String,
+        /// What to do afterwards.
+        then: Box<Turn>,
+    },
     /// Never answer; only cancellation ends the call.
     Hang,
     /// Write these pieces to the live text first (as a streaming provider does), then do the inner turn. An inner `Fail` is a stream
@@ -218,13 +225,22 @@ impl ScriptedModel {
             .pop_front()
             .ok_or_else(|| ModelError::Permanent("The scripted model has no more turns.".into()))?;
         let mut streamed = false;
-        loop {
+        let mut thought = String::new();
+        let result = loop {
             match turn {
                 Turn::Delay { ms, then } => {
                     tokio::select! {
                         _ = tokio::time::sleep(Duration::from_millis(ms)) => {}
                         _ = cancel.cancelled() => return Err(ModelError::Cancelled),
                     }
+                    turn = *then;
+                }
+                Turn::Think { thought: piece, then } => {
+                    if let Some(sink) = &sink {
+                        sink.reasoning(&piece);
+                        tokio::task::yield_now().await;
+                    }
+                    thought.push_str(&piece);
                     turn = *then;
                 }
                 Turn::Hang => {
@@ -250,16 +266,19 @@ impl ScriptedModel {
                         sink.text(&text);
                     }
                     let usage = usage_for(&request, text.chars().count());
-                    return Ok(self.answer(request.model, text, Vec::new(), usage, FinishReason::Stop));
+                    break self.answer(request.model, text, Vec::new(), usage, FinishReason::Stop);
                 }
                 Turn::Call { text, calls } => {
-                    return Ok(self.respond(request, text, calls, FinishReason::ToolCalls, sink.as_deref(), streamed));
+                    break self.respond(request, text, calls, FinishReason::ToolCalls, sink.as_deref(), streamed);
                 }
                 Turn::Raw { text, calls, finish } => {
-                    return Ok(self.respond(request, text, calls, finish, sink.as_deref(), streamed));
+                    break self.respond(request, text, calls, finish, sink.as_deref(), streamed);
                 }
             }
-        }
+        };
+        let mut result = result;
+        result.reasoning = Some(thought).filter(|t| !t.is_empty());
+        Ok(result)
     }
 
     fn respond(

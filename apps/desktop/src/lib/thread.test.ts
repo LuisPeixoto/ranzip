@@ -72,3 +72,10 @@ test("the person can write again only when nothing is open", () => {
   assert.equal(openRun([done, run("r2", "paused")])?.execution.id, "r2");
   assert.equal(canSend([]), true);
 });
+
+test("what the model is thinking is shown with the answer being written, and only there", () => {
+  const live = { runId: "r2", text: "", reasoning: "Let me compare them." };
+  const items = buildThread([run("r1", "completed", { result: { text: "391", structured: null } }), run("r2", "running")], live);
+  const answers = items.flatMap((i) => (i.kind === "answer" ? [i] : []));
+  assert.deepEqual(answers.map((a) => a.reasoning), [undefined, "Let me compare them."]);
+});

@@ -518,6 +518,8 @@ pub async fn thread_runs(
 pub struct LiveBatch {
     execution: String,
     text: String,
+    /// What the model is thinking, in the same pieces.
+    reasoning: String,
     /// Forget what was drawn before this batch: another model took over.
     reset: bool,
 }
@@ -529,6 +531,7 @@ pub async fn watch_live(state: State<'_, AppState>, id: String, on_text: Channel
     let mut stream = services.engine.live(&services.tenant, id).await.map_err(text)?;
     let stop = state.watch_live(id);
     let mut pending = String::new();
+    let mut thought = String::new();
     let mut reset = false;
     let mut tick = tokio::time::interval(Duration::from_millis(30));
     let execution = id.to_string();
@@ -536,8 +539,13 @@ pub async fn watch_live(state: State<'_, AppState>, id: String, on_text: Channel
         tokio::select! {
             _ = stop.cancelled() => break,
             _ = tick.tick() => {
-                if reset || !pending.is_empty() {
-                    let batch = LiveBatch { execution: execution.clone(), text: std::mem::take(&mut pending), reset };
+                if reset || !pending.is_empty() || !thought.is_empty() {
+                    let batch = LiveBatch {
+                        execution: execution.clone(),
+                        text: std::mem::take(&mut pending),
+                        reasoning: std::mem::take(&mut thought),
+                        reset,
+                    };
                     reset = false;
                     if on_text.send(batch).is_err() {
                         break;
@@ -546,8 +554,10 @@ pub async fn watch_live(state: State<'_, AppState>, id: String, on_text: Channel
             }
             next = stream.next() => match next {
                 Some(LiveEvent::Text { delta, .. }) => pending.push_str(&delta),
+                Some(LiveEvent::Reasoning { delta, .. }) => thought.push_str(&delta),
                 Some(LiveEvent::Reset { .. }) => {
                     pending.clear();
+                    thought.clear();
                     reset = true;
                 }
                 None => break,

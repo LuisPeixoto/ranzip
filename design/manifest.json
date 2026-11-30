@@ -37,6 +37,7 @@
     "components/OrgChart/README.md",
     "components/PageHeader/README.md",
     "components/Primitives/README.md",
+    "components/ReasoningBlock/README.md",
     "components/ScoreMatrix/README.md",
     "components/ScreenAgentChat/README.md",
     "components/ScreenAgentVersions/README.md",
@@ -290,6 +291,11 @@
       "name": "Primitives",
       "group": "Status",
       "summary": "The small parts: Spinner, Dot, Kbd, Skeleton and Divider."
+    },
+    {
+      "name": "ReasoningBlock",
+      "group": "Conversation",
+      "summary": "What a model was thinking, folded away until a person wants it."
     },
     {
       "name": "ScoreMatrix",
