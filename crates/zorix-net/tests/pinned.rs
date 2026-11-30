@@ -104,3 +104,12 @@ async fn a_server_that_is_not_there_is_said_without_its_address() {
     assert_eq!(*reason, "the server could not be reached");
     assert!(!detail.contains("127.0.0.1"), "{detail}");
 }
+
+#[tokio::test]
+async fn a_download_is_bounded() {
+    let server = server("/a", ResponseTemplate::new(200).set_body_bytes(vec![7u8; 100])).await;
+    let url = format!("{}/a", server.uri());
+    let none: pinned::Follow = Arc::new(|_| false);
+    assert_eq!(pinned::download(&url, none.clone(), 100).await.unwrap().len(), 100);
+    assert!(matches!(pinned::download(&url, none, 99).await.unwrap_err(), PinError::TooLarge));
+}
