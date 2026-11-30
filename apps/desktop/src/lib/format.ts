@@ -127,37 +127,37 @@ export function describeEvent(event: ExecEvent): EventView {
     case "execution.tool.requested":
       return { title: t("format.toolRequested", { tool }), detail: shorten(JSON.stringify(p.arguments ?? {}), 140), tone: "info" };
     case "execution.tool.started":
-      return { title: t("format.running2", { tool }), detail: Number(p.attempt) > 1 ? `attempt ${p.attempt}` : "", tone: "info" };
+      return { title: t("format.running2", { tool }), detail: Number(p.attempt) > 1 ? t("format.attempt", { count: Number(p.attempt) }) : "", tone: "info" };
     case "execution.tool.completed":
       return { title: t("format.finished", { tool }), detail: [duration(Number(p.duration_ms ?? 0)), asked(p)].filter(Boolean).join(" · "), tone: "ok" };
     case "execution.tool.failed":
-      return { title: `${tool} failed`, detail: [shorten(String(p.error ?? p.reason ?? ""), 160), asked(p)].filter(Boolean).join(" · "), tone: "err" };
+      return { title: t("format.toolFailed", { tool }), detail: [shorten(String(p.error ?? p.reason ?? ""), 160), asked(p)].filter(Boolean).join(" · "), tone: "err" };
     case "execution.tool.denied":
-      return { title: t("format.wasRefused", { tool }), detail: shorten(`${p.reason ?? ""} (by ${p.by})`, 160), tone: "warn" };
+      return { title: t("format.wasRefused", { tool }), detail: shorten(t("format.reasonBy", { reason: String(p.reason ?? ""), by: String(p.by) }), 160), tone: "warn" };
     case "execution.waiting_children": {
       const n = Array.isArray(p.children) ? p.children.length : Number(p.tasks ?? 0);
       return { title: t("format.askedOtherAgents"), detail: t("format.tasksAtTheSame", { count: n }), tone: "info" };
     }
     case "execution.child.started":
-      return { title: `${p.agent ?? t("format.anAgent")} started`, detail: shorten(String(p.task ?? ""), 140), tone: "info" };
+      return { title: t("format.agentStarted", { agent: String(p.agent ?? t("format.anAgent")) }), detail: shorten(String(p.task ?? ""), 140), tone: "info" };
     case "execution.child.settled": {
       const state = String(p.state ?? "");
       return {
-        title: `${p.agent ?? t("format.anAgent")} ${state}`,
-        detail: `${p.steps ?? 0} step${Number(p.steps) === 1 ? "" : "s"}`,
+        title: t("format.agentState", { agent: String(p.agent ?? t("format.anAgent")), state }),
+        detail: t("format.stepCount", { count: Number(p.steps ?? 0) }),
         tone: state === "completed" ? "ok" : state === "failed" ? "err" : "muted",
       };
     }
     case "execution.waiting_approval":
       return { title: t("format.waitingForApproval", { tool }), detail: String(p.reason ?? ""), tone: "warn" };
     case "execution.approval.granted":
-      return { title: t("format.approved"), detail: `by ${p.decided_by}${p.note ? ` – ${p.note}` : ""}`, tone: "ok" };
+      return { title: t("format.approved"), detail: t("format.decidedBy", { by: String(p.decided_by) }) + (p.note ? ` – ${p.note}` : ""), tone: "ok" };
     case "execution.approval.denied":
-      return { title: t("format.refused"), detail: `by ${p.decided_by}${p.note ? ` – ${p.note}` : ""}`, tone: "warn" };
+      return { title: t("format.refused"), detail: t("format.decidedBy", { by: String(p.decided_by) }) + (p.note ? ` – ${p.note}` : ""), tone: "warn" };
     case "execution.result.rejected":
       return { title: t("format.answerRejected"), detail: String(p.reason ?? ""), tone: "warn" };
     case "execution.completed":
-      return { title: t("format.completed"), detail: `${p.iterations} step${Number(p.iterations) === 1 ? "" : "s"}`, tone: "ok" };
+      return { title: t("format.completed"), detail: t("format.stepCount", { count: Number(p.iterations) }), tone: "ok" };
     case "execution.failed":
       return { title: t("common.failed"), detail: String(p.message ?? ""), tone: "err" };
     case "execution.cancelled":

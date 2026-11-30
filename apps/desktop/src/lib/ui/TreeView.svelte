@@ -129,7 +129,7 @@
           </span>
           <span class="block truncate text-sm text-muted">{run.request.prompt}</span>
         </span>
-        <span class="hidden w-20 shrink-0 text-right text-xs text-muted tabular-nums sm:block">{run.usage.model_calls} step{run.usage.model_calls === 1 ? "" : "s"}</span>
+        <span class="hidden w-20 shrink-0 text-right text-xs text-muted tabular-nums sm:block">{t("format.stepCount", { count: run.usage.model_calls })}</span>
         <span class="hidden w-16 shrink-0 text-right text-xs text-muted tabular-nums md:block">{clock(elapsed(run, now))}</span>
         <span class="hidden w-24 shrink-0 items-center justify-end gap-2 text-xs text-muted tabular-nums md:flex">
           <Sparkbar value={shares.get(run.id) ?? 0} label={t("common.shareOfTheCost", { name: face.name })} />

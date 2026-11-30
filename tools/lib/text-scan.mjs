@@ -34,6 +34,29 @@ export function isProse(text) {
   return true;
 }
 
+/** A word, however short a sentence: what is written between tags is read, even when it is a single lower-case word. */
+const WORD = /(^|\s)\p{Ll}{3,}($|[\s.,:;!?…])/u;
+
+/** The properties that name something a person reads, in a list of items handed to a component (`{ key: "Model", value }`). */
+const READ_PROPERTIES = new Set(["key", "label", "title", "detail", "hint", "description", "text"]);
+
+/** The strings an expression between tags would put on the screen: its branches and joins, not what it passes to functions. */
+function rendered(node, out = []) {
+  if (!node) return out;
+  if (node.type === "Literal" && typeof node.value === "string") out.push({ start: node.start, text: node.value });
+  else if (node.type === "TemplateLiteral") {
+    for (const q of node.quasis) out.push({ start: q.start, text: q.value.cooked ?? q.value.raw });
+    for (const e of node.expressions) rendered(e, out);
+  } else if (node.type === "ConditionalExpression") {
+    rendered(node.consequent, out);
+    rendered(node.alternate, out);
+  } else if (node.type === "LogicalExpression" || (node.type === "BinaryExpression" && node.operator === "+")) {
+    rendered(node.left, out);
+    rendered(node.right, out);
+  }
+  return out;
+}
+
 const lineOf = (source, index) => source.slice(0, index).split("\n").length;
 
 function walk(node, visit, parents = []) {
@@ -71,7 +94,7 @@ function proseInExpression(expression, offset = 0) {
 }
 
 /** Findings in a .svelte file: `{ line, kind, text }`. */
-export function scanSvelte(source) {
+export function scanSvelte(source, { strict = true } = {}) {
   const ast = parse(source, { modern: true });
   const out = [];
   const push = (kind, start, text) => out.push({ line: lineOf(source, start), kind, text: text.replace(/\s+/g, " ").trim() });
@@ -80,10 +103,23 @@ export function scanSvelte(source) {
     const inAttribute = parents.some((p) => p.type === "Attribute" || p.type === "SpreadAttribute" || /Directive$/.test(p.type));
     if (node.type === "Text" && !inAttribute) {
       if (names.some((n) => ["script", "style", "code", "pre", "kbd", "title"].includes(n))) return;
-      if (isProse(node.data)) push("text", node.start, node.data);
+      if (isProse(node.data) || (strict && WORD.test(node.data))) push("text", node.start, node.data);
     }
     if (node.type === "ExpressionTag" && !inAttribute) {
-      for (const f of proseInExpression(node.expression)) push("text in an expression", f.start, f.text);
+      const found = new Map(proseInExpression(node.expression).map((f) => [f.start, f.text]));
+      if (strict) for (const f of rendered(node.expression)) if (WORD.test(f.text)) found.set(f.start, f.text);
+      for (const [start, text] of found) push("text in an expression", start, text);
+    }
+    // A list of items handed to a component carries its words in properties.
+    if (strict && node.type === "Attribute" && node.value !== true && !/^on[a-z]+$/.test(node.name) && !READ_ATTRIBUTES.has(node.name)) {
+      for (const part of Array.isArray(node.value) ? node.value : [node.value]) {
+        if (part.type !== "ExpressionTag") continue;
+        walk(part.expression, (inner) => {
+          if (inner.type !== "Property" || !READ_PROPERTIES.has(inner.key?.name)) return;
+          const v = inner.value;
+          if (v?.type === "Literal" && typeof v.value === "string" && /^\p{Lu}\p{Ll}/u.test(v.value)) push(`property ${inner.key.name}`, v.start, v.value);
+        });
+      }
     }
     // What an event handler or a directive does with a sentence (a toast, a confirmation) is read by a person too.
     if (node.type === "Attribute" && /^on[a-z]+$/.test(node.name) && node.value !== true) {
@@ -109,7 +145,7 @@ export function scanSvelte(source) {
 }
 
 /** Findings in a .ts file. */
-export function scanTs(source) {
+export function scanTs(source, { strict = true } = {}) {
   const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.ES2022, true);
   const out = [];
   const push = (node, text) => out.push({ line: file.getLineAndCharacterOfPosition(node.getStart()).line + 1, kind: "string", text: text.replace(/\s+/g, " ").trim() });
@@ -132,7 +168,8 @@ export function scanTs(source) {
       if (isProse(node.text)) push(node, node.text);
     } else if (ts.isTemplateExpression(node) && !skip) {
       const parts = [node.head.text, ...node.templateSpans.map((s) => s.literal.text)];
-      if (parts.some((p) => isProse(p) || /\p{L}{3,}.*\s+\p{L}{2,}/u.test(p))) push(node, parts.join("{}"));
+      // A word set off from a value by a space (`${n} step`) is part of a sentence too.
+      if (parts.some((p) => isProse(p) || /\p{L}{3,}.*\s+\p{L}{2,}/u.test(p) || (strict && /^ \p{Ll}{3,}$/u.test(p)))) push(node, parts.join("{}"));
     }
     ts.forEachChild(node, visit);
   };

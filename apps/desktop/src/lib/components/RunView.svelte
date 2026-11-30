@@ -127,7 +127,7 @@
           <div class="min-w-0 flex-1">
             <h1 class="selectable text-3xl leading-tight font-semibold tracking-tight break-words text-balance">{run.request.prompt}</h1>
             <p class="mt-1.5 text-base text-muted">
-              {t("runView.started", { value: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{team ?? run.agent?.slug ?? t("runView.thisRun")} asked {helpers} {helpers === 1 ? "agent" : "agents"}{/if}
+              {t("runView.started", { value: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{team ?? run.agent?.slug ?? t("runView.thisRun")} {t("runView.askedAgents", { count: helpers })}{/if}
               {#if run.request.metadata?.task}
                 {t("runView.fromTask", { value: " · " })}
                 <button type="button" class="mono rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "", "board", run.request.metadata?.task ?? null)}>{run.request.metadata.task}</button>
@@ -178,7 +178,7 @@
           {#if tab === "tree" && tree && sums}
             <div class="space-y-3">
               <TreeView root={tree} selected={run.id} {look} now={store.now} onselect={(id) => id !== run.id && void store.select(id)} />
-              <p class="text-xs text-muted tabular-nums">{sums.runs} {t("runView.runs2")} {sums.done} done{sums.working ? ` · ${sums.working} working` : ""}{sums.waiting ? t("runView.waitingForYou", { waiting: sums.waiting }) : ""}{sums.failed ? ` · ${sums.failed} failed` : ""}{t("runView.theCostAndTokens")}</p>
+              <p class="text-xs text-muted tabular-nums">{sums.runs} {t("runView.runs2")} {t("runView.done", { count: sums.done })}{sums.working ? t("runView.working", { count: sums.working }) : ""}{sums.waiting ? t("runView.waitingForYou", { waiting: sums.waiting }) : ""}{sums.failed ? t("runView.failedCount", { count: sums.failed }) : ""}{t("runView.theCostAndTokens")}</p>
             </div>
           {:else if tab === "steps"}
             <section aria-label={t("runView.steps")} class="space-y-2.5">
@@ -216,7 +216,7 @@
                           <Badge tone={item.kind === "fact" ? "accent" : item.kind === "chunk" ? "info" : "muted"}>{kindLabel[item.kind]}</Badge>
                           <span class="selectable mono truncate text-xs text-muted">{item.label}</span>
                           {#each item.found_by as by}<Badge tone="muted">{by}</Badge>{/each}
-                          <span class="ml-auto text-xs text-muted tabular-nums">{item.tokens} tokens</span>
+                          <span class="ml-auto text-xs text-muted tabular-nums">{t("runView.tokenCount", { count: item.tokens })}</span>
                         </div>
                         <p class="selectable mt-1.5 line-clamp-3 text-sm text-fg/90">{item.text}</p>
                       </li>
@@ -239,11 +239,11 @@
             <Card title={t("runView.cost")} icon="dollar">
               <KeyValue
                 items={[
-                  { key: "Cost", value: usd(run.usage.cost_micros), mono: true },
-                  { key: "Input tokens", value: fmt.number(run.usage.input_tokens), mono: true },
-                  { key: "Output tokens", value: fmt.number(run.usage.output_tokens), mono: true },
-                  { key: "Model calls", value: run.usage.model_calls, mono: true },
-                  { key: "Tool calls", value: run.usage.tool_calls, mono: true },
+                  { key: t("runView.key.cost"), value: usd(run.usage.cost_micros), mono: true },
+                  { key: t("runView.key.inputTokens"), value: fmt.number(run.usage.input_tokens), mono: true },
+                  { key: t("runView.key.outputTokens"), value: fmt.number(run.usage.output_tokens), mono: true },
+                  { key: t("runView.key.modelCalls"), value: run.usage.model_calls, mono: true },
+                  { key: t("runView.key.toolCalls"), value: run.usage.tool_calls, mono: true },
                 ]}
               />
               {#if tree && tree.children.length}
@@ -269,11 +269,11 @@
           <Card title={t("runView.thisRun2")} icon="shield">
             <KeyValue
               items={[
-                { key: "Started by", value: run.agent ? `${team ?? run.agent.slug} v${run.agent.version}` : "you" },
-                { key: "Model", value: run.request.model, mono: true },
-                { key: "Steps", value: `${run.iteration} of the loop`, mono: false },
-                { key: "Tools asked for", value: run.tool_calls_requested, mono: true },
-                { key: "Cost", value: usd(run.usage.cost_micros), mono: true },
+                { key: t("runView.key.startedBy"), value: run.agent ? `${team ?? run.agent.slug} v${run.agent.version}` : t("runView.you") },
+                { key: t("runView.key.model"), value: run.request.model, mono: true },
+                { key: t("runView.key.steps"), value: t("runView.ofTheLoop", { count: run.iteration }), mono: false },
+                { key: t("runView.key.toolsAsked"), value: run.tool_calls_requested, mono: true },
+                { key: t("runView.key.cost"), value: usd(run.usage.cost_micros), mono: true },
               ]}
             />
             {#if tree}<p class="mt-3 text-xs text-muted">{t("runView.budgetsAndPermissionsOnly")}</p>{/if}

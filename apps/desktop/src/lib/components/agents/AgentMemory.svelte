@@ -67,7 +67,7 @@
       <form class="space-y-3" onsubmit={(e) => { e.preventDefault(); void add(); }}>
         <Field label={t("agents.agentMemory.whatShouldItRemember")}>{#snippet children(f)}<Input id={f.id} bind:value={content} maxlength={2000} placeholder={t("agents.agentMemory.alwaysGiveAmountsWith")} />{/snippet}</Field>
         <div class="flex items-center gap-3">
-          <Segmented label={t("common.kind")} bind:value={kind} options={[{ value: "fact", label: "Fact" }, { value: "preference", label: "Preference" }]} />
+          <Segmented label={t("common.kind")} bind:value={kind} options={[{ value: "fact", label: t("agents.agentMemory.fact") }, { value: "preference", label: t("agents.agentMemory.preference") }]} />
           <span class="flex-1"></span>
           <Button type="submit" variant="primary" icon="check" loading={saving} disabled={!content.trim()}>{t("agents.agentMemory.remember")}</Button>
         </div>
@@ -84,7 +84,7 @@
             <li class="raised flex items-start gap-3 rounded-xl border border-line bg-panel px-3.5 py-3">
               <div class="min-w-0 flex-1">
                 <p class="selectable text-base">{m.content}</p>
-                <p class="mt-1 flex items-center gap-2 text-xs text-faint"><Badge tone="muted">{m.kind}</Badge> <span>{t("agents.agentMemory.addedBy", { by: m.by })}</span> <span aria-hidden="true">·</span> <time>{ago(m.created_at, store.now)}</time> {#if m.use_count}<span aria-hidden="true">·</span> <span>used {m.use_count}×</span>{/if}</p>
+                <p class="mt-1 flex items-center gap-2 text-xs text-faint"><Badge tone="muted">{m.kind}</Badge> <span>{t("agents.agentMemory.addedBy", { by: m.by })}</span> <span aria-hidden="true">·</span> <time>{ago(m.created_at, store.now)}</time> {#if m.use_count}<span aria-hidden="true">·</span> <span>{t("agents.agentMemory.used", { count: m.use_count })}</span>{/if}</p>
               </div>
               <IconButton icon="trash" label={t("agents.agentMemory.forgetThis")} onclick={() => forget(m.id)} />
             </li>

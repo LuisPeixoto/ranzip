@@ -96,8 +96,8 @@
                 <option value={spec.models.default}>{spec.models.default}</option>
               {/if}
               <option value="demo">{t("agents.agentDefinition.demoBuiltInNo")}</option>
-              {#each store.models?.aliases ?? [] as a (a)}<option value={a}>alias: {a}</option>{/each}
-              {#each store.models?.routes ?? [] as r (r)}<option value={"route:" + r}>route: {r}</option>{/each}
+              {#each store.models?.aliases ?? [] as a (a)}<option value={a}>{t("agents.agentDefinition.alias", { name: a })}</option>{/each}
+              {#each store.models?.routes ?? [] as r (r)}<option value={"route:" + r}>{t("agents.agentDefinition.route", { name: r })}</option>{/each}
               {#each store.models?.models ?? [] as m (m.reference)}<option value={m.reference}>{m.reference}</option>{/each}
             </Select>
           {/snippet}

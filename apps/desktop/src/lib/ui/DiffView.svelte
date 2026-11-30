@@ -30,7 +30,7 @@
       {#each lines as line, i (i)}
         <div class={cn("flex gap-2 px-3 whitespace-pre", line.kind === "add" && "bg-ok/10 text-ok", line.kind === "del" && "bg-err/10 text-err", line.kind === "file" && "border-b border-line-soft py-1 font-semibold text-fg", line.kind === "hunk" && "text-faint")}>
           <span class="w-3 shrink-0 select-none" aria-hidden="true">{line.kind === "add" ? "+" : line.kind === "del" ? "−" : " "}</span>
-          <span>{#if line.kind === "add"}<span class="sr-only">added: </span>{:else if line.kind === "del"}<span class="sr-only">removed: </span>{/if}{line.text}</span>
+          <span>{#if line.kind === "add"}<span class="sr-only">{t("ui.diffView.added")}</span>{:else if line.kind === "del"}<span class="sr-only">{t("ui.diffView.removed")}</span>{/if}{line.text}</span>
         </div>
       {/each}
     </div>
@@ -42,7 +42,7 @@
   </figcaption>
   {#if words}
     <p class="selectable p-3 text-base leading-relaxed">
-      {#each parts as part, i (i)}{#if part.kind === "same"}<span>{part.text}</span>{:else if part.kind === "add"}<ins class="rounded bg-ok/15 px-0.5 text-ok no-underline"><span class="sr-only">added: </span>{part.text}</ins>{:else}<del class="rounded bg-err/15 px-0.5 text-err"><span class="sr-only">removed: </span>{part.text}</del>{/if}{/each}
+      {#each parts as part, i (i)}{#if part.kind === "same"}<span>{part.text}</span>{:else if part.kind === "add"}<ins class="rounded bg-ok/15 px-0.5 text-ok no-underline"><span class="sr-only">{t("ui.diffView.added")}</span>{part.text}</ins>{:else}<del class="rounded bg-err/15 px-0.5 text-err"><span class="sr-only">{t("ui.diffView.removed")}</span>{part.text}</del>{/if}{/each}
     </p>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable region must be reachable by keyboard) -->
