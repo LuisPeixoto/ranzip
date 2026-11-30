@@ -439,6 +439,15 @@ impl AgentStore for SqliteAgentStore {
         })
     }
 
+    async fn skill_records(&self, tenant: &TenantId) -> Result<Vec<SkillRecord>> {
+        self.with(|db| {
+            let mut statement =
+                db.prepare("SELECT doc FROM skill_versions WHERE tenant = ?1 ORDER BY name, hash").map_err(storage)?;
+            let rows = statement.query_map(params![tenant.as_str()], |r| r.get::<_, String>(0)).map_err(storage)?;
+            rows.map(|r| parse(&r.map_err(storage)?)).collect()
+        })
+    }
+
     async fn skill_approval(&self, tenant: &TenantId, hash: &str) -> Result<Option<SkillApproval>> {
         self.with(|db| {
             db.query_row(

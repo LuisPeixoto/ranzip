@@ -8,10 +8,22 @@ use zorix_agents::diff::{DiffLine, diff};
 use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 
 use zorix_core::{
-    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EvalCase, NewExecution, SkillRecord, SystemClock,
+    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EvalCase, NewExecution, SkillApproval, SkillRecord,
+    SystemClock,
 };
 
 use crate::{Hub, HubError};
+
+/// A skill's packages and where they stand.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SkillPackagesState {
+    /// The newest version of the skill, with its packages.
+    pub record: SkillRecord,
+    /// A person's agreement to this version, when given.
+    pub approval: Option<SkillApproval>,
+    /// Whether every package file is here and unchanged.
+    pub present: bool,
+}
 
 /// What importing a file did.
 #[derive(Clone, Debug)]
@@ -342,14 +354,57 @@ impl Hub {
         }
     }
 
-    /// Delete the files of skills that nothing refers to (no agent version names them, none is current).
+    /// Delete the files of skills that nothing refers to (no agent version names them, none is current), and the package files
+    /// no kept skill names.
     pub async fn clean_skills(&self) -> Result<zorix_agents::skills::GcReport, HubError> {
         let keep: std::collections::HashSet<String> =
             self.agents.referenced_skill_hashes(&self.tenant).await?.into_iter().collect();
-        let library = self.skills.clone();
-        tokio::task::spawn_blocking(move || library.gc(&keep))
+        let packages: std::collections::HashSet<String> = self
+            .agents
+            .skill_records(&self.tenant)
+            .await?
+            .into_iter()
+            .filter(|record| keep.contains(&record.hash))
+            .flat_map(|record| record.packages.into_iter().map(|p| p.sha256))
+            .collect();
+        let (library, files) = (self.skills.clone(), self.packages.clone());
+        tokio::task::spawn_blocking(move || {
+            files.gc(&packages)?;
+            library.gc(&keep)
+        })
+        .await
+        .map_err(|e| HubError::new(e.to_string()))?
+        .map_err(|e| HubError::new(e.to_string()))
+    }
+
+    /// Whether a person agreed to the packages of the newest version of a skill, and whether its files are all here.
+    pub async fn skill_packages(&self, name: &str) -> Result<SkillPackagesState, HubError> {
+        let record = self.skill(name).await?;
+        let approval = self.agents.skill_approval(&self.tenant, &record.hash).await?;
+        let (files, packages) = (self.packages.clone(), record.packages.clone());
+        let present = tokio::task::spawn_blocking(move || files.present(&packages))
             .await
-            .map_err(|e| HubError::new(e.to_string()))?
-            .map_err(|e| HubError::new(e.to_string()))
+            .map_err(|e| HubError::new(e.to_string()))?;
+        Ok(SkillPackagesState { record, approval, present })
+    }
+
+    /// A person agrees to the packages of a skill, as shown to them: its files are fetched, checked and recorded. `hash` is the
+    /// version they looked at, so a skill imported again since is not agreed to unseen.
+    pub async fn approve_skill(&self, name: &str, hash: &str, by: &str) -> Result<SkillPackagesState, HubError> {
+        let record = self.skill(name).await?;
+        if record.hash != hash {
+            return Err(HubError::new(format!(
+                "The skill {name} changed since you looked at it. Look at its packages again before approving."
+            )));
+        }
+        if record.packages.is_empty() {
+            return Err(HubError::new(format!(
+                "The skill {name} declares no packages, so there is nothing to approve."
+            )));
+        }
+        self.packages.fetch(&record.packages).await.map_err(|e| HubError::new(e.to_string()))?;
+        let approval = SkillApproval { hash: record.hash.clone(), by: by.to_string(), at: SystemClock.now() };
+        self.agents.approve_skill(&self.tenant, approval).await?;
+        self.skill_packages(name).await
     }
 }

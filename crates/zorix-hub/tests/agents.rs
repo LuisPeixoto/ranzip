@@ -352,3 +352,33 @@ async fn an_archived_agent_does_not_run_alone_or_in_a_team() {
     hub.archive_agent("writer", false).await.unwrap();
     hub.prepare_team_run("research-desk", ask(), &Anything).await.unwrap();
 }
+
+#[tokio::test]
+async fn packages_are_approved_for_the_version_a_person_looked_at() {
+    let (hub, _dir) = hub();
+    let parent = tempfile::tempdir().unwrap();
+    let skill = parent.path().join("reports");
+    std::fs::create_dir_all(&skill).unwrap();
+    // The package's file, here already (as if fetched before): approving does not need the network.
+    let bytes = b"a wheel";
+    let sha: String = <sha2::Sha256 as sha2::Digest>::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let line = format!("pypi a==1 {} {sha} https://files.pythonhosted.org/p/a-1-py3-none-any.whl", bytes.len());
+    let text = format!("---\nname: reports\ndescription: Reports.\ndependencies:\n  - {line}\n---\n\nSteps.\n");
+    std::fs::write(skill.join("SKILL.md"), text).unwrap();
+    let record = hub.import_skill(&skill).await.unwrap();
+    std::fs::create_dir_all(_dir.path().join("packages")).unwrap();
+    std::fs::write(_dir.path().join("packages").join(&sha), bytes).unwrap();
+
+    let before = hub.skill_packages("reports").await.unwrap();
+    assert!(before.approval.is_none() && before.present);
+    let error = hub.approve_skill("reports", &"0".repeat(64), "ana").await.unwrap_err().to_string();
+    assert!(error.contains("changed since you looked"), "{error}");
+    let after = hub.approve_skill("reports", &record.hash, "ana").await.unwrap();
+    assert_eq!(after.approval.map(|a| a.by), Some("ana".to_string()));
+
+    // Cleaning up keeps the files of the skills still in use and drops the rest.
+    std::fs::write(_dir.path().join("packages").join("unused"), b"x").unwrap();
+    hub.clean_skills().await.unwrap();
+    assert!(_dir.path().join("packages").join(&sha).is_file());
+    assert!(!_dir.path().join("packages").join("unused").exists());
+}
