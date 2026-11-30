@@ -196,15 +196,19 @@ pub async fn install_into(
         .map_err(|e| HubError::new(format!("The folder for the OCR models could not be made: {e}.")))?;
     // Like every client in ZORIX: the provider is installed once, and an error means one is already there.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let client = reqwest::Client::builder()
-        .user_agent("zorix")
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(900))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() < 5 && allowed(attempt.url()) { attempt.follow() } else { attempt.stop() }
-        }))
-        .build()
-        .map_err(|e| HubError::new(format!("The download could not be prepared: {e}.")))?;
+    // `direct` for an address on this computer, which the system's proxy does not stand in front of.
+    let build = |direct: bool| {
+        let builder = reqwest::Client::builder()
+            .user_agent("zorix")
+            .connect_timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(900))
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.previous().len() < 5 && allowed(attempt.url()) { attempt.follow() } else { attempt.stop() }
+            }));
+        let builder = if direct { builder.no_proxy() } else { builder };
+        builder.build().map_err(|e| HubError::new(format!("The download could not be prepared: {e}.")))
+    };
+    let (client, local) = (build(false)?, build(true)?);
     let mut done = 0u64;
     for model in models {
         let target = dir.join(model.name);
@@ -213,7 +217,9 @@ pub async fn install_into(
             progress(Progress { done, total });
             continue;
         }
-        fetch(&client, model, &target, done, total, progress).await?;
+        let here = Url::parse(model.url).ok().and_then(|u| u.host_str().map(zorix_providers::is_loopback));
+        let client = if here == Some(true) { &local } else { &client };
+        fetch(client, model, &target, done, total, progress).await?;
         done += model.size;
     }
     installed_in(dir, models).ok_or_else(|| HubError::new("The OCR models were downloaded but could not be read back."))
