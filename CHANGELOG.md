@@ -5,6 +5,12 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-30
+
+Phase 13: agents, teams and orchestration audited against the engineering guidelines ([the audit](docs/audits/phase-13-agents-teams-orchestration.md)) and completed. The database goes to schema 19 on first start; an older ZORIX will not open it again. Skills that need packages moved to a later release ([#113](https://github.com/LuisPeixoto/zorix/issues/113)).
+
+For an upgrade: `agents.delegate` has a new argument, so a run that started before the upgrade is told the tool changed if it asks to delegate again; start it again.
+
 ### Added
 
 - **Judging in batches** ([ADR-0063](docs/adr/0063-judging-in-batches.md)): `eval run --batch` sends the judge's work to Anthropic's or OpenAI's batch API at half the price; `eval collect` or *Check now* fetches the verdicts.
