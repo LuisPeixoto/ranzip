@@ -172,6 +172,10 @@ impl PolicyEngine for DefaultPolicy {
                 },
             },
             AutonomyLevel::Ask => PolicyDecision::Allow,
+            // A run the workforce did not start gets no freedom from the level: what the default holds still asks.
+            AutonomyLevel::Notify | AutonomyLevel::Budgeted | AutonomyLevel::Full if held && autonomy.hold_default => {
+                PolicyDecision::RequireApproval { reason: held_reason }
+            }
             AutonomyLevel::Notify | AutonomyLevel::Budgeted | AutonomyLevel::Full if held => {
                 PolicyDecision::AllowUnattended {
                     reason: format!("{} ran without asking: this worker is at {}.", tool.id, autonomy.level),
@@ -333,7 +337,8 @@ mod tests {
             created_at: Timestamp(0),
         };
         let mut binding = AgentBinding::of(&agent, &version);
-        binding.autonomy = Some(Autonomy { level, still_ask: still_ask.iter().map(|s| s.to_string()).collect() });
+        binding.autonomy =
+            Some(Autonomy { still_ask: still_ask.iter().map(|s| s.to_string()).collect(), ..Autonomy::new(level) });
         exec.agent = Some(binding);
         exec
     }
@@ -420,6 +425,25 @@ mod tests {
                 assert_eq!(got, want, "{name} at {level}");
             }
         }
+    }
+
+    #[test]
+    fn a_run_that_holds_the_default_applies_the_restrictions_of_a_level_and_adds_no_freedom() {
+        use AutonomyLevel::*;
+        let policy = DefaultPolicy::default();
+        let held = |level, still_ask: &[&str]| {
+            let mut exec = with_level(level, still_ask);
+            exec.agent.as_mut().unwrap().autonomy.as_mut().unwrap().hold_default = true;
+            exec
+        };
+        for level in [Notify, Budgeted, Full] {
+            assert_eq!(kind(decide(&policy, &held(level, &[]), &default_held())), Kind::Ask, "{level}");
+            assert_eq!(kind(decide(&policy, &held(level, &[]), &asks_by_itself())), Kind::Ask, "{level}");
+            assert_eq!(kind(decide(&policy, &held(level, &[]), &reader())), Kind::Allow, "{level}");
+            assert_eq!(kind(decide(&policy, &held(level, &[]), &bookkeeping())), Kind::Allow, "{level}");
+        }
+        assert_eq!(kind(decide(&policy, &held(Suggest, &[]), &default_held())), Kind::Suggest);
+        assert_eq!(kind(decide(&policy, &held(Ask, &[]), &default_held())), Kind::Ask);
     }
 
     #[test]

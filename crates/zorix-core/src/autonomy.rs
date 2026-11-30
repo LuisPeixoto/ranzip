@@ -83,12 +83,16 @@ pub struct Autonomy {
     /// Access patterns (`repo:acme/web:write`) whose calls always ask, whatever the level.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub still_ask: Vec<String>,
+    /// Calls the default policy holds still ask, whatever the level: set on runs the workforce did not start (a workflow's), where
+    /// a worker's restrictions apply but nothing it may do alone is added.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hold_default: bool,
 }
 
 impl Autonomy {
     /// A level with nothing extra that always asks.
     pub fn new(level: AutonomyLevel) -> Self {
-        Self { level, still_ask: Vec::new() }
+        Self { level, still_ask: Vec::new(), hold_default: false }
     }
 
     /// The stricter of two: the lower level, and every pattern that either asks about.
@@ -99,7 +103,11 @@ impl Autonomy {
                 still_ask.push(pattern.clone());
             }
         }
-        Autonomy { level: self.level.min(other.level), still_ask }
+        Autonomy {
+            level: self.level.min(other.level),
+            still_ask,
+            hold_default: self.hold_default || other.hold_default,
+        }
     }
 }
 
@@ -128,11 +136,16 @@ mod tests {
 
     #[test]
     fn the_stricter_of_two_takes_the_lower_level_and_every_pattern() {
-        let a = Autonomy { level: AutonomyLevel::Full, still_ask: vec!["db:a:write".into()] };
-        let b = Autonomy { level: AutonomyLevel::Ask, still_ask: vec!["db:a:write".into(), "repo:x/y:write".into()] };
+        let a = Autonomy { still_ask: vec!["db:a:write".into()], ..Autonomy::new(AutonomyLevel::Full) };
+        let b = Autonomy {
+            still_ask: vec!["db:a:write".into(), "repo:x/y:write".into()],
+            hold_default: true,
+            ..Autonomy::new(AutonomyLevel::Ask)
+        };
         let s = a.stricter(&b);
         assert_eq!(s.level, AutonomyLevel::Ask);
         assert_eq!(s.still_ask, vec!["db:a:write".to_string(), "repo:x/y:write".to_string()]);
+        assert!(s.hold_default, "either one holding keeps both holding");
     }
 
     #[test]
