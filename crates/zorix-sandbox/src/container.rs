@@ -176,10 +176,16 @@ async fn bounded(mut from: impl AsyncRead + Unpin, limit: usize) -> Result<Vec<u
 /// Run a program in a new container, within `limits` of time, memory and output.
 pub async fn run_container(
     runtime: &Path,
-    run: ContainerRun,
+    mut run: ContainerRun,
     limits: Limits,
     cancel: &CancellationToken,
 ) -> Result<Outcome, SandboxError> {
+    // A container program that runs in a virtual machine sees real folders only: through a link (macOS's `/var`) it would show
+    // an empty one.
+    for (host, _) in &mut run.mounts {
+        *host = std::fs::canonicalize(&host)
+            .map_err(|e| fail(format!("A folder for the container could not be found: {e}")))?;
+    }
     let name = container_name();
     let started = Instant::now();
     let mut command = Command::new(runtime);

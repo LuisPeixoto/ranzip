@@ -38,7 +38,11 @@ async fn a_program_reads_its_folder_and_nothing_gets_out_and_it_is_stopped_in_ti
     assert!(["x86_64", "aarch64"].contains(&container_arch(&runtime).await.unwrap()));
     ensure_image(&runtime, PYTHON_IMAGE).await.unwrap();
     let dir = tempfile::tempdir().unwrap();
-    let skill = std::fs::canonicalize(dir.path()).unwrap();
+    // Given through a link, as macOS's temporary folder is: the container still sees the files.
+    let real = dir.path().join("real");
+    std::fs::create_dir(&real).unwrap();
+    let skill = dir.path().join("link");
+    std::os::unix::fs::symlink(&real, &skill).unwrap();
     std::fs::write(skill.join("data.txt"), "given").unwrap();
     std::fs::write(skill.join("probe.py"), PROBE).unwrap();
     let run = |command: &[&str], stdin: &str| ContainerRun {
