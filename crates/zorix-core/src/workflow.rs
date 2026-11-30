@@ -1113,6 +1113,9 @@ pub struct StepRun {
     /// What the step cost, in millionths of a dollar.
     #[serde(default)]
     pub cost_micros: u64,
+    /// The most its executions were given, held out of the run's budget while they work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cap_micros: Option<u64>,
 }
 
 /// What started a run.
