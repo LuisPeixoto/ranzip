@@ -98,6 +98,7 @@ impl Shared {
             .ok_or_else(|| {
                 failed(format!("The skill {name} is not in the library any more. A person has to import it again."))
             })?;
+        self.library.verify(&record).map_err(skill_failure)?;
         Ok((pin.clone(), record))
     }
 
