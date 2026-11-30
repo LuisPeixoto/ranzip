@@ -1225,7 +1225,17 @@ impl Run {
         let engine = self.engine.clone();
         // Counting and creating are one step for the whole engine: see `Inner::delegating`.
         let counting = engine.inner.delegating.lock().await;
-        let descendants = repository.descendants(&self.exec.tenant, root).await?.len();
+        // The children an earlier try at this same call already made are found again by their keys, not made twice, so they
+        // do not count against the cap a second time.
+        let mine: Vec<String> = (0..request.tasks.len())
+            .map(|index| child_key(&self.exec.id.to_string(), call.id.0.as_str(), index))
+            .collect();
+        let descendants = repository
+            .descendants(&self.exec.tenant, root)
+            .await?
+            .iter()
+            .filter(|e| !e.idempotency_key.as_ref().is_some_and(|key| mine.contains(key)))
+            .count();
         if descendants + request.tasks.len() > MAX_DESCENDANTS {
             let message = format!(
                 "This work already has {descendants} sub-runs and at most {MAX_DESCENDANTS} are allowed, so {} more cannot start.",
@@ -1315,14 +1325,7 @@ impl Run {
         }
         // The parent is suspended before any child starts, so a child that finishes at once finds it waiting.
         self.commit(&[Trigger::AwaitChildren], events, extras).await?;
-        if let Some((_, children)) = fresh {
-            for (_, child) in children {
-                let current = self.engine.get(&self.exec.tenant, child.id).await?;
-                if current.state == ExecutionState::Created {
-                    self.engine.start(&self.exec.tenant, child.id).await?;
-                }
-            }
-        }
+        self.engine.start_delegated(&self.exec.tenant, self.exec.id).await?;
         // Children that were already finished (a repeat after a crash) must not leave the parent waiting for nothing.
         self.engine.reconcile_children(self.exec.id).await?;
         Err(Stop::Done)

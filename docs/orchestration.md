@@ -58,8 +58,10 @@ What the parent receives, one entry per task:
 A child that **failed or was cancelled is reported, not raised**: the parent's model reads `state` and `error` and decides what to do
 (ask again, ask someone else, answer with what it has).
 
-If ZORIX stops while a parent waits, recovery looks at its children: if all of them are finished it settles the parent; if not, it
-leaves the parent waiting while each child recovers on its own.
+If ZORIX stops while a parent waits, recovery looks at its children: it starts the ones the stop left unstarted, settles the parent
+if all of them are finished, and otherwise leaves the parent waiting while each child recovers on its own. A sub-run that was never
+started and whose parent is over is cancelled. A parent has no time limit of its own while it waits: each child is bounded by its
+limits, and a child that waits for a person (an approval, or a pause) waits for that person.
 
 ## What only gets smaller down the tree
 
