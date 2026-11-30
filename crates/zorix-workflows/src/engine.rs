@@ -407,8 +407,15 @@ impl WorkflowEngine {
             };
             match state {
                 StepState::Pending | StepState::Running | StepState::Waiting => {
-                    for execution in executions {
-                        let _ = self.launcher.cancel(execution, why).await;
+                    for execution in &executions {
+                        let _ = self.launcher.cancel(*execution, why).await;
+                    }
+                    // What it cost by the time it stopped, which can be more than the last look saw.
+                    let mut spent = 0;
+                    for execution in &executions {
+                        if let Ok(outcome) = self.launcher.outcome(*execution).await {
+                            spent += outcome.cost_micros();
+                        }
                     }
                     if let Some(wait) = wait {
                         let _ = self
@@ -417,6 +424,7 @@ impl WorkflowEngine {
                             .await?;
                     }
                     let step = run.steps.get_mut(&id).expect("step exists");
+                    step.cost_micros = step.cost_micros.max(spent);
                     step.state = StepState::Skipped;
                     step.note = Some(why.to_string());
                     step.finished_at = Some(now);
@@ -424,6 +432,7 @@ impl WorkflowEngine {
                 _ => {}
             }
         }
+        run.cost_micros = run.steps.values().map(|s| s.cost_micros).sum();
         Ok(())
     }
 
@@ -530,7 +539,10 @@ impl WorkflowEngine {
                 run.steps.get_mut(id).expect("step exists").cost_micros = cost_micros;
                 self.fail(run, id, reason, now);
             }
-            Outcome::Cancelled => self.fail(run, id, "The run was cancelled.".into(), now),
+            Outcome::Cancelled { cost_micros } => {
+                run.steps.get_mut(id).expect("step exists").cost_micros = cost_micros;
+                self.fail(run, id, "The run was cancelled.".into(), now);
+            }
         }
     }
 
@@ -542,20 +554,11 @@ impl WorkflowEngine {
         outcomes: Vec<Outcome>,
         now: Timestamp,
     ) {
-        let cost: u64 = outcomes
-            .iter()
-            .map(|o| match o {
-                Outcome::Running { cost_micros }
-                | Outcome::WaitingForPerson { cost_micros }
-                | Outcome::Completed { cost_micros, .. }
-                | Outcome::Failed { cost_micros, .. } => *cost_micros,
-                Outcome::Cancelled => 0,
-            })
-            .sum();
+        let cost: u64 = outcomes.iter().map(Outcome::cost_micros).sum();
         run.steps.get_mut(id).expect("step exists").cost_micros = cost;
         if let Some(reason) = outcomes.iter().find_map(|o| match o {
             Outcome::Failed { reason, .. } => Some(reason.clone()),
-            Outcome::Cancelled => Some("A run was cancelled.".into()),
+            Outcome::Cancelled { .. } => Some("A run was cancelled.".into()),
             _ => None,
         }) {
             return self.fail(run, id, reason, now);

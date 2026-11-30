@@ -91,7 +91,23 @@ pub enum Outcome {
         cost_micros: u64,
     },
     /// Somebody cancelled it.
-    Cancelled,
+    Cancelled {
+        /// What it had cost by then.
+        cost_micros: u64,
+    },
+}
+
+impl Outcome {
+    /// What the execution has cost, however it stands.
+    pub fn cost_micros(&self) -> u64 {
+        match self {
+            Outcome::Running { cost_micros }
+            | Outcome::WaitingForPerson { cost_micros }
+            | Outcome::Completed { cost_micros, .. }
+            | Outcome::Failed { cost_micros, .. }
+            | Outcome::Cancelled { cost_micros } => *cost_micros,
+        }
+    }
 }
 
 /// A tool call an action step makes.
@@ -333,7 +349,7 @@ impl StepLauncher for HubLauncher {
                 reason: execution.failure.map(|f| f.message).unwrap_or_else(|| "The run failed.".into()),
                 cost_micros: cost,
             },
-            ExecutionState::Cancelled => Outcome::Cancelled,
+            ExecutionState::Cancelled => Outcome::Cancelled { cost_micros: cost },
             ExecutionState::WaitingForApproval => Outcome::WaitingForPerson { cost_micros: cost },
             ExecutionState::WaitingForChildren => {
                 // A parent waits for its children; it is waiting for a person only if something below it is.

@@ -1095,7 +1095,7 @@ impl WorkforceService {
                         format!("{}: the {} failed: {reason}", report.worker, kind_word(report.kind)),
                     )
                 }
-                Outcome::Cancelled => {
+                Outcome::Cancelled { .. } => {
                     done.status = ReportStatus::Failed;
                     done.error = Some("It was cancelled.".into());
                     (
