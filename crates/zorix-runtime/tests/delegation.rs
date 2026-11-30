@@ -23,17 +23,25 @@ use zorix_runtime::{Engine, InMemoryToolRegistry, MemoryRepository};
 /// Plans one child per task, with the parent's own grants (so a child may use the same tools), unless told to refuse.
 struct Planner {
     refuse: Mutex<Option<String>>,
+    /// How long planning takes, and the word that planning has begun.
+    delay: Mutex<Duration>,
+    entered: tokio::sync::Notify,
 }
 
 impl Planner {
     fn new() -> Arc<Self> {
-        Arc::new(Self { refuse: Mutex::new(None) })
+        Arc::new(Self { refuse: Mutex::new(None), delay: Mutex::new(Duration::ZERO), entered: Default::default() })
     }
 }
 
 #[async_trait]
 impl DelegationPlanner for Planner {
     async fn plan(&self, context: PlanContext<'_>, request: &DelegateRequest) -> Result<Vec<PlannedChild>, String> {
+        let delay = *self.delay.lock();
+        if !delay.is_zero() {
+            self.entered.notify_one();
+            tokio::time::sleep(delay).await;
+        }
         if let Some(why) = self.refuse.lock().clone() {
             return Err(why);
         }
@@ -421,4 +429,23 @@ async fn roots_are_listed_without_their_children() {
     let done = run(&w.engine, root("ASK x | y")).await;
     let roots = w.repo.list(&local(), &ListFilter { roots_only: true, ..ListFilter::default() }).await.unwrap();
     assert_eq!(roots.iter().map(|e| e.id).collect::<Vec<_>>(), vec![done.id]);
+}
+
+#[tokio::test]
+async fn cancelling_while_the_run_is_still_delegating_cancels_it_for_good() {
+    let w = world(2);
+    *w.planner.delay.lock() = Duration::from_millis(300);
+    let created = w.engine.create(root("ASK HANG one | HANG two")).await.unwrap();
+    w.engine.start(&local(), created.id).await.unwrap();
+    w.planner.entered.notified().await;
+
+    let cancelled = tokio::time::timeout(Duration::from_secs(10), w.engine.cancel(&local(), created.id, None))
+        .await
+        .expect("a cancel does not hang")
+        .unwrap();
+    assert_eq!(cancelled.state, S::Cancelled);
+    // Nothing wakes it up again, and nothing below it is left working.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let all = tree(&w.engine, created.id).await;
+    assert!(all.iter().all(|e| e.state == S::Cancelled), "{:?}", all.iter().map(|e| e.state).collect::<Vec<_>>());
 }
