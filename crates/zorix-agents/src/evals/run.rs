@@ -12,7 +12,7 @@ use zorix_core::{
     ExecutionEngine, ExecutionState, Grants, MemoryOptions, ModelGateway, Permission, StoredCase, SystemClock,
 };
 
-use super::checks::run_checks;
+use super::checks::{Observed, run_checks};
 use super::judge::judge;
 use crate::runner::{AgentAsk, ModelResolver, RunnerError, agent_grants, prepare};
 
@@ -245,7 +245,20 @@ impl Evaluator {
             Ok(detail) => detail,
             Err(e) => return failed(&case.name, e.to_string()),
         };
-        let mut checks = run_checks(case, &detail);
+        let mut below = Vec::new();
+        match self.engine.tree(&tenant, created.id).await {
+            Ok(tree) => {
+                for run in tree.iter().filter(|e| e.id != created.id) {
+                    match self.engine.detail(&tenant, run.id).await {
+                        Ok(sub) => below.extend(sub.tool_calls),
+                        Err(e) => return failed(&case.name, e.to_string()),
+                    }
+                }
+            }
+            Err(e) => return failed(&case.name, e.to_string()),
+        }
+        let priced = self.engine.price_known(&detail.execution.request.model);
+        let mut checks = run_checks(case, &detail, Observed { below: &below, priced });
         let answer = detail.execution.result.as_ref().map(|r| r.text.clone());
         let mut verdict = None;
         let mut judge_error = None;
@@ -277,7 +290,7 @@ impl Evaluator {
             judge: verdict,
             state: detail.execution.state.as_str().to_string(),
             steps: detail.execution.usage.model_calls,
-            tool_calls: detail.tool_calls.len() as u32,
+            tool_calls: (detail.tool_calls.len() + below.len()) as u32,
             cost_micros: detail.execution.usage.cost_micros,
             error: problem,
         }

@@ -6,7 +6,7 @@ pub mod compare;
 pub mod judge;
 pub mod run;
 
-pub use checks::run_checks;
+pub use checks::{Observed, run_checks};
 pub use compare::{Change, CompareRow, compare};
 pub use judge::judge;
 pub use run::{EvalOptions, Evaluator, OnResult};

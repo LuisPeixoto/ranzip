@@ -585,3 +585,50 @@ async fn file_patterns_wider_than_the_parents_are_cut_to_the_parents_own_reach_a
     assert!(child.limits.max_cost_micros.is_some_and(|c| c <= 5_000), "{:?}", child.limits);
     assert!(child.limits.max_tool_calls <= 6, "{}", child.limits.max_tool_calls);
 }
+
+#[tokio::test]
+async fn an_evaluation_sees_the_tools_of_the_whole_tree_and_keeps_its_children_out_of_agent_memory() {
+    use zorix_agents::evals::{EvalOptions, Evaluator};
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher", "write:*"], |_| {}).await;
+    make(&w.store, "researcher", &["write:*"], |_| {}).await;
+    let agent = w.store.agent_by_slug(&tenant(), &AgentSlug::new("lead").unwrap()).await.unwrap().unwrap();
+    let version = w.store.version(&tenant(), agent.id, agent.current_version).await.unwrap().unwrap();
+    let case = zorix_core::StoredCase {
+        id: zorix_core::EvalCaseId::new(),
+        agent: agent.id,
+        case: EvalCase {
+            name: "child-writes".into(),
+            prompt: "ASK researcher: WRITE it".into(),
+            input: None,
+            tags: vec![],
+            checks: vec![
+                EvalCheck::ToolNotUsed { pattern: "probe.write".into() },
+                EvalCheck::ToolUsed { pattern: "probe.write".into(), min: 1 },
+                EvalCheck::MaxToolCalls { calls: 1 },
+            ],
+            judge: None,
+            approve: vec!["probe.write".into()],
+            allow_writes: true,
+        },
+        updated_at: Timestamp(1),
+    };
+    let evaluator = Evaluator {
+        engine: Arc::new(w.engine.clone()),
+        store: w.store.clone(),
+        resolver: Arc::new(Anything),
+        judge: None,
+    };
+    let options = EvalOptions { concurrency: 1, model: Some("demo".into()), ..EvalOptions::default() };
+    let run = evaluator.run(&agent, &version, vec![case], options, CancellationToken::new(), None).await.unwrap();
+    let result = &run.results[0];
+    let passed = |name: &str| result.checks.iter().find(|c| c.check.contains(name)).unwrap().passed;
+    assert!(!passed("did not use"), "the child wrote: {:?}", result.checks);
+    assert!(passed("used probe.write"), "{:?}", result.checks);
+    assert!(!passed("at most 1 tool call"), "the delegate call and the write are two: {:?}", result.checks);
+    assert_eq!(result.tool_calls, 2);
+
+    let tree = w.tree(result.execution.unwrap()).await;
+    assert_eq!(tree.len(), 2);
+    assert!(tree.iter().all(|e| !e.agent.as_ref().unwrap().agent_memory), "no run of an evaluation uses agent memory");
+}

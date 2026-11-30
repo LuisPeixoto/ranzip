@@ -196,6 +196,8 @@ impl DelegationPlanner for AgentPlanner {
                 parent: Some(parent.id),
                 root: Some(parent.root.unwrap_or(parent.id)),
                 depth: parent.depth + 1,
+                // An evaluation is isolated from what agents remember, all the way down.
+                agent_memory: parent.request.metadata.contains_key(EVAL_LABEL).then_some(false),
                 // A delegated child runs at the level of the run that asked it, never freer (ADR-0039).
                 autonomy: parent.agent.as_ref().and_then(|a| a.autonomy.clone()),
                 ..AgentAsk::default()
