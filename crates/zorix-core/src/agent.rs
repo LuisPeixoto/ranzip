@@ -1008,6 +1008,8 @@ pub trait AgentStore: Send + Sync {
     async fn record_skill(&self, tenant: &TenantId, record: SkillRecord) -> Result<()>;
     /// Forget a skill and its versions. The files are removed by a separate, explicit cleanup.
     async fn remove_skill(&self, tenant: &TenantId, name: &str) -> Result<bool>;
+    /// Every version of every skill that was imported.
+    async fn skill_records(&self, tenant: &TenantId) -> Result<Vec<SkillRecord>>;
     /// Every skill hash some agent version or current skill still names.
     async fn referenced_skill_hashes(&self, tenant: &TenantId) -> Result<Vec<String>>;
     /// The agreement to the packages of the skill with this hash, when a person gave it.

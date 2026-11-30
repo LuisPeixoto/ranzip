@@ -35,6 +35,7 @@ rustls.workspace = true
 parking_lot.workspace = true
 
 [dev-dependencies]
+sha2.workspace = true
 tempfile.workspace = true
 zorix-sim.workspace = true
 async-trait.workspace = true

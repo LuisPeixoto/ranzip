@@ -4,6 +4,7 @@
 
   import { type AgentDetail, type SkillRecord, agentSave, errorText, skillFile, skillImport, skillRemove, skillsList } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
+  import SkillPackages from "./SkillPackages.svelte";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Card, CodeBlock, EmptyState, Icon, IconButton, Markdown } from "../../ui/index.ts";
 
@@ -119,6 +120,7 @@
                       </li>
                     {/each}
                   </ul>
+                  {#if s.packages?.length}<SkillPackages skill={s} />{/if}
                   {#if openFile && openFile.hash === s.hash}
                     <div class="mt-3 rounded-xl border border-line bg-panel-2 p-3">
                       {#if openFile.path.endsWith(".md")}<Markdown text={openFile.text} class="max-h-96 overflow-auto" />

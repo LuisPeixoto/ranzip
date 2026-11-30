@@ -1,6 +1,6 @@
 //! `zorix agent`, `zorix skill` and `zorix eval`: what a person does with agents from the terminal (ADR-0024 to ADR-0028).
 
-use std::io::Read;
+use std::io::{IsTerminal, Read};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -22,10 +22,11 @@ use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
 use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
     AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs,
-    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillCommand,
-    SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillApproveArgs,
+    SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
+use crate::integrations::ask_yes;
 use crate::render::shorten;
 
 /// The hub without an engine: no data-folder lock, so these commands work while the desktop app is open.
@@ -449,6 +450,13 @@ pub async fn skill(home: &Path, tenant: &TenantId, printer: Printer, command: Sk
                 for f in &s.files {
                     println!("File         {:<40} {} bytes", f.path, f.size);
                 }
+                if !s.packages.is_empty() {
+                    let state = hub.skill_packages(&s.name).await?;
+                    match state.approval {
+                        Some(a) => println!("Approved     by {}", a.by),
+                        None => println!("Approved     no: `zorix skill approve {}`", s.name),
+                    }
+                }
                 for p in &s.packages {
                     let runs = if p.is_native() { "container only" } else { "sandbox" };
                     println!(
@@ -490,6 +498,39 @@ pub async fn skill(home: &Path, tenant: &TenantId, printer: Printer, command: Sk
                 }
                 eprintln!("Locked {} package file(s) into {}. Import the skill again.", locked.len(), path.display());
             }
+        }
+        SkillCommand::Approve(SkillApproveArgs { name, yes }) => {
+            let state = hub.skill_packages(&name).await?;
+            if let Some(approval) = state.approval.as_ref().filter(|_| state.present) {
+                eprintln!("The packages of {name} are already approved by {}.", approval.by);
+                return Ok(Exit::Done);
+            }
+            eprintln!("The skill {name} needs these packages:");
+            for p in &state.record.packages {
+                let runs = if p.is_native() { "runs only in a container" } else { "runs in the sandbox" };
+                eprintln!(
+                    "  {} {} {}  {} bytes, {runs}\n    {}",
+                    p.ecosystem.as_str(),
+                    p.name,
+                    p.version,
+                    p.size,
+                    p.url
+                );
+            }
+            if !yes {
+                if !std::io::stdin().is_terminal() {
+                    return Err(CliError(
+                        "Approving packages needs your confirmation: run this on a terminal, or add --yes.".into(),
+                    ));
+                }
+                if !ask_yes("Fetch them and let this skill's scripts use them?") {
+                    return Ok(Exit::Cancelled);
+                }
+            }
+            hub.approve_skill(&name, &state.record.hash, "you").await?;
+            eprintln!(
+                "Approved. Each file was fetched, checked against its SHA-256 and is checked again before every use."
+            );
         }
         SkillCommand::Remove(SkillNameArg { name }) => {
             hub.remove_skill(&name).await?;

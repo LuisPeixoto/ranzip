@@ -58,7 +58,7 @@ fn say(printer: Printer, text: impl AsRef<str>) {
     }
 }
 
-fn ask_yes(question: &str) -> bool {
+pub(crate) fn ask_yes(question: &str) -> bool {
     eprint!("{question} [y/N] ");
     let _ = std::io::stderr().flush();
     let mut line = String::new();

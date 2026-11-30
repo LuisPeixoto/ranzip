@@ -6,12 +6,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 use zorix_agents::SkillLibrary;
+use zorix_agents::skills::install::PackageFiles;
 use zorix_agents::skills::{content_hash, skill_tools};
 use zorix_core::{
-    Action, AgentBinding, AgentSlug, AgentSpec, AgentStore, ExecutionId, Grants, Permission, SkillFile, SkillPin,
-    TenantId, Timestamp, Tool, ToolCallId, ToolContext,
+    Action, AgentBinding, AgentSlug, AgentSpec, AgentStore, ExecutionId, Grants, Permission, SkillApproval, SkillFile,
+    SkillPin, TenantId, Timestamp, Tool, ToolCallId, ToolContext,
 };
 use zorix_sandbox::Sandbox;
 use zorix_store::SqliteAgentStore;
@@ -307,6 +309,7 @@ struct World {
     tools: Vec<Arc<dyn Tool>>,
     binding: Option<AgentBinding>,
     scratch: tempfile::TempDir,
+    packages: Arc<PackageFiles>,
 }
 
 async fn world(extra: &[(&str, &str)], pin: &[&str]) -> World {
@@ -338,8 +341,9 @@ async fn world(extra: &[(&str, &str)], pin: &[&str]) -> World {
     spec.skills = pin.iter().map(|name| SkillPin { name: name.to_string(), hash: record.hash.clone() }).collect();
     let (agent, version) = store.create_agent(&TenantId::local(), spec, None, NOW).await.unwrap();
     let binding = Some(AgentBinding::of(&agent, &version));
-    let tools = skill_tools(store.clone(), library.clone(), sandbox);
-    World { _home: home, store, library, tools, binding, scratch }
+    let packages = Arc::new(PackageFiles::new(home.path().join("packages")));
+    let tools = skill_tools(store.clone(), library.clone(), packages.clone(), sandbox);
+    World { _home: home, store, library, tools, binding, scratch, packages }
 }
 
 impl World {
@@ -591,7 +595,9 @@ fn a_skill_with_packages_is_kept_only_once_they_are_locked() {
     let parent = tempfile::tempdir().unwrap();
     let dir = skill_folder(parent.path(), "pdf-report");
     let front = |deps: &str| {
-        format!("---\nname: pdf-report\ndescription: Writes a PDF. Use for reports.\ndependencies:\n  - {deps}\n---\n\nSteps.\n")
+        format!(
+            "---\nname: pdf-report\ndescription: Writes a PDF. Use for reports.\ndependencies:\n  - {deps}\n---\n\nSteps.\n"
+        )
     };
     write(&dir, "SKILL.md", &front("pypi pypdf==5.1.0"));
     let error = invalid(library.import_folder(&dir, None, NOW).unwrap_err());
@@ -603,4 +609,58 @@ fn a_skill_with_packages_is_kept_only_once_they_are_locked() {
     assert_eq!(record.packages.len(), 1);
     assert_eq!((record.packages[0].name.as_str(), record.packages[0].size), ("pypdf", 10));
     assert_eq!(record.packages[0].file_name(), "pypdf-5.1.0-py3-none-any.whl");
+}
+
+/// An npm tarball with a `package.json` and an `index.js`.
+fn tarball(name: &str, index: &str) -> Vec<u8> {
+    let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default()));
+    let manifest = format!("{{\"name\":\"{name}\",\"type\":\"module\",\"main\":\"index.js\"}}");
+    for (path, text) in [("package/package.json", manifest.as_str()), ("package/index.js", index)] {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(text.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        tar.append_data(&mut header, path, text.as_bytes()).unwrap();
+    }
+    tar.into_inner().unwrap().finish().unwrap()
+}
+
+#[tokio::test]
+async fn npm_packages_run_only_once_approved_and_exactly_as_pinned() {
+    let greet = tarball("greet", "import who from 'dep';\nexport default (name) => 'hi ' + name + ' ' + who;\n");
+    let dep = tarball("dep", "export default 'from dep';\n");
+    let line = |name: &str, bytes: &[u8]| {
+        let sha: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+        format!("  - npm {name}==1.0.0 {} {sha} https://registry.npmjs.org/{name}/-/{name}-1.0.0.tgz\n", bytes.len())
+    };
+    let skill_md = format!(
+        "---\nname: helper\ndescription: Greets. Use to greet.\ndependencies:\n{}{}---\n\nSteps.\n",
+        line("greet", &greet),
+        line("dep", &dep)
+    );
+    let script = "import greet from 'greet';\nconsole.log(greet(scriptArgs[0]));\n";
+    let w = world(&[("SKILL.md", &skill_md), ("scripts/greet.js", script)], &["helper"]).await;
+    let run = json!({"name": "helper", "script": "scripts/greet.js", "args": ["bob"]});
+    let hash = w.binding.as_ref().unwrap().skills[0].hash.clone();
+    let record = w.store.skill_version(&TenantId::local(), "helper", &hash).await.unwrap().unwrap();
+
+    let error = w.call("skill.run", code("javascript"), run.clone()).await.unwrap_err();
+    assert!(error.contains("has to approve") && error.contains("zorix skill approve helper"), "{error}");
+    let approval = SkillApproval { hash: hash.clone(), by: "ana".into(), at: NOW };
+    w.store.approve_skill(&TenantId::local(), approval).await.unwrap();
+    let error = w.call("skill.run", code("javascript"), run.clone()).await.unwrap_err();
+    assert!(error.contains("not here or has changed"), "{error}");
+
+    for package in &record.packages {
+        let bytes = if package.name == "greet" { &greet } else { &dep };
+        let path = w.packages.path(package);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    let out = w.call("skill.run", code("javascript"), run.clone()).await.unwrap();
+    assert_eq!(out["stdout"], "hi bob from dep\n", "{out}");
+
+    std::fs::write(w.packages.path(&record.packages[0]), b"swapped").unwrap();
+    let error = w.call("skill.run", code("javascript"), run).await.unwrap_err();
+    assert!(error.contains("not here or has changed"), "{error}");
 }

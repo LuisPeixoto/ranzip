@@ -170,6 +170,8 @@ pub fn run() {
             agent_commands::agent_add_template,
             agent_commands::skills_list,
             agent_commands::skill_import,
+            agent_commands::skill_packages,
+            agent_commands::skill_approve,
             agent_commands::skill_remove,
             agent_commands::skill_file,
             agent_commands::eval_cases,

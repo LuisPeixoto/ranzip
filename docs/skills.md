@@ -32,9 +32,34 @@ so an agent cannot reach a skill it was not given.
 ## Scripts run in the sandbox, and only there
 
 `skill.run` uses the [code sandbox](sandbox.md): WebAssembly, no network, limits on memory and time, the skill's own folder mounted
-read-only at `/skill`, **the standard library only**. It needs `code:python` or `code:javascript` in the agent's access. A skill that
-needs a package from PyPI cannot run its scripts here; the error says so. A skill script cannot see the workspace: to run code on a
+read-only at `/skill`, the standard library and the [packages](#packages) the skill declares. It needs `code:python` or `code:javascript` in
+the agent's access. A skill script cannot see the workspace: to run code on a
 workspace file, the agent reads the script with `skill.read` and runs it with `code.run_in_workspace`, or passes text as `stdin`.
+
+## Packages
+
+A skill may declare the packages its scripts import, one per line, in `SKILL.md`:
+
+```yaml
+dependencies:
+  - pypi pypdf==5.1.0
+  - npm nanoid==5.0.9
+```
+
+`zorix skill lock FOLDER` looks each exact version up (the Python Package Index and the npm registry only) and rewrites the list with
+each file, its size and its SHA-256. It refuses a package whose own dependencies are not listed (and says which to add), a Python
+package with no wheel (nothing is built from source), an npm package that runs a script when installed, and a tarball that does not
+match the registry's SHA-512. An imported skill must be locked.
+
+**A person approves the list before anything runs**: `zorix skill show NAME` lists the packages, and `zorix skill approve NAME` (or the
+app) asks, fetches the files into `<data>/packages/`, and records the agreement for exactly that version of the skill: a new version
+asks again. Each file is checked against its pin every time it is used, and unpacked into a fresh folder for each run.
+
+| | |
+|---|---|
+| Python | Wheels for any computer (`-none-any`) run in the sandbox, importable as usual. A wheel with native code needs a container and is not run in the sandbox |
+| npm | ES modules only, imported by name (`import { nanoid } from 'nanoid'`); no CommonJS, no subpath imports (`pkg/sub`), no Node built-ins |
+| Limits | 30 packages, 50 MB a file, 200 MB and 10,000 files unpacked, 40 MB an unpacked file |
 
 ## Import
 
@@ -65,7 +90,7 @@ new hash; an agent moves to it when you attach the new one (*Use newer* in the a
 
 The files are checked against that hash **every time a run uses the skill** (loading it, reading a file, running a script): a changed, added or missing file, a compiled
 `.pyc` among them, refuses the skill and says so. Importing it again writes it back.
-`zorix skill gc` deletes only folders that no agent version and no current skill refers to.
+`zorix skill gc` deletes only folders that no agent version and no current skill refers to, and the package files no kept skill names.
 
 ## Ready-made skills
 

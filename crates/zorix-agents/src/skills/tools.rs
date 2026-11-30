@@ -1,6 +1,7 @@
 //! The tools a run uses to work with its agent's skills: `skill.load`, `skill.read` and `skill.run`.
 //!
-//! They see only the skills the run's agent pinned. A script runs only in the sandbox, with the skill mounted read-only.
+//! They see only the skills the run's agent pinned. A script runs only in the sandbox, with the skill mounted read-only; the
+//! packages it declares run only once a person approved them (ADR-0064), checked against their pins and unpacked for the run.
 
 use std::sync::Arc;
 
@@ -13,6 +14,7 @@ use zorix_core::{
 use zorix_sandbox::{Language, Limits, Run, Sandbox, SandboxError};
 
 use super::frontmatter::parse_skill_md;
+use super::install::{PackageFiles, Unpacked};
 use super::library::{SkillError, SkillLibrary};
 
 /// The most bytes of a file `skill.read` returns.
@@ -26,9 +28,10 @@ fn failed(text: impl Into<String>) -> ToolError {
 pub fn skill_tools(
     store: Arc<dyn AgentStore>,
     library: Arc<SkillLibrary>,
+    packages: Arc<PackageFiles>,
     sandbox: Arc<Sandbox>,
 ) -> Vec<Arc<dyn Tool>> {
-    let shared = Shared { store, library };
+    let shared = Shared { store, library, packages };
     let name = json!({"type": "string", "minLength": 1, "maxLength": 64, "description": "The skill's name, as listed in <available_skills>."});
     let mut load = ToolSpec::new(
         "skill.load",
@@ -52,7 +55,7 @@ pub fn skill_tools(
     let mut run = ToolSpec::new(
         "skill.run",
         "Run a script of a skill",
-        "Run a Python or JavaScript script that comes with one of your skills, in the code sandbox: no network, the skill's own files read-only, the standard library only. Give it arguments and standard input if the skill says to.",
+        "Run a Python or JavaScript script that comes with one of your skills, in the code sandbox: no network, the skill's own files read-only, the standard library and the packages the skill declares. Give it arguments and standard input if the skill says to.",
         json!({"type": "object", "properties": {
             "name": name,
             "script": {"type": "string", "minLength": 1, "maxLength": 260, "description": "A script from the skill's file list, such as scripts/extract.py."},
@@ -75,6 +78,7 @@ pub fn skill_tools(
 struct Shared {
     store: Arc<dyn AgentStore>,
     library: Arc<SkillLibrary>,
+    packages: Arc<PackageFiles>,
 }
 
 impl Shared {
@@ -100,6 +104,41 @@ impl Shared {
             })?;
         self.library.verify(&record).map_err(skill_failure)?;
         Ok((pin.clone(), record))
+    }
+
+    /// The skill's packages, approved, checked and unpacked into a folder of this run's own. None when it declares none.
+    async fn unpack(
+        &self,
+        ctx: &ToolContext,
+        record: &SkillRecord,
+    ) -> Result<Option<(tempfile::TempDir, Unpacked)>, ToolError> {
+        if record.packages.is_empty() {
+            return Ok(None);
+        }
+        let name = &record.name;
+        let approval = self.store.skill_approval(&ctx.tenant, &record.hash).await.map_err(|e| failed(e.to_string()))?;
+        if approval.is_none() {
+            return Err(failed(format!(
+                "A person has to approve the packages of the skill {name} before its scripts can use them (Agents, Skills, or `zorix skill approve {name}`)."
+            )));
+        }
+        if let Some(native) = record.packages.iter().find(|p| p.is_native()) {
+            return Err(failed(format!(
+                "{} has native code and runs only in container mode, which is not available here.",
+                native.name
+            )));
+        }
+        let files = self.packages.clone();
+        let packages = record.packages.clone();
+        tokio::task::spawn_blocking(move || {
+            let folder = tempfile::tempdir().map_err(|e| SkillError::Io(e.to_string()))?;
+            let unpacked = files.unpack(&packages, folder.path())?;
+            Ok::<_, SkillError>((folder, unpacked))
+        })
+        .await
+        .map_err(|e| failed(e.to_string()))?
+        .map(Some)
+        .map_err(skill_failure)
     }
 
     fn listed(record: &SkillRecord, path: &str) -> Result<(), ToolError> {
@@ -182,21 +221,34 @@ struct RunScript {
     spec: ToolSpec,
 }
 
-/// The program that runs a skill's script from inside the sandbox: the script's own path, its arguments, and nothing else.
-fn launcher(language: Language, script: &str, args: &[String]) -> String {
+/// The program that runs a skill's script from inside the sandbox: the script's own path, its arguments, and, when the skill has
+/// packages, where they are. A JavaScript script that has npm packages is loaded as a module, so it can import them.
+fn launcher(language: Language, script: &str, args: &[String], packages: Option<&Unpacked>) -> String {
     let path = format!("/skill/{script}");
+    let quoted = serde_json::to_string(&path).unwrap_or_default();
     match language {
-        Language::Python => format!(
-            "import runpy, sys\nsys.argv = {}\nrunpy.run_path({}, run_name='__main__')\n",
-            serde_json::to_string(&std::iter::once(path.clone()).chain(args.iter().cloned()).collect::<Vec<_>>())
-                .unwrap_or_else(|_| "[]".into()),
-            serde_json::to_string(&path).unwrap_or_default(),
-        ),
-        Language::JavaScript => format!(
-            "globalThis.scriptArgs = {};\nstd.loadScript({});\n",
-            serde_json::to_string(&args).unwrap_or_else(|_| "[]".into()),
-            serde_json::to_string(&path).unwrap_or_default(),
-        ),
+        Language::Python => {
+            let on_path = if packages.is_some_and(|p| p.python.is_some()) {
+                "sys.path.insert(0, '/packages/python')\n"
+            } else {
+                ""
+            };
+            format!(
+                "import runpy, sys\n{on_path}sys.argv = {}\nrunpy.run_path({quoted}, run_name='__main__')\n",
+                serde_json::to_string(&std::iter::once(path.clone()).chain(args.iter().cloned()).collect::<Vec<_>>())
+                    .unwrap_or_else(|_| "[]".into()),
+            )
+        }
+        Language::JavaScript => {
+            let args = serde_json::to_string(&args).unwrap_or_else(|_| "[]".into());
+            if packages.is_some_and(|p| p.node_modules.is_some()) {
+                format!(
+                    "globalThis.scriptArgs = {args};\nimport({quoted}).catch((error) => {{ console.error(String(error) + (error && error.stack ? '\\n' + error.stack : '')); std.exit(1); }});\n"
+                )
+            } else {
+                format!("globalThis.scriptArgs = {args};\nstd.loadScript({quoted});\n")
+            }
+        }
     }
 }
 
@@ -225,21 +277,34 @@ impl Tool for RunScript {
             )));
         }
         let folder = self.shared.library.path(&pin.hash).map_err(skill_failure)?;
+        // Kept until the run ends: the packages it reads are the ones just checked.
+        let unpacked = self.shared.unpack(ctx, &record).await?;
         let extra: Vec<String> = args
             .get("args")
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
             .unwrap_or_default();
         let limits = Limits::default();
+        let packages = unpacked.as_ref().map(|(_, unpacked)| unpacked);
+        let mut mounts = vec![(folder, "/skill".to_string())];
+        if let Some(unpacked) = packages {
+            let places = [
+                (&unpacked.python, "/packages/python"),
+                (&unpacked.node_modules, "/packages/node_modules"),
+                // Bare names (`import "name"`) resolve at the root, where each package has a module that re-exports it.
+                (&unpacked.shims, "/"),
+            ];
+            mounts.extend(places.into_iter().filter_map(|(dir, at)| dir.clone().map(|dir| (dir, at.to_string()))));
+        }
         let outcome = self
             .sandbox
             .run(
                 Run {
                     language,
-                    code: launcher(language, script, &extra),
+                    code: launcher(language, script, &extra, packages),
                     stdin: args.get("stdin").and_then(Value::as_str).map(str::to_string),
                     workspace: None,
-                    mounts: vec![(folder, "/skill".into())],
+                    mounts,
                 },
                 limits,
                 &ctx.cancel,
