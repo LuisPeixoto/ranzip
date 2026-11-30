@@ -583,6 +583,16 @@ pub async fn run_tree(state: State<'_, AppState>, id: String) -> Result<Vec<Exec
     services.engine.tree(&services.tenant, id.parse::<ExecutionId>().map_err(text)?).await.map_err(text)
 }
 
+/// The notes the runs of this run's tree share.
+#[tauri::command]
+pub async fn tree_notes(state: State<'_, AppState>, id: String) -> Result<Vec<zorix_core::TreeNote>, UiError> {
+    use zorix_core::ScratchStore;
+    let services = services(&state)?;
+    let id: ExecutionId = id.parse().map_err(text)?;
+    let run = services.engine.get(&services.tenant, id).await.map_err(text)?;
+    services.runs.tree_notes(&services.tenant, run.root.unwrap_or(run.id)).await.map_err(text)
+}
+
 /// The approvals that wait for a person anywhere below an execution, with the execution that asked.
 #[tauri::command]
 pub async fn tree_approvals(state: State<'_, AppState>, id: String) -> Result<Vec<zorix_core::TreeApproval>, UiError> {

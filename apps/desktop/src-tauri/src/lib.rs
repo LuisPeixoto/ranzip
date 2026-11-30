@@ -185,6 +185,7 @@ pub fn run() {
             agent_commands::stop_live,
             agent_commands::open_external,
             agent_commands::run_tree,
+            agent_commands::tree_notes,
             agent_commands::tree_approvals,
             agent_commands::sub_run_counts,
             agent_commands::teams_list,
