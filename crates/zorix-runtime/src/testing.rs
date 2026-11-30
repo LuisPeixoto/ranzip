@@ -153,6 +153,15 @@ pub async fn list_filters_and_orders<R: ExecutionRepository>(repo: &R) {
     assert!(queued.unwrap().is_empty());
     let limited = repo.list(&tenant, &ListFilter { limit: 1, ..ListFilter::default() }).await.unwrap();
     assert_eq!(limited.len(), 1);
+
+    // A total reads every execution since a moment, past the default of 100.
+    for n in 0..120 {
+        let mut many = sample_execution("acme", None);
+        many.created_at = Timestamp(10_000 + n);
+        repo.create(many, vec![event(EventKind::Created)]).await.unwrap();
+    }
+    assert_eq!(repo.list(&tenant, &ListFilter::default()).await.unwrap().len(), 100);
+    assert_eq!(repo.list(&tenant, &ListFilter::all_since(Timestamp(10_000))).await.unwrap().len(), 120);
 }
 
 /// `in_states` looks across tenants.

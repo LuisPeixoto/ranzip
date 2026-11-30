@@ -5,7 +5,7 @@
   import { integrations } from "../../stores/integrations.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { workforce } from "../../stores/workforce.svelte.ts";
-  import { runningCount, spendToday, usd } from "../../shell.ts";
+  import { runningCount, usd } from "../../shell.ts";
   import { Button, Dot, Kbd } from "../../ui/index.ts";
   import NavItem from "./NavItem.svelte";
 
@@ -17,7 +17,6 @@
   });
   const waiting = $derived(store.runs.filter((r) => r.state === "waiting_for_approval" || store.needsYou[r.id]).length);
   const running = $derived(runningCount(store.runs));
-  const spend = $derived(spendToday(store.runs, store.now));
   const shortcut = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent) ? "⌘N" : t("shell.sidebar.ctrlN");
   const teamsOpen = $derived(store.view === "agents" && agents.section === "teams");
   const agentsOpen = $derived(store.view === "agents" && agents.section === "agents");
@@ -62,7 +61,7 @@
 
   <footer class="p-3">
     <div class="rounded-2xl border border-line bg-panel px-3.5 py-3 shadow-card">
-      <p class="flex items-baseline justify-between text-sm text-muted"><span>{t("shell.sidebar.spendToday")}</span><span class="mono tnum text-base font-semibold text-fg">{usd(spend)}</span></p>
+      <p class="flex items-baseline justify-between text-sm text-muted"><span>{t("shell.sidebar.spendToday")}</span><span class="mono tnum text-base font-semibold text-fg">{usd(store.spentToday)}</span></p>
       <p class="mt-2 flex items-center gap-1.5 text-xs text-muted">
         <Dot tone={running > 0 ? "ok" : "muted"} live={running > 0} />
         <span class="tnum">{running} running{busy > 0 ? ` · ${busy} ${busy === 1 ? "worker" : "workers"} busy` : ""}{waiting > 0 ? t("shell.sidebar.waitingForYou", { waiting }) : ""}</span>

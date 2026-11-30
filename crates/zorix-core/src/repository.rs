@@ -183,6 +183,14 @@ pub struct ListFilter {
     pub limit: usize,
 }
 
+impl ListFilter {
+    /// Everything created at or after `since`, however many: for totals, where a cap would silently leave money out.
+    pub fn all_since(since: Timestamp) -> Self {
+        // The largest count every store accepts.
+        Self { since: Some(since), limit: i32::MAX as usize, ..Self::default() }
+    }
+}
+
 /// Stores executions and everything that belongs to them.
 ///
 /// Every read of a single execution takes the tenant: an execution of another tenant is reported as not found.
