@@ -34,6 +34,11 @@ pub const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 const NO_EFFORT: &[&str] =
     &["claude-3", "claude-haiku-4", "claude-sonnet-4-5", "claude-opus-4-1", "claude-opus-4-0", "claude-sonnet-4-0"];
 
+/// A batch id that can be put in an address.
+fn batch_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 128 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
 /// Models that think by default and take `thinking.display`. For the others, asking would turn thinking on, so they are left as
 /// they are and their thinking is shown only when the provider sends it anyway.
 const THINKS_UNASKED: &[&str] =
@@ -478,8 +483,110 @@ impl Discover for AnthropicGateway {
     }
 }
 
+/// Batches cost half of the same calls made one by one.
+const BATCH_PRICE_DIVISOR: u64 = 2;
+
+impl AnthropicGateway {
+    fn batches_url(&self, rest: &str) -> Url {
+        let mut url = self.url.clone();
+        url.set_path(&format!("/v1/messages/batches{rest}"));
+        url.set_query(None);
+        url
+    }
+
+    /// One answer of a finished batch, read with the same rules as a streamed one.
+    fn batch_answer(&self, model: &str, message: &Value) -> Result<ModelResponse, String> {
+        if message["stop_reason"] == "refusal" {
+            return Err("The model declined to answer.".into());
+        }
+        let text: String = message["content"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|b| b["type"] == "text")
+            .filter_map(|b| b["text"].as_str())
+            .collect();
+        let usage = &message["usage"];
+        let mut usage = Usage {
+            input_tokens: usage["input_tokens"].as_u64().unwrap_or(0),
+            output_tokens: usage["output_tokens"].as_u64().unwrap_or(0),
+            cache_read_tokens: usage["cache_read_input_tokens"].as_u64().unwrap_or(0),
+            cache_write_tokens: usage["cache_creation_input_tokens"].as_u64().unwrap_or(0),
+            model_calls: 1,
+            ..Usage::default()
+        };
+        let answered = message["model"].as_str().unwrap_or(model).to_string();
+        usage.cost_micros = self.catalog.cost_micros(&self.name, &answered, &usage).unwrap_or(0) / BATCH_PRICE_DIVISOR;
+        let mut response = ModelResponse::new(answered, text, Vec::new(), usage, FinishReason::Stop);
+        response.provider = Some("anthropic".into());
+        Ok(response)
+    }
+}
+
 #[async_trait]
 impl ModelGateway for AnthropicGateway {
+    async fn batch_submit(
+        &self,
+        requests: Vec<(String, ModelRequest)>,
+        cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchHandle, ModelError> {
+        let key = resolve_key(&self.secrets, "anthropic", &self.key_name).await?;
+        let model = requests.first().map(|(_, r)| r.model.clone()).unwrap_or_default();
+        let entries: Vec<Value> = requests
+            .iter()
+            .map(|(id, request)| {
+                let max_output = self.catalog.get(&self.name, &request.model).map(|m| m.max_output);
+                let (mut body, _) = build_request(request, &self.options, max_output, false);
+                if let Some(body) = body.as_object_mut() {
+                    body.remove("stream");
+                }
+                json!({"custom_id": id, "params": body})
+            })
+            .collect();
+        let headers = [("x-api-key", Header::Secret(&key)), ("anthropic-version", Header::Plain(API_VERSION))];
+        let url = self.batches_url("");
+        let response = self.http.post_json(&url, &headers, &json!({ "requests": entries }), false, &cancel).await?;
+        let created = self.http.read_json(response, &cancel).await?;
+        let id = created["id"].as_str().filter(|id| batch_id(id)).ok_or_else(|| {
+            ModelError::provider(ModelErrorKind::Unavailable, "anthropic: the batch has no usable id.")
+        })?;
+        Ok(zorix_core::BatchHandle { provider: self.name.clone(), id: id.to_string(), model })
+    }
+
+    async fn batch_poll(
+        &self,
+        batch: &zorix_core::BatchHandle,
+        cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchState, ModelError> {
+        let key = resolve_key(&self.secrets, "anthropic", &self.key_name).await?;
+        let headers = [("x-api-key", Header::Secret(&key)), ("anthropic-version", Header::Plain(API_VERSION))];
+        if !batch_id(&batch.id) {
+            return Err(ModelError::provider(ModelErrorKind::Invalid, "anthropic: that is not a batch id."));
+        }
+        let status = self.http.get_json(&self.batches_url(&format!("/{}", batch.id)), &headers, &cancel).await?;
+        if status["processing_status"] != "ended" {
+            return Ok(zorix_core::BatchState::Pending);
+        }
+        // The results address is built here, not taken from the answer: the key never goes to an address a response names.
+        let url = self.batches_url(&format!("/{}/results", batch.id));
+        let lines = self.http.get_text(&url, &headers, &cancel).await?;
+        let results = lines
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter_map(|line| {
+                let id = line["custom_id"].as_str()?.to_string();
+                let result = &line["result"];
+                let answer = match result["type"].as_str() {
+                    Some("succeeded") => self.batch_answer(&batch.model, &result["message"]),
+                    Some(other) => Err(format!("The request {other}.")),
+                    None => Err("The result could not be read.".into()),
+                };
+                Some((id, answer))
+            })
+            .collect();
+        Ok(zorix_core::BatchState::Ended(results))
+    }
+
     async fn generate(&self, request: ModelRequest, cancel: CancellationToken) -> Result<ModelResponse, ModelError> {
         self.generate_live(request, cancel, Arc::new(NoSink)).await
     }

@@ -846,7 +846,7 @@ pub struct EvalRun {
     pub version: u32,
     /// The model it was tried with.
     pub model: String,
-    /// `running`, `finished` or `cancelled`.
+    /// `running`, `pending_batch` (its judging is waiting in a batch), `finished` or `cancelled`.
     pub status: String,
     /// When it started.
     pub started_at: Timestamp,
@@ -854,6 +854,29 @@ pub struct EvalRun {
     pub finished_at: Option<Timestamp>,
     /// One result per case.
     pub results: Vec<EvalResult>,
+    /// Judgements handed to a provider's batch, until they are collected (ADR-0063).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub batches: Vec<EvalBatch>,
+}
+
+/// A batch of judgements an evaluation waits for. Everything needed to finish it is kept here, so a restart loses nothing.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EvalBatch {
+    /// Where it is.
+    pub handle: crate::model::BatchHandle,
+    /// What each request of it judges, with the judge as it was when asked.
+    pub judgements: Vec<PendingJudgement>,
+}
+
+/// One judgement in a batch.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PendingJudgement {
+    /// The id of the request in the batch.
+    pub id: String,
+    /// The case it judges.
+    pub case: String,
+    /// The judge of the case then.
+    pub judge: EvalJudge,
 }
 
 /// A conversation of an agent, for the list beside the chat.

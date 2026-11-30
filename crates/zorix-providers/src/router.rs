@@ -301,6 +301,53 @@ fn price_key(info: &Option<ModelInfo>) -> f64 {
 
 #[async_trait]
 impl ModelGateway for Router {
+    /// A batch goes to the first provider the request would be sent to. There is no fallback: a batch is one provider's.
+    async fn batch_submit(
+        &self,
+        requests: Vec<(String, ModelRequest)>,
+        cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchHandle, ModelError> {
+        let Some((_, first)) = requests.first() else {
+            return Err(ModelError::provider(ModelErrorKind::Invalid, "There is nothing to put in a batch."));
+        };
+        let resolved =
+            self.resolve(&first.model, first.phase).map_err(|e| ModelError::provider(ModelErrorKind::Invalid, e))?;
+        let (candidates, left_out) = self.plan(&resolved, first);
+        let Some(candidate) = candidates.first() else {
+            return Err(ModelError::provider(
+                ModelErrorKind::Invalid,
+                format!("No model can answer this batch: {}.", left_out.join("; ")),
+            ));
+        };
+        let Some(entry) = self.providers.get(&candidate.provider) else {
+            return Err(ModelError::provider(ModelErrorKind::Invalid, "The provider is not set up."));
+        };
+        let requests = requests
+            .into_iter()
+            .map(|(id, mut request)| {
+                request.model = candidate.model.clone();
+                (id, request)
+            })
+            .collect();
+        let mut handle = entry.gateway.batch_submit(requests, cancel).await?;
+        handle.provider = candidate.provider.clone();
+        Ok(handle)
+    }
+
+    async fn batch_poll(
+        &self,
+        batch: &zorix_core::BatchHandle,
+        cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchState, ModelError> {
+        let Some(entry) = self.providers.get(&batch.provider) else {
+            return Err(ModelError::provider(
+                ModelErrorKind::Invalid,
+                format!("The provider {} that holds this batch is not set up any more.", batch.provider),
+            ));
+        };
+        entry.gateway.batch_poll(batch, cancel).await
+    }
+
     async fn generate(&self, request: ModelRequest, cancel: CancellationToken) -> Result<ModelResponse, ModelError> {
         self.generate_live(request, cancel, Arc::new(NoSink)).await
     }

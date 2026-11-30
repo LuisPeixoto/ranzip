@@ -220,6 +220,69 @@ impl HttpClient {
         self.read_json(response, cancel).await
     }
 
+    /// POST a body of another kind (a file upload). Errors are classified as for [`HttpClient::post_json`].
+    pub async fn post_bytes(
+        &self,
+        url: &Url,
+        headers: &[(&str, Header<'_>)],
+        content_type: &str,
+        body: Vec<u8>,
+        cancel: &CancellationToken,
+    ) -> Result<reqwest::Response, ModelError> {
+        let mut request = self
+            .client_for(url)
+            .post(url.clone())
+            .header(CONTENT_TYPE, content_type)
+            .timeout(self.config.request_timeout)
+            .body(body);
+        for (name, value) in headers {
+            let (text, sensitive) = value.text_and_sensitivity();
+            if let (Ok(name), Ok(mut value)) = (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(&text)) {
+                value.set_sensitive(sensitive);
+                request = request.header(name, value);
+            }
+        }
+        let response = tokio::select! {
+            _ = cancel.cancelled() => return Err(ModelError::Cancelled),
+            response = request.send() => response.map_err(|e| self.transport_error(e, url))?,
+        };
+        if response.status().is_success() {
+            return Ok(response);
+        }
+        let status = response.status();
+        let retry_after = retry_after_ms(response.headers());
+        let body = self.read_text(response, 64 * 1024, cancel).await.unwrap_or_default();
+        Err(classify(&self.provider, status, &body, retry_after))
+    }
+
+    /// GET a text document (a batch's results, one JSON per line), within the size limit.
+    pub async fn get_text(
+        &self,
+        url: &Url,
+        headers: &[(&str, Header<'_>)],
+        cancel: &CancellationToken,
+    ) -> Result<String, ModelError> {
+        let mut request = self.client_for(url).get(url.clone()).timeout(self.config.request_timeout);
+        for (name, value) in headers {
+            let (text, sensitive) = value.text_and_sensitivity();
+            if let (Ok(name), Ok(mut value)) = (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(&text)) {
+                value.set_sensitive(sensitive);
+                request = request.header(name, value);
+            }
+        }
+        let response = tokio::select! {
+            _ = cancel.cancelled() => return Err(ModelError::Cancelled),
+            response = request.send() => response.map_err(|e| self.transport_error(e, url))?,
+        };
+        if !response.status().is_success() {
+            let status = response.status();
+            let retry_after = retry_after_ms(response.headers());
+            let body = self.read_text(response, 64 * 1024, cancel).await.unwrap_or_default();
+            return Err(classify(&self.provider, status, &body, retry_after));
+        }
+        self.read_text(response, self.config.max_body_bytes, cancel).await
+    }
+
     /// Read a success body as JSON, within the size limit.
     pub async fn read_json(
         &self,

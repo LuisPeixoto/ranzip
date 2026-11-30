@@ -58,6 +58,14 @@ pub struct OpenAiResponsesGateway {
 }
 
 impl OpenAiResponsesGateway {
+    /// Another address of the same API, beside the one for responses.
+    fn api(&self, rest: &str) -> Url {
+        let mut url = self.url.clone();
+        let base = url.path().trim_end_matches("responses").to_string();
+        url.set_path(&format!("{base}{rest}"));
+        url
+    }
+
     /// A gateway for the instance called `name` at `base_url` (such as `https://api.openai.com/v1`).
     pub fn new(
         name: &str,
@@ -90,6 +98,18 @@ fn effort_name(effort: Effort) -> &'static str {
         Effort::Medium => "medium",
         Effort::High | Effort::XHigh | Effort::Max => "high",
     }
+}
+
+/// Batches cost half of the same calls made one by one.
+const BATCH_PRICE_DIVISOR: u64 = 2;
+
+/// An id that can be put in an address.
+fn object_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 128 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+fn no_id(what: &str) -> ModelError {
+    ModelError::provider(ModelErrorKind::Unavailable, format!("openai: the {what} has no usable id."))
 }
 
 fn is_reasoning(model: &str, options: &OpenAiOptions) -> bool {
@@ -414,6 +434,88 @@ impl ModelGateway for OpenAiResponsesGateway {
                 .unwrap_or(0);
             return Ok(result);
         }
+    }
+
+    async fn batch_submit(
+        &self,
+        requests: Vec<(String, ModelRequest)>,
+        cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchHandle, ModelError> {
+        let key = resolve_key(&self.secrets, "openai", &self.key_name).await?;
+        let headers = [("authorization", Header::Bearer(&key))];
+        let model = requests.first().map(|(_, r)| r.model.clone()).unwrap_or_default();
+        let mut lines = String::new();
+        for (id, request) in &requests {
+            let (mut body, _) = build_request(request, &self.options, false);
+            if let Some(body) = body.as_object_mut() {
+                body.remove("stream");
+            }
+            lines.push_str(
+                &json!({"custom_id": id, "method": "POST", "url": "/v1/responses", "body": body}).to_string(),
+            );
+            lines.push('\n');
+        }
+        // The input goes up as a file, in the multipart form the files API takes. The boundary cannot occur in JSON lines.
+        let boundary = "zorix-batch-boundary-8c1f";
+        let upload = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\nbatch\r\n\
+             --{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"requests.jsonl\"\r\n\
+             Content-Type: application/jsonl\r\n\r\n{lines}\r\n--{boundary}--\r\n"
+        );
+        let content_type = format!("multipart/form-data; boundary={boundary}");
+        let response =
+            self.http.post_bytes(&self.api("files"), &headers, &content_type, upload.into_bytes(), &cancel).await?;
+        let file = self.http.read_json(response, &cancel).await?;
+        let file = file["id"].as_str().filter(|id| object_id(id)).ok_or_else(|| no_id("file"))?;
+        let body = json!({"input_file_id": file, "endpoint": "/v1/responses", "completion_window": "24h"});
+        let response = self.http.post_json(&self.api("batches"), &headers, &body, false, &cancel).await?;
+        let created = self.http.read_json(response, &cancel).await?;
+        let id = created["id"].as_str().filter(|id| object_id(id)).ok_or_else(|| no_id("batch"))?;
+        Ok(zorix_core::BatchHandle { provider: self.name.clone(), id: id.to_string(), model })
+    }
+
+    async fn batch_poll(
+        &self,
+        batch: &zorix_core::BatchHandle,
+        cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchState, ModelError> {
+        let key = resolve_key(&self.secrets, "openai", &self.key_name).await?;
+        let headers = [("authorization", Header::Bearer(&key))];
+        if !object_id(&batch.id) {
+            return Err(ModelError::provider(ModelErrorKind::Invalid, "openai: that is not a batch id."));
+        }
+        let status = self.http.get_json(&self.api(&format!("batches/{}", batch.id)), &headers, &cancel).await?;
+        match status["status"].as_str() {
+            Some("completed" | "expired" | "cancelled" | "failed") => {}
+            _ => return Ok(zorix_core::BatchState::Pending),
+        }
+        let mut results = Vec::new();
+        for field in ["output_file_id", "error_file_id"] {
+            let Some(file) = status[field].as_str().filter(|id| object_id(id)) else { continue };
+            let lines = self.http.get_text(&self.api(&format!("files/{file}/content")), &headers, &cancel).await?;
+            for line in lines.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+                let Some(id) = line["custom_id"].as_str() else { continue };
+                let answer = if line["response"]["status_code"] == 200 {
+                    let aggregator =
+                        ResponsesAggregator { done: Some(line["response"]["body"].clone()), ..Default::default() };
+                    aggregator.finish(&batch.model, &ToolNameMap::default()).map_err(|e| e.to_string()).map(
+                        |mut response| {
+                            response.usage.cost_micros = self
+                                .catalog
+                                .cost_micros(&self.name, &response.model, &response.usage)
+                                .or_else(|| self.catalog.cost_micros(&self.name, &batch.model, &response.usage))
+                                .unwrap_or(0)
+                                / BATCH_PRICE_DIVISOR;
+                            response
+                        },
+                    )
+                } else {
+                    Err("The request failed in the batch.".to_string())
+                };
+                results.push((id.to_string(), answer));
+            }
+        }
+        Ok(zorix_core::BatchState::Ended(results))
     }
 
     async fn embed(
