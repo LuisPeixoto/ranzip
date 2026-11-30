@@ -17,9 +17,9 @@ use zorix_core::{
     AppSettings, Approval, ApprovalDecision, ApprovalId, ApprovalStatus, ChildResult, Clock, Commit, ContextBuilder,
     ContextSettings, CreateOutcome, DelegateRequest, DelegateTask, DelegationPlanner, Error, EventKind, EventPublisher,
     Execution, ExecutionDetail, ExecutionEngine, ExecutionEvent, ExecutionId, ExecutionRepository, ExecutionScheduler,
-    ExecutionState, InvalidTransition, ListFilter, ModelGateway, NewEvent, NewExecution, NoCalibration, PolicyEngine,
-    RecoveryReport, Result, ResultValidator, SettingsCell, SystemClock, TenantId, Timestamp, TokenCalibration,
-    ToolCallRecord, ToolCallStatus, ToolRegistry, Trigger, Usage,
+    ExecutionState, InvalidTransition, ListFilter, MAX_DEPTH, ModelGateway, NewEvent, NewExecution, NoCalibration,
+    PolicyEngine, RecoveryReport, Result, ResultValidator, SettingsCell, SystemClock, TenantId, Timestamp,
+    TokenCalibration, ToolCallRecord, ToolCallStatus, ToolRegistry, Trigger, Usage,
 };
 
 use crate::context::DefaultContextBuilder;
@@ -642,11 +642,19 @@ impl ExecutionEngine for Engine {
     async fn cancel(&self, tenant: &TenantId, id: ExecutionId, reason: Option<String>) -> Result<Execution> {
         let top = self.cancel_one(tenant, id, reason.clone()).await?;
         // Cancelling a run cancels everything it started, top down, so no parent is woken only to find its children gone.
-        let below = self.inner.repository.descendants(tenant, id).await?;
         let because = Some(reason.unwrap_or_else(|| "The execution that asked for this was cancelled.".into()));
-        for child in below.into_iter().filter(|e| !e.state.is_terminal()) {
-            if let Err(error) = self.cancel_one(tenant, child.id, because.clone()).await {
-                tracing::warn!(execution = %child.id, %error, "a sub-run could not be cancelled");
+        // A sub-run that was delegating when it was stopped may have created more after the list was read, so it is read again.
+        // The tree is bounded, and so is this.
+        for _ in 0..=MAX_DEPTH {
+            let below = self.inner.repository.descendants(tenant, id).await?;
+            let live: Vec<ExecutionId> = below.iter().filter(|e| !e.state.is_terminal()).map(|e| e.id).collect();
+            if live.is_empty() {
+                break;
+            }
+            for child in live {
+                if let Err(error) = self.cancel_one(tenant, child, because.clone()).await {
+                    tracing::warn!(execution = %child, %error, "a sub-run could not be cancelled");
+                }
             }
         }
         Ok(top)
@@ -801,16 +809,28 @@ enum TakeOver {
 
 impl Engine {
     /// Cancel one execution, not what it started.
+    ///
+    /// A run that a worker is driving is told to stop and waited for. A drive can end without the run having ended (it was just
+    /// handing work to children, say), and then the stored run is cancelled here, so that nothing wakes it up later.
     async fn cancel_one(&self, tenant: &TenantId, id: ExecutionId, reason: Option<String>) -> Result<Execution> {
         let current = self.scoped(tenant, id).await?;
         if current.state.is_terminal() {
             return Err(InvalidTransition { from: current.state, trigger: Trigger::Cancel }.into());
         }
-        let active = self.inner.runs.lock().get(&id).cloned();
-        if let Some(control) = active {
-            *control.reason.lock() = reason;
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
+        loop {
+            let Some(control) = self.inner.runs.lock().get(&id).cloned() else { break };
+            *control.reason.lock() = reason.clone();
             control.cancel.cancel();
-            return self.wait_terminal(tenant, id).await;
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            let current = self.scoped(tenant, id).await?;
+            if current.state.is_terminal() || tokio::time::Instant::now() >= deadline {
+                return Ok(current);
+            }
+        }
+        let current = self.scoped(tenant, id).await?;
+        if current.state.is_terminal() {
+            return Ok(current);
         }
         let pending: Vec<Approval> = self
             .inner
@@ -841,16 +861,6 @@ impl Engine {
             })
         })
         .await
-    }
-
-    async fn wait_terminal(&self, tenant: &TenantId, id: ExecutionId) -> Result<Execution> {
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
-        loop {
-            let current = self.wait_settled(tenant, id, Some(Duration::from_secs(1))).await?;
-            if current.state.is_terminal() || tokio::time::Instant::now() >= deadline {
-                return Ok(current);
-            }
-        }
     }
 
     /// Continue an execution that a dead worker left in the middle of a step.

@@ -1272,6 +1272,11 @@ impl Run {
 
     /// Commit "waiting for children", then start them. With `None` (a call that was already delegated) it only suspends again.
     async fn suspend_for_children(&mut self, call: &ToolCallRequest, fresh: Option<Fresh>) -> Step {
+        // A cancel that came while the children were being planned or created: they are not started, and the caller of the
+        // cancel ends them with the rest of the tree.
+        if self.control.cancel.is_cancelled() && !self.engine.inner.shutdown.is_cancelled() {
+            return Err(self.finish_cancelled().await);
+        }
         let mut record = self.records.iter().find(|r| r.call_id == call.id).cloned();
         let mut events = Vec::new();
         if let Some((delegated, children)) = &fresh {
