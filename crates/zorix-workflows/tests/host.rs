@@ -234,6 +234,24 @@ async fn the_missed_rule_counts_each_day_once_across_a_clock_change() {
 }
 
 #[tokio::test]
+async fn a_schedule_whose_run_does_not_start_records_no_fire() {
+    let rig = rig(false).await;
+    let mut spec = with_trigger(weekdays_at_eight());
+    // Publishing checks the graph, not what the prompt reads: this run is refused when it starts.
+    if let StepKind::Agent { prompt, .. } = &mut spec.steps[1].kind {
+        *prompt = "Look at {{steps.nowhere.output.text}}".into();
+    }
+    let id = rig.publish("broken", spec, true).await;
+    rig.host.beat_now().await.unwrap();
+    rig.advance(31_000);
+    rig.host.beat_now().await.unwrap();
+    assert!(rig.runs_of(id).await.is_empty());
+    let state = &rig.store.trigger_states(&rig.tenant).await.unwrap()[0];
+    assert_eq!(state.last_fired, None, "nothing ran, so nothing fired");
+    assert!(state.next_at.unwrap() > rig.clock_now(), "and the next one is still planned");
+}
+
+#[tokio::test]
 async fn a_workflow_that_is_off_does_not_fire() {
     let rig = rig(false).await;
     let id = rig.publish("daily", with_trigger(weekdays_at_eight()), false).await;

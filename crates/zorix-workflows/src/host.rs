@@ -405,8 +405,10 @@ impl Inner {
             }
             if let Some(scheduled) = scheduled {
                 let payload = json!({"scheduled_for": scheduled.to_rfc3339()});
-                state.last_fired = Some(now);
-                self.fire(workflow, &state.step, payload, 0, None).await;
+                // Only a run that started is a fire: a refused one is logged, and the next fire is still planned.
+                if self.fire(workflow, &state.step, payload, 0, None).await.is_some() {
+                    state.last_fired = Some(now);
+                }
             }
             state.next_at = next_fire(when, timezone.as_deref(), now).map_err(Error::InvalidInput)?;
             store.put_trigger_state(&self.tenant, &state).await?;
