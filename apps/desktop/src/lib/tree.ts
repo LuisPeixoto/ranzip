@@ -38,18 +38,21 @@ export interface Row {
   depth: number;
   hasChildren: boolean;
   expanded: boolean;
+  /** Its place among the runs its parent started, from 1, and how many they are: what a screen reader says. */
+  position: number;
+  siblings: number;
 }
 
 /** The rows to show, top to bottom, leaving out what is inside a collapsed node. */
 export function flatten(root: TreeNode, collapsed: ReadonlySet<string>): Row[] {
   const rows: Row[] = [];
-  const walk = (node: TreeNode) => {
+  const walk = (node: TreeNode, position: number, siblings: number) => {
     const hasChildren = node.children.length > 0;
     const expanded = hasChildren && !collapsed.has(node.run.id);
-    rows.push({ node, depth: node.depth, hasChildren, expanded });
-    if (expanded) node.children.forEach(walk);
+    rows.push({ node, depth: node.depth, hasChildren, expanded, position, siblings });
+    if (expanded) node.children.forEach((child, i) => walk(child, i + 1, node.children.length));
   };
-  walk(root);
+  walk(root, 1, 1);
   return rows;
 }
 

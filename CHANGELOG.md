@@ -12,6 +12,7 @@ project follows [Semantic Versioning](https://semver.org).
 ### Fixed
 
 - Cancelling a run while it was handing work to sub-runs now cancels it for good: before, it could wake up again and carry on.
+- The evaluations tab no longer says there are no cases while it is still loading; a run says when the runs below it could not be loaded; a team's recent work now reaches back over older runs; the work tree tells screen readers each run's place, and a delegation error is no longer announced over and over.
 - Words on the agent, team, run and work-tree screens that were written in the code (plurals, key names, "added" and "removed" for screen readers) are now translatable like the rest.
 - Evaluations: the tool checks now see what delegated agents did, the agents an evaluation asks no longer use their own memory, and a cost check fails on a model with no known price instead of passing at $0.
 - What a cancelled tree spent is now added to its root, so the department spend and the cost of each run are right.

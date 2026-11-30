@@ -103,6 +103,8 @@
         role="treeitem"
         tabindex={focused === run.id ? 0 : -1}
         aria-level={row.depth + 1}
+        aria-posinset={row.position}
+        aria-setsize={row.siblings}
         aria-selected={isSelected}
         aria-expanded={row.hasChildren ? row.expanded : undefined}
         data-id={run.id}

@@ -83,7 +83,7 @@
           {#if isOpen(r)}
             <div class="mt-2 ml-10 space-y-2">
               {#if r.error}
-                <p class="rounded-lg border border-err/35 bg-err/8 px-3 py-2 text-sm text-err" role="alert">{r.error}</p>
+                <p class="rounded-lg border border-err/35 bg-err/8 px-3 py-2 text-sm text-err">{r.error}</p>
               {:else if r.answer}
                 <div class="rounded-xl border border-line bg-panel px-3 py-2"><Markdown text={r.answer} /></div>
               {:else if r.live}

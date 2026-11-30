@@ -6,7 +6,7 @@
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Card, Icon, IconButton, KeyValue, List, ListRow, Markdown, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
-  import { type Execution, type TreeApproval, runTree, treeApprovals } from "../api.ts";
+  import { type Execution, type TreeApproval, errorText, runTree, treeApprovals } from "../api.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { buildTree, totals } from "../tree.ts";
   import TreeApprovals from "./agents/TreeApprovals.svelte";
@@ -30,6 +30,7 @@
   // The tree this run belongs to: what it started, or what started it. Read again while anything in it is still working.
   let family = $state<Execution[]>([]);
   let waitingBelow = $state<TreeApproval[]>([]);
+  let familyError = $state<string | null>(null);
   let familyTimer: ReturnType<typeof setTimeout> | null = null;
   const topId = $derived(run?.root ?? run?.id);
   async function loadFamily() {
@@ -40,18 +41,21 @@
       if (topId === id) {
         family = all;
         waitingBelow = waiting.filter((w) => w.execution !== run?.id);
+        familyError = null;
       }
-    } catch {
-      /* The tree is a nicety: the run itself is shown either way. */
+    } catch (e) {
+      // The run is shown either way, but an approval waiting below it must not go unseen without a word.
+      if (topId === id) familyError = errorText(e);
     }
     if (familyTimer) clearTimeout(familyTimer);
-    if (topId === id && family.some((e) => !["completed", "failed", "cancelled"].includes(e.state))) familyTimer = setTimeout(loadFamily, 1500);
+    if (topId === id && (familyError || family.some((e) => !["completed", "failed", "cancelled"].includes(e.state)))) familyTimer = setTimeout(loadFamily, 1500);
   }
   $effect(() => {
     void topId;
     void runState;
     family = [];
     waitingBelow = [];
+    familyError = null;
     void loadFamily();
     return () => {
       if (familyTimer) clearTimeout(familyTimer);
@@ -265,6 +269,7 @@
         <aside class="min-w-0 space-y-5" aria-label={t("runView.thisRun2")}>
           {#each asked as ask (ask.id)}<ServerAskCard {ask} />{/each}
           {#each pending as approval (approval.id)}<ApprovalCard {approval} />{/each}
+          {#if familyError}<Callout tone="warn" title={t("runView.treeNotLoaded")}>{familyError}</Callout>{/if}
           <TreeApprovals items={waitingBelow} onanswered={() => { void loadFamily(); void store.select(run.id); }} />
           <Card title={t("runView.thisRun2")} icon="shield">
             <KeyValue

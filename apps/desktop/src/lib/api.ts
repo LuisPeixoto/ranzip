@@ -421,6 +421,8 @@ export const appInfo = () => invoke<AppInfo>("app_info");
 /** Tell the shell the interface has loaded (it only does something when a check asked for it with ZORIX_SMOKE). */
 export const appReady = () => invoke<void>("app_ready");
 export const listTools = () => invoke<ToolSpec[]>("list_tools");
+/** The latest work asked of a team. */
+export const teamRuns = (slug: string) => invoke<Execution[]>("team_runs", { slug });
 export const listRuns = (limit = 50) => invoke<Execution[]>("list_runs", { limit });
 export const runDetail = (id: string) => invoke<RunDetail>("run_detail", { id });
 export const startRun = (request: StartRun) => invoke<Execution>("start_run", { request });
