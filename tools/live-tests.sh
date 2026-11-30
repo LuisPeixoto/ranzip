@@ -57,6 +57,10 @@ if [ "$filter" = workforce ]; then
   exec tools/live-workforce.sh
 fi
 
+if [ "$filter" = phase13 ]; then
+  exec tools/live-agents-13.sh
+fi
+
 if [ "$filter" = phase11 ]; then
   exec tools/live-memory.sh "${2:-all}"
 fi
