@@ -12,6 +12,7 @@ project follows [Semantic Versioning](https://semver.org).
 ### Fixed
 
 - Cancelling a run while it was handing work to sub-runs now cancels it for good: before, it could wake up again and carry on.
+- Evaluations: the tool checks now see what delegated agents did, the agents an evaluation asks no longer use their own memory, and a cost check fails on a model with no known price instead of passing at $0.
 - What a cancelled tree spent is now added to its root, so the department spend and the cost of each run are right.
 - A tree of runs now respects the root's time and step limits: what the children worked counts against the parent, a child gets only the steps the parent has left, and a delegation that cannot give every sub-run some of the remaining budget is refused. The last step of a run is now counted in its active time.
 - A stop of the program just after a run handed work over no longer leaves the tree stuck: recovery starts the sub-runs that were not started, and a retry no longer counts its own sub-runs against the cap.

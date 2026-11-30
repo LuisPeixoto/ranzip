@@ -29,8 +29,8 @@ case. The design is in ADR [0028](adr/0028-evals.md).
 | `contains`, `not_contains` (`ignore_case`) | The answer has, or lacks, the text |
 | `regex` | The answer matches the expression |
 | `json_schema` | The answer (structured, or the text read as JSON) satisfies the schema |
-| `tool_used` (`pattern`, `min`), `tool_not_used` | A tool matching the pattern was (or was never) called; a prefix ends in `*` |
-| `max_steps`, `max_tool_calls`, `max_cost_usd` | The run stayed within the limit |
+| `tool_used` (`pattern`, `min`), `tool_not_used` | A tool matching the pattern was (or was never) called, by the agent or by any agent it asked; a prefix ends in `*` |
+| `max_steps`, `max_tool_calls`, `max_cost_usd` | The whole tree stayed within the limit. `max_cost_usd` fails on a model with no known price, which cannot be checked |
 | `status` | The run ended in this state (`completed` unless you say otherwise) |
 | `delegated` (`agent`, `min`) | The run asked this agent (or, without `agent`, any agent) at least `min` times ([orchestration](orchestration.md)) |
 
@@ -48,7 +48,7 @@ fails the case. The judge's cost is recorded. Deterministic checks are the base;
 Evaluations run the **real agent**, so they are held back:
 
 - `write` permissions are dropped unless the case sets `allow_writes`; `--offline` drops network access too.
-- No conversation, no long-term memory and no agent memory. The executions carry the label `zorix.eval` and are **never recorded as past work**.
+- No conversation, no long-term memory and no agent memory, for the case's run and every run below it. The executions carry the label `zorix.eval` and are **never recorded as past work**.
 - An approval is **refused automatically** ("evaluations refuse approvals"), unless the case lists the tool in `approve` and it is not
   one that only a person may approve (`memory.remember` never is).
 - At most two cases run at once, and a case has a time limit.
