@@ -109,6 +109,23 @@ Providers do not publish prices through their APIs, so an unknown price stays **
 by guess. A **cost limit** needs a price: a run with one is refused before anything is sent when its model has none (a model on this computer costs nothing and is always priced), with a sentence that says to add the price to `providers.toml` or to run without the limit. Without that, every call would count as zero and the limit would never trip. Discovery fills in the models a provider reports; for Ollama it
 reads the real context length and capabilities, and ZORIX asks Ollama for at most 32 768 tokens of context.
 
+## Reasoning
+
+When a provider gives a readable account of what its model thought, ZORIX shows it as it arrives (folded under the answer in the
+chat) and keeps it with the record of the model call, which the run view shows step by step.
+
+| Provider | Where it comes from |
+|---|---|
+| Anthropic | `thinking` blocks. For the models that think by themselves (Claude Fable 5, Opus 5, Sonnet 5, Haiku 5.5 families) a readable summary is asked for (`thinking.display`); nothing else about the thinking or its price changes. Other models are not asked, because asking would turn thinking on |
+| OpenAI (Responses) | reasoning summaries (`reasoning.summary`); an organisation that may not have them is asked once and then answered without |
+| OpenAI-compatible | `reasoning_content` or `reasoning` deltas, and `<think>` blocks written into the answer |
+| Gemini 2.5 and 3 | thought summaries (`includeThoughts`) |
+| Ollama | the `thinking` field, and `<think>` blocks |
+
+It is a record for a person. It is redacted like every event, cut at 64 KiB per call, **never sent back to a model**, remembered,
+summarised or counted as the answer, and it goes when retention compacts or deletes the run. The encrypted or signed turns that some
+providers need replayed are separate (below).
+
 ## Replaying a model's own turn
 
 Some providers bind a model's reasoning to the exact conversation that produced it (Anthropic's thinking blocks, Gemini's
@@ -119,6 +136,6 @@ next step goes to another model, it sends the portable form instead. See [ADR-00
 ## Limits of this version
 
 - No classifier-based routing, image or audio generation, or batch APIs (the roadmap places batch APIs for evaluations in Phase 13).
-- Live text appears as an answer is written, but not the reasoning tokens (Phase 13). Embeddings are used for [documents](knowledge.md) and [memory](memory.md) only.
+- Embeddings are used for [documents](knowledge.md) and [memory](memory.md) only.
 - Prices are known only for some models.
 - The Windows and Linux keychain paths are covered by CI builds, not by a hands-on run.

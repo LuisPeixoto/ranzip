@@ -5,6 +5,10 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Reasoning, live and kept** ([ADR-0057](docs/adr/0057-reasoning-shown-and-kept.md)): what a model thinks appears folded under the answer as it arrives, and each model step of a run keeps it (redacted, at most 64 KiB, never sent back to a model). Anthropic, OpenAI, Gemini, Ollama and OpenAI-compatible servers.
+
 ### Changed
 
 - Importing an agent file over an agent you already have now stops when the file would give it more (tools, access, models, skill content or limits) until you accept it: `--accept-wider` on the command line, *Accept and import* in the app.

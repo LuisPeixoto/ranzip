@@ -24,7 +24,7 @@ and later modules follow executions through events, with one mechanism ([ADR-000
 | `execution.started` / `execution.resumed` | A worker took it | |
 | `execution.progress` | After each model answer that asks for tools | `iteration`, `tool_calls_requested`, `active_ms` |
 | `execution.model.requested` | A model call starts | `iteration`, `model`, `messages`, `tools`, `estimated_input_tokens`, `estimated_tool_tokens`, `token_factor`, `history_edited`, `segments` (each context segment: `origin`, `tokens`, `kept`) |
-| `execution.model.responded` | The model answered | `iteration`, `model`, `finish`, `text_chars`, `tool_calls`, `usage` |
+| `execution.model.responded` | The model answered | `iteration`, `model`, `finish`, `text_chars`, `tool_calls`, `usage`, `reasoning` (what the model thought, when the provider gives it: redacted, at most 64 KiB), `reasoning_cut` |
 | `execution.context.summarised` | Turns that no longer fit were summarised ([ADR-0043](adr/0043-summaries-of-long-conversations.md)) | `folded_messages`, `covers`, `summary_chars`, `input_tokens`, `output_tokens`, `cost_micros` (never the text) |
 | `execution.model.retrying` | A temporary model error | `attempt`, `delay_ms`, `error` |
 | `execution.tool.requested` | The model asked for a tool | `call_id`, `tool`, `arguments` (redacted), `call_hash`, `source` (`builtin`, `memory`, `mcp:<server>`, `integration:<connection>`, `sandbox`) |
@@ -47,7 +47,7 @@ and later modules follow executions through events, with one mechanism ([ADR-000
 | `execution.failed` | Finished with an error | `kind`, `message`, `limit`, `usage` |
 | `execution.cancelled` | Stopped on request | `reason` |
 
-Live text (the words of an answer while a model is still writing it) is **not an event**: it is never stored and has no sequence number. It reaches a
+Live text and live reasoning (what a model is writing, and thinking, while it is still at it) are **not events**: they are never stored and have no sequence number. It reaches a
 screen through `ExecutionEngine::live()`, pieces may be dropped when a reader is slow, and the stored `execution.model.responded` is the record that replaces
 whatever was drawn. Runs made by an agent record it in the execution (`agent`, `version`, `hash`) and in `execution.created`; evaluation runs carry the metadata
 label `zorix.eval`.
