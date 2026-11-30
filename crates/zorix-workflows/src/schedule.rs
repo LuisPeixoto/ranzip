@@ -12,7 +12,7 @@
 use jiff::civil::{DateTime, date};
 use jiff::tz::{AmbiguousOffset, TimeZone};
 use jiff::{Span, Timestamp as Instant};
-use zorix_core::{Timestamp, When};
+use zorix_core::{Day, Timestamp, When};
 
 use crate::cron::Cron;
 
@@ -199,13 +199,14 @@ pub fn day_start(at: Timestamp, timezone: Option<&str>) -> Result<Timestamp, Str
     resolve(&zone, local.date().at(0, 0, 0, 0)).ok_or_else(|| "That day has no midnight.".to_string())
 }
 
-/// The start of the local week (Monday 00:00 in the zone) that contains `at`.
-pub fn week_start(at: Timestamp, timezone: Option<&str>) -> Result<Timestamp, String> {
+/// The start of the local week that contains `at`: 00:00 in the zone on its `first` day.
+pub fn week_start(at: Timestamp, timezone: Option<&str>, first: Day) -> Result<Timestamp, String> {
     let zone = zone(timezone)?;
     let local = civil_of(at, &zone)?;
-    let back = i64::from(local.weekday().to_monday_zero_offset());
-    let monday = local.date().checked_add(Span::new().days(-back)).map_err(|e| e.to_string())?;
-    resolve(&zone, monday.at(0, 0, 0, 0)).ok_or_else(|| "That week has no Monday midnight.".to_string())
+    let today = i64::from(local.weekday().to_monday_zero_offset());
+    let back = (today - i64::from(first.number() - 1)).rem_euclid(7);
+    let day = local.date().checked_add(Span::new().days(-back)).map_err(|e| e.to_string())?;
+    resolve(&zone, day.at(0, 0, 0, 0)).ok_or_else(|| "That week has no first midnight.".to_string())
 }
 
 /// A local day as `YYYY-MM-DD`.
@@ -245,8 +246,6 @@ pub fn fires_between(
 
 #[cfg(test)]
 mod tests {
-    use zorix_core::Day;
-
     use super::*;
 
     fn at(zone: &str, y: i16, m: i8, d: i8, h: i8, min: i8) -> Timestamp {
@@ -265,13 +264,18 @@ mod tests {
     fn the_week_starts_on_monday_at_midnight_in_the_zone_and_the_day_at_midnight() {
         // Wednesday 2026-11-18 15:30 in Lisbon (UTC+0 in November).
         let wed = at("Europe/Lisbon", 2026, 11, 18, 15, 30);
-        assert_eq!(week_start(wed, Some("Europe/Lisbon")).unwrap(), at("Europe/Lisbon", 2026, 11, 16, 0, 0));
+        let zone = Some("Europe/Lisbon");
+        let mondays = |when| week_start(when, zone, Day::Mon).unwrap();
+        assert_eq!(mondays(wed), at("Europe/Lisbon", 2026, 11, 16, 0, 0));
+        // A week may start on another day: on Wednesdays the week holding that Wednesday begins on it, on Thursdays a week before.
+        assert_eq!(week_start(wed, zone, Day::Wed).unwrap(), at("Europe/Lisbon", 2026, 11, 18, 0, 0));
+        assert_eq!(week_start(wed, zone, Day::Thu).unwrap(), at("Europe/Lisbon", 2026, 11, 12, 0, 0));
         assert_eq!(day_start(wed, Some("Europe/Lisbon")).unwrap(), at("Europe/Lisbon", 2026, 11, 18, 0, 0));
         // Monday 00:00 itself starts its own week; Sunday night belongs to the week before.
         let monday = at("Europe/Lisbon", 2026, 11, 16, 0, 0);
-        assert_eq!(week_start(monday, Some("Europe/Lisbon")).unwrap(), monday);
+        assert_eq!(mondays(monday), monday);
         let sunday = at("Europe/Lisbon", 2026, 11, 15, 23, 59);
-        assert_eq!(week_start(sunday, Some("Europe/Lisbon")).unwrap(), at("Europe/Lisbon", 2026, 11, 9, 0, 0));
+        assert_eq!(mondays(sunday), at("Europe/Lisbon", 2026, 11, 9, 0, 0));
         assert_eq!(local_date(wed, Some("Europe/Lisbon")).unwrap(), "2026-11-18");
         // The zone decides the day: 23:30 in Lisbon is already the next day in Tokyo.
         let late = at("Europe/Lisbon", 2026, 11, 18, 23, 30);

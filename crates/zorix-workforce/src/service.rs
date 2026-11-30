@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 use zorix_core::{
-    Agent, AgentSlug, AgentStore, Autonomy, AutonomyLevel, Avatar, Clock, Date, EVAL_LABEL, Error, EventKind,
+    Agent, AgentSlug, AgentStore, Autonomy, AutonomyLevel, Avatar, Clock, Date, Day, EVAL_LABEL, Error, EventKind,
     Execution, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, OrgEvent, OrgEventDraft, OrgEventKind,
     OrgReport, OrgReportId, OrgSettings, OrgStore, Project, ProjectStore, ReportKind, ReportStatus, Result, Task,
     TaskState, TenantId, Timestamp, Worker, validate_org,
@@ -121,6 +121,9 @@ pub struct SettingsFields {
     pub default_level: AutonomyLevel,
     /// The departments.
     pub departments: Vec<zorix_core::Department>,
+    /// The day a week of budgets and spend starts.
+    #[serde(default)]
+    pub week_start: Day,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -137,7 +140,7 @@ pub struct Figures {
     pub on_time_all: u32,
     /// The latest finished evaluation: cases passed over cases (0 to 1). Not for a tree.
     pub eval: Option<f64>,
-    /// Spent since Monday, in millionths of a dollar.
+    /// Spent since the week started, in millionths of a dollar.
     pub week_micros: u64,
     /// Runs waiting for a person.
     pub waiting: u32,
@@ -211,7 +214,7 @@ pub struct Overview {
     pub waiting_approvals: u32,
     /// Tasks waiting for your review.
     pub waiting_reviews: u32,
-    /// Spent by everything since Monday.
+    /// Spent by everything since the week started.
     pub week_micros: u64,
     /// The organisation's weekly budget.
     pub budget_micros: Option<u64>,
@@ -219,7 +222,7 @@ pub struct Overview {
     pub running: u32,
     /// Workers with a run going.
     pub busy: u32,
-    /// The Monday of this week.
+    /// The first day of this week.
     pub week: String,
 }
 
@@ -421,8 +424,14 @@ impl WorkforceService {
         self.timezone.as_deref()
     }
 
-    fn week_of(&self, at: Timestamp) -> Timestamp {
-        week_start(at, self.zone()).unwrap_or(Timestamp(at.millis() - at.millis().rem_euclid(7 * DAY_MS)))
+    /// The start of the week holding `at`, on the organisation's first day.
+    fn week_of(&self, at: Timestamp, first: Day) -> Timestamp {
+        week_start(at, self.zone(), first).unwrap_or_else(|_| {
+            // Unreachable with a zone that exists; UTC midnight on the same weekday. The epoch was a Thursday.
+            let days = at.millis().div_euclid(DAY_MS);
+            let since_first = (days + 3 - i64::from(first.number() - 1)).rem_euclid(7);
+            Timestamp((days - since_first) * DAY_MS)
+        })
     }
 
     fn day_text(&self, at: Timestamp) -> String {
@@ -457,6 +466,7 @@ impl WorkforceService {
             default_level: fields.default_level,
             departments: fields.departments,
             seen_until: current.seen_until,
+            week_start: fields.week_start,
         };
         let workers = self.org.workers(&self.tenant).await?;
         validate_org(&next, &workers)?;
@@ -606,7 +616,7 @@ impl WorkforceService {
 
     async fn facts(&self) -> Result<Facts> {
         let now = self.now();
-        let week = self.week_of(now);
+        let week = self.week_of(now, self.org.settings(&self.tenant).await?.week_start);
         let since = Timestamp(week.millis() - 7 * DAY_MS);
         let projects: Vec<Project> =
             self.projects.projects(&self.tenant).await?.into_iter().filter(|p| !p.archived).collect();
@@ -975,7 +985,7 @@ impl WorkforceService {
         }
         self.live_agent_for_run(agent).await?;
         let now = self.now();
-        let week = self.week_of(slot.unwrap_or(now));
+        let week = self.week_of(slot.unwrap_or(now), self.org.settings(&self.tenant).await?.week_start);
         let week_day = self.day_text(week);
         let projects: Vec<Project> =
             self.projects.projects(&self.tenant).await?.into_iter().filter(|p| !p.archived).collect();
