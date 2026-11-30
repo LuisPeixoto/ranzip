@@ -16,7 +16,7 @@ use zorix_store::{SqliteWorkflowStore, database_path};
 
 use crate::engine::WorkflowEngine;
 use crate::host::{EngineFeed, HostConfig, TicketError, TicketFeed, TicketLook, WorkflowHost};
-use crate::launcher::HubLauncher;
+use crate::launcher::{HubLauncher, RunRestrictor};
 use crate::service::WorkflowService;
 
 /// The default place webhooks arrive when they are switched on: this computer only.
@@ -36,19 +36,22 @@ pub struct Workflows {
 }
 
 impl Workflows {
-    /// Open the workflow store of a data folder and build an engine over the execution engine and the hub.
+    /// Open the workflow store of a data folder and build an engine over the execution engine and the hub. `restrictor` says
+    /// what the workers may do; every agent run a workflow starts goes through it.
     pub fn open(
         home: &Path,
         tenant: TenantId,
         hub: Arc<Hub>,
         executions: Engine,
         resolver: Arc<dyn ModelResolver>,
+        restrictor: Arc<dyn RunRestrictor>,
     ) -> Result<Self> {
         let store = Arc::new(SqliteWorkflowStore::open(&database_path(home))?);
         let executions: Arc<dyn ExecutionEngine> = Arc::new(executions);
         let launcher = Arc::new(HubLauncher::new(hub.clone(), executions.clone(), resolver, tenant.clone()));
         let tickets = Arc::new(HubTickets { hub: hub.clone(), tenant: tenant.clone() });
-        let engine = Arc::new(WorkflowEngine::new(store.clone(), launcher, Arc::new(SystemClock), tenant.clone()));
+        let engine = WorkflowEngine::new(store.clone(), launcher, Arc::new(SystemClock), tenant.clone());
+        let engine = Arc::new(engine.with_restrictor(restrictor));
         let service = WorkflowService::new(store.clone(), tenant, hub, Arc::new(SystemClock));
         Ok(Self { store, engine, service, executions, tickets })
     }

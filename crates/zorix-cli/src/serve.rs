@@ -21,7 +21,8 @@ pub async fn serve(home: &Path, tenant: TenantId, printer: Printer, args: ServeA
     };
     let app = open_engine(home, &tenant, &args.model)?;
     let config = crate::app::load_config(home)?;
-    let workflows = Workflows::open(home, tenant.clone(), app.hub.clone(), app.engine.clone(), app.router.clone())
+    let (hub, engine, router) = (app.hub.clone(), app.engine.clone(), app.router.clone());
+    let workflows = Workflows::open(home, tenant.clone(), hub, engine, router, app.workforce.clone())
         .map_err(|e| CliError(e.to_string()))?;
     let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =
         vec![zorix_projects::runtime::ticker(&app.projects), zorix_workforce::runtime::ticker(&app.workforce)];
