@@ -912,6 +912,8 @@ export const openExternal = (url: string) => invoke<void>("open_external", { url
 export interface LiveBatch {
   execution: string;
   text: string;
+  /** What the model is thinking, in the same pieces. */
+  reasoning: string;
   /** Forget what was drawn before: another model took over. */
   reset: boolean;
 }

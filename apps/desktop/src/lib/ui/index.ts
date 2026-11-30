@@ -9,6 +9,7 @@ export { default as CodeBlock } from "./CodeBlock.svelte";
 export { default as CommandPalette, type Command } from "./CommandPalette.svelte";
 export { default as Composer } from "./Composer.svelte";
 export { default as DelegationCard, type ChildRow } from "./DelegationCard.svelte";
+export { default as ReasoningBlock } from "./ReasoningBlock.svelte";
 export { default as DiffView } from "./DiffView.svelte";
 export { default as Drawer } from "./Drawer.svelte";
 export { default as HealthGrid } from "./HealthGrid.svelte";
