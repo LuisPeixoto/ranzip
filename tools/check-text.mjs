@@ -49,7 +49,6 @@ const PENDING = new Set([
   "lib/components/workflows/StepInspector.svelte",
   "lib/components/workflows/VersionsDrawer.svelte",
   "lib/components/workflows/WorkflowEditor.svelte",
-  "lib/components/workflows/WorkflowRunView.svelte",
   "lib/components/workflows/WorkflowsPage.svelte",
   "lib/components/workflows/WorkflowWaitCard.svelte",
   "lib/components/workforce/OrgSettingsModal.svelte",
