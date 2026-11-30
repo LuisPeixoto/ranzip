@@ -8,9 +8,10 @@ use zorix_agents::diff::{DiffLine, diff};
 use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 
 use zorix_core::{
-    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EvalCase, NewExecution, SkillApproval, SkillRecord,
-    SystemClock,
+    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EvalCase, NewExecution, SkillApproval, SkillPackage,
+    SkillRecord, SystemClock,
 };
+use zorix_sandbox::container::{PYTHON_IMAGE, container_runtime, ensure_image};
 
 use crate::{Hub, HubError};
 
@@ -414,6 +415,12 @@ impl Hub {
             )));
         }
         self.packages.fetch(&record.packages).await.map_err(|e| HubError::new(e.to_string()))?;
+        // A skill with native code runs in a container: its image is fetched now, not during a run.
+        if record.packages.iter().any(SkillPackage::is_native)
+            && let Some(runtime) = container_runtime()
+        {
+            ensure_image(&runtime, PYTHON_IMAGE).await.map_err(|e| HubError::new(e.to_string()))?;
+        }
         let approval = SkillApproval { hash: record.hash.clone(), by: by.to_string(), at: SystemClock.now() };
         self.agents.approve_skill(&self.tenant, approval).await?;
         self.packages_state(record).await

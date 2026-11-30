@@ -3,15 +3,20 @@
 //! They see only the skills the run's agent pinned. A script runs only in the sandbox, with the skill mounted read-only; the
 //! packages it declares run only once a person approved them (ADR-0064), checked against their pins and unpacked for the run.
 
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use zorix_core::{
-    Action, AgentBinding, AgentStore, Permission, SkillPin, SkillRecord, Tool, ToolAnnotations, ToolContext, ToolError,
-    ToolSource, ToolSpec,
+    Action, AgentBinding, AgentStore, Ecosystem, Permission, SkillPackage, SkillPin, SkillRecord, Tool,
+    ToolAnnotations, ToolContext, ToolError, ToolSource, ToolSpec,
 };
-use zorix_sandbox::{Language, Limits, Run, Sandbox, SandboxError};
+use zorix_sandbox::container::{
+    ContainerRun, PYTHON_IMAGE, container_arch, container_runtime, image_present, run_container,
+};
+use zorix_sandbox::{Language, Limits, Outcome, Run, Sandbox, SandboxError};
 
 use super::frontmatter::parse_skill_md;
 use super::install::{PackageFiles, Unpacked};
@@ -19,6 +24,8 @@ use super::library::{SkillError, SkillLibrary};
 
 /// The most bytes of a file `skill.read` returns.
 pub const MAX_READ: usize = 256 * 1024;
+/// How long a script may run in a container, which takes a moment to start (within the tool's own time limit).
+const CONTAINER_TIME: Duration = Duration::from_secs(25);
 
 fn failed(text: impl Into<String>) -> ToolError {
     ToolError::Failed(text.into())
@@ -106,14 +113,10 @@ impl Shared {
         Ok((pin.clone(), record))
     }
 
-    /// The skill's packages, approved, checked and unpacked into a folder of this run's own. None when it declares none.
-    async fn unpack(
-        &self,
-        ctx: &ToolContext,
-        record: &SkillRecord,
-    ) -> Result<Option<(tempfile::TempDir, Unpacked)>, ToolError> {
+    /// Refuse a skill with packages a person has not agreed to.
+    async fn approved(&self, ctx: &ToolContext, record: &SkillRecord) -> Result<(), ToolError> {
         if record.packages.is_empty() {
-            return Ok(None);
+            return Ok(());
         }
         let name = &record.name;
         let approval = self.store.skill_approval(&ctx.tenant, &record.hash).await.map_err(|e| failed(e.to_string()))?;
@@ -122,14 +125,15 @@ impl Shared {
                 "A person has to approve the packages of the skill {name} before its scripts can use them (Agents, Skills, or `zorix skill approve {name}`)."
             )));
         }
-        if let Some(native) = record.packages.iter().find(|p| p.is_native()) {
-            return Err(failed(format!(
-                "{} has native code and runs only in container mode, which is not available here.",
-                native.name
-            )));
+        Ok(())
+    }
+
+    /// Packages, checked and unpacked into a folder of this run's own. None when there are none.
+    async fn unpack(&self, packages: Vec<SkillPackage>) -> Result<Option<(tempfile::TempDir, Unpacked)>, ToolError> {
+        if packages.is_empty() {
+            return Ok(None);
         }
         let files = self.packages.clone();
-        let packages = record.packages.clone();
         tokio::task::spawn_blocking(move || {
             let folder = tempfile::tempdir().map_err(|e| SkillError::Io(e.to_string()))?;
             let unpacked = files.unpack(&packages, folder.path())?;
@@ -252,6 +256,63 @@ fn launcher(language: Language, script: &str, args: &[String], packages: Option<
     }
 }
 
+impl RunScript {
+    /// Run a Python script that needs native packages in a container: no network, the skill and its packages read-only.
+    #[allow(clippy::too_many_arguments)]
+    async fn in_container(
+        &self,
+        ctx: &ToolContext,
+        skill: &str,
+        native: &str,
+        folder: PathBuf,
+        script: &str,
+        args: &[String],
+        stdin: Option<String>,
+        packages: Vec<SkillPackage>,
+    ) -> Result<(Outcome, Limits), ToolError> {
+        let runtime = container_runtime().ok_or_else(|| {
+            failed(format!(
+                "{native} has native code, so the skill {skill} runs only in a container. Install Docker or Podman."
+            ))
+        })?;
+        let container = |e: SandboxError| failed(e.to_string());
+        let arch = container_arch(&runtime).await.map_err(container)?;
+        let packages = for_processor(packages, arch)
+            .ok_or_else(|| failed(format!("{skill} has no package built for this computer's processor ({arch}).")))?;
+        let unpacked = self.shared.unpack(packages).await?;
+        if !image_present(&runtime, PYTHON_IMAGE).await.map_err(container)? {
+            return Err(failed(format!(
+                "The container image is not here yet. A person can fetch it with `zorix skill approve {skill}`."
+            )));
+        }
+        let mut mounts = vec![(folder, "/skill".to_string())];
+        if let Some(python) = unpacked.as_ref().and_then(|(_, u)| u.python.clone()) {
+            mounts.push((python, "/packages/python".into()));
+        }
+        let mut command = vec!["python".to_string(), format!("/skill/{script}")];
+        command.extend(args.iter().cloned());
+        let env = [("PYTHONPATH", "/packages/python"), ("PYTHONDONTWRITEBYTECODE", "1"), ("PYTHONUNBUFFERED", "1")]
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .to_vec();
+        let limits = Limits { time: CONTAINER_TIME, ..Limits::default() };
+        let run = ContainerRun { image: PYTHON_IMAGE.into(), command, mounts, env, stdin };
+        let outcome = run_container(&runtime, run, limits, &ctx.cancel).await.map_err(container)?;
+        Ok((outcome, limits))
+    }
+}
+
+/// Of each package, the file for `arch`: any pure one, or the native wheel built for it. None when a native package has no wheel
+/// for it.
+fn for_processor(packages: Vec<SkillPackage>, arch: &str) -> Option<Vec<SkillPackage>> {
+    let names: std::collections::BTreeSet<&str> = packages.iter().map(|p| p.name.as_str()).collect();
+    names
+        .into_iter()
+        .map(|name| {
+            packages.iter().filter(|p| p.name == name).find(|p| !p.is_native() || p.file_name().contains(arch)).cloned()
+        })
+        .collect()
+}
+
 #[async_trait]
 impl Tool for RunScript {
     fn spec(&self) -> &ToolSpec {
@@ -277,13 +338,24 @@ impl Tool for RunScript {
             )));
         }
         let folder = self.shared.library.path(&pin.hash).map_err(skill_failure)?;
-        // Kept until the run ends: the packages it reads are the ones just checked.
-        let unpacked = self.shared.unpack(ctx, &record).await?;
+        self.shared.approved(ctx, &record).await?;
         let extra: Vec<String> = args
             .get("args")
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
             .unwrap_or_default();
+        let stdin = args.get("stdin").and_then(Value::as_str).map(str::to_string);
+        let ecosystem = if language == Language::Python { Ecosystem::Pypi } else { Ecosystem::Npm };
+        let wanted: Vec<SkillPackage> = record.packages.iter().filter(|p| p.ecosystem == ecosystem).cloned().collect();
+        let native = wanted.iter().find(|p| p.is_native()).cloned();
+        if let Some(native) = native {
+            // Native code does not run in the sandbox: the script runs in a container instead (ADR-0064).
+            let (outcome, limits) =
+                self.in_container(ctx, &record.name, &native.name, folder, script, &extra, stdin, wanted).await?;
+            return Ok(zorix_sandbox::tool::result(&outcome, &limits));
+        }
+        // Kept until the run ends: the packages it reads are the ones just checked.
+        let unpacked = self.shared.unpack(wanted).await?;
         let limits = Limits::default();
         let packages = unpacked.as_ref().map(|(_, unpacked)| unpacked);
         let mut mounts = vec![(folder, "/skill".to_string())];
@@ -302,7 +374,7 @@ impl Tool for RunScript {
                 Run {
                     language,
                     code: launcher(language, script, &extra, packages),
-                    stdin: args.get("stdin").and_then(Value::as_str).map(str::to_string),
+                    stdin,
                     workspace: None,
                     mounts,
                 },
