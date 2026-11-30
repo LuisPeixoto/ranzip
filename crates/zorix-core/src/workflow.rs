@@ -99,10 +99,11 @@ impl From<WorkflowSlug> for String {
 // The definition
 
 /// A day of the week.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Day {
     /// Monday.
+    #[default]
     Mon,
     /// Tuesday.
     Tue,
@@ -122,6 +123,11 @@ impl Day {
     /// Monday is 1 and Sunday is 7.
     pub fn number(self) -> u32 {
         self as u32 + 1
+    }
+
+    /// Whether this is Monday, the default first day of a week.
+    pub fn is_monday(&self) -> bool {
+        *self == Day::Mon
     }
 
     fn short(self) -> &'static str {
