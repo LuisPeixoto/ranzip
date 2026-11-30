@@ -57,9 +57,17 @@ asks again. Each file is checked against its pin every time it is used, and unpa
 
 | | |
 |---|---|
-| Python | Wheels for any computer (`-none-any`) run in the sandbox, importable as usual. A wheel with native code needs a container and is not run in the sandbox |
+| Python | Wheels for any computer (`-none-any`) run in the sandbox, importable as usual. A wheel with native code runs the script [in a container](#native-packages-run-in-a-container) |
 | npm | ES modules only, imported by name (`import { nanoid } from 'nanoid'`); no CommonJS, no subpath imports (`pkg/sub`), no Node built-ins |
 | Limits | 30 packages, 50 MB a file, 200 MB and 10,000 files unpacked, 40 MB an unpacked file |
+
+### Native packages run in a container
+
+A Python script of a skill that declares a package with native code runs in **Docker, else Podman**, instead of the sandbox: Python
+3.12 from an image pinned by digest, **no network**, a read-only system, no capabilities, the skill and its unpacked packages mounted
+read-only, a small `/tmp`, as your own user, 512 MB of memory and 25 seconds. `lock` pins the wheel for each of x86-64 and ARM64 and
+the one for the container's processor is used. `zorix skill approve` also fetches the image, so a run never downloads it. Without
+Docker or Podman the script is refused with the reason; the skill's JavaScript scripts still run in the sandbox.
 
 ## Import
 

@@ -23,13 +23,19 @@ it has to be exact, agreed to, checked and confined ([#113](https://github.com/L
 - **The sandbox runs pure packages.** Python wheels (`-none-any`) are mounted read-only at `/packages/python` and put on the path.
   npm ES modules are mounted at `/packages/node_modules`, and a small module at the root of the guest for each name lets scripts
   `import "name"` (verified on the embedded QuickJS before deciding). The sandbox keeps no network and no write access to them.
-- **Native code runs only in a container.** A wheel built for one system is not run in the sandbox; without container mode the
-  script is refused with the reason.
+- **Native code runs only in a container.** A Python script of a skill with a wheel built for one system runs in Docker or
+  Podman: an image pinned by digest, no network, read-only system and mounts, no capabilities, the person's user, limits of memory,
+  processes, time and output, and the container removed whatever happens. The image is fetched at approval. Without a container
+  program the script is refused with the reason, never run unconfined. Mounted folders are resolved to their real paths first: a
+  container in a virtual machine showed an empty folder for a path through a link.
 
 ## Security review
 
 Escapes tried, each with a test:
 
+- From inside a container: writing a mounted folder or the system, reaching the network, outliving the time limit
+  (`zorix-sandbox/tests/container.rs`), and the same network attempt through `skill.run` with a native wheel
+  (`zorix-agents/tests/skills.rs`). Both need `ZORIX_TEST_CONTAINER=1`, set on Linux CI.
 - A tampered package file on disk, or one that never arrived: refused (`npm_packages_run_only_once_approved_and_exactly_as_pinned`).
 - A script before approval, and an approval of a version other than the one shown: refused
   (`packages_are_approved_for_the_version_a_person_looked_at`).
