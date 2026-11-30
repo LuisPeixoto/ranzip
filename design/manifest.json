@@ -123,7 +123,21 @@
     "components/ScreenWorkflowTicket/README.md",
     "components/ScreenWorkflowTicket/preview.html",
     "components/ScreenSettingsMcp/README.md",
-    "components/ScreenSettingsMcp/preview.html"
+    "components/ScreenSettingsMcp/preview.html",
+    "components/ScreenSkillPackages/README.md",
+    "components/ScreenSkillPackages/preview.html",
+    "components/ScreenWorkflowSteps/README.md",
+    "components/ScreenWorkflowSteps/preview.html",
+    "components/ScreenProjectLanes/README.md",
+    "components/ScreenProjectLanes/preview.html",
+    "components/ScreenTaskRepeat/README.md",
+    "components/ScreenTaskRepeat/preview.html",
+    "components/ScreenProjectImport/README.md",
+    "components/ScreenProjectImport/preview.html",
+    "components/ScreenWorkforceDepartments/README.md",
+    "components/ScreenWorkforceDepartments/preview.html",
+    "components/ScreenOrgImport/README.md",
+    "components/ScreenOrgImport/preview.html"
   ],
   "libraries": [],
   "components": [
@@ -613,6 +627,48 @@
       "name": "ScreenSettingsMcp",
       "group": "Screens",
       "summary": "A card of Settings > General that builds the command that serves ZORIX to other MCP clients.",
+      "page": true
+    },
+    {
+      "name": "ScreenSkillPackages",
+      "group": "Screens",
+      "summary": "The packages a skill needs, on the agent's Skills tab, waiting for approval.",
+      "page": true
+    },
+    {
+      "name": "ScreenWorkflowSteps",
+      "group": "Screens",
+      "summary": "The inspector cards of a workflow's budgets, of the Run a workflow and Create a task steps, and of the Task changed trigger.",
+      "page": true
+    },
+    {
+      "name": "ScreenProjectLanes",
+      "group": "Screens",
+      "summary": "Editing the columns of a project's board.",
+      "page": true
+    },
+    {
+      "name": "ScreenTaskRepeat",
+      "group": "Screens",
+      "summary": "A task that comes back on a schedule.",
+      "page": true
+    },
+    {
+      "name": "ScreenProjectImport",
+      "group": "Screens",
+      "summary": "The preview of a project file before it is imported.",
+      "page": true
+    },
+    {
+      "name": "ScreenWorkforceDepartments",
+      "group": "Screens",
+      "summary": "Workers grouped by department, moved by dragging; a team can be a worker.",
+      "page": true
+    },
+    {
+      "name": "ScreenOrgImport",
+      "group": "Screens",
+      "summary": "The preview of an org file or CSV, row by row, before anything changes.",
       "page": true
     }
   ],
