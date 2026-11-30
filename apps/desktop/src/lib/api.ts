@@ -808,7 +808,7 @@ export interface EvalCase {
   input?: unknown;
   tags: string[];
   checks: EvalCheck[];
-  judge?: { rubric: string; model: string; pass_score: number } | null;
+  judge: { rubric: string; model: string; pass_score: number; criteria?: { name: string; weight: number }[]; reference?: string | null } | null;
   approve: string[];
   allow_writes: boolean;
 }
