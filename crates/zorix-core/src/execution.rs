@@ -234,6 +234,28 @@ pub struct ExecutionResult {
     pub structured: Option<Value>,
 }
 
+/// What a sub-run added to its own limits from what its siblings left (ADR-0058). It is kept so the same remainder is never
+/// borrowed twice.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Borrowed {
+    /// Tool calls.
+    #[serde(default)]
+    pub tool_calls: u64,
+    /// Tokens.
+    #[serde(default)]
+    pub tokens: u64,
+    /// Micro-dollars.
+    #[serde(default)]
+    pub cost_micros: u64,
+}
+
+impl Borrowed {
+    /// Nothing was borrowed.
+    pub fn is_empty(&self) -> bool {
+        *self == Borrowed::default()
+    }
+}
+
 /// What a client sends to start an activity.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct NewExecution {
@@ -272,6 +294,9 @@ pub struct NewExecution {
     /// The agent version it comes from, when an agent made it (ADR-0024). Frozen at creation.
     #[serde(default)]
     pub agent: Option<AgentBinding>,
+    /// The most the run may ever have, when it may borrow what its siblings left unspent: its agent's own limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ceiling: Option<Limits>,
 }
 
 impl NewExecution {
@@ -409,6 +434,12 @@ pub struct Execution {
     /// Retention dropped its events, steps, approvals and recall (it keeps the request, the answer, the usage and the time). Never set by a run.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub compacted: bool,
+    /// The most the run may ever have: its agent's own limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ceiling: Option<Limits>,
+    /// What it took from the shares its settled siblings did not spend. Part of `limits`.
+    #[serde(default, skip_serializing_if = "Borrowed::is_empty")]
+    pub borrowed: Borrowed,
 }
 
 impl Execution {
@@ -430,6 +461,8 @@ impl Execution {
             idempotency_key: new.idempotency_key,
             memory: new.memory,
             agent: new.agent,
+            ceiling: new.ceiling,
+            borrowed: Borrowed::default(),
             tool_pins: None,
             iteration: 0,
             tool_calls_requested: 0,
