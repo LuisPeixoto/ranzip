@@ -33,7 +33,7 @@ What **never loosens at any level**: a tool only a person who is looking may app
 patterns on the worker's own *still asks* list (such as `repo:acme/web:write`). A missing grant is still a denial. A delegated child runs at the level of the run that asked it.
 
 **Limits.** Every run of a worker gets its time for a task. Its cost limit is the smaller of what was asked and what is left of the worker's weekly budget and of the organisation's. When either
-week is spent, a new run **starts at Ask** and says why, so nothing changes without a person. A week starts on Monday, in the computer's time zone.
+week is spent, a new run **starts at Ask** and says why, so nothing changes without a person. A week starts on the day set in *Org settings* (Monday unless you change it), in the computer's time zone.
 
 ## What is measured
 
@@ -61,7 +61,7 @@ without asking at Notify, budget warnings); it does not count in the bell, becau
 ## The command line
 
 ```
-zorix org show | settings [--budget USD|none] [--level L] | activity [--limit N] | notices [--read]
+zorix org show | settings [--budget USD|none] [--level L] [--week-start DAY] | activity [--limit N] | notices [--read]
 zorix org dept add SLUG NAME [--description T] [--lead W] | edit SLUG [--name N] [--description T] [--lead W|none] | remove SLUG
 zorix worker list | show W | fire W | level W LEVEL | schedule W on|off
 zorix worker hire AGENT --role R --dept D [--reports-to W|you] [--manager] [--level L] [--budget USD] [--task-time MIN] [--still-ask ACCESS]…

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
-  import { type AutonomyLevel, errorText, workforceSettingsSave } from "../../api.ts";
+  import { fmt, t } from "../../i18n/index.ts";
+  import { type AutonomyLevel, type Day, errorText, workforceSettingsSave } from "../../api.ts";
   import { usdToMicros } from "../../project.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { workforce } from "../../stores/workforce.svelte.ts";
@@ -11,6 +11,10 @@
 
   let budget = $state("");
   let level = $state<AutonomyLevel>("ask");
+  let weekStart = $state<string>("mon");
+  const DAYS: Day[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  // 1 January 2024 was a Monday.
+  const dayName = (index: number) => fmt.weekday(new Date(2024, 0, 1 + index), "long");
   type Row = { slug: string; name: string; description: string; lead: string };
   let departments = $state<Row[]>([]);
   let busy = $state(false);
@@ -26,6 +30,7 @@
     const s = workforce.overview?.settings;
     budget = s?.weekly_budget_micros ? String(s.weekly_budget_micros / 1_000_000) : "";
     level = s?.default_level ?? "ask";
+    weekStart = s?.week_start ?? "mon";
     departments = (s?.departments ?? []).map((d) => ({ ...d, lead: d.lead ?? "" }));
   });
 
@@ -48,7 +53,7 @@
     if (!valid || busy) return;
     busy = true;
     try {
-      await workforceSettingsSave({ weekly_budget_micros: micros ?? null, default_level: level, departments: departments.map((d) => ({ ...d, lead: d.lead || null })) });
+      await workforceSettingsSave({ weekly_budget_micros: micros ?? null, default_level: level, departments: departments.map((d) => ({ ...d, lead: d.lead || null })), week_start: weekStart as Day });
       toast.ok(t("common.saved"));
       open = false;
       await workforce.refresh();
@@ -68,7 +73,11 @@
         {#snippet children(f)}<Input id={f.id} bind:value={budget} icon="dollar" inputmode="decimal" placeholder="120" invalid={f.invalid} />{/snippet}
       </Field>
       <Field label={t("workforce.orgSettingsModal.weekStarts")} hint={t("workforce.orgSettingsModal.budgetsResetThen")}>
-        {#snippet children(f)}<Input id={f.id} value="Monday" disabled />{/snippet}
+        {#snippet children(f)}
+          <Select id={f.id} bind:value={weekStart}>
+            {#each DAYS as day, i (day)}<option value={day}>{dayName(i)}</option>{/each}
+          </Select>
+        {/snippet}
       </Field>
     </div>
     <Field label={t("workforce.orgSettingsModal.levelForNewWorkers")} hint={t("workforce.orgSettingsModal.aWorkerStillCannot")}>

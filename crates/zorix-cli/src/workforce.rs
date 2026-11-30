@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use zorix_core::{AgentSlug, AutonomyLevel, Department, OrgSettings, SystemClock, TenantId, Timestamp};
+use zorix_core::{AgentSlug, AutonomyLevel, Day, Department, OrgSettings, SystemClock, TenantId, Timestamp};
 use zorix_store::{SqliteAgentStore, SqliteOrgStore, SqliteProjectStore, SqliteRepository, database_path};
 use zorix_workforce::{
     ActivityLine, NewWorker, Overview, SettingsFields, WorkerDetail, WorkerFields, WorkerView, WorkforceService,
@@ -56,6 +56,32 @@ fn slug(text: &str) -> Result<AgentSlug, CliError> {
 
 fn level(text: &str) -> Result<AutonomyLevel, CliError> {
     AutonomyLevel::parse(text).map_err(CliError)
+}
+
+const DAYS: [(&str, Day); 7] = [
+    ("Monday", Day::Mon),
+    ("Tuesday", Day::Tue),
+    ("Wednesday", Day::Wed),
+    ("Thursday", Day::Thu),
+    ("Friday", Day::Fri),
+    ("Saturday", Day::Sat),
+    ("Sunday", Day::Sun),
+];
+
+/// A day by its English name or its first three letters, in any case.
+fn day(text: &str) -> Result<Day, CliError> {
+    let wanted = text.trim().to_lowercase();
+    DAYS.iter()
+        .find(|(name, _)| {
+            let name = name.to_lowercase();
+            wanted == name || wanted == name[..3]
+        })
+        .map(|(_, day)| *day)
+        .ok_or_else(|| CliError(format!("“{text}” is not a day. Write monday to sunday.")))
+}
+
+fn day_name(day: Day) -> &'static str {
+    DAYS[day.number() as usize - 1].0
 }
 
 /// A worker's chief: a worker's name, or `you` (or `none`) for the root.
@@ -275,6 +301,7 @@ fn fields_of(settings: &OrgSettings) -> SettingsFields {
         weekly_budget_micros: settings.weekly_budget_micros,
         default_level: settings.default_level,
         departments: settings.departments.clone(),
+        week_start: settings.week_start,
     }
 }
 
@@ -287,7 +314,10 @@ async fn settings(service: &WorkforceService, printer: Printer, args: OrgSetting
     if let Some(text) = &args.level {
         fields.default_level = level(text)?;
     }
-    let saved = if args.budget.is_some() || args.level.is_some() {
+    if let Some(text) = &args.week_start {
+        fields.week_start = day(text)?;
+    }
+    let saved = if args.budget.is_some() || args.level.is_some() || args.week_start.is_some() {
         service.save_settings(fields, &by()).await?
     } else {
         current
@@ -296,8 +326,9 @@ async fn settings(service: &WorkforceService, printer: Printer, args: OrgSetting
         print_json(&saved)?;
     } else {
         println!(
-            "Weekly budget {} · new workers start at {} · {} department{}",
+            "Weekly budget {} · weeks start on {} · new workers start at {} · {} department{}",
             saved.weekly_budget_micros.map(usd).unwrap_or_else(|| "none".into()),
+            day_name(saved.week_start),
             saved.default_level,
             saved.departments.len(),
             if saved.departments.len() == 1 { "" } else { "s" }

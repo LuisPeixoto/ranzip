@@ -188,6 +188,9 @@ pub struct OrgSettings {
     /// Notices (reports, suggestions, unattended calls, budget warnings) from before this time are read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seen_until: Option<Timestamp>,
+    /// The day a week of budgets and spend starts.
+    #[serde(default, skip_serializing_if = "Day::is_monday")]
+    pub week_start: Day,
 }
 
 impl Default for OrgSettings {
@@ -208,6 +211,7 @@ impl Default for OrgSettings {
                 dept("engineering", "Engineering"),
             ],
             seen_until: None,
+            week_start: Day::Mon,
         }
     }
 }
@@ -346,7 +350,7 @@ pub struct OrgReport {
     pub worker: AgentSlug,
     /// Plan or report.
     pub kind: ReportKind,
-    /// The Monday of its week.
+    /// The first day of its week.
     pub week: Date,
     /// The run that wrote it.
     pub run: ExecutionId,

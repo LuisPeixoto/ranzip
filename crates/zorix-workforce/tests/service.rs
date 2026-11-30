@@ -10,9 +10,9 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AgentBinding, AgentSlug, AgentSpec, AgentStore, AutonomyLevel, Date, Execution, ExecutionId, ExecutionRepository,
-    ExecutionState, ManualClock, NewExecution, OrgEventKind, OrgStore, ProjectKey, ReportKind, ReportStatus,
-    TaskRequest, TenantId, Timestamp, ToolCallId, ToolContext, Who, access,
+    AgentBinding, AgentSlug, AgentSpec, AgentStore, AutonomyLevel, Date, Day, Execution, ExecutionId,
+    ExecutionRepository, ExecutionState, ManualClock, NewExecution, OrgEventKind, OrgStore, ProjectKey, ReportKind,
+    ReportStatus, TaskRequest, TenantId, Timestamp, ToolCallId, ToolContext, Who, access,
 };
 use zorix_projects::{NewProject, NewTask, ProjectService, RunShaper};
 use zorix_runtime::MemoryRepository;
@@ -242,6 +242,7 @@ async fn a_department_with_workers_cannot_be_removed_and_the_settings_keep_what_
         weekly_budget_micros: Some(usd(120)),
         default_level: AutonomyLevel::Notify,
         departments: settings.departments.iter().filter(|d| d.slug != "operations").cloned().collect(),
+        week_start: Day::Mon,
     };
     let refused = rig.service.save_settings(fields.clone(), "you").await;
     assert!(refused.unwrap_err().to_string().contains("department “operations”, which does not exist"));
@@ -287,6 +288,27 @@ async fn spend_is_not_cut_off_however_many_runs_the_week_holds() {
     let overview = rig.service.overview().await.unwrap();
     assert_eq!(overview.week_micros, 5_100_000);
     assert_eq!(overview.workers[0].own.week_micros, 5_100_000);
+}
+
+#[tokio::test]
+async fn the_week_of_budgets_starts_on_the_day_the_organisation_chose() {
+    let rig = rig(&["forge"]).await;
+    rig.service.hire(new_worker("forge", "engineering", None, AutonomyLevel::Ask), "you").await.unwrap();
+    stored_run(&rig, "forge", None, usd(7), WEDNESDAY - DAY, ExecutionState::Completed, false).await;
+    stored_run(&rig, "forge", None, usd(2), WEDNESDAY - 60_000, ExecutionState::Completed, false).await;
+    assert_eq!(rig.service.overview().await.unwrap().week_micros, usd(9), "a Monday week holds Tuesday");
+
+    let settings = rig.service.settings().await.unwrap();
+    let fields = SettingsFields {
+        weekly_budget_micros: settings.weekly_budget_micros,
+        default_level: settings.default_level,
+        departments: settings.departments,
+        week_start: Day::Wed,
+    };
+    rig.service.save_settings(fields, "you").await.unwrap();
+    let overview = rig.service.overview().await.unwrap();
+    assert_eq!(overview.week, "2026-11-18");
+    assert_eq!(overview.week_micros, usd(2), "Tuesday belongs to the week before");
 }
 
 #[tokio::test]

@@ -1167,3 +1167,16 @@ fn a_run_is_replayed_on_another_model_without_running_its_tools_and_the_two_are_
     assert!(shown.contains("notes.put"), "{shown}");
     assert!(code(&z.run(&["replay", &id])) != 0, "a model must be named");
 }
+
+#[test]
+fn the_day_a_week_of_budgets_starts_is_a_setting_of_the_organisation() {
+    let zorix = Zorix::new();
+    let out = zorix.run(&["org", "settings", "--week-start", "wednesday"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(text(&out.stdout).contains("weeks start on Wednesday"), "{}", text(&out.stdout));
+    let saved: Value = serde_json::from_slice(&zorix.run(&["org", "settings", "--json"]).stdout).expect("json");
+    assert_eq!(saved["week_start"], "wed");
+    let refused = zorix.run(&["org", "settings", "--week-start", "someday"]);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("not a day"), "{}", text(&refused.stderr));
+}
