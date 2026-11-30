@@ -689,6 +689,27 @@ impl WorkflowStore for SqliteWorkflowStore {
         })
     }
 
+    async fn delivery_seen(
+        &self,
+        tenant: &TenantId,
+        workflow: WorkflowId,
+        key: &str,
+        now: Timestamp,
+        keep_ms: i64,
+    ) -> Result<bool> {
+        self.with(|db| {
+            let found: u32 = db
+                .query_row(
+                    "SELECT COUNT(*) FROM workflow_deliveries
+                     WHERE tenant = ?1 AND workflow_id = ?2 AND key = ?3 AND at >= ?4",
+                    params![tenant.as_str(), workflow.to_string(), key, now.millis() - keep_ms],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            Ok(found > 0)
+        })
+    }
+
     async fn record_delivery(
         &self,
         tenant: &TenantId,
