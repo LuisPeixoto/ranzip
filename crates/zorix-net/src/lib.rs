@@ -3,6 +3,8 @@
 //! The name is resolved here, every answer is checked, and the connection is made to the address that was checked, so a second
 //! DNS answer cannot rebind it. Redirects are followed by hand, each hop checked again.
 
+pub mod pinned;
+
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// Why an address is off limits, or `None` when it is an ordinary public one.

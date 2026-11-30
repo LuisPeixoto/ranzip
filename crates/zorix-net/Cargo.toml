@@ -1,6 +1,6 @@
 [package]
 name = "zorix-net"
-description = "ZORIX's network guard: which addresses a request taken from a model, a file or a server may reach, and how to reach them without being redirected."
+description = "ZORIX's network guard: which addresses a request taken from a model, a file or a server may reach, how to reach them without being redirected, and pinned downloads."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,5 +10,13 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+reqwest.workspace = true
+rustls.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+wiremock.workspace = true
