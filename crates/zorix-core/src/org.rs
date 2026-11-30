@@ -299,10 +299,15 @@ pub fn validate_org(settings: &OrgSettings, workers: &[Worker]) -> Result<()> {
         }
     }
     for d in &settings.departments {
-        if let Some(lead) = &d.lead
-            && !by_agent.contains_key(lead)
-        {
+        let Some(lead) = &d.lead else { continue };
+        let Some(worker) = by_agent.get(lead) else {
             return Err(invalid(format!("The lead of {} is {lead}, who is not a worker.", d.name)));
+        };
+        if worker.department != d.slug {
+            return Err(invalid(format!(
+                "The lead of {} is {lead}, who is not in it. Choose a lead from the department, or none.",
+                d.name
+            )));
         }
     }
     Ok(())
@@ -590,6 +595,18 @@ mod tests {
         settings.departments[0].lead = Some(slug("nobody"));
         assert!(message(validate_org(&settings, &[])).contains("not a worker"));
         settings.departments[0].lead = Some(slug("atlas"));
+        validate_org(&settings, &chain()).unwrap();
+    }
+
+    #[test]
+    fn a_lead_belongs_to_the_department_it_leads() {
+        let mut settings = OrgSettings::default();
+        let engineering = settings.departments.iter().position(|d| d.slug == "engineering").unwrap();
+        // `atlas` is a worker, but in operations.
+        settings.departments[engineering].lead = Some(slug("atlas"));
+        let error = message(validate_org(&settings, &chain()));
+        assert!(error.contains("atlas") && error.contains("not in it"), "{error}");
+        settings.departments[engineering].lead = Some(slug("forge"));
         validate_org(&settings, &chain()).unwrap();
     }
 
