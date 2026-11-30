@@ -3,6 +3,7 @@
 
 pub mod frontmatter;
 pub mod library;
+pub mod packages;
 pub mod tools;
 
 pub use frontmatter::{SkillMeta, parse_skill_md};

@@ -557,7 +557,7 @@ pub struct SkillFile {
 }
 
 /// Where a skill's package comes from (ADR-0064).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Ecosystem {
     /// A Python wheel.
