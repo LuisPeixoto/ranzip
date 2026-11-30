@@ -53,6 +53,12 @@ impl TextSink for Watched {
         self.inner.text(delta);
     }
 
+    // Thinking is progress too: a model that thinks for long is not one that stopped answering.
+    fn reasoning(&self, delta: &str) {
+        self.progress.touch();
+        self.inner.reasoning(delta);
+    }
+
     fn reset(&self) {
         self.progress.touch();
         self.inner.reset();

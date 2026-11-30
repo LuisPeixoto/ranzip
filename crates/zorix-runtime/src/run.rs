@@ -37,6 +37,21 @@ pub(crate) enum Stop {
     Halt(String),
 }
 
+/// The most of a call's reasoning that is kept.
+const MAX_REASONING_BYTES: usize = 64 * 1024;
+
+/// The reasoning to keep, and whether it was cut.
+fn bounded_reasoning(thought: &str) -> (Option<&str>, bool) {
+    if thought.len() <= MAX_REASONING_BYTES {
+        return (Some(thought), false);
+    }
+    let mut end = MAX_REASONING_BYTES;
+    while !thought.is_char_boundary(end) {
+        end -= 1;
+    }
+    (Some(&thought[..end]), true)
+}
+
 impl From<Error> for Stop {
     fn from(error: Error) -> Self {
         match error {
@@ -615,9 +630,17 @@ impl Run {
         self.exec.usage.add(&usage);
 
         let mut events = self.fallback_events(&response);
+        // What the model thought is kept with the record of the call, for a person to read: redacted like every event, bounded,
+        // and in no other place, so it is never sent to a model again.
+        let (reasoning, reasoning_cut) = match &response.reasoning {
+            Some(thought) if !thought.trim().is_empty() => bounded_reasoning(thought),
+            _ => (None, false),
+        };
         let responded = self.event(
             EventKind::ModelResponded,
             json!({
+                "reasoning": reasoning,
+                "reasoning_cut": reasoning_cut,
                 "iteration": self.exec.iteration,
                 "model": response.model,
                 "provider": response.provider,

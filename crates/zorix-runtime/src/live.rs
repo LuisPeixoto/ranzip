@@ -39,7 +39,9 @@ impl LiveBus {
                 match receiver.recv().await {
                     Ok(event) => {
                         let mine = match &event {
-                            LiveEvent::Text { execution, .. } | LiveEvent::Reset { execution } => *execution == id,
+                            LiveEvent::Text { execution, .. }
+                            | LiveEvent::Reasoning { execution, .. }
+                            | LiveEvent::Reset { execution } => *execution == id,
                         };
                         if mine {
                             return Some((event, receiver));
@@ -74,6 +76,12 @@ impl TextSink for Sink {
     fn text(&self, delta: &str) {
         if !delta.is_empty() {
             let _ = self.sender.send(LiveEvent::Text { execution: self.id, delta: delta.to_string() });
+        }
+    }
+
+    fn reasoning(&self, delta: &str) {
+        if !delta.is_empty() {
+            let _ = self.sender.send(LiveEvent::Reasoning { execution: self.id, delta: delta.to_string() });
         }
     }
 

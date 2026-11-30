@@ -71,6 +71,7 @@ async fn a_stream_that_is_cut_is_retried_and_the_reader_is_told_to_forget_what_w
     while let Ok(Some(event)) = tokio::time::timeout(std::time::Duration::from_millis(50), live.next()).await {
         match event {
             LiveEvent::Text { delta, .. } => shown.push_str(&delta),
+            LiveEvent::Reasoning { .. } => {}
             LiveEvent::Reset { .. } => {
                 resets += 1;
                 shown.clear();
@@ -199,4 +200,45 @@ async fn failures_that_come_and_go_by_seed_never_run_a_tool_twice_and_the_run_st
         assert!(model.calls() >= 5, "seed {seed}");
     }
     let _ = ModelError::Cancelled;
+}
+
+#[tokio::test]
+async fn what_the_model_thinks_is_shown_live_and_kept_bounded_and_redacted_and_never_sent_back() {
+    let secret = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
+    let long = "é".repeat(40 * 1024);
+    let h = harness(vec![
+        Turn::Think {
+            thought: format!("The key is {secret}. "),
+            then: Box::new(Turn::call("files.read", serde_json::json!({"path": "a.txt"}))),
+        },
+        Turn::Think { thought: long, then: Box::new(Turn::Say("Done.".into())) },
+    ]);
+    let started = h.engine.submit(request("go", &["files.read"])).await.unwrap();
+    let mut live = h.engine.live(&local(), started.id).await.unwrap();
+    let done = settled(&h.engine, started.id).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+
+    let mut thought = 0;
+    while let Ok(Some(event)) = tokio::time::timeout(std::time::Duration::from_millis(50), live.next()).await {
+        if matches!(event, LiveEvent::Reasoning { .. }) {
+            thought += 1;
+        }
+    }
+    assert!(thought >= 1, "the thoughts were passed on live");
+
+    let events = h.engine.events(&local(), started.id, 0).await.unwrap();
+    let responded: Vec<_> = events.iter().filter(|e| e.kind.name() == "execution.model.responded").collect();
+    assert_eq!(responded.len(), 2);
+    let first = responded[0].payload["reasoning"].as_str().unwrap();
+    assert!(first.starts_with("The key is ") && !first.contains(secret), "redacted: {first}");
+    assert_eq!(responded[0].payload["reasoning_cut"], false);
+    let second = responded[1].payload["reasoning"].as_str().unwrap();
+    assert!(second.len() <= 64 * 1024 && second.chars().all(|c| c == 'é'));
+    assert_eq!(responded[1].payload["reasoning_cut"], true);
+
+    // Neither the next call nor anything else a model is given carries the thoughts.
+    for sent in h.model.requests() {
+        let all = serde_json::to_string(&sent.messages).unwrap();
+        assert!(!all.contains("The key is"), "{all}");
+    }
 }
