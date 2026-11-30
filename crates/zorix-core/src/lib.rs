@@ -39,9 +39,9 @@ pub mod workflow;
 
 pub use agent::{
     Agent, AgentBinding, AgentConversation, AgentModels, AgentSlug, AgentSpec, AgentStore, AgentVersion, Avatar,
-    CheckOutcome, EVAL_LABEL, EvalCase, EvalCheck, EvalCriterion, EvalJudge, EvalResult, EvalRun, JudgeOutcome,
-    MAX_AGENTS, MAX_TEAMS, MAX_VERSIONS, SkillFile, SkillPin, SkillRecord, StoredCase, Team, TeamVersion,
-    model_allowed, shared_models, valid_skill_name, validate_model_pattern,
+    CheckOutcome, EVAL_LABEL, EvalBatch, EvalCase, EvalCheck, EvalCriterion, EvalJudge, EvalResult, EvalRun,
+    JudgeOutcome, MAX_AGENTS, MAX_TEAMS, MAX_VERSIONS, PendingJudgement, SkillFile, SkillPin, SkillRecord, StoredCase,
+    Team, TeamVersion, model_allowed, shared_models, valid_skill_name, validate_model_pattern,
 };
 pub use approval::{Approval, ApprovalDecision, ApprovalStatus, call_hash, canonical_hash};
 pub use ask::{
@@ -81,9 +81,9 @@ pub use memory::{
 };
 pub use message::{Message, NativeTurn, Provenance, Role, ToolCallRequest};
 pub use model::{
-    Effort, EmbedPurpose, EmbeddingProfile, EmbeddingRequest, EmbeddingResponse, FinishReason, GenerationParams,
-    ModelError, ModelErrorKind, ModelGateway, ModelProfile, ModelRequest, ModelResponse, NoSink, RouteAttempt,
-    RouteTrace, SegmentReport, StepPhase, TextSink,
+    BatchHandle, BatchState, Effort, EmbedPurpose, EmbeddingProfile, EmbeddingRequest, EmbeddingResponse, FinishReason,
+    GenerationParams, ModelError, ModelErrorKind, ModelGateway, ModelProfile, ModelRequest, ModelResponse, NoSink,
+    RouteAttempt, RouteTrace, SegmentReport, StepPhase, TextSink,
 };
 pub use org::{
     DEFAULT_TASK_TIME_MS, Department, MAX_DEPARTMENTS, MAX_WORKERS, OrgEvent, OrgEventDraft, OrgEventKind, OrgReport,

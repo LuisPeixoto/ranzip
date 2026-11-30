@@ -122,17 +122,27 @@ impl Turn {
     }
 }
 
+/// A batch handed in: its answers, and whether it was asked about once already.
+type Batched = (Vec<(String, Result<ModelResponse, String>)>, bool);
+
 /// Plays a list of turns, one per model call, and remembers every request it received.
 pub struct ScriptedModel {
     turns: Mutex<VecDeque<Turn>>,
     seen: Mutex<Vec<ModelRequest>>,
     native_provider: Option<String>,
+    /// Batches handed in, with their answers, and whether each was asked about once already.
+    batches: Mutex<Vec<Batched>>,
 }
 
 impl ScriptedModel {
     /// A model with this script.
     pub fn new(turns: impl IntoIterator<Item = Turn>) -> Self {
-        Self { turns: Mutex::new(turns.into_iter().collect()), seen: Mutex::new(Vec::new()), native_provider: None }
+        Self {
+            turns: Mutex::new(turns.into_iter().collect()),
+            seen: Mutex::new(Vec::new()),
+            native_provider: None,
+            batches: Default::default(),
+        }
     }
 
     /// Read a script from JSON: a list of turns such as `[{"say": "hi"}]`.
@@ -182,6 +192,44 @@ impl ScriptedModel {
 
 #[async_trait]
 impl ModelGateway for ScriptedModel {
+    /// A batch is answered by the script at once and handed back on the second time it is asked about, as a provider that
+    /// takes a while would.
+    async fn batch_submit(
+        &self,
+        requests: Vec<(String, ModelRequest)>,
+        cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchHandle, ModelError> {
+        let model = requests.first().map(|(_, r)| r.model.clone()).unwrap_or_default();
+        let mut answers = Vec::new();
+        for (id, request) in requests {
+            let answer = self.play(request, cancel.clone(), None).await.map_err(|e| e.to_string());
+            answers.push((id, answer));
+        }
+        let mut batches = self.batches.lock();
+        batches.push((answers, false));
+        Ok(zorix_core::BatchHandle { provider: "sim".into(), id: format!("batch_{}", batches.len() - 1), model })
+    }
+
+    async fn batch_poll(
+        &self,
+        batch: &zorix_core::BatchHandle,
+        _cancel: CancellationToken,
+    ) -> Result<zorix_core::BatchState, ModelError> {
+        let index: usize = batch
+            .id
+            .trim_start_matches("batch_")
+            .parse()
+            .map_err(|_| ModelError::Permanent("There is no such batch.".into()))?;
+        let mut batches = self.batches.lock();
+        let Some((answers, asked)) = batches.get_mut(index) else {
+            return Err(ModelError::Permanent("There is no such batch.".into()));
+        };
+        if !std::mem::replace(asked, true) {
+            return Ok(zorix_core::BatchState::Pending);
+        }
+        Ok(zorix_core::BatchState::Ended(std::mem::take(answers)))
+    }
+
     async fn embed(
         &self,
         request: zorix_core::EmbeddingRequest,

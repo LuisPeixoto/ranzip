@@ -196,6 +196,7 @@ async fn cases_are_replaced_by_name_and_eval_runs_keep_their_results() {
         started_at: NOW,
         finished_at: None,
         results: vec![],
+        batches: Vec::new(),
     };
     store.save_eval_run(&who, &run).await.unwrap();
     let mut done = run.clone();

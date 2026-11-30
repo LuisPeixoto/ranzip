@@ -328,6 +328,26 @@ impl TextSink for NoSink {
     fn text(&self, _delta: &str) {}
 }
 
+/// A batch of requests handed to a provider to answer later, at a lower price (ADR-0063).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BatchHandle {
+    /// The provider that holds it, by the name it has in the configuration.
+    pub provider: String,
+    /// The provider's id of the batch.
+    pub id: String,
+    /// The model that was asked.
+    pub model: String,
+}
+
+/// Where a batch is.
+#[derive(Debug)]
+pub enum BatchState {
+    /// Not finished yet: ask again later.
+    Pending,
+    /// Finished, with each request's answer or why there is none, by the id it was given.
+    Ended(Vec<(String, Result<ModelResponse, String>)>),
+}
+
 /// Something that turns a [`ModelRequest`] into a [`ModelResponse`].
 #[async_trait]
 pub trait ModelGateway: Send + Sync {
@@ -347,6 +367,20 @@ pub trait ModelGateway: Send + Sync {
             sink.text(&response.text);
         }
         Ok(response)
+    }
+
+    /// Hand requests for one model to be answered later, each under an id of the caller's (letters, digits, `-` and `_`).
+    async fn batch_submit(
+        &self,
+        _requests: Vec<(String, ModelRequest)>,
+        _cancel: CancellationToken,
+    ) -> Result<BatchHandle, ModelError> {
+        Err(ModelError::provider(ModelErrorKind::Unsupported, "This provider cannot answer in batches."))
+    }
+
+    /// Ask how a batch is.
+    async fn batch_poll(&self, _batch: &BatchHandle, _cancel: CancellationToken) -> Result<BatchState, ModelError> {
+        Err(ModelError::provider(ModelErrorKind::Unsupported, "This provider cannot answer in batches."))
     }
 
     /// What is known about `model`, for sizing the context. `None` means nothing is known.

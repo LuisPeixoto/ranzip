@@ -70,14 +70,8 @@ fn read_criteria(text: &str, criteria: &[EvalCriterion]) -> Result<(u8, String),
     Ok((overall.clamp(1, 5) as u8, format!("{}. {reasons}", parts.join(", ")).trim().to_string()))
 }
 
-/// Grade `answer` for `case`.
-pub async fn judge(
-    gateway: &dyn ModelGateway,
-    judge: &EvalJudge,
-    case: &EvalCase,
-    answer: &str,
-    cancel: &CancellationToken,
-) -> Result<JudgeOutcome, String> {
+/// The request that asks the judge about `answer` for `case`.
+pub fn request(judge: &EvalJudge, case: &EvalCase, answer: &str) -> ModelRequest {
     let mut user = format!(
         "<rubric>\n{}\n</rubric>\n<task>\n{}\n</task>\n<answer>\n{}\n</answer>",
         wrapped(judge.rubric.trim()),
@@ -100,18 +94,34 @@ pub async fn judge(
         }, "required": ["scores", "reasons"], "additionalProperties": false});
         (CRITERIA, schema)
     };
-    let request = ModelRequest {
+    ModelRequest {
         model: judge.model.clone(),
         messages: vec![Message::system(system), Message::user(user)],
         response_schema: Some(schema),
         params: GenerationParams { max_output_tokens: Some(400), effort: None },
         ..ModelRequest::default()
-    };
-    let response =
-        gateway.generate(request, cancel.clone()).await.map_err(|e| format!("The judge could not answer: {e}"))?;
-    let (score, reasons) =
-        if judge.criteria.is_empty() { read(&response.text)? } else { read_criteria(&response.text, &judge.criteria)? };
-    Ok(JudgeOutcome { score, reasons, cost_micros: response.usage.cost_micros, model: judge.model.clone() })
+    }
+}
+
+/// The verdict in what the judge answered.
+pub fn outcome(judge: &EvalJudge, text: &str, cost_micros: u64) -> Result<JudgeOutcome, String> {
+    let (score, reasons) = if judge.criteria.is_empty() { read(text)? } else { read_criteria(text, &judge.criteria)? };
+    Ok(JudgeOutcome { score, reasons, cost_micros, model: judge.model.clone() })
+}
+
+/// Grade `answer` for `case`.
+pub async fn judge(
+    gateway: &dyn ModelGateway,
+    judge: &EvalJudge,
+    case: &EvalCase,
+    answer: &str,
+    cancel: &CancellationToken,
+) -> Result<JudgeOutcome, String> {
+    let response = gateway
+        .generate(request(judge, case, answer), cancel.clone())
+        .await
+        .map_err(|e| format!("The judge could not answer: {e}"))?;
+    outcome(judge, &response.text, response.usage.cost_micros)
 }
 
 #[cfg(test)]

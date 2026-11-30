@@ -18,9 +18,9 @@ use zorix_hub::agents::Imported;
 use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
 use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
-    AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCommand,
-    EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillCommand, SkillImportArgs,
-    SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs,
+    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillCommand,
+    SkillImportArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::render::shorten;
@@ -479,6 +479,9 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
     if let EvalCommand::Run(args) = command {
         return eval_run(home, tenant, printer, args).await;
     }
+    if let EvalCommand::Collect(args) = command {
+        return eval_collect(home, tenant, printer, args).await;
+    }
     if let EvalCommand::Suite(args) = command {
         return eval_suite(home, tenant, printer, args).await;
     }
@@ -490,7 +493,7 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
         EvalCommand::Runs(arg) => eval_runs(&hub, printer, arg).await,
         EvalCommand::Show(arg) => eval_show(&hub, printer, arg).await,
         EvalCommand::Compare(args) => eval_compare(&hub, printer, args).await,
-        EvalCommand::Run(_) | EvalCommand::Suite(_) => unreachable!("handled above"),
+        EvalCommand::Run(_) | EvalCommand::Suite(_) | EvalCommand::Collect(_) => unreachable!("handled above"),
     }
 }
 
@@ -744,6 +747,47 @@ async fn eval_suite(home: &Path, tenant: &TenantId, printer: Printer, args: Eval
     Ok(if ok { Exit::Done } else { Exit::Failed })
 }
 
+async fn eval_collect(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: EvalCollectArgs,
+) -> Result<Exit, CliError> {
+    let id: zorix_core::EvalRunId =
+        args.run.parse().map_err(|_| CliError("That is not an evaluation run id.".into()))?;
+    let app = open_engine(home, tenant, &ModelArgs { model: None, local_only: args.local_only })?;
+    let evaluator = Evaluator {
+        engine: Arc::new(app.engine.clone()) as Arc<dyn ExecutionEngine>,
+        store: app.hub.agents.clone(),
+        resolver: app.router.clone(),
+        judge: Some(app.router.clone() as Arc<dyn ModelGateway>),
+    };
+    let mut pause = std::time::Duration::from_secs(5);
+    let run = loop {
+        let run = evaluator.collect(tenant, id, CancellationToken::new()).await.map_err(|e| CliError(e.to_string()))?;
+        if run.status != "pending_batch" || !args.wait {
+            break run;
+        }
+        // Batches take minutes to hours: ask less and less often, up to every five minutes.
+        tokio::select! {
+            _ = tokio::time::sleep(pause) => pause = (pause * 2).min(std::time::Duration::from_secs(300)),
+            _ = tokio::signal::ctrl_c() => break run,
+        }
+    };
+    app.shutdown().await;
+    let slug = app.hub.agents.agent(tenant, run.agent).await?.map_or_else(|| "agent".into(), |a| a.slug.to_string());
+    if printer.json {
+        print_json(&run)?;
+    } else {
+        print_run(&run, &slug);
+        if run.status == "pending_batch" {
+            eprintln!("Still waiting for the batch.");
+        }
+    }
+    let passed = run.status == "finished" && run.results.iter().all(|r| r.passed);
+    Ok(if passed || run.status == "pending_batch" { Exit::Done } else { Exit::Failed })
+}
+
 async fn eval_run(home: &Path, tenant: &TenantId, printer: Printer, args: EvalRunArgs) -> Result<Exit, CliError> {
     let (app, named) = eval_engine(home, tenant, &args.models, args.local_only)?;
     let (agent, version) = app.hub.agent_version(&args.agent, args.version).await?;
@@ -767,15 +811,20 @@ async fn eval_run(home: &Path, tenant: &TenantId, printer: Printer, args: EvalRu
             offline: args.offline,
             tags: args.tags.clone(),
             concurrency: usize::from(args.concurrency),
+            batch_judges: args.batch,
             ..EvalOptions::default()
         };
         match evaluator.run(&agent, &version, cases.clone(), options, cancel.clone(), None).await {
             Ok(run) => {
-                all_passed &= run.status == "finished" && run.results.iter().all(|r| r.passed);
+                let waiting = run.status == "pending_batch";
+                all_passed &= waiting || (run.status == "finished" && run.results.iter().all(|r| r.passed));
                 if printer.json {
                     print_json(&run)?;
                 } else {
                     print_run(&run, agent.slug.as_str());
+                    if waiting {
+                        eprintln!("The judging waits in a batch: `zorix eval collect {}` fetches it.", run.id);
+                    }
                 }
             }
             Err(error) => {

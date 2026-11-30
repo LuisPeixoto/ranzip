@@ -254,6 +254,20 @@ pub async fn eval_remove_case(state: State<'_, AppState>, slug: String, name: St
     }
 }
 
+/// Ask for the verdicts of a run whose judging waits in a batch.
+#[tauri::command]
+pub async fn eval_collect(state: State<'_, AppState>, id: String) -> Result<EvalRun, UiError> {
+    let services = services(&state)?;
+    let id: zorix_core::EvalRunId = id.parse().map_err(text)?;
+    let evaluator = Evaluator {
+        engine: std::sync::Arc::new(services.engine.clone()),
+        store: services.hub.agents.clone(),
+        resolver: services.router.clone(),
+        judge: Some(services.router.clone()),
+    };
+    evaluator.collect(&services.tenant, id, Default::default()).await.map_err(|e| UiError::message(e.to_string()))
+}
+
 #[tauri::command]
 pub async fn eval_runs(state: State<'_, AppState>, slug: String) -> Result<Vec<EvalRun>, UiError> {
     let services = services(&state)?;
@@ -279,6 +293,9 @@ pub struct StartEval {
     tags: Vec<String>,
     #[serde(default)]
     offline: bool,
+    /// Send the judge's work as a batch, to collect later.
+    #[serde(default)]
+    batch: bool,
 }
 
 /// Start an evaluation in the background; the screen reads the runs again while it goes.
@@ -314,6 +331,7 @@ pub async fn eval_start(state: State<'_, AppState>, request: StartEval) -> Resul
                 offline: request.offline,
                 tags: request.tags.clone(),
                 concurrency: 2,
+                batch_judges: request.batch,
                 ..EvalOptions::default()
             };
             if let Err(error) = evaluator.run(&agent, &version, cases.clone(), options, cancel.clone(), None).await {
