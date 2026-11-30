@@ -15,6 +15,9 @@ use crate::tool::{Tool, ToolAnnotations, ToolContext, ToolError, ToolSpec};
 pub const TOOL: &str = "agents.delegate";
 /// Most tasks in one call.
 pub const MAX_TASKS: usize = 8;
+/// The largest weight a task may be given.
+pub const MAX_WEIGHT: u32 = 10;
+
 /// Deepest nesting: the root is 0, its children 1, and so on.
 pub const MAX_DEPTH: u32 = 3;
 /// Most descendants one root may ever have.
@@ -41,6 +44,9 @@ pub struct DelegateTask {
     /// Workspace read patterns the agent may use, narrower than or equal to the caller's.
     #[serde(default)]
     pub files: Vec<String>,
+    /// How large its share of the budget is beside the other tasks of the call, from 1 (the default) to [`MAX_WEIGHT`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<u32>,
 }
 
 /// The arguments of [`TOOL`].
@@ -77,6 +83,9 @@ impl DelegateRequest {
             if task.files.len() > 16 {
                 return Err("Name at most 16 file patterns.".into());
             }
+            if task.weight.is_some_and(|w| !(1..=MAX_WEIGHT).contains(&w)) {
+                return Err(format!("A task's weight is from 1 to {MAX_WEIGHT}."));
+            }
         }
         Ok(request)
     }
@@ -98,7 +107,8 @@ impl DelegateRequest {
                             "input": {"description": "Data that goes with the task (any JSON)."},
                             "expected_output": {"type": "object", "description": "A JSON Schema the answer must satisfy."},
                             "context": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 2000}, "description": "Notes to pass on."},
-                            "files": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 512}, "description": "Workspace patterns the agent may read."}
+                            "files": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 512}, "description": "Workspace patterns the agent may read."},
+                            "weight": {"type": "integer", "minimum": 1, "maximum": MAX_WEIGHT, "description": "The size of this task's share of the budget beside the others (default 1). Give more to the harder tasks."}
                         },
                         "required": ["agent", "task"],
                         "additionalProperties": false

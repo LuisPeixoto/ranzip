@@ -7,6 +7,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Budgets that adapt** ([ADR-0058](docs/adr/0058-adaptive-budget-shares.md)): a delegating model may give a task a larger share (`weight`), a sub-run that needs more takes what its finished siblings left unspent, and the work tree shows what each sub-run still has.
 - **Reasoning, live and kept** ([ADR-0057](docs/adr/0057-reasoning-shown-and-kept.md)): what a model thinks appears folded under the answer as it arrives, and each model step of a run keeps it (redacted, at most 64 KiB, never sent back to a model). Anthropic, OpenAI, Gemini, Ollama and OpenAI-compatible servers.
 
 ### Changed

@@ -46,6 +46,7 @@ event_kinds! {
     Cancelled => "execution.cancelled",
     ModelRequested => "execution.model.requested",
     ModelResponded => "execution.model.responded",
+    BudgetExtended => "execution.budget.extended",
     ModelRetrying => "execution.model.retrying",
     ModelFallback => "execution.model.fallback",
     ContextSummarised => "execution.context.summarised",

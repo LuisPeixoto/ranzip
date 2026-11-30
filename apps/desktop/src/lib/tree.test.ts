@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Execution } from "./api.ts";
-import { ancestors, buildTree, costShares, elapsed, flatten, ownCost, totals } from "./tree.ts";
+import { ancestors, budgetLeft, buildTree, costShares, elapsed, flatten, ownCost, totals } from "./tree.ts";
 
 function run(id: string, parent: string | null, state: string, cost: number, at: number, extra: Partial<Execution> = {}): Execution {
   return {
@@ -84,4 +84,15 @@ test("elapsed time runs to now while a run works, and ancestors are listed neare
   assert.deepEqual(ancestors(tree, "a1"), ["a", "root"]);
   assert.deepEqual(ancestors(tree, "root"), []);
   assert.deepEqual(ancestors(tree, "nope"), []);
+});
+
+test("a sub-run says what is left of its share, in money or else tokens, and a root says nothing", () => {
+  const usage = { input_tokens: 30, output_tokens: 10, cost_micros: 400 };
+  const of = (parent: string | null, limits: Record<string, number | null>) =>
+    budgetLeft({ parent, limits, usage } as unknown as Parameters<typeof budgetLeft>[0]);
+  assert.deepEqual(of("root", { max_cost_micros: 1_000, max_total_tokens: 100 }), { kind: "money", left: 600 });
+  assert.deepEqual(of("root", { max_cost_micros: null, max_total_tokens: 100 }), { kind: "tokens", left: 60 });
+  assert.deepEqual(of("root", { max_cost_micros: 100, max_total_tokens: null }), { kind: "money", left: 0 });
+  assert.equal(of("root", { max_cost_micros: null, max_total_tokens: null }), null);
+  assert.equal(of(null, { max_cost_micros: 1_000, max_total_tokens: null }), null);
 });

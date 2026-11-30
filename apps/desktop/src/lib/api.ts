@@ -26,6 +26,8 @@ export interface Usage {
 }
 
 export interface Execution {
+  /** What the run may spend. A sub-run's is its share, plus what it borrowed from its siblings. */
+  limits?: Limits;
   id: string;
   tenant: string;
   request: { prompt: string; instructions: string | null; model: string; metadata?: Record<string, string> };

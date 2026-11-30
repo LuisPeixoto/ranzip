@@ -348,10 +348,78 @@ impl Run {
             return Err(Stop::Done);
         }
         self.tick_time();
-        if let Some(failure) = self.engine.inner.policy.check_limits(&self.exec) {
-            return Err(self.fail(failure).await);
+        self.check_limits().await
+    }
+
+    /// Fail the run when it passed a limit, unless it is a sub-run that can take what its siblings left unspent (ADR-0058).
+    async fn check_limits(&mut self) -> Step {
+        while let Some(failure) = self.engine.inner.policy.check_limits(&self.exec) {
+            let borrowed = self.borrow(&failure).await?;
+            if !borrowed {
+                return Err(self.fail(failure).await);
+            }
         }
         Ok(())
+    }
+
+    /// Take, from what settled siblings did not spend, at least what this run needs of the limit it passed. Returns whether it
+    /// did. The sum is worked out and written under one lock, so two siblings never take the same remainder.
+    async fn borrow(&mut self, failure: &Failure) -> std::result::Result<bool, Stop> {
+        let (Some(parent), Some(ceiling), Some(kind)) = (self.exec.parent, self.exec.ceiling, failure.limit) else {
+            return Ok(false);
+        };
+        let engine = self.engine.clone();
+        let _lending = engine.inner.lending.lock().await;
+        let spare = engine.spare_of_siblings(&self.exec.tenant, parent, self.exec.id).await?;
+        let mut limits = self.exec.limits;
+        let mut taken = zorix_core::Borrowed::default();
+        // What is needed to get past the limit, and no more than there is to take or than the agent may ever have.
+        let take = |used: u64, limit: u64, most: u64, spare: u64| {
+            let need = used.saturating_sub(limit).max(1);
+            let share = spare.div_ceil(2).max(need);
+            let amount = share.min(spare).min(most.saturating_sub(limit));
+            (amount >= need).then_some(amount)
+        };
+        match kind {
+            LimitKind::ToolCalls => {
+                let (used, limit) = (u64::from(self.exec.tool_calls_requested), u64::from(limits.max_tool_calls));
+                let Some(amount) = take(used, limit, u64::from(ceiling.max_tool_calls), spare.tool_calls) else {
+                    return Ok(false);
+                };
+                limits.max_tool_calls = limits.max_tool_calls.saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
+                taken.tool_calls = amount;
+            }
+            LimitKind::Tokens => {
+                let Some(limit) = limits.max_total_tokens else { return Ok(false) };
+                let most = ceiling.max_total_tokens.unwrap_or(u64::MAX);
+                let Some(amount) = take(self.exec.usage.total_tokens(), limit, most, spare.tokens) else {
+                    return Ok(false);
+                };
+                limits.max_total_tokens = Some(limit.saturating_add(amount));
+                taken.tokens = amount;
+            }
+            LimitKind::Cost => {
+                let Some(limit) = limits.max_cost_micros else { return Ok(false) };
+                let most = ceiling.max_cost_micros.unwrap_or(u64::MAX);
+                let Some(amount) = take(self.exec.usage.cost_micros, limit, most, spare.cost_micros) else {
+                    return Ok(false);
+                };
+                limits.max_cost_micros = Some(limit.saturating_add(amount));
+                taken.cost_micros = amount;
+            }
+            // Steps and time are not shared out, so there is nothing to give back.
+            _ => return Ok(false),
+        }
+        self.exec.limits = limits;
+        self.exec.borrowed.tool_calls += taken.tool_calls;
+        self.exec.borrowed.tokens += taken.tokens;
+        self.exec.borrowed.cost_micros += taken.cost_micros;
+        let event = self.event(
+            EventKind::BudgetExtended,
+            json!({ "tool_calls": taken.tool_calls, "tokens": taken.tokens, "cost_micros": taken.cost_micros }),
+        );
+        self.commit(&[], vec![event], Extras::default()).await?;
+        Ok(true)
     }
 
     async fn fail(&mut self, failure: Failure) -> Stop {
@@ -542,9 +610,7 @@ impl Run {
 
     async fn model_turn(&mut self) -> Step {
         self.exec.iteration += 1;
-        if let Some(failure) = self.engine.inner.policy.check_limits(&self.exec) {
-            return Err(self.fail(failure).await);
-        }
+        self.check_limits().await?;
         // A cost limit counts what each call costs, and a model with no known price costs "zero" every time: the limit would never
         // trip. Say so before anything is sent (audit finding F11). A model that is not described is not refused: nothing says it is unpriced.
         if self.exec.limits.max_cost_micros.is_some()

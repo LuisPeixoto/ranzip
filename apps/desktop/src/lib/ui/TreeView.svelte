@@ -4,7 +4,7 @@
 
   import type { ExecutionState } from "../api.ts";
   import { duration, stateLabel, stateTone } from "../format.ts";
-  import { type TreeNode, costShares, elapsed, flatten } from "../tree.ts";
+  import { type TreeNode, budgetLeft, costShares, elapsed, flatten } from "../tree.ts";
   import Avatar from "./Avatar.svelte";
   import Badge from "./Badge.svelte";
   import Icon from "./Icon.svelte";
@@ -137,6 +137,10 @@
           <Sparkbar value={shares.get(run.id) ?? 0} label={t("common.shareOfTheCost", { name: face.name })} />
           {money(run.usage.cost_micros)}
         </span>
+        {#if budgetLeft(run)}
+          {@const budget = budgetLeft(run)!}
+          <span class="hidden w-24 shrink-0 text-right text-xs text-muted tabular-nums lg:block">{budget.kind === "money" ? t("ui.treeView.moneyLeft", { amount: fmt.usd4(budget.left) }) : t("ui.treeView.tokensLeft", { count: budget.left })}</span>
+        {/if}
         <Badge tone={stateTone(run.state as ExecutionState)} live={["running", "waiting_for_model", "waiting_for_tool", "waiting_for_children", "queued"].includes(run.state)} dot>{stateLabel(run.state as ExecutionState)}</Badge>
       </div>
     </li>

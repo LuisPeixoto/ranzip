@@ -58,6 +58,12 @@ pub fn event_line(event: &ExecutionEvent) -> String {
             let tokens = count(&p["usage"], "input_tokens") + count(&p["usage"], "output_tokens");
             format!("{}, {} tool call(s), {tokens} tokens", text(p, "finish"), count(p, "tool_calls"))
         }
+        EventKind::BudgetExtended => format!(
+            "took {} tool call(s), {} tokens and {} µ$ that other sub-runs left",
+            count(p, "tool_calls"),
+            count(p, "tokens"),
+            count(p, "cost_micros")
+        ),
         EventKind::ModelRetrying => {
             format!(
                 "attempt {} failed ({}); trying again in {} ms",

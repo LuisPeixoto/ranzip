@@ -47,6 +47,8 @@ pub struct AgentAsk {
     pub narrow: Option<Grants>,
     /// Lower limits than the agent's. Each is the smaller of the two.
     pub limits: Option<Limits>,
+    /// The run may later take what its siblings leave unspent of these limits, up to the agent's own.
+    pub borrows: bool,
     /// Less memory than the agent's. Each switch is on only if both are.
     pub memory: Option<MemoryOptions>,
     /// Asking twice with the same key returns the same execution.
@@ -325,6 +327,7 @@ pub async fn prepare(
         idempotency_key: ask.idempotency_key,
         memory,
         agent: Some(binding),
+        ceiling: ask.borrows.then_some(spec.limits),
     })
 }
 

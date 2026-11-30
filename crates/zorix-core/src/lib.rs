@@ -52,14 +52,14 @@ pub use autonomy::{Autonomy, AutonomyLevel};
 pub use context::{ContextBuilder, ContextSegment, ContextSource, ExecutionView, Priority};
 pub use delegation::{
     ChildResult, DelegateRequest, DelegateTask, DelegateTool, DelegationPlanner, MAX_DEPTH, MAX_DESCENDANTS, MAX_TASKS,
-    PlanContext, PlannedChild, child_key,
+    MAX_WEIGHT, PlanContext, PlannedChild, child_key,
 };
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use error::{Error, Result};
 pub use estimate::{EstimateBasis, EstimateInput, MAX_SAMPLES, MIN_SAMPLES, RunEstimate, RunSample, estimate_run};
 pub use event::{EVENT_SCHEMA_VERSION, EventKind, ExecutionEvent, NewEvent};
 pub use execution::{
-    Attachment, Execution, ExecutionResult, Failure, FailureKind, LimitKind, Limits, MAX_ATTACHMENT_CHARS,
+    Attachment, Borrowed, Execution, ExecutionResult, Failure, FailureKind, LimitKind, Limits, MAX_ATTACHMENT_CHARS,
     MAX_ATTACHMENTS, MAX_ATTACHMENTS_CHARS, NewExecution, TaskRequest, Usage,
 };
 pub use ids::{
