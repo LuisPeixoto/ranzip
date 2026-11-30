@@ -38,7 +38,7 @@ workspace file, the agent reads the script with `skill.read` and runs it with `c
 
 ## Import
 
-`zorix skill import PATH` takes a folder (whose name must equal the skill's `name`) or a `.zip`. In the app: *Skills › Import a folder*.
+`zorix skill import PATH` takes a folder (whose name must equal the skill's `name`) or a `.zip`. In the app: open an agent, *Skills* tab, *Import a folder*.
 
 | Rule | Limit |
 |---|---|
