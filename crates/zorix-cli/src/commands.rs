@@ -5,14 +5,14 @@ use std::time::Duration;
 
 use zorix_core::{
     Action, ApprovalDecision, ApprovalStatus, ExecutionDetail, ExecutionEngine, ExecutionId, ExecutionRepository,
-    ExecutionState, Grants, Limits, ListFilter, NewExecution, Permission, TaskRequest, TenantId,
+    ExecutionState, Grants, Limits, ListFilter, NewExecution, Permission, ReplayTools, TaskRequest, TenantId,
 };
 use zorix_runtime::summarize;
 
 use crate::app::{CliError, builtin_registry, home_dir, open_engine, open_reader};
 use crate::cli::{
-    CancelArgs, Cli, Command, DecideArgs, EventsArgs, IdArg, ListArgs, McpCommand, ModelArgs, RecoverArgs, ResumeArgs,
-    RunArgs,
+    CancelArgs, Cli, Command, DecideArgs, EventsArgs, IdArg, ListArgs, McpCommand, ModelArgs, RecoverArgs, ReplayArgs,
+    ReplayMode, ResumeArgs, RunArgs,
 };
 use crate::follow::{Exit, Printer, decider, default_mode, follow, hint_for_pending};
 use crate::render::{event_line, execution_row, shorten};
@@ -31,6 +31,7 @@ pub async fn dispatch(cli: Cli) -> Result<Exit, CliError> {
         Command::Deny(args) => decide(&home, tenant, printer, args, false).await,
         Command::Cancel(args) => cancel(&home, tenant, printer, args).await,
         Command::Resume(args) => resume(&home, tenant, printer, args).await,
+        Command::Replay(args) => replay(&home, tenant, printer, args).await,
         Command::Recover(args) => recover(&home, tenant, printer, args).await,
         Command::Agent(command) => crate::agents::agent(&home, &tenant, printer, command).await,
         Command::Team(command) => crate::agents::team(&home, &tenant, printer, command).await,
@@ -223,6 +224,7 @@ async fn run(home: &Path, tenant: TenantId, printer: Printer, args: RunArgs) -> 
             memory,
             agent: None,
             ceiling: None,
+            replay: None,
         }
     };
     let engine = &app.engine;
@@ -494,6 +496,52 @@ async fn resume(home: &Path, tenant: TenantId, printer: Printer, args: ResumeArg
     let exit = follow(engine, &tenant, args.id, stream, args.then, printer).await;
     app.shutdown().await;
     exit
+}
+
+/// Run a finished execution again on another model and print how the two compare.
+async fn replay(home: &Path, tenant: TenantId, printer: Printer, args: ReplayArgs) -> Result<Exit, CliError> {
+    if args.model.model.is_none() {
+        return Err(CliError("Name the model to try with --model.".into()));
+    }
+    let app = open_engine(home, &tenant, &args.model)?;
+    let tools = match args.tools {
+        ReplayMode::Recorded => ReplayTools::Recorded,
+        ReplayMode::Live => ReplayTools::Live,
+    };
+    let engine = &app.engine;
+    let source = engine.get(&tenant, args.id).await?;
+    let new = engine.replay_request(&tenant, args.id, &app.model, tools).await?;
+    if tools == ReplayTools::Live {
+        app.start_servers(&new.grants).await;
+    }
+    let created = engine.create(new).await?;
+    // The original was told what memory it recalled; so is the replay.
+    app.stack.copy_recall(source.id, created.id).await?;
+    let stream = engine.subscribe(&tenant, created.id, 0).await?;
+    engine.start(&tenant, created.id).await?;
+    let exit = follow(engine, &tenant, created.id, stream, args.then, printer).await?;
+    let done = engine.get(&tenant, created.id).await?;
+    if printer.json {
+        println!("{}", serde_json::to_string(&serde_json::json!({"compare": [compared(&source), compared(&done)]}))?);
+    } else {
+        eprintln!("\n{:<14} {:<36} replay", "", "original");
+        let (a, b) = (compared(&source), compared(&done));
+        for key in ["model", "state", "steps", "tool_calls", "tokens", "cost_micros"] {
+            let show = |v: &serde_json::Value| v[key].as_str().map_or_else(|| v[key].to_string(), str::to_string);
+            eprintln!("{:<14} {:<36} {}", key.replace('_', " "), show(&a), show(&b));
+        }
+    }
+    app.shutdown().await;
+    Ok(exit)
+}
+
+/// What a comparison shows of a run.
+fn compared(run: &zorix_core::Execution) -> serde_json::Value {
+    serde_json::json!({
+        "id": run.id, "model": run.request.model, "state": run.state.as_str(), "steps": run.usage.model_calls,
+        "tool_calls": run.tool_calls_requested, "tokens": run.usage.total_tokens(), "cost_micros": run.usage.cost_micros,
+        "answer": run.result.as_ref().map(|r| r.text.clone()),
+    })
 }
 
 async fn recover(home: &Path, tenant: TenantId, printer: Printer, args: RecoverArgs) -> Result<Exit, CliError> {

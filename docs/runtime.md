@@ -122,3 +122,8 @@ with `EngineBuilder::validator`.
 - From the [desktop app](desktop.md).
 
 All three are thin faces over the same engine.
+
+## Replaying a run
+
+A finished run can be repeated on another model, from its record or with live tools; the app shows the two side by side
+([ADR-0061](adr/0061-replaying-a-run.md), [cli](cli.md#zorix-replay-id---model-model---tools-recordedlive---then-neveraskyesno)).

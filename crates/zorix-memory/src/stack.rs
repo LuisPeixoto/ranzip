@@ -62,6 +62,20 @@ impl MemoryStack {
         &self.store
     }
 
+    /// Give a run the same frozen recall as another, before it starts, so that a replay is told what the original was told.
+    /// Nothing happens when the original recalled nothing.
+    pub async fn copy_recall(
+        &self,
+        from: zorix_core::ExecutionId,
+        to: zorix_core::ExecutionId,
+    ) -> zorix_core::Result<()> {
+        if let Some(mut snapshot) = self.store.snapshot(from).await? {
+            snapshot.execution_id = to;
+            self.store.save_snapshot(snapshot).await?;
+        }
+        Ok(())
+    }
+
     /// The frozen recall (to invalidate after deleting memory).
     pub fn recall(&self) -> &Arc<Recall> {
         &self.recall

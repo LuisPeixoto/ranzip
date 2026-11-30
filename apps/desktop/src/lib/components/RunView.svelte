@@ -9,6 +9,8 @@
   import { type Execution, type TreeApproval, errorText, runTree, treeApprovals, treeNotes, type TreeNote } from "../api.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { buildTree, totals } from "../tree.ts";
+  import ReplayCompare from "./ReplayCompare.svelte";
+  import ReplayModal from "./ReplayModal.svelte";
   import TreeApprovals from "./agents/TreeApprovals.svelte";
   import ApprovalCard from "./ApprovalCard.svelte";
   import ServerAskCard from "./ServerAskCard.svelte";
@@ -37,6 +39,7 @@
   let family = $state<Execution[]>([]);
   let waitingBelow = $state<TreeApproval[]>([]);
   let familyError = $state<string | null>(null);
+  let replayOpen = $state(false);
   let notes = $state<TreeNote[]>([]);
   let familyTimer: ReturnType<typeof setTimeout> | null = null;
   const topId = $derived(run?.root ?? run?.id);
@@ -158,6 +161,9 @@
             {#if run.state === "paused"}<Button variant="primary" icon="play" disabled={store.busy} onclick={() => store.resume()}>{t("runView.resume")}</Button>{/if}
             {#if isLive(run.state)}<Button icon="pause" disabled={store.busy} onclick={() => store.pause()}>{t("runView.pause")}</Button>{/if}
             {#if !isFinished(run.state)}<Button variant="danger" icon="x" disabled={store.busy} onclick={() => store.cancel()}>{t("common.cancel")}</Button>{/if}
+            {#if isFinished(run.state) && !run.parent}
+              <Button variant="ghost" icon="refresh" onclick={() => (replayOpen = true)}>{t("runView.replay")}</Button>
+            {/if}
             {#if run.conversation}
               <Button variant="ghost" icon="message" onclick={() => (run.agent ? store.showAgents(run.agent.slug, "chat", run.conversation ?? null, team) : store.continueConversation())}>{t("runView.continueInChat")}</Button>
             {/if}
@@ -179,6 +185,7 @@
               {#if run.agent}<Markdown text={run.result.text} />{:else}<pre class="selectable font-sans text-md leading-relaxed whitespace-pre-wrap">{run.result.text}</pre>{/if}
             </Card>
           {/if}
+          {#if run.replay}<ReplayCompare original={run.replay.of} replay={run} recorded={run.replay.tools === "recorded"} />{/if}
           {#if notes.length}
             <Card title={t("runView.sharedNotes")} icon="book">
               <ul class="space-y-3">
@@ -323,3 +330,5 @@
     <div class="grid grid-cols-4 gap-3"><div class="skeleton h-20"></div><div class="skeleton h-20"></div><div class="skeleton h-20"></div><div class="skeleton h-20"></div></div>
   </div>
 {/if}
+
+{#if run}<ReplayModal bind:open={replayOpen} runId={run.id} />{/if}

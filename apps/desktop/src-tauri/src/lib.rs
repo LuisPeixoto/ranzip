@@ -114,6 +114,7 @@ pub fn run() {
             commands::list_tools,
             commands::list_runs,
             commands::team_runs,
+            commands::replay_run,
             commands::run_detail,
             commands::start_run,
             commands::watch_run,

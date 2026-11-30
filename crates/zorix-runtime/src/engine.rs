@@ -18,8 +18,8 @@ use zorix_core::{
     ContextBuilder, ContextSettings, CreateOutcome, DelegateRequest, DelegateTask, DelegationPlanner, Error, EventKind,
     EventPublisher, Execution, ExecutionDetail, ExecutionEngine, ExecutionEvent, ExecutionId, ExecutionRepository,
     ExecutionScheduler, ExecutionState, InvalidTransition, ListFilter, MAX_DEPTH, ModelGateway, NewEvent, NewExecution,
-    NoCalibration, PolicyEngine, RecoveryReport, Result, ResultValidator, SettingsCell, SystemClock, TenantId,
-    Timestamp, TokenCalibration, ToolCallRecord, ToolCallStatus, ToolRegistry, Trigger, Usage,
+    NoCalibration, PolicyEngine, RecoveryReport, Replay, ReplayTools, Result, ResultValidator, SettingsCell,
+    SystemClock, TenantId, Timestamp, TokenCalibration, ToolCallRecord, ToolCallStatus, ToolRegistry, Trigger, Usage,
 };
 
 use crate::context::DefaultContextBuilder;
@@ -392,6 +392,50 @@ impl Engine {
             .and_then(|result| result["delegated"].as_array())
             .map(|list| list.iter().filter_map(|d| d["child"].as_str().and_then(|s| s.parse().ok())).collect())
             .unwrap_or_default())
+    }
+
+    /// The request that repeats a finished run on `model`: the same words, the same agent version, the same permissions,
+    /// workspace and limits. It is not part of a conversation and has no parent. The caller creates and starts it.
+    pub async fn replay_request(
+        &self,
+        tenant: &TenantId,
+        id: ExecutionId,
+        model: &str,
+        tools: ReplayTools,
+    ) -> Result<NewExecution> {
+        let source = self.scoped(tenant, id).await?;
+        if !source.state.is_terminal() {
+            return Err(Error::InvalidInput("Only a finished run can be replayed.".into()));
+        }
+        if source.compacted {
+            return Err(Error::InvalidInput(
+                "This run was compacted, so there is no record of its tool calls to replay.".into(),
+            ));
+        }
+        let mut request = source.request.clone();
+        request.model = model.to_string();
+        let mut limits = source.limits;
+        // What it borrowed from its siblings was theirs, not part of what it was first given.
+        limits.max_tool_calls =
+            limits.max_tool_calls.saturating_sub(u32::try_from(source.borrowed.tool_calls).unwrap_or(u32::MAX));
+        limits.max_total_tokens = limits.max_total_tokens.map(|l| l.saturating_sub(source.borrowed.tokens));
+        limits.max_cost_micros = limits.max_cost_micros.map(|l| l.saturating_sub(source.borrowed.cost_micros));
+        Ok(NewExecution {
+            tenant: Some(source.tenant.clone()),
+            conversation: None,
+            parent: None,
+            root: None,
+            depth: 0,
+            request,
+            limits,
+            grants: source.grants.clone(),
+            workspace: source.workspace.clone(),
+            idempotency_key: None,
+            memory: source.memory,
+            agent: source.agent.clone(),
+            ceiling: None,
+            replay: Some(Replay { of: source.id, tools }),
+        })
     }
 
     /// What the finished sub-runs that `parent` is waiting for did not spend of their shares, minus what has been borrowed
