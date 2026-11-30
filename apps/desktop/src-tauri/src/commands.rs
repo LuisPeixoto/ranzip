@@ -279,6 +279,23 @@ pub async fn start_run(state: State<'_, AppState>, request: StartRun) -> Result<
     services.engine.start(&services.tenant, created.id).await.map_err(ui)
 }
 
+/// Run a finished execution again on `model`: from its recording (nothing runs) or with its tools live.
+#[tauri::command]
+pub async fn replay_run(
+    state: State<'_, AppState>,
+    id: String,
+    model: String,
+    live: bool,
+) -> Result<Execution, UiError> {
+    let services = services(&state)?;
+    let id = id_of(&id)?;
+    let tools = if live { zorix_core::ReplayTools::Live } else { zorix_core::ReplayTools::Recorded };
+    let new = services.engine.replay_request(&services.tenant, id, model.trim(), tools).await.map_err(ui)?;
+    let created = services.engine.create(new).await.map_err(ui)?;
+    services.memory.copy_recall(id, created.id).await.map_err(ui)?;
+    services.engine.start(&services.tenant, created.id).await.map_err(ui)
+}
+
 /// Send the events of an execution to the interface, first the ones already stored (after `after_seq`), then live ones,
 /// until the execution finishes or `stop_watch` is called.
 #[tauri::command]

@@ -26,6 +26,8 @@ export interface Usage {
 }
 
 export interface Execution {
+  /** The run this one repeats, and where its tool results come from. */
+  replay?: { of: string; tools: "recorded" | "live" };
   /** What the run may spend. A sub-run's is its share, plus what it borrowed from its siblings. */
   limits?: Limits;
   id: string;
@@ -425,6 +427,8 @@ export const appReady = () => invoke<void>("app_ready");
 export const listTools = () => invoke<ToolSpec[]>("list_tools");
 /** The latest work asked of a team. */
 export const teamRuns = (slug: string) => invoke<Execution[]>("team_runs", { slug });
+/** Run a finished execution again on another model. */
+export const replayRun = (id: string, model: string, live: boolean) => invoke<Execution>("replay_run", { id, model, live });
 export const listRuns = (limit = 50) => invoke<Execution[]>("list_runs", { limit });
 export const runDetail = (id: string) => invoke<RunDetail>("run_detail", { id });
 export const startRun = (request: StartRun) => invoke<Execution>("start_run", { request });
