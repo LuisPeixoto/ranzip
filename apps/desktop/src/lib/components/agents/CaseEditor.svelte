@@ -3,7 +3,7 @@
   import type { EvalCase, EvalCheck } from "../../api.ts";
   import { Button, Field, IconButton, Input, Modal, Select, Switch, Textarea } from "../../ui/index.ts";
 
-  let { open = $bindable(false), initial, onsave }: { open: boolean; initial: EvalCase | null; onsave: (c: EvalCase) => Promise<string | null> } = $props();
+  let { open = $bindable(false), initial, onsave }: { open: boolean; initial: EvalCase | null; onsave: (c: EvalCase) => Promise<{ text: string; code: string | null } | null> } = $props();
 
   type Kind = "contains" | "not_contains" | "regex" | "tool_used" | "tool_not_used" | "max_steps" | "max_tool_calls";
   type Row = { kind: Kind; value: string };
@@ -26,6 +26,7 @@
   let judgeModel = $state("default");
   let passScore = $state("4");
   let error = $state<string | null>(null);
+  let code = $state<string | null>(null);
   let saving = $state(false);
 
   const toRow = (c: EvalCheck): Row | null => {
@@ -82,6 +83,7 @@
   async function save() {
     saving = true;
     error = null;
+    code = null;
     const kept = initial?.checks.filter((c) => !toRow(c)) ?? [];
     const result = await onsave({
       name: name.trim(),
@@ -94,14 +96,15 @@
       allow_writes: initial?.allow_writes ?? false,
     });
     saving = false;
-    if (result) error = result;
+    code = result?.code ?? null;
+    if (result) error = result.text;
     else open = false;
   }
 </script>
 
 <Modal bind:open title={initial ? tr("agents.caseEditor.editCase") : tr("agents.caseEditor.newCase")} icon="flask" size="lg">
   <div class="space-y-4">
-    <Field label={tr("common.name")} required error={error?.includes("name") ? error : null}>{#snippet children(f)}<Input id={f.id} bind:value={name} maxlength={80} placeholder="cites-its-sources" disabled={!!initial} />{/snippet}</Field>
+    <Field label={tr("common.name")} required error={code === "case.name_length" ? error : null}>{#snippet children(f)}<Input id={f.id} bind:value={name} maxlength={80} placeholder="cites-its-sources" disabled={!!initial} />{/snippet}</Field>
     <Field label={tr("common.whatToAsk")} required>{#snippet children(f)}<Textarea id={f.id} rows={4} bind:value={prompt} placeholder={tr("agents.caseEditor.whatIsTheBoiling")} />{/snippet}</Field>
     <Field label={tr("agents.caseEditor.tags")} hint={tr("agents.caseEditor.commaSeparatedRunOnly")}>{#snippet children(f)}<Input id={f.id} bind:value={tags} placeholder={tr("agents.caseEditor.smokeCitations")} />{/snippet}</Field>
 

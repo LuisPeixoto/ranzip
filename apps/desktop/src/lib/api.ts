@@ -445,7 +445,7 @@ export function watchRun(id: string, afterSeq: number, onEvent: (event: ExecEven
   return invoke<void>("watch_run", { id, afterSeq, onEvent: channel });
 }
 
-export { type UiError, errorText } from "./errors.ts";
+export { type UiError, errorCode, errorText } from "./errors.ts";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Integrations: MCP servers, connections and the sandbox

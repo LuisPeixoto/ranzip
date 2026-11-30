@@ -17,6 +17,7 @@
     evalRunning,
     evalRuns,
     evalStart,
+    errorCode,
   } from "../../api.ts";
   import { ago, shorten } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
@@ -99,13 +100,13 @@
     }
   }
 
-  async function saveCase(c: EvalCase): Promise<string | null> {
+  async function saveCase(c: EvalCase): Promise<{ text: string; code: string | null } | null> {
     try {
       await evalPutCase(slug, c);
       await load();
       return null;
     } catch (e) {
-      return errorText(e);
+      return { text: errorText(e), code: errorCode(e) };
     }
   }
 

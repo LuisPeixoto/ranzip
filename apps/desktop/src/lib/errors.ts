@@ -11,6 +11,11 @@ export interface UiError {
 const isUiError = (value: unknown): value is UiError =>
   typeof value === "object" && value !== null && typeof (value as UiError).code === "string" && typeof (value as UiError).message === "string";
 
+/** The code of what an invoke rejected with, for a screen that marks the field it is about. */
+export function errorCode(error: unknown): string | null {
+  return isUiError(error) ? error.code : null;
+}
+
 /** Turn whatever an invoke rejected with into a sentence in the active language. A code this interface does not know shows its English sentence. */
 export function errorText(error: unknown): string {
   if (isUiError(error)) {

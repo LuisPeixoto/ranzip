@@ -19,6 +19,7 @@ use crate::ids::{AgentId, ConversationId, EvalCaseId, EvalRunId, ExecutionId, Te
 use crate::memory::MemoryOptions;
 use crate::model::GenerationParams;
 use crate::permission::{Grants, validate_tool_pattern};
+use crate::reason::Reason;
 use crate::time::Timestamp;
 
 /// The metadata key that marks an execution as part of an evaluation. Such runs are not recorded as past work.
@@ -33,6 +34,11 @@ pub const MAX_SKILLS_PER_AGENT: usize = 32;
 pub const MAX_INSTRUCTIONS: usize = 50_000;
 /// Most characters of a description.
 pub const MAX_DESCRIPTION: usize = 280;
+
+/// A refusal with a code the interface writes in its own words (ADR-0040).
+fn refused<const N: usize>(code: &'static str, args: [(&'static str, String); N]) -> Error {
+    Error::Refused(Box::new(Reason::new(code, args)))
+}
 
 /// An agent's short name: lowercase letters, digits and single hyphens, 1 to 48 characters.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -294,58 +300,57 @@ impl AgentSpec {
 
     /// Check everything a person typed.
     pub fn validate(&self) -> Result<()> {
-        let bad = |what: String| Err(Error::InvalidInput(what));
         if self.name.trim().is_empty() || self.name.chars().count() > 80 {
-            return bad("The name has 1 to 80 characters.".into());
+            return Err(refused("agent.name_length", []));
         }
         if self.description.chars().count() > MAX_DESCRIPTION {
-            return bad(format!("The description has {MAX_DESCRIPTION} characters at most."));
+            return Err(refused("agent.description_length", [("max", MAX_DESCRIPTION.to_string())]));
         }
         if self.instructions.chars().count() > MAX_INSTRUCTIONS {
-            return bad(format!("The instructions have {MAX_INSTRUCTIONS} characters at most."));
+            return Err(refused("agent.instructions_length", [("max", MAX_INSTRUCTIONS.to_string())]));
         }
         if !["accent", "ok", "warn", "err", "info", "muted"].contains(&self.avatar.color.as_str())
             || self.avatar.emoji.trim().is_empty()
             || self.avatar.emoji.chars().count() > 8
         {
-            return bad("The avatar is one emoji and one of the colours accent, ok, warn, err, info or muted.".into());
+            return Err(refused("agent.avatar", []));
         }
         if self.skills.len() > MAX_SKILLS_PER_AGENT {
-            return bad(format!("An agent names {MAX_SKILLS_PER_AGENT} skills at most."));
+            return Err(refused("agent.skills_max", [("max", MAX_SKILLS_PER_AGENT.to_string())]));
         }
         let mut seen = std::collections::HashSet::new();
         for pin in &self.skills {
             if !valid_skill_name(&pin.name) {
-                return bad(format!("“{}” is not a skill name.", pin.name));
+                return Err(refused("agent.skill_name", [("name", pin.name.clone())]));
             }
             if pin.hash.len() != 64 || !pin.hash.chars().all(|c| c.is_ascii_hexdigit()) {
-                return bad(format!("The hash of the skill {} is not a SHA-256.", pin.name));
+                return Err(refused("agent.skill_hash", [("name", pin.name.clone())]));
             }
             if !seen.insert(&pin.name) {
-                return bad(format!("The skill {} is named twice.", pin.name));
+                return Err(refused("agent.skill_twice", [("name", pin.name.clone())]));
             }
         }
         if self.tools.len() > 64 || self.access.len() > 64 {
-            return bad("An agent has 64 tool patterns and 64 access entries at most.".into());
+            return Err(refused("agent.access_max", []));
         }
         for pattern in &self.tools {
             validate_tool_pattern(pattern).map_err(Error::InvalidInput)?;
         }
         self.grants()?;
         if self.models.default.trim().is_empty() {
-            return bad("Choose the model the agent uses by default.".into());
+            return Err(refused("agent.model_missing", []));
         }
         if self.models.allowed.len() > 32 {
-            return bad("An agent allows 32 model patterns at most.".into());
+            return Err(refused("agent.model_patterns_max", []));
         }
         for pattern in &self.models.allowed {
             validate_model_pattern(pattern).map_err(Error::InvalidInput)?;
         }
         if self.metadata.len() > 32 || self.metadata.iter().any(|(k, v)| k.len() > 64 || v.len() > 512) {
-            return bad("Metadata has 32 entries at most, with short keys and values.".into());
+            return Err(refused("agent.metadata_max", []));
         }
         if self.expected_output.as_ref().is_some_and(|schema| schema.to_string().len() > 64 * 1024) {
-            return bad("The expected output schema is larger than 64 KB.".into());
+            return Err(refused("agent.schema_large", []));
         }
         Ok(())
     }
@@ -390,26 +395,25 @@ pub struct Team {
 impl Team {
     /// Check what a person typed.
     pub fn validate(&self) -> Result<()> {
-        let bad = |what: String| Err(Error::InvalidInput(what));
         if self.name.trim().is_empty() || self.name.chars().count() > 80 {
-            return bad("The name has 1 to 80 characters.".into());
+            return Err(refused("team.name_length", []));
         }
         if self.description.chars().count() > MAX_DESCRIPTION {
-            return bad(format!("The description has {MAX_DESCRIPTION} characters at most."));
+            return Err(refused("team.description_length", [("max", MAX_DESCRIPTION.to_string())]));
         }
         if self.members.len() > 12 {
-            return bad("A team has 12 members at most.".into());
+            return Err(refused("team.members_max", []));
         }
         if self.members.contains(&self.lead) {
-            return bad("The lead is not also a member: the lead asks the members.".into());
+            return Err(refused("team.lead_is_member", []));
         }
         for (i, member) in self.members.iter().enumerate() {
             if self.members[..i].contains(member) {
-                return bad(format!("{member} is in the team twice."));
+                return Err(refused("team.member_twice", [("member", member.to_string())]));
             }
         }
         if !["accent", "ok", "warn", "err", "info", "muted"].contains(&self.avatar.color.as_str()) {
-            return bad("The colour is accent, ok, warn, err, info or muted.".into());
+            return Err(refused("team.colour", []));
         }
         Ok(())
     }
@@ -680,18 +684,17 @@ pub struct EvalCase {
 impl EvalCase {
     /// Check what a person typed.
     pub fn validate(&self) -> Result<()> {
-        let bad = |what: &str| Err(Error::InvalidInput(what.to_string()));
         if self.name.trim().is_empty() || self.name.len() > 80 {
-            return bad("A case name has 1 to 80 characters.");
+            return Err(refused("case.name_length", []));
         }
         if self.prompt.trim().is_empty() || self.prompt.chars().count() > 20_000 {
-            return bad("A case prompt has 1 to 20000 characters.");
+            return Err(refused("case.prompt_length", []));
         }
         if self.checks.is_empty() && self.judge.is_none() {
-            return bad("A case needs at least one check or a judge.");
+            return Err(refused("case.needs_check", []));
         }
         if self.checks.len() > 32 || self.tags.len() > 16 || self.approve.len() > 16 {
-            return bad("A case has 32 checks, 16 tags and 16 approvals at most.");
+            return Err(refused("case.too_much", []));
         }
         for pattern in self.approve.iter().chain(self.checks.iter().filter_map(|c| match c {
             EvalCheck::ToolUsed { pattern, .. } | EvalCheck::ToolNotUsed { pattern } => Some(pattern),
@@ -707,7 +710,7 @@ impl EvalCase {
         if let Some(judge) = &self.judge
             && (judge.rubric.trim().is_empty() || !(1..=5).contains(&judge.pass_score))
         {
-            return bad("A judge needs a rubric and a pass score from 1 to 5.");
+            return Err(refused("case.judge", []));
         }
         Ok(())
     }

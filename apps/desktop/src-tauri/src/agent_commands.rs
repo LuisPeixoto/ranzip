@@ -638,7 +638,10 @@ pub struct SaveTeam {
 #[tauri::command]
 pub async fn team_save(state: State<'_, AppState>, team: SaveTeam) -> Result<TeamView, UiError> {
     let services = services(&state)?;
-    let slug = |s: &str| zorix_core::AgentSlug::new(s).map_err(text);
+    let slug = |s: &str| {
+        zorix_core::AgentSlug::new(s)
+            .map_err(|_| text(zorix_hub::HubError::coded("agent.slug_invalid", [("value", s.to_string())])))
+    };
     let mut avatar = zorix_core::Avatar::default();
     if let Some(emoji) = team.emoji.filter(|e| !e.trim().is_empty()) {
         avatar.emoji = emoji;
