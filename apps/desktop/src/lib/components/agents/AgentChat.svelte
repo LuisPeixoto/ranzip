@@ -253,7 +253,7 @@
           onclick={() => select(t.conversation)}
         >
           <span class="block truncate text-md font-medium">{shorten(t.title, 48)}</span>
-          <span class="mt-0.5 flex justify-between text-xs text-muted"><span>{t.runs} message{t.runs === 1 ? "" : "s"}</span><span class="tnum">{ago(t.last_at)}</span></span>
+          <span class="mt-0.5 flex justify-between text-xs text-muted"><span>{tr("agents.agentChat.messageCount", { count: t.runs })}</span><span class="tnum">{ago(t.last_at)}</span></span>
         </button>
       {:else}
         <p class="px-2.5 py-2 text-sm text-muted">{tr("agents.agentChat.noConversationsYet")}</p>
@@ -378,10 +378,10 @@
     <Card title={tr("agents.agentChat.thisConversation")} icon="message">
       <KeyValue
         items={[
-          { key: "Spent", value: usd(spent), mono: true },
-          { key: "Model steps", value: modelSteps, mono: true },
-          { key: "Messages", value: runs.length, mono: true },
-          { key: "Model", value: spec.models.default, mono: true },
+          { key: tr("agents.agentChat.key.spent"), value: usd(spent), mono: true },
+          { key: tr("agents.agentChat.key.modelSteps"), value: modelSteps, mono: true },
+          { key: tr("agents.agentChat.key.messages"), value: runs.length, mono: true },
+          { key: tr("agents.agentChat.key.model"), value: spec.models.default, mono: true },
         ]}
       />
     </Card>

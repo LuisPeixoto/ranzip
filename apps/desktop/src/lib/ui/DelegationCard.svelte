@@ -76,7 +76,7 @@
               <span class="flex items-baseline gap-2"><span class="text-md font-medium">{r.name}</span><span class="mono text-xs text-faint">{r.agent}</span></span>
               <span class="block truncate text-sm text-muted">{r.task}</span>
             </button>
-            <span class="hidden items-center gap-2 text-xs text-muted tabular-nums sm:flex"><Sparkbar value={r.cost_micros} max={total} label={t("common.shareOfTheCost", { name: r.name })} />{r.steps} step{r.steps === 1 ? "" : "s"}</span>
+            <span class="hidden items-center gap-2 text-xs text-muted tabular-nums sm:flex"><Sparkbar value={r.cost_micros} max={total} label={t("common.shareOfTheCost", { name: r.name })} />{t("format.stepCount", { count: r.steps })}</span>
             <Badge tone={look.tone} live={look.live} dot>{look.text}</Badge>
             {#if onopen}<button type="button" class="grid size-7 place-items-center rounded-lg text-faint transition hover:bg-hover hover:text-fg" aria-label={t("ui.delegationCard.openTheRunOf", { name: r.name })} onclick={() => onopen?.(r.id)}><Icon name="external" size={14} /></button>{/if}
           </div>

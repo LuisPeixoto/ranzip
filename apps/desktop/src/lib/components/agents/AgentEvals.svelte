@@ -128,7 +128,7 @@
       <div class="mb-3 flex flex-wrap items-center gap-3">
         <h2 id="results-title" class="text-lg font-semibold">{tr("agents.agentEvals.results")}</h2>
         {#if counts.fixed || counts.broke}
-          <span class="flex gap-1.5 text-xs"><Badge tone="ok">{counts.fixed} fixed</Badge><Badge tone={counts.broke ? "err" : "muted"}>{counts.broke} broke</Badge><span class="self-center text-faint">{tr("agents.agentEvals.sinceTheRunBefore")}</span></span>
+          <span class="flex gap-1.5 text-xs"><Badge tone="ok">{tr("agents.agentEvals.fixed", { count: counts.fixed })}</Badge><Badge tone={counts.broke ? "err" : "muted"}>{tr("agents.agentEvals.broke", { count: counts.broke })}</Badge><span class="self-center text-faint">{tr("agents.agentEvals.sinceTheRunBefore")}</span></span>
         {/if}
         <span class="flex-1"></span>
         <Input class="w-64" size="sm" bind:value={models} placeholder={tr("agents.agentEvals.otherModelsToTry")} aria-label={tr("agents.agentEvals.modelsToTry")} disabled={running} />
@@ -179,7 +179,7 @@
             <div class="min-w-0 flex-1">
               <p class="mono text-md font-medium">{c.case.name}</p>
               <p class="mt-0.5 line-clamp-2 text-sm text-muted">{c.case.prompt}</p>
-              <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-faint">{c.case.checks.length} check{c.case.checks.length === 1 ? "" : "s"}{#if c.case.judge}<Badge tone="accent">graded</Badge>{/if}{#each c.case.tags as t (t)}<Badge tone="muted">{t}</Badge>{/each}</p>
+              <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-faint">{tr("agents.agentEvals.checkCount", { count: c.case.checks.length })}{#if c.case.judge}<Badge tone="accent">{tr("agents.agentEvals.graded")}</Badge>{/if}{#each c.case.tags as t (t)}<Badge tone="muted">{t}</Badge>{/each}</p>
             </div>
             <IconButton icon="edit" label={tr("agents.agentEvals.edit", { name: c.case.name })} onclick={() => { editing = c.case; editorOpen = true; }} />
             <IconButton icon="trash" label={tr("agents.agentEvals.delete", { name: c.case.name })} onclick={() => removeCase(c.case.name)} />

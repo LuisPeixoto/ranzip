@@ -109,7 +109,7 @@
                 <span class="mt-4 flex flex-wrap items-center gap-1.5">
                   <Badge tone="accent">v{card.version}</Badge>
                   <Badge tone="muted">{card.default_model}</Badge>
-                  {#if card.skills.length}<Badge tone="muted">{card.skills.length} skill{card.skills.length === 1 ? "" : "s"}</Badge>{/if}
+                  {#if card.skills.length}<Badge tone="muted">{tr("agents.agents.skillCount", { count: card.skills.length })}</Badge>{/if}
                 </span>
               </button>
               </li>
@@ -132,7 +132,7 @@
                       <h3 class="text-md font-semibold">{t.name}</h3>
                       <p class="mt-0.5 text-sm text-muted">{t.description}</p>
                       <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint">
-                        <Icon name="file-text" size={12} /> {t.skills.join(", ")} <span aria-hidden="true">·</span> <Icon name="flask" size={12} /> {t.cases} checks
+                        <Icon name="file-text" size={12} /> {t.skills.join(", ")} <span aria-hidden="true">·</span> <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
                       </p>
                     </div>
                     <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.add", { name: t.name })}>{tr("common.add")}</Button>

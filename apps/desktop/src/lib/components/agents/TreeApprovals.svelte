@@ -27,7 +27,7 @@
     <header class="flex items-center gap-2.5 border-b border-line-soft bg-warn/8 px-4 py-2.5">
       <Icon name="shield" size={16} class="text-warn" />
       <p class="min-w-0 flex-1 text-md font-semibold"><span class="mono">{item.approval.tool}</span> <span class="font-normal text-muted">{t("agents.treeApprovals.needsYourApproval")}</span></p>
-      <Badge tone="warn">{item.agent ? t("agents.treeApprovals.askedBy", { agent: item.agent }) : "sub-run"}{item.depth > 1 ? t("agents.treeApprovals.level", { depth: item.depth }) : ""}</Badge>
+      <Badge tone="warn">{item.agent ? t("agents.treeApprovals.askedBy", { agent: item.agent }) : t("agents.treeApprovals.subRun")}{item.depth > 1 ? t("agents.treeApprovals.level", { depth: item.depth }) : ""}</Badge>
     </header>
     <div class="space-y-3 p-4">
       <p class="text-sm text-muted">{item.approval.reason}</p>
