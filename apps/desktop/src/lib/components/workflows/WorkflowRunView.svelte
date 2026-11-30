@@ -104,7 +104,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-xl font-semibold">{t("common.run")} <span class="mono">#{shortId(run.id)}</span></h1>
           <Badge tone={TONE[run.state]} dot={run.state === "running" || run.state === "waiting"} live={run.state === "running" || run.state === "waiting"}>{RUN_STATE_LABEL[run.state]}</Badge>
-          <Badge tone="muted" variant="outline">{run.version ? `v${run.version}` : "draft"}</Badge>
+          <Badge tone="muted" variant="outline">{run.version ? `v${run.version}` : t("workflows.workflowRunView.draft")}</Badge>
           {#if run.test}<Badge tone="accent">{t("workflows.workflowRunView.testRun")}</Badge>{/if}
         </div>
       </div>
@@ -186,10 +186,10 @@
 
         <KeyValue
           items={[
-            { key: "Started by", value: run.fired.label },
-            { key: "Version", value: run.version ? `v${run.version}` : "the draft (a test)" },
-            { key: "Cost", value: usd(run.cost_micros) },
-            { key: "Budget", value: run.spec.budget_micros ? `${usd(run.cost_micros)} of ${usd(run.spec.budget_micros)}` : "No limit" },
+            { key: t("workflows.workflowRunView.startedBy"), value: run.fired.label },
+            { key: t("workflows.workflowRunView.version"), value: run.version ? `v${run.version}` : t("workflows.workflowRunView.theDraft") },
+            { key: t("workflows.workflowRunView.cost"), value: usd(run.cost_micros) },
+            { key: t("workflows.workflowRunView.budget"), value: run.spec.budget_micros ? t("workflows.workflowRunView.spentOf", { spent: usd(run.cost_micros), budget: usd(run.spec.budget_micros) }) : t("workflows.workflowRunView.noLimit") },
           ]}
         />
       </aside>
