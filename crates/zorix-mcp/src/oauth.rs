@@ -294,26 +294,29 @@ pub struct LoginSummary {
 /// Signs in to one server and keeps its tokens.
 pub struct OAuthClient {
     http: Client,
+    /// For a server on this computer, which is not behind the system's proxy.
+    local: Client,
     vault: Vault,
     clock: Arc<dyn Clock>,
     /// A reach chosen by the host instead of the one the server's own address gives.
     reach: Option<Reach>,
 }
 
-fn http_client() -> Result<Client, McpError> {
+/// A client for sign-in requests; `direct` skips the system's proxy, for a server on this computer.
+fn http_client(direct: bool) -> Result<Client, McpError> {
     let _ = rustls::crypto::ring::default_provider().install_default();
-    Client::builder()
+    let builder = Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .user_agent(concat!("zorix/", env!("CARGO_PKG_VERSION")))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| McpError::Spawn(format!("could not start the HTTP client: {e}")))
+        .redirect(reqwest::redirect::Policy::none());
+    let builder = if direct { builder.no_proxy() } else { builder };
+    builder.build().map_err(|e| McpError::Spawn(format!("could not start the HTTP client: {e}")))
 }
 
 impl OAuthClient {
     /// A sign-in client that keeps its tokens in `vault`.
     pub fn new(vault: Vault, clock: Arc<dyn Clock>) -> Result<Self, McpError> {
-        Ok(Self { http: http_client()?, vault, clock, reach: None })
+        Ok(Self { http: http_client(false)?, local: http_client(true)?, vault, clock, reach: None })
     }
 
     /// Never let the server send the sign-in to a private address, even when the server's own address is private. For a host that
@@ -326,8 +329,8 @@ impl OAuthClient {
     /// Ask the server what it wants, with no token, and read its challenge.
     async fn challenge(&self, server: &Url) -> Result<Challenge, McpError> {
         let body = json!({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": modern_meta()}});
-        let response = self
-            .http
+        let client = if server.host_str().is_some_and(zorix_providers::is_loopback) { &self.local } else { &self.http };
+        let response = client
             .post(server.clone())
             .header("Accept", "application/json, text/event-stream")
             .header("Content-Type", "application/json")
