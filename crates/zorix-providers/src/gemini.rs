@@ -300,6 +300,10 @@ pub fn build_request(
     if let Some(max) = request.params.max_output_tokens {
         generation.insert("maxOutputTokens".into(), json!(u64::from(max).min(ceiling)));
     }
+    if request.model.starts_with("gemini-2.5") || request.model.starts_with("gemini-3") {
+        // The thinking models give a readable summary of their thoughts only when it is asked for.
+        generation.insert("thinkingConfig".into(), json!({"includeThoughts": true}));
+    }
     if !generation.is_empty() {
         body.insert("generationConfig".into(), Value::Object(generation));
     }
@@ -323,7 +327,7 @@ impl GeminiAggregator {
         Self::default()
     }
 
-    /// Pass the answer's text on as it arrives (the model's thoughts stay out).
+    /// Pass the answer's text on as it arrives, and its thoughts apart from it.
     pub fn with_sink(mut self, sink: Arc<dyn TextSink>) -> Self {
         self.sink = Some(sink);
         self
@@ -354,12 +358,12 @@ impl GeminiAggregator {
         }
         if let Some(candidate) = chunk["candidates"].get(0) {
             for part in candidate["content"]["parts"].as_array().into_iter().flatten() {
-                if let (Some(sink), Some(piece), false) = (
-                    &self.sink,
-                    part["text"].as_str().filter(|t| !t.is_empty()),
-                    part["thought"].as_bool() == Some(true),
-                ) {
-                    sink.text(piece);
+                if let (Some(sink), Some(piece)) = (&self.sink, part["text"].as_str().filter(|t| !t.is_empty())) {
+                    if part["thought"].as_bool() == Some(true) {
+                        sink.reasoning(piece);
+                    } else {
+                        sink.text(piece);
+                    }
                 }
                 self.parts.push(part.clone());
             }
@@ -401,8 +405,10 @@ impl GeminiAggregator {
         }
         let mut text = String::new();
         let mut calls: Vec<ToolCallRequest> = Vec::new();
+        let mut reasoning = String::new();
         for part in &self.parts {
             if part["thought"].as_bool() == Some(true) {
+                reasoning.push_str(part["text"].as_str().unwrap_or(""));
                 continue;
             }
             if let Some(t) = part["text"].as_str() {
@@ -442,6 +448,7 @@ impl GeminiAggregator {
         let model = if self.model.is_empty() { requested_model.to_string() } else { self.model };
         let mut response = ModelResponse::new(model.clone(), text, calls, usage, finish);
         response.provider = Some("gemini".into());
+        response.reasoning = Some(reasoning).filter(|r| !r.is_empty());
         // Keep the model's own turn, with its signatures, for the next call.
         response.native = Some(NativeTurn {
             provider: "gemini".into(),

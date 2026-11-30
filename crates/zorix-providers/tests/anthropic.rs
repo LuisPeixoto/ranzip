@@ -201,13 +201,15 @@ async fn the_request_follows_the_rules_of_the_current_api_version() {
     call(&gateway(&server, with_key()), request(base_messages())).await.unwrap();
 
     let body = &bodies(&server).await[0];
-    for forbidden in ["temperature", "top_p", "top_k", "thinking", "tool_choice", "budget_tokens"] {
+    for forbidden in ["temperature", "top_p", "top_k", "tool_choice", "budget_tokens"] {
         assert!(body.get(forbidden).is_none(), "{forbidden} must not be sent");
     }
     assert_eq!(body["model"], "claude-opus-5-5");
     assert_eq!(body["stream"], true);
     assert_eq!(body["max_tokens"], 64_000);
     assert_eq!(body["output_config"], json!({"effort": "high"}));
+    // Only to read what the model thinks anyway: no budget, and thinking is not turned on or off.
+    assert_eq!(body["thinking"], json!({"type": "adaptive", "display": "summarized"}));
     assert_eq!(body["cache_control"], json!({"type": "ephemeral"}));
     assert_eq!(body["system"], json!([{"type": "text", "text": "You are inside ZORIX."}]));
     assert_eq!(

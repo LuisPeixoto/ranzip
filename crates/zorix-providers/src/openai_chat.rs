@@ -63,6 +63,13 @@ impl OpenAiChatGateway {
     }
 }
 
+/// What a model wrote between `<think>` tags, the part [`strip_think`] takes out.
+pub fn think_spans(text: &str) -> String {
+    let mut filter = crate::adapter::ThinkFilter::default();
+    filter.push(text);
+    filter.take_thought()
+}
+
 /// Remove `<think>…</think>` blocks that some models write into their answer.
 pub fn strip_think(text: &str) -> String {
     let mut out = String::new();
@@ -169,6 +176,7 @@ struct PartialCall {
 pub struct ChatAggregator {
     sink: Option<Arc<dyn TextSink>>,
     think: crate::adapter::ThinkFilter,
+    reasoning: String,
     model: String,
     text: String,
     calls: BTreeMap<u64, PartialCall>,
@@ -224,10 +232,21 @@ impl ChatAggregator {
         }
         for choice in chunk["choices"].as_array().into_iter().flatten() {
             let delta = &choice["delta"];
+            // Servers of reasoning models send the thoughts apart from the answer, under one of two names.
+            if let Some(piece) = delta["reasoning_content"].as_str().or_else(|| delta["reasoning"].as_str()) {
+                self.reasoning.push_str(piece);
+                if let (Some(sink), false) = (&self.sink, piece.is_empty()) {
+                    sink.reasoning(piece);
+                }
+            }
             if let Some(text) = delta["content"].as_str() {
                 self.text.push_str(text);
                 if let Some(sink) = &self.sink {
                     let visible = self.think.push(text);
+                    let thought = self.think.take_thought();
+                    if !thought.is_empty() {
+                        sink.reasoning(&thought);
+                    }
                     if !visible.is_empty() {
                         sink.text(&visible);
                     }
@@ -305,7 +324,9 @@ impl ChatAggregator {
             None => Usage { model_calls: 1, ..Usage::default() },
         };
         let model = if self.model.is_empty() { requested_model.to_string() } else { self.model };
-        Ok(ModelResponse::new(model, strip_think(&self.text), calls, usage, finish))
+        let mut response = ModelResponse::new(model, strip_think(&self.text), calls, usage, finish);
+        response.reasoning = Some(self.reasoning + &think_spans(&self.text)).filter(|r| !r.is_empty());
+        Ok(response)
     }
 }
 

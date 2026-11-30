@@ -97,6 +97,7 @@ impl ToolNameMap {
 pub struct ThinkFilter {
     inside: bool,
     held: String,
+    thought: String,
 }
 
 impl ThinkFilter {
@@ -107,7 +108,9 @@ impl ThinkFilter {
         loop {
             let tag = if self.inside { "</think>" } else { "<think>" };
             if let Some(at) = self.held.find(tag) {
-                if !self.inside {
+                if self.inside {
+                    self.thought.push_str(&self.held[..at]);
+                } else {
                     out.push_str(&self.held[..at]);
                 }
                 self.held.drain(..at + tag.len());
@@ -124,12 +127,19 @@ impl ThinkFilter {
                 })
                 .unwrap_or(0);
             let cut = self.held.len() - keep;
-            if !self.inside {
+            if self.inside {
+                self.thought.push_str(&self.held[..cut]);
+            } else {
                 out.push_str(&self.held[..cut]);
             }
             self.held.drain(..cut);
             return out;
         }
+    }
+
+    /// What was inside the tags since the last time this was asked.
+    pub fn take_thought(&mut self) -> String {
+        std::mem::take(&mut self.thought)
     }
 
     /// What is still held when the stream ends: a half tag outside thinking is only text.

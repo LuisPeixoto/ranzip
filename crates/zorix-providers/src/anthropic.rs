@@ -1,7 +1,8 @@
 //! The adapter for Anthropic's Messages API (ADR-0009, ADR-0012).
 //!
 //! Choices that come from the API's own rules: the API version `2026-10-21` rejects `temperature`, `top_p` and `top_k`, so
-//! they are never sent; current models always think, so `thinking` is omitted and depth is set with `output_config.effort`;
+//! they are never sent; current models think by themselves, so `thinking` is sent only to ask them for a readable account of it
+//! (`display`), and depth is set with `output_config.effort`;
 //! thinking blocks are bound to the conversation, so the raw assistant turn is kept and replayed unchanged.
 
 use std::collections::HashMap;
@@ -32,6 +33,15 @@ pub const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 /// Models that do not take `output_config.effort`.
 const NO_EFFORT: &[&str] =
     &["claude-3", "claude-haiku-4", "claude-sonnet-4-5", "claude-opus-4-1", "claude-opus-4-0", "claude-sonnet-4-0"];
+
+/// Models that think by default and take `thinking.display`. For the others, asking would turn thinking on, so they are left as
+/// they are and their thinking is shown only when the provider sends it anyway.
+const THINKS_UNASKED: &[&str] =
+    &["claude-fable-5", "claude-mythos-5", "claude-opus-5", "claude-sonnet-5", "claude-haiku-5-5"];
+
+fn thinks_unasked(model: &str) -> bool {
+    THINKS_UNASKED.iter().any(|prefix| model.starts_with(prefix))
+}
 
 /// Models for which the server-side fallback is on by default.
 const FALLBACK_MODELS: &[&str] = &["claude-fable-5", "claude-mythos-5", "claude-opus-5", "claude-sonnet-5-5"];
@@ -234,6 +244,11 @@ pub fn build_request(
         let effort = request.params.effort.unwrap_or(options.default_effort);
         body.insert("output_config".into(), json!({"effort": effort_name(effort)}));
     }
+    if thinks_unasked(&request.model) {
+        // These models think whether or not they are asked, and answer with the text of it left out unless a readable summary is
+        // asked for. Nothing else changes: the same thinking happens and is billed either way.
+        body.insert("thinking".into(), json!({"type": "adaptive", "display": "summarized"}));
+    }
     if fallbacks {
         body.insert("fallbacks".into(), json!("default"));
     }
@@ -323,7 +338,13 @@ impl Aggregator {
                                 sink.text(piece);
                             }
                         }
-                        "thinking_delta" => block.text.push_str(delta["thinking"].as_str().unwrap_or("")),
+                        "thinking_delta" => {
+                            let piece = delta["thinking"].as_str().unwrap_or("");
+                            block.text.push_str(piece);
+                            if let (Some(sink), false) = (&self.sink, piece.is_empty()) {
+                                sink.reasoning(piece);
+                            }
+                        }
                         "input_json_delta" => block.json.push_str(delta["partial_json"].as_str().unwrap_or("")),
                         "signature_delta" => block.value["signature"] = delta["signature"].clone(),
                         _ => {}
@@ -364,6 +385,7 @@ impl Aggregator {
         let mut content: Vec<Value> = Vec::new();
         let mut text = String::new();
         let mut calls: Vec<ToolCallRequest> = Vec::new();
+        let mut reasoning: Vec<String> = Vec::new();
         for block in self.blocks.into_iter().flatten() {
             let mut value = block.value;
             match value["type"].as_str().unwrap_or("") {
@@ -371,7 +393,12 @@ impl Aggregator {
                     text.push_str(&block.text);
                     value["text"] = json!(block.text);
                 }
-                "thinking" => value["thinking"] = json!(block.text),
+                "thinking" => {
+                    if !block.text.is_empty() {
+                        reasoning.push(block.text.clone());
+                    }
+                    value["thinking"] = json!(block.text);
+                }
                 "tool_use" => {
                     let arguments = if block.json.trim().is_empty() {
                         json!({})
@@ -406,6 +433,7 @@ impl Aggregator {
         let mut response = ModelResponse::new(model, text, calls, Usage { model_calls: 1, ..self.usage }, finish);
         response.provider = Some("anthropic".into());
         response.native = native;
+        response.reasoning = Some(reasoning.join("\n\n")).filter(|r| !r.is_empty());
         Ok(response)
     }
 }
@@ -508,5 +536,21 @@ impl ModelGateway for AnthropicGateway {
 
     fn describe(&self, model: &str) -> Option<ModelProfile> {
         self.catalog.get(&self.name, model).map(|m| m.profile())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_readable_account_of_thinking_is_asked_only_where_it_changes_nothing_else() {
+        for model in ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"] {
+            assert!(thinks_unasked(model), "{model}");
+        }
+        // These would start thinking if asked, or refuse the setting.
+        for model in ["claude-opus-4-8", "claude-opus-4-5", "claude-sonnet-4-6", "claude-haiku-4-5"] {
+            assert!(!thinks_unasked(model), "{model}");
+        }
     }
 }

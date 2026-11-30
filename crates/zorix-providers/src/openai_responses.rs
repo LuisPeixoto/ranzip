@@ -53,6 +53,8 @@ pub struct OpenAiResponsesGateway {
     options: OpenAiOptions,
     /// Set when the API refused our reasoning items, so later calls send the portable form.
     replay_refused: AtomicBool,
+    /// Set when the API refused to summarise the reasoning, so later calls do not ask.
+    summary_refused: AtomicBool,
 }
 
 impl OpenAiResponsesGateway {
@@ -77,6 +79,7 @@ impl OpenAiResponsesGateway {
             catalog,
             options,
             replay_refused: AtomicBool::new(false),
+            summary_refused: AtomicBool::new(false),
         })
     }
 }
@@ -175,7 +178,9 @@ pub fn build_request(request: &ModelRequest, options: &OpenAiOptions, replay_nat
     }
     if is_reasoning(&request.model, options) {
         let effort = request.params.effort.unwrap_or(options.default_effort);
-        body.insert("reasoning".into(), json!({"effort": effort_name(effort)}));
+        // `summary` asks for a readable account of the reasoning; an organisation that may not have one refuses it, and the
+        // call is then made without it (see `generate_live`).
+        body.insert("reasoning".into(), json!({"effort": effort_name(effort), "summary": "auto"}));
         // Without server-side storage the reasoning comes back encrypted, to be sent back with the tool outputs.
         body.insert("include".into(), json!(["reasoning.encrypted_content"]));
     }
@@ -234,6 +239,11 @@ impl ResponsesAggregator {
             "response.output_text.delta" => {
                 if let (Some(sink), Some(piece)) = (&self.sink, value["delta"].as_str().filter(|d| !d.is_empty())) {
                     sink.text(piece);
+                }
+            }
+            "response.reasoning_summary_text.delta" => {
+                if let (Some(sink), Some(piece)) = (&self.sink, value["delta"].as_str().filter(|d| !d.is_empty())) {
+                    sink.reasoning(piece);
                 }
             }
             "response.completed" | "response.incomplete" => self.done = Some(value["response"].clone()),
@@ -311,6 +321,14 @@ impl ResponsesAggregator {
         };
         let model = response["model"].as_str().filter(|m| !m.is_empty()).unwrap_or(requested_model).to_string();
         let mut result = ModelResponse::new(model.clone(), text, calls, usage, finish);
+        // The summaries of the reasoning items, in order.
+        let summaries: Vec<&str> = items
+            .iter()
+            .filter(|item| item["type"] == "reasoning")
+            .flat_map(|item| item["summary"].as_array().into_iter().flatten())
+            .filter_map(|part| part["text"].as_str())
+            .collect();
+        result.reasoning = Some(summaries.join("\n\n")).filter(|r| !r.is_empty());
         result.provider = Some("openai".into());
         result.native = Some(NativeTurn { provider: "openai".into(), model, content: Value::Array(items) });
         Ok(result)
@@ -354,14 +372,23 @@ impl ModelGateway for OpenAiResponsesGateway {
     ) -> Result<ModelResponse, ModelError> {
         let key = resolve_key(&self.secrets, "openai", &self.key_name).await?;
         let mut replay = !self.replay_refused.load(Ordering::Relaxed);
+        let mut summary = !self.summary_refused.load(Ordering::Relaxed);
         loop {
-            let (body, names) = build_request(&request, &self.options, replay);
+            let (mut body, names) = build_request(&request, &self.options, replay);
+            if !summary && let Some(reasoning) = body["reasoning"].as_object_mut() {
+                reasoning.remove("summary");
+            }
             let headers = [("authorization", Header::Bearer(&key))];
             let response = match self.http.post_json(&self.url, &headers, &body, true, &cancel).await {
                 Ok(response) => response,
                 Err(error) => {
                     // The API did not accept the reasoning items we sent back: say so once and send the portable form.
                     let text = error.to_string().to_lowercase();
+                    if summary && error.kind() == ModelErrorKind::Invalid && text.contains("summar") {
+                        self.summary_refused.store(true, Ordering::Relaxed);
+                        summary = false;
+                        continue;
+                    }
                     let about_items = text.contains("reasoning")
                         || text.contains("required item")
                         || text.contains("was provided without")

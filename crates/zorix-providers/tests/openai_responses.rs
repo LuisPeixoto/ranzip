@@ -146,7 +146,7 @@ async fn the_request_is_stateless_and_asks_for_reasoning_items_only_for_reasonin
     assert_eq!(reasoning["store"], false);
     assert_eq!(reasoning["stream"], true);
     assert_eq!(reasoning["instructions"], "You are inside ZORIX.");
-    assert_eq!(reasoning["reasoning"], json!({"effort": "high"}));
+    assert_eq!(reasoning["reasoning"], json!({"effort": "high", "summary": "auto"}));
     assert_eq!(reasoning["include"], json!(["reasoning.encrypted_content"]));
     assert_eq!(
         reasoning["input"],
@@ -344,4 +344,27 @@ async fn when_the_api_refuses_the_reasoning_items_the_portable_form_is_used_from
     );
     call(&g, request("gpt-5-test", after_tools(&first))).await.unwrap();
     assert_eq!(server.received_requests().await.unwrap().len(), 3, "the refused form was not tried again");
+}
+
+#[tokio::test]
+async fn an_organisation_that_may_not_have_summaries_is_answered_without_one() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/responses"))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({"error": {
+            "message": "Your organization must be verified to generate reasoning summaries.",
+            "type": "invalid_request_error", "param": "reasoning.summary"
+        }})))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    mount(&server, completed(text_output("ok"), usage())).await;
+    let g = gateway(&server, with_key());
+    assert_eq!(call(&g, request("gpt-5-test", base())).await.unwrap().text, "ok");
+    call(&g, request("gpt-5-test", base())).await.unwrap();
+    let all = bodies(&server).await;
+    assert_eq!(all.len(), 3, "one refusal, the same call without a summary, and a later call");
+    assert_eq!(all[1]["reasoning"], json!({"effort": "high"}));
+    assert_eq!(all[2]["reasoning"], json!({"effort": "high"}), "it is not asked again");
 }
