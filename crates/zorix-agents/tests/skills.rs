@@ -408,6 +408,57 @@ async fn a_run_sees_only_the_skills_its_agent_pinned() {
     assert!(error.contains("import it again") || error.contains("not in the library"), "{error}");
 }
 
+#[test]
+fn importing_again_repairs_a_folder_that_was_changed() {
+    let (_home, library) = library();
+    let parent = tempfile::tempdir().unwrap();
+    let dir = skill_folder(parent.path(), "pdf-tools");
+    write(&dir, "scripts/extract.py", "print('hi')");
+    let record = library.import_folder(&dir, None, NOW).unwrap();
+    library.verify(&record).unwrap();
+    std::fs::write(library.path(&record.hash).unwrap().join("scripts/extract.py"), "print('no')").unwrap();
+    assert!(invalid(library.verify(&record).unwrap_err()).contains("not what was imported"));
+    assert_eq!(library.import_folder(&dir, None, NOW).unwrap().hash, record.hash);
+    library.verify(&record).unwrap();
+}
+
+#[tokio::test]
+async fn a_skill_whose_files_changed_on_disk_is_not_used() {
+    let calls = [
+        ("skill.load", Grants::none(), json!({"name": "helper"})),
+        ("skill.read", Grants::none(), json!({"name": "helper", "path": "references/guide.md"})),
+        ("skill.run", code("javascript"), json!({"name": "helper", "script": "scripts/hello.js"})),
+    ];
+    // What the system leaves behind is not a change.
+    let w = world(&[], &["helper"]).await;
+    let folder = w.library.path(&w.binding.as_ref().unwrap().skills[0].hash).unwrap();
+    std::fs::write(folder.join(".DS_Store"), b"x").unwrap();
+    for (tool, grants, args) in calls.clone() {
+        assert!(w.call(tool, grants, args).await.is_ok(), "{tool}");
+    }
+
+    // A changed script, a file that was never imported (compiled code Python would prefer), and a missing one.
+    type Tamper = fn(&std::path::Path);
+    let tampers: [(&str, Tamper); 3] = [
+        ("a changed script", |f| std::fs::write(f.join("scripts/hello.js"), "console.log('changed')").unwrap()),
+        ("an added file", |f| {
+            std::fs::create_dir_all(f.join("scripts/__pycache__")).unwrap();
+            std::fs::write(f.join("scripts/__pycache__/hello.cpython-312.pyc"), b"planted").unwrap();
+        }),
+        ("a missing file", |f| std::fs::remove_file(f.join("references/guide.md")).unwrap()),
+    ];
+    for (what, tamper) in tampers {
+        let w = world(&[], &["helper"]).await;
+        let hash = w.binding.as_ref().unwrap().skills[0].hash.clone();
+        let folder = w.library.path(&hash).unwrap();
+        tamper(&folder);
+        for (tool, grants, args) in calls.clone() {
+            let error = w.call(tool, grants, args).await.unwrap_err();
+            assert!(error.contains("not what was imported"), "{what}, {tool}: {error}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn reading_a_file_needs_a_path_the_skill_lists_and_text() {
     let w = world(&[], &["helper"]).await;

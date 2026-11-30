@@ -3,7 +3,7 @@
 //! Import is bounded (files, bytes, depth), refuses links and unsafe paths, and is atomic: a skill is written to a temporary
 //! folder and renamed into place, so a half-imported skill is never visible.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -53,6 +53,39 @@ pub fn content_hash(files: &[SkillFile]) -> String {
         hasher.update(format!("{}\0{}\0{}\n", file.path, file.size, file.sha256));
     }
     hex(&hasher.finalize())
+}
+
+/// What an operating system leaves behind in folders: never part of a skill, and never read from one.
+const LEFTOVERS: [&str; 2] = [".DS_Store", "Thumbs.db"];
+
+/// Whether `root` holds exactly the listed files, with their bytes, and nothing else.
+fn holds_exactly(root: &Path, files: &[SkillFile]) -> std::io::Result<bool> {
+    let mut expected: BTreeMap<&str, &SkillFile> = files.iter().map(|f| (f.path.as_str(), f)).collect();
+    let mut pending = vec![(root.to_path_buf(), String::new())];
+    while let Some((dir, prefix)) = pending.pop() {
+        for entry in std::fs::read_dir(&dir)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if LEFTOVERS.contains(&name.as_str()) {
+                continue;
+            }
+            let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+            let meta = std::fs::symlink_metadata(entry.path())?;
+            if meta.is_dir() {
+                pending.push((entry.path(), rel));
+                continue;
+            }
+            // A link, an unlisted file (compiled code among them) or a listed one of another size: not the skill.
+            let Some(file) = expected.remove(rel.as_str()) else { return Ok(false) };
+            if !meta.is_file() || meta.len() != file.size {
+                return Ok(false);
+            }
+            if hex(&Sha256::digest(std::fs::read(entry.path())?)) != file.sha256 {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(expected.is_empty())
 }
 
 const RESERVED: &[&str] = &[
@@ -325,6 +358,10 @@ impl SkillLibrary {
         listed.sort_by(|a, b| a.path.cmp(&b.path));
         let hash = content_hash(&listed);
 
+        // A folder that no longer holds what its name says is written again.
+        if self.has(&hash) && !holds_exactly(&self.path(&hash)?, &listed).unwrap_or(false) {
+            std::fs::remove_dir_all(self.path(&hash)?).map_err(io)?;
+        }
         if !self.has(&hash) {
             std::fs::create_dir_all(&self.root).map_err(io)?;
             let staging = tempfile::Builder::new().prefix(".tmp-").tempdir_in(&self.root).map_err(io)?;
@@ -357,6 +394,19 @@ impl SkillLibrary {
             source,
             imported_at: now,
         })
+    }
+
+    /// Check that the folder of a skill still holds exactly what was imported. Done each time a skill is used, so a change on
+    /// disk (a fault, another program, a planted compiled file) is never read or run.
+    pub fn verify(&self, record: &SkillRecord) -> Result<(), SkillError> {
+        let root = self.path(&record.hash)?;
+        if content_hash(&record.files) == record.hash && holds_exactly(&root, &record.files).unwrap_or(false) {
+            return Ok(());
+        }
+        Err(invalid(format!(
+            "The files of the skill {} are not what was imported any more. A person has to import it again.",
+            record.name
+        )))
     }
 
     /// Read one file of a skill, at most `max` bytes. The path must be one the skill lists; nothing outside the skill's own

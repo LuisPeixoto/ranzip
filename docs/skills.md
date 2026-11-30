@@ -62,6 +62,9 @@ noted, not refused. Quote a `description` that contains a colon.
 Skills live in `<data>/skills/<sha256>/`, named by the hash of their files (sorted `path`, size and SHA-256 lines), so the same content
 is stored once and an agent that **pins** `name@sha256:…` always gets exactly the files it was tested with. Changing a skill makes a
 new hash; an agent moves to it when you attach the new one (*Use newer* in the app), which saves a new agent version.
+
+The files are checked against that hash **every time a run uses the skill** (loading it, reading a file, running a script): a changed, added or missing file, a compiled
+`.pyc` among them, refuses the skill and says so. Importing it again writes it back.
 `zorix skill gc` deletes only folders that no agent version and no current skill refers to.
 
 ## Ready-made skills
