@@ -14,8 +14,8 @@ use zorix_core::{
     Approval, ApprovalId, ApprovalStatus, Checkpoint, Commit, DelegateRequest, Error, EventKind, Execution,
     ExecutionEngine, ExecutionId, ExecutionResult, ExecutionState, ExecutionView, Failure, FailureKind, FinishReason,
     LimitKind, LoopState, Message, ModelError, ModelRequest, ModelResponse, NewEvent, Permission, PolicyDecision,
-    PolicyRequest, Role, StepPhase, Timestamp, TokenSample, Tool, ToolCallId, ToolCallRecord, ToolCallRequest,
-    ToolCallStatus, ToolContext, ToolSpec, Trigger, Validation, call_hash, child_key,
+    PolicyRequest, Replay, ReplayTools, Role, StepPhase, Timestamp, TokenSample, Tool, ToolCallId, ToolCallRecord,
+    ToolCallRequest, ToolCallStatus, ToolContext, ToolSpec, Trigger, Validation, call_hash, child_key,
 };
 use zorix_core::{MAX_DEPTH, MAX_DESCENDANTS, PlanContext};
 
@@ -981,6 +981,11 @@ impl Run {
             self.commit(&[], vec![event], Extras { tool_calls: vec![record], ..Extras::default() }).await?;
         }
 
+        // A replay that takes its results from the record runs nothing at all: not the tool, not its approval, not a sub-run.
+        if let Some(Replay { of, tools: ReplayTools::Recorded }) = self.exec.replay {
+            return self.replay_call(of, &call).await;
+        }
+
         // A delegated call comes back here when its children have finished (or when the run was queued again by mistake).
         if call.tool == zorix_core::delegation::TOOL
             && let Some(record) = self.records.iter().find(|r| r.call_id == call.id).cloned()
@@ -1281,6 +1286,40 @@ impl Run {
                 }
             }
         }
+    }
+
+    /// Answer a call with what the same call got in the run being replayed: the n-th time this run makes it gets what the
+    /// n-th time got there. A call that run never made is said to be missing, and nothing is executed.
+    async fn replay_call(&mut self, of: ExecutionId, call: &ToolCallRequest) -> Step {
+        let hash = call_hash(&call.tool, &call.arguments);
+        let before = self.records.iter().filter(|r| r.call_id != call.id && r.call_hash == hash).count();
+        let mut recorded = self.engine.inner.repository.tool_calls(of).await?;
+        recorded.retain(|r| r.call_hash == hash);
+        recorded.sort_by(|a, b| a.requested_at.cmp(&b.requested_at).then_with(|| a.call_id.0.cmp(&b.call_id.0)));
+        let Some(found) = recorded.into_iter().nth(before) else {
+            let message = format!(
+                "This call to {} is not in the recording of the run being replayed, so nothing was run.",
+                call.tool
+            );
+            return self.settle_failed(call, message, EventKind::ToolFailed, "replay").await;
+        };
+        let Some(result) = found.result.filter(|_| found.status == ToolCallStatus::Succeeded) else {
+            let message = found.error.unwrap_or_else(|| "The call did not succeed in the run being replayed.".into());
+            return self.settle_failed(call, message, EventKind::ToolFailed, "replay").await;
+        };
+        let text = result.to_string();
+        let Some(mut done) = self.records.iter().find(|r| r.call_id == call.id).cloned() else {
+            return Err(Stop::Halt("a replayed call has no record".into()));
+        };
+        done.status = ToolCallStatus::Succeeded;
+        done.result = Some(result);
+        done.finished_at = Some(self.engine.now());
+        self.state.transcript.push(Message::tool_result(call.id.clone(), text.clone(), false));
+        let event = self.event(
+            EventKind::ToolCompleted,
+            json!({ "call_id": call.id, "tool": call.tool, "duration_ms": 0, "output_bytes": text.len(), "replayed": true }),
+        );
+        self.finish_tool(call, done, event).await
     }
 
     /// Hand the work to other executions and suspend until they finish (ADR-0029). The worker is free while they work.

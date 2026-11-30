@@ -235,6 +235,26 @@ pub struct ExecutionResult {
 }
 
 /// What a sub-run added to its own limits from what its siblings left (ADR-0058). It is kept so the same remainder is never
+/// A run made to repeat another, to compare models (ADR-0061).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Replay {
+    /// The run it repeats.
+    pub of: ExecutionId,
+    /// Where its tool results come from.
+    pub tools: ReplayTools,
+}
+
+/// Where a repeated run's tool results come from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplayTools {
+    /// From the record of the run it repeats. Nothing is executed: a call that run did not make is answered as such.
+    #[default]
+    Recorded,
+    /// The tools run again, with the same permissions and every approval asked anew.
+    Live,
+}
+
 /// borrowed twice.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Borrowed {
@@ -297,6 +317,9 @@ pub struct NewExecution {
     /// The most the run may ever have, when it may borrow what its siblings left unspent: its agent's own limits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<Limits>,
+    /// This run repeats another one (ADR-0061).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<Replay>,
 }
 
 impl NewExecution {
@@ -437,6 +460,9 @@ pub struct Execution {
     /// The most the run may ever have: its agent's own limits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<Limits>,
+    /// This run repeats another one (ADR-0061).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<Replay>,
     /// What it took from the shares its settled siblings did not spend. Part of `limits`.
     #[serde(default, skip_serializing_if = "Borrowed::is_empty")]
     pub borrowed: Borrowed,
@@ -462,6 +488,7 @@ impl Execution {
             memory: new.memory,
             agent: new.agent,
             ceiling: new.ceiling,
+            replay: new.replay,
             borrowed: Borrowed::default(),
             tool_pins: None,
             iteration: 0,

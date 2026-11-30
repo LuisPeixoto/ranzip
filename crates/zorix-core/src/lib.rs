@@ -61,7 +61,7 @@ pub use estimate::{EstimateBasis, EstimateInput, MAX_SAMPLES, MIN_SAMPLES, RunEs
 pub use event::{EVENT_SCHEMA_VERSION, EventKind, ExecutionEvent, NewEvent};
 pub use execution::{
     Attachment, Borrowed, Execution, ExecutionResult, Failure, FailureKind, LimitKind, Limits, MAX_ATTACHMENT_CHARS,
-    MAX_ATTACHMENTS, MAX_ATTACHMENTS_CHARS, NewExecution, TaskRequest, Usage,
+    MAX_ATTACHMENTS, MAX_ATTACHMENTS_CHARS, NewExecution, Replay, ReplayTools, TaskRequest, Usage,
 };
 pub use ids::{
     AgentId, ApprovalId, AskId, ConnectionId, ConversationId, EvalCaseId, EvalRunId, ExecutionId, IdError,
