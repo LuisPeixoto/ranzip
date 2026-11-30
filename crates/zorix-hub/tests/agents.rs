@@ -372,7 +372,7 @@ async fn packages_are_approved_for_the_version_a_person_looked_at() {
     let before = hub.skill_packages("reports").await.unwrap();
     assert!(before.approval.is_none() && before.present);
     let error = hub.approve_skill("reports", &"0".repeat(64), "ana").await.unwrap_err().to_string();
-    assert!(error.contains("changed since you looked"), "{error}");
+    assert!(error.contains("does not have that version"), "{error}");
     let after = hub.approve_skill("reports", &record.hash, "ana").await.unwrap();
     assert_eq!(after.approval.map(|a| a.by), Some("ana".to_string()));
 

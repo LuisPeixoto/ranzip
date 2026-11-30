@@ -380,6 +380,22 @@ impl Hub {
     /// Whether a person agreed to the packages of the newest version of a skill, and whether its files are all here.
     pub async fn skill_packages(&self, name: &str) -> Result<SkillPackagesState, HubError> {
         let record = self.skill(name).await?;
+        self.packages_state(record).await
+    }
+
+    /// The same for one version of a skill, such as the one an agent pins.
+    pub async fn skill_packages_at(&self, name: &str, hash: &str) -> Result<SkillPackagesState, HubError> {
+        let record = self.skill_version(name, hash).await?;
+        self.packages_state(record).await
+    }
+
+    async fn skill_version(&self, name: &str, hash: &str) -> Result<SkillRecord, HubError> {
+        self.agents.skill_version(&self.tenant, name, hash).await?.ok_or_else(|| {
+            HubError::new(format!("The skill {name} does not have that version. Look at its packages again."))
+        })
+    }
+
+    async fn packages_state(&self, record: SkillRecord) -> Result<SkillPackagesState, HubError> {
         let approval = self.agents.skill_approval(&self.tenant, &record.hash).await?;
         let (files, packages) = (self.packages.clone(), record.packages.clone());
         let present = tokio::task::spawn_blocking(move || files.present(&packages))
@@ -388,15 +404,10 @@ impl Hub {
         Ok(SkillPackagesState { record, approval, present })
     }
 
-    /// A person agrees to the packages of a skill, as shown to them: its files are fetched, checked and recorded. `hash` is the
-    /// version they looked at, so a skill imported again since is not agreed to unseen.
+    /// A person agrees to the packages of one version of a skill, the one shown to them by its `hash`: its files are fetched,
+    /// checked and recorded. Another version, imported later or pinned elsewhere, is not covered.
     pub async fn approve_skill(&self, name: &str, hash: &str, by: &str) -> Result<SkillPackagesState, HubError> {
-        let record = self.skill(name).await?;
-        if record.hash != hash {
-            return Err(HubError::new(format!(
-                "The skill {name} changed since you looked at it. Look at its packages again before approving."
-            )));
-        }
+        let record = self.skill_version(name, hash).await?;
         if record.packages.is_empty() {
             return Err(HubError::new(format!(
                 "The skill {name} declares no packages, so there is nothing to approve."
@@ -405,6 +416,6 @@ impl Hub {
         self.packages.fetch(&record.packages).await.map_err(|e| HubError::new(e.to_string()))?;
         let approval = SkillApproval { hash: record.hash.clone(), by: by.to_string(), at: SystemClock.now() };
         self.agents.approve_skill(&self.tenant, approval).await?;
-        self.skill_packages(name).await
+        self.packages_state(record).await
     }
 }
