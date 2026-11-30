@@ -1185,6 +1185,33 @@ pub enum EvalCommand {
     Show(EvalRunArg),
     /// Compare two runs case by case.
     Compare(EvalCompareArgs),
+    /// Run the cases of several agents from a suite file, and compare with a baseline.
+    Suite(EvalSuiteArgs),
+}
+
+/// Options for `eval suite`.
+#[derive(Debug, Args)]
+pub struct EvalSuiteArgs {
+    /// The suite file (YAML): `suite: NAME` and `agents:` as names or `{agent: NAME, tags: [..]}`.
+    pub file: PathBuf,
+    /// The model to try instead of each agent's default (`script:<file.json>` for a scripted model).
+    #[arg(long, value_name = "MODEL")]
+    pub model: Option<String>,
+    /// Fail when a case that passed there fails now, or the graded scores fall by more than --max-drop on average.
+    #[arg(long, value_name = "FILE")]
+    pub baseline: Option<PathBuf>,
+    /// Keep this run's results as a baseline.
+    #[arg(long, value_name = "FILE")]
+    pub write_baseline: Option<PathBuf>,
+    /// The most the average graded score may fall below the baseline's.
+    #[arg(long, default_value_t = 0.5)]
+    pub max_drop: f64,
+    /// How many cases of an agent run at once (1 to 8).
+    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=8))]
+    pub concurrency: u8,
+    /// Use only providers on this computer.
+    #[arg(long)]
+    pub local_only: bool,
 }
 
 /// Options for `eval add`.

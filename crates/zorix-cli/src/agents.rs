@@ -19,8 +19,8 @@ use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
 use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
     AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCommand,
-    EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, ModelArgs, SkillCommand, SkillImportArgs, SkillNameArg,
-    TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillCommand, SkillImportArgs,
+    SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::render::shorten;
@@ -479,6 +479,9 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
     if let EvalCommand::Run(args) = command {
         return eval_run(home, tenant, printer, args).await;
     }
+    if let EvalCommand::Suite(args) = command {
+        return eval_suite(home, tenant, printer, args).await;
+    }
     let hub = open_hub(home, tenant)?;
     match command {
         EvalCommand::Add(args) => eval_add(&hub, printer, args).await,
@@ -487,7 +490,7 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
         EvalCommand::Runs(arg) => eval_runs(&hub, printer, arg).await,
         EvalCommand::Show(arg) => eval_show(&hub, printer, arg).await,
         EvalCommand::Compare(args) => eval_compare(&hub, printer, args).await,
-        EvalCommand::Run(_) => unreachable!("handled above"),
+        EvalCommand::Run(_) | EvalCommand::Suite(_) => unreachable!("handled above"),
     }
 }
 
@@ -593,16 +596,163 @@ fn print_run(run: &EvalRun, slug: &str) {
     println!("{passed}/{} passed, {}", run.results.len(), money(cost));
 }
 
+/// The engine an evaluation runs on, and the models to ask it for. A `script:<file>` model is read once, here, and asked for
+/// by the name the engine knows it by.
+fn eval_engine(
+    home: &Path,
+    tenant: &TenantId,
+    models: &[String],
+    local_only: bool,
+) -> Result<(crate::app::App, Vec<String>), CliError> {
+    let mut script: Option<crate::cli::ModelChoice> = None;
+    let mut named = Vec::new();
+    for model in models {
+        if model.starts_with("script:") {
+            let choice: crate::cli::ModelChoice = model.parse().map_err(CliError)?;
+            if script.as_ref().is_some_and(|s| s != &choice) {
+                return Err(CliError("One command can run one scripted model.".into()));
+            }
+            named.push(choice.label());
+            script = Some(choice);
+        } else {
+            named.push(model.clone());
+        }
+    }
+    Ok((open_engine(home, tenant, &ModelArgs { model: script, local_only })?, named))
+}
+
+/// One agent of a suite.
+struct SuiteAgent {
+    agent: String,
+    tags: Vec<String>,
+}
+
+/// Read a suite file: `suite: NAME` and `agents:`, each a name or `{agent, tags}`.
+fn read_suite(path: &Path) -> Result<(String, Vec<SuiteAgent>), CliError> {
+    let text = read_agent_file(path)?;
+    let value = zorix_agents::yaml::parse(&text).map_err(CliError)?;
+    let bad =
+        || CliError("A suite file has `suite: NAME` and `agents:`, each a name or `{agent: NAME, tags: [..]}`.".into());
+    let name = value["suite"].as_str().ok_or_else(bad)?.to_string();
+    let agents = value["agents"]
+        .as_array()
+        .filter(|a| !a.is_empty() && a.len() <= 50)
+        .ok_or_else(bad)?
+        .iter()
+        .map(|entry| {
+            let agent = entry.as_str().or_else(|| entry["agent"].as_str()).ok_or_else(bad)?.to_string();
+            let tags = entry["tags"]
+                .as_array()
+                .map(|t| t.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                .unwrap_or_default();
+            Ok(SuiteAgent { agent, tags })
+        })
+        .collect::<Result<_, CliError>>()?;
+    Ok((name, agents))
+}
+
+/// What a baseline keeps of each case: whether it passed, and the judge's score when there was one.
+type Baseline = std::collections::BTreeMap<String, (bool, Option<u8>)>;
+
+/// What got worse than the baseline allows, in sentences. Empty means nothing.
+fn regressions(before: &Baseline, now: &Baseline, max_drop: f64) -> Vec<String> {
+    let mut found = Vec::new();
+    for (case, (passed, _)) in before {
+        match now.get(case) {
+            None => found.push(format!("{case} is in the baseline and did not run")),
+            Some((false, _)) if *passed => found.push(format!("{case} passed before and fails now")),
+            _ => {}
+        }
+    }
+    let both: Vec<(f64, f64)> = before
+        .iter()
+        .filter_map(|(case, (_, score))| Some((f64::from((*score)?), f64::from(now.get(case)?.1?))))
+        .collect();
+    if !both.is_empty() {
+        let n = both.len() as f64;
+        let drop = both.iter().map(|(a, _)| a).sum::<f64>() / n - both.iter().map(|(_, b)| b).sum::<f64>() / n;
+        if drop > max_drop {
+            found.push(format!("the average graded score fell by {drop:.2}, more than {max_drop:.2}"));
+        }
+    }
+    found
+}
+
+async fn eval_suite(home: &Path, tenant: &TenantId, printer: Printer, args: EvalSuiteArgs) -> Result<Exit, CliError> {
+    let (suite, agents) = read_suite(&args.file)?;
+    let before: Option<Baseline> = match &args.baseline {
+        Some(path) => Some(serde_json::from_str(&read_agent_file(path)?)?),
+        None => None,
+    };
+    let models: Vec<String> = args.model.iter().cloned().collect();
+    let (app, named) = eval_engine(home, tenant, &models, args.local_only)?;
+    let evaluator = Evaluator {
+        engine: Arc::new(app.engine.clone()) as Arc<dyn ExecutionEngine>,
+        store: app.hub.agents.clone(),
+        resolver: app.router.clone(),
+        judge: Some(app.router.clone() as Arc<dyn ModelGateway>),
+    };
+    let cancel = CancellationToken::new();
+    let on_signal = cancel.clone();
+    tokio::spawn(async move {
+        let _ = tokio::signal::ctrl_c().await;
+        on_signal.cancel();
+    });
+    let mut now = Baseline::new();
+    let mut complete = true;
+    for entry in &agents {
+        let (agent, version) = app.hub.agent_version(&entry.agent, None).await?;
+        let cases = app.hub.agents.eval_cases(tenant, agent.id).await?;
+        let options = EvalOptions {
+            model: named.first().cloned(),
+            tags: entry.tags.clone(),
+            concurrency: usize::from(args.concurrency),
+            ..EvalOptions::default()
+        };
+        let run = evaluator
+            .run(&agent, &version, cases, options, cancel.clone(), None)
+            .await
+            .map_err(|e| CliError(e.to_string()))?;
+        complete &= run.status == "finished";
+        if !printer.json {
+            print_run(&run, agent.slug.as_str());
+        }
+        for result in &run.results {
+            now.insert(
+                format!("{}/{}", agent.slug, result.case),
+                (result.passed, result.judge.as_ref().map(|j| j.score)),
+            );
+        }
+    }
+    app.shutdown().await;
+    let found = before.as_ref().map(|b| regressions(b, &now, args.max_drop)).unwrap_or_default();
+    let failed: Vec<&String> = now.iter().filter(|(_, (passed, _))| !passed).map(|(case, _)| case).collect();
+    if let Some(path) = &args.write_baseline {
+        std::fs::write(path, serde_json::to_string_pretty(&now)?)
+            .map_err(|e| CliError(format!("{} cannot be written: {e}", path.display())))?;
+    }
+    if printer.json {
+        print_json(&json!({"suite": suite, "cases": now, "failed": failed, "regressions": found}))?;
+    } else {
+        println!("\nSuite {suite}: {}/{} passed.", now.len() - failed.len(), now.len());
+        for line in &found {
+            println!("  ✗ {line}");
+        }
+    }
+    // With a baseline the question is whether anything got worse; without one, whether everything passes.
+    let ok = complete && if before.is_some() { found.is_empty() } else { failed.is_empty() };
+    Ok(if ok { Exit::Done } else { Exit::Failed })
+}
+
 async fn eval_run(home: &Path, tenant: &TenantId, printer: Printer, args: EvalRunArgs) -> Result<Exit, CliError> {
-    let app = open_engine(home, tenant, &ModelArgs { model: None, local_only: args.local_only })?;
+    let (app, named) = eval_engine(home, tenant, &args.models, args.local_only)?;
     let (agent, version) = app.hub.agent_version(&args.agent, args.version).await?;
     let cases = app.hub.agents.eval_cases(tenant, agent.id).await?;
     let judge: Arc<dyn ModelGateway> = app.router.clone();
     let engine: Arc<dyn ExecutionEngine> = Arc::new(app.engine.clone());
     let evaluator =
         Evaluator { engine, store: app.hub.agents.clone(), resolver: app.router.clone(), judge: Some(judge) };
-    let models: Vec<Option<String>> =
-        if args.models.is_empty() { vec![None] } else { args.models.iter().cloned().map(Some).collect() };
+    let models: Vec<Option<String>> = if named.is_empty() { vec![None] } else { named.into_iter().map(Some).collect() };
     let cancel = CancellationToken::new();
     let on_signal = cancel.clone();
     tokio::spawn(async move {

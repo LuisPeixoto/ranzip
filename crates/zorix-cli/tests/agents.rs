@@ -426,3 +426,31 @@ fn an_agent_file_that_is_far_too_large_is_refused_without_being_read_whole() {
     let why = home.fails(&["agent", "import", &file]);
     assert!(why.contains("too large"), "{why}");
 }
+
+#[test]
+fn a_suite_runs_several_agents_on_a_scripted_model_and_a_baseline_catches_what_got_worse() {
+    let home = Home::new();
+    for name in ["one", "two"] {
+        home.ok(&["agent", "create", name, "--name", name, "--model", "demo", "--instructions", "x"]);
+        let case = write(
+            &home,
+            &format!("{name}.json"),
+            r#"{"name": "says-yes", "prompt": "Say yes.", "checks": [{"kind": "contains", "text": "yes"}]}"#,
+        );
+        home.ok(&["eval", "add", name, &case]);
+    }
+    let suite = write(&home, "suite.yaml", "suite: release\nagents:\n  - one\n  - agent: two\n    tags: []\n");
+    let good = write(&home, "good.json", r#"[{"say": "yes"}, {"say": "yes"}]"#);
+    let baseline = home.dir.path().join("base.json").display().to_string();
+    let model = format!("script:{good}");
+    let out =
+        home.json(&["eval", "suite", &suite, "--model", &model, "--concurrency", "1", "--write-baseline", &baseline]);
+    assert_eq!(out["failed"].as_array().unwrap().len(), 0, "{out}");
+    assert!(out["cases"]["two/says-yes"].is_array(), "{out}");
+
+    let worse = write(&home, "worse.json", r#"[{"say": "yes"}, {"say": "no"}]"#);
+    let model = format!("script:{worse}");
+    let why = home.fails(&["eval", "suite", &suite, "--model", &model, "--concurrency", "1", "--baseline", &baseline]);
+    assert!(why.contains("two/says-yes passed before and fails now"), "{why}");
+    assert!(home.fails(&["eval", "suite", &write(&home, "bad.yaml", "agents: []\n")]).contains("suite"));
+}
