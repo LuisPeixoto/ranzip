@@ -11,7 +11,7 @@ The workforce puts your agents in an organisation: each **worker** is an agent w
 - A worker is a record **over an existing agent**. Hiring does not change the agent: its tools, access and versions stay as they are, and removing the record changes nothing about the agent.
 - Every chain of *reports to* ends at **you**. A worker cannot be freer than who it reports to, and its weekly budget cannot be larger than theirs (if the manager has a budget, the worker needs one).
   Lowering a manager below its reports is refused until the reports are lowered.
-- A **department** groups workers for people to read, with an optional lead. Teams stay what they were: a lead and the colleagues it may ask.
+- A **department** groups workers for people to read, with an optional lead, who must be one of its workers (moving a lead elsewhere asks you to choose another first). Teams stay what they were: a lead and the colleagues it may ask.
 - *Org settings* hold a weekly budget for everyone (empty means none), the level new workers start at (Ask) and the departments. A department with workers cannot be removed.
 
 ## Autonomy
