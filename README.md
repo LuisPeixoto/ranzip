@@ -54,6 +54,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 - **Agents that work together.** An agent can ask other agents, several at once and several levels deep, through one tool, `agents.delegate`.
   [Teams](docs/teams.md) say who leads and who may be asked. A parent waits without holding a worker, what it spends and may do only
   **shrinks** down the tree, an approval asked anywhere below reaches you at the top, and the app draws the whole [tree](docs/orchestration.md).
+- **See why, and try again.** A model's [reasoning](docs/providers.md#reasoning) appears as it arrives; a finished run can be [replayed on another model](docs/runtime.md#replaying-a-run) without running anything twice; [suites](docs/evals.md#suites-and-regressions) catch answers that got worse.
 - **Work that runs by itself and stops for you.** [Workflows](docs/workflows.md) join triggers (a schedule, a webhook, an event), agents, conditions and approvals into a graph you draw. They are
   versioned, a test run asks before every action, a step that sends without asking is confirmed when you publish, and an approval is bound to exactly what you were shown.
 - **Tasks that your agents pick up.** [Projects](docs/projects.md) hold tasks for you and your agents on a board, a list and a timeline. Moving an agent's task to *In progress* starts its run, a finished
@@ -64,6 +65,13 @@ everything. It is not tied to one model or provider, and the core does not know 
 - **Bounded.** Iterations, tool calls, tokens, cost, time, output size: every limit is explicit and fails with a clear reason.
 
 ## Screenshots
+
+| | |
+|---|---|
+| ![A replay compared with the original run, side by side](docs/screenshots-0.13.0/replay-compare-light.png) | ![A run with the notes its agents share and the reasoning of each step](docs/screenshots-0.13.0/run-notes-reasoning-dark.png) |
+| A finished run replayed on another model, its tools answered from the record, beside the original. | The notes the agents of a task share, and what the model thought at each step. |
+| ![A team: its lead, the members it asks and its versions](docs/screenshots-0.13.0/team-dark.png) | ![An agent's evaluations, with judging in a batch](docs/screenshots-0.13.0/evals-batch-light.png) |
+| A team says who leads and who may be asked, and keeps every version. | Evaluation cases, with the judge's work sent in a batch at half the price. |
 
 | | |
 |---|---|
