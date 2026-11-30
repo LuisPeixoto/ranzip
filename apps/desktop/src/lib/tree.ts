@@ -128,3 +128,15 @@ export function ancestors(root: TreeNode, id: string): string[] {
   };
   return find(root) ? path : [];
 }
+
+/** What a sub-run still has of the share it was given: money when its share is in money, else tokens, else nothing to say. */
+export function budgetLeft(run: Execution): { kind: "money" | "tokens"; left: number } | null {
+  const limits = run.limits;
+  if (!run.parent || !limits) return null;
+  if (limits.max_cost_micros != null) return { kind: "money", left: Math.max(0, limits.max_cost_micros - run.usage.cost_micros) };
+  if (limits.max_total_tokens != null) {
+    const used = run.usage.input_tokens + run.usage.output_tokens;
+    return { kind: "tokens", left: Math.max(0, limits.max_total_tokens - used) };
+  }
+  return null;
+}

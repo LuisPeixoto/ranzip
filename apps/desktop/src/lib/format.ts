@@ -148,6 +148,8 @@ export function describeEvent(event: ExecEvent): EventView {
         tone: state === "completed" ? "ok" : state === "failed" ? "err" : "muted",
       };
     }
+    case "execution.budget.extended":
+      return { title: t("format.budgetExtended"), detail: t("format.tookFromSiblings"), tone: "info" };
     case "execution.waiting_approval":
       return { title: t("format.waitingForApproval", { tool }), detail: String(p.reason ?? ""), tone: "warn" };
     case "execution.approval.granted":
