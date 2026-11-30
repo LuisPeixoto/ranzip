@@ -17,7 +17,7 @@ use zorix_core::{
 use zorix_projects::{NewProject, NewTask, ProjectService, RunShaper};
 use zorix_runtime::MemoryRepository;
 use zorix_store::{SqliteAgentStore, SqliteOrgStore, SqliteProjectStore};
-use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target, ToolCall};
+use zorix_workflows::launcher::{Outcome, RunRestrictor, RunStart, StepLauncher, Target, ToolCall};
 use zorix_workforce::{NewWorker, SettingsFields, WorkerFields, WorkforceService, org_tools};
 
 /// Wednesday 2026-11-18 12:00 UTC. The week of the tests starts on Monday 2026-11-16 00:00 UTC.
@@ -369,6 +369,28 @@ async fn a_workers_run_starts_at_its_level_with_its_time_and_what_is_left_of_its
     // An agent that is not a worker is left alone.
     let untouched = rig.service.shape(start_for("stranger")).await.unwrap();
     assert_eq!(untouched, start_for("stranger"));
+}
+
+#[tokio::test]
+async fn a_run_a_workflow_starts_takes_a_workers_restrictions_and_no_freedom() {
+    let rig = rig(&["forge", "stranger"]).await;
+    let mut hire = new_worker("forge", "engineering", None, AutonomyLevel::Full);
+    hire.weekly_budget_micros = Some(usd(25));
+    hire.still_ask = vec!["repo:acme/web:write".into()];
+    rig.service.hire(hire, "you").await.unwrap();
+    stored_run(&rig, "forge", None, usd(22), WEDNESDAY - 5, ExecutionState::Completed, false).await;
+
+    let held = rig.service.restrict(start_for("forge")).await.unwrap();
+    let autonomy = held.autonomy.clone().unwrap();
+    assert_eq!(autonomy.level, AutonomyLevel::Full);
+    assert!(autonomy.hold_default, "nothing runs alone because the worker is Full");
+    assert_eq!(autonomy.still_ask, vec!["repo:acme/web:write".to_string()]);
+    assert_eq!(held.max_cost_micros, Some(usd(3)), "what is left of the week caps the run");
+    assert_eq!(held.max_active_ms, None, "the time for a task is for tasks");
+    assert_eq!(held.metadata.get("worker").map(String::as_str), Some("forge"));
+
+    let untouched = rig.service.restrict(start_for("stranger")).await.unwrap();
+    assert_eq!(untouched, start_for("stranger"), "an agent that is not a worker is left alone");
 }
 
 #[tokio::test]

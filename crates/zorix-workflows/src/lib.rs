@@ -20,7 +20,7 @@ pub use host::{
     EngineFeed, ExecutionFeed, FinishedExecution, HostConfig, MISS_GRACE_MS, WorkflowHost, reset_webhook_token,
     signing_secret, webhook_token,
 };
-pub use launcher::{HubLauncher, Outcome, RunStart, StepLauncher, Target, ToolCall};
+pub use launcher::{HubLauncher, Outcome, RunRestrictor, RunStart, StepLauncher, Target, ToolCall};
 pub use runtime::{DEFAULT_WEBHOOK_ADDRESS, Workflows, parse_address};
 pub use service::{
     Card, DiffLine, Figures, Health, Imported, Missing, StepHistory, Template, WorkflowFile, WorkflowService,

@@ -18,6 +18,9 @@ The workforce puts your agents in an organisation: each **worker** is an agent w
 
 Five levels, set for a worker, apply to the runs the **workforce starts**: a task's run, a manager's run and a scheduled one. A run you start yourself from *New run* is unchanged.
 
+A **workflow** that runs a worker (an agent or team step, or a loop) holds it to its restrictions and gives it nothing: its level and its *still asks* list apply and its week's
+money caps the run, but a call the default policy holds still asks even at Notify, Budgeted or Full, and the time for a task does not apply.
+
 | Level | What it means |
 |---|---|
 | Suggest | Proposes; you act. A call that changes something does not run. It is recorded as a proposal with its exact arguments, and the model is told it was proposed |

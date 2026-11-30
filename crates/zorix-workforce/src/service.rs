@@ -13,13 +13,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 use zorix_core::{
-    Agent, AgentSlug, AgentStore, AutonomyLevel, Avatar, Clock, Date, EVAL_LABEL, Error, EventKind, Execution,
-    ExecutionId, ExecutionRepository, ExecutionState, ListFilter, OrgEvent, OrgEventDraft, OrgEventKind, OrgReport,
-    OrgReportId, OrgSettings, OrgStore, Project, ProjectStore, ReportKind, ReportStatus, Result, Task, TaskState,
-    TenantId, Timestamp, Worker, validate_org,
+    Agent, AgentSlug, AgentStore, Autonomy, AutonomyLevel, Avatar, Clock, Date, EVAL_LABEL, Error, EventKind,
+    Execution, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, OrgEvent, OrgEventDraft, OrgEventKind,
+    OrgReport, OrgReportId, OrgSettings, OrgStore, Project, ProjectStore, ReportKind, ReportStatus, Result, Task,
+    TaskState, TenantId, Timestamp, Worker, validate_org,
 };
 use zorix_projects::RunShaper;
-use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target};
+use zorix_workflows::launcher::{Outcome, RunRestrictor, RunStart, StepLauncher, Target};
 use zorix_workflows::schedule::{day_start, fires_between, local_date, week_start};
 
 use crate::rules::{Shaped, is_near, left, on_time_counts, open_for, plan_prompt, report_prompt, shape_run};
@@ -1308,37 +1308,72 @@ fn org_line(event: &OrgEvent) -> ActivityLine {
     }
 }
 
-#[async_trait]
-impl RunShaper for WorkforceService {
-    async fn shape(&self, mut start: RunStart) -> std::result::Result<RunStart, String> {
-        let slug = match &start.target {
+impl WorkforceService {
+    /// The worker a run is for: the agent named, or the lead of the team. None when that agent is not a worker.
+    async fn worker_behind(&self, target: &Target) -> std::result::Result<Option<(AgentSlug, Worker)>, String> {
+        let slug = match target {
             Target::Agent { agent, .. } => agent.clone(),
             Target::Team { team } => match self.agents.team(&self.tenant, team).await.map_err(|e| e.to_string())? {
                 Some(team) => team.lead,
-                None => return Ok(start),
+                None => return Ok(None),
             },
         };
-        let Some(worker) = self.org.worker(&self.tenant, &slug).await.map_err(|e| e.to_string())? else {
-            return Ok(start);
-        };
+        let worker = self.org.worker(&self.tenant, &slug).await.map_err(|e| e.to_string())?;
+        Ok(worker.map(|worker| (slug, worker)))
+    }
+
+    /// What the worker's level and budgets allow a run, given what was asked of it.
+    async fn limits_for(
+        &self,
+        slug: &AgentSlug,
+        worker: &Worker,
+        start: &RunStart,
+    ) -> std::result::Result<Shaped, String> {
         let settings = self.org.settings(&self.tenant).await.map_err(|e| e.to_string())?;
         let facts = self.facts().await.map_err(|e| e.to_string())?;
-        let Shaped { autonomy, max_active_ms, max_cost_micros, note } = shape_run(
-            &worker,
+        Ok(shape_run(
+            worker,
             &settings,
-            facts.week_spend(&slug),
+            facts.week_spend(slug),
             facts.org_spend(),
             start.max_cost_micros,
             start.max_active_ms,
-        );
-        start.metadata.insert("worker".into(), slug.to_string());
-        start.metadata.insert("autonomy".into(), autonomy.level.as_str().into());
-        if let Some(note) = note {
-            start.metadata.insert("autonomy_note".into(), note);
-        }
+        ))
+    }
+}
+
+/// Put the worker's level on a run, and the labels that say so.
+fn label(start: &mut RunStart, slug: &AgentSlug, autonomy: Autonomy, note: Option<String>) {
+    start.metadata.insert("worker".into(), slug.to_string());
+    start.metadata.insert("autonomy".into(), autonomy.level.as_str().into());
+    if let Some(note) = note {
+        start.metadata.insert("autonomy_note".into(), note);
+    }
+    start.autonomy = Some(autonomy);
+}
+
+#[async_trait]
+impl RunShaper for WorkforceService {
+    async fn shape(&self, mut start: RunStart) -> std::result::Result<RunStart, String> {
+        let Some((slug, worker)) = self.worker_behind(&start.target).await? else { return Ok(start) };
+        let Shaped { autonomy, max_active_ms, max_cost_micros, note } = self.limits_for(&slug, &worker, &start).await?;
         start.max_cost_micros = max_cost_micros;
         start.max_active_ms = Some(max_active_ms);
-        start.autonomy = Some(autonomy);
+        label(&mut start, &slug, autonomy, note);
+        Ok(start)
+    }
+}
+
+#[async_trait]
+impl RunRestrictor for WorkforceService {
+    /// A run a workflow starts: the level and the list of what always asks apply, and what is left of the week caps its cost,
+    /// but nothing runs unattended because of the level. The time for a task is for tasks, so it is not applied.
+    async fn restrict(&self, mut start: RunStart) -> std::result::Result<RunStart, String> {
+        let Some((slug, worker)) = self.worker_behind(&start.target).await? else { return Ok(start) };
+        let Shaped { mut autonomy, max_cost_micros, note, .. } = self.limits_for(&slug, &worker, &start).await?;
+        start.max_cost_micros = max_cost_micros;
+        autonomy.hold_default = true;
+        label(&mut start, &slug, autonomy, note);
         Ok(start)
     }
 }

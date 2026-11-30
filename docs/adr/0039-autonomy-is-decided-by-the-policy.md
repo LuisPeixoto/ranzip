@@ -38,3 +38,15 @@ holds for approval waits for a person. The level has to change that answer for t
 - Person-only tools refuse an unattended answer twice: in the policy and when an approval is decided.
 - At the default policy a lot of tools still ask, so Notify, Budgeted and Full differ mostly in what they do not ask, in the reports they
   produce and in the money they may spend.
+
+## Amended in Phase 14
+
+**Runs a workflow starts.** A level was set only on runs the workforce starts, so a worker set to *Suggest*, or with access that always asks, changed things when a workflow
+ran it. An agent or team step now goes through the workforce too, for restrictions only: the level of the worker (or of the team's lead) and its *still asks* list apply, and
+what is left of the worker's week and of the organisation's caps the run's cost. Nothing is added: the run is marked to **hold the default**, so a call the default policy
+holds still asks at Notify, Budgeted and Full. The time for a task is not applied, since the run is not a task. A delegated child inherits both the level and the mark.
+A run started from *New run* is still unchanged.
+
+**What a Full worker may spend.** Every level, Full included, is capped by what is left of the worker's week and of the organisation's. The sentence above that caps Full by
+the organisation only was never built; the stricter behaviour is the decision.
+

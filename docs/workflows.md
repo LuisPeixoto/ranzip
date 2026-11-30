@@ -71,7 +71,8 @@ An approval or a question is a **wait**, not tied to a tool call. It shows exact
 it cannot be applied to anything else, and a wait can be answered once. Waits appear in the **Inbox** and in the run view. A time-out follows the step: refuse, or go on
 (an approval counts as approved; a question takes its default answer).
 
-An agent step's own tool approvals still rise to its run, as in [orchestration](orchestration.md); the step shows *waiting for a person*.
+An agent step's own tool approvals still rise to its run, as in [orchestration](orchestration.md); the step shows *waiting for a person*. A step that runs a hired worker
+is held to the worker's level, *still asks* list and weekly money, and gives it no extra freedom ([workforce](workforce.md#autonomy)).
 
 **Actions ask first by default.** A message or request step makes a wait showing the tool and its arguments, and nothing is sent until a person agrees. A step set to *runs without
 asking* (`ask: never`) needs a **confirmation when publishing**: the version records who confirmed, when, and the hash of each step. Editing a confirmed step drops its confirmation. A run checks the confirmation again before it

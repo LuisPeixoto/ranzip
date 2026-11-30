@@ -62,7 +62,7 @@ pub fn shape_run(
     // A spent budget lowers the level instead of stopping the run, so it adds no cost cap of zero.
     let cap = smaller(smaller(asked_cost, worker_left.filter(|n| *n > 0)), org_left.filter(|n| *n > 0));
     Shaped {
-        autonomy: Autonomy { level, still_ask: worker.still_ask.clone() },
+        autonomy: Autonomy { still_ask: worker.still_ask.clone(), ..Autonomy::new(level) },
         max_active_ms: asked_active_ms.map_or(worker.task_time_ms, |a| a.min(worker.task_time_ms)),
         max_cost_micros: cap,
         note,

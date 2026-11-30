@@ -257,9 +257,6 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         Ok(_) => {}
         Err(error) => tracing::warn!(%error, "recovery failed"),
     }
-    let workflows =
-        zorix_workflows::Workflows::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone())
-            .map_err(ui)?;
     let settings = crate::settings::Settings::load(home);
     let webhook = settings.listen().unwrap_or_else(|error| {
         tracing::warn!(%error, "webhooks stay off");
@@ -270,6 +267,16 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     let workforce =
         zorix_workforce::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone(), &projects)
             .map_err(ui)?;
+    // After the workforce: every agent run a workflow starts is held to what the workers may do.
+    let workflows = zorix_workflows::Workflows::open(
+        home,
+        TenantId::local(),
+        hub.clone(),
+        engine.clone(),
+        router.clone(),
+        workforce.clone(),
+    )
+    .map_err(ui)?;
     let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =
         vec![zorix_projects::runtime::ticker(&projects), zorix_workforce::runtime::ticker(&workforce)];
     let host = match workflows.start_host_with(secrets.clone(), webhook, tickers).await {

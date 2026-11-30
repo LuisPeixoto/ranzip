@@ -18,7 +18,8 @@ use zorix_core::{
 use crate::expr::Expr;
 use crate::graph::{Readiness, readiness};
 use crate::launcher::{
-    Outcome, RunStart, StepLauncher, Target, ToolCall, authority_is_literal, http_call, pull_request_call, send_call,
+    Outcome, RunRestrictor, RunStart, StepLauncher, Target, ToolCall, authority_is_literal, http_call,
+    pull_request_call, send_call,
 };
 use crate::schedule::next_time_of_day;
 use crate::template::{render, render_prompt, render_value};
@@ -85,6 +86,8 @@ pub struct WorkflowEngine {
     clock: Arc<dyn Clock>,
     tenant: TenantId,
     locks: Mutex<HashMap<WorkflowRunId, Arc<tokio::sync::Mutex<()>>>>,
+    /// Narrows what agent runs may do, when the workers have a say.
+    restrictor: Option<Arc<dyn RunRestrictor>>,
 }
 
 fn clip(text: &str) -> String {
@@ -108,7 +111,13 @@ impl WorkflowEngine {
         clock: Arc<dyn Clock>,
         tenant: TenantId,
     ) -> Self {
-        Self { store, launcher, clock, tenant, locks: Mutex::new(HashMap::new()) }
+        Self { store, launcher, clock, tenant, locks: Mutex::new(HashMap::new()), restrictor: None }
+    }
+
+    /// Hold the agent runs this engine starts to what `restrictor` says about whoever runs them.
+    pub fn with_restrictor(mut self, restrictor: Arc<dyn RunRestrictor>) -> Self {
+        self.restrictor = Some(restrictor);
+        self
     }
 
     /// The store.
@@ -842,6 +851,14 @@ impl WorkflowEngine {
         Ok(())
     }
 
+    /// The run as whoever it is for may make it: a worker's restrictions apply in a workflow too.
+    async fn restricted(&self, start: RunStart) -> std::result::Result<RunStart, String> {
+        match &self.restrictor {
+            Some(restrictor) => restrictor.restrict(start).await,
+            None => Ok(start),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn start_execution(
         &self,
@@ -873,6 +890,10 @@ impl WorkflowEngine {
             access: Vec::new(),
             max_active_ms: None,
             autonomy: None,
+        };
+        let start = match self.restricted(start).await {
+            Ok(start) => start,
+            Err(error) => return self.failed(run, id, error, now),
         };
         match self.launcher.start(start).await {
             Ok(execution) => {
@@ -936,7 +957,11 @@ impl WorkflowEngine {
                 max_active_ms: None,
                 autonomy: None,
             };
-            match self.launcher.start(start).await {
+            let launched = match self.restricted(start).await {
+                Ok(start) => self.launcher.start(start).await,
+                Err(error) => Err(error),
+            };
+            match launched {
                 Ok(execution) => started.push(execution),
                 Err(error) => {
                     for execution in started {
