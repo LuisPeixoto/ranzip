@@ -861,6 +861,22 @@ async fn agent_and_loop_runs_carry_what_the_restrictor_says() {
 }
 
 #[tokio::test]
+async fn a_loop_may_name_its_list_without_braces() {
+    let rig = rig();
+    let looped = step(
+        "each",
+        StepKind::Loop {
+            over: "trigger.payload.items".into(),
+            agent: AgentSlug::new("researcher").unwrap(),
+            prompt: "Look at {{item}}".into(),
+        },
+    );
+    let id = rig.publish(spec(vec![looped], vec![edge("start", "each", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({"items": ["a", "b"]}))).await.unwrap();
+    assert_eq!(rig.fake.started(), 2, "{:?}", run.steps["each"]);
+}
+
+#[tokio::test]
 async fn a_test_run_never_sends_a_reminder() {
     let rig = rig();
     let mut s = spec(vec![approval("ok", Some(2 * 60 * 60 * 1000), Then::Refuse)], vec![edge("start", "ok", None)]);
