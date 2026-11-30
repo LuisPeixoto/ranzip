@@ -49,8 +49,9 @@ fn delivery_id(headers: &HeaderMap) -> Option<String> {
 }
 
 fn same(a: &[u8], b: &[u8]) -> bool {
-    // Compared in full whatever the contents, so the time taken says nothing about how much matched.
-    let mut diff = (a.len() ^ b.len()) as u8;
+    // Compared in full whatever the contents, so the time taken says nothing about how much matched. The lengths are compared as
+    // they are: folding their difference into a byte would let one that differs by a multiple of 256 look equal.
+    let mut diff = u8::from(a.len() != b.len());
     for i in 0..a.len().max(b.len()) {
         diff |= a.get(i).copied().unwrap_or(0) ^ b.get(i).copied().unwrap_or(0);
     }
@@ -224,5 +225,11 @@ mod tests {
         assert!(!same(b"abc", b"abd"));
         assert!(!same(b"abc", b"abcd"));
         assert!(!same(b"", b"a"));
+        // A longer text whose extra bytes are zeros differs, even when the lengths differ by a multiple of 256.
+        let token = b"0123456789abcdef";
+        let mut longer = token.to_vec();
+        longer.extend([0u8; 256]);
+        assert!(!same(token, &longer));
+        assert!(!same(&longer, token));
     }
 }
