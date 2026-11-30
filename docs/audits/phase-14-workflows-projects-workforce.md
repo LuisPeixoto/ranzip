@@ -48,7 +48,7 @@ it is proved with a test that fails at the start of its branch, which removes th
 | F16 | 4, 11 | *Org settings* shows the day the week starts as a disabled field reading "Monday": there is no setting. Code: `apps/desktop/src/lib/components/workforce/OrgSettingsModal.svelte`, `crates/zorix-core/src/org.rs`. | Low | [#129](https://github.com/LuisPeixoto/zorix/issues/129) | `fix/week-start` |
 | F17 | 2, 10 | The upgrade tests from schemas 5, 6 and 7 insert records whose JSON is `{}` and never read them back through the stores, so a change that makes old records unreadable passes. Code: `crates/zorix-store/src/schema.rs`. | Medium | [#130](https://github.com/LuisPeixoto/zorix/issues/130) | `test/migrations-real-data` |
 | F18 | 11 | "Budget", "No limit" and the other labels of the run's facts were written in the workflow run view instead of the catalogue. Code: `apps/desktop/src/lib/components/workflows/WorkflowRunView.svelte`. | Low | [#131](https://github.com/LuisPeixoto/zorix/issues/131) | `fix/workflow-run-text` |
-| F19 † | 2 | The end-to-end sampling scenario sometimes leaves its run unfinished after both requests were answered. | Medium | [#112](https://github.com/LuisPeixoto/zorix/issues/112) | |
+| F19 | 2 | The end-to-end sampling scenario sometimes leaves its run unfinished. The cause: a card's buttons are disabled while another answer is being sent, and the script clicked a disabled button, which does nothing without an error, and counted the request answered. | Medium | [#112](https://github.com/LuisPeixoto/zorix/issues/112) | `fix/e2e-sampling-race` |
 | F20 † | 13 | A task given to a team counts in nobody's figures: open tasks and on-time share look only at tasks given to an agent by name. Code: `crates/zorix-workforce/src/rules.rs`. | Low | [#132](https://github.com/LuisPeixoto/zorix/issues/132) | |
 | F21 | 8 | A loop whose list is written without braces (`trigger.payload.items`) passes the check and every run fails: the text itself is taken as the value. Code: `crates/zorix-workflows/src/engine.rs` (`start_loop`). Found while fixing F5. | Medium | [#133](https://github.com/LuisPeixoto/zorix/issues/133) | `fix/loop-bare-path` |
 
@@ -68,5 +68,6 @@ it is proved with a test that fails at the start of its branch, which removes th
 
 ## Not verified
 
+- The sampling scenario's race (F19) was found by reading the app and the script; it appears now and then on CI only, so the fix is confirmed by the runs that follow, not reproduced here.
 - Webhooks received from a real GitHub or GitLab service.
 - Schedules across a real daylight-saving change on a running computer (the rules are tested with a clock).
