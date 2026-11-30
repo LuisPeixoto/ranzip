@@ -37,41 +37,31 @@ fn askable(grants: &Grants) -> Vec<String> {
     names
 }
 
-/// What is left of a limit once `used` is gone, split between `n` children. `None` when there is no limit. Nothing is shared out
-/// that is not there: when what is left cannot give each child something, the delegation is refused.
-fn share(limit: Option<u64>, used: u64, n: u64) -> Result<Option<u64>, String> {
-    match limit {
-        None => Ok(None),
-        Some(limit) => {
-            let left = limit.saturating_sub(used);
-            if left == 0 {
-                Err("The budget for this work is used up, so nothing more can be delegated.".into())
-            } else {
-                let each = left / n.max(1);
-                if each == 0 {
-                    return Err(format!("There is not enough budget left to share between {n} tasks. Ask for fewer."));
-                }
-                Ok(Some(each))
-            }
-        }
+/// The share of one task: what is left of a limit once `used` is gone, split by weight. `None` when there is no limit. Nothing
+/// is shared out that is not there: when a task would get nothing, the delegation is refused.
+fn share(limit: Option<u64>, used: u64, weight: u64, total: u64) -> Result<Option<u64>, String> {
+    let Some(limit) = limit else { return Ok(None) };
+    let left = limit.saturating_sub(used);
+    if left == 0 {
+        return Err("The budget for this work is used up, so nothing more can be delegated.".into());
     }
+    let each = (u128::from(left) * u128::from(weight) / u128::from(total.max(1))) as u64;
+    if each == 0 {
+        return Err("There is not enough budget left to share between these tasks. Ask for fewer.".into());
+    }
+    Ok(Some(each))
 }
 
-/// The limits a child gets (ADR-0030): its share of the tool calls, tokens and money the parent has left, and the parent's
-/// remaining steps and time. Time is not split because children run side by side; what the longest of them used is taken from
-/// the parent's when they finish. The agent's own limits still apply on top.
-pub fn child_limits(parent: &Execution, children: usize) -> Result<Limits, String> {
-    let n = children.max(1) as u64;
+/// The limits each child gets (ADR-0030, ADR-0058): its share, by the weight of its task, of the tool calls, tokens and money
+/// the parent has left, and the parent's remaining steps and time. Time is not split because children run side by side; what the
+/// longest of them used is taken from the parent's when they finish. The agent's own limits still apply on top.
+pub fn child_limits(parent: &Execution, weights: &[u32]) -> Result<Vec<Limits>, String> {
+    let n = weights.len().max(1);
+    let total: u64 = weights.iter().map(|w| u64::from(*w)).sum();
     let own = &parent.limits;
     let tool_calls_left = u64::from(own.max_tool_calls.saturating_sub(parent.tool_calls_requested));
     if tool_calls_left == 0 {
         return Err("This run has used all its tool calls, so nothing more can be delegated.".into());
-    }
-    let each_tool_calls = tool_calls_left / n;
-    if each_tool_calls == 0 {
-        return Err(format!(
-            "This run has {tool_calls_left} tool calls left, not enough to share between {n} tasks. Ask for fewer."
-        ));
     }
     let steps_left = own.max_iterations.saturating_sub(parent.iteration);
     if steps_left == 0 {
@@ -81,16 +71,27 @@ pub fn child_limits(parent: &Execution, children: usize) -> Result<Limits, Strin
     if active_left == 0 {
         return Err("This run has used all its time, so nothing more can be delegated.".into());
     }
-    Ok(Limits {
-        max_iterations: steps_left,
-        max_tool_calls: each_tool_calls.min(u64::from(u32::MAX)) as u32,
-        max_total_tokens: share(own.max_total_tokens, parent.usage.total_tokens(), n)?,
-        max_cost_micros: share(own.max_cost_micros, parent.usage.cost_micros, n)?,
-        max_active_ms: active_left,
-        model_timeout_ms: own.model_timeout_ms,
-        max_model_attempts: own.max_model_attempts,
-        max_validation_retries: own.max_validation_retries,
-    })
+    weights
+        .iter()
+        .map(|weight| {
+            let weight = u64::from(*weight);
+            let tool_calls = share(Some(tool_calls_left), 0, weight, total)
+                .map_err(|_| {
+                    format!("This run has {tool_calls_left} tool calls left, not enough to share between {n} tasks. Ask for fewer.")
+                })?
+                .unwrap_or(0);
+            Ok(Limits {
+                max_iterations: steps_left,
+                max_tool_calls: tool_calls.min(u64::from(u32::MAX)) as u32,
+                max_total_tokens: share(own.max_total_tokens, parent.usage.total_tokens(), weight, total)?,
+                max_cost_micros: share(own.max_cost_micros, parent.usage.cost_micros, weight, total)?,
+                max_active_ms: active_left,
+                model_timeout_ms: own.model_timeout_ms,
+                max_model_attempts: own.max_model_attempts,
+                max_validation_retries: own.max_validation_retries,
+            })
+        })
+        .collect()
 }
 
 /// Narrow the workspace reads of `grants` to the patterns the task named: each read stays only as far as a pattern covers it.
@@ -121,14 +122,15 @@ impl DelegationPlanner for AgentPlanner {
     async fn plan(&self, context: PlanContext<'_>, request: &DelegateRequest) -> Result<Vec<PlannedChild>, String> {
         let parent = context.parent;
         let tenant = &parent.tenant;
-        let limits = child_limits(parent, request.tasks.len())?;
+        let weights: Vec<u32> = request.tasks.iter().map(|t| t.weight.unwrap_or(1)).collect();
+        let limits = child_limits(parent, &weights)?;
         let allowed_to_ask = askable(&parent.grants);
         // The agents already in this chain of work: asking one of them again would loop.
         let mut chain: Vec<String> = parent.agent.iter().map(|a| a.slug.to_string()).collect();
         chain.extend(context.ancestors.iter().filter_map(|e| e.agent.as_ref()).map(|a| a.slug.to_string()));
 
         let mut planned = Vec::with_capacity(request.tasks.len());
-        for task in &request.tasks {
+        for (task, limits) in request.tasks.iter().zip(limits) {
             let slug = task.agent.trim();
             let may = parent.grants.allows(&Permission::new(Action::Execute, format!("agent:{slug}")));
             if !may {
@@ -189,6 +191,8 @@ impl DelegationPlanner for AgentPlanner {
                 // The parent's grants, memory and limits only narrow what the child agent has.
                 narrow: Some(parent.grants.clone()),
                 limits: Some(limits),
+                // It may take back what its siblings leave, up to what its agent allows.
+                borrows: true,
                 memory: Some(parent.memory),
                 models: parent.agent.as_ref().map(|a| a.allowed_models.clone()),
                 workspace: parent.workspace.clone(),
@@ -251,12 +255,21 @@ mod tests {
     }
 
     #[test]
-    fn a_limit_is_shared_between_the_children_and_the_budget_cannot_be_spent_twice() {
-        assert_eq!(share(Some(1_000), 200, 4), Ok(Some(200)));
-        assert!(share(Some(3), 0, 8).unwrap_err().contains("not enough"));
-        assert_eq!(share(Some(8), 0, 8), Ok(Some(1)));
-        assert_eq!(share(None, 500, 4), Ok(None));
-        assert!(share(Some(100), 100, 2).unwrap_err().contains("used up"));
+    fn a_limit_is_shared_by_weight_and_the_budget_cannot_be_spent_twice() {
+        assert_eq!(share(Some(1_000), 200, 1, 4), Ok(Some(200)));
+        assert_eq!(share(Some(1_000), 200, 3, 4), Ok(Some(600)));
+        assert!(share(Some(3), 0, 1, 8).unwrap_err().contains("not enough"));
+        assert_eq!(share(Some(8), 0, 1, 8), Ok(Some(1)));
+        assert_eq!(share(None, 500, 1, 4), Ok(None));
+        assert!(share(Some(100), 100, 1, 2).unwrap_err().contains("used up"));
+        // Whatever the weights, the shares never add up to more than there is.
+        for weights in [[1, 1, 1], [10, 1, 1], [3, 7, 9]] {
+            let total: u64 = weights.iter().sum();
+            for left in [27_u64, 100, 1_001] {
+                let given: u64 = weights.iter().filter_map(|w| share(Some(left), 0, *w, total).ok().flatten()).sum();
+                assert!(given <= left, "{weights:?} of {left} gave {given}");
+            }
+        }
     }
 
     #[test]
@@ -268,7 +281,7 @@ mod tests {
         parent.iteration = 4;
         parent.active_ms = 400;
         parent.tool_calls_requested = 1;
-        let each = child_limits(&parent, 2).unwrap();
+        let each = child_limits(&parent, &[1, 1]).unwrap().remove(0);
         assert_eq!(
             (each.max_iterations, each.max_active_ms),
             (6, 600),
@@ -276,15 +289,15 @@ mod tests {
         );
         assert_eq!((each.max_tool_calls, each.max_cost_micros), (2, Some(1)));
         // Four tool calls cannot be shared by eight children without giving out eight.
-        let why = child_limits(&parent, 8).unwrap_err();
+        let why = child_limits(&parent, &[1; 8]).unwrap_err();
         assert!(why.contains("tool calls") && why.contains('8'), "{why}");
         parent.tool_calls_requested = 0;
         parent.limits.max_tool_calls = 100;
-        let why = child_limits(&parent, 4).unwrap_err();
+        let why = child_limits(&parent, &[1; 4]).unwrap_err();
         assert!(why.contains("budget"), "3 micro-dollars cannot be shared by 4: {why}");
         parent.limits.max_cost_micros = None;
         parent.iteration = 10;
-        assert!(child_limits(&parent, 1).unwrap_err().contains("steps"));
+        assert!(child_limits(&parent, &[1]).unwrap_err().contains("steps"));
     }
 
     #[test]
@@ -296,6 +309,7 @@ mod tests {
             expected_output: None,
             context: notes.iter().map(|n| n.to_string()).collect(),
             files: vec![],
+            weight: None,
         };
         assert_eq!(handoff(&task(None, &[])), None);
         assert_eq!(handoff(&task(Some(json!({"a": 1})), &[])), Some(json!({"a": 1})));
