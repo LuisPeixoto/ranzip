@@ -178,6 +178,36 @@ export const scenarios = [
     },
   },
   {
+    name: "a finished run is replayed on another model and compared with the original",
+    async run(s) {
+      await s.clickOn(newRun);
+      await s.waitFor(title("New run"));
+      await s.clickOn(button("What time is it?"));
+      await s.clickOn(button("Start run"));
+      await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
+      await s.clickOn(button("Replay on another model"));
+      await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Replay"]`, { label: "the dialog's Replay" });
+      await s.waitFor(containingText("*", "Compared with the original"), { timeout: 60_000, label: "the comparison card" });
+      await s.waitFor(containingText("*", "nothing was executed"), { label: "that the recording answered the tools" });
+    },
+  },
+  {
+    name: "a team shows its versions and an agent's evaluations offer batch judging",
+    setup(home) {
+      zorix(home, "team", "add", "--template", "research-desk");
+    },
+    async run(s) {
+      await s.clickOn(nav("Teams"));
+      await s.clickOn(containingText("button", "research-desk"), { label: "the research desk" });
+      await s.waitFor(containingText("h2", "Versions"), { label: "the team's versions" });
+      await s.waitFor(containingText("*", "From the research-desk template."), { label: "why the version was made" });
+      await s.clickOn(nav("Agents"));
+      await s.clickOn(containingText("button", "writer"), { label: "the writer" });
+      await s.clickOn(`//button[@role="tab" and contains(normalize-space(.), "Eval")]`, { label: "the evaluations tab" });
+      await s.waitFor(containingText("*", "Judge in a batch"), { label: "the batch switch" });
+    },
+  },
+  {
     name: "the workflow editor offers the New ticket trigger and the Pull request step",
     async run(s) {
       await s.clickOn(nav("Workflows"));
