@@ -678,8 +678,40 @@ pub async fn team_save(state: State<'_, AppState>, team: SaveTeam) -> Result<Tea
         lead: slug(&team.lead)?,
         members: team.members.iter().map(|m| slug(m)).collect::<Result<_, _>>()?,
         updated_at: zorix_core::Timestamp(0),
+        version: 1,
     };
     services.hub.save_team(record).await.map(Into::into).map_err(text)
+}
+
+#[tauri::command]
+pub async fn team_versions(state: State<'_, AppState>, slug: String) -> Result<Vec<zorix_core::TeamVersion>, UiError> {
+    services(&state)?.hub.team_history(&slug).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn team_export(state: State<'_, AppState>, slug: String, version: Option<u32>) -> Result<String, UiError> {
+    services(&state)?.hub.export_team(&slug, version).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn team_rollback(state: State<'_, AppState>, slug: String, version: u32) -> Result<TeamView, UiError> {
+    services(&state)?.hub.rollback_team(&slug, version).await.map(Into::into).map_err(text)
+}
+
+#[tauri::command]
+pub async fn team_import(
+    state: State<'_, AppState>,
+    file: String,
+    rename: Option<String>,
+    accept_wider: Option<bool>,
+) -> Result<TeamView, UiError> {
+    let rename = rename.filter(|r| !r.trim().is_empty());
+    services(&state)?
+        .hub
+        .import_team(&file, rename.as_deref(), Some("imported".into()), accept_wider.unwrap_or(false))
+        .await
+        .map(Into::into)
+        .map_err(text)
 }
 
 #[tauri::command]

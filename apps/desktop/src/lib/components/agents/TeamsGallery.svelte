@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t as tr } from "../../i18n/index.ts";
+  import { errorCode, errorText, teamImport } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
-  import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, Skeleton } from "../../ui/index.ts";
+  import { toast } from "../../stores/toast.svelte.ts";
+  import { Avatar, Badge, Button, Callout, Card, EmptyState, Field, Icon, Modal, Skeleton, Textarea } from "../../ui/index.ts";
   import TeamEditor from "./TeamEditor.svelte";
 
   let adding = $state<string | null>(null);
@@ -16,12 +18,53 @@
 
   const free = $derived(agents.teamTemplates.filter((t) => !t.installed));
   const look = (slug: string) => agents.card(slug);
+
+  let importOpen = $state(false);
+  let file = $state("");
+  let importing = $state(false);
+  // What the file would change about who a team here may ask, until the person accepts it or changes the file.
+  let wider = $state<string | null>(null);
+  $effect(() => {
+    void file;
+    wider = null;
+  });
+  async function doImport() {
+    importing = true;
+    try {
+      const view = await teamImport(file, undefined, wider !== null);
+      await agents.refresh();
+      importOpen = false;
+      file = "";
+      await agents.openTeams(view.team.slug);
+    } catch (e) {
+      if (errorCode(e) === "team.widens_access") wider = errorText(e);
+      else toast.err(errorText(e));
+    } finally {
+      importing = false;
+    }
+  }
 </script>
 
 <div class="mb-4 flex items-center justify-between gap-3">
   <p class="max-w-2xl text-base text-muted">{tr("agents.teamsGallery.aTeamIsA")}</p>
-  <Button icon="plus" onclick={() => (editorOpen = true)} disabled={agents.cards.length < 2}>{tr("agents.teamsGallery.newTeam")}</Button>
+  <span class="flex shrink-0 gap-1.5">
+    <Button icon="download" onclick={() => (importOpen = true)}>{tr("agents.teamsGallery.importFile")}</Button>
+    <Button icon="plus" onclick={() => (editorOpen = true)} disabled={agents.cards.length < 2}>{tr("agents.teamsGallery.newTeam")}</Button>
+  </span>
 </div>
+
+<Modal bind:open={importOpen} title={tr("agents.teamsGallery.importTitle")} icon="download" size="md">
+  <div class="space-y-4">
+    <Field label={tr("agents.teamsGallery.file")} required>
+      {#snippet children(f)}<Textarea id={f.id} rows={10} mono bind:value={file} placeholder={"---\nzorix: team/1\nslug: my-team\n..."} />{/snippet}
+    </Field>
+    {#if wider}<Callout tone="warn" title={tr("agents.teamsGallery.widensTitle")}>{wider}</Callout>{/if}
+  </div>
+  {#snippet footer()}
+    <Button onclick={() => (importOpen = false)}>{tr("common.cancel")}</Button>
+    <Button variant="primary" icon="check" loading={importing} disabled={!file.trim()} onclick={doImport}>{wider ? tr("agents.teamsGallery.importAnyway") : tr("common.import")}</Button>
+  {/snippet}
+</Modal>
 
 {#if !agents.loaded}
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{#each [0, 1] as i (i)}<Skeleton class="h-40 rounded-2xl" />{/each}</div>

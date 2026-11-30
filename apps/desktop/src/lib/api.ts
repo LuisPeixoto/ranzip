@@ -938,7 +938,15 @@ export interface TreeApproval {
   approval: Approval;
 }
 
+/** One version of a team. */
+export interface TeamVersion {
+  team: Team;
+  note: string | null;
+  created_at: number;
+}
+
 export interface Team {
+  version: number;
   tenant: string;
   slug: string;
   name: string;
@@ -994,6 +1002,10 @@ export const subRunCounts = (ids: string[]) => invoke<Record<string, number>>("s
 export const teamsList = () => invoke<TeamView[]>("teams_list");
 export const teamSave = (team: SaveTeam) => invoke<TeamView>("team_save", { team });
 export const teamRemove = (slug: string) => invoke<void>("team_remove", { slug });
+export const teamVersions = (slug: string) => invoke<TeamVersion[]>("team_versions", { slug });
+export const teamExport = (slug: string, version?: number) => invoke<string>("team_export", { slug, version });
+export const teamRollback = (slug: string, version: number) => invoke<TeamView>("team_rollback", { slug, version });
+export const teamImport = (file: string, rename?: string, acceptWider?: boolean) => invoke<TeamView>("team_import", { file, rename, acceptWider });
 export const teamTemplates = () => invoke<TeamTemplate[]>("team_templates");
 export const teamAddTemplate = (id: string) => invoke<string>("team_add_template", { id });
 
