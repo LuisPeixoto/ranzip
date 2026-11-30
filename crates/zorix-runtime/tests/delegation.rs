@@ -115,6 +115,12 @@ impl ModelGateway for ByPrompt {
                 None => call(&request, TOOL, delegate_args(&["RECURSE"])),
             });
         }
+        if prompt.starts_with("FAN") {
+            return Ok(match results {
+                Some(_) => say(&request, "fanned".into()),
+                None => call(&request, TOOL, delegate_args(&["a", "b", "c", "d", "e", "f", "g", "h"])),
+            });
+        }
         if prompt.starts_with("TOOL") {
             return Ok(match results {
                 Some(_) => say(&request, "wrote it".into()),
@@ -448,4 +454,17 @@ async fn cancelling_while_the_run_is_still_delegating_cancels_it_for_good() {
     tokio::time::sleep(Duration::from_millis(500)).await;
     let all = tree(&w.engine, created.id).await;
     assert!(all.iter().all(|e| e.state == S::Cancelled), "{:?}", all.iter().map(|e| e.state).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn siblings_that_delegate_at_the_same_time_share_one_cap_for_the_tree() {
+    let w = world(8);
+    // Planning takes a moment, so the siblings are all between counting and creating at once.
+    *w.planner.delay.lock() = Duration::from_millis(50);
+    let done = run(&w.engine, root("ASK FAN 1 | FAN 2 | FAN 3 | FAN 4 | FAN 5 | FAN 6")).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let below = tree(&w.engine, done.id).await.len() - 1;
+    assert!(below <= zorix_core::MAX_DESCENDANTS, "{below} sub-runs in one tree");
+    // The ones that fitted ran: 6 children and 3 fans of 8.
+    assert_eq!(below, 30);
 }

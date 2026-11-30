@@ -91,6 +91,9 @@ pub(crate) struct Inner {
     pub planner: Option<Arc<dyn DelegationPlanner>>,
     pub config: EngineConfig,
     pub runs: Mutex<HashMap<ExecutionId, Arc<RunControl>>>,
+    /// Held from counting a tree's sub-runs until the new ones exist, so runs that delegate at the same time cannot pass the cap
+    /// between them.
+    pub delegating: tokio::sync::Mutex<()>,
     /// The executions a worker of this engine is driving right now: a second worker that picks one up waits for the first to finish.
     pub driving: Mutex<std::collections::HashSet<ExecutionId>>,
     pub shutdown: CancellationToken,
@@ -241,6 +244,7 @@ impl EngineBuilder {
             owner: format!("engine-{}", ExecutionId::new()),
             config: self.config,
             runs: Mutex::new(HashMap::new()),
+            delegating: Default::default(),
             driving: Mutex::new(std::collections::HashSet::new()),
             shutdown: CancellationToken::new(),
             workers: Mutex::new(Vec::new()),

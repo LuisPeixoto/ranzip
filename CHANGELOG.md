@@ -12,6 +12,7 @@ project follows [Semantic Versioning](https://semver.org).
 ### Fixed
 
 - Cancelling a run while it was handing work to sub-runs now cancels it for good: before, it could wake up again and carry on.
+- Sub-runs that delegate at the same moment can no longer push a tree past its 32 sub-runs.
 - Archived agents no longer run when asked directly (command line, app, workflows or `zorix mcp serve`), and a team with an archived agent no longer runs.
 - `zorix agent import --skills DIR` no longer follows a skill name in the file out of that folder, and agent files over 512 KB are refused before they are read whole.
 - Delegation: the list of models of the top of a tree now holds at every depth. A child of a child could use a model the first agent did not allow.

@@ -1222,6 +1222,9 @@ impl Run {
                 None => break,
             }
         }
+        let engine = self.engine.clone();
+        // Counting and creating are one step for the whole engine: see `Inner::delegating`.
+        let counting = engine.inner.delegating.lock().await;
         let descendants = repository.descendants(&self.exec.tenant, root).await?.len();
         if descendants + request.tasks.len() > MAX_DESCENDANTS {
             let message = format!(
@@ -1261,6 +1264,7 @@ impl Run {
                 }
             }
         }
+        drop(counting);
         let delegated: Vec<Value> = children
             .iter()
             .map(|(task, child)| {
