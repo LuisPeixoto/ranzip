@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t as tr } from "../../i18n/index.ts";
-  import { type SaveTeam, errorText, teamSave } from "../../api.ts";
+  import { type SaveTeam, errorCode, errorText, teamSave } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Avatar, Button, Chip, Field, Input, Modal, Select } from "../../ui/index.ts";
@@ -15,6 +15,7 @@
   let lead = $state("");
   let members = $state<string[]>([]);
   let error = $state<string | null>(null);
+  let code = $state<string | null>(null);
   let saving = $state(false);
 
   const emojis = ["🗂️", "🧭", "🔎", "📊", "✍️", "🛠️", "🧪", "🚀"];
@@ -40,6 +41,7 @@
   async function save() {
     saving = true;
     error = null;
+    code = null;
     const team: SaveTeam = { slug: slug.trim(), name: name.trim() || slug.trim(), description, emoji, color, lead, members: members.filter((m) => m !== lead) };
     try {
       const saved = await teamSave(team);
@@ -49,6 +51,7 @@
       if (!editing) await agents.openTeams(saved.team.slug);
     } catch (e) {
       error = errorText(e);
+      code = errorCode(e);
     } finally {
       saving = false;
     }
@@ -71,7 +74,7 @@
       </div>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
-      <Field label={tr("agents.teamEditor.nameForTheCommands")} required hint={tr("agents.teamEditor.lowercaseLettersDigitsAnd")} error={error?.toLowerCase().includes("slug") ? error : null}>
+      <Field label={tr("agents.teamEditor.nameForTheCommands")} required hint={tr("agents.teamEditor.lowercaseLettersDigitsAnd")} error={code === "agent.slug_invalid" ? error : null}>
         {#snippet children(f)}<Input id={f.id} bind:value={slug} maxlength={48} placeholder="research-desk" disabled={!!editing} mono />{/snippet}
       </Field>
       <Field label={tr("agents.teamEditor.displayName")}>{#snippet children(f)}<Input id={f.id} bind:value={name} maxlength={80} placeholder={tr("agents.teamEditor.researchDesk")} />{/snippet}</Field>
