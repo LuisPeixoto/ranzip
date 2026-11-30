@@ -108,6 +108,8 @@ pub struct Hub {
     pub agents: Arc<SqliteAgentStore>,
     /// The skill files on disk.
     pub skills: Arc<zorix_agents::SkillLibrary>,
+    /// The files of skills' packages on disk.
+    pub packages: Arc<zorix_agents::skills::install::PackageFiles>,
     services: Arc<Services>,
 }
 
@@ -140,7 +142,8 @@ impl Hub {
         let services = Arc::new(Services { store: dyn_store, secrets: secrets.clone(), signins: Default::default() });
         let agents = Arc::new(SqliteAgentStore::open(&database_path(home))?);
         let skills = Arc::new(zorix_agents::SkillLibrary::new(home));
-        Ok(Self { tenant, store, secrets, registry, manager, sandbox, agents, skills, services })
+        let packages = Arc::new(zorix_agents::skills::install::PackageFiles::new(home.join("packages")));
+        Ok(Self { tenant, store, secrets, registry, manager, sandbox, agents, skills, packages, services })
     }
 
     /// The tenant it works for.
@@ -165,7 +168,12 @@ impl Hub {
         tools.extend(discord_tools(self.services()));
         tools.extend(db_tools(self.services()));
         tools.extend(sandbox_tools(self.sandbox.clone()));
-        tools.extend(zorix_agents::skill_tools(self.agents.clone(), self.skills.clone(), self.sandbox.clone()));
+        tools.extend(zorix_agents::skill_tools(
+            self.agents.clone(),
+            self.skills.clone(),
+            self.packages.clone(),
+            self.sandbox.clone(),
+        ));
         tools.push(Arc::new(zorix_core::DelegateTool::new()));
         for tool in tools {
             self.registry.register(tool)?;
