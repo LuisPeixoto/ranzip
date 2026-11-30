@@ -99,6 +99,11 @@ fn clip(text: &str) -> String {
     cut
 }
 
+/// Whether starting a step spends money: it asks an agent.
+fn spends(kind: &StepKind) -> bool {
+    matches!(kind, StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. })
+}
+
 fn dollars(micros: u64) -> String {
     format!("${:.2}", micros as f64 / 1_000_000.0)
 }
@@ -347,6 +352,12 @@ impl WorkflowEngine {
                     Readiness::Ready => {
                         let active = run.steps.values().filter(|s| s.state == StepState::Running).count();
                         if active >= MAX_ACTIVE_STEPS {
+                            continue;
+                        }
+                        // All that is left of the budget is held by working steps: this one waits for what they leave.
+                        if run.spec.step(id).is_some_and(|s| spends(&s.kind))
+                            && matches!(self.budget_left(run), Some((unspent, 0)) if unspent > 0)
+                        {
                             continue;
                         }
                         self.start_step(run, id, now).await?;
@@ -698,10 +709,18 @@ impl WorkflowEngine {
     // -----------------------------------------------------------------------------------------------------------------
     // Starting steps
 
-    fn remaining_budget(&self, run: &WorkflowRun) -> Option<u64> {
-        run.spec
-            .budget_micros
-            .map(|budget| budget.saturating_sub(run.steps.values().map(|s| s.cost_micros).sum::<u64>()))
+    /// Of a run with a budget: what is not spent yet, and how much of that no working step holds.
+    fn budget_left(&self, run: &WorkflowRun) -> Option<(u64, u64)> {
+        let budget = run.spec.budget_micros?;
+        let unspent = budget.saturating_sub(run.steps.values().map(|s| s.cost_micros).sum::<u64>());
+        let held: u64 = run
+            .steps
+            .values()
+            .filter(|s| matches!(s.state, StepState::Running | StepState::Waiting))
+            .filter(|s| s.execution.is_some() || !s.executions.is_empty())
+            .map(|s| s.cap_micros.unwrap_or(0).saturating_sub(s.cost_micros))
+            .sum();
+        Some((unspent, unspent.saturating_sub(held)))
     }
 
     fn metadata(&self, run: &WorkflowRun, step: &str) -> BTreeMap<String, String> {
@@ -713,12 +732,22 @@ impl WorkflowEngine {
         ])
     }
 
-    fn cap(&self, run: &WorkflowRun, own: Option<u64>) -> std::result::Result<Option<u64>, String> {
-        match (own, self.remaining_budget(run)) {
-            (_, Some(0)) => Err("The workflow's budget is used up.".into()),
-            (Some(a), Some(b)) => Ok(Some(a.min(b))),
-            (a, b) => Ok(a.or(b)),
+    /// The most the step may spend: its own limit, and its share of what no working step holds. Steps about to start at the same
+    /// time share it equally, so together they cannot spend more than the run's budget.
+    fn cap(&self, run: &WorkflowRun, id: &str, own: Option<u64>) -> std::result::Result<Option<u64>, String> {
+        let Some((unspent, free)) = self.budget_left(run) else { return Ok(own) };
+        if unspent == 0 {
+            return Err("The workflow's budget is used up.".into());
         }
+        let alongside = run
+            .spec
+            .steps
+            .iter()
+            .filter(|s| s.id != id && spends(&s.kind) && run.steps[&s.id].state == StepState::Pending)
+            .filter(|s| matches!(readiness(&run.spec, &run.steps, &s.id), Readiness::Ready))
+            .count() as u64;
+        let share = (free / (alongside + 1)).max(1);
+        Ok(Some(own.map_or(share, |limit| limit.min(share))))
     }
 
     async fn start_step(&self, run: &mut WorkflowRun, id: &str, now: Timestamp) -> Result<()> {
@@ -878,10 +907,11 @@ impl WorkflowEngine {
             Ok(p) => p,
             Err(error) => return self.failed(run, id, error.to_string(), now),
         };
-        let cap = match self.cap(run, own_cap) {
+        let cap = match self.cap(run, id, own_cap) {
             Ok(cap) => cap,
             Err(error) => return self.failed(run, id, error, now),
         };
+        run.steps.get_mut(id).expect("step exists").cap_micros = cap;
         let start = RunStart {
             target,
             prompt,
@@ -940,6 +970,12 @@ impl WorkflowEngine {
             self.done(run, id, json!({"items": []}), Some("nothing to do".into()), now);
             return Ok(());
         }
+        // The items share the step's cap equally, and the step holds what they were given together.
+        let each = match self.cap(run, id, None) {
+            Ok(cap) => cap.map(|c| (c / list.len() as u64).max(1)),
+            Err(error) => return self.failed(run, id, error, now),
+        };
+        run.steps.get_mut(id).expect("step exists").cap_micros = each.map(|c| c.saturating_mul(list.len() as u64));
         let mut started = Vec::new();
         for (index, item) in list.iter().enumerate() {
             let mut local = ctx.clone();
@@ -949,16 +985,12 @@ impl WorkflowEngine {
                 Ok(t) => t,
                 Err(error) => return self.failed(run, id, error.to_string(), now),
             };
-            let cap = match self.cap(run, None) {
-                Ok(cap) => cap.map(|c| c / list.len() as u64),
-                Err(error) => return self.failed(run, id, error, now),
-            };
             let start = RunStart {
                 target: Target::Agent { agent: agent.clone(), version: None },
                 prompt: text,
                 input: None,
                 model: None,
-                max_cost_micros: cap,
+                max_cost_micros: each,
                 key: format!("wf-{}-{id}-{index}", run.id),
                 metadata: self.metadata(run, id),
                 access: Vec::new(),

@@ -949,6 +949,52 @@ async fn what_a_cancelled_run_cost_stays_in_the_step_and_the_run() {
 }
 
 #[tokio::test]
+async fn steps_side_by_side_share_what_is_left_of_the_budget() {
+    let rig = rig();
+    let mut s = spec(
+        vec![agent("a", "A"), agent("b", "B"), agent("after", "C")],
+        vec![edge("start", "a", None), edge("start", "b", None), edge("a", "after", None)],
+    );
+    s.budget_micros = Some(1_000_000);
+    let id = rig.publish(s).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    let caps = [rig.fake.start_of(0).max_cost_micros, rig.fake.start_of(1).max_cost_micros];
+    assert_eq!(caps, [Some(500_000), Some(500_000)], "together they cannot spend more than the budget");
+    // `a` ends having used 100k: the rest of its share is free again, while `b` still holds its own.
+    rig.fake.finish(0, "x", 100_000);
+    rig.engine.advance(run.id).await.unwrap();
+    assert_eq!(rig.fake.start_of(2).max_cost_micros, Some(400_000));
+}
+
+#[tokio::test]
+async fn a_step_whose_money_is_held_by_another_waits_for_it_instead_of_failing() {
+    let rig = rig();
+    let mut s = spec(
+        vec![agent("a", "A"), approval("ok", None, Then::Refuse), agent("b", "B")],
+        vec![edge("start", "a", None), edge("start", "ok", None), edge("ok", "b", None)],
+    );
+    if let StepKind::Approval { message, show, .. } = &mut s.steps[2].kind {
+        *message = "Go on?".into();
+        show.clear();
+    }
+    s.budget_micros = Some(1_000_000);
+    let id = rig.publish(s).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    assert_eq!(rig.fake.start_of(0).max_cost_micros, Some(1_000_000), "`a` is the only one spending");
+    let wait = rig.store.pending_waits(&rig.tenant).await.unwrap().remove(0);
+    let yes =
+        Decision { fingerprint: wait.fingerprint.clone(), verdict: Verdict::Approve, by: "ana".into(), note: None };
+    rig.engine.decide(wait.id, yes).await.unwrap();
+    let run = rig.engine.advance(run.id).await.unwrap();
+    assert_eq!(run.state, RunState::Running, "{:?}", run.error);
+    assert_eq!(state(&run, "b"), StepState::Pending);
+    assert_eq!(rig.fake.started(), 1);
+    rig.fake.finish(0, "x", 300_000);
+    rig.engine.advance(run.id).await.unwrap();
+    assert_eq!(rig.fake.start_of(1).max_cost_micros, Some(700_000));
+}
+
+#[tokio::test]
 async fn a_test_run_never_sends_a_reminder() {
     let rig = rig();
     let mut s = spec(vec![approval("ok", Some(2 * 60 * 60 * 1000), Then::Refuse)], vec![edge("start", "ok", None)]);

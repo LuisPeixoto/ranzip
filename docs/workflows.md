@@ -14,6 +14,8 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 - A step with several inputs waits for the inputs that were not skipped. That is how parallel branches join.
 - A **condition** has two arrows, `yes` and `no`. The branch not taken is *skipped*, and the skip passes on until a step has an input that ran.
 - Up to 8 steps run at the same time.
+- A workflow may have a **budget per run**. Each agent step gets at most what is left of it; steps that start together share it equally, and while a step works its share
+  is held, so side by side they cannot spend more than the run's budget. A step whose money is all held waits for what the others leave.
 
 | Kind | What it does |
 |---|---|
