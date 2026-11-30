@@ -1185,8 +1185,23 @@ pub enum EvalCommand {
     Show(EvalRunArg),
     /// Compare two runs case by case.
     Compare(EvalCompareArgs),
+    /// Fetch the verdicts of a run whose judging waits in a batch.
+    Collect(EvalCollectArgs),
     /// Run the cases of several agents from a suite file, and compare with a baseline.
     Suite(EvalSuiteArgs),
+}
+
+/// Options for `eval collect`.
+#[derive(Debug, Args)]
+pub struct EvalCollectArgs {
+    /// The run's id.
+    pub run: String,
+    /// Keep asking until the batch ends, waiting longer each time (Ctrl-C stops; the run keeps waiting).
+    #[arg(long)]
+    pub wait: bool,
+    /// Use only providers on this computer.
+    #[arg(long)]
+    pub local_only: bool,
 }
 
 /// Options for `eval suite`.
@@ -1255,6 +1270,9 @@ pub struct EvalRunArgs {
     /// How many cases run at once (1 to 8).
     #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=8))]
     pub concurrency: u8,
+    /// Send the judge's work as a batch, at the provider's lower price; `eval collect` fetches the verdicts later.
+    #[arg(long)]
+    pub batch: bool,
     /// Use only providers on this computer.
     #[arg(long)]
     pub local_only: bool,
