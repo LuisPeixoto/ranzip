@@ -1,0 +1,70 @@
+# Audit: workflows, projects and workforce (Phase 14)
+
+2026-11-30 · commit `f15a5a7` (v0.13.0) · audited by reading the code of Phases 7 to 9 against
+[sections 2 to 14](../engineering-guidelines.md) of the guidelines, with the questions written in the
+[template](README.md). Status: **open**.
+
+## Scope
+
+Looked at:
+
+- **Workflows** (`zorix-workflows`, the workflow parts of `zorix-core` and `zorix-store`): the engine, schedules and
+  the missed-fire rule, webhooks and their signatures, unattended actions and their confirmations, budgets and what a
+  run costs.
+- **Projects** (`zorix-projects`): the task rules and the ticker that starts task runs.
+- **Workforce** (`zorix-workforce`, `zorix-core::org`, the autonomy rules of `zorix-runtime`): levels, budgets and the
+  figures derived from runs.
+- **Skills**, as far as issue [#113](https://github.com/LuisPeixoto/zorix/issues/113) builds on them: how a skill's
+  files are used at run time.
+- **Migrations 6 to 8** and their upgrade tests.
+- The screens of the app for these areas, as far as they show wrong numbers or text outside the catalogue. The full pass
+  over the interface is Phase 15.
+
+Left out: providers, memory, tools and agents (Phases 11 to 13) except where they add up cost.
+
+## Findings
+
+A security finding is fixed first. Every finding is an issue in the milestone
+[v0.14.0](https://github.com/LuisPeixoto/zorix/milestone/5). A row marked **†** names a suspicion from reading the code:
+it is proved with a test that fails at the start of its branch, which removes the mark, or dropped with a note here.
+
+| # | Section | Finding | Severity | Issue | Fixed in |
+|---|---|---|---|---|---|
+| F1 † | 6 | A captured signed webhook can be sent again with another delivery id and starts a new run. The signature covers the body only, and a repeat is recognised by the id header, which the sender of the replay chooses. Code: `crates/zorix-workflows/src/webhook.rs`. | High | [#114](https://github.com/LuisPeixoto/zorix/issues/114) | |
+| F2 † | 6 | The webhook token is compared with a function that folds the length difference into one byte, so the right token followed by 256 zero bytes is accepted. It needs the token, so it is a correctness defect. Code: `crates/zorix-workflows/src/webhook.rs`. | Low | [#115](https://github.com/LuisPeixoto/zorix/issues/115) | |
+| F3 † | 6 | A **test run** of an unpublished draft posts an approval reminder to Slack. Test runs ask before every action, and the reminder is counted as unattended, but `remind` does not look at `run.test`. Code: `crates/zorix-workflows/src/engine.rs`. | Medium | [#116](https://github.com/LuisPeixoto/zorix/issues/116) | |
+| F4 † | 6 | The engine runs a step set to *runs without asking* without checking that the version holds a confirmation for it. Publishing and rollback require one, so no current path breaks this; the run itself trusts the stored record. Defence in depth. Code: `crates/zorix-workflows/src/engine.rs`. | Low | [#117](https://github.com/LuisPeixoto/zorix/issues/117) | |
+| F5 † | 6, 13 | A workflow run of a **hired worker** ignores the worker's level, its *still asks* list and its weekly budget: a worker set to *Suggest* changes things when a workflow runs it. The guide and ADR-0039 scope the levels to the runs the workforce starts; a restriction a person set on a worker should hold wherever the worker runs. Code: `crates/zorix-workflows/src/engine.rs`. | Medium | [#118](https://github.com/LuisPeixoto/zorix/issues/118) | |
+| F6 † | 6 | A skill's files are not checked against their hashes when they are used: `skill.run` and `skill.read` serve whatever is in `skills/<hash>/`. Code: `crates/zorix-agents/src/skills/`. | Medium | [#119](https://github.com/LuisPeixoto/zorix/issues/119) | |
+| F7 † | 8 | After a pause, a fire that is still inside the two-minute grace is counted as missed when an earlier one was missed too, and does not run. Every 5 minutes, back at 10:05:30: 10:00 and 10:05 are both "missed". Code: `crates/zorix-workflows/src/host.rs` (`fire_due`). | Medium | [#120](https://github.com/LuisPeixoto/zorix/issues/120) | |
+| F8 † | 8 | A schedule whose run could not start still records "last fired". Code: `crates/zorix-workflows/src/host.rs`. | Low | [#121](https://github.com/LuisPeixoto/zorix/issues/121) | |
+| F9 † | 10 | The next fire of a schedule with no time zone is kept when the computer's zone changes, so "daily 09:00" fires once at the old zone's 09:00. Code: `crates/zorix-workflows/src/host.rs` (`reconcile`). | Low | [#122](https://github.com/LuisPeixoto/zorix/issues/122) | |
+| F10 † | 11 | A **wait until a time of day** has no time zone of its own: a workflow scheduled in another zone waits in the computer's. Code: `crates/zorix-workflows/src/engine.rs`. | Low | [#123](https://github.com/LuisPeixoto/zorix/issues/123) | |
+| F11 † | 12 | What a cancelled run cost is lost from its workflow step: a cancelled loop item counts as zero and lowers the step's cost. Code: `crates/zorix-workflows/src/engine.rs`, `launcher.rs`. | Medium | [#124](https://github.com/LuisPeixoto/zorix/issues/124) | |
+| F12 † | 7 | Steps that run side by side are each given the whole remaining budget of the run, so a run can spend several times its budget. Code: `crates/zorix-workflows/src/engine.rs` (`cap`). | Medium | [#125](https://github.com/LuisPeixoto/zorix/issues/125) | |
+| F13 † | 12 | The sidebar's *Spend today* adds up only the runs the app has loaded, and the workforce stops reading at 5,000 runs: both undercount without saying so. Code: `apps/desktop/src/lib/shell.ts`, `crates/zorix-workforce/src/service.rs`. | Low | [#126](https://github.com/LuisPeixoto/zorix/issues/126) | |
+| F14 | 9 | ADR-0039 says a *Full* worker is capped only by the organisation's budget; the guide and the code cap every level by the worker's budget too. The code is the stricter one, so the decision is amended. | Low | [#127](https://github.com/LuisPeixoto/zorix/issues/127) | |
+| F15 † | 5, 8 | A department's lead need not belong to the department. Code: `crates/zorix-core/src/org.rs`. | Low | [#128](https://github.com/LuisPeixoto/zorix/issues/128) | |
+| F16 † | 4, 11 | *Org settings* shows the day the week starts as a disabled field reading "Monday": there is no setting. Code: `apps/desktop/src/lib/components/workforce/OrgSettingsModal.svelte`, `crates/zorix-core/src/org.rs`. | Low | [#129](https://github.com/LuisPeixoto/zorix/issues/129) | |
+| F17 | 2, 10 | The upgrade tests from schemas 5, 6 and 7 insert records whose JSON is `{}` and never read them back through the stores, so a change that makes old records unreadable passes. Code: `crates/zorix-store/src/schema.rs`. | Medium | [#130](https://github.com/LuisPeixoto/zorix/issues/130) | |
+| F18 † | 11 | "Budget" and "No limit" are written in the workflow run view instead of the catalogue. Code: `apps/desktop/src/lib/components/workflows/WorkflowRunView.svelte`. | Low | [#131](https://github.com/LuisPeixoto/zorix/issues/131) | |
+| F19 † | 2 | The end-to-end sampling scenario sometimes leaves its run unfinished after both requests were answered. | Medium | [#112](https://github.com/LuisPeixoto/zorix/issues/112) | |
+| F20 † | 13 | A task given to a team counts in nobody's figures: open tasks and on-time share look only at tasks given to an agent by name. Code: `crates/zorix-workforce/src/rules.rs`. | Low | [#132](https://github.com/LuisPeixoto/zorix/issues/132) | |
+
+## Checked, nothing found
+
+| Section | What | How |
+|---|---|---|
+| 6 | Publishing and rolling back require a confirmation for every step that runs without asking, and a changed step loses it | `an_unattended_action_needs_a_confirmation_that_is_recorded_and_dropped_when_the_step_changes` (`zorix-store/tests/workflows.rs`) |
+| 6 | A test run asks before every action | `an_unattended_action_runs_without_asking_but_a_test_run_always_asks` (`zorix-workflows/tests/engine.rs`) |
+| 6 | A signature is checked before a delivery id is remembered, so an unsigned request cannot use one up | `an_unsigned_request_cannot_use_up_a_delivery_id` (`zorix-workflows/tests/host.rs`) |
+| 7 | A spent budget lowers a new run to *Ask* instead of stopping it: written in ADR-0039 and the workforce guide | `crates/zorix-workforce/src/rules.rs` |
+| 12 | The organisation's spend counts every top run, yours included: the field is documented as "spent by everything" | `crates/zorix-workforce/src/service.rs` |
+| 12 | A parent's cost already holds its children's, and figures subtract them once | `spend_counts_each_cost_once_leaves_out_evaluations_and_old_weeks_and_a_manager_includes_its_tree` (`zorix-workforce/tests/service.rs`) |
+| 8 | A schedule that never comes (`0 0 30 2 *`) is accepted and never fires, as the guide says | `docs/workflows.md` (cron), `zorix-workflows/src/schedule.rs` tests |
+| 8 | The *acted without asking* notice is found by the level at the end of the activity line, which works for every level | `crates/zorix-workforce/src/service.rs` |
+
+## Not verified
+
+- Webhooks received from a real GitHub or GitLab service.
+- Schedules across a real daylight-saving change on a running computer (the rules are tested with a clock).
