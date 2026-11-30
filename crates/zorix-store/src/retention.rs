@@ -280,6 +280,8 @@ fn run(
             {
                 tx.execute(&format!("DELETE FROM {table} WHERE execution_id = ?1"), params![id]).map_err(storage)?;
             }
+            // The tree's shared notes are the root's: they go with it, compacted or deleted.
+            tx.execute("DELETE FROM tree_notes WHERE root = ?1", params![id]).map_err(storage)?;
             if mode == RetentionMode::Delete && !refer.contains(&id.to_ascii_lowercase()) {
                 // The record of what the run did (its past work) goes with it, and so does its text in other runs' frozen recall.
                 if let Ok(execution) = id.parse::<ExecutionId>() {

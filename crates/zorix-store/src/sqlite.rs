@@ -11,7 +11,7 @@ use serde_json::Value;
 use zorix_core::{
     AgentId, Approval, ApprovalId, Checkpoint, Commit, Committed, CreateOutcome, EVENT_SCHEMA_VERSION, Error,
     Execution, ExecutionEvent, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, NewEvent, Result,
-    RunSample, TenantId, Timestamp, ToolCallRecord,
+    RunSample, ScratchStore, TenantId, Timestamp, ToolCallRecord, TreeNote, check_note_write,
 };
 
 use crate::schema;
@@ -202,6 +202,78 @@ fn documents<T: serde::de::DeserializeOwned>(
     let mut statement = conn.prepare_cached(sql).map_err(storage)?;
     let rows = statement.query_map(params_from_iter(args.iter()), |row| row.get::<_, String>(0)).map_err(storage)?;
     rows.map(|row| parse(&row.map_err(storage)?)).collect()
+}
+
+#[async_trait]
+impl ScratchStore for SqliteRepository {
+    async fn tree_notes(&self, tenant: &TenantId, root: ExecutionId) -> Result<Vec<TreeNote>> {
+        let (tenant, root) = (tenant.clone(), root.to_string());
+        self.run(move |conn| {
+            let mut statement = conn
+                .prepare("SELECT key, value, author, version, updated_at FROM tree_notes WHERE tenant = ?1 AND root = ?2 ORDER BY key")
+                .map_err(storage)?;
+            let rows = statement
+                .query_map(params![tenant.as_str(), root], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, i64>(3)?, row.get::<_, i64>(4)?))
+                })
+                .map_err(storage)?;
+            rows.map(|row| {
+                let (key, value, author, version, updated_at) = row.map_err(storage)?;
+                Ok(TreeNote {
+                    key,
+                    value,
+                    author: author.parse().map_err(|_| Error::Storage("a shared note names no run".into()))?,
+                    version: u32::try_from(version).unwrap_or(u32::MAX),
+                    updated_at: Timestamp(updated_at),
+                })
+            })
+            .collect()
+        })
+        .await
+    }
+
+    async fn put_tree_note(
+        &self,
+        tenant: &TenantId,
+        root: ExecutionId,
+        key: &str,
+        value: &str,
+        author: ExecutionId,
+        expected: u32,
+        now: Timestamp,
+    ) -> Result<u32> {
+        let (tenant, root, key, value) = (tenant.clone(), root.to_string(), key.to_string(), value.to_string());
+        self.run(move |conn| {
+            // Read, check and write in one transaction, so two siblings cannot both write over the same version.
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
+            let current: i64 = tx
+                .query_row(
+                    "SELECT version FROM tree_notes WHERE tenant = ?1 AND root = ?2 AND key = ?3",
+                    params![tenant.as_str(), root, key],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(storage)?
+                .unwrap_or(0);
+            let (count, bytes): (i64, i64) = tx
+                .query_row(
+                    "SELECT COUNT(*), COALESCE(SUM(length(CAST(value AS BLOB))), 0) FROM tree_notes WHERE tenant = ?1 AND root = ?2 AND key <> ?3",
+                    params![tenant.as_str(), root, key],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .map_err(storage)?;
+            check_note_write(&key, &value, expected, current as u32, (count as usize, bytes as usize))?;
+            tx.execute(
+                "INSERT INTO tree_notes (tenant, root, key, value, author, version, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 ON CONFLICT (tenant, root, key) DO UPDATE SET value = ?4, author = ?5, version = ?6, updated_at = ?7",
+                params![tenant.as_str(), root, key, value, author.to_string(), current + 1, now.millis()],
+            )
+            .map_err(storage)?;
+            tx.commit().map_err(storage)?;
+            Ok(current as u32 + 1)
+        })
+        .await
+    }
 }
 
 #[async_trait]
