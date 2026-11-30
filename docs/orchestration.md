@@ -94,7 +94,8 @@ not have to find the sub-run.
 ## Stopping
 
 Cancelling the root cancels every run below it, from the top down, and the children's records say so. Cancelling a child on its own
-only cancels that run; the parent receives `state: "cancelled"` for it and carries on.
+only cancels that run; the parent receives `state: "cancelled"` for it and carries on. A cancel that arrives while a run is still
+handing work over is not lost: its children are not started, and any that were created are cancelled with the rest.
 
 ## Seeing a tree
 
