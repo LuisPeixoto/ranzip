@@ -13,6 +13,7 @@ publish.workspace = true
 zorix-core.workspace = true
 zorix-runtime.workspace = true
 zorix-store.workspace = true
+zorix-net.workspace = true
 zorix-providers.workspace = true
 zorix-mcp.workspace = true
 zorix-integrations.workspace = true

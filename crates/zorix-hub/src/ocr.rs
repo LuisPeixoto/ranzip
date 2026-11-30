@@ -6,14 +6,13 @@
 //! off or served by something else is refused and nothing is kept. The same check runs every time the models are loaded, so a file changed on disk
 //! afterwards is not used either. The files can also be put there by hand (for a computer with no way out): the same check decides.
 
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use url::Url;
-use zorix_core::bytes_hash;
 use zorix_memory::MemoryStack;
+use zorix_net::pinned::{self, Fetch, PinError, Size};
 
 use crate::HubError;
 
@@ -84,18 +83,9 @@ pub fn installed_in(dir: &Path, models: &[ModelFile; 2]) -> Option<ModelFiles> {
         .then(|| ModelFiles { detection: dir.join(models[0].name), recognition: dir.join(models[1].name) })
 }
 
-/// Whether the file is there with the size and the hash the model says. Reads at most one byte more than the size.
+/// Whether the file is there with the size and the hash the model says.
 fn is_valid(path: &Path, model: &ModelFile) -> bool {
-    let Ok(file) = std::fs::File::open(path) else { return false };
-    let Ok(meta) = file.metadata() else { return false };
-    if !meta.is_file() || meta.len() != model.size {
-        return false;
-    }
-    let mut bytes = Vec::with_capacity(model.size as usize);
-    if file.take(model.size + 1).read_to_end(&mut bytes).is_err() {
-        return false;
-    }
-    bytes.len() as u64 == model.size && bytes_hash(&bytes) == model.sha256
+    pinned::matches(path, model.sha256, model.size)
 }
 
 /// Whether reading scans is working.
@@ -194,21 +184,6 @@ pub async fn install_into(
     tokio::fs::create_dir_all(dir)
         .await
         .map_err(|e| HubError::new(format!("The folder for the OCR models could not be made: {e}.")))?;
-    // Like every client in ZORIX: the provider is installed once, and an error means one is already there.
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    // `direct` for an address on this computer, which the system's proxy does not stand in front of.
-    let build = |direct: bool| {
-        let builder = reqwest::Client::builder()
-            .user_agent("zorix")
-            .connect_timeout(Duration::from_secs(15))
-            .timeout(Duration::from_secs(900))
-            .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                if attempt.previous().len() < 5 && allowed(attempt.url()) { attempt.follow() } else { attempt.stop() }
-            }));
-        let builder = if direct { builder.no_proxy() } else { builder };
-        builder.build().map_err(|e| HubError::new(format!("The download could not be prepared: {e}.")))
-    };
-    let (client, local) = (build(false)?, build(true)?);
     let mut done = 0u64;
     for model in models {
         let target = dir.join(model.name);
@@ -217,66 +192,40 @@ pub async fn install_into(
             progress(Progress { done, total });
             continue;
         }
-        let here = Url::parse(model.url).ok().and_then(|u| u.host_str().map(zorix_providers::is_loopback));
-        let client = if here == Some(true) { &local } else { &client };
-        fetch(client, model, &target, done, total, progress).await?;
+        fetch(model, &target, done, total, progress).await?;
         done += model.size;
     }
     installed_in(dir, models).ok_or_else(|| HubError::new("The OCR models were downloaded but could not be read back."))
 }
 
-/// Download one model to a temporary file next to its place, check it and move it there. A failure leaves nothing behind.
+/// Download one model next to its place, check it and move it there. A failure leaves nothing behind.
 async fn fetch(
-    client: &reqwest::Client,
     model: &ModelFile,
     target: &Path,
     before: u64,
     total: u64,
     progress: &(dyn Fn(Progress) + Send + Sync),
 ) -> Result<(), HubError> {
-    let mut response =
-        client.get(model.url).send().await.map_err(|e| {
-            HubError::new(format!("The OCR model {} could not be downloaded: {}.", model.name, reason(&e)))
-        })?;
-    if !response.status().is_success() {
-        return Err(HubError::new(format!(
-            "The OCR model {} could not be downloaded: the server answered {}.",
-            model.name,
-            response.status().as_u16()
-        )));
-    }
-    if response.content_length().is_some_and(|n| n != model.size) {
-        return Err(wrong(model, "it is not the size expected"));
-    }
-    let mut body: Vec<u8> = Vec::with_capacity(model.size as usize);
-    loop {
-        let chunk = response.chunk().await.map_err(|e| {
-            HubError::new(format!("The OCR model {} could not be downloaded: {}.", model.name, reason(&e)))
-        })?;
-        let Some(chunk) = chunk else { break };
-        if body.len() as u64 + chunk.len() as u64 > model.size {
-            return Err(wrong(model, "it is larger than expected"));
-        }
-        body.extend_from_slice(&chunk);
-        progress(Progress { done: before + body.len() as u64, total });
-    }
-    if body.len() as u64 != model.size {
-        return Err(wrong(model, "it is shorter than expected"));
-    }
-    if bytes_hash(&body) != model.sha256 {
-        return Err(wrong(model, "its SHA-256 is not the one that is fixed for it"));
-    }
-    let part = target.with_extension("part");
-    let kept = async {
-        tokio::fs::write(&part, &body).await?;
-        tokio::fs::rename(&part, target).await
-    }
-    .await;
-    if let Err(error) = kept {
-        let _ = tokio::fs::remove_file(&part).await;
-        return Err(HubError::new(format!("The OCR model {} could not be saved: {error}.", model.name)));
-    }
-    Ok(())
+    let want = Fetch {
+        url: model.url,
+        sha256: model.sha256,
+        size: Size::Exact(model.size),
+        follow: Arc::new(allowed),
+        timeout: Duration::from_secs(900),
+    };
+    pinned::fetch(&want, target, &|received| progress(Progress { done: before + received, total })).await.map_err(
+        |error| match error {
+            PinError::Request { reason, .. } => {
+                HubError::new(format!("The OCR model {} could not be downloaded: {reason}.", model.name))
+            }
+            PinError::Status(status) => HubError::new(format!(
+                "The OCR model {} could not be downloaded: the server answered {status}.",
+                model.name
+            )),
+            PinError::Io(error) => HubError::new(format!("The OCR model {} could not be saved: {error}.", model.name)),
+            mismatch => wrong(model, &mismatch.to_string()),
+        },
+    )
 }
 
 fn wrong(model: &ModelFile, why: &str) -> HubError {
@@ -284,19 +233,6 @@ fn wrong(model: &ModelFile, why: &str) -> HubError {
         "The file downloaded for the OCR model {} is not the one ZORIX expects ({why}). Nothing was kept.",
         model.name
     ))
-}
-
-/// What went wrong with a request, without the address (it can carry a token behind a proxy).
-fn reason(error: &reqwest::Error) -> &'static str {
-    if error.is_timeout() {
-        "it took too long"
-    } else if error.is_connect() {
-        "the server could not be reached"
-    } else if error.is_redirect() {
-        "it was sent somewhere that is not allowed"
-    } else {
-        "the connection failed"
-    }
 }
 
 #[cfg(test)]
