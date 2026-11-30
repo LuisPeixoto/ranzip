@@ -94,6 +94,8 @@ pub(crate) struct Inner {
     /// Held from counting a tree's sub-runs until the new ones exist, so runs that delegate at the same time cannot pass the cap
     /// between them.
     pub delegating: tokio::sync::Mutex<()>,
+    /// Held while an ended run takes in what its sub-runs spent, so it is added once.
+    pub absorbing: tokio::sync::Mutex<()>,
     /// The executions a worker of this engine is driving right now: a second worker that picks one up waits for the first to finish.
     pub driving: Mutex<std::collections::HashSet<ExecutionId>>,
     pub shutdown: CancellationToken,
@@ -245,6 +247,7 @@ impl EngineBuilder {
             config: self.config,
             runs: Mutex::new(HashMap::new()),
             delegating: Default::default(),
+            absorbing: Default::default(),
             driving: Mutex::new(std::collections::HashSet::new()),
             shutdown: CancellationToken::new(),
             workers: Mutex::new(Vec::new()),
@@ -405,13 +408,16 @@ impl Engine {
     }
 
     /// If `parent` waits for children and every one of them has finished, give the parent their results, add what they used to its
-    /// own usage, and queue it. Returns whether it did. Safe to call at any time and from several places at once.
+    /// own usage, and queue it. A parent that ended while it waited (cancelled, say) only takes in what they used. Returns whether
+    /// it did either. Safe to call at any time and from several places at once.
     pub(crate) async fn reconcile_children(&self, parent_id: ExecutionId) -> Result<bool> {
         let repository = &self.inner.repository;
         let Some(parent) = repository.load(parent_id).await? else { return Ok(false) };
-        if parent.state != ExecutionState::WaitingForChildren {
+        let over = parent.state.is_terminal();
+        if !over && parent.state != ExecutionState::WaitingForChildren {
             return Ok(false);
         }
+        let _once = if over { Some(self.inner.absorbing.lock().await) } else { None };
         let Some(record) =
             repository.tool_calls(parent_id).await?.into_iter().find(|r| r.status == ToolCallStatus::Delegated)
         else {
@@ -421,7 +427,10 @@ impl Engine {
         let mut children = Vec::with_capacity(ids.len());
         for id in ids {
             match repository.get(&parent.tenant, id).await? {
-                Some(child) if child.state.is_terminal() => children.push(child),
+                // A child that ended while it waited for children of its own has first to take in what they spent.
+                Some(child) if child.state.is_terminal() && self.delegated_children(id).await?.is_empty() => {
+                    children.push(child)
+                }
                 _ => return Ok(false),
             }
         }
@@ -447,6 +456,25 @@ impl Engine {
         }
         // The children ran side by side, so the tree worked for as long as the longest of them, and that is time of the parent's.
         let worked = children.iter().map(|child| child.active_ms).max().unwrap_or(0);
+        if over {
+            let settled = self
+                .update(parent_id, |execution, now| {
+                    execution.usage.add(&rolled);
+                    execution.tool_calls_requested = execution.tool_calls_requested.saturating_add(rolled.tool_calls);
+                    execution.active_ms = execution.active_ms.saturating_add(worked);
+                    let mut done = record.clone();
+                    done.status = ToolCallStatus::Failed;
+                    done.result = Some(json!({ "results": results }));
+                    done.error = Some("The run ended before it could read the results.".into());
+                    done.finished_at = Some(now);
+                    let events = results.iter().map(|r| self.settled_event(r)).collect();
+                    Ok(Change { events, tool_calls: vec![done], ..Change::default() })
+                })
+                .await?;
+            // Its own parent may now be able to take it in.
+            self.wake_parent_of(&settled);
+            return Ok(true);
+        }
         const ALREADY: &str = "the children were already settled";
         let settled = self
             .update(parent_id, |execution, now| {
@@ -462,18 +490,7 @@ impl Engine {
                 done.status = ToolCallStatus::Succeeded;
                 done.result = Some(json!({ "results": results }));
                 done.finished_at = Some(now);
-                let mut events: Vec<NewEvent> = results
-                    .iter()
-                    .map(|r| {
-                        self.event(
-                            EventKind::ChildSettled,
-                            json!({
-                                "child": r.child_id, "agent": r.agent, "state": r.state,
-                                "steps": r.steps, "tool_calls": r.tool_calls, "cost_micros": r.cost_micros,
-                            }),
-                        )
-                    })
-                    .collect();
+                let mut events: Vec<NewEvent> = results.iter().map(|r| self.settled_event(r)).collect();
                 events.push(self.event(EventKind::Queued, json!({})));
                 Ok(Change { events, tool_calls: vec![done], ..Change::default() })
             })
@@ -486,6 +503,16 @@ impl Engine {
             Err(Error::InvalidInput(message)) if message == ALREADY => Ok(false),
             Err(other) => Err(other),
         }
+    }
+
+    fn settled_event(&self, result: &ChildResult) -> NewEvent {
+        self.event(
+            EventKind::ChildSettled,
+            json!({
+                "child": result.child_id, "agent": result.agent, "state": result.state,
+                "steps": result.steps, "tool_calls": result.tool_calls, "cost_micros": result.cost_micros,
+            }),
+        )
     }
 
     /// Whether anything below `id` waits for a person.
@@ -688,7 +715,13 @@ impl ExecutionEngine for Engine {
                 }
             }
         }
-        Ok(top)
+        // Sub-runs that had already finished wake nobody, so what the tree spent is added up here, the deepest first.
+        let mut ended = self.inner.repository.descendants(tenant, id).await?;
+        ended.sort_by_key(|e| std::cmp::Reverse(e.depth));
+        for run in ended.iter().map(|e| e.id).chain(std::iter::once(id)) {
+            self.reconcile_children(run).await?;
+        }
+        Ok(self.scoped(tenant, top.id).await?)
     }
 
     async fn decide(

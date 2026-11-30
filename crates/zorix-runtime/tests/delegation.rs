@@ -119,6 +119,12 @@ impl ModelGateway for ByPrompt {
                 None => call(&request, TOOL, delegate_args(&["RECURSE"])),
             });
         }
+        if prompt.starts_with("NEST") {
+            return Ok(match results {
+                Some(_) => say(&request, "nested".into()),
+                None => call(&request, TOOL, delegate_args(&["quick", "HANG deep"])),
+            });
+        }
         if prompt.starts_with("FAN") {
             return Ok(match results {
                 Some(_) => say(&request, "fanned".into()),
@@ -574,4 +580,41 @@ async fn the_time_the_children_worked_counts_against_their_parent() {
     // They ran side by side, so the tree worked for as long as the longest of them, not for the sum.
     assert!(done.active_ms >= 200, "{} ms", done.active_ms);
     assert!(done.active_ms < 400, "{} ms", done.active_ms);
+}
+
+#[tokio::test]
+async fn what_a_cancelled_tree_spent_still_reaches_its_root() {
+    let w = world(3);
+    let started = w.engine.submit(root("ASK NEST")).await.unwrap();
+    // The grandchild that finishes has done so, and the one that hangs is still working.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let all = tree(&w.engine, started.id).await;
+            if all.len() == 4 && all.iter().any(|e| e.state == S::Completed) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the tree is under way");
+    w.engine.cancel(&local(), started.id, None).await.unwrap();
+    // The root's own call, the nested lead's call and the finished grandchild's: 100 µ$ each.
+    let total = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let cost = w.engine.get(&local(), started.id).await.unwrap().usage.cost_micros;
+            if cost >= 300 {
+                break cost;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the cost is added up");
+    assert_eq!(total, 300);
+    // And only once, however often it is looked at again.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let all = tree(&w.engine, started.id).await;
+    assert_eq!(all[0].usage.cost_micros, 300);
+    assert!(all.iter().filter(|e| e.parent == Some(started.id)).all(|e| e.usage.cost_micros == 200));
 }
