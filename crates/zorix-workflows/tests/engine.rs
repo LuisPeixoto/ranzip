@@ -83,7 +83,12 @@ impl StepLauncher for Fake {
     async fn cancel(&self, id: ExecutionId, _reason: &str) -> Result<(), String> {
         let mut world = self.0.lock();
         world.cancelled.push(id);
-        world.outcomes.insert(id, Outcome::Cancelled);
+        // A cancelled run keeps what it had cost, plus what it was in the middle of.
+        let spent = match world.outcomes.get(&id) {
+            Some(Outcome::Running { cost_micros } | Outcome::WaitingForPerson { cost_micros }) => cost_micros + 5,
+            _ => 5,
+        };
+        world.outcomes.insert(id, Outcome::Cancelled { cost_micros: spent });
         Ok(())
     }
 
@@ -145,6 +150,15 @@ impl Rig {
             .publish(&self.tenant, workflow.id, None, Some(zorix_core::Confirm { by: "test".into() }), Timestamp(2))
             .await
             .unwrap();
+        workflow.id
+    }
+
+    /// A second workflow in the same rig.
+    async fn publish_again(&self, spec: WorkflowSpec) -> WorkflowId {
+        let slug = WorkflowSlug::new("second").unwrap();
+        let workflow = self.store.create_workflow(&self.tenant, slug, spec, Timestamp(1)).await.unwrap();
+        let confirm = Some(zorix_core::Confirm { by: "test".into() });
+        self.store.publish(&self.tenant, workflow.id, None, confirm, Timestamp(2)).await.unwrap();
         workflow.id
     }
 
@@ -891,6 +905,47 @@ async fn a_wait_until_a_time_uses_its_own_time_zone() {
     let wait = &rig.store.waits_of(&rig.tenant, run.id).await.unwrap()[0];
     // The clock reads 2023-11-14 22:13 UTC, 07:13 on the 15th in Tokyo: 09:00 there is 00:00 UTC.
     assert_eq!(wait.due_at.unwrap().to_rfc3339(), "2023-11-15T00:00:00Z");
+}
+
+fn looped(prompt: &str) -> Step {
+    step(
+        "each",
+        StepKind::Loop {
+            over: "{{trigger.payload.items}}".into(),
+            agent: AgentSlug::new("researcher").unwrap(),
+            prompt: prompt.into(),
+        },
+    )
+}
+
+#[tokio::test]
+async fn what_a_cancelled_run_cost_stays_in_the_step_and_the_run() {
+    let rig = rig();
+    let id = rig.publish(spec(vec![looped("Look at {{item}}")], vec![edge("start", "each", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({"items": ["a", "b"]}))).await.unwrap();
+    rig.fake.finish(0, "done", 200);
+    {
+        let mut world = rig.fake.0.lock();
+        let second = world.started[1].0;
+        world.outcomes.insert(second, Outcome::Cancelled { cost_micros: 300 });
+    }
+    let run = rig.engine.advance(run.id).await.unwrap();
+    assert_eq!(run.steps["each"].cost_micros, 500, "the cancelled item cost money too");
+    assert_eq!(run.cost_micros, 500);
+
+    // Cancelling a run keeps what its agents had cost, and what cancelling them added.
+    let id = rig.publish_again(spec(vec![agent("ask", "go")], vec![edge("start", "ask", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    let last = rig.fake.started() - 1;
+    {
+        let mut world = rig.fake.0.lock();
+        let execution = world.started[last].0;
+        world.outcomes.insert(execution, Outcome::Running { cost_micros: 40 });
+    }
+    rig.engine.advance(run.id).await.unwrap();
+    let run = rig.engine.cancel(run.id, "ana").await.unwrap();
+    assert_eq!(run.steps["ask"].cost_micros, 45);
+    assert_eq!(run.cost_micros, 45);
 }
 
 #[tokio::test]

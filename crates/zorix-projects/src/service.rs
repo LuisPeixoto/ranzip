@@ -784,8 +784,11 @@ impl ProjectService {
             )));
         }
         let rank = self.place(&siblings, key, to, mv.index).await?;
+        // What the stopped run cost by then stays with the task.
+        let mut stopped_cost = None;
         if let Some(run) = &running {
             let _ = self.launcher.cancel(run.execution, "The task was moved out of In progress.").await;
+            stopped_cost = self.launcher.outcome(run.execution).await.ok().map(|o| o.cost_micros());
         }
         let by = by.or(Some(Who::You));
         let moved = self
@@ -821,6 +824,7 @@ impl ProjectService {
                     {
                         run.outcome = RunOutcome::Cancelled;
                         run.ended_at = Some(now);
+                        run.cost_micros = run.cost_micros.max(stopped_cost.unwrap_or(0));
                         events.push(self.draft(
                             Some(key),
                             &by,
@@ -1223,10 +1227,11 @@ impl ProjectService {
                             ProjectEventKind::RunFailed { execution, reason: reason.clone() },
                         )]))
                     }
-                    Outcome::Cancelled => {
+                    Outcome::Cancelled { cost_micros } => {
                         let run = &mut task.runs[index];
                         run.outcome = RunOutcome::Cancelled;
                         run.ended_at = Some(now);
+                        run.cost_micros = *cost_micros;
                         Ok(Some(vec![self.draft(Some(key), &None, ProjectEventKind::RunCancelled { execution })]))
                     }
                 }
