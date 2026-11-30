@@ -915,7 +915,12 @@ impl WorkflowEngine {
         ctx: &Value,
         now: Timestamp,
     ) -> Result<()> {
-        let list = match render_value(over, ctx).or_else(|_| render_value(&format!("{{{{{over}}}}}"), ctx)) {
+        // A list may be named with braces or as a bare path; the check accepts both, so both are read as a path.
+        let template = match crate::template::paths(over) {
+            Ok(paths) if paths.is_empty() => format!("{{{{{}}}}}", over.trim()),
+            _ => over.to_string(),
+        };
+        let list = match render_value(&template, ctx) {
             Ok(Value::Array(items)) => items,
             Ok(_) => return self.failed(run, id, "The loop needs a list, and that value is not one.".into(), now),
             Err(error) => return self.failed(run, id, error.to_string(), now),
