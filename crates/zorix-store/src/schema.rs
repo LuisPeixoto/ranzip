@@ -1099,3 +1099,130 @@ mod tests {
         assert_eq!(settings, 1);
     }
 }
+
+/// Records written by older releases must still be **read** after the upgrade, not only still be there. The fixtures are rows
+/// written by the 0.7.0, 0.8.0 and 0.9.0 command lines (workflows, then projects, then the workforce, on one data folder).
+#[cfg(test)]
+mod real_data {
+    use std::path::{Path, PathBuf};
+
+    use zorix_core::{
+        AgentSlug, AutonomyLevel, OrgStore, ProjectKey, ProjectStore, RunState, StepKind, TaskState, TenantId,
+        WorkflowStore,
+    };
+
+    use super::*;
+    use crate::{SqliteOrgStore, SqliteProjectStore, SqliteWorkflowStore};
+
+    const SCHEMA_6: &str = include_str!("../tests/fixtures/schema6.sql");
+    const SCHEMA_7: &str = include_str!("../tests/fixtures/schema7.sql");
+    const SCHEMA_8: &str = include_str!("../tests/fixtures/schema8.sql");
+
+    /// A database at `schema` holding the rows of `fixture`, as the old release left it.
+    fn old_database(schema: usize, fixture: &str) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("zorix.sqlite");
+        let conn = Connection::open(&path).unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(schema) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute_batch(fixture).unwrap();
+        drop(conn);
+        (dir, path)
+    }
+
+    async fn the_workflows_read_back(path: &Path) {
+        let store = SqliteWorkflowStore::open(path).unwrap();
+        let tenant = TenantId::local();
+        let workflows = store.workflows(&tenant).await.unwrap();
+        let mut names: Vec<&str> = workflows.iter().map(|w| w.slug.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["daily-digest", "release-check"]);
+        let release = workflows.iter().find(|w| w.slug.as_str() == "release-check").unwrap();
+        assert!(release.enabled);
+        assert_eq!(release.live_version, Some(1));
+        let version = store.version(&tenant, release.id, 1).await.unwrap().expect("version 1");
+        assert_eq!(version.spec.steps.len(), 7);
+        assert_eq!(version.spec.budget_micros, Some(2_000_000));
+        assert!(version.spec.steps.iter().any(|s| matches!(&s.kind, StepKind::Webhook { signed: true, .. })));
+        assert!(
+            version
+                .spec
+                .steps
+                .iter()
+                .any(|s| matches!(&s.kind, StepKind::Schedule { timezone: Some(zone), .. } if zone == "Europe/Lisbon"))
+        );
+        let runs = store.runs(&tenant, None, 50).await.unwrap();
+        assert_eq!(runs.len(), 3);
+        assert_eq!(runs.iter().filter(|r| r.state == RunState::Failed).count(), 1);
+        assert_eq!(runs.iter().filter(|r| r.state == RunState::Waiting).count(), 2);
+        for run in &runs {
+            assert!(!run.steps.is_empty(), "the steps of {} were read", run.id);
+        }
+        assert_eq!(store.pending_waits(&tenant).await.unwrap().len(), 2);
+    }
+
+    async fn the_projects_read_back(path: &Path) {
+        let store = SqliteProjectStore::open(path).unwrap();
+        let tenant = TenantId::local();
+        let projects = store.projects(&tenant).await.unwrap();
+        assert_eq!(projects.len(), 1);
+        let project = &projects[0];
+        assert_eq!((project.key.as_str(), project.name.as_str()), ("OPS", "Release 1.0"));
+        assert_eq!(project.cost_limit_micros, Some(2_000_000));
+        assert_eq!(project.manager.as_ref().map(AgentSlug::as_str), Some("researcher"));
+        let found = store.project_by_key(&tenant, &ProjectKey::new("OPS").unwrap()).await.unwrap();
+        assert!(found.is_some());
+        let tasks = store.tasks(&tenant, project.id).await.unwrap();
+        assert_eq!(tasks.len(), 3);
+        let first = tasks.iter().find(|t| t.title == "Write the notes").unwrap();
+        assert_eq!(first.state, TaskState::Review);
+        assert!(!first.deliverables.is_empty() && !first.links.is_empty() && !first.runs.is_empty());
+        let second = tasks.iter().find(|t| t.title == "Review the notes").unwrap();
+        assert_eq!(second.depends_on.len(), 1);
+        assert!(!store.events(&tenant, project.id, None, 50).await.unwrap().is_empty());
+    }
+
+    async fn the_workforce_reads_back(path: &Path) {
+        let store = SqliteOrgStore::open(path).unwrap();
+        let tenant = TenantId::local();
+        let settings = store.settings(&tenant).await.unwrap();
+        assert_eq!(settings.weekly_budget_micros, Some(25_000_000));
+        assert_eq!(settings.default_level, AutonomyLevel::Ask);
+        let research = settings.departments.iter().find(|d| d.slug == "research").expect("the research department");
+        assert_eq!(research.lead.as_ref().map(AgentSlug::as_str), Some("researcher"));
+        let workers = store.workers(&tenant).await.unwrap();
+        assert_eq!(workers.len(), 2);
+        let researcher = workers.iter().find(|w| w.agent.as_str() == "researcher").unwrap();
+        assert_eq!(researcher.autonomy, AutonomyLevel::Notify);
+        assert_eq!(researcher.weekly_budget_micros, Some(5_000_000));
+        assert_eq!(researcher.still_ask, ["repo:acme/web:write"]);
+        assert!(researcher.manager);
+        let writer = workers.iter().find(|w| w.agent.as_str() == "writer").unwrap();
+        assert_eq!(writer.reports_to.as_ref().map(AgentSlug::as_str), Some("researcher"));
+        zorix_core::validate_org(&settings, &workers).expect("the organisation of the old release is still valid");
+        assert!(!store.events(&tenant, None, 50).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn workflows_written_by_0_7_0_are_read_after_the_upgrade() {
+        let (_dir, path) = old_database(6, SCHEMA_6);
+        the_workflows_read_back(&path).await;
+    }
+
+    #[tokio::test]
+    async fn workflows_and_projects_written_by_0_8_0_are_read_after_the_upgrade() {
+        let (_dir, path) = old_database(7, SCHEMA_7);
+        the_workflows_read_back(&path).await;
+        the_projects_read_back(&path).await;
+    }
+
+    #[tokio::test]
+    async fn workflows_projects_and_the_workforce_written_by_0_9_0_are_read_after_the_upgrade() {
+        let (_dir, path) = old_database(8, SCHEMA_8);
+        the_workflows_read_back(&path).await;
+        the_projects_read_back(&path).await;
+        the_workforce_reads_back(&path).await;
+    }
+}
