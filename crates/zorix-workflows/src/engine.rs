@@ -605,20 +605,31 @@ impl WorkflowEngine {
         self.apply_wait(run, id, wait, now).await
     }
 
+    /// Whether a person agreed that this step may send without asking: the run is of a published version, and that version holds a
+    /// confirmation of the step exactly as it is. A test run never has one. Publishing requires it; the run checks it again, so a
+    /// record that lost it asks instead of acting alone.
+    async fn confirmed(&self, run: &WorkflowRun, step: &Step) -> Result<bool> {
+        let (false, Some(number)) = (run.test, run.version) else { return Ok(false) };
+        let hash = step.hash();
+        Ok(self
+            .store
+            .version(&self.tenant, run.workflow, number)
+            .await?
+            .is_some_and(|v| v.confirmations.iter().any(|c| c.step == step.id && c.hash == hash)))
+    }
+
     async fn remind(&self, wait: &WorkflowWait, run: &WorkflowRun, now: Timestamp) -> Result<()> {
         if wait.reminded || !wait.remind_at.is_some_and(|at| at <= now) {
             return Ok(());
         }
         // Mark first: a reminder that fails is not retried every few seconds.
         self.store.mark_reminded(&self.tenant, wait.id).await?;
-        // A test run sends nothing without asking, and a reminder is a message nobody was asked about.
-        if run.test {
+        let Some(step) = run.spec.step(&wait.step).cloned() else { return Ok(()) };
+        let StepKind::Approval { remind: Some(remind), .. } = &step.kind else { return Ok(()) };
+        // A reminder is a message nobody is asked about, so it needs the same agreement as an action that runs alone.
+        if !self.confirmed(run, &step).await? {
             return Ok(());
         }
-        let Some(StepKind::Approval { remind: Some(remind), .. }) = run.spec.step(&wait.step).map(|s| s.kind.clone())
-        else {
-            return Ok(());
-        };
         let text = format!("Reminder: “{}” is waiting for a decision in ZORIX.", wait.title);
         let call = send_call(Service::Slack, Some(&remind.connection), &remind.channel, &text);
         if let Err(error) = self.launcher.call_tool(&call).await {
@@ -799,7 +810,7 @@ impl WorkflowEngine {
                             | StepKind::PullRequest { ask, .. } => *ask,
                             _ => Ask::Always,
                         };
-                        if ask == Ask::Never && !run.test {
+                        if ask == Ask::Never && self.confirmed(run, &step).await? {
                             self.execute_action(run, id, call, now).await?;
                         } else {
                             let message = describe_call(&step, &call);

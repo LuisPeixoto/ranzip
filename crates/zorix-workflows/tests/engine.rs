@@ -104,8 +104,11 @@ struct Rig {
 }
 
 fn rig() -> Rig {
+    rig_on(Arc::new(SqliteWorkflowStore::open_in_memory().unwrap()))
+}
+
+fn rig_on(store: Arc<SqliteWorkflowStore>) -> Rig {
     let tenant = TenantId::new("local").unwrap();
-    let store = Arc::new(SqliteWorkflowStore::open_in_memory().unwrap());
     let fake = Fake::default();
     let clock = Arc::new(ManualClock::new(Timestamp(1_700_000_000_000)));
     let engine = WorkflowEngine::new(store.clone(), Arc::new(fake.clone()), clock.clone(), tenant.clone());
@@ -777,6 +780,42 @@ async fn only_a_published_workflow_runs_and_a_chain_is_cut() {
     let mut deep = StartRequest::manual(id, json!({}));
     deep.chain = 5;
     assert!(rig.engine.start(deep).await.unwrap_err().to_string().contains("in a row"));
+}
+
+#[tokio::test]
+async fn a_version_that_lost_its_confirmations_asks_instead_of_acting_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("zorix.sqlite");
+    let rig = rig_on(Arc::new(SqliteWorkflowStore::open(&path).unwrap()));
+    let mut s = spec(
+        vec![post("post", Ask::Never), approval("ok", None, Then::Refuse)],
+        vec![edge("start", "post", None), edge("start", "ok", None)],
+    );
+    s.steps[1].kind = StepKind::Send {
+        service: Service::Slack,
+        connection: None,
+        channel: "#ops".into(),
+        text: "hello".into(),
+        ask: Ask::Never,
+    };
+    s.steps[2].kind = StepKind::Approval {
+        message: "Go?".into(),
+        show: vec![],
+        timeout_ms: None,
+        then: Then::Refuse,
+        remind: Some(Remind { after_ms: 60_000, connection: "acme".into(), channel: "#on-call".into() }),
+    };
+    let id = rig.publish(s).await;
+    // The stored record no longer says anyone agreed: edited by hand, restored from somewhere, or written by a fault.
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE workflow_versions SET doc = json_set(doc, '$.confirmations', json('[]'))", [])
+        .unwrap();
+    let run = rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    assert_eq!(state(&run, "post"), StepState::Waiting, "asks before the message");
+    rig.clock.advance(2 * 60_000);
+    rig.engine.advance(run.id).await.unwrap();
+    assert!(rig.fake.calls().is_empty(), "nothing was sent, a reminder included");
 }
 
 #[tokio::test]
