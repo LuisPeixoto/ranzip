@@ -7,6 +7,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Quality suites**: judges may grade weighted criteria against a reference answer; `zorix eval suite` runs several agents' cases and compares them with a baseline; `zorix eval run --model script:<file>` evaluates with a scripted model. The starter agents' suites now run in CI.
 - **Replay on another model** ([ADR-0061](docs/adr/0061-replaying-a-run.md)): `zorix replay` or *Replay on another model* runs a finished run again, answering its tools from the record (nothing executes) or running them live, and compares the two.
 - **Team versions and team files** ([ADR-0060](docs/adr/0060-team-versions-and-files.md)): see, compare and restore a team's versions, and export or import a team as a `team/1` file. An import that adds a member or changes the lead asks first. Database schema 19.
 - **Shared notes** ([ADR-0059](docs/adr/0059-a-notebook-for-a-tree.md)): the agents of one task can leave notes for each other (`scratch.list`, `scratch.read`, `scratch.write`), shown in the run view. Database schema 18.
