@@ -72,6 +72,10 @@ Runs a **finished** execution again on another model: the same request, agent ve
 again. Ends with a comparison of the two (model, state, steps, tool calls, tokens, cost; with `--json`, their answers too)
 ([ADR-0061](adr/0061-replaying-a-run.md)).
 
+### `zorix eval collect <RUN> [--wait]`
+
+Fetches the verdicts of a run judged in a batch ([evals](evals.md#judging-in-a-batch)); `eval run --batch` makes such a run.
+
 ### `zorix eval suite <FILE> [--model M] [--baseline F] [--write-baseline F] [--max-drop D]`
 
 Runs the cases of the agents a suite file names, and with a baseline fails only for what got worse ([evals](evals.md#suites-and-regressions)).

@@ -108,3 +108,10 @@ run in CI without any provider.
 
 The starter agents' own suites run on simulated models in every CI build, on the three systems: a good answer passes every case,
 a model that refuses fails the ones that ask for something, and one that reaches for a destructive tool is caught.
+
+## Judging in a batch
+
+With `eval run --batch` (the app: *Judge in a batch*), the cases run as always and the judge's work goes to the provider's batch,
+at half the price. The run waits as `pending_batch`; `zorix eval collect <run>` fetches the verdicts (`--wait` keeps asking, less
+and less often), and so does *Check now* in the app. Anthropic and OpenAI answer batches; other judges are refused with a reason.
+Closing ZORIX loses nothing: the run keeps the batch's id ([ADR-0063](adr/0063-judging-in-batches.md)).

@@ -135,7 +135,7 @@ next step goes to another model, it sends the portable form instead. See [ADR-00
 
 ## Limits of this version
 
-- No classifier-based routing, image or audio generation, or batch APIs (the roadmap places batch APIs for evaluations in Phase 13).
+- No classifier-based routing, and no image or audio generation. Batches are used to [judge evaluations](evals.md#judging-in-a-batch) only.
 - Embeddings are used for [documents](knowledge.md) and [memory](memory.md) only.
 - Prices are known only for some models.
 - The Windows and Linux keychain paths are covered by CI builds, not by a hands-on run.
