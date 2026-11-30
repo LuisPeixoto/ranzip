@@ -65,6 +65,8 @@ pub struct AgentAsk {
     pub agent_memory: Option<bool>,
     /// The team the run is made for: the agent is its lead, and the team's members may be asked (ADR-0031).
     pub team: Option<String>,
+    /// The version of that team.
+    pub team_version: Option<u32>,
     /// Access the run gets besides the agent's own (a team's members). A request can still only narrow what results.
     pub extra_access: Vec<String>,
     /// How much the run may do without asking, when the workforce starts it (ADR-0039).
@@ -270,6 +272,7 @@ pub async fn prepare(
         }
     }
     binding.team = ask.team.clone();
+    binding.team_version = ask.team_version;
     binding.autonomy = ask.autonomy.clone();
     if let Some(narrow) = &ask.narrow {
         grants = grants.intersect(narrow);

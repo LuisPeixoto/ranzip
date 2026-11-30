@@ -28,8 +28,12 @@ pub enum Change {
 
 /// The lines that differ between two versions, with a little unchanged context kept between them by the caller if wanted.
 pub fn diff(old: &AgentSpec, new: &AgentSpec) -> Vec<DiffLine> {
-    let (a, b) = (format::render(old, None), format::render(new, None));
-    TextDiff::from_lines(&a, &b)
+    diff_text(&format::render(old, None), &format::render(new, None))
+}
+
+/// The lines that differ between two texts.
+pub fn diff_text(a: &str, b: &str) -> Vec<DiffLine> {
+    TextDiff::from_lines(a, b)
         .iter_all_changes()
         .map(|change| DiffLine {
             kind: match change.tag() {

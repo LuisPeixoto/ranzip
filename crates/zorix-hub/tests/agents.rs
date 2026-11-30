@@ -308,6 +308,7 @@ async fn a_team_needs_agents_that_exist_and_says_so_when_one_goes_away() {
         lead: zorix_core::AgentSlug::new(lead).unwrap(),
         members: members.iter().map(|m| zorix_core::AgentSlug::new(*m).unwrap()).collect(),
         updated_at: Timestamp(1),
+        version: 1,
     };
     let error = hub.save_team(team("writer", &["ghost"])).await.unwrap_err().to_string();
     assert!(error.contains("no agent called ghost"), "{error}");

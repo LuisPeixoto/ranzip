@@ -200,6 +200,7 @@ async fn main() {
                 allowed_models: vec!["*".into()],
                 agent_memory: true,
                 team: None,
+                team_version: None,
                 autonomy: None,
             });
         }

@@ -9,6 +9,7 @@ pub mod format;
 pub mod runner;
 pub mod skills;
 pub mod starters;
+pub mod team_format;
 pub mod yaml;
 
 pub use cards::{AgentCard, cards};
