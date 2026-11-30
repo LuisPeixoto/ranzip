@@ -278,6 +278,18 @@ async fn spend_counts_each_cost_once_leaves_out_evaluations_and_old_weeks_and_a_
 }
 
 #[tokio::test]
+async fn spend_is_not_cut_off_however_many_runs_the_week_holds() {
+    let rig = rig(&["forge"]).await;
+    rig.service.hire(new_worker("forge", "engineering", None, AutonomyLevel::Ask), "you").await.unwrap();
+    for n in 0..5_100 {
+        stored_run(&rig, "forge", None, 1_000, MONDAY + n, ExecutionState::Completed, false).await;
+    }
+    let overview = rig.service.overview().await.unwrap();
+    assert_eq!(overview.week_micros, 5_100_000);
+    assert_eq!(overview.workers[0].own.week_micros, 5_100_000);
+}
+
+#[tokio::test]
 async fn figures_count_open_tasks_and_the_share_done_on_time_and_what_waits_for_a_person() {
     let rig = rig(&["forge"]).await;
     rig.service.hire(new_worker("forge", "engineering", None, AutonomyLevel::Ask), "you").await.unwrap();

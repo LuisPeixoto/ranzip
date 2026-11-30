@@ -27,8 +27,6 @@ use crate::rules::{Shaped, is_near, left, on_time_counts, open_for, plan_prompt,
 const DAY_MS: i64 = 86_400_000;
 /// A scheduled slot is run only when it is no older than this; an older one is recorded as missed.
 const MISS_GRACE_MS: i64 = 5 * 60 * 1_000;
-/// How many executions of the last two weeks are read to compute spend and status.
-const EXECUTION_WINDOW: usize = 5_000;
 /// How many days of a worker's spend the profile draws.
 pub const SPARK_DAYS: usize = 7;
 
@@ -616,7 +614,8 @@ impl WorkforceService {
         for project in &projects {
             tasks.extend(self.projects.tasks(&self.tenant, project.id).await?);
         }
-        let filter = ListFilter { since: Some(since), limit: EXECUTION_WINDOW, ..ListFilter::default() };
+        // Every execution of the two weeks: a cap would leave spend out without saying so.
+        let filter = ListFilter::all_since(since);
         let executions: Vec<Execution> = self
             .executions
             .list(&self.tenant, &filter)
