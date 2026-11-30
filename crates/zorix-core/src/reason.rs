@@ -79,6 +79,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("agent.model_patterns_max", "An agent allows 32 model patterns at most."),
     ("agent.metadata_max", "Metadata has 32 entries at most, with short keys and values."),
     ("agent.schema_large", "The expected output schema is larger than 64 KB."),
+    ("team.widens_access", "This file would change who {slug} may ask: {items}."),
     ("team.name_length", "The name has 1 to 80 characters."),
     ("team.description_length", "The description has {max} characters at most."),
     ("team.members_max", "A team has 12 members at most."),

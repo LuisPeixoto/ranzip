@@ -148,6 +148,10 @@
     "The expected output schema is larger than 64 KB."
   ],
   [
+    "team.widens_access",
+    "This file would change who {slug} may ask: {items}."
+  ],
+  [
     "team.name_length",
     "The name has 1 to 80 characters."
   ],
