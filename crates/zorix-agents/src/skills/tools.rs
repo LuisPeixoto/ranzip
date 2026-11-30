@@ -399,3 +399,27 @@ impl Tool for RunScript {
         Some(format!("Run {} of the skill {}", args.get("script")?.as_str()?, args.get("name")?.as_str()?))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_processor_gets_its_own_wheel_and_one_with_none_is_refused() {
+        let package = |name: &str, file: &str| SkillPackage {
+            ecosystem: Ecosystem::Pypi,
+            name: name.into(),
+            version: "1".into(),
+            size: 1,
+            sha256: String::new(),
+            url: format!("https://files.pythonhosted.org/{file}"),
+        };
+        let pure = package("pure", "pure-1-py3-none-any.whl");
+        let intel = package("n", "n-1-cp312-cp312-manylinux_2_28_x86_64.whl");
+        let arm = package("n", "n-1-cp312-cp312-manylinux_2_28_aarch64.whl");
+        let all = vec![pure.clone(), intel.clone(), arm.clone()];
+        assert_eq!(for_processor(all.clone(), "x86_64"), Some(vec![intel, pure.clone()]));
+        assert_eq!(for_processor(all, "aarch64"), Some(vec![arm.clone(), pure.clone()]));
+        assert_eq!(for_processor(vec![pure, arm], "x86_64"), None);
+    }
+}
