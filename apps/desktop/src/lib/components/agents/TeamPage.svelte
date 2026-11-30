@@ -1,11 +1,11 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
   import { ago } from "../../format.ts";
-  import { teamRemove, errorText } from "../../api.ts";
+  import { type Execution, teamRemove, teamRuns, errorText } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Modal } from "../../ui/index.ts";
+  import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Modal, Skeleton } from "../../ui/index.ts";
   import StatusBadge from "../StatusBadge.svelte";
   import TeamEditor from "./TeamEditor.svelte";
 
@@ -16,7 +16,27 @@
   let confirmOpen = $state(false);
   let removing = $state(false);
 
-  const runs = $derived(store.runs.filter((r) => r.agent?.team === slug).slice(0, 8));
+  // Asked of the backend, so older work shows too, not only what the run list happens to hold. Read again when that list changes.
+  let runs = $state<Execution[] | null>(null);
+  let runsError = $state<string | null>(null);
+  const latest = $derived(store.runs.map((r) => `${r.id}:${r.state}`).join());
+  $effect(() => {
+    const team = slug;
+    void latest;
+    teamRuns(team).then(
+      (found) => {
+        if (team === slug) [runs, runsError] = [found, null];
+      },
+      (e) => {
+        if (team === slug) runsError = errorText(e);
+      },
+    );
+  });
+  $effect(() => {
+    void slug;
+    runs = null;
+    runsError = null;
+  });
 
   async function remove() {
     removing = true;
@@ -89,7 +109,11 @@
 
       <section class="mt-8" aria-labelledby="runs-title">
         <h2 id="runs-title" class="mb-3 text-lg font-semibold">{t("agents.teamPage.recentWork")}</h2>
-        {#if runs.length === 0}
+        {#if runsError}
+          <Callout tone="err">{runsError}</Callout>
+        {:else if runs === null}
+          <Skeleton class="h-24 rounded-xl" />
+        {:else if runs.length === 0}
           <EmptyState icon="history" title={t("agents.teamPage.nothingYet")} text={t("agents.teamPage.startAChatWith")} />
         {:else}
           <ul class="space-y-2">

@@ -113,6 +113,7 @@ pub fn run() {
             commands::app_ready,
             commands::list_tools,
             commands::list_runs,
+            commands::team_runs,
             commands::run_detail,
             commands::start_run,
             commands::watch_run,

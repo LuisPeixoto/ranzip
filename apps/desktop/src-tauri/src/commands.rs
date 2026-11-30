@@ -68,6 +68,17 @@ pub async fn list_runs(state: State<'_, AppState>, limit: Option<u32>) -> Result
     services.engine.list(&services.tenant, &filter).await.map_err(ui)
 }
 
+/// The latest runs asked of a team, newest first, among the last 500 runs somebody asked for.
+#[tauri::command]
+pub async fn team_runs(state: State<'_, AppState>, slug: String) -> Result<Vec<Execution>, UiError> {
+    let services = services(&state)?;
+    let filter = ListFilter { limit: 500, roots_only: true, ..ListFilter::default() };
+    let mut runs = services.engine.list(&services.tenant, &filter).await.map_err(ui)?;
+    runs.retain(|run| run.agent.as_ref().is_some_and(|a| a.team.as_deref() == Some(slug.as_str())));
+    runs.truncate(8);
+    Ok(runs)
+}
+
 /// One execution with everything that belongs to it.
 #[derive(Serialize)]
 pub struct RunDetail {
