@@ -8,8 +8,9 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    Action, Agent, AgentStore, AgentVersion, ApprovalDecision, Clock, EVAL_LABEL, EvalResult, EvalRun, EvalRunId,
-    ExecutionEngine, ExecutionState, Grants, MemoryOptions, ModelGateway, Permission, StoredCase, SystemClock,
+    Action, Agent, AgentStore, AgentVersion, ApprovalDecision, BatchState, Clock, EVAL_LABEL, EvalBatch, EvalResult,
+    EvalRun, EvalRunId, ExecutionEngine, ExecutionState, Grants, MemoryOptions, ModelGateway, PendingJudgement,
+    Permission, StoredCase, SystemClock,
 };
 
 use super::checks::{Observed, run_checks};
@@ -32,11 +33,21 @@ pub struct EvalOptions {
     pub concurrency: usize,
     /// The longest one case may take.
     pub case_timeout: Duration,
+    /// Ask the judge through the provider's batch, at its lower price, and collect the verdicts later. The cases themselves run
+    /// as always: their answers are runs, with their record, permissions and limits.
+    pub batch_judges: bool,
 }
 
 impl Default for EvalOptions {
     fn default() -> Self {
-        Self { model: None, offline: false, tags: Vec::new(), concurrency: 2, case_timeout: Duration::from_secs(300) }
+        Self {
+            model: None,
+            offline: false,
+            tags: Vec::new(),
+            concurrency: 2,
+            case_timeout: Duration::from_secs(300),
+            batch_judges: false,
+        }
     }
 }
 
@@ -66,6 +77,12 @@ fn eval_grants(agent: &AgentVersion, allow_writes: bool, offline: bool) -> Resul
             .cloned()
             .collect(),
     ))
+}
+
+/// A case whose judge gave no verdict: it fails, with the reason beside its checks.
+fn fail_judgement(result: &mut EvalResult, why: String) {
+    result.passed = false;
+    result.checks.push(zorix_core::CheckOutcome { check: "judged".into(), passed: false, detail: why });
 }
 
 fn failed(case: &str, why: impl Into<String>) -> EvalResult {
@@ -115,11 +132,12 @@ impl Evaluator {
             started_at: SystemClock.now(),
             finished_at: None,
             results: Vec::new(),
+            batches: Vec::new(),
         };
         self.store.save_eval_run(&agent.tenant, &record).await?;
 
         let gate = Arc::new(Semaphore::new(options.concurrency.clamp(1, 8)));
-        let mut tasks: JoinSet<(usize, EvalResult)> = JoinSet::new();
+        let mut tasks: JoinSet<(usize, EvalResult, Option<String>)> = JoinSet::new();
         for (index, stored) in chosen.iter().cloned().enumerate() {
             let (me, agent, version, options, cancel, gate, model) = (
                 self.clone(),
@@ -133,17 +151,22 @@ impl Evaluator {
             let run_id = record.id;
             tasks.spawn(async move {
                 let _turn = gate.acquire().await;
-                let result = if cancel.is_cancelled() {
-                    failed(&stored.case.name, "The evaluation was cancelled before this case started.")
-                } else {
-                    me.run_case(&agent, &version, &stored, &model, &options, run_id, &cancel).await
-                };
-                (index, result)
+                if cancel.is_cancelled() {
+                    let result = failed(&stored.case.name, "The evaluation was cancelled before this case started.");
+                    return (index, result, None);
+                }
+                let (result, to_judge) =
+                    me.run_case(&agent, &version, &stored, &model, &options, run_id, &cancel).await;
+                (index, result, to_judge)
             });
         }
         let mut finished: Vec<Option<EvalResult>> = vec![None; chosen.len()];
+        let mut pending: Vec<(usize, String)> = Vec::new();
         while let Some(done) = tasks.join_next().await {
-            let Ok((index, result)) = done else { continue };
+            let Ok((index, result, to_judge)) = done else { continue };
+            if let Some(answer) = to_judge {
+                pending.push((index, answer));
+            }
             if let Some(callback) = &on_result {
                 callback(&result);
             }
@@ -156,9 +179,115 @@ impl Evaluator {
             .zip(finished)
             .map(|(stored, result)| result.unwrap_or_else(|| failed(&stored.case.name, "The case did not finish.")))
             .collect();
-        record.status = if cancel.is_cancelled() { "cancelled" } else { "finished" }.into();
-        record.finished_at = Some(SystemClock.now());
+        if !pending.is_empty() && !cancel.is_cancelled() {
+            self.hand_in_judgements(&mut record, &chosen, pending, &cancel).await;
+        }
+        let waiting = !record.batches.is_empty();
+        record.status = if cancel.is_cancelled() {
+            "cancelled"
+        } else if waiting {
+            "pending_batch"
+        } else {
+            "finished"
+        }
+        .into();
+        record.finished_at = (!waiting).then(|| SystemClock.now());
         self.store.save_eval_run(&agent.tenant, &record).await?;
+        Ok(record)
+    }
+
+    /// Hand the judgements to the provider, one batch per judge model. A batch that cannot be handed in fails its cases with
+    /// the reason.
+    async fn hand_in_judgements(
+        &self,
+        record: &mut EvalRun,
+        chosen: &[StoredCase],
+        pending: Vec<(usize, String)>,
+        cancel: &CancellationToken,
+    ) {
+        let Some(gateway) = self.judge.clone() else { return };
+        let mut by_model: std::collections::BTreeMap<String, Vec<(usize, String)>> = Default::default();
+        for (index, answer) in pending {
+            if let Some(judging) = &chosen[index].case.judge {
+                by_model.entry(judging.model.clone()).or_default().push((index, answer));
+            }
+        }
+        for (_, cases) in by_model {
+            let mut requests = Vec::new();
+            let mut judgements = Vec::new();
+            for (index, answer) in &cases {
+                let case = &chosen[*index].case;
+                let Some(judging) = &case.judge else { continue };
+                let id = format!("case-{index}");
+                requests.push((id.clone(), super::judge::request(judging, case, answer)));
+                judgements.push(PendingJudgement { id, case: case.name.clone(), judge: judging.clone() });
+            }
+            match gateway.batch_submit(requests, cancel.clone()).await {
+                Ok(handle) => record.batches.push(EvalBatch { handle, judgements }),
+                Err(error) => {
+                    for (index, _) in cases {
+                        if let Some(result) = record.results.get_mut(index) {
+                            fail_judgement(result, format!("The judge's batch could not be handed in: {error}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Ask for the verdicts of a run that waits for batches. When every batch has ended, the results are completed and the run
+    /// finishes; until then it is left as it is. Verdicts are matched to their cases by id alone.
+    pub async fn collect(
+        &self,
+        tenant: &zorix_core::TenantId,
+        id: EvalRunId,
+        cancel: CancellationToken,
+    ) -> Result<EvalRun, RunnerError> {
+        let mut record = self
+            .store
+            .eval_run(tenant, id)
+            .await?
+            .ok_or_else(|| RunnerError::Refused("There is no such evaluation run.".into()))?;
+        if record.status != "pending_batch" {
+            return Ok(record);
+        }
+        let Some(gateway) = &self.judge else {
+            return Err(RunnerError::Refused("No judge model is available to collect from.".into()));
+        };
+        let mut waiting = Vec::new();
+        for batch in std::mem::take(&mut record.batches) {
+            let state = gateway
+                .batch_poll(&batch.handle, cancel.clone())
+                .await
+                .map_err(|e| RunnerError::Refused(format!("The batch could not be asked about: {e}")))?;
+            let BatchState::Ended(answers) = state else {
+                waiting.push(batch);
+                continue;
+            };
+            for pending in &batch.judgements {
+                let Some(result) = record.results.iter_mut().find(|r| r.case == pending.case) else { continue };
+                match answers.iter().find(|(id, _)| *id == pending.id).map(|(_, answer)| answer) {
+                    Some(Ok(response)) => {
+                        match super::judge::outcome(&pending.judge, &response.text, response.usage.cost_micros) {
+                            Ok(verdict) => {
+                                let held = result.checks.iter().all(|c| c.passed) && result.error.is_none();
+                                result.passed = held && verdict.score >= pending.judge.pass_score;
+                                result.judge = Some(verdict);
+                            }
+                            Err(why) => fail_judgement(result, why),
+                        }
+                    }
+                    Some(Err(why)) => fail_judgement(result, why.clone()),
+                    None => fail_judgement(result, "The batch ended without a verdict for this case.".into()),
+                }
+            }
+        }
+        record.batches = waiting;
+        if record.batches.is_empty() {
+            record.status = "finished".into();
+            record.finished_at = Some(SystemClock.now());
+        }
+        self.store.save_eval_run(tenant, &record).await?;
         Ok(record)
     }
 
@@ -172,11 +301,11 @@ impl Evaluator {
         options: &EvalOptions,
         run_id: EvalRunId,
         cancel: &CancellationToken,
-    ) -> EvalResult {
+    ) -> (EvalResult, Option<String>) {
         let case = &stored.case;
         let grants = match eval_grants(version, case.allow_writes, options.offline) {
             Ok(grants) => grants,
-            Err(e) => return failed(&case.name, e.to_string()),
+            Err(e) => return (failed(&case.name, e.to_string()), None),
         };
         let mut ask = AgentAsk {
             prompt: case.prompt.clone(),
@@ -191,15 +320,15 @@ impl Evaluator {
         ask.metadata.insert("eval_case".into(), case.name.clone());
         let new = match prepare(agent, version, ask, &*self.store, &*self.resolver).await {
             Ok(new) => new,
-            Err(e) => return failed(&case.name, e.to_string()),
+            Err(e) => return (failed(&case.name, e.to_string()), None),
         };
         let tenant = agent.tenant.clone();
         let created = match self.engine.create(new).await {
             Ok(created) => created,
-            Err(e) => return failed(&case.name, e.to_string()),
+            Err(e) => return (failed(&case.name, e.to_string()), None),
         };
         if let Err(e) = self.engine.start(&tenant, created.id).await {
-            return failed(&case.name, e.to_string());
+            return (failed(&case.name, e.to_string()), None);
         }
 
         let deadline = tokio::time::Instant::now() + options.case_timeout;
@@ -243,7 +372,7 @@ impl Evaluator {
 
         let detail = match self.engine.detail(&tenant, created.id).await {
             Ok(detail) => detail,
-            Err(e) => return failed(&case.name, e.to_string()),
+            Err(e) => return (failed(&case.name, e.to_string()), None),
         };
         let mut below = Vec::new();
         match self.engine.tree(&tenant, created.id).await {
@@ -251,18 +380,24 @@ impl Evaluator {
                 for run in tree.iter().filter(|e| e.id != created.id) {
                     match self.engine.detail(&tenant, run.id).await {
                         Ok(sub) => below.extend(sub.tool_calls),
-                        Err(e) => return failed(&case.name, e.to_string()),
+                        Err(e) => return (failed(&case.name, e.to_string()), None),
                     }
                 }
             }
-            Err(e) => return failed(&case.name, e.to_string()),
+            Err(e) => return (failed(&case.name, e.to_string()), None),
         }
         let priced = self.engine.price_known(&detail.execution.request.model);
         let mut checks = run_checks(case, &detail, Observed { below: &below, priced });
         let answer = detail.execution.result.as_ref().map(|r| r.text.clone());
         let mut verdict = None;
         let mut judge_error = None;
-        if let (Some(judging), Some(gateway)) = (&case.judge, &self.judge) {
+        // With batches, the answer waits to be judged with the others.
+        let to_judge = match (&case.judge, &self.judge, &answer) {
+            (Some(_), Some(_), Some(text)) if options.batch_judges => Some(text.clone()),
+            _ => None,
+        };
+        if to_judge.is_some() {
+        } else if let (Some(judging), Some(gateway)) = (&case.judge, &self.judge) {
             match &answer {
                 Some(text) => match judge(&**gateway, judging, case, text, cancel).await {
                     Ok(outcome) => verdict = Some(outcome),
@@ -278,11 +413,11 @@ impl Evaluator {
             (Some(_), None) => false,
             (None, _) => true,
         };
-        let passed = checks.iter().all(|c| c.passed) && judged_ok && problem.is_none();
+        let passed = checks.iter().all(|c| c.passed) && judged_ok && problem.is_none() && to_judge.is_none();
         if let Some(why) = &judge_error {
             checks.push(zorix_core::CheckOutcome { check: "judged".into(), passed: false, detail: why.clone() });
         }
-        EvalResult {
+        let result = EvalResult {
             case: case.name.clone(),
             execution: Some(created.id),
             passed,
@@ -293,7 +428,8 @@ impl Evaluator {
             tool_calls: (detail.tool_calls.len() + below.len()) as u32,
             cost_micros: detail.execution.usage.cost_micros,
             error: problem,
-        }
+        };
+        (result, to_judge)
     }
 
     /// Answer every pending approval anywhere in the tree of `root`: refuse it, unless the case named the tool and only a person

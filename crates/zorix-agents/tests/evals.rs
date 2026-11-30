@@ -366,3 +366,48 @@ async fn two_runs_compare_case_by_case() {
     let partial = zorix_core::EvalRun { results: vec![before.results[0].clone()], ..before.clone() };
     assert_eq!(compare(&partial, &after)[1].change, Change::OnlyInOne);
 }
+
+#[tokio::test]
+async fn judgements_wait_in_a_batch_and_are_matched_to_their_cases_when_collected() {
+    let w = world(
+        vec![Turn::Say("a fine answer".into()), Turn::Say("a poor answer".into())],
+        Some(vec![
+            Turn::Say(r#"{"score": 5, "reasons": "good"}"#.into()),
+            Turn::Say(r#"{"score": 1, "reasons": "bad"}"#.into()),
+        ]),
+        |_| {},
+    )
+    .await;
+    let judged = |name: &str| {
+        let mut c = case(name, name, vec![]);
+        c.case.judge = Some(zorix_core::EvalJudge {
+            rubric: "Good.".into(),
+            model: "judge-model".into(),
+            pass_score: 4,
+            criteria: vec![],
+            reference: None,
+        });
+        c
+    };
+    let options = EvalOptions { batch_judges: true, concurrency: 1, ..EvalOptions::default() };
+    let record = run(&w, vec![judged("first"), judged("second")], options).await;
+    assert_eq!(record.status, "pending_batch");
+    assert!(record.finished_at.is_none());
+    assert!(record.results.iter().all(|r| r.judge.is_none() && !r.passed), "{:?}", record.results);
+    assert_eq!(record.batches.len(), 1);
+    // Everything needed to finish is stored, so a restart loses nothing.
+    let kept = w.store.eval_run(&TenantId::local(), record.id).await.unwrap().unwrap();
+    assert_eq!(kept.batches, record.batches);
+
+    let tenant = TenantId::local();
+    let still = w.evaluator.collect(&tenant, record.id, CancellationToken::new()).await.unwrap();
+    assert_eq!(still.status, "pending_batch");
+    let done = w.evaluator.collect(&tenant, record.id, CancellationToken::new()).await.unwrap();
+    assert_eq!(done.status, "finished");
+    assert!(done.batches.is_empty() && done.finished_at.is_some());
+    let verdicts: Vec<(&str, u8, bool)> =
+        done.results.iter().map(|r| (r.case.as_str(), r.judge.as_ref().unwrap().score, r.passed)).collect();
+    assert_eq!(verdicts, [("first", 5, true), ("second", 1, false)]);
+    // Collecting again changes nothing.
+    assert_eq!(w.evaluator.collect(&tenant, record.id, CancellationToken::new()).await.unwrap(), done);
+}
