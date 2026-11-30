@@ -1588,6 +1588,8 @@ export interface OrgSettings {
   default_level: AutonomyLevel;
   departments: Department[];
   seen_until?: number | null;
+  /** The day a week of budgets and spend starts. */
+  week_start?: Day;
 }
 
 export interface Figures {
@@ -1721,6 +1723,7 @@ export interface SettingsFields {
   weekly_budget_micros: number | null;
   default_level: AutonomyLevel;
   departments: Department[];
+  week_start: Day;
 }
 
 const fillDepartment = (d: Department): Department => ({ ...d, description: d.description ?? "", lead: d.lead ?? null });
@@ -1728,6 +1731,7 @@ const fillSettings = (s: OrgSettings): OrgSettings => ({
   ...s,
   weekly_budget_micros: s.weekly_budget_micros ?? null,
   departments: s.departments.map(fillDepartment),
+  week_start: s.week_start ?? "mon",
 });
 const fillWorker = (w: Worker): Worker => ({
   ...w,
