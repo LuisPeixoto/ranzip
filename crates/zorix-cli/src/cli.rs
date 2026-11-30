@@ -1150,6 +1150,8 @@ pub enum SkillCommand {
     Import(SkillImportArgs),
     /// Pin the dependencies a skill folder declares: each file, its size and its SHA-256, written into SKILL.md.
     Lock(SkillLockArgs),
+    /// Agree to the packages a skill needs, and fetch them. Its scripts cannot use them before.
+    Approve(SkillApproveArgs),
     /// Forget a skill. Agents that pin it keep working until `skill gc`.
     Remove(SkillNameArg),
     /// Delete the files of skills no agent version refers to.
@@ -1161,6 +1163,16 @@ pub enum SkillCommand {
 pub struct SkillNameArg {
     /// The skill's name.
     pub name: String,
+}
+
+/// Options for `skill approve`.
+#[derive(Debug, Args)]
+pub struct SkillApproveArgs {
+    /// The skill's name.
+    pub name: String,
+    /// Do not ask; you have read the list.
+    #[arg(long)]
+    pub yes: bool,
 }
 
 /// Options for `skill lock`.

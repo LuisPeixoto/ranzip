@@ -1202,3 +1202,27 @@ fn skill_lock_says_when_there_is_nothing_to_lock_and_refuses_what_is_not_a_depen
     assert!(!out.status.success());
     assert!(text(&out.stderr).contains("name==version"), "{}", text(&out.stderr));
 }
+
+#[test]
+fn a_skills_packages_are_approved_by_a_person_who_saw_them() {
+    let zorix = Zorix::new();
+    let skill = zorix.dir.path().join("reports");
+    std::fs::create_dir_all(&skill).unwrap();
+    let bytes = b"a wheel";
+    let sha: String = <sha2::Sha256 as sha2::Digest>::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let line = format!("pypi a==1 {} {sha} https://files.pythonhosted.org/p/a-1-py3-none-any.whl", bytes.len());
+    let md = format!("---\nname: reports\ndescription: Reports.\ndependencies:\n  - {line}\n---\n\nSteps.\n");
+    std::fs::write(skill.join("SKILL.md"), md).unwrap();
+    assert!(zorix.run(&["skill", "import", skill.to_str().unwrap()]).status.success());
+    let shown = text(&zorix.run(&["skill", "show", "reports"]).stdout);
+    assert!(shown.contains("Approved     no") && shown.contains("pypi a 1"), "{shown}");
+    let refused = zorix.run(&["skill", "approve", "reports"]);
+    assert!(!refused.status.success());
+    assert!(text(&refused.stderr).contains("needs your confirmation"), "{}", text(&refused.stderr));
+    // The file is here already, so approving does not need the network.
+    std::fs::create_dir_all(zorix.home().join("packages")).unwrap();
+    std::fs::write(zorix.home().join("packages").join(&sha), bytes).unwrap();
+    let approved = zorix.run(&["skill", "approve", "reports", "--yes"]);
+    assert!(approved.status.success(), "{}", text(&approved.stderr));
+    assert!(text(&zorix.run(&["skill", "show", "reports"]).stdout).contains("Approved     by you"));
+}
