@@ -19,3 +19,4 @@ lists it so the artifact can be brought in line. **Port every entry below back i
 | 2026-11-30 | `surfaces.md` | Phase 13: the run view has a **Shared notes** card (Card, List) with each note's name, version and text, when the runs of its tree left any |
 | 2026-11-30 | `surfaces.md` | Phase 13: the Team page has a **Versions** section (VersionTimeline, DiffView, restore) and the Teams gallery imports a team file, asking before it changes who a team may ask |
 | 2026-11-30 | `surfaces.md` | Phase 13: a finished run can be **replayed on another model** (Modal, Field, Switch) and a replay shows a **comparison card** with the two answers side by side and their model, steps, tool calls, tokens and cost |
+| 2026-11-30 | `surfaces.md` | Phase 13: evaluations can **judge in a batch** (Switch) and say that a run waits for it, with *Check now* (Callout) |

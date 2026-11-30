@@ -18,6 +18,7 @@
     evalRuns,
     evalStart,
     errorCode,
+    evalCollect,
   } from "../../api.ts";
   import { ago, shorten } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
@@ -35,6 +36,22 @@
   let loaded = $state(false);
   let models = $state("");
   let offline = $state(false);
+  let batch = $state(false);
+  let collecting = $state<string | null>(null);
+  const waiting = $derived(runs.find((r) => r.status === "pending_batch"));
+
+  async function collect(id: string) {
+    collecting = id;
+    try {
+      const run = await evalCollect(id);
+      if (run.status === "pending_batch") toast.ok(tr("agents.agentEvals.stillWaiting"));
+      await load();
+    } catch (e) {
+      toast.err(errorText(e));
+    } finally {
+      collecting = null;
+    }
+  }
   let selected = $state<{ caseName: string; runId: string } | null>(null);
   let change = $state<CompareRow[]>([]);
   let error = $state<string | null>(null);
@@ -84,7 +101,7 @@
 
   async function run() {
     try {
-      await evalStart({ slug, models: models.split(",").map((m) => m.trim()).filter(Boolean), offline });
+      await evalStart({ batch, slug, models: models.split(",").map((m) => m.trim()).filter(Boolean), offline });
       running = true;
       await load();
     } catch (e) {
@@ -138,6 +155,7 @@
         <span class="flex-1"></span>
         <Input class="w-64" size="sm" bind:value={models} placeholder={tr("agents.agentEvals.otherModelsToTry")} aria-label={tr("agents.agentEvals.modelsToTry")} disabled={running} />
         <Switch bind:checked={offline} disabled={running}>{tr("agents.agentEvals.offline")}</Switch>
+        <Switch bind:checked={batch} disabled={running}>{tr("agents.agentEvals.batch")}</Switch>
         {#if running}
           <Button icon="stop" onclick={stop}>{tr("common.stop")}</Button>
         {:else}
@@ -145,6 +163,14 @@
         {/if}
       </div>
 
+      {#if waiting}
+        <Callout tone="info" class="mb-4" title={tr("agents.agentEvals.waitingTitle")}>
+          {tr("agents.agentEvals.waitingText")}
+          {#snippet actions()}
+            <Button size="sm" icon="refresh" loading={collecting === waiting.id} onclick={() => collect(waiting.id)}>{tr("agents.agentEvals.checkNow")}</Button>
+          {/snippet}
+        </Callout>
+      {/if}
       {#if !loaded}
         <Skeleton class="h-40 rounded-2xl" />
       {:else if cases.length === 0}

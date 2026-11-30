@@ -838,7 +838,7 @@ export interface EvalRun {
   agent: string;
   version: number;
   model: string;
-  status: "running" | "finished" | "cancelled";
+  status: "running" | "pending_batch" | "finished" | "cancelled";
   started_at: number;
   finished_at: number | null;
   results: EvalResult[];
@@ -905,7 +905,8 @@ export const evalPutCase = (slug: string, evalCase: EvalCase) => invoke<StoredCa
 export const evalRemoveCase = (slug: string, name: string) => invoke<void>("eval_remove_case", { slug, name });
 export const evalRuns = (slug: string) => invoke<EvalRun[]>("eval_runs", { slug });
 export const evalRunning = (slug: string) => invoke<boolean>("eval_running", { slug });
-export const evalStart = (request: { slug: string; version?: number; models?: string[]; tags?: string[]; offline?: boolean }) =>
+export const evalCollect = (id: string) => invoke<EvalRun>("eval_collect", { id });
+export const evalStart = (request: { slug: string; version?: number; models?: string[]; tags?: string[]; offline?: boolean; batch?: boolean }) =>
   invoke<void>("eval_start", { request });
 export const evalCancel = (slug: string) => invoke<void>("eval_cancel", { slug });
 export const evalCompare = (before: string, after: string) => invoke<CompareRow[]>("eval_compare", { before, after });
