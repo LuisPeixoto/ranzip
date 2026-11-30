@@ -147,3 +147,7 @@ These notes grow with each feature that handles data, files, network or permissi
 - **A recorded replay runs nothing** ([ADR-0061](docs/adr/0061-replaying-a-run.md)): no tool, server, sandbox or approval.
 - **Batches only talk to the configured provider** ([ADR-0063](docs/adr/0063-judging-in-batches.md)): addresses are built from the
   provider's own, never taken from a response.
+- **A skill's packages are pinned and agreed to** ([ADR-0064](docs/adr/0064-skills-with-packages.md)): exact files from the
+  Python Package Index or npm by size and SHA-256, approved by a person for one version of the skill, checked at every use,
+  unpacked per run, run in the sandbox without network (native code only in a container). A skill's own files are checked at
+  every use too.
