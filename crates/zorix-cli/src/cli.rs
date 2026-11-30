@@ -2516,6 +2516,9 @@ pub struct OrgSettingsArgs {
     /// The level new workers start at: suggest, ask, notify, budgeted or full.
     #[arg(long, value_name = "LEVEL")]
     pub level: Option<String>,
+    /// The day a week of budgets and spend starts: monday to sunday.
+    #[arg(long, value_name = "DAY")]
+    pub week_start: Option<String>,
 }
 
 /// What `zorix org dept` does.
