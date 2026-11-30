@@ -144,8 +144,9 @@ address on your own network: this computer's services, the cloud metadata addres
 by ZORIX, every answer is checked and the connection goes to the address that was checked, so a name that answers with a
 private address is refused as well. A server that is itself on a private network (a company's own host, or a server on this
 computer) may name private addresses. A sign-in goes straight out, not through a proxy, unless the environment names one
-(`HTTPS_PROXY`, `ALL_PROXY`); then the name is still checked, but the connection is the proxy's. The browser's answer ends the
-wait only when it carries this sign-in's `state`: another program knocking on the port is turned away.
+(`HTTPS_PROXY`, `ALL_PROXY`); then the name is still checked, but the connection is the proxy's. A server on this computer is
+always reached directly. The browser's answer ends the wait only when it carries this sign-in's `state`: another program knocking
+on the port is turned away.
 
 ## Limits
 
