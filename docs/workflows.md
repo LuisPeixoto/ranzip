@@ -63,7 +63,7 @@ trigger uses it, and runs that are going keep the version they started with. A m
 version. *Versions* shows a diff of the readable outline (one fact per line, positions left out). A draft can be invalid while you work; it says why it was not saved and keeps
 your edits.
 
-A **test run** runs the draft, is marked as a test, and **asks before every action**. It does not count in the list.
+A **test run** runs the draft, is marked as a test, and **asks before every action**; it sends no reminders either. It does not count in the list.
 
 ## People
 

@@ -611,6 +611,10 @@ impl WorkflowEngine {
         }
         // Mark first: a reminder that fails is not retried every few seconds.
         self.store.mark_reminded(&self.tenant, wait.id).await?;
+        // A test run sends nothing without asking, and a reminder is a message nobody was asked about.
+        if run.test {
+            return Ok(());
+        }
         let Some(StepKind::Approval { remind: Some(remind), .. }) = run.spec.step(&wait.step).map(|s| s.kind.clone())
         else {
             return Ok(());

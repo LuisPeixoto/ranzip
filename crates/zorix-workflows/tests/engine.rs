@@ -780,6 +780,28 @@ async fn only_a_published_workflow_runs_and_a_chain_is_cut() {
 }
 
 #[tokio::test]
+async fn a_test_run_never_sends_a_reminder() {
+    let rig = rig();
+    let mut s = spec(vec![approval("ok", Some(2 * 60 * 60 * 1000), Then::Refuse)], vec![edge("start", "ok", None)]);
+    s.steps[1].kind = StepKind::Approval {
+        message: "Go?".into(),
+        show: vec![],
+        timeout_ms: Some(2 * 60 * 60 * 1000),
+        then: Then::Refuse,
+        remind: Some(Remind { after_ms: 30 * 60 * 1000, connection: "acme".into(), channel: "#on-call".into() }),
+    };
+    let id = rig.publish(s).await;
+    let mut test = StartRequest::manual(id, json!({}));
+    test.test = true;
+    let run = rig.engine.start(test).await.unwrap();
+    rig.clock.advance(31 * 60 * 1000);
+    rig.engine.advance(run.id).await.unwrap();
+    rig.engine.advance(run.id).await.unwrap();
+    assert!(rig.fake.calls().is_empty(), "a test run asks before anything leaves, a reminder included");
+    assert_eq!(rig.engine.advance(run.id).await.unwrap().state, RunState::Waiting, "the question stays open");
+}
+
+#[tokio::test]
 async fn a_reminder_goes_out_once_and_the_wait_stays_open() {
     let rig = rig();
     let mut s = spec(vec![approval("ok", Some(2 * 60 * 60 * 1000), Then::Refuse)], vec![edge("start", "ok", None)]);
