@@ -136,7 +136,8 @@ and hash of every tool it was offered when it starts, so a server changing a too
   servers, pins their tool definitions and registers approved tools; it is also the MCP server behind `zorix mcp serve`.
 - **`zorix-integrations`** holds the native tools and the SSRF-guarded HTTP client they share.
 - **`zorix-net`** is the network guard both of them use: which addresses a request that came from a model, a file or a server may
-  reach, and how to connect to the address that was checked, so a second DNS answer cannot redirect it.
+  reach, and how to connect to the address that was checked, so a second DNS answer cannot redirect it. It also holds the **pinned
+  download** (a file accepted only with its size and SHA-256) that the Python runtime, the OCR models and skill packages use.
 - **`zorix-oauth`** is what every sign-in shares: PKCE, the loopback answer, token calls under those address rules, and
   tokens kept in the keychain and renewed one at a time. MCP and the native integrations build their flows on it.
 - **`zorix-sandbox`** runs JavaScript and Python in WebAssembly.
