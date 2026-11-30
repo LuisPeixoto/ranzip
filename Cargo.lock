@@ -8266,6 +8266,7 @@ name = "zorix-agents"
 version = "0.13.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "futures-util",
  "jsonschema",
  "parking_lot",
@@ -8278,10 +8279,12 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "wiremock",
  "yaml-rust2",
  "zip",
  "zorix-core",
  "zorix-memory",
+ "zorix-net",
  "zorix-providers",
  "zorix-runtime",
  "zorix-sandbox",

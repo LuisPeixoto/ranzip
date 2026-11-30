@@ -11,9 +11,11 @@ publish.workspace = true
 
 [dependencies]
 zorix-core.workspace = true
+zorix-net.workspace = true
 zorix-providers.workspace = true
 zorix-sandbox.workspace = true
 async-trait.workspace = true
+base64 = "0.22"
 sha2.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
@@ -30,6 +32,9 @@ futures-util.workspace = true
 parking_lot.workspace = true
 
 [dev-dependencies]
+base64 = "0.22"
+sha2.workspace = true
+wiremock.workspace = true
 zorix-store.workspace = true
 zorix-tools.workspace = true
 zorix-runtime.workspace = true

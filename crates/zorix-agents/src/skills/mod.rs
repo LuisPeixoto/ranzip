@@ -3,6 +3,7 @@
 
 pub mod frontmatter;
 pub mod library;
+pub mod lock;
 pub mod packages;
 pub mod tools;
 
