@@ -15,7 +15,6 @@ ask the members. How asking works is in [orchestration](orchestration.md).
 | `lead` | The agent that receives the work. It is **not** also a member |
 | `members` | The agents the lead may ask (up to 12). They must exist |
 
-There are no versions: change a team and it is changed. Every run still records the **version of every agent** in it, so a result can
 be traced. Deleting a team leaves its agents alone; deleting an agent that a team lists leaves a hole that the team page and
 `zorix team show` report, and a run on that team is refused until it is fixed.
 
@@ -49,3 +48,32 @@ zorix team edit NAME [--lead AGENT] [--add-member AGENT]… [--remove-member AGE
 zorix team remove NAME --yes | add --template NAME | templates
 zorix run --team NAME [--model M] "…"
 ```
+
+## Versions and files
+
+Every change of a team is a new version; saving the same content makes none, and a run records which version it was made with.
+`zorix team versions desk`, `diff desk 1 2` and `rollback desk 1` show, compare and go back (a rollback is a new version with the
+old content); the team's page has the same under *Versions* ([ADR-0060](adr/0060-team-versions-and-files.md)).
+
+A team travels as one file:
+
+```markdown
+---
+zorix: team/1
+slug: desk
+name: "Research desk"
+description: "Finds and writes up."
+avatar:
+  emoji: "🗂️"
+  color: "accent"
+lead: research-lead
+members:
+  - researcher
+  - writer
+version: 2
+---
+```
+
+`zorix team export desk --output desk.md` writes it and `zorix team import desk.md` reads it (the app: *Import a file* on the
+Teams page). Over a team you already have, a file that adds a member or changes the lead is refused until you accept it
+(`--accept-wider`).

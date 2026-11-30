@@ -62,7 +62,7 @@ The tree the run belongs to, drawn from its top (any run in the tree will do): a
 
 ### `zorix team …`
 
-`team list`, `show NAME`, `create NAME --lead AGENT [--member AGENT]… [--name N] [--description D]`, `edit NAME [--lead A] [--add-member A]… [--remove-member A]…`, `remove NAME --yes`,
+`team list`, `show NAME`, `create NAME --lead AGENT [--member AGENT]… [--name N] [--description D]`, `edit NAME [--lead A] [--add-member A]… [--remove-member A]…`, `remove NAME --yes`, `export NAME [--version N] [-o FILE]`, `import FILE [--as NAME] [--accept-wider] [--note T]`, `versions NAME`, `diff NAME FROM TO`, `rollback NAME N`,
 `add --template research-desk` and `templates` ([teams](teams.md)). `approve` and `deny` take the root of a tree and answer the approval that waits anywhere below it.
 
 ### `zorix show <ID> [--context]`
