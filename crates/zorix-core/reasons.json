@@ -92,6 +92,106 @@
     "{detail}"
   ],
   [
+    "agent.slug_invalid",
+    "“{value}” is not a valid agent name: use 1 to 48 lowercase letters, digits and single hyphens."
+  ],
+  [
+    "agent.name_length",
+    "The name has 1 to 80 characters."
+  ],
+  [
+    "agent.description_length",
+    "The description has {max} characters at most."
+  ],
+  [
+    "agent.instructions_length",
+    "The instructions have {max} characters at most."
+  ],
+  [
+    "agent.avatar",
+    "The avatar is one emoji and one of the colours accent, ok, warn, err, info or muted."
+  ],
+  [
+    "agent.skills_max",
+    "An agent names {max} skills at most."
+  ],
+  [
+    "agent.skill_name",
+    "“{name}” is not a skill name."
+  ],
+  [
+    "agent.skill_hash",
+    "The hash of the skill {name} is not a SHA-256."
+  ],
+  [
+    "agent.skill_twice",
+    "The skill {name} is named twice."
+  ],
+  [
+    "agent.access_max",
+    "An agent has 64 tool patterns and 64 access entries at most."
+  ],
+  [
+    "agent.model_missing",
+    "Choose the model the agent uses by default."
+  ],
+  [
+    "agent.model_patterns_max",
+    "An agent allows 32 model patterns at most."
+  ],
+  [
+    "agent.metadata_max",
+    "Metadata has 32 entries at most, with short keys and values."
+  ],
+  [
+    "agent.schema_large",
+    "The expected output schema is larger than 64 KB."
+  ],
+  [
+    "team.name_length",
+    "The name has 1 to 80 characters."
+  ],
+  [
+    "team.description_length",
+    "The description has {max} characters at most."
+  ],
+  [
+    "team.members_max",
+    "A team has 12 members at most."
+  ],
+  [
+    "team.lead_is_member",
+    "The lead is not also a member: the lead asks the members."
+  ],
+  [
+    "team.member_twice",
+    "{member} is in the team twice."
+  ],
+  [
+    "team.colour",
+    "The colour is accent, ok, warn, err, info or muted."
+  ],
+  [
+    "case.name_length",
+    "A case name has 1 to 80 characters."
+  ],
+  [
+    "case.prompt_length",
+    "A case prompt has 1 to 20000 characters."
+  ],
+  [
+    "case.needs_check",
+    "A case needs at least one check or a judge."
+  ],
+  [
+    "case.too_much",
+    "A case has 32 checks, 16 tags and 16 approvals at most."
+  ],
+  [
+    "case.judge",
+    "A judge needs a rubric and a pass score from 1 to 5."
+  ],
+  [
     "agent.archived",
     "{slug} is archived, so it cannot run. Bring it back first."
   ],
