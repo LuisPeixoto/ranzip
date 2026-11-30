@@ -200,6 +200,40 @@ impl Rig {
 }
 
 #[tokio::test]
+async fn a_fire_still_inside_the_grace_runs_after_older_ones_were_missed() {
+    let rig = rig(false).await;
+    let every_five = StepKind::Schedule { when: When::Every { minutes: 5 }, timezone: Some("UTC".into()) };
+    let id = rig.publish("often", with_trigger(every_five), true).await;
+    rig.host.beat_now().await.unwrap();
+    // Closed from 07:59:30 until 08:05:30: the 08:00 fire is long gone, the 08:05 one is thirty seconds old.
+    rig.advance(6 * 60_000);
+    rig.host.beat_now().await.unwrap();
+    let runs = rig.runs_of(id).await;
+    assert_eq!(runs.len(), 1, "the fire inside the grace runs");
+    assert_eq!(runs[0].fired.payload["scheduled_for"], "2026-11-20T08:05:00Z");
+    let state = &rig.store.trigger_states(&rig.tenant).await.unwrap()[0];
+    assert_eq!(state.missed, 1, "only 08:00 was missed");
+    assert!(state.last_fired.is_some());
+}
+
+#[tokio::test]
+async fn the_missed_rule_counts_each_day_once_across_a_clock_change() {
+    let rig = rig(false).await;
+    let half_past_one = StepKind::Schedule {
+        when: When::Daily { times: vec!["01:30".into()], days: vec![] },
+        timezone: Some("Europe/Lisbon".into()),
+    };
+    let id = rig.publish("nightly", with_trigger(half_past_one), true).await;
+    rig.host.beat_now().await.unwrap();
+    // Closed from 20 November 08:00 until 29 March 20:00, over the night of 28 March when 01:30 does not exist in Lisbon.
+    rig.advance(129 * 24 * 3600 * 1000 + 12 * 3600 * 1000);
+    rig.host.beat_now().await.unwrap();
+    assert!(rig.runs_of(id).await.is_empty(), "nothing is run late by hours");
+    let state = &rig.store.trigger_states(&rig.tenant).await.unwrap()[0];
+    assert_eq!(state.missed, 129, "one for each night from 21 November to 29 March");
+}
+
+#[tokio::test]
 async fn a_workflow_that_is_off_does_not_fire() {
     let rig = rig(false).await;
     let id = rig.publish("daily", with_trigger(weekdays_at_eight()), false).await;

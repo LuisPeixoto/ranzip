@@ -391,14 +391,21 @@ impl Inner {
             let Some((workflow, spec)) = live.iter().find(|(w, _)| w.id == state.workflow) else { continue };
             let Some(step) = spec.step(&state.step) else { continue };
             let StepKind::Schedule { when, timezone } = &step.kind else { continue };
+            let tz = timezone.as_deref();
+            let mut scheduled = Some(due);
             if now.millis() - due.millis() > MISS_GRACE_MS {
-                let missed = fires_between(when, timezone.as_deref(), Timestamp(due.millis() - 1), now, MISSED_CAP)
+                // What is older than the grace was missed. A later fire still inside it is not: it runs, late but not by much.
+                let edge = Timestamp(now.millis() - MISS_GRACE_MS - 1);
+                let missed = fires_between(when, tz, Timestamp(due.millis() - 1), edge, MISSED_CAP)
                     .map_err(Error::InvalidInput)?;
-                state.missed += missed.len() as u32;
-                state.last_missed = missed.last().copied().or(Some(due));
-            } else {
+                let mut fresh = fires_between(when, tz, edge, now, MISSED_CAP).map_err(Error::InvalidInput)?;
+                scheduled = fresh.pop();
+                state.missed += (missed.len() + fresh.len()) as u32;
+                state.last_missed = fresh.last().or(missed.last()).copied().or(Some(due));
+            }
+            if let Some(scheduled) = scheduled {
+                let payload = json!({"scheduled_for": scheduled.to_rfc3339()});
                 state.last_fired = Some(now);
-                let payload = json!({"scheduled_for": due.to_rfc3339()});
                 self.fire(workflow, &state.step, payload, 0, None).await;
             }
             state.next_at = next_fire(when, timezone.as_deref(), now).map_err(Error::InvalidInput)?;
