@@ -501,6 +501,48 @@ async fn an_unsigned_request_cannot_use_up_a_delivery_id() {
 }
 
 #[tokio::test]
+async fn a_captured_signed_delivery_cannot_be_sent_again_under_another_id() {
+    let rig = rig(true).await;
+    let id = rig.publish("incident", hook_spec(None, true), true).await;
+    let token = rig.host.webhook_token(id).await.unwrap();
+    let url = format!("http://{}/hooks/incident/{token}", rig.host.webhook_addr().unwrap());
+    let secret = rig.host.signing_secret(id).await.unwrap();
+    let body = "{\"action\":\"opened\",\"n\":1}";
+    let signature = sign(&secret, body);
+    let first = [("X-GitHub-Delivery", "d-1")];
+    assert_eq!(post_with(&url, body, Some(&signature), &first).await.status(), 202);
+    // The id is outside the signature: whoever captured the request chooses it.
+    let renamed = post_with(&url, body, Some(&signature), &[("X-GitHub-Delivery", "d-2")]).await;
+    assert_eq!((renamed.status(), renamed.json()["duplicate"].clone()), (200, serde_json::json!(true)));
+    let unnamed = post(&url, body, Some(&signature)).await;
+    assert_eq!(unnamed.json()["duplicate"], true, "dropping the id does not help either");
+    let upper = format!("sha256={}", signature["sha256=".len()..].to_uppercase());
+    let shouted = post_with(&url, body, Some(&upper), &[("X-GitHub-Delivery", "d-3")]).await;
+    assert_eq!(shouted.json()["duplicate"], true, "the same signature written another way is the same signature");
+    assert_eq!(rig.runs_of(id).await.len(), 1, "one delivery, one run");
+    // A different body is a different delivery.
+    let other = "{\"action\":\"opened\",\"n\":2}";
+    let next = post_with(&url, other, Some(&sign(&secret, other)), &[("X-GitHub-Delivery", "d-4")]).await;
+    assert_eq!(next.status(), 202);
+    assert_eq!(rig.runs_of(id).await.len(), 2);
+    rig.host.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_signed_sender_that_names_no_deliveries_may_repeat_a_body() {
+    let rig = rig(true).await;
+    let id = rig.publish("incident", hook_spec(None, true), true).await;
+    let token = rig.host.webhook_token(id).await.unwrap();
+    let url = format!("http://{}/hooks/incident/{token}", rig.host.webhook_addr().unwrap());
+    let secret = rig.host.signing_secret(id).await.unwrap();
+    let signature = sign(&secret, "{}");
+    assert_eq!(post(&url, "{}", Some(&signature)).await.status(), 202);
+    assert_eq!(post(&url, "{}", Some(&signature)).await.status(), 202);
+    assert_eq!(rig.runs_of(id).await.len(), 2, "a timer posting the same body is wanted each time");
+    rig.host.shutdown().await;
+}
+
+#[tokio::test]
 async fn a_body_over_a_megabyte_is_refused() {
     let rig = rig(true).await;
     let id = rig.publish("incident", hook_spec(None, false), true).await;

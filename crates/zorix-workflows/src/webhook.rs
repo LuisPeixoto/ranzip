@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use sha2::Sha256;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
-use zorix_core::{Error, Result, StepKind, WorkflowSlug};
+use zorix_core::{Error, Result, StepKind, WorkflowId, WorkflowSlug};
 
 use crate::expr::Expr;
 use crate::host::{Inner, signing_key, token_key};
@@ -61,16 +61,46 @@ fn not_found() -> Response {
     (StatusCode::NOT_FOUND, "Not found.").into_response()
 }
 
-fn signature_ok(secret: &str, body: &[u8], header: Option<&str>) -> bool {
-    let Some(hex) = header.and_then(|h| h.strip_prefix("sha256=")) else { return false };
-    let Some(expected) =
-        (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok()).collect::<Option<Vec<u8>>>()
-    else {
-        return false;
-    };
-    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(secret.as_bytes()) else { return false };
+/// The signature of a request, when the header holds the right one for this body. Its bytes name the delivery: they do not depend
+/// on how the hex was written.
+fn verified_signature(secret: &str, body: &[u8], header: Option<&str>) -> Option<Vec<u8>> {
+    let hex = header.and_then(|h| h.strip_prefix("sha256="))?;
+    let given = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+        .collect::<Option<Vec<u8>>>()?;
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).ok()?;
     mac.update(body);
-    mac.verify_slice(&expected).is_ok()
+    mac.verify_slice(&given).ok()?;
+    Some(given)
+}
+
+/// Whether this request is a delivery not received before, remembering it when it names itself.
+///
+/// The sender's id is outside the signature, so a captured request could be sent again under a new one. A signed request that names
+/// its delivery is therefore also remembered by its signature, and a later request carrying that signature is a repeat whatever id
+/// it shows. A sender that names nothing may send the same body again and again, and each one is wanted.
+async fn new_delivery(
+    inner: &Inner,
+    workflow: WorkflowId,
+    id: Option<String>,
+    signature: Option<Vec<u8>>,
+) -> zorix_core::Result<bool> {
+    let store = inner.engine.store();
+    let (tenant, now) = (&inner.tenant, inner.clock.now());
+    let signed = signature.map(|bytes| format!("sig:{:x}", <Sha256 as sha2::Digest>::digest(&bytes)));
+    match (id, signed) {
+        (None, None) => Ok(true),
+        (None, Some(signed)) => Ok(!store.delivery_seen(tenant, workflow, &signed, now, DELIVERY_KEPT_MS).await?),
+        (Some(id), signed) => {
+            if let Some(signed) = signed
+                && !store.record_delivery(tenant, workflow, &signed, now, DELIVERY_KEPT_MS).await?
+            {
+                return Ok(false);
+            }
+            store.record_delivery(tenant, workflow, &id, now, DELIVERY_KEPT_MS).await
+        }
+    }
 }
 
 async fn receive(
@@ -109,20 +139,20 @@ async fn receive(
         serde_json::from_slice(&body).unwrap_or_else(|_| json!({"body": String::from_utf8_lossy(&body)}))
     };
     // Every signature is checked before anything starts, and before a delivery is remembered: an unsigned request cannot use up an id.
+    let mut signature = None;
     if hooks.iter().any(|(_, _, signed)| *signed) {
         let secret = inner.secret(signing_key(workflow.id)).await.ok().flatten();
         let header = headers.get("x-hub-signature-256").and_then(|v| v.to_str().ok());
-        if !secret.is_some_and(|s| signature_ok(&s, &body, header)) {
+        let Some(verified) = secret.and_then(|s| verified_signature(&s, &body, header)) else {
             return (StatusCode::UNAUTHORIZED, "The signature is missing or wrong.").into_response();
-        }
+        };
+        signature = Some(verified);
     }
-    if let Some(id) = delivery_id(&headers) {
-        match store.record_delivery(&inner.tenant, workflow.id, &id, inner.clock.now(), DELIVERY_KEPT_MS).await {
-            Ok(true) => {}
-            Ok(false) => return (StatusCode::OK, axum::Json(json!({"duplicate": true}))).into_response(),
-            // Better to refuse than to risk running a delivery twice.
-            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        }
+    match new_delivery(&inner, workflow.id, delivery_id(&headers), signature).await {
+        Ok(true) => {}
+        Ok(false) => return (StatusCode::OK, axum::Json(json!({"duplicate": true}))).into_response(),
+        // Better to refuse than to risk running a delivery twice.
+        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
     let mut started = Vec::new();
     for (step, filter, _) in hooks {
@@ -179,12 +209,13 @@ mod tests {
         mac.update(body);
         let hex: String = mac.finalize().into_bytes().iter().map(|b| format!("{b:02x}")).collect();
         let header = format!("sha256={hex}");
-        assert!(signature_ok(secret, body, Some(&header)));
-        assert!(!signature_ok(secret, b"other", Some(&header)));
-        assert!(!signature_ok("wrong", body, Some(&header)));
-        assert!(!signature_ok(secret, body, None));
-        assert!(!signature_ok(secret, body, Some("sha256=zz")));
-        assert!(!signature_ok(secret, body, Some(&hex)));
+        let ok = |secret: &str, body: &[u8], header: Option<&str>| verified_signature(secret, body, header).is_some();
+        assert!(ok(secret, body, Some(&header)));
+        assert!(!ok(secret, b"other", Some(&header)));
+        assert!(!ok("wrong", body, Some(&header)));
+        assert!(!ok(secret, body, None));
+        assert!(!ok(secret, body, Some("sha256=zz")));
+        assert!(!ok(secret, body, Some(&hex)));
     }
 
     #[test]

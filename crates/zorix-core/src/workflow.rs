@@ -1427,6 +1427,15 @@ pub trait WorkflowStore: Send + Sync {
         now: Timestamp,
         keep_ms: i64,
     ) -> Result<bool>;
+    /// Whether a delivery under `key` reached a workflow in the last `keep_ms`. Nothing is remembered.
+    async fn delivery_seen(
+        &self,
+        tenant: &TenantId,
+        workflow: WorkflowId,
+        key: &str,
+        now: Timestamp,
+        keep_ms: i64,
+    ) -> Result<bool>;
 }
 
 #[cfg(test)]
