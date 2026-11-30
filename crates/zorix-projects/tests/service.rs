@@ -419,6 +419,7 @@ fn binding(slug: &str) -> AgentBinding {
         allowed_models: vec!["*".into()],
         agent_memory: false,
         team: None,
+        team_version: None,
         autonomy: None,
     }
 }
