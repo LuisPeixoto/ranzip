@@ -50,7 +50,7 @@ it is proved with a test that fails at the start of its branch, which removes th
 | F18 † | 11 | "Budget" and "No limit" are written in the workflow run view instead of the catalogue. Code: `apps/desktop/src/lib/components/workflows/WorkflowRunView.svelte`. | Low | [#131](https://github.com/LuisPeixoto/zorix/issues/131) | |
 | F19 † | 2 | The end-to-end sampling scenario sometimes leaves its run unfinished after both requests were answered. | Medium | [#112](https://github.com/LuisPeixoto/zorix/issues/112) | |
 | F20 † | 13 | A task given to a team counts in nobody's figures: open tasks and on-time share look only at tasks given to an agent by name. Code: `crates/zorix-workforce/src/rules.rs`. | Low | [#132](https://github.com/LuisPeixoto/zorix/issues/132) | |
-| F21 † | 8 | A loop whose list is written without braces (`trigger.payload.items`) passes the check and every run fails: the text itself is taken as the value. Code: `crates/zorix-workflows/src/engine.rs` (`start_loop`). Found while fixing F5. | Medium | [#133](https://github.com/LuisPeixoto/zorix/issues/133) | |
+| F21 | 8 | A loop whose list is written without braces (`trigger.payload.items`) passes the check and every run fails: the text itself is taken as the value. Code: `crates/zorix-workflows/src/engine.rs` (`start_loop`). Found while fixing F5. | Medium | [#133](https://github.com/LuisPeixoto/zorix/issues/133) | `fix/loop-bare-path` |
 
 ## Checked, nothing found
 
