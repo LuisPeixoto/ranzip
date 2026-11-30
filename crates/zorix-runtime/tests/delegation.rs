@@ -100,6 +100,10 @@ impl ModelGateway for ByPrompt {
             cancel.cancelled().await;
             return Err(ModelError::Cancelled);
         }
+        if prompt.starts_with("SLOW") {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            return Ok(say(&request, "slow done".into()));
+        }
         if prompt.starts_with("FAIL") {
             return Err(ModelError::Permanent("the model broke".into()));
         }
@@ -560,4 +564,14 @@ async fn recovery_cancels_unstarted_children_of_a_run_that_is_over() {
     w.engine.recover().await.unwrap();
     assert_eq!(w.engine.get(&local(), child.id).await.unwrap().state, S::Cancelled);
     assert_eq!(w.engine.get(&local(), mine.id).await.unwrap().state, S::Created);
+}
+
+#[tokio::test]
+async fn the_time_the_children_worked_counts_against_their_parent() {
+    let w = world(2);
+    let done = run(&w.engine, root("ASK SLOW one | SLOW two")).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    // They ran side by side, so the tree worked for as long as the longest of them, not for the sum.
+    assert!(done.active_ms >= 200, "{} ms", done.active_ms);
+    assert!(done.active_ms < 400, "{} ms", done.active_ms);
 }

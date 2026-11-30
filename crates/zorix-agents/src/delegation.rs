@@ -37,7 +37,8 @@ fn askable(grants: &Grants) -> Vec<String> {
     names
 }
 
-/// What is left of a limit once `used` is gone, split between `n` children (at least 1 each). `None` when there is no limit.
+/// What is left of a limit once `used` is gone, split between `n` children. `None` when there is no limit. Nothing is shared out
+/// that is not there: when what is left cannot give each child something, the delegation is refused.
 fn share(limit: Option<u64>, used: u64, n: u64) -> Result<Option<u64>, String> {
     match limit {
         None => Ok(None),
@@ -46,13 +47,19 @@ fn share(limit: Option<u64>, used: u64, n: u64) -> Result<Option<u64>, String> {
             if left == 0 {
                 Err("The budget for this work is used up, so nothing more can be delegated.".into())
             } else {
-                Ok(Some((left / n.max(1)).max(1)))
+                let each = left / n.max(1);
+                if each == 0 {
+                    return Err(format!("There is not enough budget left to share between {n} tasks. Ask for fewer."));
+                }
+                Ok(Some(each))
             }
         }
     }
 }
 
-/// The limits a child gets: its share of what the parent has left (ADR-0030). The agent's own limits still apply on top.
+/// The limits a child gets (ADR-0030): its share of the tool calls, tokens and money the parent has left, and the parent's
+/// remaining steps and time. Time is not split because children run side by side; what the longest of them used is taken from
+/// the parent's when they finish. The agent's own limits still apply on top.
 pub fn child_limits(parent: &Execution, children: usize) -> Result<Limits, String> {
     let n = children.max(1) as u64;
     let own = &parent.limits;
@@ -60,13 +67,23 @@ pub fn child_limits(parent: &Execution, children: usize) -> Result<Limits, Strin
     if tool_calls_left == 0 {
         return Err("This run has used all its tool calls, so nothing more can be delegated.".into());
     }
+    let each_tool_calls = tool_calls_left / n;
+    if each_tool_calls == 0 {
+        return Err(format!(
+            "This run has {tool_calls_left} tool calls left, not enough to share between {n} tasks. Ask for fewer."
+        ));
+    }
+    let steps_left = own.max_iterations.saturating_sub(parent.iteration);
+    if steps_left == 0 {
+        return Err("This run has used all its steps, so nothing more can be delegated.".into());
+    }
     let active_left = own.max_active_ms.saturating_sub(parent.active_ms);
     if active_left == 0 {
         return Err("This run has used all its time, so nothing more can be delegated.".into());
     }
     Ok(Limits {
-        max_iterations: own.max_iterations,
-        max_tool_calls: ((tool_calls_left / n).max(1)).min(u64::from(u32::MAX)) as u32,
+        max_iterations: steps_left,
+        max_tool_calls: each_tool_calls.min(u64::from(u32::MAX)) as u32,
         max_total_tokens: share(own.max_total_tokens, parent.usage.total_tokens(), n)?,
         max_cost_micros: share(own.max_cost_micros, parent.usage.cost_micros, n)?,
         max_active_ms: active_left,
@@ -234,9 +251,38 @@ mod tests {
     #[test]
     fn a_limit_is_shared_between_the_children_and_the_budget_cannot_be_spent_twice() {
         assert_eq!(share(Some(1_000), 200, 4), Ok(Some(200)));
-        assert_eq!(share(Some(3), 0, 8), Ok(Some(1)), "at least 1 each");
+        assert!(share(Some(3), 0, 8).unwrap_err().contains("not enough"));
+        assert_eq!(share(Some(8), 0, 8), Ok(Some(1)));
         assert_eq!(share(None, 500, 4), Ok(None));
         assert!(share(Some(100), 100, 2).unwrap_err().contains("used up"));
+    }
+
+    #[test]
+    fn what_is_left_is_never_shared_out_twice() {
+        let new = zorix_core::NewExecution::default();
+        let mut parent = Execution::new(zorix_core::ExecutionId::new(), new, zorix_core::Timestamp(0));
+        parent.limits = Limits { max_iterations: 10, max_tool_calls: 5, max_active_ms: 1_000, ..Limits::default() };
+        parent.limits.max_cost_micros = Some(3);
+        parent.iteration = 4;
+        parent.active_ms = 400;
+        parent.tool_calls_requested = 1;
+        let each = child_limits(&parent, 2).unwrap();
+        assert_eq!(
+            (each.max_iterations, each.max_active_ms),
+            (6, 600),
+            "what the parent has left, not its whole limits"
+        );
+        assert_eq!((each.max_tool_calls, each.max_cost_micros), (2, Some(1)));
+        // Four tool calls cannot be shared by eight children without giving out eight.
+        let why = child_limits(&parent, 8).unwrap_err();
+        assert!(why.contains("tool calls") && why.contains('8'), "{why}");
+        parent.tool_calls_requested = 0;
+        parent.limits.max_tool_calls = 100;
+        let why = child_limits(&parent, 4).unwrap_err();
+        assert!(why.contains("budget"), "3 micro-dollars cannot be shared by 4: {why}");
+        parent.limits.max_cost_micros = None;
+        parent.iteration = 10;
+        assert!(child_limits(&parent, 1).unwrap_err().contains("steps"));
     }
 
     #[test]
