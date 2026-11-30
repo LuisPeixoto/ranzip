@@ -154,26 +154,31 @@ export const scenarios = [
       await s.clickOn(`//button[@aria-pressed and contains(normalize-space(.), "fake")]`, { label: "the fake server" });
       await s.clickOn(button("Start run"));
       await s.clickOn(button("Approve"), { timeout: 60_000, label: "the tool's approval" });
-      // The server asks for the model and a question at once; they are answered in whatever order they appear.
+      // The server asks for the model and a question at once; they are answered in whatever order they appear. A card's buttons are
+      // disabled while another answer is being sent, and a click on a disabled button does nothing without an error, so only
+      // enabled buttons are clicked, and the requests count as answered when both cards are gone.
+      const enabled = (text) => `//button[normalize-space(.)=${JSON.stringify(text)} and not(@disabled)]`;
+      // A card can be redrawn between finding a button and clicking it; the next round finds it again.
+      const press = (element) => s.click(element).then(() => true, () => false);
       const answered = new Set();
-      for (let i = 0; i < 240 && answered.size < 2; i++) {
-        const [allow] = await s.find(button("Allow once"));
-        if (allow && !answered.has("model")) {
-          await s.click(allow);
-          answered.add("model");
-        }
-        const [send] = await s.find(button("Send answer"));
-        if (send && !answered.has("question")) {
+      let open = true;
+      for (let i = 0; i < 240 && open; i++) {
+        const [allow] = await s.find(enabled("Allow once"));
+        if (allow && (await press(allow))) answered.add("model");
+        const [send] = await s.find(enabled("Send answer"));
+        if (send) {
           const [repo] = await s.find(`//label[normalize-space(.)="repo*" or normalize-space(.)="repo"]/following::input[1]`);
           if (repo) {
-            await s.type(repo, "zorix");
-            await s.click(send);
-            answered.add("question");
+            await s.type(repo, "zorix").catch(() => {});
+            if (await press(send)) answered.add("question");
           }
         }
         await new Promise((r) => setTimeout(r, 250));
+        const cards = (await s.find(button("Allow once"))).length + (await s.find(button("Send answer"))).length;
+        open = answered.size < 2 || cards > 0;
       }
       if (answered.size < 2) throw new Error(`Only these requests appeared: ${[...answered].join(", ") || "none"}`);
+      if (open) throw new Error("A request was answered but its card stayed: the answer was not taken.");
       await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
     },
   },
