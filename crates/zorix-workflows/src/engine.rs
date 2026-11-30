@@ -743,10 +743,10 @@ impl WorkflowEngine {
                 }
                 Err(error) => self.fail(run, id, format!("The condition is not valid: {error}"), now),
             },
-            StepKind::Wait { for_ms, until } => {
+            StepKind::Wait { for_ms, until, timezone } => {
                 let due = match (for_ms, until) {
                     (Some(ms), _) => Ok(now.plus_millis(*ms)),
-                    (None, Some(time)) => next_time_of_day(time, None, now),
+                    (None, Some(time)) => next_time_of_day(time, timezone.as_deref(), now),
                     _ => Err("A wait needs a duration or a time.".into()),
                 };
                 match due {

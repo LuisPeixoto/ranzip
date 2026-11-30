@@ -336,6 +336,9 @@ pub enum StepKind {
         /// Until the next `HH:MM`.
         #[serde(default)]
         until: Option<String>,
+        /// The zone the time of day is read in; the computer's when empty.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        timezone: Option<String>,
     },
     /// Stops until a person approves.
     Approval {
@@ -879,7 +882,7 @@ fn validate_kind(step: &Step) -> Result<()> {
             text_ok(&format!("Step {id}: the list"), over, 500)?;
             text_ok(&format!("Step {id}: the prompt"), prompt, MAX_TEXT)?;
         }
-        StepKind::Wait { for_ms, until } => match (for_ms, until) {
+        StepKind::Wait { for_ms, until, .. } => match (for_ms, until) {
             (Some(_), None) => timeout_ok(&format!("Step {id}: the wait"), *for_ms)?,
             (None, Some(time)) if valid_time_of_day(time) => {}
             (None, Some(_)) => return bad(format!("Step {id}: give the time as HH:MM.")),
@@ -1564,7 +1567,7 @@ mod tests {
             title: "Wait".into(),
             x: 0,
             y: 0,
-            kind: StepKind::Wait { for_ms: Some(1000), until: None },
+            kind: StepKind::Wait { for_ms: Some(1000), until: None, timezone: None },
         });
         spec.edges.push(edge("a", "w", None));
         assert!(spec.validate().unwrap_err().to_string().contains("between 1 minute"));
