@@ -331,6 +331,7 @@ pub async fn prepare(
         memory,
         agent: Some(binding),
         ceiling: ask.borrows.then_some(spec.limits),
+        replay: None,
     })
 }
 
