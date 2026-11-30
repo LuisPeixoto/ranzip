@@ -13,12 +13,6 @@ export function startOfDay(now: number): number {
   return day.getTime();
 }
 
-/** What the runs started today cost, in micro-dollars. Sub-runs are already counted in the run that started them. */
-export function spendToday(runs: readonly Pick<Execution, "created_at" | "usage">[], now: number): number {
-  const from = startOfDay(now);
-  return runs.filter((r) => r.created_at >= from).reduce((sum, r) => sum + r.usage.cost_micros, 0);
-}
-
 const WORKING: ExecutionState[] = ["queued", "running", "waiting_for_model", "waiting_for_tool", "waiting_for_children"];
 
 /** Runs doing work right now (not paused, not waiting for a person, not finished). */

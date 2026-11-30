@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ExecutionState } from "./api.ts";
-import { inFilter, runningCount, spendToday, startOfDay, usd } from "./shell.ts";
-
-const usage = (cost_micros: number) => ({ input_tokens: 0, output_tokens: 0, cost_micros, model_calls: 0, tool_calls: 0 });
+import { inFilter, runningCount, startOfDay, usd } from "./shell.ts";
 
 test("money reads like the design system: two decimals, four under a cent", () => {
   assert.equal(usd(9_800_000), "$9.80");
@@ -13,14 +11,9 @@ test("money reads like the design system: two decimals, four under a cent", () =
   assert.equal(usd(10_000), "$0.01");
 });
 
-test("only runs started today count toward today's spend", () => {
+test("today starts at local midnight", () => {
   const now = new Date(2026, 10, 21, 15, 30).getTime();
-  const runs = [
-    { created_at: now - 1000, usage: usage(300_000) },
-    { created_at: startOfDay(now), usage: usage(200_000) },
-    { created_at: startOfDay(now) - 1, usage: usage(5_000_000) },
-  ];
-  assert.equal(spendToday(runs, now), 500_000);
+  assert.equal(startOfDay(now), new Date(2026, 10, 21).getTime());
 });
 
 test("running means working: waiting for a person or paused is not running", () => {

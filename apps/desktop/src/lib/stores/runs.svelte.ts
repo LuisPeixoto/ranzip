@@ -1,46 +1,48 @@
 // The app's state. Effects follow ids, never the objects, which are replaced on every refresh.
 import {
-  type AppInfo,
-  type AskAgent,
-  type ExecEvent,
-  type ModelChoices,
-  type ProviderRow,
-  type Execution,
-  type RunDetail,
-  type MemoryChange,
-  type MemoryRow,
-  type NewFact,
-  type RunContext,
-  type StartRun,
-  type ToolSpec,
   addMemory,
   agentAsk,
+  type AppInfo,
   appInfo,
+  type AskAgent,
   cancelRun,
   decideRun,
   errorText,
+  type ExecEvent,
+  type Execution,
   forgetMemory,
   listMemory,
   listModels,
   listProviders,
   listRuns,
   listTools,
+  type MemoryChange,
+  type MemoryRow,
+  type ModelChoices,
+  type NewFact,
   pauseRun,
+  type ProviderRow,
   removeProviderKey,
   resumeRun,
   runContext,
+  type RunContext,
   runDetail,
-  updateMemory,
+  type RunDetail,
   setProviderKey,
+  spendSince,
+  type StartRun,
   startRun,
   stopWatch,
   subRunCounts,
   testProvider,
+  type ToolSpec,
   treeApprovals,
+  updateMemory,
   watchRun,
   workflowWaits,
 } from "../api.ts";
 import { isFinished } from "../format.ts";
+import { startOfDay } from "../shell.ts";
 import { type AgentTab, agents } from "./agents.svelte.ts";
 import { inbox } from "./inbox.svelte.ts";
 import { type ProjectTab, projects } from "./projects.svelte.ts";
@@ -53,6 +55,8 @@ class RunsStore {
   info = $state<AppInfo | null>(null);
   tools = $state<ToolSpec[]>([]);
   runs = $state<Execution[]>([]);
+  /** What the runs started today cost, from the whole record, not only the list shown. */
+  spentToday = $state(0);
   /** How many sub-runs each listed run started, for the badge in the list. */
   subRuns = $state<Record<string, number>>({});
   /** Runs that are waiting for children while one of those children waits for you. */
@@ -256,6 +260,7 @@ class RunsStore {
   async refreshList(): Promise<void> {
     try {
       this.runs = await listRuns();
+      this.spentToday = await spendSince(startOfDay(Date.now()));
       const parents = this.runs.filter((r) => ["waiting_for_children", "completed", "failed"].includes(r.state) && r.agent).map((r) => r.id);
       if (parents.length) {
         this.subRuns = await subRunCounts(parents.slice(0, 60));
