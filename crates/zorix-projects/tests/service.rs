@@ -71,7 +71,8 @@ impl StepLauncher for Fake {
     async fn cancel(&self, id: ExecutionId, _reason: &str) -> Result<(), String> {
         let mut world = self.0.lock();
         world.cancelled.push(id);
-        world.outcomes.insert(id, Outcome::Cancelled);
+        let spent = world.outcomes.get(&id).map_or(0, Outcome::cost_micros);
+        world.outcomes.insert(id, Outcome::Cancelled { cost_micros: spent + 7 });
         Ok(())
     }
 
@@ -308,6 +309,7 @@ async fn moving_a_task_out_of_a_run_that_is_going_says_so_first_and_then_stops_i
     let error = rig.service.move_task(&key, to(TaskState::Backlog), None).await.unwrap_err();
     assert!(error.to_string().contains(RUN_GOING), "{error}");
     assert!(rig.fake.0.lock().cancelled.is_empty(), "nothing was stopped without a yes");
+    rig.fake.set(0, Outcome::Running { cost_micros: 40 });
     let back = rig
         .service
         .move_task(&key, Move { to: Some(TaskState::Backlog), cancel_run: true, ..Move::default() }, None)
@@ -317,6 +319,7 @@ async fn moving_a_task_out_of_a_run_that_is_going_says_so_first_and_then_stops_i
     assert_eq!(rig.fake.0.lock().cancelled.len(), 1);
     let detail = rig.service.task(&key).await.unwrap();
     assert_eq!(detail.task.task.runs[0].outcome, RunOutcome::Cancelled);
+    assert_eq!(detail.task.task.runs[0].cost_micros, 47, "what the stopped run cost stays with the task");
     assert!(detail.task.task.run_requested.is_none());
 }
 
