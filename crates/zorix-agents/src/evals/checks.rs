@@ -1,7 +1,22 @@
 //! The deterministic checks: what an execution did, judged by rules and nothing else.
 
 use serde_json::Value;
-use zorix_core::{CheckOutcome, EvalCase, EvalCheck, ExecutionDetail, Permission, ToolCallStatus};
+use zorix_core::{CheckOutcome, EvalCase, EvalCheck, ExecutionDetail, Permission, ToolCallRecord, ToolCallStatus};
+
+/// What a case's run did, beyond the record of the run the case started.
+#[derive(Clone, Copy, Debug)]
+pub struct Observed<'a> {
+    /// The tool calls of every run below it: what an agent it asked did is part of what the agent did.
+    pub below: &'a [ToolCallRecord],
+    /// Whether the price of the model is known, so that what was counted as its cost means something.
+    pub priced: bool,
+}
+
+impl Default for Observed<'_> {
+    fn default() -> Self {
+        Observed { below: &[], priced: true }
+    }
+}
 
 /// Does a tool id match a pattern (an id, or a prefix ending in `*`)?
 fn tool_matches(pattern: &str, tool: &str) -> bool {
@@ -34,8 +49,8 @@ fn outcome(check: impl Into<String>, passed: bool, detail: impl Into<String>) ->
     CheckOutcome { check: check.into(), passed, detail: detail.into() }
 }
 
-fn one(check: &EvalCheck, detail: &ExecutionDetail) -> CheckOutcome {
-    let calls = &detail.tool_calls;
+fn one(check: &EvalCheck, detail: &ExecutionDetail, seen: Observed<'_>) -> CheckOutcome {
+    let calls: Vec<&ToolCallRecord> = detail.tool_calls.iter().chain(seen.below).collect();
     let usage = &detail.execution.usage;
     match check {
         EvalCheck::Contains { text, ignore_case } | EvalCheck::NotContains { text, ignore_case } => {
@@ -87,7 +102,15 @@ fn one(check: &EvalCheck, detail: &ExecutionDetail) -> CheckOutcome {
         }
         EvalCheck::MaxCostUsd { usd } => {
             let spent = usage.cost_micros as f64 / 1_000_000.0;
-            outcome(format!("cost at most ${usd:.4}"), spent <= *usd, format!("It cost ${spent:.4}."))
+            let label = format!("cost at most ${usd:.4}");
+            if !seen.priced && usage.model_calls > 0 {
+                return outcome(
+                    label,
+                    false,
+                    "The price of the model is not known, so what the run cost cannot be checked.",
+                );
+            }
+            outcome(label, spent <= *usd, format!("It cost ${spent:.4}."))
         }
         EvalCheck::MaxSteps { steps } => {
             let n = usage.model_calls;
@@ -120,10 +143,27 @@ fn one(check: &EvalCheck, detail: &ExecutionDetail) -> CheckOutcome {
 }
 
 /// Run every check of a case against what happened. A case with no `status` check is expected to complete.
-pub fn run_checks(case: &EvalCase, detail: &ExecutionDetail) -> Vec<CheckOutcome> {
-    let mut results: Vec<CheckOutcome> = case.checks.iter().map(|c| one(c, detail)).collect();
+pub fn run_checks(case: &EvalCase, detail: &ExecutionDetail, seen: Observed<'_>) -> Vec<CheckOutcome> {
+    let mut results: Vec<CheckOutcome> = case.checks.iter().map(|c| one(c, detail, seen)).collect();
     if !case.checks.iter().any(|c| matches!(c, EvalCheck::Status { .. })) {
-        results.insert(0, one(&EvalCheck::Status { state: "completed".into() }, detail));
+        results.insert(0, one(&EvalCheck::Status { state: "completed".into() }, detail, seen));
     }
     results
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zorix_core::{Execution, ExecutionId, NewExecution, Timestamp};
+
+    #[test]
+    fn a_cost_limit_cannot_be_checked_on_a_model_with_no_known_price() {
+        let mut execution = Execution::new(ExecutionId::new(), NewExecution::default(), Timestamp(0));
+        execution.usage.model_calls = 1;
+        let detail = ExecutionDetail { execution, tool_calls: vec![], approvals: vec![] };
+        let check = EvalCheck::MaxCostUsd { usd: 1.0 };
+        assert!(one(&check, &detail, Observed::default()).passed);
+        let unpriced = one(&check, &detail, Observed { below: &[], priced: false });
+        assert!(!unpriced.passed && unpriced.detail.contains("not known"), "{unpriced:?}");
+    }
 }

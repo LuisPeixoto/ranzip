@@ -73,6 +73,12 @@ pub enum LiveEvent {
 /// Starts, follows and controls executions.
 #[async_trait]
 pub trait ExecutionEngine: Send + Sync {
+    /// Whether what a model costs is known, so that a limit or a check on cost means something. A model nothing describes is taken
+    /// as known: nothing says otherwise.
+    fn price_known(&self, _model: &str) -> bool {
+        true
+    }
+
     /// Validate and store a new execution (or return the one an idempotency key already made).
     async fn create(&self, new: NewExecution) -> Result<Execution>;
 

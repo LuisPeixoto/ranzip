@@ -583,6 +583,10 @@ impl Engine {
 
 #[async_trait]
 impl ExecutionEngine for Engine {
+    fn price_known(&self, model: &str) -> bool {
+        self.inner.model.describe(model).is_none_or(|profile| profile.priced)
+    }
+
     async fn create(&self, new: NewExecution) -> Result<Execution> {
         new.validate()?;
         let execution = Execution::new(ExecutionId::new(), new, self.now());
