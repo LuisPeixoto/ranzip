@@ -775,6 +775,79 @@ pub async fn team(home: &Path, tenant: &TenantId, printer: Printer, command: Tea
                 println!("\nRun it:      zorix run --team {} \"…\"", t.team.slug);
             }
         }
+        TeamCommand::Export(args) => {
+            let text = hub.export_team(&args.team, args.version).await?;
+            match &args.output {
+                Some(path) => {
+                    std::fs::write(path, &text)
+                        .map_err(|e| CliError(format!("{} cannot be written: {e}", path.display())))?;
+                    eprintln!("Wrote {}.", path.display());
+                }
+                None => print!("{text}"),
+            }
+        }
+        TeamCommand::Import(args) => {
+            let text = read_agent_file(&args.file)?;
+            let saved = hub
+                .import_team(&text, args.rename.as_deref(), args.note.clone(), args.accept_wider)
+                .await
+                .map_err(|e| match zorix_core::Coded::reason(&e).code {
+                    "team.widens_access" => CliError(format!("{e} Run it again with --accept-wider to accept that.")),
+                    _ => e.into(),
+                })?;
+            report_team(printer, "Imported", &saved)?;
+        }
+        TeamCommand::Versions(TeamNameArg { team }) => {
+            let versions = hub.team_history(&team).await?;
+            if printer.json {
+                print_json(
+                    &versions
+                        .iter()
+                        .map(|v| json!({"version": v.team.version, "note": v.note, "created_at": v.created_at}))
+                        .collect::<Vec<_>>(),
+                )?;
+            } else {
+                for (index, v) in versions.iter().enumerate() {
+                    let current = if index == 0 { "  ← current" } else { "" };
+                    println!(
+                        "v{:<3} lead {:<16} {} member(s)  {}{current}",
+                        v.team.version,
+                        v.team.lead,
+                        v.team.members.len(),
+                        v.note.as_deref().unwrap_or("")
+                    );
+                }
+            }
+        }
+        TeamCommand::Diff(args) => {
+            let lines = hub.diff_team(&args.team, args.from, args.to).await?;
+            if printer.json {
+                let rows: Vec<_> = lines
+                    .iter()
+                    .map(|l| {
+                        let change = match l.kind {
+                            Line::Same => "same",
+                            Line::Added => "added",
+                            Line::Removed => "removed",
+                        };
+                        json!({"change": change, "text": l.text})
+                    })
+                    .collect();
+                print_json(&rows)?;
+            } else {
+                for l in lines.iter().filter(|l| l.kind != Line::Same) {
+                    println!("{} {}", if l.kind == Line::Added { '+' } else { '-' }, l.text);
+                }
+            }
+        }
+        TeamCommand::Rollback(args) => {
+            let saved = hub.rollback_team(&args.team, args.version).await?;
+            if printer.json {
+                print_json(&team_json(&saved))?;
+            } else {
+                eprintln!("{} is now at v{}, a copy of v{}.", args.team, saved.team.version, args.version);
+            }
+        }
         TeamCommand::Create(args) => {
             let slug = zorix_core::AgentSlug::new(&args.team).map_err(CliError)?;
             if hub.team(&args.team).await.is_ok() {
@@ -885,12 +958,13 @@ fn make_team(hub: &Hub, slug: zorix_core::AgentSlug, args: &TeamCreateArgs) -> R
         lead: zorix_core::AgentSlug::new(args.lead.as_str()).map_err(CliError)?,
         members,
         updated_at: Timestamp(0),
+        version: 1,
     })
 }
 
 fn team_json(t: &zorix_hub::teams::TeamCard) -> serde_json::Value {
     json!({
-        "team": t.team.slug.as_str(), "name": t.team.name, "description": t.team.description,
+        "team": t.team.slug.as_str(), "version": t.team.version, "name": t.team.name, "description": t.team.description,
         "lead": t.team.lead.as_str(), "members": t.team.members.iter().map(|m| m.as_str()).collect::<Vec<_>>(),
         "missing": t.missing,
     })

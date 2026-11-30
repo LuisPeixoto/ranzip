@@ -238,3 +238,32 @@ fn run_options_that_do_not_fit_together_are_refused() {
         "an unknown id is an error"
     );
 }
+
+#[test]
+fn a_team_has_versions_a_file_and_a_way_back_and_a_file_cannot_widen_it_unseen() {
+    let home = Home::new();
+    for name in ["lead", "helper", "extra"] {
+        home.ok(&["agent", "create", name, "--name", name, "--model", "demo", "--instructions", "x"]);
+    }
+    home.ok(&["team", "create", "desk", "--lead", "lead", "--member", "helper"]);
+    let path = home.dir.path().join("desk.md").display().to_string();
+    home.ok(&["team", "export", "desk", "--output", &path]);
+    let file = std::fs::read_to_string(&path).unwrap();
+    assert!(file.starts_with("---\nzorix: team/1\nslug: desk\n"), "{file}");
+    // The same content makes no version.
+    assert_eq!(home.json(&["team", "import", &path])["version"], 1);
+
+    std::fs::write(&path, file.replace("  - helper\n", "  - helper\n  - extra\n")).unwrap();
+    let why = home.fails(&["team", "import", &path]);
+    assert!(why.contains("member extra") && why.contains("--accept-wider"), "{why}");
+    assert_eq!(home.json(&["team", "import", &path, "--accept-wider", "--note", "one more"])["version"], 2);
+
+    let (out, _) = home.ok(&["team", "versions", "desk"]);
+    assert!(out.contains("v2") && out.contains("one more") && out.contains("v1"), "{out}");
+    let (out, _) = home.ok(&["team", "diff", "desk", "1", "2"]);
+    assert!(out.contains("+   - extra"), "{out}");
+    // Going back is a new version with the old content.
+    let back = home.json(&["team", "rollback", "desk", "1"]);
+    assert_eq!((back["version"].as_u64(), back["members"].as_array().unwrap().len()), (Some(3), 1));
+    assert!(home.fails(&["team", "export", "desk", "--version", "9"]).contains("no version 9"));
+}
