@@ -445,6 +445,8 @@ impl Engine {
         for child in &children {
             rolled.add(&child.usage);
         }
+        // The children ran side by side, so the tree worked for as long as the longest of them, and that is time of the parent's.
+        let worked = children.iter().map(|child| child.active_ms).max().unwrap_or(0);
         const ALREADY: &str = "the children were already settled";
         let settled = self
             .update(parent_id, |execution, now| {
@@ -454,6 +456,7 @@ impl Engine {
                 execution.apply(Trigger::ChildrenSettled, now)?;
                 // What the children used is what the parent used: the next limit check sees it.
                 execution.usage.add(&rolled);
+                execution.active_ms = execution.active_ms.saturating_add(worked);
                 execution.tool_calls_requested = execution.tool_calls_requested.saturating_add(rolled.tool_calls);
                 let mut done = record.clone();
                 done.status = ToolCallStatus::Succeeded;

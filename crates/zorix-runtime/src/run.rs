@@ -261,6 +261,8 @@ impl Run {
 
     /// Apply the triggers, write everything in one atomic commit, publish the events.
     async fn commit(&mut self, triggers: &[Trigger], events: Vec<NewEvent>, extras: Extras) -> Step {
+        // Every commit counts the time up to it, so the last step of a run is part of what it worked.
+        self.tick_time();
         let now = self.engine.now();
         for trigger in triggers {
             self.exec.apply(*trigger, now).map_err(|e| Stop::Halt(format!("internal: {e}")))?;
