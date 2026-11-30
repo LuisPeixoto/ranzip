@@ -46,6 +46,8 @@ pub enum Command {
     Cancel(CancelArgs),
     /// Continue a paused execution and follow it.
     Resume(ResumeArgs),
+    /// Run a finished execution again on another model, and compare the two.
+    Replay(ReplayArgs),
     /// Continue executions that a crash or a closed terminal left in the middle of a step.
     Recover(RecoverArgs),
     /// List the built-in tools.
@@ -1673,6 +1675,34 @@ pub struct ResumeArgs {
     /// What to do if the execution asks for approval.
     #[arg(long, value_enum, default_value = "never")]
     pub then: ApproveMode,
+}
+
+/// Options for `replay`.
+#[derive(Debug, Args)]
+pub struct ReplayArgs {
+    /// The finished execution to repeat.
+    #[arg(value_parser = parse_execution_id)]
+    pub id: ExecutionId,
+
+    #[command(flatten)]
+    pub model: ModelArgs,
+
+    /// Where tool results come from: the record of the original (nothing runs), or the tools again (every approval asked anew).
+    #[arg(long, value_enum, default_value = "recorded")]
+    pub tools: ReplayMode,
+
+    /// What to do if the execution asks for approval (live tools only).
+    #[arg(long, value_enum, default_value = "never")]
+    pub then: ApproveMode,
+}
+
+/// Where a replay's tool results come from.
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum ReplayMode {
+    /// From the record of the original.
+    Recorded,
+    /// The tools run again.
+    Live,
 }
 
 /// Options for `recover`.

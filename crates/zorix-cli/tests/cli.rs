@@ -1140,3 +1140,30 @@ fn a_file_attached_to_a_run_is_kept_with_the_run_and_a_refused_one_stops_it_befo
     let refused = z.run(&["run", "Summarise", "--estimate", "--attach", secret.to_str().unwrap()]);
     assert_ne!(code(&refused), 0);
 }
+
+#[test]
+fn a_run_is_replayed_on_another_model_without_running_its_tools_and_the_two_are_compared() {
+    let z = Zorix::new();
+    let first = z.write_script(
+        r#"[{"call": {"calls": [{"tool": "notes.put", "arguments": {"key": "k", "value": "v"}}]}}, {"say": "saved"}]"#,
+    );
+    let out = z.run(&["run", "save it", "--model", &first, "--allow", "notes.put", "--approve", "yes"]);
+    assert_eq!(code(&out), 0, "{}", text(&out.stderr));
+    let id = z.newest_id();
+
+    // The replay's script makes the same call, which is answered from the record: nobody is asked.
+    let again = z.write_script(
+        r#"[{"call": {"calls": [{"tool": "notes.put", "arguments": {"key": "k", "value": "v"}}]}}, {"say": "same"}]"#,
+    );
+    let out = z.run(&["replay", &id, "--model", &again, "--json"]);
+    assert_eq!(code(&out), 0, "{}", text(&out.stderr));
+    let last = text(&out.stdout).lines().last().unwrap().to_string();
+    let value: Value = serde_json::from_str(&last).unwrap();
+    let compare = value["compare"].as_array().unwrap();
+    assert_eq!((compare[0]["answer"].as_str(), compare[1]["answer"].as_str()), (Some("saved"), Some("same")));
+    assert_eq!(compare[0]["id"].as_str(), Some(id.as_str()));
+    let replayed = compare[1]["id"].as_str().unwrap();
+    let shown = text(&z.run(&["show", replayed]).stdout);
+    assert!(shown.contains("notes.put"), "{shown}");
+    assert!(code(&z.run(&["replay", &id])) != 0, "a model must be named");
+}
