@@ -9,11 +9,13 @@ use async_trait::async_trait;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use zorix_core::{
-    AgentSlug, Ask, Edge, ExecutionId, ManualClock, Remind, RunState, Service, Step, StepKind, StepState, TenantId,
-    Then, Timestamp, WaitKind, WaitStatus, WorkflowId, WorkflowSlug, WorkflowSpec, WorkflowStore,
+    AgentSlug, Ask, Autonomy, AutonomyLevel, Edge, ExecutionId, ManualClock, Remind, RunState, Service, Step, StepKind,
+    StepState, TenantId, Then, Timestamp, WaitKind, WaitStatus, WorkflowId, WorkflowSlug, WorkflowSpec, WorkflowStore,
 };
 use zorix_store::SqliteWorkflowStore;
-use zorix_workflows::{Decision, Outcome, RunStart, StartRequest, StepLauncher, ToolCall, Verdict, WorkflowEngine};
+use zorix_workflows::{
+    Decision, Outcome, RunRestrictor, RunStart, StartRequest, StepLauncher, ToolCall, Verdict, WorkflowEngine,
+};
 
 #[derive(Default)]
 struct World {
@@ -92,6 +94,18 @@ impl StepLauncher for Fake {
             Some(error) => Err(error.clone()),
             None => Ok(json!({"ok": true})),
         }
+    }
+}
+
+/// The workforce as a workflow sees it: every run is held to Suggest and to a smaller cost.
+struct Held;
+
+#[async_trait]
+impl RunRestrictor for Held {
+    async fn restrict(&self, mut start: RunStart) -> Result<RunStart, String> {
+        start.autonomy = Some(Autonomy::new(AutonomyLevel::Suggest));
+        start.max_cost_micros = Some(start.max_cost_micros.map_or(7, |c| c.min(7)));
+        Ok(start)
     }
 }
 
@@ -816,6 +830,34 @@ async fn a_version_that_lost_its_confirmations_asks_instead_of_acting_alone() {
     rig.clock.advance(2 * 60_000);
     rig.engine.advance(run.id).await.unwrap();
     assert!(rig.fake.calls().is_empty(), "nothing was sent, a reminder included");
+}
+
+#[tokio::test]
+async fn agent_and_loop_runs_carry_what_the_restrictor_says() {
+    let mut rig = rig();
+    rig.engine =
+        WorkflowEngine::new(rig.store.clone(), Arc::new(rig.fake.clone()), rig.clock.clone(), rig.tenant.clone())
+            .with_restrictor(Arc::new(Held));
+    let looped = Step {
+        id: "each".into(),
+        title: "Each".into(),
+        x: 0,
+        y: 0,
+        kind: StepKind::Loop {
+            over: "{{trigger.payload.items}}".into(),
+            agent: AgentSlug::new("researcher").unwrap(),
+            prompt: "Look at {{item}}".into(),
+        },
+    };
+    let s = spec(vec![agent("ask", "Look"), looped], vec![edge("start", "ask", None), edge("start", "each", None)]);
+    let id = rig.publish(s).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({"items": ["a"]}))).await.unwrap();
+    assert_eq!(rig.fake.started(), 2, "{:?}", run.steps);
+    for index in 0..2 {
+        let start = rig.fake.start_of(index);
+        assert_eq!(start.autonomy, Some(Autonomy::new(AutonomyLevel::Suggest)), "run {index}");
+        assert_eq!(start.max_cost_micros, Some(7), "run {index}");
+    }
 }
 
 #[tokio::test]

@@ -116,6 +116,14 @@ pub trait StepLauncher: Send + Sync {
     async fn call_tool(&self, call: &ToolCall) -> Result<Value, String>;
 }
 
+/// What the workforce puts on a run a workflow starts: a hired worker's level, its list of what always asks and what is left of
+/// its week. It only narrows: nothing a worker may do alone is added (ADR-0039).
+#[async_trait]
+pub trait RunRestrictor: Send + Sync {
+    /// The run with the restrictions of whoever it is for. A run for somebody who is not a worker is unchanged.
+    async fn restrict(&self, start: RunStart) -> Result<RunStart, String>;
+}
+
 /// The arguments of the tool a Send step calls.
 pub fn send_call(service: zorix_core::Service, connection: Option<&str>, channel: &str, text: &str) -> ToolCall {
     let tool = match service {
