@@ -750,7 +750,25 @@ export interface SkillFile {
   sha256: string;
 }
 
+/** A package a skill needs, pinned to one file (ADR-0064). */
+export interface SkillPackage {
+  ecosystem: "pypi" | "npm";
+  name: string;
+  version: string;
+  size: number;
+  sha256: string;
+  url: string;
+}
+
+export interface SkillPackagesView {
+  approved_by: string | null;
+  approved_at: number | null;
+  present: boolean;
+}
+
 export interface SkillRecord {
+  /** Absent when the skill declares none. */
+  packages?: SkillPackage[];
   name: string;
   hash: string;
   description: string;
@@ -900,6 +918,8 @@ export const agentTemplates = () => invoke<Template[]>("agent_templates");
 export const agentAddTemplate = (id: string, rename?: string) => invoke<Saved>("agent_add_template", { id, rename });
 export const skillsList = () => invoke<SkillRecord[]>("skills_list");
 export const skillImport = (path: string) => invoke<SkillRecord>("skill_import", { path });
+export const skillPackages = (name: string, hash: string) => invoke<SkillPackagesView>("skill_packages", { name, hash });
+export const skillApprove = (name: string, hash: string) => invoke<SkillPackagesView>("skill_approve", { name, hash });
 export const skillRemove = (name: string) => invoke<void>("skill_remove", { name });
 export const skillFile = (hash: string, path: string) => invoke<string>("skill_file", { hash, path });
 export const evalCases = (slug: string) => invoke<StoredCase[]>("eval_cases", { slug });

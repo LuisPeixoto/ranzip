@@ -207,6 +207,41 @@ pub async fn skill_import(state: State<'_, AppState>, path: String) -> Result<Sk
     services(&state)?.hub.import_skill(std::path::Path::new(&path)).await.map_err(text)
 }
 
+/// Where the packages of one version of a skill stand.
+#[derive(serde::Serialize)]
+pub struct SkillPackagesView {
+    approved_by: Option<String>,
+    approved_at: Option<i64>,
+    present: bool,
+}
+
+fn packages_view(state: zorix_hub::agents::SkillPackagesState) -> SkillPackagesView {
+    SkillPackagesView {
+        approved_at: state.approval.as_ref().map(|a| a.at.millis()),
+        approved_by: state.approval.map(|a| a.by),
+        present: state.present,
+    }
+}
+
+#[tauri::command]
+pub async fn skill_packages(
+    state: State<'_, AppState>,
+    name: String,
+    hash: String,
+) -> Result<SkillPackagesView, UiError> {
+    services(&state)?.hub.skill_packages_at(&name, &hash).await.map(packages_view).map_err(text)
+}
+
+/// Agree to the packages of the version shown, fetching and checking them.
+#[tauri::command]
+pub async fn skill_approve(
+    state: State<'_, AppState>,
+    name: String,
+    hash: String,
+) -> Result<SkillPackagesView, UiError> {
+    services(&state)?.hub.approve_skill(&name, &hash, "you").await.map(packages_view).map_err(text)
+}
+
 #[tauri::command]
 pub async fn skill_remove(state: State<'_, AppState>, name: String) -> Result<(), UiError> {
     services(&state)?.hub.remove_skill(&name).await.map_err(text)
