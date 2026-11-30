@@ -375,6 +375,35 @@ impl Engine {
         });
     }
 
+    /// The children a suspended run is waiting for, from the record of the call that delegated to them.
+    async fn delegated_children(&self, parent_id: ExecutionId) -> Result<Vec<ExecutionId>> {
+        let records = self.inner.repository.tool_calls(parent_id).await?;
+        Ok(records
+            .into_iter()
+            .find(|r| r.status == ToolCallStatus::Delegated)
+            .and_then(|record| record.result)
+            .as_ref()
+            .and_then(|result| result["delegated"].as_array())
+            .map(|list| list.iter().filter_map(|d| d["child"].as_str().and_then(|s| s.parse().ok())).collect())
+            .unwrap_or_default())
+    }
+
+    /// Start the children of `parent` that have not been started: the ones just made, or the ones a program that stopped left
+    /// behind. A child that cannot be started is cancelled, so its parent is told about it and does not wait for ever.
+    pub(crate) async fn start_delegated(&self, tenant: &TenantId, parent_id: ExecutionId) -> Result<()> {
+        for id in self.delegated_children(parent_id).await? {
+            let Some(child) = self.inner.repository.get(tenant, id).await? else { continue };
+            if child.state != ExecutionState::Created {
+                continue;
+            }
+            if let Err(error) = self.start(tenant, id).await {
+                tracing::warn!(execution = %id, %error, "a sub-run could not be started");
+                self.cancel_one(tenant, id, Some("It could not be started.".into())).await?;
+            }
+        }
+        Ok(())
+    }
+
     /// If `parent` waits for children and every one of them has finished, give the parent their results, add what they used to its
     /// own usage, and queue it. Returns whether it did. Safe to call at any time and from several places at once.
     pub(crate) async fn reconcile_children(&self, parent_id: ExecutionId) -> Result<bool> {
@@ -388,12 +417,7 @@ impl Engine {
         else {
             return Ok(false);
         };
-        let ids: Vec<ExecutionId> = record
-            .result
-            .as_ref()
-            .and_then(|r| r["delegated"].as_array())
-            .map(|list| list.iter().filter_map(|d| d["child"].as_str().and_then(|s| s.parse().ok())).collect())
-            .unwrap_or_default();
+        let ids = self.delegated_children(parent_id).await?;
         let mut children = Vec::with_capacity(ids.len());
         for id in ids {
             match repository.get(&parent.tenant, id).await? {
@@ -750,6 +774,7 @@ impl ExecutionEngine for Engine {
             self.inner.repository.release_all_leases().await?;
         }
         let states = [
+            S::Created,
             S::Queued,
             S::Running,
             S::WaitingForModel,
@@ -765,6 +790,15 @@ impl ExecutionEngine for Engine {
                 continue;
             }
             match execution.state {
+                // A run a person made and has not started is theirs to start. A sub-run is started by its waiting parent
+                // (below), or ends here when there is no longer anyone to answer to.
+                S::Created => {
+                    let Some(parent) = execution.parent else { continue };
+                    if self.inner.repository.load(parent).await?.is_none_or(|p| p.state.is_terminal()) {
+                        self.cancel_one(&execution.tenant, id, Some("The run that asked for this is over.".into()))
+                            .await?;
+                    }
+                }
                 S::Queued => {
                     self.inner.scheduler.enqueue(id).await?;
                     report.untouched += 1;
@@ -772,7 +806,8 @@ impl ExecutionEngine for Engine {
                 S::WaitingForApproval | S::Paused => report.untouched += 1,
                 S::WaitingForChildren => {
                     // Children that finished while this program was down (or between the child's commit and the wake-up) are
-                    // given to their parent now; children that did not finish recover on their own.
+                    // given to their parent now; children that never started are started; the rest recover on their own.
+                    self.start_delegated(&execution.tenant, id).await?;
                     if self.reconcile_children(id).await? {
                         report.requeued.push(id);
                     } else {

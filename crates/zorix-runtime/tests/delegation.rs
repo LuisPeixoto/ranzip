@@ -468,3 +468,96 @@ async fn siblings_that_delegate_at_the_same_time_share_one_cap_for_the_tree() {
     // The ones that fitted ran: 6 children and 3 fans of 8.
     assert_eq!(below, 30);
 }
+
+/// A second engine on the same repository, as the program is after it is started again.
+fn restarted(w: &World) -> Engine {
+    let registry = Arc::new(InMemoryToolRegistry::new());
+    zorix_core::ToolRegistry::register(&*registry, Arc::new(DelegateTool::new())).unwrap();
+    let mut config = fast_config();
+    config.sole_owner = true;
+    Engine::builder(w.repo.clone(), Arc::new(ByPrompt))
+        .tools(registry)
+        .delegation(w.planner.clone())
+        .config(config)
+        .build()
+}
+
+#[tokio::test]
+async fn children_that_a_crash_left_unstarted_are_started_at_recovery() {
+    let w = world(3);
+    let started = w.engine.submit(root("ASK HANG one")).await.unwrap();
+    wait_for_state(&w.engine, started.id, S::WaitingForChildren).await;
+    let child = loop {
+        let all = tree(&w.engine, started.id).await;
+        if all.len() == 2 {
+            break all[1].clone();
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    };
+    w.engine.abort();
+    // As if the program had stopped after the parent was suspended and before the child was started.
+    let mut unstarted = w.repo.load(child.id).await.unwrap().unwrap();
+    unstarted.state = S::Created;
+    unstarted.started_at = None;
+    unstarted.request.prompt = "late".into();
+    let version = unstarted.version;
+    w.repo.commit(zorix_core::Commit::new(unstarted, version)).await.unwrap();
+
+    let again = restarted(&w);
+    again.recover().await.unwrap();
+    let done = settled(&again, started.id).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    assert!(done.result.unwrap().text.contains("done: late"));
+}
+
+#[tokio::test]
+async fn a_retry_after_a_crash_does_not_count_its_own_children_against_the_cap() {
+    let w = world(8);
+    let parent = w.engine.create(root("FAN")).await.unwrap();
+    let make = |key: Option<String>| {
+        let mut child = request("x", &[]);
+        child.parent = Some(parent.id);
+        child.root = Some(parent.id);
+        child.depth = 1;
+        child.idempotency_key = key;
+        child
+    };
+    // The eight children an earlier attempt made before it stopped, and the 24 others that fill the tree to its cap.
+    for index in 0..8 {
+        let key = zorix_core::child_key(&parent.id.to_string(), "call_1_0", index);
+        w.engine.create(make(Some(key))).await.unwrap();
+    }
+    for _ in 0..24 {
+        let other = w.engine.create(make(None)).await.unwrap();
+        w.engine.cancel(&local(), other.id, None).await.unwrap();
+    }
+    w.engine.start(&local(), parent.id).await.unwrap();
+    let done = settled(&w.engine, parent.id).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let all = tree(&w.engine, parent.id).await;
+    assert_eq!(all.len(), 33, "no child was made twice");
+    assert!(all.iter().all(|e| e.state.is_terminal()), "and none was left behind");
+}
+
+#[tokio::test]
+async fn recovery_cancels_unstarted_children_of_a_run_that_is_over() {
+    let w = world(2);
+    let parent = w.engine.create(root("ASK x")).await.unwrap();
+    let mut child = request("x", &[]);
+    child.parent = Some(parent.id);
+    child.root = Some(parent.id);
+    child.depth = 1;
+    let child = w.engine.create(child).await.unwrap();
+    // The parent ends without its child ever being started.
+    let mut ended = w.repo.load(parent.id).await.unwrap().unwrap();
+    ended.state = S::Failed;
+    ended.finished_at = Some(zorix_core::Timestamp(5_000));
+    let version = ended.version;
+    w.repo.commit(zorix_core::Commit::new(ended, version)).await.unwrap();
+    // A run a person made and has not started yet is left alone.
+    let mine = w.engine.create(request("later", &[])).await.unwrap();
+
+    w.engine.recover().await.unwrap();
+    assert_eq!(w.engine.get(&local(), child.id).await.unwrap().state, S::Cancelled);
+    assert_eq!(w.engine.get(&local(), mine.id).await.unwrap().state, S::Created);
+}
