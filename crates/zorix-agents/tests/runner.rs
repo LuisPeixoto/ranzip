@@ -111,6 +111,7 @@ async fn skills_are_listed_for_the_model_and_the_skill_tools_follow_what_the_age
         compatibility: None,
         metadata: Default::default(),
         allowed_tools: vec![],
+        packages: Vec::new(),
         source: None,
         imported_at: NOW,
     };

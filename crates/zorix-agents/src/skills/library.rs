@@ -391,6 +391,7 @@ impl SkillLibrary {
             compatibility: meta.compatibility,
             metadata: meta.metadata,
             allowed_tools: meta.allowed_tools,
+            packages: Vec::new(),
             source,
             imported_at: now,
         })
