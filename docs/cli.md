@@ -65,6 +65,13 @@ The tree the run belongs to, drawn from its top (any run in the tree will do): a
 `team list`, `show NAME`, `create NAME --lead AGENT [--member AGENT]… [--name N] [--description D]`, `edit NAME [--lead A] [--add-member A]… [--remove-member A]…`, `remove NAME --yes`, `export NAME [--version N] [-o FILE]`, `import FILE [--as NAME] [--accept-wider] [--note T]`, `versions NAME`, `diff NAME FROM TO`, `rollback NAME N`,
 `add --template research-desk` and `templates` ([teams](teams.md)). `approve` and `deny` take the root of a tree and answer the approval that waits anywhere below it.
 
+### `zorix replay <ID> --model MODEL [--tools recorded|live] [--then never|ask|yes|no]`
+
+Runs a **finished** execution again on another model: the same request, agent version, permissions, limits and recall. With
+`--tools recorded` (the default) tool results come from the original's record and nothing runs; `--tools live` runs them, asking
+again. Ends with a comparison of the two (model, state, steps, tool calls, tokens, cost; with `--json`, their answers too)
+([ADR-0061](adr/0061-replaying-a-run.md)).
+
 ### `zorix show <ID> [--context]`
 
 Model, steps, tool calls with timings, usage, pending approvals, failure or result. `--context` adds what memory put into the run (facts, earlier exchanges, document pieces with their sources, which search found each) and what each part of the first request cost in tokens. `--json` prints `{summary, execution, approvals, context}` (`context` is `null` without `--context`).
