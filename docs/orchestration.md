@@ -83,6 +83,13 @@ A child can never do more than the run that asked it ([ADR-0030](adr/0030-budget
 | Tasks in one call | 8 |
 | Runs below one root | 32 |
 
+## Shared notes
+
+Agents working on one task can leave notes for each other: give the lead and its members the tools `scratch.list`, `scratch.read`
+and `scratch.write` (a child only has what its parent has). The notes belong to that tree of runs alone, show in the run view, and
+go with its record ([ADR-0059](adr/0059-a-notebook-for-a-tree.md)). A write must name the version it read, so one agent never
+overwrites another unseen; a tree holds up to 64 notes of 8 KB, 256 KB in all.
+
 ## Approvals rise to the root
 
 A sub-run that needs a person (a write, a connection, a memory) stops, and **so does the root**: the tree is waiting for you. You do
@@ -116,6 +123,6 @@ lines of a sub-run with `↳` and its agent.
 
 ## What it does not do
 
-- Children do not talk to each other, and do not share a scratchpad. Anything one needs from another goes through the parent.
+- Children do not talk to each other directly. They may leave [shared notes](#shared-notes), which a sibling reads when it chooses to.
 - A sub-run borrows only what siblings that already **finished** left; while they all run, a heavy task has its weighted share.
 - Plain runs (no agent, no team) cannot delegate: the index of whom to ask is part of an agent's instructions.
