@@ -881,6 +881,7 @@ mod tests {
     async fn without_a_workspace_every_call_is_refused() {
         let ctx = ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: TenantId::local(),
             call_id: ToolCallId("c".into()),
             grants: grants(),
@@ -899,6 +900,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ctx = ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: TenantId::local(),
             call_id: ToolCallId("c".into()),
             grants: grants(),

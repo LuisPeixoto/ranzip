@@ -72,6 +72,7 @@ fn tool(id: &str) -> Arc<dyn Tool> {
 async fn call(rig: &Rig, id: &str, grants: Grants, args: Value) -> Result<Value, String> {
     let ctx = ToolContext {
         execution_id: ExecutionId::new(),
+        root: None,
         tenant: TenantId::local(),
         call_id: ToolCallId("c".into()),
         grants,

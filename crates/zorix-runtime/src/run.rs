@@ -1203,6 +1203,7 @@ impl Run {
             );
             let context = ToolContext {
                 execution_id: self.exec.id,
+                root: self.exec.root,
                 tenant: self.exec.tenant.clone(),
                 call_id: call.id.clone(),
                 grants: self.exec.grants.clone(),

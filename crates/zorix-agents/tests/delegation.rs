@@ -632,3 +632,74 @@ async fn an_evaluation_sees_the_tools_of_the_whole_tree_and_keeps_its_children_o
     assert_eq!(tree.len(), 2);
     assert!(tree.iter().all(|e| !e.agent.as_ref().unwrap().agent_memory), "no run of an evaluation uses agent memory");
 }
+
+#[tokio::test]
+async fn the_notebook_is_shared_by_a_tree_and_by_no_one_else() {
+    let w = world().await;
+    let repository = Arc::new(zorix_store::SqliteRepository::open_in_memory().unwrap());
+    let tools = zorix_tools::scratch_tools(repository.clone());
+    let write = tools.iter().find(|t| t.spec().id == "scratch.write").unwrap().clone();
+    let read = tools.iter().find(|t| t.spec().id == "scratch.read").unwrap().clone();
+    drop(w);
+    let root = zorix_core::ExecutionId::new();
+    let context = |run: zorix_core::ExecutionId, top: Option<zorix_core::ExecutionId>| ToolContext {
+        root: top,
+        execution_id: run,
+        tenant: tenant(),
+        call_id: ToolCallId("c".into()),
+        grants: zorix_core::Grants::none(),
+        cancel: CancellationToken::new(),
+        workspace_root: None,
+        conversation: None,
+        agent: None,
+        host: None,
+    };
+    let first = context(zorix_core::ExecutionId::new(), Some(root));
+    let sibling = context(zorix_core::ExecutionId::new(), Some(root));
+    let stranger = context(zorix_core::ExecutionId::new(), None);
+
+    let saved = write.call(&first, json!({"key": "found", "value": "churn is up"})).await.unwrap();
+    assert_eq!(saved["version"], 1);
+    assert_eq!(read.call(&sibling, json!({"key": "found"})).await.unwrap()["value"], "churn is up");
+    // The root itself reads it too; a run of another tree does not.
+    assert!(read.call(&context(root, None), json!({"key": "found"})).await.is_ok());
+    assert!(read.call(&stranger, json!({"key": "found"})).await.is_err());
+
+    // A sibling that writes without having read the note is told to read it first, so nothing is lost unseen.
+    let refused = write.call(&sibling, json!({"key": "found", "value": "no change"})).await.unwrap_err();
+    assert!(format!("{refused:?}").contains("version 1"), "{refused:?}");
+    let saved = write.call(&sibling, json!({"key": "found", "value": "two", "expected_version": 1})).await.unwrap();
+    assert_eq!(saved["version"], 2);
+
+    // Sizes are bounded, and a secret is not kept.
+    let big = "x".repeat(zorix_core::MAX_TREE_NOTE + 1);
+    assert!(write.call(&first, json!({"key": "big", "value": big})).await.is_err());
+    let key = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
+    write.call(&first, json!({"key": "k", "value": format!("the key is {key}")})).await.unwrap();
+    assert!(!read.call(&first, json!({"key": "k"})).await.unwrap().to_string().contains(key));
+}
+
+#[tokio::test]
+async fn eight_siblings_writing_one_note_at_once_lose_no_version() {
+    use zorix_core::ScratchStore;
+    let repository = Arc::new(zorix_store::SqliteRepository::open_in_memory().unwrap());
+    let root = zorix_core::ExecutionId::new();
+    let mut writers = tokio::task::JoinSet::new();
+    for _ in 0..8 {
+        let repository = repository.clone();
+        writers.spawn(async move {
+            // Read, then write over what was read; try again when somebody was first.
+            loop {
+                let current = repository.tree_notes(&tenant(), root).await.unwrap().first().map_or(0, |n| n.version);
+                let written = repository
+                    .put_tree_note(&tenant(), root, "count", "x", zorix_core::ExecutionId::new(), current, Timestamp(1))
+                    .await;
+                if written.is_ok() {
+                    break;
+                }
+            }
+        });
+    }
+    while writers.join_next().await.is_some() {}
+    assert_eq!(repository.tree_notes(&tenant(), root).await.unwrap()[0].version, 8);
+}

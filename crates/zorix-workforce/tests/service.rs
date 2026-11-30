@@ -544,6 +544,7 @@ async fn the_schedule_is_off_until_turned_on_and_a_slot_runs_once_and_a_missed_o
 fn context(entries: &[&str], agent: Option<AgentBinding>) -> ToolContext {
     ToolContext {
         execution_id: ExecutionId::new(),
+        root: None,
         tenant: TenantId::local(),
         call_id: ToolCallId("c".into()),
         grants: access::compile_access(&entries.iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap(),

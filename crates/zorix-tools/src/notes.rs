@@ -186,6 +186,7 @@ mod tests {
     fn context(tenant: &str) -> ToolContext {
         ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: TenantId::new(tenant).unwrap(),
             call_id: ToolCallId("c".into()),
             grants: Grants::none(),

@@ -262,6 +262,7 @@ mod tests {
     fn context() -> ToolContext {
         ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: TenantId::local(),
             call_id: ToolCallId("call_1_0".into()),
             grants: Grants::none(),

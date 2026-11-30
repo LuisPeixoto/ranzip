@@ -54,6 +54,7 @@ impl Rig {
             Grants::none().with(Permission::new(Action::Read, "db:*")).with(Permission::new(Action::Write, "db:*"));
         let ctx = ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: TenantId::local(),
             call_id: zorix_core::ToolCallId("c".into()),
             grants,

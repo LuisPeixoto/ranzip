@@ -427,6 +427,7 @@ fn context(entries: &[&str], slug: &str) -> ToolContext {
     let entries: Vec<String> = entries.iter().map(ToString::to_string).collect();
     ToolContext {
         execution_id: ExecutionId::new(),
+        root: None,
         tenant: TenantId::local(),
         call_id: ToolCallId("c".into()),
         grants: access::compile_access(&entries).unwrap(),

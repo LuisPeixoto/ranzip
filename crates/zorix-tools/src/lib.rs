@@ -7,6 +7,7 @@
 pub mod git;
 mod math;
 mod notes;
+mod scratch;
 mod simple;
 pub mod workspace;
 
@@ -15,6 +16,7 @@ use std::sync::Arc;
 
 pub use math::{MathTool, evaluate};
 pub use notes::{GetNoteTool, Notebook, PutNoteTool};
+pub use scratch::scratch_tools;
 pub use simple::{ClockTool, TextStatsTool};
 pub use workspace::{ListTool, ReadTool, RelativePath, WriteTool};
 use zorix_core::{Result, Tool, ToolRegistry};

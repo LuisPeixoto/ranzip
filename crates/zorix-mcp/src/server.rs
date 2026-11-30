@@ -420,6 +420,7 @@ impl McpServer {
         session.in_flight.lock().insert(key.clone(), token.clone());
         let ctx = ToolContext {
             execution_id: ExecutionId::new(),
+            root: None,
             tenant: self.config.tenant.clone(),
             call_id: ToolCallId(format!("mcp-{key}")),
             grants: self.config.grants.clone(),

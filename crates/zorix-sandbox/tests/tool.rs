@@ -16,6 +16,7 @@ fn tools() -> (tempfile::TempDir, Vec<Arc<dyn Tool>>) {
 fn context(grants: Grants, workspace: Option<std::path::PathBuf>) -> ToolContext {
     ToolContext {
         execution_id: ExecutionId::new(),
+        root: None,
         tenant: TenantId::local(),
         call_id: zorix_core::ToolCallId("c".into()),
         grants,
