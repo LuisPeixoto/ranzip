@@ -371,11 +371,14 @@
     {:else if kind.type === "wait"}
       <div>
         <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.waits")}</p>
-        <Segmented label={tr("workflows.stepInspector.waitForOrUntil")} bind:value={() => kind.until ? "until" : "for", (v) => set(v === "until" ? { for_ms: null, until: "09:00" } : { for_ms: 10 * 60_000, until: null })} options={[{ value: "for", label: "For a while" }, { value: "until", label: "Until a time" }]} />
+        <Segmented label={tr("workflows.stepInspector.waitForOrUntil")} bind:value={() => kind.until ? "until" : "for", (v) => set(v === "until" ? { for_ms: null, until: "09:00" } : { for_ms: 10 * 60_000, until: null, timezone: null })} options={[{ value: "for", label: tr("workflows.stepInspector.forAWhile") }, { value: "until", label: tr("workflows.stepInspector.untilATime") }]} />
       </div>
       {#if kind.until}
         <Field label={tr("workflows.stepInspector.until")} hint={tr("workflows.stepInspector.theNextTimeIt")}>
           {#snippet children(f)}<Input id={f.id} type="time" value={kind.until ?? "09:00"} oninput={(e) => set({ until: e.currentTarget.value })} />{/snippet}
+        </Field>
+        <Field label={tr("workflows.stepInspector.timeZone")} hint={tr("workflows.stepInspector.leaveEmptyToUse")}>
+          {#snippet children(f)}<Input id={f.id} value={kind.timezone ?? ""} placeholder={tr("workflows.stepInspector.europeLisbon")} oninput={(e) => set({ timezone: orNull(e.currentTarget.value) })} />{/snippet}
         </Field>
       {:else}
         {@render duration(tr("workflows.stepInspector.for"), kind.for_ms, (v) => set({ for_ms: v ?? 60_000 }), "10")}

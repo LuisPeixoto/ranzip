@@ -206,7 +206,10 @@ export function detailLine(step: WfStep): string {
     case "condition":
       return clip(oneLine(k.expr), 30);
     case "wait":
-      return k.for_ms ? ms(k.for_ms) : `until ${k.until}`;
+      if (k.for_ms) return ms(k.for_ms);
+      return k.timezone
+        ? tr("workflow.untilTimeIn", { time: k.until ?? "", zone: k.timezone })
+        : tr("workflow.untilTime", { time: k.until ?? "" });
     case "approval":
       return clip(oneLine(k.message), 30);
     case "question":

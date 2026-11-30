@@ -654,7 +654,10 @@ async fn a_question_that_times_out_can_take_its_default() {
 async fn a_wait_step_is_a_durable_timer() {
     let rig = rig();
     let s = spec(
-        vec![step("pause", StepKind::Wait { for_ms: Some(10 * 60 * 1000), until: None }), agent("after", "go")],
+        vec![
+            step("pause", StepKind::Wait { for_ms: Some(10 * 60 * 1000), until: None, timezone: None }),
+            agent("after", "go"),
+        ],
         vec![edge("start", "pause", None), edge("pause", "after", None)],
     );
     let id = rig.publish(s).await;
@@ -874,6 +877,20 @@ async fn a_loop_may_name_its_list_without_braces() {
     let id = rig.publish(spec(vec![looped], vec![edge("start", "each", None)])).await;
     let run = rig.engine.start(StartRequest::manual(id, json!({"items": ["a", "b"]}))).await.unwrap();
     assert_eq!(rig.fake.started(), 2, "{:?}", run.steps["each"]);
+}
+
+#[tokio::test]
+async fn a_wait_until_a_time_uses_its_own_time_zone() {
+    let rig = rig();
+    let pause = step(
+        "pause",
+        StepKind::Wait { for_ms: None, until: Some("09:00".into()), timezone: Some("Asia/Tokyo".into()) },
+    );
+    let id = rig.publish(spec(vec![pause], vec![edge("start", "pause", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    let wait = &rig.store.waits_of(&rig.tenant, run.id).await.unwrap()[0];
+    // The clock reads 2023-11-14 22:13 UTC, 07:13 on the 15th in Tokyo: 09:00 there is 00:00 UTC.
+    assert_eq!(wait.due_at.unwrap().to_rfc3339(), "2023-11-15T00:00:00Z");
 }
 
 #[tokio::test]

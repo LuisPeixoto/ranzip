@@ -1037,7 +1037,7 @@ export type StepKind =
   | { type: "team"; team: string; prompt: string; model?: string | null; max_cost_micros?: number | null }
   | { type: "condition"; expr: string }
   | { type: "loop"; over: string; agent: string; prompt: string }
-  | { type: "wait"; for_ms?: number | null; until?: string | null }
+  | { type: "wait"; for_ms?: number | null; until?: string | null; timezone?: string | null }
   | { type: "approval"; message: string; show?: string[]; timeout_ms?: number | null; then?: Then; remind?: Remind | null }
   | { type: "question"; question: string; default?: string | null; timeout_ms?: number | null; then?: Then }
   | { type: "send"; service: "slack" | "discord"; connection?: string | null; channel: string; text: string; ask?: Ask }

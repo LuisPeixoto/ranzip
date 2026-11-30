@@ -72,6 +72,9 @@ pub fn validate(spec: &WorkflowSpec) -> Result<(), String> {
                 next_fire(when, timezone.as_deref(), zorix_core::Timestamp(0))
                     .map_err(|e| format!("Step {id}: {e}"))?;
             }
+            StepKind::Wait { timezone: Some(name), .. } => {
+                crate::schedule::zone(Some(name)).map_err(|e| format!("Step {id}: {e}"))?;
+            }
             StepKind::Webhook { filter: Some(filter), .. } | StepKind::NewTicket { filter: Some(filter), .. } => {
                 // The filter reads the request body: its paths start at `payload`.
                 Expr::parse(filter).map_err(|e| format!("Step {id}: the filter is not valid: {e}"))?;

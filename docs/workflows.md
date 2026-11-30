@@ -26,7 +26,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | Agent, Team | Ask an agent (a version, a model and a cost limit are optional) or a team through its lead |
 | Condition | A yes/no expression |
 | Loop | For each item of a list (at most 8), ask an agent |
-| Wait | For a while, or until a time of day. A durable timer |
+| Wait | For a while, or until a time of day in a time zone (the computer's by default). A durable timer |
 | Approval | Stops until a person approves. Shows chosen values; a time-out, then *refuse* or *continue*; an optional reminder in Slack |
 | Ask a question | Stops until a person answers in words; a default answer and a time-out are optional |
 | Send message | Slack or Discord |

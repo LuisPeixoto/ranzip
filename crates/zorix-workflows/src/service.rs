@@ -759,12 +759,13 @@ fn settings(kind: &StepKind) -> Vec<(&'static str, String)> {
             out.push(("agent", agent.to_string()));
             out.push(("prompt", prompt.clone()));
         }
-        StepKind::Wait { for_ms, until } => {
+        StepKind::Wait { for_ms, until, timezone } => {
             if let Some(for_ms) = for_ms {
                 out.push(("for", ms(*for_ms)));
             }
             if let Some(until) = until {
-                out.push(("until", until.clone()));
+                let zone = timezone.as_deref().map(|z| format!(" ({z})")).unwrap_or_default();
+                out.push(("until", format!("{until}{zone}")));
             }
         }
         StepKind::Approval { message, show, timeout_ms, then, remind } => {
