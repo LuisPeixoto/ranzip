@@ -102,8 +102,10 @@ replaces it. A wrong secret, an unknown workflow and a workflow that is off all 
 `X-Hub-Signature-256` (HMAC-SHA256 of the body with the signing secret, as GitHub sends) or it answers `401`. The body is JSON (anything else arrives as `{"body": "…"}`) and
 reaches steps only through templates: it is data, never an instruction: in an agent's prompt every value a template puts in is wrapped as `<data … untrusted="true">`, so what a payload says cannot pose as the workflow's own words. **A repeated delivery is recognised.** When the sender names each delivery (`X-GitHub-Delivery`, `X-Gitlab-Event-UUID`, `Webhook-Id` or `Idempotency-Key`), an id
 that was already received in the last 24 hours answers `200 {"duplicate": true}` and starts nothing, whatever its body; a signature is checked first, so an unsigned
-request cannot use up an id. A sender that sends no id cannot be told apart from a new delivery (a timer may legitimately post the same body again and again), so each one
-starts a run: a signed request captured on the way can be sent again until the signing secret is replaced. To receive from the internet, put a tunnel or a reverse proxy in front: ZORIX does not open itself to it.
+request cannot use up an id. The id is not covered by the signature, so a **signed** request that names its delivery is also remembered by its signature: the same
+signed body sent again, with another id or none, is a duplicate for 24 hours (a sender that legitimately repeats a body should put something that changes in it, such as a
+time). A sender that sends no id cannot be told apart from a new delivery (a timer may legitimately post the same body again and again), so each one starts a run: a signed
+request from such a sender captured on the way can be sent again until the signing secret is replaced. To receive from the internet, put a tunnel or a reverse proxy in front: ZORIX does not open itself to it.
 
 ## The command line
 
