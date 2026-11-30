@@ -426,7 +426,7 @@ async fn a_child_runs_at_the_level_of_the_run_that_asked_it() {
     make(&w.store, "researcher", &[], |_| {}).await;
     let own = AgentAsk {
         prompt: "ASK researcher: warm up".into(),
-        autonomy: Some(Autonomy { level: AutonomyLevel::Ask, still_ask: vec!["db:ops:write".into()] }),
+        autonomy: Some(Autonomy { still_ask: vec!["db:ops:write".into()], ..Autonomy::new(AutonomyLevel::Ask) }),
         ..AgentAsk::default()
     };
     let lead = w.ask("lead", own).await;
