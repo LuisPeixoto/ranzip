@@ -8512,6 +8512,7 @@ dependencies = [
  "zorix-oauth",
  "zorix-providers",
  "zorix-runtime",
+ "zorix-sandbox",
  "zorix-sim",
  "zorix-store",
 ]

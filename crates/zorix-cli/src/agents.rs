@@ -501,8 +501,10 @@ pub async fn skill(home: &Path, tenant: &TenantId, printer: Printer, command: Sk
         }
         SkillCommand::Approve(SkillApproveArgs { name, yes }) => {
             let state = hub.skill_packages(&name).await?;
-            if let Some(approval) = state.approval.as_ref().filter(|_| state.present) {
-                eprintln!("The packages of {name} are already approved by {}.", approval.by);
+            // Approving again fetches what is missing (a file, the container image) and asks nothing new.
+            if let Some(approval) = &state.approval {
+                hub.approve_skill(&name, &state.record.hash, &approval.by).await?;
+                eprintln!("The packages of {name} are already approved by {}; what they need is here.", approval.by);
                 return Ok(Exit::Done);
             }
             eprintln!("The skill {name} needs these packages:");

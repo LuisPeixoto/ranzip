@@ -6,5 +6,6 @@ pub mod install;
 pub mod runner;
 pub mod tool;
 
+pub mod container;
 pub use runner::{Language, Limits, Outcome, Run, Sandbox, SandboxError, StopReason};
 pub use tool::sandbox_tools;

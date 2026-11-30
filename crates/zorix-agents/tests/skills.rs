@@ -664,3 +664,47 @@ async fn npm_packages_run_only_once_approved_and_exactly_as_pinned() {
     let error = w.call("skill.run", code("javascript"), run).await.unwrap_err();
     assert!(error.contains("not here or has changed"), "{error}");
 }
+
+/// A wheel tagged for one kind of processor, as a package with native code is, holding one module.
+fn native_wheel(arch: &str) -> (String, Vec<u8>) {
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file("shout.py", zip::write::SimpleFileOptions::default()).unwrap();
+    zip.write_all(format!("def say(text):\n    return text.upper() + ' on {arch}'\n").as_bytes()).unwrap();
+    (format!("shout-1.0-cp312-cp312-manylinux_2_28_{arch}.whl"), zip.finish().unwrap().into_inner())
+}
+
+/// Needs Docker or Podman, so it runs only when `ZORIX_TEST_CONTAINER=1` (CI sets it on Linux).
+#[tokio::test]
+async fn a_script_with_native_packages_runs_in_a_container_with_the_wheel_for_its_processor() {
+    if !std::env::var("ZORIX_TEST_CONTAINER").is_ok_and(|v| v == "1") {
+        return;
+    }
+    let wheels = [native_wheel("x86_64"), native_wheel("aarch64")];
+    let lines: String = wheels
+        .iter()
+        .map(|(file, bytes)| {
+            let sha: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+            format!("  - pypi shout==1.0 {} {sha} https://files.pythonhosted.org/p/{file}\n", bytes.len())
+        })
+        .collect();
+    let skill_md =
+        format!("---\nname: helper\ndescription: Shouts. Use to shout.\ndependencies:\n{lines}---\n\nSteps.\n");
+    let script = "import socket, sys, shout\nprint(shout.say(sys.argv[1]))\ntry:\n    socket.create_connection(('1.1.1.1', 443), timeout=3)\n    print('network')\nexcept OSError:\n    print('no network')\n";
+    let w = world(&[("SKILL.md", &skill_md), ("scripts/loud.py", script)], &["helper"]).await;
+    let hash = w.binding.as_ref().unwrap().skills[0].hash.clone();
+    let record = w.store.skill_version(&TenantId::local(), "helper", &hash).await.unwrap().unwrap();
+    for package in &record.packages {
+        let (_, bytes) = wheels.iter().find(|(file, _)| file == package.file_name()).unwrap();
+        std::fs::create_dir_all(w.packages.path(package).parent().unwrap()).unwrap();
+        std::fs::write(w.packages.path(package), bytes).unwrap();
+    }
+    let approval = SkillApproval { hash, by: "ana".into(), at: NOW };
+    w.store.approve_skill(&TenantId::local(), approval).await.unwrap();
+    let runtime = zorix_sandbox::container::container_runtime().expect("docker or podman");
+    zorix_sandbox::container::ensure_image(&runtime, zorix_sandbox::container::PYTHON_IMAGE).await.unwrap();
+    let arch = zorix_sandbox::container::container_arch(&runtime).await.unwrap();
+
+    let run = json!({"name": "helper", "script": "scripts/loud.py", "args": ["hello"]});
+    let out = w.call("skill.run", code("python"), run).await.unwrap();
+    assert_eq!(out["stdout"], format!("HELLO on {arch}\nno network\n"), "{out}");
+}

@@ -77,11 +77,7 @@ pub fn container_launcher(command: &str) -> Option<(String, &'static str)> {
     Some((name, image))
 }
 
-/// Docker, else Podman, when one is on `PATH`.
-pub fn container_runtime() -> Option<PathBuf> {
-    let find = |name: &str| find_program(&if cfg!(windows) { format!("{name}.exe") } else { name.to_string() }, None);
-    find("docker").or_else(|| find("podman"))
-}
+pub use zorix_sandbox::container::container_runtime;
 
 /// How a server runs in a container.
 #[derive(Clone, Debug)]

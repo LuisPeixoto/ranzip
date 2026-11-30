@@ -20,6 +20,7 @@ zorix-core.workspace = true
 zorix-net.workspace = true
 zorix-oauth.workspace = true
 zorix-providers.workspace = true
+zorix-sandbox.workspace = true
 async-trait.workspace = true
 parking_lot.workspace = true
 serde.workspace = true
