@@ -136,3 +136,13 @@ These notes grow with each feature that handles data, files, network or permissi
   touched. Nothing is sent through a shell.
 - **Desktop shell.** The interface holds no rules; it calls commands that return plain errors. Permissions are limited to
   the window's core capabilities and the folder-picker dialog.
+- **Delegation only shrinks.** A sub-run gets the models, permissions, skills and agents that both its own agent and the run that
+  asked it allow, at every depth; what a tree may spend, how long it works and how many sub-runs it has are bounded for the tree.
+- **Files that grant ask first.** Importing an agent or team file that would give an existing one more is refused until accepted.
+- **Reasoning is a record, not an input** ([ADR-0057](docs/adr/0057-reasoning-shown-and-kept.md)): redacted, bounded, shown as
+  plain text, never sent back to a model.
+- **Shared notes stay in their tree** ([ADR-0059](docs/adr/0059-a-notebook-for-a-tree.md)): found by the stored root, redacted,
+  bounded, shown as plain text, marked untrusted for the model that reads them.
+- **A recorded replay runs nothing** ([ADR-0061](docs/adr/0061-replaying-a-run.md)): no tool, server, sandbox or approval.
+- **Batches only talk to the configured provider** ([ADR-0063](docs/adr/0063-judging-in-batches.md)): addresses are built from the
+  provider's own, never taken from a response.
