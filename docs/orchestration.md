@@ -72,8 +72,8 @@ A child can never do more than the run that asked it ([ADR-0030](adr/0030-budget
 | Permissions | The child's grants are its own agent's grants **intersected** with the parent's. An agent that is allowed to use `http:example.org` on its own still cannot use it for a parent that cannot |
 | Who may be asked | The parent's `agent:` entries (or its team's members). Asking an agent that is already above in the chain (a loop), an archived agent, or one the parent may not ask is refused with a reason the model sees |
 | Models | A child may use only what its own list **and** the list of the run that asked it both allow, so the list of the top of the tree holds at every depth, for routing and for [sampling](mcp.md) too. Two lists that share nothing stop the delegation, and every model the child could be routed to must also be allowed by the parent |
-| Budget | The parent's **remaining** cost, tokens and tool calls are split equally among the children of one call (at least 1 each). Iterations and active time are the smaller of the child agent's and the parent's |
-| Roll-up | When children finish, their cost, tokens, model calls and tool calls are added to the parent. A limit that is passed stops the parent at its next step |
+| Budget | The parent's **remaining** cost, tokens and tool calls are split equally among the children of one call; when they cannot give every child something, the call is refused. Steps and active time are the smaller of the child agent's limit and what the parent has **left** |
+| Roll-up | When children finish, their cost, tokens, model calls and tool calls are added to the parent, and the active time of the longest of them (they run side by side). A limit that is passed stops the parent at its next step |
 | Memory | A child's memory switches are narrowed by the parent's. A child has no conversation |
 | Evals | A run made for an evaluation passes that on to its children |
 

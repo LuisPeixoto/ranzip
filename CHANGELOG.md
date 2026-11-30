@@ -12,6 +12,7 @@ project follows [Semantic Versioning](https://semver.org).
 ### Fixed
 
 - Cancelling a run while it was handing work to sub-runs now cancels it for good: before, it could wake up again and carry on.
+- A tree of runs now respects the root's time and step limits: what the children worked counts against the parent, a child gets only the steps the parent has left, and a delegation that cannot give every sub-run some of the remaining budget is refused. The last step of a run is now counted in its active time.
 - A stop of the program just after a run handed work over no longer leaves the tree stuck: recovery starts the sub-runs that were not started, and a retry no longer counts its own sub-runs against the cap.
 - Sub-runs that delegate at the same moment can no longer push a tree past its 32 sub-runs.
 - Archived agents no longer run when asked directly (command line, app, workflows or `zorix mcp serve`), and a team with an archived agent no longer runs.

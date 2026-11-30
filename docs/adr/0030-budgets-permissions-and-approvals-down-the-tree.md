@@ -35,3 +35,8 @@ approves itself.
 - An equal split is coarse: a child that needs more than its share fails with a limit and says so in its result; adaptive splitting is
   future work.
 - A descendant waiting for a person keeps the whole tree waiting, which is the honest state.
+
+**Amended by the Phase 13 audit.** The code gave each child the parent's whole step limit, never added the children's time to the
+parent, and gave one unit to each child even when what was left could not pay for all of them. Now the steps are what the parent has
+left, the longest child's active time is added to the parent when the children settle (they run side by side, so their times are not
+summed), and a call whose budget or tool calls cannot give every child something is refused.
