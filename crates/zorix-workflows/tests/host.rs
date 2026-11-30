@@ -252,6 +252,24 @@ async fn a_schedule_whose_run_does_not_start_records_no_fire() {
 }
 
 #[tokio::test]
+async fn a_schedule_in_the_computers_zone_is_planned_again_when_the_zone_changes() {
+    let rig = rig(false).await;
+    let nine = When::Daily { times: vec!["09:00".into()], days: vec![] };
+    let local = StepKind::Schedule { when: nine.clone(), timezone: None };
+    let id = rig.publish("daily", with_trigger(local), true).await;
+    rig.host.beat_now().await.unwrap();
+    let planned = rig.store.trigger_states(&rig.tenant).await.unwrap()[0].clone();
+    let expected = zorix_workflows::schedule::next_fire(&nine, None, rig.clock_now()).unwrap();
+    assert_eq!(planned.next_at, expected);
+    // What another zone would have planned: three hours later.
+    let stale = zorix_core::TriggerState { next_at: expected.map(|t| t.plus_millis(3 * 3_600_000)), ..planned };
+    rig.store.put_trigger_state(&rig.tenant, &stale).await.unwrap();
+    rig.host.beat_now().await.unwrap();
+    assert_eq!(rig.store.trigger_states(&rig.tenant).await.unwrap()[0].next_at, expected);
+    assert!(rig.runs_of(id).await.is_empty());
+}
+
+#[tokio::test]
 async fn a_workflow_that_is_off_does_not_fire() {
     let rig = rig(false).await;
     let id = rig.publish("daily", with_trigger(weekdays_at_eight()), false).await;

@@ -363,8 +363,15 @@ impl Inner {
         for ((workflow, step), kind) in &wanted {
             let StepKind::Schedule { when, timezone } = kind else { continue };
             let existing = by_key.get(&(*workflow, step.clone()));
-            if existing.is_some_and(|s| s.next_at.is_some()) {
-                continue;
+            if let Some(next_at) = existing.and_then(|s| s.next_at) {
+                // A schedule in the computer's own zone follows it: a fire still ahead that no longer matches was planned in
+                // another zone. One already due is left for the missed-fire rule.
+                let moved = timezone.is_none()
+                    && next_at > now
+                    && next_fire(when, None, now).map_err(Error::InvalidInput)? != Some(next_at);
+                if !moved {
+                    continue;
+                }
             }
             let next = next_fire(when, timezone.as_deref(), now).map_err(Error::InvalidInput)?;
             let state = TriggerState {
