@@ -2,6 +2,7 @@
 //! demand by an agent's run, with scripts run only in the sandbox.
 
 pub mod frontmatter;
+pub mod install;
 pub mod library;
 pub mod lock;
 pub mod packages;

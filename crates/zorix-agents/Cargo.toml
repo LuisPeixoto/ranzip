@@ -28,12 +28,13 @@ yaml-rust2 = "0.13"
 similar = "3"
 regex = "1"
 jsonschema.workspace = true
+flate2 = "1"
 futures-util.workspace = true
+tar = { version = "0.4", default-features = false }
+url = "2"
 parking_lot.workspace = true
 
 [dev-dependencies]
-base64 = "0.22"
-sha2.workspace = true
 wiremock.workspace = true
 zorix-store.workspace = true
 zorix-tools.workspace = true
