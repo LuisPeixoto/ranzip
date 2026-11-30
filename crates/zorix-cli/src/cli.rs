@@ -1148,6 +1148,8 @@ pub enum SkillCommand {
     Show(SkillNameArg),
     /// Add a skill from a folder (with a SKILL.md) or a zip file.
     Import(SkillImportArgs),
+    /// Pin the dependencies a skill folder declares: each file, its size and its SHA-256, written into SKILL.md.
+    Lock(SkillLockArgs),
     /// Forget a skill. Agents that pin it keep working until `skill gc`.
     Remove(SkillNameArg),
     /// Delete the files of skills no agent version refers to.
@@ -1159,6 +1161,13 @@ pub enum SkillCommand {
 pub struct SkillNameArg {
     /// The skill's name.
     pub name: String,
+}
+
+/// Options for `skill lock`.
+#[derive(Debug, Args)]
+pub struct SkillLockArgs {
+    /// The skill's folder, with its SKILL.md.
+    pub folder: PathBuf,
 }
 
 /// Options for `skill import`.

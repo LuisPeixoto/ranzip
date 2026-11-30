@@ -8,6 +8,9 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use zorix_agents::diff::Change as Line;
 use zorix_agents::evals::{Change, EvalOptions, Evaluator, compare};
+use zorix_agents::skills::lock;
+use zorix_agents::skills::packages::Requirement;
+use zorix_agents::skills::parse_skill_md;
 use zorix_agents::{AgentCard, format};
 use zorix_core::{
     AgentSpec, AgentStore, EvalCase, EvalRun, EvalRunId, ExecutionEngine, ModelGateway, TenantId, Timestamp,
@@ -20,7 +23,7 @@ use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
     AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs,
     EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillCommand,
-    SkillImportArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::render::shorten;
@@ -446,6 +449,16 @@ pub async fn skill(home: &Path, tenant: &TenantId, printer: Printer, command: Sk
                 for f in &s.files {
                     println!("File         {:<40} {} bytes", f.path, f.size);
                 }
+                for p in &s.packages {
+                    let runs = if p.is_native() { "container only" } else { "sandbox" };
+                    println!(
+                        "Package      {} {} {}  {} bytes  {runs}",
+                        p.ecosystem.as_str(),
+                        p.name,
+                        p.version,
+                        p.size
+                    );
+                }
             }
         }
         SkillCommand::Import(SkillImportArgs { path }) => {
@@ -454,6 +467,28 @@ pub async fn skill(home: &Path, tenant: &TenantId, printer: Printer, command: Sk
                 print_json(&s)?;
             } else {
                 eprintln!("Skill {} imported ({}, {} files).", s.name, short(&s.hash), s.files.len());
+            }
+        }
+        SkillCommand::Lock(SkillLockArgs { folder }) => {
+            let path = folder.join("SKILL.md");
+            let text = std::fs::read_to_string(&path)
+                .map_err(|e| CliError(format!("{} could not be read: {e}", path.display())))?;
+            let (meta, _) = parse_skill_md(&text, None).map_err(CliError)?;
+            if meta.requirements.is_empty() {
+                eprintln!("{} declares no dependencies: there is nothing to lock.", meta.name);
+                return Ok(Exit::Done);
+            }
+            let locked = lock::lock(&meta.requirements, &lock::Registries::default()).await.map_err(CliError)?;
+            let rewritten = lock::rewrite(&text, &locked).map_err(CliError)?;
+            std::fs::write(&path, rewritten)
+                .map_err(|e| CliError(format!("{} could not be written: {e}", path.display())))?;
+            if printer.json {
+                print_json(&locked.iter().filter_map(Requirement::package).collect::<Vec<_>>())?;
+            } else {
+                for r in &locked {
+                    println!("{}", r.line());
+                }
+                eprintln!("Locked {} package file(s) into {}. Import the skill again.", locked.len(), path.display());
             }
         }
         SkillCommand::Remove(SkillNameArg { name }) => {
