@@ -1606,6 +1606,25 @@ pub struct ModelsArgs {
     /// Ask each provider that has a key (or runs here) which models it offers. Needs the network.
     #[arg(long)]
     pub available: bool,
+    /// Turn a model on or off.
+    #[command(subcommand)]
+    pub action: Option<ModelsAction>,
+}
+
+/// What `zorix models` changes.
+#[derive(Debug, Subcommand)]
+pub enum ModelsAction {
+    /// Allow a model again.
+    Enable(ModelRefArg),
+    /// Keep a model out of routes and out of reach by name.
+    Disable(ModelRefArg),
+}
+
+/// A model, as `provider/model`.
+#[derive(Debug, Args)]
+pub struct ModelRefArg {
+    /// The model, as `zorix models` shows it.
+    pub model: String,
 }
 
 /// What `zorix provider` does.
@@ -1619,6 +1638,148 @@ pub enum ProviderCommand {
     RemoveKey(NameArg),
     /// Check a provider: key, connection and the models it lists. Sends no conversation and costs nothing.
     Test(NameArg),
+    /// Look through the catalogue of services, or update it.
+    Catalogue(CatalogueArgs),
+    /// Connect to a service: choose how to sign in, and ZORIX adds the provider and an account for it.
+    Connect(Box<ConnectArgs>),
+    /// List the accounts of providers.
+    Accounts(AccountsArgs),
+    /// Make an account the one calls use. Name it by its id or as `provider/label`.
+    Use(AccountArg),
+    /// Remove an account and its secret.
+    Disconnect(AccountArg),
+    /// Change the label of an account.
+    Rename(RenameArgs),
+    /// Turn a provider on.
+    Enable(NameArg),
+    /// Turn a provider off without removing it.
+    Disable(NameArg),
+    /// Look for local model servers (Ollama, LM Studio, vLLM) at their usual ports.
+    Detect(DetectArgs),
+}
+
+/// Options for `provider catalogue`.
+#[derive(Debug, Args)]
+pub struct CatalogueArgs {
+    /// Show the services whose id or name contains this.
+    pub search: Option<String>,
+    /// Download the latest catalogue, show what changed and keep it (after asking, unless --yes).
+    #[arg(long)]
+    pub update: bool,
+    /// With --update: only say what would change.
+    #[arg(long, requires = "update")]
+    pub check: bool,
+    /// With --update: keep it without asking.
+    #[arg(long, requires = "update")]
+    pub yes: bool,
+}
+
+/// How to sign in to a provider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SignIn {
+    /// A key, asked for with a hidden prompt and kept in the keychain.
+    Key,
+    /// A key read from an environment variable and never stored.
+    Env,
+    /// A key printed by a command you write after `--`. It is shown to you and approved before it runs.
+    Command,
+    /// Azure: a service principal of Microsoft Entra ID.
+    Entra,
+    /// Azure: the Azure CLI installed here (a command that is approved first).
+    AzureCli,
+    /// Amazon Bedrock: access keys.
+    AwsKeys,
+    /// Amazon Bedrock: a profile of the AWS command line.
+    AwsProfile,
+    /// Amazon Bedrock: single sign-on of a profile of the AWS command line.
+    AwsSso,
+    /// Amazon Bedrock: a web identity (a token in a file exchanged for a role).
+    AwsWebIdentity,
+    /// Vertex AI: a service account or application default credentials file.
+    Google,
+}
+
+/// Options for `provider connect`.
+#[derive(Debug, Args)]
+pub struct ConnectArgs {
+    /// The service, as `zorix provider catalogue` shows it (or `claude-code`, `lmstudio`, `vllm`, `ollama`).
+    pub service: String,
+    /// The name of the provider in routes and model names. Default: the service's id.
+    #[arg(long)]
+    pub name: Option<String>,
+    /// A name for the account, such as `work`.
+    #[arg(long, default_value = "default")]
+    pub label: String,
+    /// How to sign in.
+    #[arg(long, value_enum, default_value = "key")]
+    pub method: SignIn,
+    /// What the service needs besides a credential, as `key=value` (for example `region=eu-west-1`).
+    #[arg(long = "set", value_name = "KEY=VALUE")]
+    pub settings: Vec<String>,
+    /// With `--method env`: the variable that holds the key.
+    #[arg(long, value_name = "NAME")]
+    pub variable: Option<String>,
+    /// Read the secret from the first line of standard input instead of a prompt.
+    #[arg(long)]
+    pub stdin: bool,
+    /// With `--method aws-profile` or `aws-sso`: the profile.
+    #[arg(long)]
+    pub profile: Option<String>,
+    /// With `--method entra`: the Entra ID tenant (its id or domain).
+    #[arg(long = "entra-tenant")]
+    pub entra_tenant: Option<String>,
+    /// With `--method entra`: the application's id.
+    #[arg(long = "client-id")]
+    pub client_id: Option<String>,
+    /// With `--method aws-web-identity`: the role (an ARN).
+    #[arg(long = "role-arn")]
+    pub role_arn: Option<String>,
+    /// With `--method aws-web-identity`: the file that holds the token.
+    #[arg(long = "token-file")]
+    pub token_file: Option<std::path::PathBuf>,
+    /// With `--method google`: the credentials file. It is read now and kept in the keychain.
+    #[arg(long)]
+    pub file: Option<std::path::PathBuf>,
+    /// Make this account the one calls use, even if the provider has another.
+    #[arg(long)]
+    pub activate: bool,
+    /// Approve a command or a program without asking. Only for what you have read.
+    #[arg(long)]
+    pub yes: bool,
+    /// With `--method command`: the command, after `--`.
+    #[arg(last = true)]
+    pub command: Vec<String>,
+}
+
+/// Options for `provider accounts`.
+#[derive(Debug, Args)]
+pub struct AccountsArgs {
+    /// Only the accounts of this provider.
+    pub provider: Option<String>,
+}
+
+/// An account, by its id or as `provider/label`.
+#[derive(Debug, Args)]
+pub struct AccountArg {
+    /// The account.
+    pub account: String,
+}
+
+/// Options for `provider rename`.
+#[derive(Debug, Args)]
+pub struct RenameArgs {
+    /// The account, by its id or as `provider/label`.
+    pub account: String,
+    /// The new label.
+    pub label: String,
+}
+
+/// Options for `provider detect`.
+#[derive(Debug, Args)]
+pub struct DetectArgs {
+    /// Add what was found to providers.toml.
+    #[arg(long)]
+    pub add: bool,
 }
 
 /// What `zorix route` does.

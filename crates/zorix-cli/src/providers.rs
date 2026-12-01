@@ -23,6 +23,9 @@ fn key_text(status: &KeyStatus) -> String {
 
 /// `zorix models`.
 pub async fn models(home: &Path, printer: Printer, args: ModelsArgs) -> Result<Exit, CliError> {
+    if let Some(action) = args.action {
+        return crate::provider_connect::model_action(home, action).await;
+    }
     let router = open_router(home, &ModelArgs::default_demo())?;
     if args.available {
         for found in discover_all(&router, &CancellationToken::new()).await {
@@ -121,6 +124,15 @@ pub async fn provider(home: &Path, printer: Printer, command: ProviderCommand) -
             );
             Ok(Exit::Done)
         }
+        ProviderCommand::Catalogue(args) => crate::provider_connect::catalogue(home, printer, args).await,
+        ProviderCommand::Connect(args) => crate::provider_connect::connect_service(home, *args).await,
+        ProviderCommand::Accounts(args) => crate::provider_connect::accounts(home, printer, args),
+        ProviderCommand::Use(args) => crate::provider_connect::use_account(home, args),
+        ProviderCommand::Disconnect(args) => crate::provider_connect::disconnect(home, args),
+        ProviderCommand::Rename(args) => crate::provider_connect::rename(home, args),
+        ProviderCommand::Enable(NameArg { name }) => crate::provider_connect::set_enabled(home, &name, true),
+        ProviderCommand::Disable(NameArg { name }) => crate::provider_connect::set_enabled(home, &name, false),
+        ProviderCommand::Detect(args) => crate::provider_connect::detect(home, args).await,
         ProviderCommand::Test(NameArg { name }) => {
             known(home, &name)?;
             let router = open_router(home, &ModelArgs::default_demo())?;
