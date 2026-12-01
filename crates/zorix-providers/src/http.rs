@@ -4,6 +4,7 @@
 //! secrets only in headers marked sensitive, and error text that has been redacted and shortened.
 
 use std::net::IpAddr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::header::{CONTENT_TYPE, HeaderName, HeaderValue, RETRY_AFTER};
@@ -12,7 +13,9 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{ModelError, ModelErrorKind, Secret, redact_text};
 
+use crate::config::ValueRef;
 use crate::ndjson::NdjsonReader;
+use crate::secrets::SecretStore;
 use crate::sse::SseReader;
 
 /// Limits and timeouts for one provider's connection.
@@ -24,6 +27,10 @@ pub struct HttpConfig {
     pub request_timeout: Duration,
     /// How long a stream may be silent before it counts as stalled.
     pub stream_idle_timeout: Duration,
+    /// How long to wait for the first answer (the response headers). `None`: as long as the request allows.
+    pub first_answer_timeout: Option<Duration>,
+    /// A limit for the whole call, streamed or not. `None`: only non-streaming calls have one.
+    pub total_timeout: Option<Duration>,
     /// The largest non-streaming response body, in bytes.
     pub max_body_bytes: usize,
     /// The most a stream may deliver in total, in bytes.
@@ -36,10 +43,23 @@ impl Default for HttpConfig {
             connect_timeout: Duration::from_secs(10),
             request_timeout: Duration::from_secs(600),
             stream_idle_timeout: Duration::from_secs(120),
+            first_answer_timeout: None,
+            total_timeout: None,
             max_body_bytes: 16 * 1024 * 1024,
             max_stream_bytes: 64 * 1024 * 1024,
         }
     }
+}
+
+/// What a provider's configuration adds to every request: headers and top-level body fields.
+#[derive(Clone, Default)]
+pub struct Extras {
+    /// Header name and configured value (text, `{env:NAME}` or `{secret:NAME}`).
+    pub headers: Vec<(String, String)>,
+    /// Fields laid over the top level of every JSON body.
+    pub body: serde_json::Map<String, Value>,
+    /// Where `{secret:NAME}` is read.
+    pub secrets: Option<Arc<dyn SecretStore>>,
 }
 
 /// A header value, which may be a secret.
@@ -98,6 +118,7 @@ pub struct HttpClient {
     local: reqwest::Client,
     config: HttpConfig,
     provider: String,
+    extras: Arc<Extras>,
 }
 
 /// Install the TLS crypto provider the HTTP stack needs. Safe to call many times.
@@ -117,7 +138,89 @@ impl HttpClient {
             let builder = if direct { builder.no_proxy() } else { builder };
             builder.build().map_err(|e| format!("Could not start the HTTP client: {e}"))
         };
-        Ok(Self { client: build(false)?, local: build(true)?, config, provider: provider.to_string() })
+        Ok(Self {
+            client: build(false)?,
+            local: build(true)?,
+            config,
+            provider: provider.to_string(),
+            extras: Arc::new(Extras::default()),
+        })
+    }
+
+    /// The same client, adding the headers and body fields of a provider's configuration to every request.
+    pub fn with_extras(mut self, extras: Extras) -> Self {
+        self.extras = Arc::new(extras);
+        self
+    }
+
+    /// Add the configured headers, resolving what they refer to now, then send. Honours cancellation and the first-answer
+    /// timeout.
+    async fn send(
+        &self,
+        mut request: reqwest::RequestBuilder,
+        url: &Url,
+        cancel: &CancellationToken,
+    ) -> Result<reqwest::Response, ModelError> {
+        for (name, configured) in &self.extras.headers {
+            let (text, sensitive) = match ValueRef::parse(configured) {
+                ValueRef::Text(text) => (text.to_string(), false),
+                ValueRef::Env(var) => match std::env::var(var) {
+                    Ok(value) if !value.trim().is_empty() => (value.trim().to_string(), true),
+                    _ => {
+                        return Err(ModelError::provider(
+                            ModelErrorKind::Auth,
+                            format!("{}: the environment variable {var} (header {name}) is not set.", self.provider),
+                        ));
+                    }
+                },
+                ValueRef::Secret(secret) => {
+                    let store = self.extras.secrets.clone().ok_or_else(|| {
+                        ModelError::provider(
+                            ModelErrorKind::Auth,
+                            format!("{}: no keychain is available for header {name}.", self.provider),
+                        )
+                    })?;
+                    match crate::secrets::get_async(store, secret.to_string()).await {
+                        Ok(Some(value)) => (value.expose().to_string(), true),
+                        _ => {
+                            return Err(ModelError::provider(
+                                ModelErrorKind::Auth,
+                                format!("{}: there is no secret called {secret} (header {name}).", self.provider),
+                            ));
+                        }
+                    }
+                }
+            };
+            let header_name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| {
+                ModelError::provider(ModelErrorKind::Invalid, format!("{}: header {name} is not valid.", self.provider))
+            })?;
+            let mut value = HeaderValue::from_str(&text).map_err(|_| {
+                ModelError::provider(
+                    ModelErrorKind::Invalid,
+                    format!("{}: the value of header {name} has characters a header cannot hold.", self.provider),
+                )
+            })?;
+            value.set_sensitive(sensitive);
+            request = request.header(header_name, value);
+        }
+        let sending = request.send();
+        let outcome = tokio::select! {
+            _ = cancel.cancelled() => return Err(ModelError::Cancelled),
+            outcome = async {
+                match self.config.first_answer_timeout {
+                    Some(limit) => tokio::time::timeout(limit, sending).await.ok(),
+                    None => Some(sending.await),
+                }
+            } => outcome,
+        };
+        match outcome {
+            Some(response) => response.map_err(|e| self.transport_error(e, url)),
+            None => Err(self.unavailable(format!(
+                "{}: {} did not start answering in time.",
+                self.provider,
+                url.host_str().unwrap_or("the server")
+            ))),
+        }
     }
 
     /// The client to use for `url`: direct for this computer, the system's settings for everything else.
@@ -161,9 +264,24 @@ impl HttpClient {
         streaming: bool,
         cancel: &CancellationToken,
     ) -> Result<reqwest::Response, ModelError> {
+        let merged;
+        let body = if self.extras.body.is_empty() {
+            body
+        } else {
+            let mut copy = body.clone();
+            if let Some(map) = copy.as_object_mut() {
+                for (field, value) in &self.extras.body {
+                    map.insert(field.clone(), value.clone());
+                }
+            }
+            merged = copy;
+            &merged
+        };
         let mut request = self.client_for(url).post(url.clone()).header(CONTENT_TYPE, "application/json").json(body);
         if !streaming {
-            request = request.timeout(self.config.request_timeout);
+            request = request.timeout(self.config.total_timeout.unwrap_or(self.config.request_timeout));
+        } else if let Some(total) = self.config.total_timeout {
+            request = request.timeout(total);
         }
         for (name, value) in headers {
             let (text, sensitive) = value.text_and_sensitivity();
@@ -179,10 +297,7 @@ impl HttpClient {
             value.set_sensitive(sensitive);
             request = request.header(name, value);
         }
-        let response = tokio::select! {
-            _ = cancel.cancelled() => return Err(ModelError::Cancelled),
-            response = request.send() => response.map_err(|e| self.transport_error(e, url))?,
-        };
+        let response = self.send(request, url, cancel).await?;
         if response.status().is_success() {
             return Ok(response);
         }
@@ -207,10 +322,7 @@ impl HttpClient {
                 request = request.header(name, value);
             }
         }
-        let response = tokio::select! {
-            _ = cancel.cancelled() => return Err(ModelError::Cancelled),
-            response = request.send() => response.map_err(|e| self.transport_error(e, url))?,
-        };
+        let response = self.send(request, url, cancel).await?;
         if !response.status().is_success() {
             let status = response.status();
             let retry_after = retry_after_ms(response.headers());
@@ -242,10 +354,7 @@ impl HttpClient {
                 request = request.header(name, value);
             }
         }
-        let response = tokio::select! {
-            _ = cancel.cancelled() => return Err(ModelError::Cancelled),
-            response = request.send() => response.map_err(|e| self.transport_error(e, url))?,
-        };
+        let response = self.send(request, url, cancel).await?;
         if response.status().is_success() {
             return Ok(response);
         }
@@ -270,10 +379,7 @@ impl HttpClient {
                 request = request.header(name, value);
             }
         }
-        let response = tokio::select! {
-            _ = cancel.cancelled() => return Err(ModelError::Cancelled),
-            response = request.send() => response.map_err(|e| self.transport_error(e, url))?,
-        };
+        let response = self.send(request, url, cancel).await?;
         if !response.status().is_success() {
             let status = response.status();
             let retry_after = retry_after_ms(response.headers());
