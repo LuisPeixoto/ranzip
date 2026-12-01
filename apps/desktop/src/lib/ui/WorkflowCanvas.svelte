@@ -45,7 +45,7 @@
     selectedEdge = $bindable(null),
     readonly = false,
     run = null,
-    known = { agents: [], teams: [], workflows: [] },
+    known = { agents: [], teams: [], workflows: [], projects: [] },
     canUndo = false,
     onchange,
     onundo,

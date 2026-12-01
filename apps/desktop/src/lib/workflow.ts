@@ -1,6 +1,7 @@
 // What the canvas and the workflow screens compute: geometry, the rules for adding and joining steps, the state of a node in a run,
 // and small readable texts. Pure, tested in workflow.test.ts. It decides nothing the Rust side does not check again on save.
 import type { Day, RunStateName, StepKind, StepKindName, StepStateName, WfBar, WfEdge, WfRun, WfStep, When, WorkflowSpec } from "./api.ts";
+import { LANE_NAME } from "./project.ts";
 import { t as tr } from "./i18n/index.ts";
 
 export const NODE_W = 188;
@@ -34,6 +35,7 @@ export const KINDS: KindInfo[] = [
   { kind: "event", label: tr("workflow.event"), icon: "zap", cls: "trigger", group: "triggers", word: tr("workflow.event") },
   { kind: "after_workflow", label: tr("workflow.afterWorkflow"), icon: "workflow", cls: "trigger", group: "triggers", word: tr("workflow.afterWorkflow") },
   { kind: "new_ticket", label: tr("workflow.newTicket"), icon: "bell", cls: "trigger", group: "triggers", word: tr("workflow.newTicket") },
+  { kind: "task_changed", label: tr("workflow.taskChanges"), icon: "kanban", cls: "trigger", group: "triggers", word: tr("workflow.taskChanges") },
   { kind: "manual", label: tr("workflow.manual"), icon: "play", cls: "trigger", group: "triggers", word: tr("workflow.manual") },
   { kind: "agent", label: tr("common.agent"), icon: "bot", cls: "agent", group: "work", word: tr("common.agent") },
   { kind: "team", label: tr("workflow.team"), icon: "users", cls: "agent", group: "work", word: tr("workflow.team") },
@@ -43,6 +45,7 @@ export const KINDS: KindInfo[] = [
   { kind: "wait", label: tr("workflow.wait"), icon: "clock", cls: "logic", group: "logic", word: tr("workflow.wait") },
   { kind: "approval", label: tr("workflow.approval"), icon: "shield-check", cls: "approval", group: "people", word: tr("workflow.approval") },
   { kind: "question", label: tr("workflow.askAQuestion"), icon: "message", cls: "approval", group: "people", word: tr("workflow.question") },
+  { kind: "task", label: tr("workflow.makeATask"), icon: "kanban", cls: "action", group: "actions", word: tr("workflow.action") },
   { kind: "send", label: tr("workflow.sendMessage"), icon: "send", cls: "action", group: "actions", word: tr("workflow.action") },
   { kind: "http", label: tr("workflow.httpRequest"), icon: "globe", cls: "action", group: "actions", word: tr("workflow.action") },
   { kind: "pull_request", label: tr("workflow.pullRequest"), icon: "git-branch", cls: "action", group: "actions", word: tr("workflow.action") },
@@ -130,6 +133,12 @@ export function triggerLabel(kind: StepKind): string | null {
     }
     case "after_workflow":
       return tr("workflow.after", { workflow: kind.workflow });
+    case "task_changed":
+      return kind.on === "created"
+        ? tr("workflow.newTaskIn", { project: kind.project })
+        : kind.to
+          ? tr("workflow.taskMovedTo", { project: kind.project, lane: LANE_NAME[kind.to] })
+          : tr("workflow.taskMoves", { project: kind.project });
     case "new_ticket":
       return tr("workflow.newIssueIn", { source: sourceName(kind.source), project: kind.project });
     default:
@@ -138,7 +147,8 @@ export function triggerLabel(kind: StepKind): string | null {
 }
 
 export type TriggerChipKind = "schedule" | "webhook" | "event" | "manual" | "workflow";
-export const chipKind = (kind: StepKindName): TriggerChipKind => (kind === "after_workflow" ? "workflow" : kind === "new_ticket" ? "event" : (kind as TriggerChipKind));
+export const chipKind = (kind: StepKindName): TriggerChipKind =>
+  kind === "after_workflow" ? "workflow" : kind === "new_ticket" || kind === "task_changed" ? "event" : (kind as TriggerChipKind);
 
 const sourceName = (source: "github" | "gitlab" | "jira"): string => (source === "github" ? tr("common.github") : source === "gitlab" ? tr("workflow.gitlab") : tr("workflow.jira"));
 
@@ -200,6 +210,10 @@ export function detailLine(step: WfStep): string {
       return k.agent ?? tr("workflow.anyAgentOrTeam");
     case "after_workflow":
       return k.workflow;
+    case "task_changed":
+      return k.project;
+    case "task":
+      return clip(oneLine(k.title), 30);
     case "new_ticket":
       return clip(tr("workflow.everyMinutes", { minutes: k.every_minutes ?? 5 }), 30);
     case "agent":
@@ -324,6 +338,7 @@ export interface Known {
   agents: string[];
   teams: string[];
   workflows: string[];
+  projects: string[];
 }
 
 const overlaps = (a: Pt, b: Pt): boolean => Math.abs(a.x - b.x) < NODE_W + GRID && Math.abs(a.y - b.y) < NODE_H + GRID;
@@ -346,6 +361,8 @@ const TITLES: Record<StepKindName, string> = {
   webhook: tr("workflow.aRequestArrives"),
   event: tr("workflow.aRunEnds"),
   after_workflow: tr("workflow.anotherWorkflowEnds"),
+  task_changed: tr("workflow.aTaskChanges"),
+  task: tr("workflow.makeATask"),
   new_ticket: tr("workflow.aNewTicket"),
   agent: tr("workflow.askTheAgent"),
   team: tr("workflow.askTheTeam"),
@@ -373,6 +390,10 @@ export function defaultKind(kind: StepKindName, known: Known, previous?: string)
       return { type: "event", on: "finished", agent: null };
     case "after_workflow":
       return { type: "after_workflow", workflow: known.workflows[0] ?? "", on: "finished" };
+    case "task_changed":
+      return { type: "task_changed", project: known.projects[0] ?? "", on: "created" };
+    case "task":
+      return { type: "task", project: known.projects[0] ?? "", title: tr("workflow.describeWhatThisStep") };
     case "new_ticket":
       return { type: "new_ticket", source: "github", project: "owner/repository", every_minutes: 5 };
     case "agent":
@@ -404,6 +425,7 @@ export function defaultKind(kind: StepKindName, known: Known, previous?: string)
 export function addStep(spec: WorkflowSpec, kind: StepKindName, known: Known, after?: string, at?: Pt): { spec: WorkflowSpec; id: string } | { error: string } {
   if (spec.steps.length >= MAX_STEPS) return { error: tr("workflow.aWorkflowHasSteps", { MAX_STEPS }) };
   if ((kind === "after_workflow" || kind === "workflow") && known.workflows.length === 0) return { error: tr("workflow.thereIsNoOther") };
+  if ((kind === "task" || kind === "task_changed") && known.projects.length === 0) return { error: tr("workflow.thereIsNoProject") };
   const anchor = after ? spec.steps.find((s) => s.id === after) : undefined;
   const id = uniqueId(kind === "send" ? "message" : kind === "http" ? "request" : kind === "pull_request" ? "pull-request" : kind, spec.steps);
   const prior = anchor && !kindIsTrigger(anchor.kind.type) ? anchor.id : undefined;

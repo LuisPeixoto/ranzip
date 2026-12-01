@@ -43,7 +43,7 @@ import {
   zoomAt,
 } from "./workflow.ts";
 
-const known = { agents: ["researcher"], teams: ["research-desk"], workflows: ["weekly-report"] };
+const known = { agents: ["researcher"], teams: ["research-desk"], workflows: ["weekly-report"], projects: ["OPS"] };
 
 const blank = (): WorkflowSpec => ({ name: "Flow", steps: [{ id: "start", title: "Start by hand", x: 96, y: 32, kind: { type: "manual" } }], edges: [] });
 
