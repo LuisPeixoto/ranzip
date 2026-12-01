@@ -9,8 +9,9 @@ use async_trait::async_trait;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use zorix_core::{
-    AgentSlug, Ask, Autonomy, AutonomyLevel, Edge, ExecutionId, ManualClock, Remind, RunState, Service, Step, StepKind,
-    StepState, TenantId, Then, Timestamp, WaitKind, WaitStatus, WorkflowId, WorkflowSlug, WorkflowSpec, WorkflowStore,
+    AgentSlug, Ask, Autonomy, AutonomyLevel, BudgetPeriod, Edge, ExecutionId, ManualClock, PeriodBudget, Remind,
+    RunState, Service, Step, StepKind, StepState, TenantId, Then, Timestamp, WaitKind, WaitStatus, When, WorkflowId,
+    WorkflowSlug, WorkflowSpec, WorkflowStore,
 };
 use zorix_store::SqliteWorkflowStore;
 use zorix_workflows::{
@@ -992,6 +993,83 @@ async fn a_step_whose_money_is_held_by_another_waits_for_it_instead_of_failing()
     rig.fake.finish(0, "x", 300_000);
     rig.engine.advance(run.id).await.unwrap();
     assert_eq!(rig.fake.start_of(1).max_cost_micros, Some(700_000));
+}
+
+const WEEK_MS: u64 = 7 * 24 * 3600 * 1000;
+
+fn weekly(micros: u64, per_run: Option<u64>) -> WorkflowSpec {
+    let mut s = spec(vec![agent("ask", "go")], vec![edge("start", "ask", None)]);
+    s.period_budget = Some(PeriodBudget { micros, period: BudgetPeriod::Week });
+    s.budget_micros = per_run;
+    s
+}
+
+#[tokio::test]
+async fn a_weekly_budget_caps_each_run_with_what_is_left_and_starts_nothing_once_spent() {
+    let rig = rig();
+    let id = rig.publish(weekly(1_000, None)).await;
+    let start = || StartRequest::manual(id, json!({}));
+    rig.engine.start(start()).await.unwrap();
+    assert_eq!(rig.fake.start_of(0).max_cost_micros, Some(1_000));
+    rig.fake.finish(0, "x", 600);
+    let first = rig.store.runs(&rig.tenant, Some(id), 1).await.unwrap().remove(0);
+    rig.engine.advance(first.id).await.unwrap();
+    rig.engine.start(start()).await.unwrap();
+    assert_eq!(rig.fake.start_of(1).max_cost_micros, Some(400), "what the first run left");
+    rig.fake.finish(1, "y", 400);
+    let second = rig.store.runs(&rig.tenant, Some(id), 2).await.unwrap();
+    for run in second {
+        rig.engine.advance(run.id).await.unwrap();
+    }
+    let error = rig.engine.start(start()).await.unwrap_err().to_string();
+    assert!(error.contains("budget for this week is used up"), "{error}");
+    assert_eq!(rig.fake.started(), 2);
+    assert_eq!(
+        rig.store.runs(&rig.tenant, Some(id), 10).await.unwrap().len(),
+        2,
+        "a run asked by hand leaves no record"
+    );
+    rig.clock.advance(WEEK_MS);
+    rig.engine.start(start()).await.unwrap();
+    assert_eq!(rig.fake.start_of(2).max_cost_micros, Some(1_000), "a new week starts whole");
+}
+
+#[tokio::test]
+async fn runs_going_at_once_hold_their_share_of_the_period() {
+    let rig = rig();
+    let id = rig.publish(weekly(1_000, None)).await;
+    rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    // The first may spend the whole week, so a second cannot start while it works.
+    assert!(rig.engine.start(StartRequest::manual(id, json!({}))).await.is_err());
+
+    let other = rig.publish_again(weekly(1_000, Some(300))).await;
+    for _ in 0..4 {
+        rig.engine.start(StartRequest::manual(other, json!({}))).await.unwrap();
+    }
+    let caps: Vec<_> = (1..5).map(|i| rig.fake.start_of(i).max_cost_micros.unwrap()).collect();
+    assert_eq!(caps, [300, 300, 300, 100]);
+    assert!(rig.engine.start(StartRequest::manual(other, json!({}))).await.is_err());
+}
+
+#[tokio::test]
+async fn a_trigger_with_no_money_left_is_recorded_once_a_period() {
+    let rig = rig();
+    let mut s = weekly(100, None);
+    s.steps[0].kind = StepKind::Schedule { when: When::Every { minutes: 5 }, timezone: Some("UTC".into()) };
+    let id = rig.publish(s).await;
+    let fired = || StartRequest { trigger: Some("start".into()), ..StartRequest::manual(id, json!({})) };
+    rig.engine.start(fired()).await.unwrap();
+    rig.fake.finish(0, "x", 100);
+    let run = rig.store.runs(&rig.tenant, Some(id), 1).await.unwrap().remove(0);
+    rig.engine.advance(run.id).await.unwrap();
+    for _ in 0..3 {
+        assert!(rig.engine.start(fired()).await.is_err());
+    }
+    let runs = rig.store.runs(&rig.tenant, Some(id), 10).await.unwrap();
+    assert_eq!(runs.len(), 2, "one refusal is recorded, not one per fire");
+    let refused = runs.iter().find(|r| r.state == RunState::Failed).unwrap();
+    assert!(refused.error.as_deref().unwrap().contains("used up"), "{:?}", refused.error);
+    assert!(refused.steps["ask"].state == StepState::Skipped && refused.cost_micros == 0);
 }
 
 #[tokio::test]

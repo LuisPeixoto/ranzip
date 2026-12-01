@@ -16,6 +16,10 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 - Up to 8 steps run at the same time.
 - A workflow may have a **budget per run**. Each agent step gets at most what is left of it; steps that start together share it equally, and while a step works its share
   is held, so side by side they cannot spend more than the run's budget. A step whose money is all held waits for what the others leave.
+- A workflow may also have a **budget per day, week or month** (in the computer's zone; a week starts on Monday). A new run gets at
+  most what is left, and while it works it holds its limit, so runs at the same time cannot spend more than the period allows (give
+  runs a limit of their own to let several work at once). A run's cost counts in the period it started. With nothing left, nothing
+  starts: a run asked by hand says why, and a trigger leaves one failed run a period that says the same.
 
 | Kind | What it does |
 |---|---|
@@ -35,7 +39,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | HTTP request | `GET`, `POST`, `PUT`, `PATCH` or `DELETE` |
 | Pull request | Opens a pull or merge request on GitHub or GitLab, as a draft or not. The repository and the target branch are written in the step; the head branch, title and description may use values |
 
-Not yet: an on-call rotation as the approver, and workflow budgets per period.
+Not yet: an on-call rotation as the approver.
 
 ## Cron expressions
 

@@ -1085,6 +1085,7 @@ export interface WorkflowSpec {
   steps: WfStep[];
   edges: WfEdge[];
   budget_micros?: number | null;
+  period_budget?: { micros: number; period: "day" | "week" | "month" } | null;
   saves_minutes?: number | null;
 }
 export interface Workflow {
@@ -1200,6 +1201,8 @@ export interface WfMissing {
 }
 export interface WfDetail {
   workflow: Workflow;
+  /** What the current budget period has spent or holds, when there is one. */
+  period_spent_micros?: number | null;
   versions: WfVersionRow[];
   missing: WfMissing[];
   to_confirm: string[];

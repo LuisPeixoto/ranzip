@@ -20,7 +20,8 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { workflows } from "../../stores/workflows.svelte.ts";
-  import { Badge, Button, Callout, Checkbox, Field, Icon, Input, Modal, Select, Textarea, ToggleRow, TriggerChip, WorkflowCanvas } from "../../ui/index.ts";
+  import { usd } from "../../shell.ts";
+  import { Badge, Button, Callout, Checkbox, Field, Icon, Input, Modal, Segmented, Select, Textarea, ToggleRow, TriggerChip, WorkflowCanvas } from "../../ui/index.ts";
   import {
     type History,
     KINDS,
@@ -255,6 +256,9 @@
 
   const dollars = (micros?: number | null) => (micros ? String(micros / 1_000_000) : "");
   const toMicros = (text: string) => (Number(text) > 0 ? Math.round(Number(text) * 1_000_000) : null);
+  type Period = "day" | "week" | "month";
+  const period = $derived<Period>(spec?.period_budget?.period ?? "week");
+  const setPeriodBudget = (micros: number | null, next: Period) => setField({ period_budget: micros ? { micros, period: next } : null }, "period-budget");
 </script>
 
 <svelte:window {onkeydown} />
@@ -380,6 +384,21 @@
               <Field label={tr("workflows.workflowEditor.minutesSavedPerRun")} hint={tr("workflows.workflowEditor.forTheTimeSaved")}>
                 {#snippet children(f)}<Input id={f.id} type="number" min="0" value={spec?.saves_minutes ? String(spec.saves_minutes) : ""} oninput={(e) => setField({ saves_minutes: Number(e.currentTarget.value) > 0 ? Number(e.currentTarget.value) : null }, "saves")} />{/snippet}
               </Field>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div class="grid grid-cols-2 gap-3">
+                <Field label={tr("workflows.workflowEditor.budgetPerPeriod")} hint={tr("workflows.workflowEditor.emptyNoLimit")}>
+                  {#snippet children(f)}<Input id={f.id} type="number" min="0" step="1" value={dollars(spec?.period_budget?.micros)} oninput={(e) => setPeriodBudget(toMicros(e.currentTarget.value), period)} />{/snippet}
+                </Field>
+                <div>
+                  <p class="mb-1.5 text-sm font-medium">{tr("workflows.workflowEditor.period")}</p>
+                  <Segmented label={tr("workflows.workflowEditor.period")} bind:value={() => period, (v) => setPeriodBudget(spec?.period_budget?.micros ?? null, v as Period)} options={[{ value: "day", label: tr("workflows.workflowEditor.periodDay") }, { value: "week", label: tr("workflows.workflowEditor.periodWeek") }, { value: "month", label: tr("workflows.workflowEditor.periodMonth") }]} />
+                </div>
+              </div>
+              <p class="text-xs text-muted">{tr("workflows.workflowEditor.periodHint")}</p>
+              {#if spec?.period_budget && detail.period_spent_micros != null}
+                <p class="tnum text-xs text-muted">{tr("workflows.workflowEditor.periodSpent", { spent: usd(detail.period_spent_micros), budget: usd(spec.period_budget.micros) })}</p>
+              {/if}
             </div>
             <ToggleRow
               label={tr("common.on")}

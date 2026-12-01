@@ -486,6 +486,20 @@ impl WorkflowStore for SqliteWorkflowStore {
         })
     }
 
+    async fn runs_since(&self, tenant: &TenantId, workflow: WorkflowId, since: Timestamp) -> Result<Vec<WorkflowRun>> {
+        self.with(|db| {
+            let mut statement = db
+                .prepare(
+                    "SELECT doc, revision FROM workflow_runs WHERE tenant = ?1 AND workflow_id = ?2 AND started_at >= ?3",
+                )
+                .map_err(storage)?;
+            let rows = statement
+                .query_map(params![tenant.as_str(), workflow.to_string(), since.millis()], run_from)
+                .map_err(storage)?;
+            rows.map(|row| build_run(row.map_err(storage)?)).collect()
+        })
+    }
+
     async fn runs(&self, tenant: &TenantId, workflow: Option<WorkflowId>, limit: usize) -> Result<Vec<WorkflowRun>> {
         self.with(|db| {
             let limit = i64::try_from(limit.clamp(1, 1000)).unwrap_or(1000);
