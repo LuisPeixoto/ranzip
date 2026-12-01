@@ -54,8 +54,40 @@ impl Price {
     }
 }
 
+/// What a model is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelKind {
+    /// It answers messages.
+    #[default]
+    Chat,
+    /// It turns text into vectors.
+    Embeddings,
+}
+
+/// How long a provider keeps a cached prompt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CacheTtl {
+    /// Five minutes, the usual lifetime.
+    #[serde(rename = "5m")]
+    Short,
+    /// One hour.
+    #[serde(rename = "1h")]
+    Long,
+}
+
+impl CacheTtl {
+    /// The name the provider's API uses.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            CacheTtl::Short => "5m",
+            CacheTtl::Long => "1h",
+        }
+    }
+}
+
 /// Everything known about one model of one provider.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ModelInfo {
     /// The provider instance, such as `anthropic` or `ollama`.
     pub provider: String,
@@ -89,6 +121,19 @@ pub struct ModelInfo {
     /// True when the numbers were assumed rather than reported (for example a server that does not say its window).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub assumed: bool,
+    /// What the model is for. Embedding models are never offered for chat.
+    #[serde(default, skip_serializing_if = "is_chat")]
+    pub kind: ModelKind,
+    /// Turned off by the person: routes skip it and it cannot be asked for by name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub disabled: bool,
+    /// How long the provider keeps a cached prompt for this model, overriding the provider's setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_ttl: Option<CacheTtl>,
+}
+
+fn is_chat(kind: &ModelKind) -> bool {
+    *kind == ModelKind::Chat
 }
 
 impl ModelInfo {
@@ -271,6 +316,7 @@ mod tests {
                 tier: 2,
                 price: None,
                 assumed: false,
+                ..ModelInfo::default()
             })
             .unwrap();
         assert_eq!(custom.cost_micros("ollama", "qwen3", &usage(100, 100)), None);

@@ -163,6 +163,7 @@ pub fn parse_show(provider: &str, name: &str, show: &Value, options: &OllamaOpti
         tier,
         price: None,
         assumed,
+        ..ModelInfo::default()
     })
 }
 
