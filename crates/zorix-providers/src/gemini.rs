@@ -72,7 +72,7 @@ impl GeminiGateway {
 
     /// Ask Google which models exist and what their limits are.
     pub async fn discover(&self, cancel: &CancellationToken) -> Result<Vec<ModelInfo>, ModelError> {
-        let key = resolve_key(&self.secrets, "gemini", &self.key_name).await?;
+        let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
         let mut found = Vec::new();
         let mut page = None::<String>;
         for _ in 0..10 {
@@ -491,7 +491,7 @@ impl ModelGateway for GeminiGateway {
         cancel: CancellationToken,
         sink: Arc<dyn TextSink>,
     ) -> Result<ModelResponse, ModelError> {
-        let key = resolve_key(&self.secrets, "gemini", &self.key_name).await?;
+        let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
         let max_output = self.catalog.get(&self.name, &request.model).map(|m| m.max_output);
         let (body, names) = build_request(&request, &self.options, max_output)?;
         let model = request.model.trim_start_matches("models/");
@@ -514,7 +514,7 @@ impl ModelGateway for GeminiGateway {
         request: zorix_core::EmbeddingRequest,
         cancel: CancellationToken,
     ) -> Result<zorix_core::EmbeddingResponse, ModelError> {
-        let key = resolve_key(&self.secrets, "gemini", &self.key_name).await?;
+        let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
         let model = request.model.trim_start_matches("models/").to_string();
         let inputs = crate::embed::prepare_inputs("gemini", &request, "")?;
         let task = match request.purpose {
