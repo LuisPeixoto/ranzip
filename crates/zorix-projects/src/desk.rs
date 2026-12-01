@@ -16,6 +16,7 @@ impl TaskDesk for ProjectService {
             title: task.title,
             description: task.description,
             state: task.lane,
+            lane: None,
             priority: Default::default(),
             assignee: task.assignee,
             start: None,

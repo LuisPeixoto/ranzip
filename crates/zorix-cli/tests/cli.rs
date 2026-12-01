@@ -1226,3 +1226,24 @@ fn a_skills_packages_are_approved_by_a_person_who_saw_them() {
     assert!(approved.status.success(), "{}", text(&approved.stderr));
     assert!(text(&zorix.run(&["skill", "show", "reports"]).stdout).contains("Approved     by you"));
 }
+
+#[test]
+fn a_projects_board_takes_lanes_of_its_own_and_tasks_move_to_them_by_name() {
+    let zorix = Zorix::new();
+    let ok = |args: &[&str]| {
+        let out = zorix.run(args);
+        assert!(out.status.success(), "{args:?}: {}", text(&out.stderr));
+        text(&out.stdout)
+    };
+    ok(&["project", "create", "REL", "Release"]);
+    let set =
+        ["--set", "Ideas:backlog", "--set", "Ready:backlog", "--set", "Building:in-progress", "--set", "QA:review"];
+    let out = zorix.run(&[&["project", "lanes", "REL"][..], &set].concat());
+    assert!(!out.status.success() && text(&out.stderr).contains("counts as done"), "{}", text(&out.stderr));
+    ok(&[&["project", "lanes", "REL"][..], &set, &["--set", "Shipped:done"]].concat());
+    ok(&["task", "add", "REL", "Write the guide", "--state", "ready"]);
+    let shown = ok(&["project", "show", "REL"]);
+    assert!(shown.contains("Ready (1)") && shown.contains("Ideas (0)"), "{shown}");
+    ok(&["task", "move", "REL-1", "QA"]);
+    assert!(ok(&["project", "show", "REL"]).contains("QA (1)"));
+}

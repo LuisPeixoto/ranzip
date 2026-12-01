@@ -313,6 +313,7 @@ impl Tool for ProjectTool {
                     title: text(&args, "title").unwrap_or_default().to_string(),
                     description: text(&args, "description").unwrap_or_default().to_string(),
                     state: None,
+                    lane: None,
                     priority: text(&args, "priority").map(priority).transpose()?.unwrap_or_default(),
                     assignee: text(&args, "assignee").map(who).transpose()?.flatten(),
                     start: text(&args, "start").map(day).transpose()?.flatten(),
@@ -370,6 +371,7 @@ impl Tool for ProjectTool {
                     text(&args, "to").ok_or_else(|| failed("to is missing."))?.parse().map_err(failed)?;
                 let mv = Move {
                     to: Some(to),
+                    lane: None,
                     index: None,
                     note: text(&args, "note").map(str::to_string),
                     cancel_run: true,

@@ -1,19 +1,20 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
-  import type { TaskState, TaskView } from "../../api.ts";
-  import { LANE_NAME, LANE_TONE, PRIORITY, type SortBy, cardStatus, dayLabel, dueLabel, sortTasks } from "../../project.ts";
+  import type { TaskView } from "../../api.ts";
+  import { type BoardLane, PRIORITY, type SortBy, cardStatus, laneOf, dayLabel, dueLabel, sortTasks } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
   import { Badge, Button, EmptyState, Icon, Sparkbar } from "../../ui/index.ts";
   import WhoAvatar from "./WhoAvatar.svelte";
 
   /** The same tasks as the board, as a table that is read and sorted by column. */
   let {
+    lanes,
     views,
     manager,
     today,
     onopen,
     onadd,
-  }: { views: TaskView[]; manager: string | null; today: string; onopen: (key: string) => void; onadd: (lane: TaskState) => void } = $props();
+  }: { lanes: BoardLane[]; views: TaskView[]; manager: string | null; today: string; onopen: (key: string) => void; onadd: (lane: string) => void } = $props();
 
   let by = $state<SortBy>("key");
   let ascending = $state(true);
@@ -41,7 +42,7 @@
 
 {#if views.length === 0}
   <EmptyState icon="kanban" title={t("projects.projectList.noTasksHere")} text={t("projects.projectList.addATaskOr")}>
-    {#snippet actions()}<Button variant="primary" icon="plus" onclick={() => onadd("backlog")}>{t("common.addTask")}</Button>{/snippet}
+    {#snippet actions()}<Button variant="primary" icon="plus" onclick={() => onadd(lanes[0].id)}>{t("common.addTask")}</Button>{/snippet}
   </EmptyState>
 {:else}
   <div class="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
@@ -83,7 +84,7 @@
                   <span class="flex items-center gap-2"><WhoAvatar who={task.assignee} /><span class="whitespace-nowrap">{projects.face(task.assignee).label}</span></span>
                 {:else}<span class="text-faint">—</span>{/if}
               </td>
-              <td class="px-3.5 py-2.5"><Badge tone={LANE_TONE[task.state]}>{LANE_NAME[task.state]}</Badge></td>
+              <td class="px-3.5 py-2.5"><Badge tone={laneOf(lanes, task).tone}>{laneOf(lanes, task).name}</Badge></td>
               <td class="w-40 px-3.5 py-2.5">
                 <span class="flex items-center gap-2"><Sparkbar value={task.progress} max={100} label={t("common.progress")} class="flex-1" /><span class="tnum w-9 text-right text-xs text-muted">{task.progress}%</span></span>
               </td>
@@ -99,7 +100,7 @@
     </div>
   </div>
   <div class="mt-3 flex items-center justify-between">
-    <Button variant="ghost" size="sm" icon="plus" onclick={() => onadd("backlog")}>{t("common.addTask")}</Button>
+    <Button variant="ghost" size="sm" icon="plus" onclick={() => onadd(lanes[0].id)}>{t("common.addTask")}</Button>
     <span class="text-xs text-muted">{views.length} {views.length === 1 ? "task" : "tasks"}</span>
   </div>
 {/if}

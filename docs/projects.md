@@ -11,12 +11,21 @@ A task adds no new way to run a model. Its run is an **ordinary run**, with its 
 
 - A **project** has a **key** (2 to 5 capitals or digits, starting with a letter: `OPS`), a name, a description, an optional **manager** (an agent), optional start and due dates, and an optional
   **cost limit for each task run**. The key never changes and is never reused. A project can be archived, which hides it and keeps everything.
-- A **task** has a key from its project (`OPS-38`, numbers are never reused, not even after a delete), a title, a description, a **lane**, a priority, who has it, progress, dates, what it waits for,
+- A **task** has a key from its project (`OPS-38`, numbers are never reused, not even after a delete), a title, a description, a **state**, a priority, who has it, progress, dates, what it waits for,
   links, deliverables, its runs and its history.
-- **Lanes** are fixed: *Backlog*, *In progress*, *Review*, *Done*. The rules below depend on what each one means.
+- The **states** are *Backlog*, *In progress*, *Review* and *Done*. The rules below depend on them. The board shows them as four lanes, which a project can
+  [change](#lanes).
 - **Priority** is urgent, high, normal or low, shown as a flag, a word and a tone.
 - **Who has it** is *you*, an agent, a team (through its lead), or nobody. There are no accounts until Phase 16, so *you* is the only person and there is no *Share*.
 - **Dates** are days with no time zone. A late due date turns red and says *Today* or *2 days late*.
+
+## Lanes
+
+A project can have its own lanes (*Edit lanes* on its page): up to 12, in your order, each with a name and what it **counts as**, one of
+the four states. Moving a task into a lane gives it that state, so moving into a lane that counts as *In progress* starts an agent's run.
+Each state keeps at least one lane, so ZORIX can always move a task on: a run that finishes sends its task to the first *Review* lane.
+Removing a lane, or changing what it counts as, never changes a task's state; the task shows in the first lane of its state. Decision:
+[ADR-0068](adr/0068-project-lanes.md).
 
 ## What moves a task
 
@@ -73,11 +82,12 @@ logged in `design/local-additions.md`.
 
 ```
 zorix project list [--archived] | create KEY NAME [--manager A] [--due D] [--cost-limit USD] | show KEY | edit KEY … | archive KEY | restore KEY | remove KEY
+zorix project lanes KEY [--set NAME:STATE]…   shows the lanes, or replaces them in this order
 zorix project ask KEY [PROMPT]       asks the manager to plan, and follows its run
 zorix task list [KEY] [--state S] [--mine] [--needs-you]
 zorix task add KEY TITLE [--assign WHO] [--priority P] [--start D] [--due D] [--after OPS-31] [--state S]
 zorix task show T [--full] | edit T … | comment T TEXT | link T URL | deliver T (--text | --file | --url) | remove T | history KEY|T
-zorix task move T STATE [--note TEXT] [--stop-run] [--no-wait]    follows the run; exit 3 when it waits for a person
+zorix task move T LANE|STATE [--note TEXT] [--stop-run] [--no-wait]    follows the run; exit 3 when it waits for a person
 zorix task restart T [--note TEXT]
 ```
 
@@ -90,4 +100,4 @@ Schema 7: `projects` (with the counter that numbers tasks), `tasks` (with a revi
 
 ## Limits
 
-No custom lanes, recurring tasks or import and export of a project, and no *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.
+No recurring tasks or import and export of a project, and no *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.

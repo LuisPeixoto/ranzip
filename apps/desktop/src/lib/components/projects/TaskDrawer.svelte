@@ -16,9 +16,8 @@
     taskUpdate,
   } from "../../api.ts";
   import {
-    LANES,
-    LANE_NAME,
-    LANE_TONE,
+    boardLanes,
+    laneOf,
     PRIORITIES,
     PRIORITY,
     clock,
@@ -45,6 +44,7 @@
     onask,
   }: { open?: boolean; taskKey: string; project: Project; views: TaskView[]; onask: () => void } = $props();
 
+  const lanes = $derived(boardLanes(project));
   let page = $state<TaskPage | null>(null);
   let fields = $state<TaskFields | null>(null);
   let base = $state("");
@@ -227,7 +227,7 @@
         <Callout tone="info" title={tr("projects.taskDrawer.waitingFor", { value: view.blocked_by.join(', ') })}>{tr("projects.taskDrawer.itsRunStartsBy")}</Callout>
       {/if}
 
-      <Stepper steps={LANES.map((l) => ({ label: l.name }))} current={LANES.findIndex((l) => l.id === task.state)} />
+      <Stepper steps={lanes.map((l) => ({ label: l.name }))} current={lanes.findIndex((l) => l.id === laneOf(lanes, task).id)} />
 
       <div class="grid gap-3.5">
         <Field label={tr("common.title")} required>
@@ -272,7 +272,7 @@
               {#each fields!.depends_on as key (key)}
                 {@const dep = views.find((v) => v.task.key === key)}
                 <Chip onremove={() => (fields!.depends_on = fields!.depends_on.filter((k) => k !== key))}>
-                  <span class="mono mr-1.5 text-2xs text-faint">{key}</span>{#if dep}<Badge tone={LANE_TONE[dep.task.state]} class="h-4.5">{LANE_NAME[dep.task.state]}</Badge>{/if}
+                  <span class="mono mr-1.5 text-2xs text-faint">{key}</span>{#if dep}<Badge tone={laneOf(lanes, dep.task).tone} class="h-4.5">{laneOf(lanes, dep.task).name}</Badge>{/if}
                 </Chip>
               {/each}
               <Select id={f.id} bind:value={pick} class="w-52" onchange={() => { if (pick) { fields!.depends_on = [...fields!.depends_on, pick]; pick = ""; } }}>

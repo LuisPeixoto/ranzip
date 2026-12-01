@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t as tr } from "../../i18n/index.ts";
-  import { type TaskPriority, type TaskState, type TaskView, errorText, taskAdd } from "../../api.ts";
-  import { LANE_NAME, PRIORITIES, PRIORITY, whoKey, whoOf } from "../../project.ts";
+  import { type TaskPriority, type TaskView, errorText, taskAdd } from "../../api.ts";
+  import { type BoardLane, PRIORITIES, PRIORITY, whoKey, whoOf } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Chip, Field, Input, Modal, Segmented, Select, Textarea } from "../../ui/index.ts";
@@ -10,10 +10,13 @@
   let {
     open = $bindable(false),
     project,
+    lanes,
     lane = "backlog",
     tasks,
     onadded,
-  }: { open?: boolean; project: string; lane?: TaskState; tasks: TaskView[]; onadded: (key: string) => void } = $props();
+  }: { open?: boolean; project: string; lanes: BoardLane[]; lane?: string; tasks: TaskView[]; onadded: (key: string) => void } = $props();
+
+  const target = $derived(lanes.find((l) => l.id === lane) ?? lanes[0]);
 
   let title = $state("");
   let description = $state("");
@@ -50,14 +53,15 @@
       const made = await taskAdd(project, {
         title: title.trim(),
         description,
-        state: lane,
+        state: target.counts_as,
+        lane: target.id,
         priority,
         assignee: whoOf(assignee),
         start: start || null,
         due: due || null,
         depends_on: after,
       });
-      toast.ok(`${made.key} added${lane === "in_progress" && runs ? tr("projects.newTaskModal.itsRunIsStarting") : "."}`);
+      toast.ok(`${made.key} added${target.counts_as === "in_progress" && runs ? tr("projects.newTaskModal.itsRunIsStarting") : "."}`);
       open = false;
       onadded(made.key);
     } catch (e) {
@@ -69,7 +73,7 @@
 </script>
 
 <Modal bind:open title={tr("projects.newTaskModal.newTask")} icon="plus" size="md">
-  <p class="mb-4 text-sm text-muted">{tr("projects.newTaskModal.itStartsIn")} {LANE_NAME[lane]}.{runs && lane === "in_progress" ? tr("projects.newTaskModal.itsAgentStartsWorking") : ""}</p>
+  <p class="mb-4 text-sm text-muted">{tr("projects.newTaskModal.itStartsIn")} {target.name}.{runs && target.counts_as === "in_progress" ? tr("projects.newTaskModal.itsAgentStartsWorking") : ""}</p>
   <div class="flex flex-col gap-4">
     <Field label={tr("common.title")} required>
       {#snippet children(f)}<Input id={f.id} bind:value={title} maxlength={200} placeholder={tr("projects.newTaskModal.triageTheIncidentBacklog")} />{/snippet}

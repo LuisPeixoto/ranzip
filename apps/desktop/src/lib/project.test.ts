@@ -6,6 +6,8 @@ import {
   addDays,
   buildTimeline,
   byLane,
+  boardLanes,
+  laneOf,
   cardStatus,
   countsOf,
   dayLabel,
@@ -238,4 +240,12 @@ test("the list sorts by a column and puts tasks with no due date last", () => {
   assert.deepEqual(keys(sortTasks(views, "state", true)), ["OPS-3", "OPS-2", "OPS-1"]);
   assert.deepEqual(keys(sortTasks(views, "progress", false)), ["OPS-1", "OPS-2", "OPS-3"]);
   assert.deepEqual(keys(sortTasks(views, "key", false)), ["OPS-3", "OPS-2", "OPS-1"]);
+});
+
+test("a task shows in its own lane only while that lane is of its state", () => {
+  const lanes = boardLanes({ lanes: [{ id: "a", name: "Ideas", counts_as: "backlog" }, { id: "b", name: "Ready", counts_as: "backlog" }, { id: "c", name: "Doing", counts_as: "in_progress" }] });
+  assert.equal(laneOf(lanes, { state: "backlog", lane: "b" }).name, "Ready");
+  assert.equal(laneOf(lanes, { state: "in_progress", lane: "b" }).name, "Doing");
+  assert.equal(laneOf(lanes, { state: "backlog", lane: null }).name, "Ideas");
+  assert.deepEqual(boardLanes({ lanes: [] }).map((l) => l.id), ["backlog", "in_progress", "review", "done"]);
 });

@@ -14,7 +14,7 @@ pub mod tools;
 pub use links::{HubPullReader, PullReader, PullState};
 pub use rules::{LinkKind, sentence};
 pub use service::{
-    Board, Counts, LinkState, ManagerRun, Move, NewProject, NewTask, ProjectCard, ProjectFields, ProjectService,
-    RUN_GOING, RunShaper, TaskDetail, TaskFields, TaskIndexRow, TaskNeed, TaskView,
+    Board, Counts, LaneDraft, LinkState, ManagerRun, Move, NewProject, NewTask, ProjectCard, ProjectFields,
+    ProjectService, RUN_GOING, RunShaper, TaskDetail, TaskFields, TaskIndexRow, TaskNeed, TaskView,
 };
 pub use tools::{ProjectTicker, project_tools};

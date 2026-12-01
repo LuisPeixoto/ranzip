@@ -169,7 +169,7 @@ Workflows: list, show, create, edit, import, export, versions, diff, publish, ro
 
 ### `zorix project …`, `zorix task …`
 
-Projects: list, create, show, edit, archive, restore, remove and ask. Tasks: list, add, show, edit, move, restart, comment, link, deliver, remove and history. `task move` to *In progress*,
+Projects: list, create, show, edit, lanes, archive, restore, remove and ask. Tasks: list, add, show, edit, move, restart, comment, link, deliver, remove and history. `task move` to *In progress*,
 `task restart` and `project ask` start a run and follow it (exit 3 when it waits for a person); the rest needs no engine. See [projects](projects.md#the-command-line).
 
 ### `zorix org …`, `zorix worker …`
