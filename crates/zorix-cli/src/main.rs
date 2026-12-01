@@ -11,6 +11,7 @@ mod integrations;
 mod mcp_serve;
 mod memory;
 mod projects;
+mod provider_connect;
 mod providers;
 mod render;
 mod serve;
