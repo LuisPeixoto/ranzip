@@ -629,7 +629,8 @@ async fn add(service: &WorkflowService, printer: Printer, template: &str) -> Res
 async fn open(home: &Path, tenant: &TenantId, model: &ModelArgs) -> Result<(crate::app::App, Workflows), CliError> {
     let app = open_engine(home, tenant, model)?;
     let (hub, engine, router) = (app.hub.clone(), app.engine.clone(), app.router.clone());
-    let workflows = Workflows::open(home, tenant.clone(), hub, engine, router, app.workforce.clone())?;
+    let workflows =
+        Workflows::open(home, tenant.clone(), hub, engine, router, app.workforce.clone(), app.projects.clone())?;
     Ok((app, workflows))
 }
 

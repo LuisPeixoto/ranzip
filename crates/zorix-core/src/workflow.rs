@@ -15,6 +15,7 @@ use crate::agent::AgentSlug;
 use crate::approval::canonical_hash;
 use crate::error::{Error, Result};
 use crate::ids::{ExecutionId, TenantId, WaitId, WorkflowId, WorkflowRunId};
+use crate::project::{ProjectKey, TaskState, Who};
 use crate::time::Timestamp;
 
 /// Most steps (triggers included) in one workflow.
@@ -357,6 +358,22 @@ pub enum StepKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_cost_micros: Option<u64>,
     },
+    /// Makes a task in a project. One that starts a run is confirmed when publishing, or asks first.
+    Task {
+        /// The project. It is written here, never taken from data.
+        project: ProjectKey,
+        /// Its title, as `{{…}}` text.
+        title: String,
+        /// What to do, as `{{…}}` text.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        description: String,
+        /// Who has it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        assign: Option<Who>,
+        /// The lane it starts in; Backlog when empty.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lane: Option<TaskState>,
+    },
     /// Stops until a person approves.
     Approval {
         /// What is being asked; may use `{{…}}` templates.
@@ -415,6 +432,16 @@ pub enum StepKind {
         /// Whether a person approves each request.
         #[serde(default)]
         ask: Ask,
+    },
+    /// Starts when a task of a project is made or moves.
+    TaskChanged {
+        /// The project.
+        project: ProjectKey,
+        /// What happens to it.
+        on: TaskOn,
+        /// Only moves into this lane; any when empty.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<TaskState>,
     },
     /// Starts when an issue is created in a repository or project (looked for every few minutes).
     NewTicket {
@@ -506,13 +533,16 @@ impl StepKind {
             | StepKind::Webhook { .. }
             | StepKind::Event { .. }
             | StepKind::AfterWorkflow { .. }
-            | StepKind::NewTicket { .. } => StepClass::Trigger,
+            | StepKind::NewTicket { .. }
+            | StepKind::TaskChanged { .. } => StepClass::Trigger,
             StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. } | StepKind::Workflow { .. } => {
                 StepClass::Agent
             }
             StepKind::Condition { .. } | StepKind::Wait { .. } => StepClass::Logic,
             StepKind::Approval { .. } | StepKind::Question { .. } => StepClass::Approval,
-            StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. } => StepClass::Action,
+            StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. } | StepKind::Task { .. } => {
+                StepClass::Action
+            }
         }
     }
 
@@ -530,6 +560,8 @@ impl StepKind {
             StepKind::Event { .. } => "event",
             StepKind::AfterWorkflow { .. } => "after_workflow",
             StepKind::NewTicket { .. } => "new_ticket",
+            StepKind::TaskChanged { .. } => "task_changed",
+            StepKind::Task { .. } => "task",
             StepKind::Agent { .. } => "agent",
             StepKind::Team { .. } => "team",
             StepKind::Condition { .. } => "condition",
@@ -573,6 +605,11 @@ impl StepKind {
                 };
                 format!("{name} · new issue in {project}")
             }
+            StepKind::TaskChanged { project, on, to } => match (on, to) {
+                (TaskOn::Created, _) => format!("New task in {project}"),
+                (TaskOn::Moved, Some(to)) => format!("{project} task to {}", to.as_str().replace('_', " ")),
+                (TaskOn::Moved, None) => format!("{project} task moves"),
+            },
             _ => return None,
         })
     }
@@ -585,6 +622,14 @@ impl StepKind {
                 | StepKind::Http { ask: Ask::Never, .. }
                 | StepKind::PullRequest { ask: Ask::Never, .. }
                 | StepKind::Approval { remind: Some(_), .. }
+        ) || self.starts_a_run()
+    }
+
+    /// A task step that puts an agent or a team to work.
+    pub fn starts_a_run(&self) -> bool {
+        matches!(
+            self,
+            StepKind::Task { assign: Some(who), lane: Some(TaskState::InProgress), .. } if who.runs()
         )
     }
 }
@@ -626,6 +671,16 @@ pub struct Edge {
     /// `yes` or `no` on the edges of a condition.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+}
+
+/// What happens to a task that starts a workflow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskOn {
+    /// It is made.
+    Created,
+    /// It moves to another lane.
+    Moved,
 }
 
 /// How long a budget period lasts.
@@ -932,6 +987,17 @@ fn validate_kind(step: &Step) -> Result<()> {
             text_ok(&format!("Step {id}: the prompt"), prompt, MAX_TEXT)?;
             if *max_cost_micros == Some(0) {
                 return bad(format!("Step {id}: a cost limit of zero lets nothing run."));
+            }
+        }
+        StepKind::TaskChanged { on, to, .. } => {
+            if to.is_some() && *on == TaskOn::Created {
+                return bad(format!("Step {id}: a lane to move to goes with a task that moves."));
+            }
+        }
+        StepKind::Task { title, description, .. } => {
+            text_ok(&format!("Step {id}: the task's title"), title, 200)?;
+            if description.chars().count() > MAX_TEXT {
+                return bad(format!("Step {id}: the description is too long."));
             }
         }
         StepKind::Workflow { input, max_cost_micros, .. } => {

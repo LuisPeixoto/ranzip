@@ -11,11 +11,13 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
     Action, AgentBinding, AgentId, AgentSlug, ExecutionId, ManualClock, NeedsYou, Permission, ProjectEventKind,
-    ProjectKey, RunOutcome, TaskKey, TaskState, TenantId, Timestamp, Tool, ToolCallId, ToolContext, Who, access,
+    ProjectKey, RunOutcome, TaskKey, TaskState, TenantId, Timestamp, Tool, ToolCallId, ToolContext, Who, WorkflowRunId,
+    access,
 };
 use zorix_projects::{Move, NewProject, NewTask, ProjectService, RUN_GOING, TaskFields, project_tools};
 use zorix_store::SqliteProjectStore;
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target, ToolCall};
+use zorix_workflows::{TaskDesk, WorkflowTask};
 
 #[derive(Default)]
 struct World {
@@ -584,4 +586,40 @@ async fn what_needs_a_person_and_the_index_of_tasks_span_the_active_projects() {
     rig.service.update_project(&web, fields, None).await.unwrap();
     assert_eq!(rig.service.needing_you().await.unwrap().len(), 1);
     assert_eq!(rig.service.index().await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn a_task_a_workflow_made_runs_as_that_workflows_and_its_history_is_readable() {
+    let rig = rig();
+    let key = project(&rig, "OPS").await;
+    let desk: &dyn TaskDesk = rig.service.as_ref();
+    let (none, start) = desk.changes(&key, None).await.unwrap();
+    assert!(none.is_empty() && start > 0, "a first look only notes where the history is");
+
+    let run = WorkflowRunId::new();
+    let task = desk
+        .create(WorkflowTask {
+            project: key.clone(),
+            title: "Look at the disk".into(),
+            description: "It is full.".into(),
+            assignee: Some(scout()),
+            lane: Some(TaskState::InProgress),
+            run,
+        })
+        .await
+        .unwrap();
+    assert_eq!(rig.fake.started(), 1);
+    assert_eq!(
+        rig.fake.start_of(0).metadata.get("workflow_run"),
+        Some(&run.to_string()),
+        "its end must not start another workflow"
+    );
+
+    let (changes, newest) = desk.changes(&key, Some(start)).await.unwrap();
+    assert!(newest > start);
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    let made = &changes[0];
+    assert_eq!((&made.task, made.from, made.to), (&task, None, TaskState::InProgress));
+    assert_eq!(made.workflow_run, Some(run));
+    assert!(desk.exists(&key).await && !desk.exists(&ProjectKey::new("NONE").unwrap()).await);
 }

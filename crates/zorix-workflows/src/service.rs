@@ -4,12 +4,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use crate::launcher::TaskDesk;
 use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 use zorix_core::{
     AgentSlug, AgentStore, Clock, Confirm, ConnectionKind, Error, IntegrationStore, PeriodBudget, Result, RunState,
-    Service, StepKind, TenantId, Timestamp, WaitKind, Workflow, WorkflowId, WorkflowRun, WorkflowSlug, WorkflowSpec,
-    WorkflowStore, WorkflowVersion,
+    Service, StepKind, TaskOn, TenantId, Timestamp, WaitKind, Workflow, WorkflowId, WorkflowRun, WorkflowSlug,
+    WorkflowSpec, WorkflowStore, WorkflowVersion,
 };
 use zorix_hub::Hub;
 
@@ -212,12 +213,19 @@ pub struct WorkflowService {
     hub: Arc<Hub>,
     tenant: TenantId,
     clock: Arc<dyn Clock>,
+    tasks: Option<Arc<dyn TaskDesk>>,
 }
 
 impl WorkflowService {
     /// A service for one tenant.
     pub fn new(store: Arc<dyn WorkflowStore>, tenant: TenantId, hub: Arc<Hub>, clock: Arc<dyn Clock>) -> Self {
-        Self { store, tenant, hub, clock }
+        Self { store, tenant, hub, clock, tasks: None }
+    }
+
+    /// Where the projects that steps name are looked up.
+    pub fn with_tasks(mut self, tasks: Arc<dyn TaskDesk>) -> Self {
+        self.tasks = Some(tasks);
+        self
     }
 
     /// What the period of `budget` that holds now has spent or holds for working runs.
@@ -413,7 +421,21 @@ impl WorkflowService {
     /// Turn triggers on or off.
     pub async fn set_enabled(&self, id: WorkflowId, enabled: bool) -> Result<()> {
         self.store.set_enabled(&self.tenant, id, enabled, self.clock.now()).await?;
+        if enabled {
+            self.forget_task_cursors(id).await?;
+        }
         self.store.clear_trigger_states(&self.tenant, id).await
+    }
+
+    /// Task triggers of a workflow turned on again start from now: what happened while it was off is history.
+    async fn forget_task_cursors(&self, id: WorkflowId) -> Result<()> {
+        let Some(workflow) = self.store.workflow(&self.tenant, id).await? else { return Ok(()) };
+        let Some(live) = workflow.live_version else { return Ok(()) };
+        let Some(version) = self.store.version(&self.tenant, id, live).await? else { return Ok(()) };
+        for trigger in version.spec.triggers().filter(|t| matches!(t.kind, StepKind::TaskChanged { .. })) {
+            self.store.set_meta(&self.tenant, &crate::host::task_cursor_key(id, &trigger.id), "").await?;
+        }
+        Ok(())
     }
 
     /// Delete a workflow.
@@ -551,6 +573,13 @@ impl WorkflowService {
                 StepKind::Team { team, .. } => {
                     if self.hub.agents.team(&self.tenant, team).await?.is_none() {
                         out.push(Missing { step: step.id.clone(), kind: "team", name: team.to_string() });
+                    }
+                }
+                StepKind::Task { project, .. } | StepKind::TaskChanged { project, .. } => {
+                    if let Some(tasks) = &self.tasks
+                        && !tasks.exists(project).await
+                    {
+                        out.push(Missing { step: step.id.clone(), kind: "project", name: project.to_string() });
                     }
                 }
                 StepKind::Workflow { workflow, .. } => {
@@ -791,6 +820,30 @@ fn settings(kind: &StepKind) -> Vec<(&'static str, String)> {
                 out.push(("cost limit", format!("${:.2}", *cap as f64 / 1_000_000.0)));
             }
             out.push(("prompt", prompt.clone()));
+        }
+        StepKind::TaskChanged { project, on, to } => {
+            out.push(("project", project.to_string()));
+            let when = match on {
+                TaskOn::Created => "made",
+                TaskOn::Moved => "moved",
+            };
+            out.push(("when a task is", when.to_string()));
+            if let Some(to) = to {
+                out.push(("to", to.as_str().to_string()));
+            }
+        }
+        StepKind::Task { project, title, description, assign, lane } => {
+            out.push(("project", project.to_string()));
+            out.push(("title", title.clone()));
+            if !description.is_empty() {
+                out.push(("description", description.clone()));
+            }
+            if let Some(who) = assign {
+                out.push(("assigned to", who.label()));
+            }
+            if let Some(lane) = lane {
+                out.push(("lane", lane.as_str().to_string()));
+            }
         }
         StepKind::Workflow { workflow, input, max_cost_micros } => {
             out.push(("workflow", workflow.to_string()));

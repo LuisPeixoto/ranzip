@@ -7,6 +7,7 @@
     agentsList,
     errorText,
     teamsList,
+    projectsOverview,
     workflowDetail,
     workflowExport,
     workflowHost,
@@ -48,7 +49,7 @@
   let detail = $state<WfDetail | null>(null);
   let spec = $state<WorkflowSpec | null>(null);
   let host = $state<HostInfo | null>(null);
-  let known = $state<Known>({ agents: [], teams: [], workflows: [] });
+  let known = $state<Known>({ agents: [], teams: [], workflows: [], projects: [] });
   let selected = $state<string | null>(null);
   let selectedEdge = $state<{ from: string; to: string } | null>(null);
   let history = $state<History<WorkflowSpec>>(emptyHistory());
@@ -74,11 +75,11 @@
 
   async function load() {
     try {
-      const [fresh, agents, teams, overview, hostInfo] = await Promise.all([workflowDetail(id), agentsList(), teamsList(), workflowsOverview(), workflowHost()]);
+      const [fresh, agents, teams, overview, hostInfo, projects] = await Promise.all([workflowDetail(id), agentsList(), teamsList(), workflowsOverview(), workflowHost(), projectsOverview()]);
       detail = fresh;
       spec = structuredClone($state.snapshot(fresh.workflow.draft));
       history = emptyHistory();
-      known = { agents: agents.map((a) => a.slug), teams: teams.map((t) => t.team.slug), workflows: overview.cards.map((c) => c.workflow.slug).filter((s) => s !== fresh.workflow.slug) };
+      known = { agents: agents.map((a) => a.slug), teams: teams.map((t) => t.team.slug), workflows: overview.cards.map((c) => c.workflow.slug).filter((s) => s !== fresh.workflow.slug), projects: projects.map((c) => c.project.key) };
       host = hostInfo;
       selected = null;
       selectedEdge = null;
@@ -254,6 +255,8 @@
     }
   }
 
+  const canAdd = (kind: string) =>
+    kind === "after_workflow" || kind === "workflow" ? known.workflows.length > 0 : kind === "task" || kind === "task_changed" ? known.projects.length > 0 : true;
   const dollars = (micros?: number | null) => (micros ? String(micros / 1_000_000) : "");
   const toMicros = (text: string) => (Number(text) > 0 ? Math.round(Number(text) * 1_000_000) : null);
   type Period = "day" | "week" | "month";
@@ -311,8 +314,8 @@
                   type="button"
                   draggable="true"
                   class="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-line bg-panel px-2 py-1.5 text-left text-sm font-medium shadow-sm transition duration-150 outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
-                  disabled={k.kind === "after_workflow" && known.workflows.length === 0}
-                  title={k.kind === "after_workflow" && known.workflows.length === 0 ? tr("workflows.workflowEditor.thereIsNoOther") : tr("workflows.workflowEditor.addToTheCanvas")}
+                  disabled={!canAdd(k.kind)}
+                  title={canAdd(k.kind) ? tr("workflows.workflowEditor.addToTheCanvas") : k.kind === "after_workflow" || k.kind === "workflow" ? tr("workflows.workflowEditor.thereIsNoOther") : tr("workflow.thereIsNoProject")}
                   ondragstart={(e) => e.dataTransfer?.setData("application/x-zorix-step", k.kind)}
                   onclick={() => addFromPalette(k.kind)}
                 >

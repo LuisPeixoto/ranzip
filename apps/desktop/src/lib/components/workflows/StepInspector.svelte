@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { LANES } from "../../project.ts";
   import { t as tr } from "../../i18n/index.ts";
-  import { type Day, type HostInfo, type StepKind, type WfStepHistory, type WorkflowSpec, errorText, workflowStepHistory, workflowWebhook } from "../../api.ts";
+  import { type Day, type HostInfo, type StepKind, type WfStepHistory, type Who, type WorkflowSpec, errorText, workflowStepHistory, workflowWebhook } from "../../api.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Callout, Chip, Field, Icon, IconButton, Input, Segmented, Select, Switch, Textarea, ToggleRow } from "../../ui/index.ts";
   import {
@@ -154,6 +155,13 @@
     if (mode === "workflow") setKind({ type: "after_workflow", workflow: known.workflows[0] ?? "", on: kind.on });
     else setKind({ type: "event", on: kind.on, agent: null });
   }
+  const whoValue = (who: Who | null | undefined) => (!who ? "" : who.type === "you" ? "you" : `${who.type}:${who.slug}`);
+  const whoFrom = (value: string): Who | null => {
+    if (!value) return null;
+    if (value === "you") return { type: "you" };
+    const [type, slug] = value.split(":");
+    return { type: type as "agent" | "team", slug };
+  };
   const optionsOf = (list: string[], current: string) => (current && !list.includes(current) ? [current, ...list] : list);
 </script>
 
@@ -349,6 +357,59 @@
       <Field label={tr("common.model")} hint={tr("workflows.stepInspector.emptyTheAgentS")}>
         {#snippet children(f)}<Input id={f.id} mono value={kind.model ?? ""} placeholder="provider/model" oninput={(e) => set({ model: orNull(e.currentTarget.value) })} />{/snippet}
       </Field>
+    {:else if kind.type === "task_changed" || kind.type === "task"}
+      <Field label={tr("workflows.stepInspector.project")}>
+        {#snippet children(f)}
+          <Select id={f.id} value={kind.project} onchange={(e) => set({ project: e.currentTarget.value })}>
+            {#each optionsOf(known.projects, kind.project) as key (key)}<option value={key}>{key}</option>{/each}
+          </Select>
+        {/snippet}
+      </Field>
+      {#if kind.type === "task_changed"}
+        <div>
+          <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.startsWhen")}</p>
+          <Segmented label={tr("workflows.stepInspector.startsWhen")} bind:value={() => kind.on, (on) => setKind({ type: "task_changed", project: kind.project, on: on as "created" | "moved" })} options={[{ value: "created", label: tr("workflows.stepInspector.aTaskIsMade") }, { value: "moved", label: tr("workflows.stepInspector.aTaskMoves") }]} />
+        </div>
+        {#if kind.on === "moved"}
+          <Field label={tr("workflows.stepInspector.toWhichLane")}>
+            {#snippet children(f)}
+              <Select id={f.id} value={kind.to ?? ""} onchange={(e) => set({ to: orNull(e.currentTarget.value) })}>
+                <option value="">{tr("workflows.stepInspector.anyLane")}</option>
+                {#each LANES as lane (lane.id)}<option value={lane.id}>{lane.name}</option>{/each}
+              </Select>
+            {/snippet}
+          </Field>
+        {/if}
+      {:else}
+        <Field label={tr("workflows.stepInspector.taskTitle")} hint={tr("workflows.stepInspector.useTriggerPayloadTitle", { value: '{{', value2: '}}' })}>
+          {#snippet children(f)}<Input id={f.id} value={kind.title} oninput={(e) => set({ title: e.currentTarget.value })} />{/snippet}
+        </Field>
+        <Field label={tr("common.whatToAsk")}>
+          {#snippet children(f)}<Textarea id={f.id} rows={4} value={kind.description ?? ""} oninput={(e) => set({ description: e.currentTarget.value })} />{/snippet}
+        </Field>
+        <div class="grid grid-cols-2 gap-3">
+          <Field label={tr("workflows.stepInspector.assignee")}>
+            {#snippet children(f)}
+              <Select id={f.id} value={whoValue(kind.assign)} onchange={(e) => set({ assign: whoFrom(e.currentTarget.value) })}>
+                <option value="">{tr("workflows.stepInspector.nobody")}</option>
+                <option value="you">{tr("workflows.stepInspector.you")}</option>
+                {#each known.agents as slug (slug)}<option value={`agent:${slug}`}>{slug}</option>{/each}
+                {#each known.teams as slug (slug)}<option value={`team:${slug}`}>{slug}</option>{/each}
+              </Select>
+            {/snippet}
+          </Field>
+          <Field label={tr("workflows.stepInspector.lane")}>
+            {#snippet children(f)}
+              <Select id={f.id} value={kind.lane ?? "backlog"} onchange={(e) => set({ lane: e.currentTarget.value })}>
+                {#each LANES as lane (lane.id)}<option value={lane.id}>{lane.name}</option>{/each}
+              </Select>
+            {/snippet}
+          </Field>
+        </div>
+        {#if kind.lane === "in_progress" && kind.assign && kind.assign.type !== "you"}
+          <p class="text-xs text-warn">{tr("workflows.stepInspector.thisStartsWork")}</p>
+        {/if}
+      {/if}
     {:else if kind.type === "workflow"}
       <Field label={tr("workflows.stepInspector.whichWorkflow")} hint={tr("workflows.stepInspector.itsPublishedVersion")}>
         {#snippet children(f)}

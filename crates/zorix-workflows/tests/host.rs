@@ -10,15 +10,16 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use sha2::Sha256;
 use zorix_core::{
-    AgentSlug, Day, Edge, EventOn, ExecutionId, ManualClock, Result, RunState, Step, StepKind, TenantId, TicketSource,
-    Timestamp, When, WorkflowId, WorkflowSlug, WorkflowSpec, WorkflowStore,
+    AgentSlug, Day, Edge, EventOn, ExecutionId, ManualClock, ProjectKey, Result, RunState, Step, StepKind, TaskKey,
+    TaskOn, TaskState, TenantId, TicketSource, Timestamp, When, WorkflowId, WorkflowRunId, WorkflowSlug, WorkflowSpec,
+    WorkflowStore,
 };
 use zorix_providers::MemoryStore;
 use zorix_store::SqliteWorkflowStore;
 use zorix_workflows::host::{TicketError, TicketFeed, TicketLook};
 use zorix_workflows::{
-    ExecutionFeed, FinishedExecution, HostConfig, Outcome, RunStart, StepLauncher, ToolCall, WorkflowEngine,
-    WorkflowHost,
+    ExecutionFeed, FinishedExecution, HostConfig, Outcome, RunStart, StepLauncher, TaskChange, TaskDesk, ToolCall,
+    WorkflowEngine, WorkflowHost, WorkflowTask,
 };
 
 #[derive(Default)]
@@ -710,4 +711,112 @@ async fn new_tickets_start_a_run_each_once_when_due_and_failures_wait_longer() {
     rig.host.beat_now().await.unwrap();
     assert_eq!(tickets.cursors.lock().len(), looked + 1);
     assert_eq!(tickets.cursors.lock().last().unwrap(), &Some(json!("c3")));
+}
+
+/// A project's history, written by the test.
+#[derive(Default)]
+struct Desk(Mutex<Vec<TaskChange>>);
+
+impl Desk {
+    fn push(&self, from: Option<TaskState>, to: TaskState, by_person: bool, workflow_run: Option<WorkflowRunId>) {
+        let mut all = self.0.lock();
+        let seq = all.len() as u64 + 1;
+        let task = TaskKey::new(ProjectKey::new("OPS").unwrap(), seq as u32).unwrap();
+        all.push(TaskChange { seq, task, title: format!("T{seq}"), from, to, by_person, workflow_run });
+    }
+}
+
+#[async_trait]
+impl TaskDesk for Desk {
+    async fn create(&self, task: WorkflowTask) -> std::result::Result<TaskKey, String> {
+        self.push(None, task.lane.unwrap_or(TaskState::Backlog), true, Some(task.run));
+        Ok(self.0.lock().last().unwrap().task.clone())
+    }
+    async fn changes(&self, _: &ProjectKey, after: Option<u64>) -> std::result::Result<(Vec<TaskChange>, u64), String> {
+        let all = self.0.lock();
+        let newest = all.len() as u64;
+        Ok((all.iter().filter(|c| after.is_some_and(|a| c.seq > a)).cloned().collect(), newest))
+    }
+    async fn exists(&self, _: &ProjectKey) -> bool {
+        true
+    }
+}
+
+async fn task_rig() -> (Rig, Arc<Desk>, Arc<WorkflowEngine>) {
+    let tenant = TenantId::new("local").unwrap();
+    let store = Arc::new(SqliteWorkflowStore::open_in_memory().unwrap());
+    let fake = Fake::default();
+    let clock = Arc::new(ManualClock::new(Timestamp(START)));
+    let desk = Arc::new(Desk::default());
+    let engine = WorkflowEngine::new(store.clone(), Arc::new(fake.clone()), clock.clone(), tenant.clone());
+    let engine = Arc::new(engine.with_tasks(desk.clone()));
+    let feed = Feed::default();
+    let config = HostConfig { webhook: None, tick: Duration::from_secs(3600), tickers: Vec::new(), tickets: None };
+    let secrets = Arc::new(MemoryStore::default());
+    let host =
+        WorkflowHost::start(engine.clone(), Arc::new(feed.clone()), secrets, clock.clone(), config).await.unwrap();
+    (Rig { host, store, clock, feed, fake, tenant }, desk, engine)
+}
+
+fn on_new_task() -> StepKind {
+    StepKind::TaskChanged { project: ProjectKey::new("OPS").unwrap(), on: TaskOn::Created, to: None }
+}
+
+#[tokio::test]
+async fn a_new_task_starts_the_workflow_once_and_what_was_there_before_does_not() {
+    let (rig, desk, _) = task_rig().await;
+    desk.push(None, TaskState::Backlog, true, None);
+    let id = rig.publish("triage", with_trigger(on_new_task()), true).await;
+    rig.host.beat_now().await.unwrap();
+    assert!(rig.runs_of(id).await.is_empty(), "history is not news");
+    desk.push(None, TaskState::Backlog, true, None);
+    desk.push(Some(TaskState::Backlog), TaskState::Done, true, None);
+    rig.host.beat_now().await.unwrap();
+    rig.host.beat_now().await.unwrap();
+    let runs = rig.runs_of(id).await;
+    assert_eq!(runs.len(), 1);
+    assert_eq!((runs[0].fired.payload["task"].as_str(), runs[0].chain), (Some("OPS-2"), 0));
+}
+
+#[tokio::test]
+async fn many_changes_are_taken_a_few_at_a_time_and_none_is_lost() {
+    let (rig, desk, _) = task_rig().await;
+    let id = rig.publish("triage", with_trigger(on_new_task()), true).await;
+    rig.host.beat_now().await.unwrap();
+    for _ in 0..25 {
+        desk.push(None, TaskState::Backlog, true, None);
+    }
+    rig.host.beat_now().await.unwrap();
+    assert_eq!(rig.runs_of(id).await.len(), 20);
+    rig.host.beat_now().await.unwrap();
+    assert_eq!(rig.runs_of(id).await.len(), 25);
+}
+
+#[tokio::test]
+async fn workflows_that_make_each_others_tasks_stop_at_the_chain_limit() {
+    let (rig, desk, engine) = task_rig().await;
+    let make = |name: &str| {
+        let mut spec = with_trigger(on_new_task());
+        spec.name = name.into();
+        spec.steps[1].kind = StepKind::Task {
+            project: ProjectKey::new("OPS").unwrap(),
+            title: "again".into(),
+            description: String::new(),
+            assign: None,
+            lane: None,
+        };
+        spec
+    };
+    rig.publish("ping", make("Ping"), true).await;
+    rig.publish("pong", make("Pong"), true).await;
+    rig.host.beat_now().await.unwrap();
+    desk.push(None, TaskState::Backlog, true, None);
+    for _ in 0..12 {
+        rig.host.beat_now().await.unwrap();
+        engine.tick().await.unwrap();
+    }
+    let runs = rig.store.runs(&rig.tenant, None, 100).await.unwrap();
+    assert!(runs.iter().any(|r| r.chain == 4), "they did start each other");
+    assert!(runs.iter().all(|r| r.chain <= 4), "{:?}", runs.iter().map(|r| r.chain).collect::<Vec<_>>());
+    assert!(desk.0.lock().len() <= 31, "bounded: {}", desk.0.lock().len());
 }

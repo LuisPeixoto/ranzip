@@ -18,8 +18,8 @@ use zorix_core::{
 use crate::expr::Expr;
 use crate::graph::{Readiness, readiness};
 use crate::launcher::{
-    Outcome, RunRestrictor, RunStart, StepLauncher, Target, ToolCall, authority_is_literal, http_call,
-    pull_request_call, send_call,
+    CREATE_TASK, Outcome, RunRestrictor, RunStart, StepLauncher, Target, TaskDesk, ToolCall, WorkflowTask,
+    authority_is_literal, http_call, pull_request_call, send_call,
 };
 use crate::schedule::next_time_of_day;
 use crate::template::{render, render_prompt, render_value};
@@ -101,6 +101,7 @@ pub struct WorkflowEngine {
     locks: Mutex<HashMap<WorkflowRunId, Arc<tokio::sync::Mutex<()>>>>,
     /// Narrows what agent runs may do, when the workers have a say.
     restrictor: Option<Arc<dyn RunRestrictor>>,
+    tasks: Option<Arc<dyn TaskDesk>>,
     /// Held while a run with a period budget is measured and written, so two cannot take the same money.
     budget_gate: tokio::sync::Mutex<()>,
 }
@@ -148,6 +149,7 @@ impl WorkflowEngine {
             tenant,
             locks: Mutex::new(HashMap::new()),
             restrictor: None,
+            tasks: None,
             budget_gate: Default::default(),
         }
     }
@@ -345,8 +347,13 @@ impl WorkflowEngine {
                 .steps
                 .iter()
                 .filter(|s| {
-                    matches!(s.kind, StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. })
-                        && run.steps[&s.id].state == StepState::Running
+                    matches!(
+                        s.kind,
+                        StepKind::Send { .. }
+                            | StepKind::Http { .. }
+                            | StepKind::PullRequest { .. }
+                            | StepKind::Task { .. }
+                    ) && run.steps[&s.id].state == StepState::Running
                 })
                 .cloned()
                 .collect();
@@ -941,6 +948,18 @@ impl WorkflowEngine {
                 }
                 Err(error) => self.fail(run, id, error.to_string(), now),
             },
+            // A task that starts no run changes only this computer's board: it is made at once, except in a test. One that puts
+            // somebody to work spends money, so it needs what an action that runs alone needs.
+            StepKind::Task { .. } => match self.action_call(&step, &ctx) {
+                Ok(call) => {
+                    if !run.test && (!step.kind.starts_a_run() || self.confirmed(run, &step).await?) {
+                        self.execute_action(run, id, call, now).await?;
+                    } else {
+                        self.ask_first(run, &step, call, now).await?;
+                    }
+                }
+                Err(error) => self.fail(run, id, error, now),
+            },
             StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. } => {
                 match self.action_call(&step, &ctx) {
                     Ok(call) => {
@@ -953,21 +972,7 @@ impl WorkflowEngine {
                         if ask == Ask::Never && self.confirmed(run, &step).await? {
                             self.execute_action(run, id, call, now).await?;
                         } else {
-                            let message = describe_call(&step, &call);
-                            let shown = json!({"tool": call.tool, "arguments": call.arguments});
-                            self.open_wait(
-                                run,
-                                &step,
-                                WaitKind::Action,
-                                message,
-                                shown,
-                                None,
-                                Then::Refuse,
-                                None,
-                                None,
-                                now,
-                            )
-                            .await?;
+                            self.ask_first(run, &step, call, now).await?;
                         }
                     }
                     Err(error) => self.fail(run, id, error, now),
@@ -1066,6 +1071,17 @@ impl WorkflowEngine {
                 step.note = Some(format!("{} {}", child.slug, if waiting { "is waiting" } else { "is running" }));
             }
         }
+    }
+
+    /// Where Task steps make tasks and task triggers look.
+    pub fn with_tasks(mut self, tasks: Arc<dyn TaskDesk>) -> Self {
+        self.tasks = Some(tasks);
+        self
+    }
+
+    /// Where tasks are, when this program has projects.
+    pub fn tasks(&self) -> Option<&Arc<dyn TaskDesk>> {
+        self.tasks.as_ref()
     }
 
     /// The run as whoever it is for may make it: a worker's restrictions apply in a workflow too.
@@ -1240,8 +1256,45 @@ impl WorkflowEngine {
                 let body = body.as_deref().map(fill).transpose()?;
                 Ok(http_call(method, &fill(url)?, body.as_deref()))
             }
+            StepKind::Task { project, title, description, assign, lane } => {
+                let title: String = fill(title)?.split_whitespace().collect::<Vec<_>>().join(" ");
+                Ok(ToolCall {
+                    tool: CREATE_TASK.into(),
+                    arguments: json!({
+                        "project": project,
+                        "title": title.chars().take(200).collect::<String>(),
+                        "description": fill(description)?,
+                        "assignee": assign,
+                        "lane": lane,
+                    }),
+                })
+            }
             _ => Err("That step is not an action.".into()),
         }
+    }
+
+    /// Wait for a person to allow exactly this call.
+    async fn ask_first(&self, run: &mut WorkflowRun, step: &Step, call: ToolCall, now: Timestamp) -> Result<()> {
+        let message = describe_call(step, &call);
+        let shown = json!({"tool": call.tool, "arguments": call.arguments});
+        self.open_wait(run, step, WaitKind::Action, message, shown, None, Then::Refuse, None, None, now).await
+    }
+
+    /// Make the task a Task step's call names: what is made is what was shown to whoever allowed it.
+    async fn create_task(&self, run: WorkflowRunId, arguments: &Value) -> std::result::Result<Value, String> {
+        let desk = self.tasks.as_ref().ok_or("Projects are not available here.")?;
+        let field = |name: &str| arguments.get(name).cloned().unwrap_or(Value::Null);
+        let bad = |e: serde_json::Error| format!("The task could not be read: {e}");
+        let task = WorkflowTask {
+            project: serde_json::from_value(field("project")).map_err(bad)?,
+            title: serde_json::from_value(field("title")).map_err(bad)?,
+            description: serde_json::from_value(field("description")).map_err(bad)?,
+            assignee: serde_json::from_value(field("assignee")).map_err(bad)?,
+            lane: serde_json::from_value(field("lane")).map_err(bad)?,
+            run,
+        };
+        let key = desk.create(task).await?;
+        Ok(json!({"task": key.to_string()}))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1305,7 +1358,11 @@ impl WorkflowEngine {
             record.note = Some("running".into());
         }
         self.persist(run).await?;
-        match self.launcher.call_tool(&call).await {
+        let result = match call.tool.as_str() {
+            CREATE_TASK => self.create_task(run.id, &call.arguments).await,
+            _ => self.launcher.call_tool(&call).await,
+        };
+        match result {
             Ok(output) => {
                 let finished = self.clock.now().max(now);
                 self.done(run, id, redact(json!({"tool": call.tool, "result": output})), Some("done".into()), finished);
@@ -1380,6 +1437,12 @@ fn describe_call(step: &Step, call: &ToolCall) -> String {
             "{} — open a pull request from {} into {base} in {repo}",
             step.title,
             call.arguments["head"].as_str().unwrap_or_default()
+        ),
+        StepKind::Task { project, .. } => format!(
+            "{} — make the task “{}” in {project}{}",
+            step.title,
+            call.arguments["title"].as_str().unwrap_or_default(),
+            if step.kind.starts_a_run() { " and start work on it" } else { "" }
         ),
         _ => step.title.clone(),
     }

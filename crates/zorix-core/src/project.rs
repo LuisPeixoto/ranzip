@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::AgentSlug;
 use crate::error::{Error, Result};
-use crate::ids::{ExecutionId, ProjectId, TaskId, TenantId};
+use crate::ids::{ExecutionId, ProjectId, TaskId, TenantId, WorkflowRunId};
 use crate::time::Timestamp;
 
 /// Most projects one tenant keeps.
@@ -491,6 +491,9 @@ pub struct Task {
     /// A run waiting to start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_requested: Option<RunRequest>,
+    /// The workflow run that made it. Its runs count as that workflow's, so they never start another by ending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_run: Option<WorkflowRunId>,
     /// Place in the lane: lower is higher up.
     #[serde(default)]
     pub rank: i64,
@@ -527,6 +530,7 @@ impl Task {
             deliverables: Vec::new(),
             runs: Vec::new(),
             run_requested: None,
+            workflow_run: None,
             rank: 0,
             revision: 0,
             created_at: now,

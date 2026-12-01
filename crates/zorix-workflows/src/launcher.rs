@@ -12,7 +12,8 @@ use tokio_util::sync::CancellationToken;
 use zorix_agents::{AgentAsk, ModelResolver};
 use zorix_core::{
     Action, AgentSlug, ExecutionEngine, ExecutionId, ExecutionState, Grants, Limits, Permission, PolicyEngine,
-    TenantId, Tool, ToolCallId, ToolContext, ToolRegistry, network_grant,
+    ProjectKey, TaskKey, TaskState, TenantId, Tool, ToolCallId, ToolContext, ToolRegistry, Who, WorkflowRunId,
+    network_grant,
 };
 use zorix_hub::Hub;
 use zorix_runtime::{DefaultPolicy, ToolExecutor};
@@ -138,6 +139,57 @@ pub trait StepLauncher: Send + Sync {
 pub trait RunRestrictor: Send + Sync {
     /// The run with the restrictions of whoever it is for. A run for somebody who is not a worker is unchanged.
     async fn restrict(&self, start: RunStart) -> Result<RunStart, String>;
+}
+
+/// The tool name a Task step's call is shown and approved as.
+pub const CREATE_TASK: &str = "tasks.create";
+
+/// A task a workflow makes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WorkflowTask {
+    /// The project.
+    pub project: ProjectKey,
+    /// Its title.
+    pub title: String,
+    /// What to do.
+    pub description: String,
+    /// Who has it.
+    pub assignee: Option<Who>,
+    /// The lane it starts in.
+    pub lane: Option<TaskState>,
+    /// The run that makes it.
+    pub run: WorkflowRunId,
+}
+
+/// Something that happened to a task.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TaskChange {
+    /// Its place in the project's history.
+    pub seq: u64,
+    /// The task.
+    pub task: TaskKey,
+    /// Its title.
+    pub title: String,
+    /// Where it moved from; none when it was made.
+    pub from: Option<TaskState>,
+    /// The lane it is in after this.
+    pub to: TaskState,
+    /// Whether a person did it.
+    pub by_person: bool,
+    /// The workflow run that made the task.
+    pub workflow_run: Option<WorkflowRunId>,
+}
+
+/// Projects, as workflows see them. Workflows cannot depend on the projects crate, which depends on this one.
+#[async_trait]
+pub trait TaskDesk: Send + Sync {
+    /// Make a task. Errors are sentences for a person.
+    async fn create(&self, task: WorkflowTask) -> Result<TaskKey, String>;
+    /// What happened to a project's tasks after `after`, oldest first, and the newest place in its history. With no `after`,
+    /// only the newest place.
+    async fn changes(&self, project: &ProjectKey, after: Option<u64>) -> Result<(Vec<TaskChange>, u64), String>;
+    /// Whether the project is there.
+    async fn exists(&self, project: &ProjectKey) -> bool;
 }
 
 /// The arguments of the tool a Send step calls.

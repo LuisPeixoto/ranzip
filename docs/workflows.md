@@ -28,6 +28,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | Event | An agent or team run ended well, failed, or either, optionally one agent. Runs that workflows started do not start workflows |
 | After workflow | Another workflow finished, failed or ended. A chain is cut at 4, and a workflow never follows itself |
 | New ticket | An issue was created in a GitHub or GitLab repository or a Jira project, looked for every few minutes while the app or `zorix serve` runs ([below](#new-tickets)) |
+| Task changes | A task of a project is made, or moves (into one lane or any), by anyone ([below](#tasks)) |
 | Manual | `zorix workflow run`, *Test run*, the list, or *Run as › Workflow* in New run. What you write there arrives as `trigger.payload.prompt` |
 | Agent, Team | Ask an agent (a version, a model and a cost limit are optional) or a team through its lead |
 | Run a workflow | Runs another workflow's published version and waits for it ([below](#a-workflow-inside-a-workflow)) |
@@ -36,6 +37,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | Wait | For a while, or until a time of day in a time zone (the computer's by default). A durable timer |
 | Approval | Stops until a person approves. Shows chosen values; a time-out, then *refuse* or *continue*; an optional reminder in Slack |
 | Ask a question | Stops until a person answers in words; a default answer and a time-out are optional |
+| Make a task | Puts a task on a project's board, with an assignee and a lane ([below](#tasks)) |
 | Send message | Slack or Discord |
 | HTTP request | `GET`, `POST`, `PUT`, `PATCH` or `DELETE` |
 | Pull request | Opens a pull or merge request on GitHub or GitLab, as a draft or not. The repository and the target branch are written in the step; the head branch, title and description may use values |
@@ -50,6 +52,19 @@ the step's cost limit and this run's budget narrow it. The other workflow's own 
 this run cancels it; a test run tests it too, so nothing goes out without asking. A workflow cannot run itself, directly or through
 others (checked when publishing), and at most four may start one another. If ZORIX stops in the middle, the step takes up the
 run it had started instead of starting a second one.
+
+## Tasks
+
+*Make a task* writes the title and description from `{{…}}` values; the project, assignee and lane are written in the step. The
+task's key arrives as `{{steps.NAME.output.result.task}}`. A task that puts an agent or a team to work (that lane is *In progress*)
+may cost money, so publishing asks you to confirm it, like an action that runs alone; other tasks are made at once. A test run
+asks before making any. The run the task starts is the task's own: its cost counts in the project, not in the workflow, and it is
+held to what the workers may do.
+
+*Task changes* starts a run when a task is made or moves, looked at every beat while the app or `zorix serve` runs, at most 20
+changes a trigger at a time. The payload has `task`, `title`, `project`, `event` (`created` or `moved`), `from` and `to`. Turning
+a workflow on starts from then: what happened while it was off does not start it. To stop loops, the runs of a task a workflow made
+never start *Event* triggers, a workflow does not start on its own tasks, and workflows making each other's tasks are cut at 4.
 
 ## Cron expressions
 

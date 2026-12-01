@@ -13,7 +13,7 @@ use tokio::sync::Mutex;
 use zorix_core::{
     AgentSlug, Clock, Date, Deliverable, DeliverableKind, Error, ExecutionId, NeedsYou, Project, ProjectEvent,
     ProjectEventDraft, ProjectEventKind, ProjectKey, ProjectStore, Result, RunOutcome, RunRequest, Task, TaskKey,
-    TaskLink, TaskPriority, TaskRun, TaskState, TenantId, Timestamp, Who, check_dependencies,
+    TaskLink, TaskPriority, TaskRun, TaskState, TenantId, Timestamp, Who, WorkflowRunId, check_dependencies,
 };
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target};
 
@@ -333,7 +333,7 @@ pub struct TaskIndexRow {
 
 /// Projects and tasks.
 pub struct ProjectService {
-    store: Arc<dyn ProjectStore>,
+    pub(crate) store: Arc<dyn ProjectStore>,
     launcher: Arc<dyn StepLauncher>,
     pulls: Option<Arc<dyn PullReader>>,
     tenant: TenantId,
@@ -658,6 +658,17 @@ impl ProjectService {
 
     /// Make a task.
     pub async fn add_task(&self, project: &ProjectKey, new: NewTask, by: Option<Who>) -> Result<Task> {
+        self.add_task_from(project, new, by, None).await
+    }
+
+    /// Make a task, noting the workflow run that made it, if one did.
+    pub(crate) async fn add_task_from(
+        &self,
+        project: &ProjectKey,
+        new: NewTask,
+        by: Option<Who>,
+        workflow_run: Option<WorkflowRunId>,
+    ) -> Result<Task> {
         let project = self.project_of(project).await?;
         if project.archived {
             return Err(invalid(format!("{} is archived. Bring it back to add tasks.", project.key)));
@@ -675,6 +686,7 @@ impl ProjectService {
         task.due = new.due;
         task.depends_on = new.depends_on;
         task.links = new.links;
+        task.workflow_run = workflow_run;
         task.rank = siblings.iter().filter(|t| t.state == task.state).map(|t| t.rank).max().unwrap_or(0) + RANK_STEP;
         if task.state == TaskState::Done {
             task.progress = 100;
@@ -1039,7 +1051,7 @@ impl ProjectService {
             Some(Who::Team { slug }) => Target::Team { team: slug.clone() },
             _ => return Ok(false),
         };
-        let start = RunStart {
+        let mut start = RunStart {
             target,
             prompt: task_prompt(&project, &task, &siblings, request.note.as_deref()),
             input: None,
@@ -1054,6 +1066,10 @@ impl ProjectService {
             max_active_ms: None,
             autonomy: None,
         };
+        // A run of a task a workflow made is that workflow's: its end starts no other (no loops that spend for ever).
+        if let Some(run) = task.workflow_run {
+            start.metadata.insert("workflow_run".to_string(), run.to_string());
+        }
         let assignee = task.assignee.clone();
         let started = match self.shaped(start).await {
             Ok(start) => self.launcher.start(start).await,
