@@ -18,7 +18,7 @@ Looked at:
   (`zorix-workflows`).
 
 Left out: agents, teams and orchestration (Phase 13), the rest of workflows, projects and the workforce (Phase 14), and the
-interface (Phase 15). Where this audit touched them (the workflow launcher calls tools) it says so.
+interface (Phase 16). Where this audit touched them (the workflow launcher calls tools) it says so.
 
 ## Findings
 
@@ -95,7 +95,7 @@ Kept as designed, and written down so nobody has to rediscover it:
 
 ## Not verified
 
-- The full pass over the interface of these areas (Phase 15 audits every screen).
+- The full pass over the interface of these areas (Phase 16 audits every screen).
 - Real accounts: GitHub, GitLab, Jira, Slack and Discord are checked against mock servers, and the live script uses public
   data without a token.
 - The new features end to end against real services: no OAuth app is registered, no pull request was opened on a real

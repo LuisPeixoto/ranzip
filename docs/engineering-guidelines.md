@@ -366,7 +366,7 @@ Where the project already enforces a section, this is where. A guideline with no
 | 8. Errors | Small error enums with human sentences, limits and timeouts on every run, recovery of interrupted executions ([persistence](persistence.md)) |
 | 9. Documentation | One guide per feature, `tools/check-docs.mjs` for links and anchors, ADRs, and the changelog |
 | 10. Compatibility | Numbered database migrations with upgrade tests, a versioned event contract ([events](events.md)) |
-| 11. Accessibility | Keyboard use, visible focus and an accessibility review for every screen. Interface strings are in the catalogue (English now, more languages in Phase 15) and a lint keeps it so; the screens still holding single words, and the validation errors that are still plain sentences, are in [known gaps](#known-gaps) |
+| 11. Accessibility | Keyboard use, visible focus and an accessibility review for every screen. Interface strings are in the catalogue (English now, more languages in Phase 16) and a lint keeps it so; the screens still holding single words, and the validation errors that are still plain sentences, are in [known gaps](#known-gaps) |
 | 12. Observability | The event stream, usage and cost on every run, correlation by execution and parent ([events](events.md)) |
 | 13. AI quality | Schema-validated tool arguments, limits narrowed down delegation trees, approvals bound to the exact call, [evaluations](evals.md), simulated providers with injected failures |
 | 14. Dependencies | Lockfiles are committed, Dependabot is on, and CI audits the dependencies |
