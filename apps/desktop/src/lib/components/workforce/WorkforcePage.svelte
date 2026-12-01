@@ -5,6 +5,7 @@
   import { Button, Callout, EmptyState, Icon, LogStream, OrgChart, PageHeader, Segmented, Stat } from "../../ui/index.ts";
   import { YOU, orgNodes } from "../../workforce.ts";
   import { usd } from "../../shell.ts";
+  import DepartmentBoard from "./DepartmentBoard.svelte";
   import HireWorkerModal from "./HireWorkerModal.svelte";
   import OrgSettingsModal from "./OrgSettingsModal.svelte";
   import WorkerList from "./WorkerList.svelte";
@@ -17,6 +18,7 @@
   const empty = $derived(overview !== null && overview.workers.length === 0);
   const tabs = [
     { value: "chart", label: t("workforce.workforcePage.orgChart"), icon: "building" },
+    { value: "departments", label: t("workforce.departments.departments"), icon: "kanban" },
     { value: "list", label: t("workforce.workforcePage.list"), icon: "list" },
     { value: "activity", label: t("workforce.workforcePage.activity"), icon: "activity" },
   ];
@@ -83,12 +85,17 @@
                 <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-full border border-line-strong bg-hover" aria-hidden="true"></span>person</span>
               </span>
             {/if}
+            {#if tab === "departments"}
+              <span class="text-xs text-muted">{t("workforce.departments.dragACard")}</span>
+            {/if}
           </div>
 
           {#if tab === "chart"}
             <div class="canvas-dots rounded-2xl border border-dashed border-line bg-panel-2/40 px-4 py-7">
               <OrgChart {nodes} selected={workforce.selected} onselect={(id) => (workforce.selected = id)} />
             </div>
+          {:else if tab === "departments"}
+            <DepartmentBoard {overview} selected={workforce.selected} onselect={(id) => (workforce.selected = id)} />
           {:else if tab === "list"}
             <WorkerList {overview} selected={workforce.selected} onselect={(id) => (workforce.selected = id)} />
             <p class="text-xs text-muted">{t("workforce.workforcePage.aManagerSTasks")}</p>

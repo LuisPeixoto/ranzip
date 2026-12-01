@@ -779,3 +779,31 @@ async fn a_hired_team_is_held_to_its_own_record_and_its_leads_standing_refusals_
     assert_eq!(of("desk").name, "Research desk");
     assert!(!of("desk").archived);
 }
+
+#[tokio::test]
+async fn moving_a_worker_changes_only_its_department_and_never_a_departments_lead() {
+    let rig = rig(&["atlas", "forge"]).await;
+    let mut hire = new_worker("forge", "engineering", None, AutonomyLevel::Budgeted);
+    hire.weekly_budget_micros = Some(usd(9));
+    rig.service.hire(hire, "you").await.unwrap();
+    rig.service.hire(new_worker("atlas", "operations", None, AutonomyLevel::Ask), "you").await.unwrap();
+    let moved = rig.service.move_to_department(&slug("forge"), "research", "you").await.unwrap();
+    assert_eq!(
+        (moved.department.as_str(), moved.autonomy, moved.weekly_budget_micros),
+        ("research", AutonomyLevel::Budgeted, Some(usd(9)))
+    );
+    assert!(rig.service.move_to_department(&slug("forge"), "sales", "you").await.is_err());
+
+    let settings = rig.service.settings().await.unwrap();
+    let mut fields = SettingsFields {
+        weekly_budget_micros: settings.weekly_budget_micros,
+        default_level: settings.default_level,
+        departments: settings.departments,
+        week_start: settings.week_start,
+    };
+    fields.departments.iter_mut().find(|d| d.slug == "operations").unwrap().lead = Some(slug("atlas"));
+    rig.service.save_settings(fields, "you").await.unwrap();
+    let error = rig.service.move_to_department(&slug("atlas"), "research", "you").await.unwrap_err().to_string();
+    assert!(error.contains("The lead of Operations"), "{error}");
+    assert_eq!(rig.service.worker(&slug("atlas")).await.unwrap().department, "operations");
+}

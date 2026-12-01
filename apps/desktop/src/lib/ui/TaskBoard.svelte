@@ -20,6 +20,8 @@
     onadd,
     onopen,
     moving = null,
+    pickKey,
+    countLabel,
   }: {
     lanes: { id: string; name: string; tone: UiTone }[];
     /** In display order within each lane. */
@@ -31,6 +33,10 @@
     /** A move is being saved: cards stay where they are until it is. */
     moving?: string | null;
     onopen: (item: T) => void;
+    /** Another key that picks a card up, besides Space. */
+    pickKey?: string;
+    /** What a lane holds, for screen readers ("3 workers"); tasks by default. */
+    countLabel?: (count: number) => string;
   } = $props();
 
   type Spot = { lane: string; index: number };
@@ -138,7 +144,7 @@
   function keyDown(event: KeyboardEvent, item: T) {
     if (event.target !== event.currentTarget && !(event.target as HTMLElement).closest("button")) return;
     if (picked === null) {
-      if (event.key === " " && !moving) {
+      if ((event.key === " " || (pickKey !== undefined && event.key.toLowerCase() === pickKey)) && !moving) {
         event.preventDefault();
         picked = item.id;
         spot = positionOf(item);
@@ -193,7 +199,7 @@
 <div class="grid gap-3 pb-1" style:grid-template-columns="repeat({lanes.length}, minmax(200px, 1fr))">
   {#each lanes as lane (lane.id)}
     {@const count = lists[lane.id]?.length ?? 0}
-    <section bind:this={laneEls[lane.id]} aria-label="{lane.name}, {count} {count === 1 ? 'task' : 'tasks'}" class="flex min-w-0 flex-col gap-2 self-start rounded-2xl border border-line-soft bg-panel-2 p-2.5">
+    <section bind:this={laneEls[lane.id]} aria-label="{lane.name}, {countLabel ? countLabel(count) : `${count} ${count === 1 ? 'task' : 'tasks'}`}" class="flex min-w-0 flex-col gap-2 self-start rounded-2xl border border-line-soft bg-panel-2 p-2.5">
       <header class="flex items-center gap-2 px-1 pt-0.5 pb-1 text-sm font-semibold">
         <Dot tone={lane.tone} />
         {lane.name}

@@ -16,6 +16,7 @@ The workforce puts your agents in an organisation: each **worker** is an agent w
 - Every chain of *reports to* ends at **you**. A worker cannot be freer than who it reports to, and its weekly budget cannot be larger than theirs (if the manager has a budget, the worker needs one).
   Lowering a manager below its reports is refused until the reports are lowered.
 - A **department** groups workers for people to read, with an optional lead, who must be one of its workers (moving a lead elsewhere asks you to choose another first).
+- In the *Departments* view a card is dragged to another department (or focused and moved with **M**, the arrows and Enter). Only the department changes, and a department's lead is not moved until the department has another.
 - *Org settings* hold a weekly budget for everyone (empty means none), the level new workers start at (Ask) and the departments. A department with workers cannot be removed.
 
 ## Autonomy
@@ -77,4 +78,4 @@ Everything but `plan` and `report` needs no engine, so it works while the app is
 
 ## Not here yet
 
-People other than you and hiring them, a daily budget (Phase 16, with the Command Center), moving workers between departments by dragging and importing an org chart.
+People other than you and hiring them, a daily budget (Phase 16, with the Command Center), importing an org chart.

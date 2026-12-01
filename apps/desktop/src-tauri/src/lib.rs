@@ -72,6 +72,7 @@ pub fn run() {
             workforce_commands::worker_detail,
             workforce_commands::worker_hire,
             workforce_commands::worker_edit,
+            workforce_commands::worker_move,
             workforce_commands::worker_fire,
             workforce_commands::workforce_settings_save,
             workforce_commands::workforce_activity,

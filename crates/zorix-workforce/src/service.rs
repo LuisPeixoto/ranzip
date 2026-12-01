@@ -600,6 +600,19 @@ impl WorkforceService {
         self.worker(agent).await
     }
 
+    /// Move a worker to another department, changing nothing else, however old the screen that asks is. A department's lead is
+    /// not moved until the department has another.
+    pub async fn move_to_department(&self, agent: &AgentSlug, department: &str, by: &str) -> Result<Worker> {
+        let fields = {
+            let stored = self.worker(agent).await?;
+            if stored.department == department {
+                return Ok(stored);
+            }
+            WorkerFields { department: department.to_string(), ..WorkerFields::of(&stored) }
+        };
+        self.edit(agent, fields, by).await
+    }
+
     /// Let a worker go. Somebody who has reports, or leads a department, is not let go until they are moved.
     pub async fn fire(&self, agent: &AgentSlug, by: &str) -> Result<()> {
         let _lock = self.gate.lock().await;
