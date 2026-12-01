@@ -9,13 +9,14 @@ use async_trait::async_trait;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use zorix_core::{
-    AgentSlug, Ask, Autonomy, AutonomyLevel, BudgetPeriod, Edge, ExecutionId, ManualClock, PeriodBudget, Remind,
-    RunState, Service, Step, StepKind, StepState, TenantId, Then, Timestamp, WaitKind, WaitStatus, When, WorkflowId,
-    WorkflowSlug, WorkflowSpec, WorkflowStore,
+    AgentSlug, Ask, Autonomy, AutonomyLevel, BudgetPeriod, Edge, ExecutionId, ManualClock, PeriodBudget, ProjectKey,
+    Remind, RunState, Service, Step, StepKind, StepState, TaskKey, TaskState, TenantId, Then, Timestamp, WaitKind,
+    WaitStatus, When, Who, WorkflowId, WorkflowSlug, WorkflowSpec, WorkflowStore,
 };
 use zorix_store::SqliteWorkflowStore;
 use zorix_workflows::{
-    Decision, Outcome, RunRestrictor, RunStart, StartRequest, StepLauncher, ToolCall, Verdict, WorkflowEngine,
+    Decision, Outcome, RunRestrictor, RunStart, StartRequest, StepLauncher, TaskChange, TaskDesk, ToolCall, Verdict,
+    WorkflowEngine, WorkflowTask,
 };
 
 #[derive(Default)]
@@ -1164,6 +1165,90 @@ async fn workflows_that_call_each_other_stop_at_the_chain_limit_and_none_calls_i
     assert_eq!(run.state, RunState::Failed);
     assert!(run.error.as_deref().unwrap().contains("started"), "{:?}", run.error);
     assert!(rig.store.runs(&rig.tenant, None, 100).await.unwrap().len() <= 7);
+}
+
+#[derive(Default)]
+struct Desk {
+    made: Mutex<Vec<WorkflowTask>>,
+}
+
+#[async_trait]
+impl TaskDesk for Desk {
+    async fn create(&self, task: WorkflowTask) -> std::result::Result<TaskKey, String> {
+        let mut made = self.made.lock();
+        made.push(task);
+        Ok(TaskKey::new(ProjectKey::new("OPS").unwrap(), made.len() as u32).unwrap())
+    }
+    async fn changes(&self, _: &ProjectKey, _: Option<u64>) -> std::result::Result<(Vec<TaskChange>, u64), String> {
+        Ok((Vec::new(), 0))
+    }
+    async fn exists(&self, _: &ProjectKey) -> bool {
+        true
+    }
+}
+
+fn desk_rig() -> (Rig, Arc<Desk>) {
+    let mut rig = rig();
+    let desk = Arc::new(Desk::default());
+    let engine =
+        WorkflowEngine::new(rig.store.clone(), Arc::new(rig.fake.clone()), rig.clock.clone(), rig.tenant.clone());
+    rig.engine = engine.with_tasks(desk.clone());
+    (rig, desk)
+}
+
+fn task_step(assign: Option<Who>, lane: Option<TaskState>) -> Step {
+    step(
+        "make",
+        StepKind::Task {
+            project: ProjectKey::new("OPS").unwrap(),
+            title: "Look at\n{{trigger.payload.what}}".into(),
+            description: String::new(),
+            assign,
+            lane,
+        },
+    )
+}
+
+fn scout() -> Option<Who> {
+    Some(Who::Agent { slug: AgentSlug::new("scout").unwrap() })
+}
+
+#[tokio::test]
+async fn a_task_that_starts_nothing_is_made_at_once_but_asks_first_in_a_test() {
+    let (rig, desk) = desk_rig();
+    let id = rig.publish(spec(vec![task_step(scout(), None)], vec![edge("start", "make", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({"what": "the disk"}))).await.unwrap();
+    assert_eq!(run.state, RunState::Completed);
+    assert_eq!(desk.made.lock()[0].title, "Look at the disk");
+    let first = desk.made.lock()[0].clone();
+    assert_eq!((first.run, first.lane), (run.id, None));
+    assert_eq!(run.steps["make"].output.as_ref().unwrap()["result"]["task"], "OPS-1");
+
+    let test = StartRequest { test: true, ..StartRequest::manual(id, json!({"what": "x"})) };
+    let run = rig.engine.start(test).await.unwrap();
+    assert_eq!(run.state, RunState::Waiting);
+    assert_eq!(desk.made.lock().len(), 1);
+}
+
+#[tokio::test]
+async fn a_task_that_starts_work_needs_a_confirmation_to_run_alone_and_is_made_after_approval() {
+    let (rig, desk) = desk_rig();
+    let working = spec(vec![task_step(scout(), Some(TaskState::InProgress))], vec![edge("start", "make", None)]);
+    assert_eq!(working.unattended().len(), 1, "publishing asks for a confirmation");
+    let slug = WorkflowSlug::new("unconfirmed").unwrap();
+    let workflow = rig.store.create_workflow(&rig.tenant, slug, working.clone(), Timestamp(1)).await.unwrap();
+    assert!(rig.store.publish(&rig.tenant, workflow.id, None, None, Timestamp(2)).await.is_err());
+
+    // A test run asks; the task is made only once somebody allows it.
+    let test = StartRequest { test: true, ..StartRequest::manual(workflow.id, json!({"what": "x"})) };
+    let run = rig.engine.start(test).await.unwrap();
+    assert_eq!(run.state, RunState::Waiting);
+    assert!(desk.made.lock().is_empty());
+
+    let confirmed = rig.publish_as("confirmed", working).await;
+    let run = rig.engine.start(StartRequest::manual(confirmed, json!({"what": "y"}))).await.unwrap();
+    assert_eq!(run.state, RunState::Completed);
+    assert_eq!(desk.made.lock()[0].lane, Some(TaskState::InProgress));
 }
 
 #[tokio::test]

@@ -81,6 +81,12 @@ pub fn validate(spec: &WorkflowSpec) -> Result<(), String> {
             }
             StepKind::Agent { prompt, .. } | StepKind::Team { prompt, .. } => template_ok(spec, id, prompt, false)?,
             StepKind::Workflow { input, .. } if !input.is_empty() => template_ok(spec, id, input, false)?,
+            StepKind::Task { title, description, .. } => {
+                template_ok(spec, id, title, false)?;
+                if !description.is_empty() {
+                    template_ok(spec, id, description, false)?;
+                }
+            }
             StepKind::Condition { expr } => expr_ok(spec, id, expr, "condition")?,
             StepKind::Loop { over, prompt, .. } => {
                 match template::paths(over) {

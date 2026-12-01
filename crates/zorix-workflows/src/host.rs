@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AgentSlug, Clock, Error, EventOn, Result, RunState, Secret, StepKind, TenantId, TicketSource, Timestamp,
+    AgentSlug, Clock, Error, EventOn, Result, RunState, Secret, StepKind, TaskOn, TenantId, TicketSource, Timestamp,
     TriggerState, Workflow, WorkflowId, WorkflowRun, WorkflowSpec, canonical_hash,
 };
 use zorix_providers::SecretStore;
@@ -72,6 +72,14 @@ pub trait TicketFeed: Send + Sync {
         project: &str,
         cursor: Option<Value>,
     ) -> std::result::Result<TicketLook, TicketError>;
+}
+
+/// Most task changes one trigger takes in a beat.
+pub const TASK_FIRES_PER_BEAT: usize = 20;
+
+/// Where a task trigger keeps its place.
+pub(crate) fn task_cursor_key(workflow: WorkflowId, step: &str) -> String {
+    format!("cursor.task.{workflow}.{step}")
 }
 
 /// Minutes between looks for tickets when the trigger names none.
@@ -455,6 +463,68 @@ impl Inner {
         }
         if wants_executions {
             self.executions(&live, now).await?;
+        }
+        self.task_changes(&live).await?;
+        Ok(())
+    }
+
+    /// Start workflows for what happened to tasks. A first look only notes where the history is. At most
+    /// [`TASK_FIRES_PER_BEAT`] changes a trigger are taken each beat, and the rest wait for the next.
+    async fn task_changes(&self, live: &[(Workflow, WorkflowSpec)]) -> Result<()> {
+        let Some(desk) = self.engine.tasks().cloned() else { return Ok(()) };
+        let store = self.engine.store();
+        for (target, spec) in live {
+            for trigger in spec.triggers() {
+                let StepKind::TaskChanged { project, on, to } = &trigger.kind else { continue };
+                let meta = task_cursor_key(target.id, &trigger.id);
+                // The cursor belongs to the project it watched: one pointed somewhere else starts afresh.
+                let after = store
+                    .meta(&self.tenant, &meta)
+                    .await?
+                    .and_then(|text| text.strip_prefix(&format!("{project}:"))?.parse::<u64>().ok());
+                let (changes, newest) = match desk.changes(project, after).await {
+                    Ok(found) => found,
+                    Err(why) => {
+                        tracing::warn!(workflow = %target.slug, "the tasks of {project} could not be read: {why}");
+                        continue;
+                    }
+                };
+                let mut reached = newest;
+                let wanted = changes.into_iter().filter(|c| match on {
+                    TaskOn::Created => c.from.is_none(),
+                    TaskOn::Moved => c.from.is_some() && to.is_none_or(|lane| c.to == lane),
+                });
+                for (taken, change) in wanted.enumerate() {
+                    if taken == TASK_FIRES_PER_BEAT {
+                        reached = change.seq - 1;
+                        break;
+                    }
+                    let id = format!("{}:{}", change.task, change.seq);
+                    if self.already_fired(target.id, "change", &id).await? {
+                        continue;
+                    }
+                    // A task a workflow made carries its chain on, unless a person is the one moving it.
+                    let made_by = match change.workflow_run {
+                        Some(run) if change.from.is_none() || !change.by_person => store.run(&self.tenant, run).await?,
+                        _ => None,
+                    };
+                    if made_by.as_ref().is_some_and(|run| run.workflow == target.id) {
+                        continue;
+                    }
+                    let payload = json!({
+                        "change": id,
+                        "project": project.to_string(),
+                        "task": change.task.to_string(),
+                        "title": change.title,
+                        "event": if change.from.is_none() { "created" } else { "moved" },
+                        "from": change.from.map(|s| s.as_str()),
+                        "to": change.to.as_str(),
+                    });
+                    let chain = made_by.as_ref().map_or(0, |run| run.chain + 1);
+                    self.fire(target, &trigger.id, payload, chain, made_by.as_ref()).await;
+                }
+                store.set_meta(&self.tenant, &meta, &format!("{project}:{reached}")).await?;
+            }
         }
         Ok(())
     }

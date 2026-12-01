@@ -342,3 +342,17 @@ async fn a_workflow_that_would_run_itself_through_another_is_not_published() {
     assert_eq!((missing[0].kind, missing[0].name.as_str()), ("workflow", "nowhere"));
     assert!(rig.service.missing(&top.draft).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn turning_a_workflow_on_again_forgets_where_its_task_trigger_was() {
+    let rig = rig();
+    let mut spec = simple("Triage");
+    let project = zorix_core::ProjectKey::new("OPS").unwrap();
+    spec.steps[0].kind = StepKind::TaskChanged { project, on: zorix_core::TaskOn::Created, to: None };
+    let workflow = publish(&rig, "triage", spec).await;
+    let key = format!("cursor.task.{}.start", workflow.id);
+    rig.store.set_meta(&rig.tenant, &key, "OPS:3").await.unwrap();
+    rig.service.set_enabled(workflow.id, false).await.unwrap();
+    rig.service.set_enabled(workflow.id, true).await.unwrap();
+    assert_eq!(rig.store.meta(&rig.tenant, &key).await.unwrap().as_deref(), Some(""));
+}
