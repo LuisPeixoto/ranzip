@@ -506,6 +506,16 @@ pub trait OrgStore: Send + Sync {
     /// Let a worker go. Returns false when it was not one.
     async fn remove_worker(&self, tenant: &TenantId, agent: &AgentSlug, events: &[OrgEventDraft]) -> Result<bool>;
 
+    /// Write the settings and several workers at once: all or nothing. Each worker passes the revision it was read at (none for a
+    /// new one). Returns false, writing nothing, when somebody else changed one first.
+    async fn apply_org(
+        &self,
+        tenant: &TenantId,
+        settings: &OrgSettings,
+        workers: &[(Worker, Option<u64>)],
+        events: &[OrgEventDraft],
+    ) -> Result<bool>;
+
     /// Keep a plan or report that just started.
     async fn add_report(&self, tenant: &TenantId, report: &OrgReport) -> Result<()>;
     /// Replace a report (its run finished).
