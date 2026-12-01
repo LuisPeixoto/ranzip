@@ -37,6 +37,7 @@ export const KINDS: KindInfo[] = [
   { kind: "manual", label: tr("workflow.manual"), icon: "play", cls: "trigger", group: "triggers", word: tr("workflow.manual") },
   { kind: "agent", label: tr("common.agent"), icon: "bot", cls: "agent", group: "work", word: tr("common.agent") },
   { kind: "team", label: tr("workflow.team"), icon: "users", cls: "agent", group: "work", word: tr("workflow.team") },
+  { kind: "workflow", label: tr("workflow.runAWorkflow"), icon: "workflow", cls: "agent", group: "work", word: tr("workflow.subWorkflow") },
   { kind: "condition", label: tr("workflow.condition"), icon: "split", cls: "logic", group: "logic", word: tr("workflow.condition") },
   { kind: "loop", label: tr("workflow.loop"), icon: "refresh", cls: "logic", group: "logic", word: tr("workflow.loop") },
   { kind: "wait", label: tr("workflow.wait"), icon: "clock", cls: "logic", group: "logic", word: tr("workflow.wait") },
@@ -172,6 +173,8 @@ export function kindLine(step: WfStep): string {
       return `${word} · ${k.agent}${k.type === "agent" && k.version ? ` v${k.version}` : ""}`;
     case "team":
       return `${word} · ${k.team}`;
+    case "workflow":
+      return `${word} · ${k.workflow}`;
     case "approval":
       return k.timeout_ms ? `${word} · ${ms(k.timeout_ms)} timeout` : word;
     case "send":
@@ -203,6 +206,8 @@ export function detailLine(step: WfStep): string {
     case "team":
     case "loop":
       return clip(oneLine(k.prompt), 30);
+    case "workflow":
+      return clip(oneLine(k.input ?? ""), 30);
     case "condition":
       return clip(oneLine(k.expr), 30);
     case "wait":
@@ -344,6 +349,7 @@ const TITLES: Record<StepKindName, string> = {
   new_ticket: tr("workflow.aNewTicket"),
   agent: tr("workflow.askTheAgent"),
   team: tr("workflow.askTheTeam"),
+  workflow: tr("workflow.runAWorkflow"),
   condition: tr("workflow.isItAYes"),
   loop: tr("workflow.forEachItem"),
   wait: tr("workflow.waitAWhile"),
@@ -373,6 +379,8 @@ export function defaultKind(kind: StepKindName, known: Known, previous?: string)
       return { type: "agent", agent: known.agents[0] ?? "researcher", prompt: tr("workflow.describeWhatThisStep") };
     case "team":
       return { type: "team", team: known.teams[0] ?? "research-desk", prompt: tr("workflow.describeWhatThisStep") };
+    case "workflow":
+      return { type: "workflow", workflow: known.workflows[0] ?? "", input: "{{trigger.payload}}" };
     case "condition":
       return { type: "condition", expr: previous ? tr("workflow.stepsOutputTextContains", { previous }) : "true" };
     case "loop":
@@ -395,7 +403,7 @@ export function defaultKind(kind: StepKindName, known: Known, previous?: string)
 /** Add a step of a kind, below `after` when given. The spec itself is not changed. */
 export function addStep(spec: WorkflowSpec, kind: StepKindName, known: Known, after?: string, at?: Pt): { spec: WorkflowSpec; id: string } | { error: string } {
   if (spec.steps.length >= MAX_STEPS) return { error: tr("workflow.aWorkflowHasSteps", { MAX_STEPS }) };
-  if (kind === "after_workflow" && known.workflows.length === 0) return { error: tr("workflow.thereIsNoOther") };
+  if ((kind === "after_workflow" || kind === "workflow") && known.workflows.length === 0) return { error: tr("workflow.thereIsNoOther") };
   const anchor = after ? spec.steps.find((s) => s.id === after) : undefined;
   const id = uniqueId(kind === "send" ? "message" : kind === "http" ? "request" : kind === "pull_request" ? "pull-request" : kind, spec.steps);
   const prior = anchor && !kindIsTrigger(anchor.kind.type) ? anchor.id : undefined;

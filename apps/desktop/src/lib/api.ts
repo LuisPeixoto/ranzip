@@ -1057,6 +1057,7 @@ export type StepKind =
   | { type: "new_ticket"; source: "github" | "gitlab" | "jira"; connection?: string | null; project: string; every_minutes?: number | null; filter?: string | null }
   | { type: "agent"; agent: string; prompt: string; version?: number | null; model?: string | null; max_cost_micros?: number | null }
   | { type: "team"; team: string; prompt: string; model?: string | null; max_cost_micros?: number | null }
+  | { type: "workflow"; workflow: string; input?: string; max_cost_micros?: number | null }
   | { type: "condition"; expr: string }
   | { type: "loop"; over: string; agent: string; prompt: string }
   | { type: "wait"; for_ms?: number | null; until?: string | null; timezone?: string | null }
