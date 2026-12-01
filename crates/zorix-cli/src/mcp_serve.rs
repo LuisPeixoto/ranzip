@@ -104,7 +104,9 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
         agent_store = Arc::new(SqliteAgentStore::open(&database)?);
         tools.push(Arc::new(AgentsTool { store: agent_store.clone(), tenant: tenant.clone(), spec: agents_spec() }));
     }
+    tools.push(Arc::new(ProvidersTool { home: home.to_path_buf(), spec: providers_spec() }));
     instructions.push_str(" zorix.agents lists the agents a person made: who they are and what they are for.");
+    instructions.push_str(" zorix.providers lists the model providers and accounts that are set up, never a key.");
     for tool in &tools {
         grants = grants.with(Permission::use_tool(&tool.spec().id));
     }
@@ -372,6 +374,62 @@ impl RunShared {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+
+struct ProvidersTool {
+    home: PathBuf,
+    spec: ToolSpec,
+}
+
+fn providers_spec() -> ToolSpec {
+    let mut spec = ToolSpec::new(
+        "zorix.providers",
+        "List ZORIX model providers",
+        "The model providers a person set up in ZORIX: each one's name, kind, where it is, whether it is on, whether it has a \
+         credential, and its accounts by label and how they sign in. Never a key, a token or a command.",
+        json!({"type": "object", "properties": {}, "additionalProperties": false}),
+    );
+    spec.annotations = ToolAnnotations::safe_read();
+    spec
+}
+
+#[async_trait]
+impl Tool for ProvidersTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    async fn call(&self, _ctx: &ToolContext, _args: Value) -> Result<Value, ToolError> {
+        let home = self.home.clone();
+        tokio::task::spawn_blocking(move || -> Result<Value, String> {
+            let config = crate::app::load_config(&home).map_err(|e| e.to_string())?;
+            let connect = crate::app::connect(&home, &config).map_err(|e| e.to_string())?;
+            let secrets = connect.secrets();
+            let statuses = zorix_providers::provider_statuses(&config, &secrets);
+            let accounts = connect.list(None).map_err(|e| e.to_string())?;
+            let rows: Vec<Value> = statuses
+                .iter()
+                .map(|s| {
+                    let mine: Vec<Value> = accounts
+                        .iter()
+                        .filter(|a| a.provider == s.name)
+                        .map(|a| json!({"label": a.label, "method": a.method, "active": a.active}))
+                        .collect();
+                    let key = match &s.key {
+                        zorix_providers::KeyStatus::NotNeeded => "not needed",
+                        zorix_providers::KeyStatus::Present => "present",
+                        zorix_providers::KeyStatus::Missing => "missing",
+                        zorix_providers::KeyStatus::Unavailable(_) => "unavailable",
+                    };
+                    json!({"provider": s.name, "kind": s.kind.as_str(), "url": s.url, "local": s.local, "enabled": s.enabled, "credential": key, "accounts": mine})
+                })
+                .collect();
+            Ok(json!({"providers": rows}))
+        })
+        .await
+        .map_err(|e| failed(e.to_string()))?
+        .map_err(failed)
+    }
+}
 
 struct AgentsTool {
     store: Arc<SqliteAgentStore>,
