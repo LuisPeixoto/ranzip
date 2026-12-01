@@ -346,6 +346,17 @@ pub enum StepKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         timezone: Option<String>,
     },
+    /// Runs another workflow's published version and waits for it.
+    Workflow {
+        /// The workflow.
+        workflow: WorkflowSlug,
+        /// What its trigger receives, as `{{…}}` text; empty sends nothing.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        input: String,
+        /// A cost limit for it, in millionths of a dollar.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_cost_micros: Option<u64>,
+    },
     /// Stops until a person approves.
     Approval {
         /// What is being asked; may use `{{…}}` templates.
@@ -496,7 +507,9 @@ impl StepKind {
             | StepKind::Event { .. }
             | StepKind::AfterWorkflow { .. }
             | StepKind::NewTicket { .. } => StepClass::Trigger,
-            StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. } => StepClass::Agent,
+            StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. } | StepKind::Workflow { .. } => {
+                StepClass::Agent
+            }
             StepKind::Condition { .. } | StepKind::Wait { .. } => StepClass::Logic,
             StepKind::Approval { .. } | StepKind::Question { .. } => StepClass::Approval,
             StepKind::Send { .. } | StepKind::Http { .. } | StepKind::PullRequest { .. } => StepClass::Action,
@@ -521,6 +534,7 @@ impl StepKind {
             StepKind::Team { .. } => "team",
             StepKind::Condition { .. } => "condition",
             StepKind::Loop { .. } => "loop",
+            StepKind::Workflow { .. } => "workflow",
             StepKind::Wait { .. } => "wait",
             StepKind::Approval { .. } => "approval",
             StepKind::Question { .. } => "question",
@@ -920,6 +934,14 @@ fn validate_kind(step: &Step) -> Result<()> {
                 return bad(format!("Step {id}: a cost limit of zero lets nothing run."));
             }
         }
+        StepKind::Workflow { input, max_cost_micros, .. } => {
+            if input.chars().count() > MAX_TEXT {
+                return bad(format!("Step {id}: the input is too long."));
+            }
+            if *max_cost_micros == Some(0) {
+                return bad(format!("Step {id}: a cost limit of zero lets nothing run."));
+            }
+        }
         StepKind::Condition { expr } => text_ok(&format!("Step {id}: the condition"), expr, 500)?,
         StepKind::Loop { over, prompt, .. } => {
             text_ok(&format!("Step {id}: the list"), over, 500)?;
@@ -1156,6 +1178,9 @@ pub struct StepRun {
     /// What the step cost, in millionths of a dollar.
     #[serde(default)]
     pub cost_micros: u64,
+    /// The run a workflow step started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub child: Option<WorkflowRunId>,
     /// The most its executions were given, held out of the run's budget while they work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cap_micros: Option<u64>,
@@ -1208,6 +1233,9 @@ pub struct WorkflowRun {
     /// The run that started this one, when a workflow did.
     #[serde(default)]
     pub from_run: Option<WorkflowRunId>,
+    /// The step of `from_run` that started this one, when a workflow step did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_step: Option<String>,
     /// When it started.
     pub started_at: Timestamp,
     /// When it ended.
