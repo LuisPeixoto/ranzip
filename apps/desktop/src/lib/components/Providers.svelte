@@ -159,9 +159,9 @@
                       <th scope="col" class="px-4 py-2">{t("common.model")}</th>
                       <th scope="col" class="px-3 py-2">{t("providers.context")}</th>
                       <th scope="col" class="px-3 py-2 text-right">{t("connect.inPerMillion")}</th>
-                      <th scope="col" class="px-3 py-2 text-right">{t("connect.outPerMillion")}</th>
+                      <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.outPerMillion")}</th>
                       <th scope="col" class="px-3 py-2">{t("connect.variants")}</th>
-                      <th scope="col" class="px-4 py-2">{t("providers.usedBy")}</th>
+                      <th scope="col" class="px-4 py-2 whitespace-nowrap">{t("providers.usedBy")}</th>
                       <th scope="col" class="px-4 py-2">{t("connect.modelOn")}</th>
                     </tr>
                   </thead>
