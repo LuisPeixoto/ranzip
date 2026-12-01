@@ -68,6 +68,13 @@ everything. It is not tied to one model or provider, and the core does not know 
 
 | | |
 |---|---|
+| ![A project board with its own lanes](docs/screenshots-0.14.0/board-lanes-light.png) | ![A workflow that starts when a task is done, runs another workflow and makes a task, within a weekly budget](docs/screenshots-0.14.0/workflow-budget-dark.png) |
+| A board with lanes of your own, each counting as one of four states. | A workflow that starts when a task is shipped, runs another and plans the follow-up, within a weekly budget. |
+| ![Workers grouped by department, one of them a team](docs/screenshots-0.14.0/departments-light.png) | ![The packages a skill needs, waiting for approval](docs/screenshots-0.14.0/skill-packages-light.png) |
+| Agents and teams as workers, moved between departments. | A skill's packages, pinned by hash and approved before anything runs. |
+
+| | |
+|---|---|
 | ![A replay compared with the original run, side by side](docs/screenshots-0.13.0/replay-compare-light.png) | ![A run with the notes its agents share and the reasoning of each step](docs/screenshots-0.13.0/run-notes-reasoning-dark.png) |
 | A finished run replayed on another model, its tools answered from the record, beside the original. | The notes the agents of a task share, and what the model thought at each step. |
 | ![A team: its lead, the members it asks and its versions](docs/screenshots-0.13.0/team-dark.png) | ![An agent's evaluations, with judging in a batch](docs/screenshots-0.13.0/evals-batch-light.png) |
