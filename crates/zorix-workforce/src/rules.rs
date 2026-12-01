@@ -74,26 +74,19 @@ pub fn is_near(budget: u64, spent: u64) -> bool {
     budget > 0 && spent.saturating_mul(NEAR_DENOMINATOR) >= budget.saturating_mul(NEAR_NUMERATOR)
 }
 
-/// Open tasks an agent has: assigned to it by name and not Done.
-pub fn open_for<'a>(tasks: &'a [Task], agent: &zorix_core::AgentSlug) -> impl Iterator<Item = &'a Task> {
-    let agent = agent.clone();
-    tasks.iter().filter(move |t| {
-        t.state != TaskState::Done && matches!(&t.assignee, Some(Who::Agent { slug }) if *slug == agent)
-    })
+/// Open tasks a worker has: assigned to it by name and not Done.
+pub fn open_for<'a>(tasks: &'a [Task], who: &Who) -> impl Iterator<Item = &'a Task> {
+    let who = who.clone();
+    tasks.iter().filter(move |t| t.state != TaskState::Done && t.assignee.as_ref() == Some(&who))
 }
 
-/// Tasks an agent finished at or after `since` that had a due date, as `(on time, all)`. A task is on time when it went to Done on or
+/// Tasks a worker finished at or after `since` that had a due date, as `(on time, all)`. A task is on time when it went to Done on or
 /// before its due day, in the day-text of the same zone.
-pub fn on_time_counts(
-    tasks: &[Task],
-    agent: &zorix_core::AgentSlug,
-    since: Timestamp,
-    day_of: impl Fn(Timestamp) -> String,
-) -> (u32, u32) {
+pub fn on_time_counts(tasks: &[Task], who: &Who, since: Timestamp, day_of: impl Fn(Timestamp) -> String) -> (u32, u32) {
     let mut on_time = 0;
     let mut all = 0;
     for task in tasks {
-        let mine = matches!(&task.assignee, Some(Who::Agent { slug }) if slug == agent);
+        let mine = task.assignee.as_ref() == Some(who);
         let (Some(done), Some(due)) = (task.done_at, task.due.as_ref()) else { continue };
         if !mine || task.state != TaskState::Done || done < since {
             continue;
@@ -254,14 +247,14 @@ mod tests {
             task(p, 2, TaskState::Done, "forge", None, None),
             task(p, 3, TaskState::Backlog, "atlas", None, None),
         ];
-        let forge = AgentSlug::new("forge").unwrap();
+        let forge = Who::Agent { slug: AgentSlug::new("forge").unwrap() };
         assert_eq!(open_for(&tasks, &forge).count(), 1);
     }
 
     #[test]
     fn a_task_is_on_time_when_done_on_or_before_its_due_day_and_only_recent_dated_ones_count() {
         let p = ProjectId::new();
-        let forge = AgentSlug::new("forge").unwrap();
+        let forge = Who::Agent { slug: AgentSlug::new("forge").unwrap() };
         let tasks = vec![
             task(p, 1, TaskState::Done, "forge", Some("2026-11-05"), Some(20_758 + 4)), // done on the 5th: on time
             task(p, 2, TaskState::Done, "forge", Some("2026-11-05"), Some(20_758 + 5)), // done on the 6th: late
