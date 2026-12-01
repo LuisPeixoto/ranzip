@@ -97,10 +97,10 @@ pub use permission::{
 pub use policy::{PolicyDecision, PolicyEngine, PolicyRequest};
 pub use ports::{EventPublisher, ExecutionScheduler, ResultValidator, Validation};
 pub use project::{
-    Date, Deliverable, DeliverableKind, MAX_DELIVERABLES, MAX_DEPENDENCIES, MAX_LINKS, MAX_PROJECT_TASKS, MAX_PROJECTS,
-    MAX_TASK_RUNS, NeedsYou, Project, ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey, ProjectStore,
-    RunOutcome, RunRequest, Task, TaskCount, TaskKey, TaskLink, TaskPriority, TaskRun, TaskState, Who,
-    check_dependencies,
+    Date, Deliverable, DeliverableKind, MAX_DELIVERABLES, MAX_DEPENDENCIES, MAX_LANES, MAX_LINKS, MAX_PROJECT_TASKS,
+    MAX_PROJECTS, MAX_TASK_RUNS, NeedsYou, Project, ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey,
+    ProjectLane, ProjectStore, RunOutcome, RunRequest, Task, TaskCount, TaskKey, TaskLink, TaskPriority, TaskRun,
+    TaskState, Who, check_dependencies, check_lanes, default_lanes,
 };
 pub use reason::{CODES, Coded, Reason, english};
 pub use redact::{redact, redact_text};

@@ -459,8 +459,11 @@ pub struct Task {
     /// What to do, in Markdown.
     #[serde(default)]
     pub description: String,
-    /// The lane.
+    /// The state, which decides what happens to it.
     pub state: TaskState,
+    /// The lane it was put in, when the project has its own. It counts only while it is of the task's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lane: Option<String>,
     /// How urgent.
     #[serde(default)]
     pub priority: TaskPriority,
@@ -531,6 +534,7 @@ impl Task {
             runs: Vec::new(),
             run_requested: None,
             workflow_run: None,
+            lane: None,
             rank: 0,
             revision: 0,
             created_at: now,
@@ -658,6 +662,60 @@ pub fn check_dependencies(key: &TaskKey, deps: &[TaskKey], siblings: &[Task]) ->
 // ---------------------------------------------------------------------------------------------------------------------
 // Projects
 
+/// Most lanes on one board.
+pub const MAX_LANES: usize = 12;
+
+/// One column of a project's board. What it counts as decides what happens in it (ADR-0068).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectLane {
+    /// Its name inside the project, which stays when it is renamed.
+    pub id: String,
+    /// What people read.
+    pub name: String,
+    /// The state its tasks are in.
+    pub counts_as: TaskState,
+}
+
+/// The lanes of a project that changed none.
+pub fn default_lanes() -> Vec<ProjectLane> {
+    [
+        (TaskState::Backlog, "Backlog"),
+        (TaskState::InProgress, "In progress"),
+        (TaskState::Review, "Review"),
+        (TaskState::Done, "Done"),
+    ]
+    .map(|(state, name)| ProjectLane { id: state.as_str().into(), name: name.into(), counts_as: state })
+    .to_vec()
+}
+
+/// Check a board's lanes: every state has at least one, so a task can always move to it.
+pub fn check_lanes(lanes: &[ProjectLane]) -> std::result::Result<(), String> {
+    if lanes.len() > MAX_LANES {
+        return Err(format!("A board has at most {MAX_LANES} lanes."));
+    }
+    let mut names = BTreeSet::new();
+    let mut ids = BTreeSet::new();
+    for lane in lanes {
+        let name = lane.name.trim();
+        if name.is_empty() || name.chars().count() > 40 || name.chars().any(char::is_control) {
+            return Err("A lane's name has 1 to 40 characters.".into());
+        }
+        if !names.insert(name.to_lowercase()) {
+            return Err(format!("Two lanes are called {name}."));
+        }
+        if lane.id.is_empty() || lane.id.len() > 48 || !ids.insert(lane.id.as_str()) {
+            return Err(format!("The lane {name} needs a name of its own."));
+        }
+    }
+    for state in TaskState::ALL {
+        if !lanes.iter().any(|l| l.counts_as == state) {
+            return Err(format!("At least one lane counts as {}.", state.as_str().replace('_', " ")));
+        }
+    }
+    Ok(())
+}
+
 /// One project.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -688,6 +746,9 @@ pub struct Project {
     /// Hidden from the list of active projects.
     #[serde(default)]
     pub archived: bool,
+    /// The board's lanes, in order; empty for the usual four.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lanes: Vec<ProjectLane>,
     /// The number the next task gets. Never goes down, so keys are not reused. The store keeps it.
     #[serde(default = "first_number")]
     pub next_task: u32,
@@ -702,6 +763,33 @@ fn first_number() -> u32 {
 }
 
 impl Project {
+    /// The lanes of its board, in order.
+    pub fn board_lanes(&self) -> Vec<ProjectLane> {
+        if self.lanes.is_empty() { default_lanes() } else { self.lanes.clone() }
+    }
+
+    /// The lane a task is in: its own while that is of its state, else the first of its state.
+    pub fn lane_of(&self, task: &Task) -> ProjectLane {
+        let lanes = self.board_lanes();
+        lanes
+            .iter()
+            .find(|l| l.counts_as == task.state && task.lane.as_deref() == Some(l.id.as_str()))
+            .or_else(|| lanes.iter().find(|l| l.counts_as == task.state))
+            .cloned()
+            .unwrap_or_else(|| ProjectLane {
+                id: task.state.as_str().into(),
+                name: task.state.as_str().into(),
+                counts_as: task.state,
+            })
+    }
+
+    /// The lane with this id or this name (in any case).
+    pub fn find_lane(&self, text: &str) -> Option<ProjectLane> {
+        let lanes = self.board_lanes();
+        let wanted = text.trim().to_lowercase();
+        lanes.iter().find(|l| l.id == text).or_else(|| lanes.iter().find(|l| l.name.to_lowercase() == wanted)).cloned()
+    }
+
     /// A new project with nothing else set.
     pub fn new(tenant: TenantId, key: ProjectKey, name: impl Into<String>, now: Timestamp) -> Self {
         Self {
@@ -716,6 +804,7 @@ impl Project {
             cost_limit_micros: None,
             archived: false,
             next_task: 1,
+            lanes: Vec::new(),
             created_at: now,
             updated_at: now,
         }
@@ -828,6 +917,13 @@ pub enum ProjectEventKind {
     Deliverable {
         /// Its title.
         title: String,
+    },
+    /// Moved to another lane of the same state.
+    LaneChanged {
+        /// The lane's name before.
+        from: String,
+        /// The lane's name after.
+        to: String,
     },
     /// A comment.
     Comment {
