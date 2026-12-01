@@ -183,7 +183,7 @@ fn default_for(config: &ProvidersConfig, secrets: &Arc<dyn SecretStore>) -> Opti
     if config.alias.contains_key("default") {
         return None; // the router resolves the alias itself
     }
-    let has_key = |name: &str| matches!(secrets.get(name), Ok(Some(_)));
+    let has_key = |name: &str| matches!(secrets.present(name), Ok(true));
     let anthropic_on = config.instances().iter().any(|p| p.name == "anthropic" && p.enabled);
     (anthropic_on && has_key("anthropic")).then(|| DEFAULT_ANTHROPIC_MODEL.to_string())
 }
@@ -224,13 +224,13 @@ pub fn provider_statuses(config: &ProvidersConfig, secrets: &Arc<dyn SecretStore
         .instances()
         .into_iter()
         .map(|p| {
-            let key = if !p.kind.needs_key() && !matches!(secrets.get(&p.name), Ok(Some(_))) {
+            let key = if !p.kind.needs_key() && !matches!(secrets.present(&p.name), Ok(true)) {
                 KeyStatus::NotNeeded
             } else {
-                match secrets.get(&p.name) {
-                    Ok(Some(_)) => KeyStatus::Present,
-                    Ok(None) if p.kind.needs_key() && !p.is_local() => KeyStatus::Missing,
-                    Ok(None) => KeyStatus::NotNeeded,
+                match secrets.present(&p.name) {
+                    Ok(true) => KeyStatus::Present,
+                    Ok(false) if p.kind.needs_key() && !p.is_local() => KeyStatus::Missing,
+                    Ok(false) => KeyStatus::NotNeeded,
                     Err(e) => KeyStatus::Unavailable(e.to_string()),
                 }
             };

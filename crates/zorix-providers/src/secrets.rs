@@ -69,6 +69,12 @@ pub trait SecretStore: Send + Sync {
 
     /// Where the keys are, in words, for messages ("the macOS keychain").
     fn describe(&self) -> String;
+
+    /// Whether there is a key called `name`, without doing more than needed to know: a store whose keys come from running
+    /// something answers without running it.
+    fn present(&self, name: &str) -> Result<bool, SecretError> {
+        Ok(self.get(name)?.is_some())
+    }
 }
 
 /// Read a key without blocking the async threads (keychain services can be slow).
