@@ -72,6 +72,8 @@ impl Default for AnthropicOptions {
 pub struct AnthropicGateway {
     name: String,
     http: HttpClient,
+    /// The address with a trailing slash, so a path prefix (a proxy or gateway) is kept when endpoints are joined.
+    base: Url,
     url: Url,
     secrets: Arc<dyn SecretStore>,
     key_name: String,
@@ -92,13 +94,16 @@ impl AnthropicGateway {
         catalog: Arc<Catalog>,
         options: AnthropicOptions,
     ) -> Result<Self, String> {
-        let url = base_url
-            .join("v1/messages")
-            .or_else(|_| Url::parse(&format!("{}/v1/messages", base_url.as_str().trim_end_matches('/'))))
-            .map_err(|e| e.to_string())?;
+        let mut base = base_url.clone();
+        if !base.path().ends_with('/') {
+            let path = format!("{}/", base.path());
+            base.set_path(&path);
+        }
+        let url = base.join("v1/messages").map_err(|e| e.to_string())?;
         Ok(Self {
             name: name.into(),
             http,
+            base,
             url,
             secrets,
             key_name: key_name.into(),
@@ -446,9 +451,9 @@ impl Aggregator {
 #[async_trait]
 impl Discover for AnthropicGateway {
     async fn discover(&self, cancel: &CancellationToken) -> Result<Vec<crate::catalog::ModelInfo>, ModelError> {
-        let key = resolve_key(&self.secrets, "anthropic", &self.key_name).await?;
-        let mut url = self.url.clone();
-        url.set_path("/v1/models");
+        let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
+        let mut url =
+            self.base.join("v1/models").map_err(|e| ModelError::provider(ModelErrorKind::Invalid, e.to_string()))?;
         url.set_query(Some("limit=100"));
         let headers = [("x-api-key", Header::Secret(&key)), ("anthropic-version", Header::Plain(API_VERSION))];
         let list = self.http.get_json(&url, &headers, cancel).await?;
@@ -488,8 +493,9 @@ const BATCH_PRICE_DIVISOR: u64 = 2;
 
 impl AnthropicGateway {
     fn batches_url(&self, rest: &str) -> Url {
-        let mut url = self.url.clone();
-        url.set_path(&format!("/v1/messages/batches{rest}"));
+        // `rest` is empty or starts with a slash; the base always ends with one.
+        let mut url = self.base.clone();
+        url.set_path(&format!("{}v1/messages/batches{rest}", self.base.path()));
         url.set_query(None);
         url
     }
@@ -518,7 +524,7 @@ impl AnthropicGateway {
         let answered = message["model"].as_str().unwrap_or(model).to_string();
         usage.cost_micros = self.catalog.cost_micros(&self.name, &answered, &usage).unwrap_or(0) / BATCH_PRICE_DIVISOR;
         let mut response = ModelResponse::new(answered, text, Vec::new(), usage, FinishReason::Stop);
-        response.provider = Some("anthropic".into());
+        response.provider = Some(self.name.clone());
         Ok(response)
     }
 }
@@ -530,7 +536,7 @@ impl ModelGateway for AnthropicGateway {
         requests: Vec<(String, ModelRequest)>,
         cancel: CancellationToken,
     ) -> Result<zorix_core::BatchHandle, ModelError> {
-        let key = resolve_key(&self.secrets, "anthropic", &self.key_name).await?;
+        let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
         let model = requests.first().map(|(_, r)| r.model.clone()).unwrap_or_default();
         let entries: Vec<Value> = requests
             .iter()
@@ -558,7 +564,7 @@ impl ModelGateway for AnthropicGateway {
         batch: &zorix_core::BatchHandle,
         cancel: CancellationToken,
     ) -> Result<zorix_core::BatchState, ModelError> {
-        let key = resolve_key(&self.secrets, "anthropic", &self.key_name).await?;
+        let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
         let headers = [("x-api-key", Header::Secret(&key)), ("anthropic-version", Header::Plain(API_VERSION))];
         if !batch_id(&batch.id) {
             return Err(ModelError::provider(ModelErrorKind::Invalid, "anthropic: that is not a batch id."));
@@ -597,7 +603,7 @@ impl ModelGateway for AnthropicGateway {
         cancel: CancellationToken,
         sink: Arc<dyn TextSink>,
     ) -> Result<ModelResponse, ModelError> {
-        let key = resolve_key(&self.secrets, "anthropic", &self.key_name).await?;
+        let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
         let info = self.catalog.get(&self.name, &request.model);
         let max_output = info.map(|m| m.max_output);
         let mut with_fallbacks = self.options.server_fallbacks
