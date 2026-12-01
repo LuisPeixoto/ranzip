@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
-  import { type Project, errorText, projectCreate, projectRemove, projectUpdate } from "../../api.ts";
+  import { type Project, errorText, projectCreate, projectExport, projectRemove, projectUpdate } from "../../api.ts";
   import { isProjectKey, microsToUsd, suggestKey, usdToMicros } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
@@ -47,6 +47,16 @@
   const dateError = $derived(start && due && start > due ? t("projects.newProjectModal.aProjectCannotStart") : null);
   const costError = $derived(cost === undefined ? t("projects.newProjectModal.writeAnAmountIn") : null);
   const valid = $derived(name.trim() !== "" && (project !== null || (key !== "" && !keyError)) && !dateError && !costError);
+
+  async function copyFile() {
+    if (!project) return;
+    try {
+      await navigator.clipboard.writeText(await projectExport(project.key));
+      toast.ok(t("projects.import.theFileIsCopied", { key: project.key }));
+    } catch (e) {
+      toast.err(errorText(e));
+    }
+  }
 
   async function save() {
     if (!valid || busy) return;
@@ -156,6 +166,7 @@
         <span class="mr-auto flex gap-1.5">
           <Button variant="ghost" icon="archive" disabled={busy} onclick={() => void archive()}>{project.archived ? t("projects.newProjectModal.bringBack") : t("projects.newProjectModal.archive")}</Button>
           <Button variant="ghost" icon="trash" disabled={busy} onclick={() => (confirmDelete = true)}>{t("common.delete")}</Button>
+          <Button variant="ghost" icon="copy" disabled={busy} onclick={() => void copyFile()}>{t("projects.import.copyFile")}</Button>
         </span>
         <Button disabled={busy} onclick={() => (open = false)}>{t("common.cancel")}</Button>
         <Button variant="primary" icon="check" disabled={!valid || busy} onclick={() => void save()}>{t("common.save")}</Button>

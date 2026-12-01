@@ -2,10 +2,10 @@
 
 use serde::Serialize;
 use tauri::State;
-use zorix_core::{DeliverableKind, ExecutionId, Project, ProjectEvent, ProjectKey, Task, TaskKey};
+use zorix_core::{AgentStore, DeliverableKind, ExecutionId, Project, ProjectEvent, ProjectKey, Task, TaskKey};
 use zorix_projects::{
-    Board, LaneDraft, LinkState, Move, NewProject, NewTask, ProjectCard, ProjectFields, TaskDetail, TaskFields,
-    TaskIndexRow, TaskNeed,
+    Board, Directory, ImportPreview, LaneDraft, LinkState, Move, NewProject, NewTask, ProjectCard, ProjectFields,
+    TaskDetail, TaskFields, TaskIndexRow, TaskNeed,
 };
 
 use crate::state::AppState;
@@ -50,6 +50,44 @@ pub async fn project_set_lanes(
     lanes: Vec<LaneDraft>,
 ) -> Result<Project, UiError> {
     state.services()?.projects.set_lanes(&project_key(&key)?, lanes, None).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn project_export(state: State<'_, AppState>, key: String) -> Result<String, UiError> {
+    state.services()?.projects.export(&project_key(&key)?).await.map_err(text)
+}
+
+/// The agents and teams a file's assignees can name here.
+async fn directory(state: &State<'_, AppState>) -> Result<Directory, UiError> {
+    let services = state.services()?;
+    let agents = services.hub.agents.agents(&services.tenant, false).await.map_err(text)?;
+    let teams = services.hub.agents.teams(&services.tenant).await.map_err(text)?;
+    Ok(Directory {
+        agents: agents.into_iter().map(|a| a.slug).collect(),
+        teams: teams.into_iter().map(|t| t.slug).collect(),
+    })
+}
+
+#[tauri::command]
+pub async fn project_import_preview(
+    state: State<'_, AppState>,
+    contents: String,
+    key: Option<String>,
+) -> Result<ImportPreview, UiError> {
+    let here = directory(&state).await?;
+    let key = key.as_deref().map(project_key).transpose()?;
+    state.services()?.projects.preview_import(&contents, key, &here).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn project_import(
+    state: State<'_, AppState>,
+    contents: String,
+    key: Option<String>,
+) -> Result<ImportPreview, UiError> {
+    let here = directory(&state).await?;
+    let key = key.as_deref().map(project_key).transpose()?;
+    state.services()?.projects.import(&contents, key, &here).await.map_err(text)
 }
 
 #[tauri::command]
