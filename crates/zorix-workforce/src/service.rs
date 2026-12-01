@@ -373,16 +373,16 @@ impl Facts {
 
 /// The workforce of one tenant.
 pub struct WorkforceService {
-    org: Arc<dyn OrgStore>,
+    pub(crate) org: Arc<dyn OrgStore>,
     projects: Arc<dyn ProjectStore>,
-    agents: Arc<dyn AgentStore>,
+    pub(crate) agents: Arc<dyn AgentStore>,
     executions: Arc<dyn ExecutionRepository>,
     launcher: Arc<dyn StepLauncher>,
-    tenant: TenantId,
+    pub(crate) tenant: TenantId,
     clock: Arc<dyn Clock>,
     timezone: Option<String>,
     model: parking_lot::Mutex<Option<String>>,
-    gate: Mutex<()>,
+    pub(crate) gate: Mutex<()>,
 }
 
 impl WorkforceService {
@@ -426,7 +426,7 @@ impl WorkforceService {
         &self.tenant
     }
 
-    fn now(&self) -> Timestamp {
+    pub(crate) fn now(&self) -> Timestamp {
         self.clock.now()
     }
 
@@ -448,7 +448,7 @@ impl WorkforceService {
         local_date(at, self.zone()).unwrap_or_else(|_| "1970-01-01".into())
     }
 
-    fn draft(
+    pub(crate) fn draft(
         &self,
         kind: OrgEventKind,
         worker: Option<&AgentSlug>,
