@@ -37,11 +37,16 @@ pub struct Candidate {
     pub provider: String,
     /// The model id.
     pub model: String,
+    /// The variant named after a `#`, when there is one.
+    pub variant: Option<String>,
 }
 
 impl Candidate {
     pub fn label(&self) -> String {
-        format!("{}/{}", self.provider, self.model)
+        match &self.variant {
+            Some(variant) => format!("{}/{}#{variant}", self.provider, self.model),
+            None => format!("{}/{}", self.provider, self.model),
+        }
     }
 }
 
@@ -159,13 +164,13 @@ impl Router {
             return Err(format!("“{selector}” points around in a circle."));
         }
         match Selector::parse(selector)? {
-            Selector::Model { provider, model } => {
+            Selector::Model { provider, model, variant } => {
                 if !self.providers.contains_key(&provider) {
                     let known: Vec<&str> = self.providers.keys().map(String::as_str).collect();
                     return Err(format!("There is no provider called “{provider}”. Known: {}.", known.join(", ")));
                 }
                 Ok(Resolved {
-                    candidates: vec![Candidate { provider, model }],
+                    candidates: vec![Candidate { provider, model, variant }],
                     require: Vec::new(),
                     order: Order::Listed,
                     local_only: false,
@@ -183,7 +188,9 @@ impl Router {
                 let mut candidates = Vec::new();
                 for entry in list {
                     match Selector::parse(entry)? {
-                        Selector::Model { provider, model } => candidates.push(Candidate { provider, model }),
+                        Selector::Model { provider, model, variant } => {
+                            candidates.push(Candidate { provider, model, variant })
+                        }
                         _ => return Err(format!("Route “{name}” lists “{entry}”, which is not a model.")),
                     }
                 }
@@ -251,6 +258,12 @@ impl Router {
                 continue;
             }
             let info = self.model_info(&candidate.provider, &candidate.model);
+            if let Some(name) = &candidate.variant
+                && let Err(why) = self.variant_for(&candidate.provider, &candidate.model, name, info.as_ref())
+            {
+                left_out.push(format!("{}: {why}", candidate.label()));
+                continue;
+            }
             if let Some(info) = &info {
                 if info.disabled {
                     left_out.push(format!("{}: the model is turned off", candidate.label()));
@@ -283,6 +296,48 @@ impl Router {
             Order::Best => kept.sort_by_key(|(_, info)| std::cmp::Reverse(info.as_ref().map(|i| i.tier).unwrap_or(0))),
         }
         (kept.into_iter().map(|(c, _)| c).collect(), left_out)
+    }
+
+    /// The settings of a variant: the built-in effort level of that name, then the provider's variant, then the model's.
+    fn variant_for(
+        &self,
+        provider: &str,
+        model: &str,
+        name: &str,
+        info: Option<&ModelInfo>,
+    ) -> Result<crate::catalog::Variant, String> {
+        let _ = model;
+        let mut found: Option<crate::catalog::Variant> = crate::catalog::Variant::builtin(name);
+        let layers = self
+            .providers
+            .get(provider)
+            .map(|entry| entry.config.variants.iter())
+            .into_iter()
+            .flatten()
+            .chain(info.map(|i| i.variants.iter()).into_iter().flatten());
+        for layer in layers.filter(|v| v.name == name) {
+            found = Some(match found {
+                Some(base) => base.overlaid(layer),
+                None => layer.clone(),
+            });
+        }
+        found.ok_or_else(|| {
+            format!("there is no variant called “{name}” (the built-in ones are low, medium, high, xhigh and max)")
+        })
+    }
+
+    /// Put a candidate's model and variant into a request.
+    fn address(&self, candidate: &Candidate, request: &mut ModelRequest) {
+        request.model = candidate.model.clone();
+        let Some(name) = &candidate.variant else { return };
+        let info = self.model_info(&candidate.provider, &candidate.model);
+        let Ok(variant) = self.variant_for(&candidate.provider, &candidate.model, name, info.as_ref()) else { return };
+        if variant.effort.is_some() {
+            request.params.effort = variant.effort;
+        }
+        if variant.thinking_budget.is_some() || !variant.body.is_empty() {
+            request.tuning = Some(zorix_core::Tuning { thinking_budget: variant.thinking_budget, body: variant.body });
+        }
     }
 
     fn cooling(&self, candidate: &Candidate) -> bool {
@@ -337,7 +392,7 @@ impl ModelGateway for Router {
         let requests = requests
             .into_iter()
             .map(|(id, mut request)| {
-                request.model = candidate.model.clone();
+                self.address(candidate, &mut request);
                 (id, request)
             })
             .collect();
@@ -392,7 +447,7 @@ impl ModelGateway for Router {
             }
             let Some(entry) = self.providers.get(&candidate.provider) else { continue };
             let mut attempt_request = request.clone();
-            attempt_request.model = candidate.model.clone();
+            self.address(&candidate, &mut attempt_request);
             match entry.gateway.generate_live(attempt_request, cancel.clone(), sink.clone()).await {
                 Ok(mut response) => {
                     attempts.push(RouteAttempt {

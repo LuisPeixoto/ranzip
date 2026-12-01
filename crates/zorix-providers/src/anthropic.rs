@@ -559,6 +559,7 @@ impl ModelGateway for AnthropicGateway {
             .map(|(id, request)| {
                 let max_output = self.catalog.get(&self.name, &request.model).map(|m| m.max_output);
                 let (mut body, _) = build_request(request, &self.options_for(&request.model), max_output, false);
+                crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Anthropic);
                 if let Some(body) = body.as_object_mut() {
                     body.remove("stream");
                 }
@@ -626,7 +627,9 @@ impl ModelGateway for AnthropicGateway {
             && supports_fallbacks(&request.model)
             && !self.fallbacks_refused.load(Ordering::Relaxed);
         loop {
-            let (body, names) = build_request(&request, &self.options_for(&request.model), max_output, with_fallbacks);
+            let (mut body, names) =
+                build_request(&request, &self.options_for(&request.model), max_output, with_fallbacks);
+            crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Anthropic);
             let mut headers: Vec<(&str, Header)> =
                 vec![("x-api-key", Header::Secret(&key)), ("anthropic-version", Header::Plain(API_VERSION))];
             if with_fallbacks {

@@ -395,6 +395,7 @@ impl ModelGateway for OpenAiResponsesGateway {
         let mut summary = !self.summary_refused.load(Ordering::Relaxed);
         loop {
             let (mut body, names) = build_request(&request, &self.options, replay);
+            crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Other);
             if !summary && let Some(reasoning) = body["reasoning"].as_object_mut() {
                 reasoning.remove("summary");
             }
@@ -447,6 +448,7 @@ impl ModelGateway for OpenAiResponsesGateway {
         let mut lines = String::new();
         for (id, request) in &requests {
             let (mut body, _) = build_request(request, &self.options, false);
+            crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Other);
             if let Some(body) = body.as_object_mut() {
                 body.remove("stream");
             }

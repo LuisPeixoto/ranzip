@@ -358,7 +358,8 @@ impl ModelGateway for OllamaGateway {
         cancel: CancellationToken,
         sink: Arc<dyn TextSink>,
     ) -> Result<ModelResponse, ModelError> {
-        let (body, names) = build_request(&request, self.num_ctx(&request.model));
+        let (mut body, names) = build_request(&request, self.num_ctx(&request.model));
+        crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Other);
         let response = self
             .http
             .post_json(&self.endpoint("api/chat"), &[], &body, true, &cancel)
