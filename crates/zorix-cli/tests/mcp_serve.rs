@@ -109,7 +109,22 @@ async fn memory_is_served_read_only_and_without_taking_the_data_folder() {
     let client = home.client(&[]).await;
     assert_eq!(client.era(), &Era::Modern);
     assert_eq!(client.info().name.as_deref(), Some("zorix"));
-    assert_eq!(tool_names(&client).await, ["history.search", "knowledge.search", "memory.search", "zorix.agents"]);
+    assert_eq!(
+        tool_names(&client).await,
+        ["history.search", "knowledge.search", "memory.search", "zorix.agents", "zorix.providers"]
+    );
+
+    let providers = call(&client, "zorix.providers", json!({})).await;
+    assert!(!providers.is_error, "{}", text_of(&providers));
+    let listing = providers.structured.expect("structured result");
+    assert!(
+        listing["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["provider"] == "anthropic" && p["credential"].is_string())
+    );
+    assert!(!listing.to_string().contains("sk-"), "a provider listing never holds a key");
 
     let found = call(&client, "memory.search", json!({"query": "releases"})).await;
     assert!(!found.is_error, "{}", text_of(&found));
@@ -202,6 +217,7 @@ async fn runs_are_offered_only_when_asked_and_approval_stays_in_zorix() {
             "zorix.agents",
             "zorix.approvals",
             "zorix.cancel",
+            "zorix.providers",
             "zorix.result",
             "zorix.run",
             "zorix.run_agent",
