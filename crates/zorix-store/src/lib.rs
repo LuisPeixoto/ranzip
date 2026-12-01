@@ -3,6 +3,7 @@
 //! [`SqliteRepository`] implements `ExecutionRepository`; [`paths`] says where the data lives and keeps two programs
 //! from using it at once.
 
+pub mod accounts;
 pub mod agents;
 mod calibration;
 mod errors;
@@ -18,6 +19,7 @@ mod sqlite;
 pub mod vindex;
 pub mod workflows;
 
+pub use accounts::{Account, SqliteAccountStore};
 pub use agents::SqliteAgentStore;
 pub use calibration::SqliteCalibration;
 pub use integrations::SqliteIntegrationStore;
