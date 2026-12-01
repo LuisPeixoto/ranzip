@@ -5,6 +5,37 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 15: many more ways to connect to a model ([the guide](docs/connections.md)). The database goes to schema 22 on first start; an older ZORIX will not open it again.
+
+For an upgrade: **a saved account, and a key saved with `zorix provider set-key`, are now used before an environment variable** such as `ANTHROPIC_API_KEY` (they were used after it); see [ADR-0073](docs/adr/0073-accounts-of-model-providers.md).
+
+### Added
+
+- **`zorix provider connect <service>`** and **Add provider** in the app: connect to any of 310 services by name with a key, an environment variable or a command you wrote (shown and approved first), or the clouds' own sign-in. `provider catalogue` searches the catalogue and `--update` updates it when you ask, showing what changes ([ADR-0075](docs/adr/0075-catalogue-of-services.md)).
+- **Accounts** for each provider, with one in use, switched, renamed and removed by `provider accounts|use|rename|disconnect` or on the Providers screen; each run records which account it used ([ADR-0073](docs/adr/0073-accounts-of-model-providers.md), [ADR-0074](docs/adr/0074-key-printed-by-a-command.md)). Database schema 22.
+- **Azure OpenAI**, **Amazon Bedrock** (AWS Signature Version 4 and streaming) and **Google Vertex AI**, with a service principal, the Azure CLI, access keys, a profile, single sign-on, a web identity, a Bedrock key, a service account or application default credentials ([ADR-0077](docs/adr/0077-cloud-credentials.md)).
+- **LM Studio** and **vLLM** next to Ollama, found at their usual ports by `provider detect`, with the last good list kept while a server is off ([ADR-0076](docs/adr/0076-local-model-servers.md)).
+- **Claude Code on this computer** as a provider for text, approved by its exact path ([ADR-0078](docs/adr/0078-claude-code-as-a-provider.md)).
+- Per provider: extra **headers** and **body fields**, **timeouts**, a **cache lifetime**, an `anthropic-compatible` kind and a **policy** that denies or allows providers; per model: `disabled`, `kind`, a cache lifetime and **variants**, used as `provider/model#variant` ([ADR-0079](docs/adr/0079-provider-settings-variants-and-policy.md)). `provider enable|disable` and `models enable|disable`.
+- The `zorix.providers` tool for MCP clients lists providers and accounts, never a secret. The desktop app has a switch for *only this computer*.
+- A new crate, `zorix-connect`, holds accounts, the catalogue, the sign-in methods and the connect flow.
+
+### Changed
+
+- A saved account and a stored key are used before the environment (see above).
+- Temporary AWS access key ids (`ASIA…`) are hidden in logs and events like long-lived ones.
+- Provider names cannot start with `acct-`, `conn.` or `mcp.`.
+
+### Fixed
+
+- An Anthropic provider behind a proxy or gateway lost the path of its address when it listed models or used batches, and an address without a trailing slash lost its last segment.
+- The models of a Chat Completions server (OpenRouter, Groq, vLLM, LM Studio…) were asked for at `/chat/models` instead of `/models`.
+
+### Not done
+
+- Signing in with a ChatGPT, GitHub Copilot or Grok subscription: it works only by presenting another company's app ([ADR-0080](docs/adr/0080-no-sign-in-with-a-subscription-of-another-service.md)).
+- Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo; ZORIX's tools for Claude Code.
+
 ## [0.14.0] - 2026-12-01
 
 Phase 14: workflows, projects and the workforce audited against the engineering guidelines ([the audit](docs/audits/phase-14-workflows-projects-workforce.md)) and completed. The database goes to schema 21 on first start; an older ZORIX will not open it again.
