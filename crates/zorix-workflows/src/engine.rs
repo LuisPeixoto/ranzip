@@ -88,6 +88,8 @@ pub struct WorkflowEngine {
     locks: Mutex<HashMap<WorkflowRunId, Arc<tokio::sync::Mutex<()>>>>,
     /// Narrows what agent runs may do, when the workers have a say.
     restrictor: Option<Arc<dyn RunRestrictor>>,
+    /// Held while a run with a period budget is measured and written, so two cannot take the same money.
+    budget_gate: tokio::sync::Mutex<()>,
 }
 
 fn clip(text: &str) -> String {
@@ -104,6 +106,16 @@ fn spends(kind: &StepKind) -> bool {
     matches!(kind, StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. })
 }
 
+/// What the runs of a budget period have spent or hold: an ended run what it cost, a working one its limit too.
+pub(crate) fn committed(runs: &[WorkflowRun]) -> u64 {
+    runs.iter()
+        .map(|r| match r.state.is_final() {
+            true => r.cost_micros,
+            false => r.cost_micros.max(r.spec.budget_micros.unwrap_or(0)),
+        })
+        .sum()
+}
+
 fn dollars(micros: u64) -> String {
     format!("${:.2}", micros as f64 / 1_000_000.0)
 }
@@ -116,7 +128,15 @@ impl WorkflowEngine {
         clock: Arc<dyn Clock>,
         tenant: TenantId,
     ) -> Self {
-        Self { store, launcher, clock, tenant, locks: Mutex::new(HashMap::new()), restrictor: None }
+        Self {
+            store,
+            launcher,
+            clock,
+            tenant,
+            locks: Mutex::new(HashMap::new()),
+            restrictor: None,
+            budget_gate: Default::default(),
+        }
     }
 
     /// Hold the agent runs this engine starts to what `restrictor` says about whoever runs them.
@@ -188,7 +208,38 @@ impl WorkflowEngine {
                 run.note = Some("not fired".into());
             }
         }
-        let run = WorkflowRun {
+        // A period budget narrows the run to what is left of it, and a run holds its limit until it ends.
+        let mut spec = spec;
+        let mut gate = None;
+        let mut spent_out = None;
+        if let Some(budget) = spec.period_budget {
+            gate = Some(self.budget_gate.lock().await);
+            let since = crate::schedule::period_start(budget.period, now).map_err(Error::InvalidInput)?;
+            let earlier = self.store.runs_since(&self.tenant, workflow.id, since).await?;
+            let committed = committed(&earlier);
+            let left = budget.micros.saturating_sub(committed);
+            if left == 0 {
+                let period = budget.period.as_str();
+                let why = format!(
+                    "The budget for this {period} is used up: {} of {}. Runs still working hold their limit until they end.",
+                    dollars(committed),
+                    dollars(budget.micros)
+                );
+                // A refused trigger leaves one record a period, so it is seen; a run asked by hand is answered instead.
+                if request.test || matches!(trigger.kind, StepKind::Manual) {
+                    return Err(invalid(why));
+                }
+                let recorded =
+                    earlier.iter().any(|r| r.error.as_deref().is_some_and(|e| e.starts_with("The budget for this")));
+                if recorded {
+                    return Err(invalid(why));
+                }
+                spent_out = Some(why);
+            } else {
+                spec.budget_micros = Some(spec.budget_micros.map_or(left, |limit| limit.min(left)));
+            }
+        }
+        let mut run = WorkflowRun {
             id: WorkflowRunId::new(),
             tenant: self.tenant.clone(),
             workflow: workflow.id,
@@ -212,10 +263,25 @@ impl WorkflowEngine {
             finished_at: None,
             revision: 0,
         };
+        if let Some(why) = &spent_out {
+            for (id, step) in &mut run.steps {
+                if *id != run.fired.step {
+                    step.state = StepState::Skipped;
+                    step.note = Some("no budget left".into());
+                }
+            }
+            run.state = RunState::Failed;
+            run.error = Some(why.clone());
+            run.finished_at = Some(now);
+        }
         if !self.store.put_run(&self.tenant, &run, None).await? {
             return Err(Error::Storage("a new run could not be written".into()));
         }
-        self.advance(run.id).await
+        drop(gate);
+        match spent_out {
+            Some(why) => Err(invalid(why)),
+            None => self.advance(run.id).await,
+        }
     }
 
     // -----------------------------------------------------------------------------------------------------------------

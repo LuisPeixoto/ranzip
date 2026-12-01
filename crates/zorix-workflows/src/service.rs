@@ -7,8 +7,8 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 use zorix_core::{
-    AgentSlug, AgentStore, Clock, Confirm, ConnectionKind, Error, IntegrationStore, Result, RunState, Service,
-    StepKind, TenantId, Timestamp, WaitKind, Workflow, WorkflowId, WorkflowRun, WorkflowSlug, WorkflowSpec,
+    AgentSlug, AgentStore, Clock, Confirm, ConnectionKind, Error, IntegrationStore, PeriodBudget, Result, RunState,
+    Service, StepKind, TenantId, Timestamp, WaitKind, Workflow, WorkflowId, WorkflowRun, WorkflowSlug, WorkflowSpec,
     WorkflowStore, WorkflowVersion,
 };
 use zorix_hub::Hub;
@@ -218,6 +218,12 @@ impl WorkflowService {
     /// A service for one tenant.
     pub fn new(store: Arc<dyn WorkflowStore>, tenant: TenantId, hub: Arc<Hub>, clock: Arc<dyn Clock>) -> Self {
         Self { store, tenant, hub, clock }
+    }
+
+    /// What the period of `budget` that holds now has spent or holds for working runs.
+    pub async fn period_spent(&self, id: WorkflowId, budget: PeriodBudget) -> Result<u64> {
+        let since = crate::schedule::period_start(budget.period, self.clock.now()).map_err(Error::InvalidInput)?;
+        Ok(crate::engine::committed(&self.store.runs_since(&self.tenant, id, since).await?))
     }
 
     /// The store.
@@ -644,6 +650,9 @@ fn outline(spec: &WorkflowSpec) -> String {
     }
     if let Some(budget) = spec.budget_micros {
         line(&mut out, format!("budget: ${:.2} per run", budget as f64 / 1_000_000.0));
+    }
+    if let Some(budget) = spec.period_budget {
+        line(&mut out, format!("budget: ${:.2} per {}", budget.micros as f64 / 1_000_000.0, budget.period.as_str()));
     }
     if let Some(minutes) = spec.saves_minutes {
         line(&mut out, format!("saves: {minutes} min per run"));

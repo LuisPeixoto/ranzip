@@ -12,7 +12,7 @@
 use jiff::civil::{DateTime, date};
 use jiff::tz::{AmbiguousOffset, TimeZone};
 use jiff::{Span, Timestamp as Instant};
-use zorix_core::{Day, Timestamp, When};
+use zorix_core::{BudgetPeriod, Day, Timestamp, When};
 
 use crate::cron::Cron;
 
@@ -209,6 +209,22 @@ pub fn week_start(at: Timestamp, timezone: Option<&str>, first: Day) -> Result<T
     resolve(&zone, day.at(0, 0, 0, 0)).ok_or_else(|| "That week has no first midnight.".to_string())
 }
 
+/// The start of the local month (00:00 on the 1st, in the zone) that contains `at`.
+pub fn month_start(at: Timestamp, timezone: Option<&str>) -> Result<Timestamp, String> {
+    let zone = zone(timezone)?;
+    let first = civil_of(at, &zone)?.date().first_of_month();
+    resolve(&zone, first.at(0, 0, 0, 0)).ok_or_else(|| "That month has no first midnight.".to_string())
+}
+
+/// The start of the budget period that contains `at`, in the computer's time zone. A week starts on Monday.
+pub fn period_start(period: BudgetPeriod, at: Timestamp) -> Result<Timestamp, String> {
+    match period {
+        BudgetPeriod::Day => day_start(at, None),
+        BudgetPeriod::Week => week_start(at, None, Day::Mon),
+        BudgetPeriod::Month => month_start(at, None),
+    }
+}
+
 /// A local day as `YYYY-MM-DD`.
 pub fn local_date(at: Timestamp, timezone: Option<&str>) -> Result<String, String> {
     let zone = zone(timezone)?;
@@ -258,6 +274,16 @@ mod tests {
             times: times.iter().map(|t| t.to_string()).collect(),
             days: vec![Day::Mon, Day::Tue, Day::Wed, Day::Thu, Day::Fri],
         }
+    }
+
+    #[test]
+    fn a_budget_period_starts_at_midnight_on_its_first_day() {
+        let wed = at("Europe/Lisbon", 2026, 11, 18, 15, 30);
+        assert_eq!(month_start(wed, Some("Europe/Lisbon")).unwrap(), at("Europe/Lisbon", 2026, 11, 1, 0, 0));
+        assert_eq!(
+            month_start(at("Europe/Lisbon", 2026, 3, 31, 23, 0), Some("Europe/Lisbon")).unwrap(),
+            at("Europe/Lisbon", 2026, 3, 1, 0, 0)
+        );
     }
 
     #[test]
