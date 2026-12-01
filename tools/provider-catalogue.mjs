@@ -42,7 +42,6 @@ const OWN_PROTOCOL = {
   "azure-cognitive-services": "azure",
   "google-vertex": "vertex",
   "google-vertex-anthropic": "vertex-anthropic",
-  "cloudflare-ai-gateway": "cloudflare-gateway",
   "sap-ai-core": "sap-ai-core",
   watsonx: "watsonx",
   gitlab: "gitlab",
@@ -103,6 +102,13 @@ function convertService(id, raw, skipped) {
     const domain = id === "azure" ? "openai.azure.com" : "cognitiveservices.azure.com";
     const resource = { key: "resource", label: "resource name", kind: "text", pattern: PATTERNS.azure, env: id === "azure" ? "AZURE_RESOURCE_NAME" : "AZURE_COGNITIVE_SERVICES_RESOURCE_NAME" };
     return build("azure", `https://{resource}.${domain}/openai/v1`, { settings: [resource] });
+  }
+  if (id === "cloudflare-ai-gateway") {
+    // The gateway's compatible endpoint takes `provider/model` names and the usual bearer key; a gateway that wants its own
+    // token gets it as a header in providers.toml (`cf-aig-authorization = "{secret:name}"`).
+    const account = { key: "account", label: "account id", kind: "text", pattern: PATTERNS.id, env: "CLOUDFLARE_ACCOUNT_ID" };
+    const gateway = { key: "gateway", label: "gateway id", kind: "text", pattern: PATTERNS.id, env: "CLOUDFLARE_GATEWAY_ID" };
+    return build("openai-chat", "https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/compat", { settings: [account, gateway], key_env: null });
   }
   if (id === "google-vertex") {
     const project = { key: "project", label: "project id", kind: "text", pattern: PATTERNS.project, env: "GOOGLE_VERTEX_PROJECT" };

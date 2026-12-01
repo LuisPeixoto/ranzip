@@ -358,6 +358,20 @@ impl Service {
         }
     }
 
+    /// Why ZORIX cannot connect to this service in this version, when it cannot. `None` when it can.
+    pub fn unsupported_reason(&self) -> Option<String> {
+        if self.provider_kind().is_some() {
+            return None;
+        }
+        Some(match self.kind.as_str() {
+            "gitlab" => "GitLab Duo speaks GitLab's own protocol, which this version does not. Use GitLab through its integration.".to_string(),
+            "vertex-anthropic" => "Claude on Vertex AI is served through Vertex's own prediction protocol, which this version does not speak yet. Gemini and the partner models of Vertex's compatible endpoint work: connect google-vertex.".to_string(),
+            "sap-ai-core" => "SAP AI Core's orchestration protocol is not supported in this version.".to_string(),
+            "watsonx" => "IBM watsonx.ai uses its own chat protocol, which is not supported in this version.".to_string(),
+            _ => format!("{} needs its own way of signing in, which this version does not have yet.", self.name),
+        })
+    }
+
     /// The provider to add for this service. `values` holds what its settings ask for. Every value is checked before it
     /// becomes part of an address, and the address is checked as every address is.
     pub fn provider_config(
@@ -365,9 +379,7 @@ impl Service {
         name: Option<&str>,
         values: &BTreeMap<String, String>,
     ) -> Result<ProviderConfig, String> {
-        let kind = self.provider_kind().ok_or_else(|| {
-            format!("{} needs its own way of signing in, which this version does not have yet.", self.name)
-        })?;
+        let kind = self.provider_kind().ok_or_else(|| self.unsupported_reason().unwrap_or_default())?;
         let mut config = ProviderConfig::builtin(kind);
         config.name = name.unwrap_or(&self.id).to_string();
         for key in values.keys() {
