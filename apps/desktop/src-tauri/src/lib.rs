@@ -10,6 +10,7 @@ mod knowledge_commands;
 mod memory_commands;
 mod ocr_commands;
 mod project_commands;
+mod provider_commands;
 mod settings;
 mod state;
 mod ui_error;
@@ -137,6 +138,22 @@ pub fn run() {
             commands::remove_provider_key,
             commands::test_provider,
             commands::list_models,
+            provider_commands::search_services,
+            provider_commands::list_accounts,
+            provider_commands::use_account,
+            provider_commands::rename_account,
+            provider_commands::remove_account,
+            provider_commands::revoke_account_command,
+            provider_commands::connect_provider,
+            provider_commands::set_provider_enabled,
+            provider_commands::set_model_enabled,
+            provider_commands::set_local_only,
+            provider_commands::list_provider_models,
+            provider_commands::detect_local,
+            provider_commands::add_local,
+            provider_commands::check_catalogue,
+            provider_commands::apply_catalogue,
+            provider_commands::restart_app,
             integration_commands::mcp_list,
             integration_commands::mcp_server,
             integration_commands::mcp_catalog,

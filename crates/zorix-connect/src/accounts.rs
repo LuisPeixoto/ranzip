@@ -425,6 +425,11 @@ impl Connect {
         Ok(account)
     }
 
+    /// Whether the command an account runs is approved, as the screen shows it.
+    pub fn command_is_approved(&self, provider: &str, argv: &[String]) -> bool {
+        self.accounts.command_approved(&crate::command::hash(argv), provider).unwrap_or(false)
+    }
+
     /// Take back the approval of the command an account runs. The account stays and stops working until it is approved again.
     pub fn revoke_command(&self, id: &str) -> Result<(), ConnectError> {
         if let Some(account) = self.accounts.get(id)?

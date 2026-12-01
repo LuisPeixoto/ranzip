@@ -31,6 +31,12 @@ pub struct Services {
     pub router: Arc<Router>,
     /// Where keys are kept.
     pub secrets: Arc<dyn SecretStore>,
+    /// The accounts of the model providers, and how each signs in.
+    pub accounts: zorix_connect::Connect,
+    /// The data folder.
+    pub home: PathBuf,
+    /// A newer catalogue of services that was downloaded and is waiting for a person to keep it.
+    pub pending_catalogue: Mutex<Option<zorix_connect::update::Pending>>,
     /// The providers configuration read at start.
     pub config: ProvidersConfig,
     /// Memory: tools, context sources, the recorder and the indexer.
@@ -306,6 +312,9 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         tenant: TenantId::local(),
         router,
         secrets,
+        accounts,
+        home: home.to_path_buf(),
+        pending_catalogue: Mutex::new(None),
         config: providers,
         memory,
         runs,

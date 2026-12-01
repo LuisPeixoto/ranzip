@@ -268,7 +268,7 @@ pub enum Family {
     Other,
 }
 
-/// Lay a variant's settings over a request body (ADR-0075). The fields ZORIX sets for the conversation are never replaced.
+/// Lay a variant's settings over a request body (ADR-0079). The fields ZORIX sets for the conversation are never replaced.
 pub fn apply_tuning(body: &mut Value, tuning: Option<&zorix_core::Tuning>, family: Family) {
     let (Some(tuning), Some(map)) = (tuning, body.as_object_mut()) else { return };
     if let Some(budget) = tuning.thinking_budget {

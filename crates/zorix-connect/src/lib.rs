@@ -9,6 +9,7 @@ mod aws;
 mod claude_code;
 pub mod command;
 mod exchange;
+pub mod flow;
 mod google;
 mod local;
 mod secrets;
