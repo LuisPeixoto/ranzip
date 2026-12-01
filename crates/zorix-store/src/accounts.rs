@@ -209,6 +209,21 @@ impl SqliteAccountStore {
         })
     }
 
+    /// Set one field of an account's detail (what the method needs besides a secret).
+    pub fn set_detail_field(&self, id: &str, field: &str, value: &Value) -> Result<()> {
+        self.with(|conn| {
+            let account = one(conn, "id", id)?.ok_or_else(|| refused("account.not_found", [("id", id.to_string())]))?;
+            let mut detail = account.detail;
+            if !detail.is_object() {
+                detail = Value::Object(Default::default());
+            }
+            detail[field] = value.clone();
+            conn.execute("UPDATE provider_accounts SET detail = ?2 WHERE id = ?1", params![id, detail.to_string()])
+                .map_err(storage)?;
+            Ok(())
+        })
+    }
+
     /// Change the label of an account.
     pub fn rename(&self, id: &str, label: &str) -> Result<()> {
         if !valid_label(label) {

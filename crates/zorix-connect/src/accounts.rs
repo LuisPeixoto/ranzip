@@ -81,6 +81,19 @@ impl Method {
     }
 }
 
+/// A web identity: the role to assume with a token that a file holds.
+#[derive(Clone, Copy, Debug)]
+pub struct WebIdentity<'a> {
+    /// The role, as an ARN.
+    pub role_arn: &'a str,
+    /// The file that holds the token.
+    pub token_file: &'a std::path::Path,
+    /// The region.
+    pub region: &'a str,
+    /// The security token service, when it is not the public one (a VPC endpoint).
+    pub sts_url: Option<&'a str>,
+}
+
 /// An application registered in Microsoft Entra ID.
 #[derive(Clone, Copy, Debug)]
 pub struct EntraApp<'a> {
@@ -268,6 +281,98 @@ impl Connect {
         .map(|s| s.to_string())
         .collect();
         self.connect_command(provider, label, &argv, approve, activate)
+    }
+
+    /// Connect with AWS access keys, kept in the keychain as one secret. `session_token` is for temporary keys.
+    pub fn connect_aws_keys(
+        &self,
+        provider: &str,
+        label: &str,
+        keys: &zorix_providers::sigv4::AwsCredentials,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        for part in [Some(&keys.access_key_id), Some(&keys.secret_access_key), keys.session_token.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            validate_value(part)?;
+        }
+        self.connect_key(provider, label, &zorix_providers::bedrock::Credential::keys_secret(keys), activate)
+    }
+
+    /// Connect with a profile of the AWS tools: its keys, or its single sign-on. Only that profile is read, when it is used.
+    pub fn connect_aws_profile(
+        &self,
+        provider: &str,
+        label: &str,
+        profile: &str,
+        sso: bool,
+        aws_dir: Option<&std::path::Path>,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        self.check_provider(provider)?;
+        if !crate::aws::valid_profile(profile) {
+            return Err(ConnectError::Invalid(format!("“{profile}” is not a profile name.")));
+        }
+        let detail = json!({"profile": profile, "aws_dir": aws_dir.map(|d| d.display().to_string())});
+        let method = if sso { "aws-sso" } else { "aws-profile" };
+        Ok(self.accounts.add(provider, label, method, &detail, activate, (self.clock)())?)
+    }
+
+    /// The same single sign-on, with the portal at an address of the person's own (a private endpoint or a sovereign cloud).
+    pub fn connect_aws_sso_at(
+        &self,
+        provider: &str,
+        label: &str,
+        profile: &str,
+        aws_dir: Option<&std::path::Path>,
+        portal_url: &str,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        self.check_provider(provider)?;
+        zorix_oauth::endpoint(portal_url, "portal address").map_err(|e| ConnectError::Invalid(e.to_string()))?;
+        if !crate::aws::valid_profile(profile) {
+            return Err(ConnectError::Invalid(format!("“{profile}” is not a profile name.")));
+        }
+        let detail =
+            json!({"profile": profile, "aws_dir": aws_dir.map(|d| d.display().to_string()), "portal_url": portal_url});
+        Ok(self.accounts.add(provider, label, "aws-sso", &detail, activate, (self.clock)())?)
+    }
+
+    /// Connect with a web identity: a token in a file, exchanged for a role's temporary keys at the security token service.
+    pub fn connect_aws_web_identity(
+        &self,
+        provider: &str,
+        label: &str,
+        identity: &WebIdentity<'_>,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        self.check_provider(provider)?;
+        let role_arn = identity.role_arn;
+        if !role_arn.starts_with("arn:")
+            || role_arn.len() > 2048
+            || role_arn.chars().any(|c| c.is_whitespace() || c.is_control())
+        {
+            return Err(ConnectError::Invalid(
+                "The role must be an ARN, such as arn:aws:iam::123456789012:role/name.".into(),
+            ));
+        }
+        if !zorix_providers::bedrock::valid_region(identity.region) {
+            return Err(ConnectError::Invalid(format!(
+                "“{}” is not a region name, such as us-east-1.",
+                identity.region
+            )));
+        }
+        if let Some(url) = identity.sts_url {
+            zorix_oauth::endpoint(url, "token service address").map_err(|e| ConnectError::Invalid(e.to_string()))?;
+        }
+        let detail = json!({
+            "role_arn": role_arn,
+            "token_file": identity.token_file.display().to_string(),
+            "region": identity.region,
+            "sts_url": identity.sts_url,
+        });
+        Ok(self.accounts.add(provider, label, "aws-web-identity", &detail, activate, (self.clock)())?)
     }
 
     /// Use other limits for commands (tests).
