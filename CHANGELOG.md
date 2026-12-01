@@ -5,6 +5,31 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 14: workflows, projects and the workforce audited against the engineering guidelines ([the audit](docs/audits/phase-14-workflows-projects-workforce.md)) and completed. The database goes to schema 21 on first start; an older ZORIX will not open it again.
+
+For an upgrade: a workflow run of a worker now takes that worker's level, *still asks* list and weekly budget, so a step that ran alone may now ask.
+
+### Added
+
+- **Skills that need packages** ([ADR-0064](docs/adr/0064-skills-with-packages.md)): declare exact PyPI and npm packages, `zorix skill lock` them, approve once per version; pure packages run in the sandbox, native Python ones in a container with no network ([#113](https://github.com/LuisPeixoto/zorix/issues/113)). Database schema 20.
+- **Workflow budgets per day, week or month** ([ADR-0065](docs/adr/0065-workflow-period-budgets.md)), a step that **runs another workflow** ([ADR-0066](docs/adr/0066-sub-workflows.md)), and a **Make a task** step and **Task changes** trigger ([ADR-0067](docs/adr/0067-workflow-tasks.md)).
+- **A project's own lanes** ([ADR-0068](docs/adr/0068-project-lanes.md)), **repeating tasks** ([ADR-0069](docs/adr/0069-repeating-tasks.md)) and **project export and import** ([ADR-0070](docs/adr/0070-project-files.md)). Database schema 21.
+- **Teams as workers** ([ADR-0071](docs/adr/0071-teams-as-workers.md)), a **Departments** view where workers are moved by dragging or with the keyboard, and **org chart export and import** from JSON or CSV ([ADR-0072](docs/adr/0072-org-chart-import.md)).
+- The day a week of budgets and spend starts can be chosen; a wait can name its time zone.
+
+### Fixed
+
+- A captured, signed webhook delivery can no longer be replayed by changing its id, and a webhook token followed by zeros is not accepted.
+- A test run no longer sends approval reminders, and a step's confirmation is checked again before it sends on its own.
+- Workflow runs of a worker now respect its level, *still asks* list and budget.
+- A skill's files are checked every time they are used.
+- Steps running side by side share the run's budget instead of each getting all of it; what a cancelled step or task run cost is kept.
+- Schedules: a fire still within two minutes runs after older missed ones; "last fired" only records runs that started; a zone change is picked up.
+- Loops over a path written without braces work; spend figures are no longer cut off; the department lead must belong to the department.
+- Sign-in to an MCP server on this computer and the OCR model download no longer go through a system proxy.
+- The first Python program no longer times out: installing Python also compiles it for this computer.
+- A folder given to a container through a symbolic link is no longer empty inside.
+
 ## [0.13.0] - 2026-11-30
 
 Phase 13: agents, teams and orchestration audited against the engineering guidelines ([the audit](docs/audits/phase-13-agents-teams-orchestration.md)) and completed. The database goes to schema 19 on first start; an older ZORIX will not open it again. Skills that need packages moved to a later release ([#113](https://github.com/LuisPeixoto/zorix/issues/113)).

@@ -2,7 +2,7 @@
 
 2026-11-30 · commit `f15a5a7` (v0.13.0) · audited by reading the code of Phases 7 to 9 against
 [sections 2 to 14](../engineering-guidelines.md) of the guidelines, with the questions written in the
-[template](README.md). Status: **open**.
+[template](README.md). Status: **closed** in v0.14.0: every finding is fixed on the branch named in its row, with a test that failed first.
 
 ## Scope
 
@@ -66,6 +66,11 @@ it is proved with a test that fails at the start of its branch, which removes th
 | 8 | A schedule that never comes (`0 0 30 2 *`) is accepted and never fires, as the guide says | `docs/workflows.md` (cron), `zorix-workflows/src/schedule.rs` tests |
 | 8 | A schedule in another time zone counts each missed day once across a clock change | `the_missed_rule_counts_each_day_once_across_a_clock_change` (`zorix-workflows/tests/host.rs`) |
 | 8 | The *acted without asking* notice is found by the level at the end of the activity line, which works for every level | `crates/zorix-workforce/src/service.rs` |
+
+## Found after the audit
+
+- The first Python program on a computer could not finish: compiling the downloaded runtime takes longer than a tool call is given,
+  and each retry compiled it again. Found by the Phase 14 live checks; fixed on `fix/python-first-compile` (installing compiles it).
 
 ## Not verified
 

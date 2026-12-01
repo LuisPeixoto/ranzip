@@ -222,6 +222,7 @@ Where the app deliberately differs from `design/screens`, and why. Each line is 
 | Projects | An agent's face is the emoji and colour of its record, not an icon | The kit's Avatar draws agents that way everywhere |
 | Board | A card drops its due date for a deliverables count once it is Done, and its parts wrap in a narrow lane | The design system shows the Done count and no completion date; a task does not record when it finished |
 | Board, list | A lane has the kit's 16 px radius, not 14 | One radius for cards and lanes in the kit |
+| Workforce departments | A move shows a gap where the card will land, like the project board, instead of outlining the whole department | The view is the same board component, with its keyboard and announcements |
 | Edit lanes | Each lane has *Move up* and *Move down* buttons instead of a drag grip | The order must be changeable with a keyboard, and two buttons do it without a second way of dragging |
 | Task | The drawer edits the task in place (fields, dependencies, links, deliverables), and its Stepper only shows where the task is | The design system draws a read-out; moves are the footer buttons, the board and the keyboard |
 | Timeline | Tasks with no dates sit in a *Not scheduled* row under the grid; arrows are drawn between a task and what it waits for | Added to the design system for this phase, logged in `design/local-additions.md` |

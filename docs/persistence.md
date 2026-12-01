@@ -128,6 +128,12 @@ The two OCR models are files in `models/ocr/` next to the database ([ADR-0048](a
 
 `operations` gains an `agent` column: the agent whose memory the record belongs to, set when the run was an agent's with memory of its own and empty otherwise ([memory](memory.md#agent-memory)). Opening a schema-10 database fills it for the records already stored from the run each came from, by the same rule; a 0.10 program refuses a schema-11 database.
 
+### Skill approvals (schema 20)
+
+`skill_approvals` records which version of a skill a person approved the packages of, and by whom. The package files are kept in
+`packages/` next to the database, named by their SHA-256 ([skills](skills.md#packages)); `zorix skill gc` removes the ones no skill
+needs. Opening a schema-19 database adds the table; a 0.13 program refuses a schema-20 database.
+
 ### Records an older program cannot read (schema 21)
 
 No table changes. Projects may now have their own lanes, tasks the run that made them, and workflows period budgets and steps that make

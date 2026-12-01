@@ -134,7 +134,8 @@ Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `
 (opens `$VISUAL` or `$EDITOR`; a saved change is a new version), `import FILE [--as NAME] [--skills DIR] [--accept-wider] [--note T]`,
 `export NAME [--version N] [-o FILE] [--with-skills DIR]`, `versions NAME`, `diff NAME A B`, `rollback NAME N`, `archive NAME [--undo]`,
 `remove NAME --yes`, `add --template researcher|code-reviewer|data-analyst|writer [--as NAME]` and `templates`.
-Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `remove NAME`, `gc`.
+Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `lock <folder>` (pins its packages), `approve NAME [--yes]`,
+`remove NAME`, `gc`.
 Evaluations ([evals](evals.md)): `eval add AGENT FILE.json`, `list AGENT`, `remove AGENT CASE`, `run AGENT [--version N] [--model M]… [--tag T]… [--offline] [--concurrency N]`
 (exit code 1 when a case fails), `runs AGENT`, `show RUN` and `compare A B` (exit code 1 when something broke).
 These take the data-folder lock only for `eval run`; the rest work while the desktop app is open.
@@ -174,7 +175,8 @@ Projects: list, create, show, edit, lanes, export, import, archive, restore, rem
 
 ### `zorix org …`, `zorix worker …`
 
-The workforce: `org show`, `settings`, `dept add|edit|remove`, `activity` and `notices`; `worker list`, `hire`, `show`, `edit`, `level`, `fire`, `schedule`, `plan` and `report`. `worker plan` and `report` start a
+The workforce: `org show`, `settings`, `dept add|edit|remove`, `export [--out FILE]`, `import FILE [--apply]`, `activity` and `notices`;
+`worker list`, `hire` (`--team` for a team), `show`, `edit`, `level`, `fire`, `schedule`, `plan` and `report`. `worker plan` and `report` start a
 run and follow it (exit 3 when it waits for a person); the rest needs no engine. See [workforce](workforce.md#the-command-line).
 
 ### `zorix mcp …`

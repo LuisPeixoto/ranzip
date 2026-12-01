@@ -48,7 +48,7 @@ everything. It is not tied to one model or provider, and the core does not know 
   grants, with sign-in and pull requests, [git tools](docs/tools.md#git) that let a repository run nothing, a
   [WebAssembly sandbox](docs/sandbox.md) for code, and `zorix mcp serve` to share your memory with other tools, or to run and
   approve from them.
-- **Agents you can trust to change.** Reusable [agents](docs/agents.md) with instructions, [skills](docs/skills.md), tools, memory of their own and
+- **Agents you can trust to change.** Reusable [agents](docs/agents.md) with instructions, [skills](docs/skills.md) (with pinned, sandboxed [packages](docs/skills.md#packages) when they need them), tools, memory of their own and
   a list of models they may use. Every change is a version, every run records which one it used, and [evaluations](docs/evals.md) tell you whether a change made
   the agent worse. Start from four ready-made agents, chat with them in the app, or call them over MCP.
 - **Agents that work together.** An agent can ask other agents, several at once and several levels deep, through one tool, `agents.delegate`.
@@ -56,9 +56,9 @@ everything. It is not tied to one model or provider, and the core does not know 
   **shrinks** down the tree, an approval asked anywhere below reaches you at the top, and the app draws the whole [tree](docs/orchestration.md).
 - **See why, and try again.** A model's [reasoning](docs/providers.md#reasoning) appears as it arrives; a finished run can be [replayed on another model](docs/runtime.md#replaying-a-run) without running anything twice; [suites](docs/evals.md#suites-and-regressions) catch answers that got worse.
 - **Work that runs by itself and stops for you.** [Workflows](docs/workflows.md) join triggers (a schedule, a webhook, an event), agents, conditions and approvals into a graph you draw. They are
-  versioned, a test run asks before every action, a step that sends without asking is confirmed when you publish, and an approval is bound to exactly what you were shown.
+  versioned, a test run asks before every action, a step that sends without asking is confirmed when you publish, an approval is bound to exactly what you were shown, and a budget per day, week or month stops them from spending more.
 - **Tasks that your agents pick up.** [Projects](docs/projects.md) hold tasks for you and your agents on a board, a list and a timeline. Moving an agent's task to *In progress* starts its run, a finished
-  run lands in *Review* with its answer, and a project's manager plans through tools that always ask you first.
+  run lands in *Review* with its answer, boards take lanes of your own, tasks can repeat, and a project's manager plans through tools that always ask you first.
 - **A workforce with a leash you set.** [Workers](docs/workforce.md) are your agents with a role, a department and someone to answer to. Five levels of autonomy, a weekly budget and a time for each task decide
   what a worker does without asking; tools that always ask still ask. A virtual manager plans the week and writes the Friday report, on a schedule that is off until you turn it on.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
@@ -116,7 +116,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 | ![Integrations](docs/screenshots-0.4.0/integrations-connected-light.png) | ![A database change waiting for approval](docs/screenshots-0.4.0/approval-db-light.png) |
 | Servers and services, live. Tools wait for your review. | What a change would do, with the SQL highlighted. |
 
-## What is in Phases 1 to 9
+## What is in Phases 1 to 14
 
 | Area | What it does | Guide |
 |---|---|---|
@@ -138,9 +138,9 @@ everything. It is not tied to one model or provider, and the core does not know 
 | Code sandbox | JavaScript (QuickJS) and Python in WebAssembly: no network, hard limits | [Sandbox](docs/sandbox.md) |
 | Agents | Versioned agents, skills, memory of their own, model allow-list, evaluations, starter agents | [Agents](docs/agents.md) |
 | Orchestration | Parallel and nested delegation, structured handoff, budgets and permissions that only shrink, approvals up the tree, teams | [Orchestration](docs/orchestration.md), [Teams](docs/teams.md) |
-| Workflows | Versioned graphs with schedules, webhooks and events, conditions, approvals and actions; `zorix serve` | [Workflows](docs/workflows.md) |
-| Projects | Tasks for you and your agents: board, list, timeline, deliverables, history, dependencies, and a manager that plans through tools that ask | [Projects](docs/projects.md) |
-| Workforce | Workers in departments, five levels of autonomy, weekly budgets, a manager that plans and reports | [Workforce](docs/workforce.md) |
+| Workflows | Versioned graphs with schedules, webhooks, events and task changes, conditions, approvals, actions, sub-workflows and period budgets; `zorix serve` | [Workflows](docs/workflows.md) |
+| Projects | Tasks for you and your agents: board with your own lanes, list, timeline, deliverables, history, dependencies, repeating tasks, project files, and a manager that plans through tools that ask | [Projects](docs/projects.md) |
+| Workforce | Agents and teams as workers in departments, five levels of autonomy, weekly budgets, org chart import, a manager that plans and reports | [Workforce](docs/workforce.md) |
 
 ## Install
 

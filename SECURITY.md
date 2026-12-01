@@ -145,6 +145,16 @@ These notes grow with each feature that handles data, files, network or permissi
 - **Shared notes stay in their tree** ([ADR-0059](docs/adr/0059-a-notebook-for-a-tree.md)): found by the stored root, redacted,
   bounded, shown as plain text, marked untrusted for the model that reads them.
 - **A recorded replay runs nothing** ([ADR-0061](docs/adr/0061-replaying-a-run.md)): no tool, server, sandbox or approval.
+- **Workflows spend and start only within what was agreed** ([ADR-0065](docs/adr/0065-workflow-period-budgets.md) to
+  [ADR-0067](docs/adr/0067-workflow-tasks.md)): every unattended step (an action that runs alone, a reminder, a task that puts an agent to
+  work) is confirmed at publishing and checked again when it runs, a test run asks before all of them, a worker's restrictions hold a
+  workflow's runs and only narrow them, parallel steps and sub-workflows share one budget, a period budget caps all runs, and no chain of
+  workflows, sub-workflows or tasks goes past four or starts itself. Task steps never take the project, assignee or lane from data.
+- **Imported files are untrusted** ([ADR-0070](docs/adr/0070-project-files.md), [ADR-0072](docs/adr/0072-org-chart-import.md)): project
+  and org files are size-limited and checked whole before anything is written, nothing in them starts a run, agents are never created,
+  and an org import shows every change of level, budget or *still asks* list and applies exactly what was shown.
+- **A repeating task starts nothing by itself**, and a team hired as a worker keeps its lead's *still asks* list
+  ([ADR-0069](docs/adr/0069-repeating-tasks.md), [ADR-0071](docs/adr/0071-teams-as-workers.md)).
 - **Batches only talk to the configured provider** ([ADR-0063](docs/adr/0063-judging-in-batches.md)): addresses are built from the
   provider's own, never taken from a response.
 - **A skill's packages are pinned and agreed to** ([ADR-0064](docs/adr/0064-skills-with-packages.md)): exact files from the
