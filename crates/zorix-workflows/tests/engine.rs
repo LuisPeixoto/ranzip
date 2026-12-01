@@ -1072,6 +1072,100 @@ async fn a_trigger_with_no_money_left_is_recorded_once_a_period() {
     assert!(refused.steps["ask"].state == StepState::Skipped && refused.cost_micros == 0);
 }
 
+fn calls(id: &str, workflow: &str) -> Step {
+    step(
+        id,
+        StepKind::Workflow {
+            workflow: WorkflowSlug::new(workflow).unwrap(),
+            input: "{{trigger.payload}}".into(),
+            max_cost_micros: Some(500),
+        },
+    )
+}
+
+impl Rig {
+    async fn publish_as(&self, slug: &str, spec: WorkflowSpec) -> WorkflowId {
+        let slug = WorkflowSlug::new(slug).unwrap();
+        let workflow = self.store.create_workflow(&self.tenant, slug, spec, Timestamp(1)).await.unwrap();
+        let confirm = Some(zorix_core::Confirm { by: "test".into() });
+        self.store.publish(&self.tenant, workflow.id, None, confirm, Timestamp(2)).await.unwrap();
+        workflow.id
+    }
+}
+
+#[tokio::test]
+async fn a_step_runs_another_workflow_and_takes_its_result_and_cost() {
+    let rig = rig();
+    let child = rig
+        .publish_as(
+            "child",
+            spec(vec![agent("ask", "Look at {{trigger.payload.n}}")], vec![edge("start", "ask", None)]),
+        )
+        .await;
+    let mut parent = spec(
+        vec![calls("sub", "child"), agent("after", "got {{steps.sub.output.steps.ask.text}}")],
+        vec![edge("start", "sub", None), edge("sub", "after", None)],
+    );
+    parent.budget_micros = Some(10_000);
+    let id = rig.publish_as("parent", parent).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({"n": 7}))).await.unwrap();
+    assert_eq!(rig.fake.start_of(0).max_cost_micros, Some(500), "the step's limit narrows the child");
+    assert!(rig.fake.start_of(0).prompt.contains('7'));
+    let inner = rig.store.runs(&rig.tenant, Some(child), 1).await.unwrap().remove(0);
+    assert_eq!((inner.chain, inner.from_run), (1, Some(run.id)));
+    rig.fake.finish(0, "done below", 120);
+    rig.engine.advance(inner.id).await.unwrap();
+    let run = rig.engine.advance(run.id).await.unwrap();
+    assert_eq!(run.steps["sub"].cost_micros, 120);
+    assert!(rig.fake.start_of(1).prompt.contains("done below"), "{}", rig.fake.start_of(1).prompt);
+    rig.fake.finish(1, "ok", 30);
+    let run = rig.engine.advance(run.id).await.unwrap();
+    assert_eq!((run.state, run.cost_micros), (RunState::Completed, 150));
+}
+
+#[tokio::test]
+async fn a_step_that_lost_track_of_the_run_it_started_takes_it_up_again() {
+    let rig = rig();
+    let child = rig.publish_as("child", spec(vec![agent("ask", "go")], vec![edge("start", "ask", None)])).await;
+    let id = rig.publish_as("parent", spec(vec![calls("sub", "child")], vec![edge("start", "sub", None)])).await;
+    let mut run = rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    // As if ZORIX stopped after the other run was written and before this one was.
+    let step = run.steps.get_mut("sub").unwrap();
+    (step.state, step.child, step.cap_micros) = (StepState::Pending, None, None);
+    assert!(rig.store.put_run(&rig.tenant, &run, Some(run.revision)).await.unwrap());
+    let run = rig.engine.advance(run.id).await.unwrap();
+    assert_eq!(rig.store.runs(&rig.tenant, Some(child), 10).await.unwrap().len(), 1, "not started twice");
+    assert!(run.steps["sub"].child.is_some());
+    assert_eq!(rig.fake.started(), 1);
+}
+
+#[tokio::test]
+async fn cancelling_a_run_cancels_the_one_it_started() {
+    let rig = rig();
+    let child = rig.publish_as("child", spec(vec![agent("ask", "go")], vec![edge("start", "ask", None)])).await;
+    let id = rig.publish_as("parent", spec(vec![calls("sub", "child")], vec![edge("start", "sub", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(id, json!({}))).await.unwrap();
+    let run = rig.engine.cancel(run.id, "ana").await.unwrap();
+    assert_eq!(run.state, RunState::Cancelled);
+    let inner = rig.store.runs(&rig.tenant, Some(child), 1).await.unwrap().remove(0);
+    assert_eq!(inner.state, RunState::Cancelled);
+    assert_eq!(run.cost_micros, inner.cost_micros);
+}
+
+#[tokio::test]
+async fn workflows_that_call_each_other_stop_at_the_chain_limit_and_none_calls_itself() {
+    let rig = rig();
+    let me = rig.publish_as("me", spec(vec![calls("sub", "me")], vec![edge("start", "sub", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(me, json!({}))).await.unwrap();
+    assert!(run.error.as_deref().unwrap().contains("cannot run itself"), "{:?}", run.error);
+    rig.publish_as("pong", spec(vec![calls("sub", "ping")], vec![edge("start", "sub", None)])).await;
+    let ping = rig.publish_as("ping", spec(vec![calls("sub", "pong")], vec![edge("start", "sub", None)])).await;
+    let run = rig.engine.start(StartRequest::manual(ping, json!({}))).await.unwrap();
+    assert_eq!(run.state, RunState::Failed);
+    assert!(run.error.as_deref().unwrap().contains("started"), "{:?}", run.error);
+    assert!(rig.store.runs(&rig.tenant, None, 100).await.unwrap().len() <= 7);
+}
+
 #[tokio::test]
 async fn a_test_run_never_sends_a_reminder() {
     let rig = rig();

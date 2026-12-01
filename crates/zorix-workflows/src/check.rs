@@ -80,6 +80,7 @@ pub fn validate(spec: &WorkflowSpec) -> Result<(), String> {
                 Expr::parse(filter).map_err(|e| format!("Step {id}: the filter is not valid: {e}"))?;
             }
             StepKind::Agent { prompt, .. } | StepKind::Team { prompt, .. } => template_ok(spec, id, prompt, false)?,
+            StepKind::Workflow { input, .. } if !input.is_empty() => template_ok(spec, id, input, false)?,
             StepKind::Condition { expr } => expr_ok(spec, id, expr, "condition")?,
             StepKind::Loop { over, prompt, .. } => {
                 match template::paths(over) {
