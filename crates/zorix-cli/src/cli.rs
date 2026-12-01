@@ -2685,8 +2685,11 @@ pub struct WorkerNameArg {
 /// Options for `worker hire`.
 #[derive(Debug, Args)]
 pub struct WorkerHireArgs {
-    /// The agent to hire.
+    /// The agent to hire (or the team, with --team).
     pub agent: String,
+    /// Hire a team instead of an agent.
+    #[arg(long, conflicts_with = "manager")]
+    pub team: bool,
     /// What it does there, such as "Engineering lead".
     #[arg(long)]
     pub role: String,

@@ -3,11 +3,13 @@
 import {
   type ActivityLine,
   type AgentCard,
+  type TeamView,
   type Notice,
   type Overview,
   type WorkerDetail,
   type WorkerFields,
   agentsList,
+  teamsList,
   errorText,
   workerDetail,
   workerEdit,
@@ -33,6 +35,7 @@ class WorkforceStore {
   notices = $state<Notice[]>([]);
   /** Every agent, for the names and faces of the hire form. */
   agents = $state<AgentCard[]>([]);
+  teams = $state<TeamView[]>([]);
   error = $state("");
 
   async refresh(): Promise<void> {
@@ -76,6 +79,7 @@ class WorkforceStore {
 
   async loadAgents(): Promise<void> {
     this.agents = await agentsList().catch(() => this.agents);
+    this.teams = await teamsList().catch(() => this.teams);
   }
 
   /** Change one worker. What is wrong (a worker freer than its manager, say) is said in words and the screen stays as it was. */

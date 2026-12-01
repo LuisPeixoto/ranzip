@@ -13,6 +13,7 @@ use crate::autonomy::AutonomyLevel;
 use crate::error::{Error, Result};
 use crate::ids::{ExecutionId, OrgReportId, TenantId};
 use crate::project::Date;
+use crate::project::Who;
 use crate::time::Timestamp;
 use crate::workflow::{Day, When};
 
@@ -83,13 +84,34 @@ impl Default for WorkerSchedule {
     }
 }
 
-/// An agent with a place in the organisation.
+/// What a worker is a record over.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkerKind {
+    /// An agent.
+    #[default]
+    Agent,
+    /// A team, through its lead.
+    Team,
+}
+
+impl WorkerKind {
+    /// Whether it is the default, left out of records.
+    pub fn is_agent(&self) -> bool {
+        *self == WorkerKind::Agent
+    }
+}
+
+/// An agent or a team with a place in the organisation. A short name is one worker at most, whichever it is.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Worker {
     /// The owner.
     pub tenant: TenantId,
-    /// The agent it is a record over (one worker per agent).
+    /// The agent or team it is a record over.
     pub agent: AgentSlug,
+    /// Whether that is an agent or a team.
+    #[serde(default, skip_serializing_if = "WorkerKind::is_agent")]
+    pub kind: WorkerKind,
     /// What it does there: "Engineering lead".
     pub role: String,
     /// Its department's slug.
@@ -134,6 +156,7 @@ impl Worker {
         Self {
             tenant,
             agent,
+            kind: WorkerKind::Agent,
             role: role.into(),
             department: department.into(),
             reports_to: None,
@@ -149,8 +172,19 @@ impl Worker {
         }
     }
 
+    /// Who this worker is, as a task names them.
+    pub fn who(&self) -> Who {
+        match self.kind {
+            WorkerKind::Agent => Who::Agent { slug: self.agent.clone() },
+            WorkerKind::Team => Who::Team { slug: self.agent.clone() },
+        }
+    }
+
     /// Check what a person typed, apart from how the worker fits the organisation (see [`validate_org`]).
     pub fn validate(&self) -> Result<()> {
+        if self.manager && self.kind == WorkerKind::Team {
+            return Err(invalid("A team cannot be a manager: its lead plans, so hire the lead for that."));
+        }
         let role = self.role.trim();
         if role.is_empty() || role.chars().count() > 60 {
             return Err(invalid("The role has 1 to 60 characters."));
@@ -267,6 +301,12 @@ pub fn validate_org(settings: &OrgSettings, workers: &[Worker]) -> Result<()> {
             let Some(manager) = by_agent.get(boss) else {
                 return Err(invalid(format!("{} reports to {boss}, who is not a worker.", w.agent)));
             };
+            if manager.kind == WorkerKind::Team {
+                return Err(invalid(format!(
+                    "{} reports to {boss}, which is a team. Choose an agent, or you.",
+                    w.agent
+                )));
+            }
             if w.autonomy > manager.autonomy {
                 return Err(invalid(format!(
                     "{} is at {}, which is freer than {boss}, who it reports to (at {}). A worker cannot be freer than its manager.",

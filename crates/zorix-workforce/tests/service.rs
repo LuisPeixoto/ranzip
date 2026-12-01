@@ -10,9 +10,9 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AgentBinding, AgentSlug, AgentSpec, AgentStore, AutonomyLevel, Date, Day, Execution, ExecutionId,
+    AgentBinding, AgentSlug, AgentSpec, AgentStore, AutonomyLevel, Avatar, Date, Day, Execution, ExecutionId,
     ExecutionRepository, ExecutionState, ManualClock, NewExecution, OrgEventKind, OrgStore, ProjectKey, ReportKind,
-    ReportStatus, TaskRequest, TenantId, Timestamp, ToolCallId, ToolContext, Who, access,
+    ReportStatus, TaskRequest, Team, TenantId, Timestamp, ToolCallId, ToolContext, Who, WorkerKind, access,
 };
 use zorix_projects::{NewProject, NewTask, ProjectService, RunShaper};
 use zorix_runtime::MemoryRepository;
@@ -122,6 +122,7 @@ async fn rig(names: &[&str]) -> Rig {
 fn new_worker(agent: &str, dept: &str, boss: Option<&str>, level: AutonomyLevel) -> NewWorker {
     NewWorker {
         agent: slug(agent),
+        kind: Default::default(),
         role: format!("{agent} role"),
         department: dept.into(),
         reports_to: boss.map(slug),
@@ -718,4 +719,63 @@ async fn calls_that_ran_without_asking_and_proposals_become_notices_and_a_failed
     let lines = rig.service.activity(20).await.unwrap();
     assert!(lines.iter().any(|l| l.kind == "unattended" && l.text.contains("Open a pull request")));
     assert!(lines.iter().any(|l| l.level == "ERR" && l.kind == "failed"));
+}
+
+#[tokio::test]
+async fn a_hired_team_is_held_to_its_own_record_and_its_leads_standing_refusals_and_counts_its_whole_tree() {
+    let rig = rig(&["forge", "scout"]).await;
+    let team = Team {
+        tenant: TenantId::local(),
+        slug: slug("desk"),
+        name: "Research desk".into(),
+        description: "Finds things out.".into(),
+        avatar: Avatar::default(),
+        lead: slug("forge"),
+        members: vec![slug("scout")],
+        updated_at: Timestamp(1),
+        version: 1,
+    };
+    rig.agents.put_team(&TenantId::local(), team, None).await.unwrap();
+    let mut lead = new_worker("forge", "engineering", None, AutonomyLevel::Ask);
+    lead.still_ask = vec!["repo:acme/web:write".into()];
+    rig.service.hire(lead, "you").await.unwrap();
+
+    let hire = || NewWorker { kind: WorkerKind::Team, ..new_worker("desk", "research", None, AutonomyLevel::Full) };
+    let manager = NewWorker { manager: true, ..hire() };
+    assert!(rig.service.hire(manager, "you").await.unwrap_err().to_string().contains("cannot be a manager"));
+    let unknown = NewWorker { kind: WorkerKind::Team, ..new_worker("nobody", "research", None, AutonomyLevel::Ask) };
+    assert!(rig.service.hire(unknown, "you").await.unwrap_err().to_string().contains("no team"));
+    rig.service.hire(NewWorker { weekly_budget_micros: Some(usd(10)), ..hire() }, "you").await.unwrap();
+    let under = new_worker("scout", "research", Some("desk"), AutonomyLevel::Ask);
+    assert!(rig.service.hire(under, "you").await.unwrap_err().to_string().contains("which is a team"));
+
+    // A run of the team: the lead's execution carries the team, and what it delegates is under it.
+    let mut lead_run = binding(&rig, "forge").await;
+    lead_run.team = Some("desk".into());
+    let new = NewExecution {
+        request: TaskRequest { prompt: "work".into(), model: "demo".into(), ..TaskRequest::default() },
+        agent: Some(lead_run),
+        ..NewExecution::default()
+    };
+    let mut root = Execution::new(ExecutionId::new(), new, Timestamp(WEDNESDAY - 10));
+    root.usage.cost_micros = usd(4);
+    root.state = ExecutionState::Completed;
+    let root_id = root.id;
+    rig.repo.create(root, vec![]).await.unwrap();
+    stored_run(&rig, "scout", Some(root_id), usd(1), WEDNESDAY - 9, ExecutionState::Completed, false).await;
+
+    let start = RunStart { target: Target::Team { team: slug("desk") }, ..start_for("forge") };
+    let shaped = rig.service.shape(start).await.unwrap();
+    assert_eq!(shaped.metadata.get("worker").map(String::as_str), Some("desk"));
+    let autonomy = shaped.autonomy.unwrap();
+    assert_eq!(autonomy.level, AutonomyLevel::Full, "the team's own level");
+    assert_eq!(autonomy.still_ask, ["repo:acme/web:write"], "and never less than the lead's refusals");
+    assert_eq!(shaped.max_cost_micros, Some(usd(5)), "$6 left of the team's $10; the $5 asked is less");
+
+    let overview = rig.service.overview().await.unwrap();
+    let of = |name: &str| overview.workers.iter().find(|w| w.worker.agent == slug(name)).unwrap();
+    assert_eq!(of("desk").own.week_micros, usd(4), "the whole tree is the team's");
+    assert_eq!(of("forge").own.week_micros, 0, "and not its lead's too");
+    assert_eq!(of("desk").name, "Research desk");
+    assert!(!of("desk").archived);
 }

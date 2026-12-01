@@ -306,7 +306,7 @@ export function orgNodes(overview: Pick<Overview, "workers" | "you"> & { setting
       id: v.worker.agent,
       parent: v.worker.reports_to ?? YOU,
       name: v.name,
-      role: v.worker.manager ? t("workforce.virtualManager", { value: department(v.worker.department) }) : v.worker.role,
+      role: v.worker.manager ? t("workforce.virtualManager", { value: department(v.worker.department) }) : v.worker.kind === "team" ? t("workforce.teamRole", { role: v.worker.role }) : v.worker.role,
       emoji: v.avatar.emoji,
       color: v.avatar.color,
       status: v.status,

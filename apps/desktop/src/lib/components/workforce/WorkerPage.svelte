@@ -154,7 +154,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <Button icon="edit" onclick={() => (editing = true)}>{tr("workforce.workerPage.edit")}</Button>
-          <Button icon="message" onclick={() => store.showAgents(w.agent, "chat")}>{tr("workforce.workerPage.openChat")}</Button>
+          {#if w.kind !== "team"}<Button icon="message" onclick={() => store.showAgents(w.agent, "chat")}>{tr("workforce.workerPage.openChat")}</Button>{/if}
           <Button variant="primary" icon="plus" onclick={() => (assigning = true)}>{tr("common.assignATask")}</Button>
         </div>
       </header>
@@ -278,5 +278,5 @@
 
 {#if view}
   <HireWorkerModal bind:open={editing} worker={view} />
-  <AssignTaskModal bind:open={assigning} agent={view.worker.agent} name={view.name} />
+  <AssignTaskModal bind:open={assigning} agent={view.worker.agent} kind={view.worker.kind} name={view.name} />
 {/if}

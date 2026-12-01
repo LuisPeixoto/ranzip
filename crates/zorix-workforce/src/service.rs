@@ -16,7 +16,7 @@ use zorix_core::{
     Agent, AgentSlug, AgentStore, Autonomy, AutonomyLevel, Avatar, Clock, Date, Day, EVAL_LABEL, Error, EventKind,
     Execution, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, OrgEvent, OrgEventDraft, OrgEventKind,
     OrgReport, OrgReportId, OrgSettings, OrgStore, Project, ProjectStore, ReportKind, ReportStatus, Result, Task,
-    TaskState, TenantId, Timestamp, Worker, validate_org,
+    TaskState, TenantId, Timestamp, Worker, WorkerKind, validate_org,
 };
 use zorix_projects::RunShaper;
 use zorix_workflows::launcher::{Outcome, RunRestrictor, RunStart, StepLauncher, Target};
@@ -40,8 +40,11 @@ fn invalid(what: impl Into<String>) -> Error {
 /// A worker to hire.
 #[derive(Clone, Debug, Deserialize)]
 pub struct NewWorker {
-    /// The agent it is a record over.
+    /// The agent or team it is a record over.
     pub agent: AgentSlug,
+    /// Whether that is an agent (the default) or a team.
+    #[serde(default)]
+    pub kind: WorkerKind,
     /// What it does.
     pub role: String,
     /// Its department's short name.
@@ -308,13 +311,25 @@ struct Facts {
     tasks: Vec<Task>,
     executions: Vec<Execution>,
     own_cost: BTreeMap<ExecutionId, u64>,
+    /// The teams that are workers.
+    teams: BTreeSet<AgentSlug>,
+    /// The runs inside a tree that a hired team started, and which team.
+    team_runs: BTreeMap<ExecutionId, AgentSlug>,
 }
 
 impl Facts {
+    /// Whether a run counts as this worker's: a hired team's whole tree is the team's, and no member's.
+    fn is_of(&self, e: &Execution, worker: &AgentSlug) -> bool {
+        match self.team_runs.get(&e.id) {
+            Some(team) => team == worker,
+            None => !self.teams.contains(worker) && e.agent.as_ref().is_some_and(|a| a.slug == *worker),
+        }
+    }
+
     fn week_spend(&self, agent: &AgentSlug) -> u64 {
         self.executions
             .iter()
-            .filter(|e| e.created_at >= self.week && e.agent.as_ref().is_some_and(|a| a.slug == *agent))
+            .filter(|e| e.created_at >= self.week && self.is_of(e, agent))
             .map(|e| self.own_cost.get(&e.id).copied().unwrap_or(0))
             .sum()
     }
@@ -328,17 +343,12 @@ impl Facts {
     }
 
     fn waiting_of(&self, agent: &AgentSlug) -> u32 {
-        self.executions
-            .iter()
-            .filter(|e| {
-                e.state == ExecutionState::WaitingForApproval && e.agent.as_ref().is_some_and(|a| a.slug == *agent)
-            })
-            .count() as u32
+        self.executions.iter().filter(|e| e.state == ExecutionState::WaitingForApproval && self.is_of(e, agent)).count()
+            as u32
     }
 
     fn status_of(&self, agent: &AgentSlug) -> Option<&'static str> {
-        let mine: Vec<&Execution> =
-            self.executions.iter().filter(|e| e.agent.as_ref().is_some_and(|a| a.slug == *agent)).collect();
+        let mine: Vec<&Execution> = self.executions.iter().filter(|e| self.is_of(e, agent)).collect();
         if mine.iter().any(|e| e.state == ExecutionState::WaitingForApproval) {
             return Some("warn");
         }
@@ -503,11 +513,21 @@ impl WorkforceService {
     /// Make an agent a worker.
     pub async fn hire(&self, new: NewWorker, by: &str) -> Result<Worker> {
         let _lock = self.gate.lock().await;
-        self.live_agent(&new.agent).await?;
+        match new.kind {
+            WorkerKind::Agent => {
+                self.live_agent(&new.agent).await?;
+            }
+            WorkerKind::Team => {
+                if self.agents.team(&self.tenant, &new.agent).await?.is_none() {
+                    return Err(Error::Missing(format!("There is no team called {}.", new.agent)));
+                }
+            }
+        }
         let settings = self.org.settings(&self.tenant).await?;
         let workers = self.org.workers(&self.tenant).await?;
         let now = self.now();
         let mut worker = Worker::new(self.tenant.clone(), new.agent.clone(), new.role.trim(), new.department, now);
+        worker.kind = new.kind;
         worker.reports_to = new.reports_to;
         worker.manager = new.manager;
         worker.autonomy = new.autonomy.unwrap_or(settings.default_level);
@@ -644,7 +664,31 @@ impl WorkforceService {
             .iter()
             .map(|e| (e.id, e.usage.cost_micros.saturating_sub(children.get(&e.id).copied().unwrap_or(0))))
             .collect();
-        Ok(Facts { now, week, tasks, executions, own_cost })
+        let teams: BTreeSet<AgentSlug> = self
+            .org
+            .workers(&self.tenant)
+            .await?
+            .into_iter()
+            .filter(|w| w.kind == WorkerKind::Team)
+            .map(|w| w.agent)
+            .collect();
+        let by_id: BTreeMap<ExecutionId, &Execution> = executions.iter().map(|e| (e.id, e)).collect();
+        let team_runs = executions
+            .iter()
+            .filter_map(|e| {
+                let mut root = e;
+                // Delegation is a few levels deep; the bound only guards a damaged record.
+                for _ in 0..16 {
+                    match root.parent.and_then(|p| by_id.get(&p)) {
+                        Some(parent) => root = parent,
+                        None => break,
+                    }
+                }
+                let team = root.agent.as_ref()?.team.as_deref()?;
+                teams.iter().find(|t| t.as_str() == team).map(|t| (e.id, t.clone()))
+            })
+            .collect();
+        Ok(Facts { now, week, tasks, executions, own_cost, teams, team_runs })
     }
 
     async fn eval_score(&self, agent: &AgentSlug) -> Option<f64> {
@@ -657,9 +701,10 @@ impl WorkforceService {
 
     fn own_figures(&self, facts: &Facts, worker: &Worker, eval: Option<f64>) -> Figures {
         let since = Timestamp(facts.now.millis() - 30 * DAY_MS);
-        let (done, all) = on_time_counts(&facts.tasks, &worker.agent, since, |at| self.day_text(at));
+        let who = worker.who();
+        let (done, all) = on_time_counts(&facts.tasks, &who, since, |at| self.day_text(at));
         Figures {
-            tasks: open_for(&facts.tasks, &worker.agent).count() as u32,
+            tasks: open_for(&facts.tasks, &who).count() as u32,
             on_time_done: done,
             on_time_all: all,
             eval,
@@ -673,6 +718,25 @@ impl WorkforceService {
         let mut own: BTreeMap<AgentSlug, Figures> = BTreeMap::new();
         let mut info: BTreeMap<AgentSlug, (String, String, Avatar, bool)> = BTreeMap::new();
         for w in workers {
+            if w.kind == WorkerKind::Team {
+                own.insert(w.agent.clone(), self.own_figures(facts, w, None));
+                // A team has its own name; its face is its lead's.
+                let team = self.agents.team(&self.tenant, &w.agent).await?;
+                let lead = match &team {
+                    Some(team) => self.agents.agent_by_slug(&self.tenant, &team.lead).await?,
+                    None => None,
+                };
+                let avatar = match &lead {
+                    Some(a) => self.agents.version(&self.tenant, a.id, a.current_version).await?.map(|v| v.spec.avatar),
+                    None => None,
+                };
+                let described = match team {
+                    Some(team) => (team.name, team.description, avatar.unwrap_or_default(), false),
+                    None => (w.agent.to_string(), String::new(), Avatar::default(), true),
+                };
+                info.insert(w.agent.clone(), described);
+                continue;
+            }
             let eval = self.eval_score(&w.agent).await;
             own.insert(w.agent.clone(), self.own_figures(facts, w, eval));
             let agent = self.agents.agent_by_slug(&self.tenant, &w.agent).await?;
@@ -805,7 +869,7 @@ impl WorkforceService {
             .ok_or_else(|| Error::Missing(format!("{agent} is not a worker.")))?;
         let today = day_start(facts.now, self.zone()).unwrap_or(facts.now);
         let mut spend_days = vec![0u64; SPARK_DAYS];
-        for e in facts.executions.iter().filter(|e| e.agent.as_ref().is_some_and(|a| a.slug == *agent)) {
+        for e in facts.executions.iter().filter(|e| facts.is_of(e, agent)) {
             let age = (today.millis() - e.created_at.millis()).div_euclid(DAY_MS);
             // A run from today has age -1 or 0 depending on the hour; days before are 1.. back.
             let back = if e.created_at >= today { 0 } else { (age + 1) as usize };
@@ -819,14 +883,12 @@ impl WorkforceService {
             .executions
             .iter()
             .filter(|e| {
-                e.created_at >= previous
-                    && e.created_at.millis() < previous.millis() + span
-                    && e.agent.as_ref().is_some_and(|a| a.slug == *agent)
+                e.created_at >= previous && e.created_at.millis() < previous.millis() + span && facts.is_of(e, agent)
             })
             .map(|e| facts.own_cost.get(&e.id).copied().unwrap_or(0))
             .sum();
         let today_text = self.day_text(facts.now);
-        let mut tasks: Vec<OpenTask> = open_for(&facts.tasks, agent)
+        let mut tasks: Vec<OpenTask> = open_for(&facts.tasks, &view.worker.who())
             .map(|t| OpenTask {
                 key: t.key.to_string(),
                 title: t.title.clone(),
@@ -857,7 +919,7 @@ impl WorkforceService {
             .executions
             .iter()
             .filter(|e| e.agent.as_ref().is_some_and(|a| a.autonomy.is_some()))
-            .filter(|e| worker.is_none_or(|w| e.agent.as_ref().is_some_and(|a| a.slug == *w)))
+            .filter(|e| worker.is_none_or(|w| facts.is_of(e, w)))
             .collect();
         runs.sort_by_key(|e| std::cmp::Reverse(e.created_at));
         runs.truncate(60);
@@ -1252,7 +1314,7 @@ impl WorkforceService {
             .iter()
             .map(|w| {
                 let spent = facts.week_spend(&w.agent);
-                let open: Vec<Value> = open_for(&facts.tasks, &w.agent)
+                let open: Vec<Value> = open_for(&facts.tasks, &w.who())
                     .map(|t| {
                         json!({
                             "key": t.key.to_string(), "title": t.title, "state": t.state.as_str(),
@@ -1261,7 +1323,7 @@ impl WorkforceService {
                     })
                     .collect();
                 json!({
-                    "agent": w.agent.to_string(), "role": w.role, "department": w.department,
+                    "agent": w.agent.to_string(), "kind": w.kind, "role": w.role, "department": w.department,
                     "reports_to": w.reports_to.as_ref().map(ToString::to_string).unwrap_or_else(|| "you".into()),
                     "level": w.autonomy.as_str(),
                     "task_time_minutes": w.task_time_ms / 60_000,
@@ -1318,17 +1380,33 @@ fn org_line(event: &OrgEvent) -> ActivityLine {
 }
 
 impl WorkforceService {
-    /// The worker a run is for: the agent named, or the lead of the team. None when that agent is not a worker.
+    /// The worker a run is for: the agent named; for a team, the team when it is a worker, else its lead. A hired team keeps what
+    /// its lead always asks about too, so putting the team to work never drops one of the lead's restrictions.
     async fn worker_behind(&self, target: &Target) -> std::result::Result<Option<(AgentSlug, Worker)>, String> {
-        let slug = match target {
-            Target::Agent { agent, .. } => agent.clone(),
-            Target::Team { team } => match self.agents.team(&self.tenant, team).await.map_err(|e| e.to_string())? {
-                Some(team) => team.lead,
-                None => return Ok(None),
-            },
+        let find = async |slug: &AgentSlug, kind: WorkerKind| {
+            let found = self.org.worker(&self.tenant, slug).await.map_err(|e| e.to_string())?;
+            Ok::<_, String>(found.filter(|w| w.kind == kind))
         };
-        let worker = self.org.worker(&self.tenant, &slug).await.map_err(|e| e.to_string())?;
-        Ok(worker.map(|worker| (slug, worker)))
+        match target {
+            Target::Agent { agent, .. } => Ok(find(agent, WorkerKind::Agent).await?.map(|w| (agent.clone(), w))),
+            Target::Team { team } => {
+                let Some(record) = self.agents.team(&self.tenant, team).await.map_err(|e| e.to_string())? else {
+                    return Ok(None);
+                };
+                let lead = find(&record.lead, WorkerKind::Agent).await?;
+                match find(team, WorkerKind::Team).await? {
+                    Some(mut worker) => {
+                        for pattern in lead.into_iter().flat_map(|w| w.still_ask) {
+                            if !worker.still_ask.contains(&pattern) {
+                                worker.still_ask.push(pattern);
+                            }
+                        }
+                        Ok(Some((team.clone(), worker)))
+                    }
+                    None => Ok(lead.map(|w| (record.lead, w))),
+                }
+            }
+        }
     }
 
     /// What the worker's level and budgets allow a run, given what was asked of it.
