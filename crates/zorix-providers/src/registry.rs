@@ -64,7 +64,20 @@ pub fn build_router(
 ) -> Result<Router, String> {
     config.validate()?;
     let catalog = catalog_for(config)?;
-    build_router_with(config, secrets, sim, local_only, catalog)
+    build_router_with(config, secrets, sim, local_only, catalog, &Hooks::default())
+}
+
+/// What the layer above lends the router: the say of a person about a program that is run.
+#[derive(Clone)]
+pub struct Hooks {
+    /// Whether the program at a path was approved. Without it, nothing that runs a program is used.
+    pub executable_approved: crate::claude_code::Approved,
+}
+
+impl Default for Hooks {
+    fn default() -> Self {
+        Self { executable_approved: Arc::new(|_| false) }
+    }
 }
 
 /// The same, with a catalogue made by the caller (the one that adds the models of the services a person connected).
@@ -74,6 +87,7 @@ pub fn build_router_with(
     sim: Option<Arc<dyn ModelGateway>>,
     local_only: bool,
     catalog: Catalog,
+    hooks: &Hooks,
 ) -> Result<Router, String> {
     config.validate()?;
     let catalog = Arc::new(catalog);
@@ -156,6 +170,16 @@ pub fn build_router_with(
                     name,
                     catalog.clone(),
                     BedrockOptions { region, ..BedrockOptions::default() },
+                )?);
+                (g.clone(), Some(g))
+            }
+            ProviderKind::ClaudeCode => {
+                let command = instance.command.clone().unwrap_or_default();
+                let g = Arc::new(crate::claude_code::ClaudeCodeGateway::new(
+                    name,
+                    &command,
+                    hooks.executable_approved.clone(),
+                    catalog.clone(),
                 )?);
                 (g.clone(), Some(g))
             }

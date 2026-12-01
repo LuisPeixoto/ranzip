@@ -35,6 +35,9 @@ pub enum ProviderKind {
     Gemini,
     /// Amazon Bedrock's Converse API, signed with AWS Signature Version 4 or sent with a Bedrock API key.
     Bedrock,
+    /// The Claude Code installed on this computer, run as a child process that answers in text (ADR-0078). It uses the
+    /// person's own sign-in; ZORIX never sees it. Its tools are switched off.
+    ClaudeCode,
     /// Google Vertex AI through its OpenAI-compatible endpoint: Gemini and the partner models that endpoint serves, named
     /// `publisher/model` (such as `google/gemini-2.5-flash`). The credential is an access token.
     Vertex,
@@ -62,6 +65,7 @@ impl ProviderKind {
             ProviderKind::AnthropicCompatible => "https://api.anthropic.com",
             ProviderKind::Gemini => "https://generativelanguage.googleapis.com",
             ProviderKind::Bedrock => "https://bedrock-runtime.us-east-1.amazonaws.com",
+            ProviderKind::ClaudeCode => "http://127.0.0.1",
             ProviderKind::Vertex => {
                 "https://us-central1-aiplatform.googleapis.com/v1/projects/example/locations/us-central1/endpoints/openapi"
             }
@@ -76,7 +80,14 @@ impl ProviderKind {
 
     /// True when the provider normally needs an API key.
     pub fn needs_key(&self) -> bool {
-        !matches!(self, ProviderKind::Ollama | ProviderKind::Lmstudio | ProviderKind::Vllm | ProviderKind::Sim)
+        !matches!(
+            self,
+            ProviderKind::Ollama
+                | ProviderKind::Lmstudio
+                | ProviderKind::Vllm
+                | ProviderKind::ClaudeCode
+                | ProviderKind::Sim
+        )
     }
 
     /// The name used in the file and in messages.
@@ -90,6 +101,7 @@ impl ProviderKind {
             ProviderKind::Azure => "azure",
             ProviderKind::Bedrock => "bedrock",
             ProviderKind::Vertex => "vertex",
+            ProviderKind::ClaudeCode => "claude-code",
             ProviderKind::Lmstudio => "lmstudio",
             ProviderKind::Vllm => "vllm",
             ProviderKind::Ollama => "ollama",
@@ -141,6 +153,9 @@ pub struct ProviderConfig {
     /// How long the provider keeps a cached prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_ttl: Option<crate::catalog::CacheTtl>,
+    /// The program a provider runs (Claude Code): an absolute path, which a person approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
     /// The region of a cloud that has them (Amazon Bedrock): the address is made from it, and requests are signed for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
@@ -212,6 +227,7 @@ impl ProviderConfig {
             body: serde_json::Map::new(),
             timeout: Timeouts::default(),
             cache_ttl: None,
+            command: None,
             region: None,
             variants: Vec::new(),
         }
@@ -560,6 +576,24 @@ impl ProvidersConfig {
                 ));
             }
             validate_extras(provider)?;
+            match (provider.kind, &provider.command) {
+                (ProviderKind::ClaudeCode, None) => {
+                    return Err(format!(
+                        "Provider “{}”: a claude-code provider needs its command (the path of claude).",
+                        provider.name
+                    ));
+                }
+                (ProviderKind::ClaudeCode, Some(path)) if !crate::claude_code::valid_command(path) => {
+                    return Err(format!(
+                        "Provider “{}”: the command must be an absolute path, such as /usr/local/bin/claude.",
+                        provider.name
+                    ));
+                }
+                (kind, Some(_)) if kind != ProviderKind::ClaudeCode => {
+                    return Err(format!("Provider “{}”: a command is only for claude-code providers.", provider.name));
+                }
+                _ => {}
+            }
             match (provider.kind, &provider.region) {
                 (ProviderKind::Bedrock, None) => {
                     return Err(format!(
