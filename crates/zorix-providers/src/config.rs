@@ -29,6 +29,8 @@ pub enum ProviderKind {
     Openai,
     /// A Chat Completions server (OpenRouter, Groq, vLLM, LM Studio, or OpenAI itself for older models).
     OpenaiChat,
+    /// A server that speaks Anthropic's Messages API at its own address (a gateway, a proxy, a regional host).
+    AnthropicCompatible,
     /// Google's `generateContent` API.
     Gemini,
     /// Ollama's native API, with discovery.
@@ -44,6 +46,8 @@ impl ProviderKind {
             ProviderKind::Anthropic => "https://api.anthropic.com",
             ProviderKind::Openai => "https://api.openai.com/v1",
             ProviderKind::OpenaiChat => "https://api.openai.com/v1",
+            // The address is always the person's own: `validate` asks for it.
+            ProviderKind::AnthropicCompatible => "https://api.anthropic.com",
             ProviderKind::Gemini => "https://generativelanguage.googleapis.com",
             ProviderKind::Ollama => "http://127.0.0.1:11434",
             ProviderKind::Sim => "http://127.0.0.1",
@@ -61,6 +65,7 @@ impl ProviderKind {
             ProviderKind::Anthropic => "anthropic",
             ProviderKind::Openai => "openai",
             ProviderKind::OpenaiChat => "openai-chat",
+            ProviderKind::AnthropicCompatible => "anthropic-compatible",
             ProviderKind::Gemini => "gemini",
             ProviderKind::Ollama => "ollama",
             ProviderKind::Sim => "sim",
@@ -98,12 +103,85 @@ pub struct ProviderConfig {
     /// Turn it off without deleting it.
     #[serde(default = "yes")]
     pub enabled: bool,
+    /// Extra headers on every request. A value is text, `{env:NAME}` (read when the call is made) or `{secret:NAME}` (a
+    /// key in the keychain). A header that looks like a credential must be one of the two references.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub headers: BTreeMap<String, String>,
+    /// Extra fields laid over the top level of every request body.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub body: serde_json::Map<String, serde_json::Value>,
+    /// Timeouts, in milliseconds.
+    #[serde(default, skip_serializing_if = "Timeouts::is_default")]
+    pub timeout: Timeouts,
+    /// How long the provider keeps a cached prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_ttl: Option<crate::catalog::CacheTtl>,
+}
+
+/// Timeouts of one provider, in milliseconds. Left out, the defaults of [`crate::http::HttpConfig`] apply.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Timeouts {
+    /// Until the first answer (the response headers) arrives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_answer_ms: Option<u64>,
+    /// Between two pieces of a streamed answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub between_pieces_ms: Option<u64>,
+    /// For the whole call, streamed or not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_ms: Option<u64>,
+}
+
+impl Timeouts {
+    fn is_default(&self) -> bool {
+        *self == Timeouts::default()
+    }
+}
+
+/// What the person allows and denies, on top of `local_only`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Policy {
+    /// Providers that are never used, by instance name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deny_providers: Vec<String>,
+    /// When not empty, only these providers are used.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allow_providers: Vec<String>,
+}
+
+impl Policy {
+    /// Why a provider may not be used, when it may not.
+    pub fn refuses(&self, provider: &str) -> Option<String> {
+        if self.deny_providers.iter().any(|p| p == provider) {
+            return Some("the policy denies this provider".into());
+        }
+        if !self.allow_providers.is_empty() && !self.allow_providers.iter().any(|p| p == provider) {
+            return Some("the policy does not allow this provider".into());
+        }
+        None
+    }
+
+    fn is_empty(&self) -> bool {
+        self.deny_providers.is_empty() && self.allow_providers.is_empty()
+    }
 }
 
 impl ProviderConfig {
     /// An instance of a kind with defaults, named after the kind.
     pub fn builtin(kind: ProviderKind) -> Self {
-        Self { name: kind.as_str().to_string(), kind, base_url: None, api_key_env: None, enabled: true }
+        Self {
+            name: kind.as_str().to_string(),
+            kind,
+            base_url: None,
+            api_key_env: None,
+            enabled: true,
+            headers: BTreeMap::new(),
+            body: serde_json::Map::new(),
+            timeout: Timeouts::default(),
+            cache_ttl: None,
+        }
     }
 
     /// The address in use.
@@ -190,6 +268,9 @@ pub struct ProvidersConfig {
     /// Routes.
     #[serde(default, rename = "route", skip_serializing_if = "Vec::is_empty")]
     pub routes: Vec<RouteConfig>,
+    /// Providers that are denied or the only ones allowed.
+    #[serde(default, skip_serializing_if = "Policy::is_empty")]
+    pub policy: Policy,
 }
 
 /// A model as a person writes it.
@@ -256,6 +337,83 @@ fn find_key_like(value: &toml::Value, path: &str, found: &mut Vec<String>) {
         toml::Value::Array(items) => items.iter().for_each(|item| find_key_like(item, path, found)),
         _ => {}
     }
+}
+
+/// What a header value may refer to: `{env:NAME}` or `{secret:NAME}`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ValueRef<'a> {
+    /// Text to send as it is.
+    Text(&'a str),
+    /// An environment variable, read when a call is made.
+    Env(&'a str),
+    /// A key in the keychain.
+    Secret(&'a str),
+}
+
+impl<'a> ValueRef<'a> {
+    /// Read a configured value.
+    pub fn parse(text: &'a str) -> ValueRef<'a> {
+        if let Some(name) = text.strip_prefix("{env:").and_then(|t| t.strip_suffix('}')) {
+            return ValueRef::Env(name);
+        }
+        if let Some(name) = text.strip_prefix("{secret:").and_then(|t| t.strip_suffix('}')) {
+            return ValueRef::Secret(name);
+        }
+        ValueRef::Text(text)
+    }
+}
+
+const CREDENTIAL_WORDS: &[&str] = &["key", "token", "secret", "auth", "password", "credential", "cookie"];
+
+fn validate_extras(provider: &ProviderConfig) -> Result<(), String> {
+    for (name, value) in &provider.headers {
+        let who = format!("Provider “{}”, header “{name}”", provider.name);
+        let valid_name = !name.is_empty()
+            && name.len() <= 100
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && !name.starts_with('-');
+        if !valid_name {
+            return Err(format!("{who}: not a header name."));
+        }
+        if matches!(
+            name.to_ascii_lowercase().as_str(),
+            "host" | "content-length" | "transfer-encoding" | "content-type"
+        ) {
+            return Err(format!("{who}: ZORIX sets this header itself."));
+        }
+        if value.len() > 1_000 || value.chars().any(char::is_control) {
+            return Err(format!("{who}: the value is too long or holds control characters."));
+        }
+        match ValueRef::parse(value) {
+            ValueRef::Text(_) => {
+                let lower = name.to_ascii_lowercase();
+                if CREDENTIAL_WORDS.iter().any(|w| lower.contains(w)) {
+                    return Err(format!(
+                        "{who}: a header like this holds a credential. Write {{env:NAME}} or {{secret:NAME}} instead of the value."
+                    ));
+                }
+            }
+            ValueRef::Env(var) => {
+                if var.is_empty() || !var.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') {
+                    return Err(format!("{who}: {{env:NAME}} needs an environment variable name such as MY_TOKEN."));
+                }
+            }
+            ValueRef::Secret(secret) => crate::secrets::validate_name(secret).map_err(|_| {
+                format!("{who}: {{secret:NAME}} needs a name of lowercase letters, digits, '-', '_' or '.'.")
+            })?,
+        }
+    }
+    let timeouts = [provider.timeout.first_answer_ms, provider.timeout.between_pieces_ms, provider.timeout.total_ms];
+    if timeouts.iter().flatten().any(|ms| !(100..=3_600_000).contains(ms)) {
+        return Err(format!("Provider “{}”: a timeout must be between 100 ms and one hour.", provider.name));
+    }
+    if let Some(reserved) = provider.body.keys().find(|k| matches!(k.as_str(), "model" | "messages" | "stream")) {
+        return Err(format!(
+            "Provider “{}”: the body field “{reserved}” is set by ZORIX and cannot be overridden.",
+            provider.name
+        ));
+    }
+    Ok(())
 }
 
 impl ProvidersConfig {
@@ -339,6 +497,13 @@ impl ProvidersConfig {
             if let Some(url) = &provider.base_url {
                 validate_base_url(url).map_err(|e| format!("Provider “{}”: {e}", provider.name))?;
             }
+            if provider.kind == ProviderKind::AnthropicCompatible && provider.base_url.is_none() {
+                return Err(format!(
+                    "Provider “{}”: an anthropic-compatible provider needs its address (base_url).",
+                    provider.name
+                ));
+            }
+            validate_extras(provider)?;
             if let Some(var) = &provider.api_key_env
                 && (var.is_empty() || !var.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
             {
@@ -347,6 +512,9 @@ impl ProvidersConfig {
                     provider.name
                 ));
             }
+        }
+        for name in self.policy.deny_providers.iter().chain(&self.policy.allow_providers) {
+            slug(name, "provider")?;
         }
         let known: BTreeSet<String> = self.instances().into_iter().map(|p| p.name).chain(["sim".to_string()]).collect();
         let check_ref = |text: &str, context: &str| -> Result<(), String> {
