@@ -8,10 +8,14 @@ The workforce puts your agents in an organisation: each **worker** is an agent w
 
 ## Workers and departments
 
-- A worker is a record **over an existing agent**. Hiring does not change the agent: its tools, access and versions stay as they are, and removing the record changes nothing about the agent.
+- A worker is a record **over an existing agent or team**. Hiring does not change it: its tools, access and versions stay as they are, and removing the record changes nothing about it.
+  One short name is one worker.
+- A **team** that is a worker has its own level, budget and figures. Runs of the team (and everything they delegate) are held to its record, and still ask whatever its lead
+  always asks about; they count for the team and not also for the lead or members. A team cannot be a manager, and nobody reports to one. Decision:
+  [ADR-0071](adr/0071-teams-as-workers.md).
 - Every chain of *reports to* ends at **you**. A worker cannot be freer than who it reports to, and its weekly budget cannot be larger than theirs (if the manager has a budget, the worker needs one).
   Lowering a manager below its reports is refused until the reports are lowered.
-- A **department** groups workers for people to read, with an optional lead, who must be one of its workers (moving a lead elsewhere asks you to choose another first). Teams stay what they were: a lead and the colleagues it may ask.
+- A **department** groups workers for people to read, with an optional lead, who must be one of its workers (moving a lead elsewhere asks you to choose another first).
 - *Org settings* hold a weekly budget for everyone (empty means none), the level new workers start at (Ask) and the departments. A department with workers cannot be removed.
 
 ## Autonomy
@@ -64,7 +68,7 @@ without asking at Notify, budget warnings); it does not count in the bell, becau
 zorix org show | settings [--budget USD|none] [--level L] [--week-start DAY] | activity [--limit N] | notices [--read]
 zorix org dept add SLUG NAME [--description T] [--lead W] | edit SLUG [--name N] [--description T] [--lead W|none] | remove SLUG
 zorix worker list | show W | fire W | level W LEVEL | schedule W on|off
-zorix worker hire AGENT --role R --dept D [--reports-to W|you] [--manager] [--level L] [--budget USD] [--task-time MIN] [--still-ask ACCESS]…
+zorix worker hire AGENT|TEAM [--team] --role R --dept D [--reports-to W|you] [--manager] [--level L] [--budget USD] [--task-time MIN] [--still-ask ACCESS]…
 zorix worker edit W [--role R] [--dept D] [--reports-to W|you] [--manager BOOL] [--level L] [--budget USD|none] [--task-time MIN] [--still-ask ACCESS|none]…
 zorix worker plan W [PROMPT] | report W [PROMPT]        # start a run and follow it
 ```
@@ -73,4 +77,4 @@ Everything but `plan` and `report` needs no engine, so it works while the app is
 
 ## Not here yet
 
-People other than you and hiring them, a daily budget (Phase 16, with the Command Center), moving workers between departments by dragging, teams as workers and importing an org chart.
+People other than you and hiring them, a daily budget (Phase 16, with the Command Center), moving workers between departments by dragging and importing an org chart.
