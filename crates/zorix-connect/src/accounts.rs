@@ -375,6 +375,27 @@ impl Connect {
         Ok(self.accounts.add(provider, label, "aws-web-identity", &detail, activate, (self.clock)())?)
     }
 
+    /// Connect to Vertex AI with the text of a credentials file: a service account's key file, or the application default
+    /// credentials the Google command line writes. The file is checked now, kept in the keychain, and not read from disk again.
+    pub fn connect_google(
+        &self,
+        provider: &str,
+        label: &str,
+        file_text: &str,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        self.check_provider(provider)?;
+        crate::google::check(file_text).map_err(ConnectError::Invalid)?;
+        let secret = crate::google::to_secret(file_text);
+        validate_value(secret.expose())?;
+        let account = self.accounts.add(provider, label, "google", &json!({}), activate, (self.clock)())?;
+        if let Err(error) = self.keychain.set(&account.id, &secret) {
+            let _ = self.accounts.remove(&account.id);
+            return Err(error.into());
+        }
+        Ok(account)
+    }
+
     /// Use other limits for commands (tests).
     pub fn with_command_limits(mut self, limits: crate::command::Limits) -> Self {
         self.limits = limits;

@@ -20,7 +20,7 @@ pub(crate) struct Token {
 
 /// The method names that are exchanges.
 pub(crate) fn handles(method: &str) -> bool {
-    matches!(method, "entra" | "aws-profile" | "aws-sso" | "aws-web-identity")
+    matches!(method, "entra" | "aws-profile" | "aws-sso" | "aws-web-identity" | "google")
 }
 
 /// Run a future to its end from code that is not async. It gets a thread and a runtime of its own, so it is safe to call from
@@ -115,6 +115,7 @@ pub(crate) fn exchange(connect: &Connect, account: &Account) -> Result<Token, Se
             let (client, secret) = (client.to_string(), secret.expose().to_string());
             blocking(async move { client_credentials(&url, &client, &secret, AZURE_SCOPE).await })?
         }
+        "google" => crate::google::exchange(&secret_of()?),
         "aws-profile" => crate::aws::profile_keys(&account.detail),
         "aws-sso" => crate::aws::sso_keys(&account.detail),
         "aws-web-identity" => crate::aws::web_identity_keys(&account.detail),
