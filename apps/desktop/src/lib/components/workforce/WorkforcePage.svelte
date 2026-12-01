@@ -7,11 +7,13 @@
   import { usd } from "../../shell.ts";
   import DepartmentBoard from "./DepartmentBoard.svelte";
   import HireWorkerModal from "./HireWorkerModal.svelte";
+  import ImportOrgModal from "./ImportOrgModal.svelte";
   import OrgSettingsModal from "./OrgSettingsModal.svelte";
   import WorkerList from "./WorkerList.svelte";
   import WorkerPanel from "./WorkerPanel.svelte";
 
   let hiring = $state(false);
+  let importing = $state(false);
   let settingsOpen = $state(false);
   const overview = $derived(workforce.overview);
   const nodes = $derived(overview ? orgNodes(overview) : []);
@@ -57,6 +59,7 @@
     <div class="mx-auto flex max-w-[1100px] flex-col gap-4 p-6">
       <PageHeader class="mb-0" title={t("common.workforce")} subtitle={t("workforce.workforcePage.virtualEmployeesAndManagers")} glow>
         {#snippet actions()}
+          <Button icon="arrow-up" onclick={() => (importing = true)}>{t("projects.import.import")}</Button>
           <Button icon="sliders" onclick={() => (settingsOpen = true)}>{t("workforce.workforcePage.orgSettings")}</Button>
           <Button variant="primary" icon="plus" onclick={() => (hiring = true)}>{t("workforce.workforcePage.hireAWorker")}</Button>
         {/snippet}
@@ -116,6 +119,7 @@
 
 <HireWorkerModal bind:open={hiring} />
 <OrgSettingsModal bind:open={settingsOpen} />
+<ImportOrgModal bind:open={importing} />
 
 <style>
   .canvas-dots {

@@ -1831,6 +1831,30 @@ export const workerDetail = (agent: string) =>
     tasks: d.tasks.map((t) => ({ ...t, due: t.due ?? null })),
   }));
 export const workerHire = (request: NewWorkerRequest) => invoke<Worker>("worker_hire", { new: request }).then(fillWorker);
+export interface OrgRowChange {
+  field: "level" | "budget" | "still_ask" | "manager" | "task_time";
+  before: string | null;
+  after: string | null;
+}
+export interface OrgPreviewRow {
+  name: string;
+  role: string;
+  department: string;
+  reports_to: string;
+  action: "none" | "update" | "hire" | "hire_team" | "error";
+  problem: string | null;
+  changes: OrgRowChange[];
+}
+export interface OrgPreview {
+  rows: OrgPreviewRow[];
+  new_departments: string[];
+  changes: number;
+  problem: string | null;
+  fingerprint: string;
+}
+export const orgExport = () => invoke<string>("org_export");
+export const orgImportPreview = (contents: string) => invoke<OrgPreview>("org_import_preview", { contents });
+export const orgImport = (contents: string, fingerprint: string) => invoke<OrgPreview>("org_import", { contents, fingerprint });
 export const workerMove = (agent: string, department: string) => invoke<Worker>("worker_move", { agent, department }).then(fillWorker);
 export const workerEdit = (agent: string, fields: WorkerFields) => invoke<Worker>("worker_edit", { agent, fields }).then(fillWorker);
 export const workerFire = (agent: string) => invoke<void>("worker_fire", { agent });
