@@ -60,11 +60,13 @@ pub struct AnthropicOptions {
     pub default_max_tokens: u32,
     /// Ask the server to re-run a declined request on a fallback model, for the models that support it.
     pub server_fallbacks: bool,
+    /// How long the server keeps the cached prefix. `None`: its usual five minutes.
+    pub cache_ttl: Option<crate::catalog::CacheTtl>,
 }
 
 impl Default for AnthropicOptions {
     fn default() -> Self {
-        Self { default_effort: Effort::High, default_max_tokens: 64_000, server_fallbacks: true }
+        Self { default_effort: Effort::High, default_max_tokens: 64_000, server_fallbacks: true, cache_ttl: None }
     }
 }
 
@@ -84,6 +86,15 @@ pub struct AnthropicGateway {
 }
 
 impl AnthropicGateway {
+    /// The options for one model: the provider's, with the model's own cache lifetime when it has one.
+    fn options_for(&self, model: &str) -> AnthropicOptions {
+        let mut options = self.options.clone();
+        if let Some(ttl) = self.catalog.get(&self.name, model).and_then(|m| m.cache_ttl) {
+            options.cache_ttl = Some(ttl);
+        }
+        options
+    }
+
     /// A gateway for the instance called `name`, at `base_url`, whose key is stored under `key_name`.
     pub fn new(
         name: &str,
@@ -238,7 +249,11 @@ pub fn build_request(
     body.insert("stream".into(), json!(true));
     body.insert("messages".into(), Value::Array(messages));
     // Caches the stable prefix. The server places the breakpoint on the last cacheable block.
-    body.insert("cache_control".into(), json!({"type": "ephemeral"}));
+    let cache = match options.cache_ttl {
+        Some(ttl) if ttl != crate::catalog::CacheTtl::Short => json!({"type": "ephemeral", "ttl": ttl.as_str()}),
+        _ => json!({"type": "ephemeral"}),
+    };
+    body.insert("cache_control".into(), cache);
     if !system.is_empty() {
         body.insert("system".into(), Value::Array(system));
     }
@@ -482,6 +497,7 @@ impl Discover for AnthropicGateway {
                     price: None,
                     assumed: context.is_none(),
                     id,
+                    ..Default::default()
                 })
             })
             .collect())
@@ -542,7 +558,7 @@ impl ModelGateway for AnthropicGateway {
             .iter()
             .map(|(id, request)| {
                 let max_output = self.catalog.get(&self.name, &request.model).map(|m| m.max_output);
-                let (mut body, _) = build_request(request, &self.options, max_output, false);
+                let (mut body, _) = build_request(request, &self.options_for(&request.model), max_output, false);
                 if let Some(body) = body.as_object_mut() {
                     body.remove("stream");
                 }
@@ -610,7 +626,7 @@ impl ModelGateway for AnthropicGateway {
             && supports_fallbacks(&request.model)
             && !self.fallbacks_refused.load(Ordering::Relaxed);
         loop {
-            let (body, names) = build_request(&request, &self.options, max_output, with_fallbacks);
+            let (body, names) = build_request(&request, &self.options_for(&request.model), max_output, with_fallbacks);
             let mut headers: Vec<(&str, Header)> =
                 vec![("x-api-key", Header::Secret(&key)), ("anthropic-version", Header::Plain(API_VERSION))];
             if with_fallbacks {

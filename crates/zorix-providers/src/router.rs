@@ -238,6 +238,10 @@ impl Router {
                 left_out.push(format!("{}: the provider is turned off", candidate.label()));
                 continue;
             }
+            if let Some(why) = self.config.policy.refuses(&candidate.provider) {
+                left_out.push(format!("{}: {why}", candidate.label()));
+                continue;
+            }
             if !zorix_core::model_allowed(&request.allowed_models, Some(&candidate.provider), &candidate.model) {
                 left_out.push(format!("{}: this agent may not use it", candidate.label()));
                 continue;
@@ -248,6 +252,14 @@ impl Router {
             }
             let info = self.model_info(&candidate.provider, &candidate.model);
             if let Some(info) = &info {
+                if info.disabled {
+                    left_out.push(format!("{}: the model is turned off", candidate.label()));
+                    continue;
+                }
+                if info.kind == crate::catalog::ModelKind::Embeddings {
+                    left_out.push(format!("{}: it is an embeddings model, not a chat model", candidate.label()));
+                    continue;
+                }
                 if require.contains(&Capability::Tools) && !info.tools {
                     left_out.push(format!("{}: it cannot use tools", candidate.label()));
                     continue;
