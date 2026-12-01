@@ -195,6 +195,7 @@ pub fn sentence(event: &ProjectEvent) -> String {
             }
             text
         }
+        ProjectEventKind::Repeated { from } => format!("{who} made {task}, the next one of {from}"),
         ProjectEventKind::LaneChanged { from, to } => format!("{who} moved {task} from {from} to {to}"),
         ProjectEventKind::Assigned { to } => match to {
             Some(who_to) => format!("{who} gave {task} to {}", who_to.label()),
