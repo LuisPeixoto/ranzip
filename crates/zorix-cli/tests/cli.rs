@@ -1268,3 +1268,14 @@ fn a_project_is_exported_and_imported_under_another_key() {
     ok(&["project", "import", file, "--key", "NEW"]);
     assert!(ok(&["task", "list", "NEW"]).contains("Write the guide"));
 }
+
+#[test]
+fn an_org_csv_is_shown_first_and_changes_nothing_while_a_row_is_wrong() {
+    let zorix = Zorix::new();
+    let file = zorix.dir.path().join("org.csv");
+    std::fs::write(&file, "name,role,department,reports_to,kind\nnobody,Helper,operations,you,agent\n").unwrap();
+    let out = zorix.run(&["org", "import", file.to_str().unwrap(), "--apply"]);
+    assert!(!out.status.success());
+    assert!(text(&out.stdout).contains("nobody is not an agent here"), "{}", text(&out.stdout));
+    assert!(text(&out.stderr).contains("Nothing was changed"), "{}", text(&out.stderr));
+}
