@@ -22,6 +22,14 @@ pub enum ConnectError {
     /// The database refused.
     #[error("{0}")]
     Store(#[from] zorix_core::Error),
+    /// A command that has not been approved. Show it to the person and ask.
+    #[error("Approve the command `{command}` to use it: it will run on this computer whenever ZORIX needs the key.")]
+    NeedsApproval {
+        /// The command line, as a person reads it.
+        command: String,
+        /// What the approval is bound to.
+        hash: String,
+    },
 }
 
 /// How an account signs in.
@@ -34,6 +42,11 @@ pub enum Method {
         /// The variable's name.
         variable: String,
     },
+    /// A key printed by a command the person wrote, approved as it is.
+    Command {
+        /// The program and its arguments.
+        argv: Vec<String>,
+    },
 }
 
 impl Method {
@@ -42,6 +55,7 @@ impl Method {
         match self {
             Method::Key => "key",
             Method::Env { .. } => "env",
+            Method::Command { .. } => "command",
         }
     }
 
@@ -49,6 +63,7 @@ impl Method {
         match self {
             Method::Key => json!({}),
             Method::Env { variable } => json!({"variable": variable}),
+            Method::Command { argv } => json!({"argv": argv, "hash": crate::command::hash(argv)}),
         }
     }
 }
@@ -60,6 +75,7 @@ pub struct Connect {
     pub(crate) keychain: Arc<dyn SecretStore>,
     pub(crate) env: EnvStore,
     pub(crate) clock: Arc<dyn Fn() -> i64 + Send + Sync>,
+    pub(crate) limits: crate::command::Limits,
 }
 
 fn now_ms() -> i64 {
@@ -76,7 +92,7 @@ pub fn valid_variable(name: &str) -> bool {
 impl Connect {
     /// Accounts in `accounts`, with secrets in `keychain` and the usual variables in `env`.
     pub fn new(accounts: SqliteAccountStore, keychain: Arc<dyn SecretStore>, env: EnvStore) -> Self {
-        Self { accounts, keychain, env, clock: Arc::new(now_ms) }
+        Self { accounts, keychain, env, clock: Arc::new(now_ms), limits: crate::command::Limits::default() }
     }
 
     /// The accounts kept in the database at `database`, with secrets in `keychain` and the variables `config` names.
@@ -146,6 +162,45 @@ impl Connect {
         }
         let method = Method::Env { variable: variable.to_string() };
         Ok(self.accounts.add(provider, label, method.name(), &method.detail(), activate, (self.clock)())?)
+    }
+
+    /// Use other limits for commands (tests).
+    pub fn with_command_limits(mut self, limits: crate::command::Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// Connect with a key that a command prints. The command is **not run and not approved** until `approve` is true,
+    /// and then only for these exact arguments: without it the answer is [`ConnectError::NeedsApproval`], which carries
+    /// what the person is asked to approve.
+    pub fn connect_command(
+        &self,
+        provider: &str,
+        label: &str,
+        argv: &[String],
+        approve: bool,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        self.check_provider(provider)?;
+        crate::command::validate(argv).map_err(ConnectError::Invalid)?;
+        let hash = crate::command::hash(argv);
+        if !approve && !self.accounts.command_approved(&hash, provider)? {
+            return Err(ConnectError::NeedsApproval { command: crate::command::display(argv), hash });
+        }
+        let method = Method::Command { argv: argv.to_vec() };
+        let account = self.accounts.add(provider, label, method.name(), &method.detail(), activate, (self.clock)())?;
+        self.accounts.approve_command(&hash, provider, (self.clock)())?;
+        Ok(account)
+    }
+
+    /// Take back the approval of the command an account runs. The account stays and stops working until it is approved again.
+    pub fn revoke_command(&self, id: &str) -> Result<(), ConnectError> {
+        if let Some(account) = self.accounts.get(id)?
+            && let Some(hash) = account.detail["hash"].as_str()
+        {
+            self.accounts.revoke_command(hash)?;
+        }
+        Ok(())
     }
 
     /// Make an account the one calls use.

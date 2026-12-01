@@ -5,6 +5,7 @@
 //! [`AccountSecrets`] is the [`SecretStore`] the adapters read through: **a saved account beats the environment**.
 
 mod accounts;
+pub mod command;
 mod secrets;
 
 pub use accounts::{Connect, ConnectError, Method};
