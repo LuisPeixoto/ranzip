@@ -168,11 +168,13 @@ parent's, the budget split, the `<available_agents>` index and the starter team.
 
 A workflow is a versioned DAG in `zorix-core` (`workflow.rs`) and `zorix-store` (schema 6). `zorix-workflows` runs it as a client of `ExecutionEngine`: `WorkflowEngine` advances a run one
 settled step at a time (agents and teams become ordinary executions through the hub; waits for people and timers are records), and `WorkflowHost` fires schedules, starts workflows for
-events, and serves webhooks. It runs in the desktop app or under `zorix serve`. See [workflows](workflows.md).
+events, and serves webhooks. It runs in the desktop app or under `zorix serve`. What it cannot depend on it is given: `RunRestrictor`
+(the workforce narrows the runs of its workers) and `TaskDesk` (projects make tasks and report what happened to them). A step may start
+another workflow, counted in the same chain. See [workflows](workflows.md).
 
 ## Projects (zorix-projects)
 
-Projects and tasks are records in `zorix-core` (`project.rs`) and `zorix-store` (schema 7). `zorix-projects` holds the rules in `ProjectService`: it starts an agent's or a team's task as an
+Projects, lanes and tasks are records in `zorix-core` (`project.rs`) and `zorix-store` (schemas 7 and 21). `zorix-projects` holds the rules in `ProjectService`: it starts an agent's or a team's task as an
 ordinary execution through the hub, reads the run to send the task to Review or mark it failed, holds a run back while a dependency is open, and keeps the history. `reconcile` does that on every
 read and on the workflow host's beat (a `Ticker`), so the command line works with no host and the app or `zorix serve` keeps tasks moving. The `tasks.*` and `task.*` tools are registered with
 the native tools. See [projects](projects.md) and ADR-0036 and ADR-0037.
@@ -181,7 +183,8 @@ the native tools. See [projects](projects.md) and ADR-0036 and ADR-0037.
 
 Workers, departments, settings, weekly plans and reports and the organisation's history are records in `zorix-core` (`org.rs`) and `zorix-store` (schema 8). `zorix-workforce` holds the rules in
 `WorkforceService`: it computes the figures from projects, executions and evaluations, shapes the runs a worker starts (it implements `zorix_projects::RunShaper`, which `ProjectService` asks before
-starting a task's or a manager's run) and starts a manager's plan and report. The level itself is applied by the policy engine: `AgentBinding.autonomy` is frozen into the run, and
+starting a task's or a manager's run, and `zorix_workflows::RunRestrictor` for workflows), for agents and for teams hired as workers,
+imports and exports the org chart, and starts a manager's plan and report. The level itself is applied by the policy engine: `AgentBinding.autonomy` is frozen into the run, and
 `DefaultPolicy` answers `Allow`, `AllowUnattended` or `Suggest` besides `Deny` and `RequireApproval`. A `WorkforceTicker` on the host's beat reads finished plans and reports, runs due schedules and
 records budget notices. See [workforce](workforce.md) and ADR-0038 and ADR-0039.
 

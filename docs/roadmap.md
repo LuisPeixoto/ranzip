@@ -105,8 +105,8 @@ Decisions: [ADR-0033](adr/0033-workflows-are-versioned-graphs-that-create-execut
 [ADR-0035](adr/0035-people-steps-and-unattended-actions.md) (people steps; unattended actions are confirmed when publishing).
 The screens add *Workflow run* to the design system, logged in `design/local-additions.md`.
 
-The **pull request** action and the **new ticket** event arrived with Phase 12. Later: per-period workflow budgets and sub-workflows
-(Phase 14), and an **on-call rotation** as the approver (needs people and accounts, Phase 16).
+The **pull request** action and the **new ticket** event arrived with Phase 12. Per-period budgets and sub-workflows arrived in Phase 14. Later: an
+**on-call rotation** as the approver (needs people and accounts, Phase 16).
 
 ## ✅ Phase 8 — Task & Project Management · v0.8.0
 
@@ -125,7 +125,7 @@ and [ADR-0037](adr/0037-project-tools-and-the-manager.md) (project tools and the
 The screens add *Projects*, the project's *List*, *Deliverables* and *History*, *Task* and *New project* to the design system, and dependency arrows to the timeline,
 logged in `design/local-additions.md`. Until accounts exist (Phase 16) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
 
-Later: **people and sharing** (Phase 16), custom lanes, recurring tasks, a workflow step and trigger for tasks, and import and export of a project (Phase 14).
+Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 16).
 
 ## ✅ Phase 9 — AI Workforce Management · v0.9.0
 
@@ -142,7 +142,8 @@ Decisions: [ADR-0038](adr/0038-workers-are-records-over-agents.md) (workers are 
 and [ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md) (autonomy is decided by the policy; what still asks; budgets are narrowings).
 The screens add the Workforce *List* and *Activity* tabs, *Worker*, *Hire a worker* and *Org settings* to the design system, logged in `design/local-additions.md`.
 
-Later: people other than you and hiring them (Phase 16), a **daily** budget (Phase 16, with the Command Center), and moving workers between departments by drag, teams as workers and importing an org chart (Phase 14).
+Moving workers between departments, teams as workers and importing an org chart arrived in Phase 14. Later: people other than you and
+hiring them, and a **daily** budget (Phase 16, with the Command Center).
 
 ## How a quality phase works
 
@@ -203,12 +204,17 @@ Completed: **reasoning** shown as it arrives and kept ([ADR-0057](adr/0057-reaso
 **What is left, each tracked:** skills that need packages moved to Phase 14 ([#113](https://github.com/LuisPeixoto/zorix/issues/113)) · only the judge's calls are batched, the cases themselves run one by one · batches and reasoning were tried against mock servers, not real providers ·
 interface text still in the code on screens outside agents and runs ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · an end-to-end scenario that sometimes leaves its run unfinished ([#112](https://github.com/LuisPeixoto/zorix/issues/112)) · about 130 validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
 
-## Phase 14 — Workflows, projects and workforce · v0.14.0
+## ✅ Phase 14 — Workflows, projects and workforce · v0.14.0
 
-Audit and complete Phases 7 to 9.
+Phases 7 to 9 audited against the guidelines ([the audit](audits/phase-14-workflows-projects-workforce.md): every finding fixed with a test that failed first) and completed.
+Fixed, security first: a signed webhook could be **replayed** under a new delivery id · a token compare accepted extra zeros · test runs **sent reminders** · confirmations were not checked again at run time · **workflow runs escaped the worker's level and budget** · a skill's files were not checked when used · parallel steps could **overspend** a run · schedule, spend and week-start errors.
+Completed: **skills with packages**, pinned, approved and sandboxed, native code only in a container ([ADR-0064](adr/0064-skills-with-packages.md), schema 20) ·
+**period budgets** ([ADR-0065](adr/0065-workflow-period-budgets.md)), **sub-workflows** ([ADR-0066](adr/0066-sub-workflows.md)) and **task steps and triggers** ([ADR-0067](adr/0067-workflow-tasks.md)) ·
+**custom lanes** ([ADR-0068](adr/0068-project-lanes.md), schema 21), **repeating tasks** ([ADR-0069](adr/0069-repeating-tasks.md)) and **project files** ([ADR-0070](adr/0070-project-files.md)) ·
+**teams as workers** ([ADR-0071](adr/0071-teams-as-workers.md)), moving workers between departments and **org chart import** ([ADR-0072](adr/0072-org-chart-import.md)) · the first Python run no longer times out.
 
-- **Audit focus:** schedules and the missed-fire rule across time zones and daylight saving, webhook signing, unattended actions, the autonomy table at every level, spend figures that never count twice, and migrations 6 to 8 with real data.
-- **Completion:** **skills that need packages**, inside the sandbox ([#113](https://github.com/LuisPeixoto/zorix/issues/113)) · per-period workflow budgets and **sub-workflows** · **custom lanes**, **recurring tasks**, a **workflow step and trigger for tasks** and **import and export of a project** · moving workers between departments by dragging, **teams as workers** and **importing an org chart**.
+**What is left, each tracked:** an **on-call rotation** and people (Phase 16) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) ·
+webhooks were not received from real GitHub or GitLab services.
 
 ## Phase 15 — Interface and languages · v0.15.0
 
