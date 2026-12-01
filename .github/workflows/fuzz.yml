@@ -25,6 +25,9 @@ jobs:
           - agent_yaml
           - agent_file
           - skill_md
+          - package_unpack
+          - project_file
+          - org_file
           - sse
           - mcp_wire
           - mcp_import

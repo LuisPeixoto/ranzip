@@ -24,7 +24,7 @@ cd apps/desktop && npm run check && npm test && npm run build
 | End-to-end | `tools/e2e/` (a WebDriver client of our own, the scenarios, the smoke check), the **End-to-end** workflow | The built app on a throwaway data folder: every part of it opens, a run with the demo model finishes, a change waits at an approval and carries on after Approve and after Refuse, a project is created, the workforce shows you, Settings shows its cards for long conversations, kept runs and telemetry, Documents offers reading scans, and New run offers limits, a way to attach files and an estimate. Linux drives it through tauri-driver; macOS and Windows only start the app and wait for it to say it has loaded (`ZORIX_SMOKE`; the reasons are under the limits below) |
 | Interface text | `lib/i18n/*.test.ts`, `tools/check-text.mjs` | Messages are filled in, plurals follow the language, a key that does not exist is a type error, no message is dead, the pseudo-locale touches every message, formats are right in English, German and Portuguese, and the lint fails on a sentence in a component (proved with a probe file) |
 | Benchmarks | `crates/zorix-bench`, the **Benchmarks** CI job | The paths people wait for, at 10,000 runs, a million events and 50,000 pieces of documents, with limits that fail a large regression |
-| Fuzzing | `fuzz/` (14 targets, a seed corpus each), `.github/workflows/fuzz.yml` | Every reader of text or bytes from outside (the agent file and its YAML, `SKILL.md`, server-sent events cut anywhere, MCP messages and other clients' configs, workflow files, conditions, templates, cron expressions and zones, documents, access patterns, file paths, the data wrappers) takes any input without a panic or a hang, and keeps the property it promises |
+| Fuzzing | `fuzz/` (17 targets, a seed corpus each), `.github/workflows/fuzz.yml` | Every reader of text or bytes from outside (the agent file and its YAML, `SKILL.md`, server-sent events cut anywhere, MCP messages and other clients' configs, workflow files, project files, org charts, skill package files, conditions, templates, cron expressions and zones, documents, access patterns, file paths, the data wrappers) takes any input without a panic or a hang, and keeps the property it promises |
 | Untrusted text | `zorix-core/src/untrusted.rs` (with property tests), `zorix-store/tests/tampering.rs` | Text from outside cannot close or open a wrapper of ours in any spelling, and a call or approval edited on disk never runs on the answer given to the original |
 | Contract | `zorix-runtime/src/testing.rs` | Every `ExecutionRepository` behaves the same. The in-memory and the SQLite repositories run the **same** cases |
 | Integration | `zorix-runtime/tests` | The engine with a scripted model and small tools: lifecycle, tools, approvals, failures, recovery, observability |
@@ -191,7 +191,8 @@ hundred vectors for the exact order ([ADR-0047](adr/0047-index-of-document-vecto
 
 `fuzz/` is a separate crate (not in the workspace: it needs nightly Rust and `cargo install cargo-fuzz`) with one target for each reader of untrusted text or bytes. A target does more than "no panic": the server-sent-events reader must give the same
 events however its input is cut, a workflow file that parses must write out and read back the same, a cron expression's next fire must be after the moment asked from, an accepted path must never climb or name the
-reserved folder, and the data wrapper must always have one opening, one closing and nothing live inside.
+reserved folder, the data wrapper must always have one opening, one closing and nothing live inside, and unpacking a package
+writes nothing outside its run's folder.
 
 ```bash
 cd fuzz
@@ -260,6 +261,10 @@ tests for `mcp`, `connect` and `sandbox`, using `zorix mcp serve` as the server 
 sandbox. It uses no account of yours.
 
 ### Orchestration
+
+`tools/live-tests.sh phase14` locks a skill's packages against the real Python Package Index and npm registry, approves and runs
+them in the sandbox (installing and compiling Python first), checks that a changed package file is refused and, when Docker or
+Podman runs, runs a wheel with native code in a container with no network. It needs `sqlite3`.
 
 `tools/live-tests.sh phase11` runs the real command line on a throwaway data folder and checks, by section: **ocr** (downloads the real OCR models from their real address, checks their hashes, turns reading scans on, reads a PDF that is a picture of text, finds its words with the page cited, and shows that a model file changed on disk is refused); **watch** (a watched folder reads a new file by itself); **attach** (a file given to a run is kept with it with a secret removed, a private name is refused, and, only when Ollama already runs, a real local model answers from the file); and **telemetry** (a run's spans reach a collector on this computer and the prompt is not in them). It never starts Ollama and uses the demo model for everything else. The opt-in Rust tests that need the models (`the_real_engine_reads_a_scanned_page`, `the_real_models_still_hash_to_the_pinned_values`) run with `--ignored`; see [reading scans](knowledge.md#reading-scans).
 
