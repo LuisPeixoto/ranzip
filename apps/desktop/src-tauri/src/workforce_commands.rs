@@ -38,6 +38,11 @@ pub async fn worker_edit(state: State<'_, AppState>, agent: String, fields: Work
 }
 
 #[tauri::command]
+pub async fn worker_move(state: State<'_, AppState>, agent: String, department: String) -> Result<Worker, UiError> {
+    state.services()?.workforce.move_to_department(&slug(&agent)?, &department, "you").await.map_err(text)
+}
+
+#[tauri::command]
 pub async fn worker_fire(state: State<'_, AppState>, agent: String) -> Result<(), UiError> {
     state.services()?.workforce.fire(&slug(&agent)?, "you").await.map_err(text)
 }

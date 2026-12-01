@@ -21,7 +21,7 @@ import {
 import { toast } from "./toast.svelte.ts";
 
 export type WorkforceSection = "overview" | "worker";
-export const WORKFORCE_TABS = ["chart", "list", "activity"] as const;
+export const WORKFORCE_TABS = ["chart", "departments", "list", "activity"] as const;
 export type WorkforceTab = (typeof WORKFORCE_TABS)[number];
 
 class WorkforceStore {
