@@ -586,6 +586,35 @@ const MIGRATIONS: &[&str] = &[
     // 21: no table changes. Records may now hold what an older ZORIX cannot read (custom lanes, period budgets, steps that
     // make tasks or run workflows), so an older one must refuse the database rather than fail on a record.
     "-- records only",
+    // 22: connections to model providers (ADR-0073). Accounts hold what a person chose for a provider, never a secret: that
+    // is in the keychain under the account's id. The model list a local server gave last is kept for while it is off.
+    // A command that prints a key is approved by the hash of its exact arguments.
+    "
+    CREATE TABLE provider_accounts (
+        id TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        label TEXT NOT NULL,
+        method TEXT NOT NULL,
+        detail TEXT NOT NULL,
+        active INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        last_used_at INTEGER
+    ) STRICT;
+    CREATE UNIQUE INDEX provider_accounts_label ON provider_accounts (provider, label);
+    CREATE UNIQUE INDEX provider_accounts_one_active ON provider_accounts (provider) WHERE active = 1;
+
+    CREATE TABLE provider_models_cache (
+        provider TEXT PRIMARY KEY,
+        fetched_at INTEGER NOT NULL,
+        models TEXT NOT NULL
+    ) STRICT;
+
+    CREATE TABLE approved_commands (
+        hash TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        approved_at INTEGER NOT NULL
+    ) STRICT;
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -720,6 +749,43 @@ mod tests {
         let kept: u32 = conn.query_row("SELECT COUNT(*) FROM memory_settings", [], |r| r.get(0)).unwrap();
         assert_eq!(kept, 1);
         conn.execute("INSERT INTO connections (id, tenant, kind, name, settings, has_secret, created_at, updated_at) VALUES ('c1','local','github','gh','{}',1,1,1)", []).unwrap();
+    }
+
+    #[test]
+    fn a_database_of_schema_21_upgrades_to_provider_accounts_and_keeps_its_data() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(21) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO executions (id, tenant, conversation, state, version, idempotency_key, created_at, doc) VALUES ('e1','local',NULL,'completed',1,NULL,1,'{}')",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        assert_eq!(version(&conn), LATEST);
+        for table in ["provider_accounts", "provider_models_cache", "approved_commands"] {
+            let found: u32 = conn
+                .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1", [table], |r| {
+                    r.get(0)
+                })
+                .unwrap();
+            assert_eq!(found, 1, "{table} was not created");
+        }
+        let kept: u32 = conn.query_row("SELECT COUNT(*) FROM executions", [], |r| r.get(0)).unwrap();
+        assert_eq!(kept, 1);
+        // Only one account of a provider is active at a time, and a label is not used twice.
+        let add = |id: &str, label: &str, active: i64| {
+            conn.execute(
+                "INSERT INTO provider_accounts (id, provider, label, method, detail, active, created_at) VALUES (?1,'anthropic',?2,'key','{}',?3,1)",
+                rusqlite::params![id, label, active],
+            )
+        };
+        add("acct-1", "work", 1).unwrap();
+        assert!(add("acct-2", "home", 1).is_err(), "two active accounts of one provider");
+        add("acct-2", "home", 0).unwrap();
+        assert!(add("acct-3", "home", 0).is_err(), "the same label twice");
     }
 
     #[test]

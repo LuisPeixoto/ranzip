@@ -702,21 +702,23 @@ impl Run {
             Some(thought) if !thought.trim().is_empty() => bounded_reasoning(thought),
             _ => (None, false),
         };
-        let responded = self.event(
-            EventKind::ModelResponded,
-            json!({
-                "reasoning": reasoning,
-                "reasoning_cut": reasoning_cut,
-                "iteration": self.exec.iteration,
-                "model": response.model,
-                "provider": response.provider,
-                "route": response.route,
-                "finish": response.finish,
-                "text_chars": response.text.chars().count(),
-                "tool_calls": response.tool_calls.len(),
-                "usage": usage,
-            }),
-        );
+        let mut responded_payload = json!({
+            "reasoning": reasoning,
+            "reasoning_cut": reasoning_cut,
+            "iteration": self.exec.iteration,
+            "model": response.model,
+            "provider": response.provider,
+            "route": response.route,
+            "finish": response.finish,
+            "text_chars": response.text.chars().count(),
+            "tool_calls": response.tool_calls.len(),
+            "usage": usage,
+        });
+        // Only when the provider has saved accounts, so runs that use a key from the environment read as before.
+        if let Some(account) = &response.account {
+            responded_payload["account"] = json!(account);
+        }
+        let responded = self.event(EventKind::ModelResponded, responded_payload);
         events.push(responded);
         if response.tool_calls.is_empty() {
             return self.final_answer(response, events).await;

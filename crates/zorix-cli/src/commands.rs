@@ -614,7 +614,7 @@ fn tools(home: &Path, printer: Printer) -> Result<Exit, CliError> {
     let hub = zorix_hub::Hub::open(
         home,
         TenantId::local(),
-        crate::app::secrets(&crate::app::load_config(home)?),
+        crate::app::secrets(home, &crate::app::load_config(home)?)?,
         registry.clone(),
     )?;
     hub.register_native_tools()?;

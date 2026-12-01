@@ -31,8 +31,10 @@ pub async fn serve(home: &Path, tenant: TenantId, printer: Printer, args: ServeA
     if let Err(error) = app.hub.manager.start_all().await {
         eprintln!("zorix: some MCP servers did not start: {error}");
     }
-    let host =
-        workflows.start_host_with(secrets(&config), webhook, tickers).await.map_err(|e| CliError(e.to_string()))?;
+    let host = workflows
+        .start_host_with(secrets(home, &config)?, webhook, tickers)
+        .await
+        .map_err(|e| CliError(e.to_string()))?;
 
     let all = workflows.store.workflows(&tenant).await.map_err(|e| CliError(e.to_string()))?;
     let on = all.iter().filter(|w| w.enabled).count();

@@ -73,6 +73,7 @@ macro_rules! sentence {
 
 sentence!(
     zorix_providers::SecretError,
+    zorix_connect::ConnectError,
     zorix_mcp::McpError,
     zorix_agents::SkillError,
     zorix_sandbox::SandboxError,

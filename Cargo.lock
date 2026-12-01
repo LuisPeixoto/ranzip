@@ -8349,6 +8349,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "zorix-agents",
+ "zorix-connect",
  "zorix-core",
  "zorix-hub",
  "zorix-integrations",
@@ -8363,6 +8364,23 @@ dependencies = [
  "zorix-tools",
  "zorix-workflows",
  "zorix-workforce",
+]
+
+[[package]]
+name = "zorix-connect"
+version = "0.14.0"
+dependencies = [
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "wiremock",
+ "zorix-core",
+ "zorix-providers",
+ "zorix-store",
 ]
 
 [[package]]
@@ -8397,6 +8415,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "zorix-agents",
+ "zorix-connect",
  "zorix-core",
  "zorix-hub",
  "zorix-integrations",

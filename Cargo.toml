@@ -21,6 +21,7 @@ zorix-core = { path = "crates/zorix-core" }
 zorix-oauth = { path = "crates/zorix-oauth" }
 zorix-net = { path = "crates/zorix-net" }
 zorix-runtime = { path = "crates/zorix-runtime" }
+zorix-connect = { path = "crates/zorix-connect" }
 zorix-store = { path = "crates/zorix-store" }
 zorix-sim = { path = "crates/zorix-sim" }
 zorix-tools = { path = "crates/zorix-tools" }

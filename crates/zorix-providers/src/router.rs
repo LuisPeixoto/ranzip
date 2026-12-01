@@ -30,6 +30,13 @@ pub struct ProviderEntry {
     pub discover: Option<Arc<dyn crate::adapter::Discover>>,
 }
 
+/// Names the account a call to a provider used. Implemented by the layer that keeps accounts.
+pub trait AccountLabels: Send + Sync {
+    /// The label of the account calls to `provider` use now, noting that it was used. `None` when the provider has no
+    /// saved account (its key comes from the environment).
+    fn used(&self, provider: &str) -> Option<String>;
+}
+
 /// A candidate: a provider instance and one of its models.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Candidate {
@@ -67,6 +74,7 @@ pub struct Resolved {
 
 /// The routing table and the gateways behind it.
 pub struct Router {
+    accounts: Option<Arc<dyn AccountLabels>>,
     providers: HashMap<String, ProviderEntry>,
     config: ProvidersConfig,
     catalog: RwLock<Catalog>,
@@ -80,6 +88,7 @@ impl Router {
     /// A router over these providers.
     pub fn new(providers: Vec<ProviderEntry>, config: ProvidersConfig, catalog: Catalog) -> Self {
         Self {
+            accounts: None,
             providers: providers.into_iter().map(|p| (p.config.name.clone(), p)).collect(),
             config,
             catalog: RwLock::new(catalog),
@@ -88,6 +97,16 @@ impl Router {
             cooldowns: Mutex::new(HashMap::new()),
             clock: Arc::new(SystemClock),
         }
+    }
+
+    /// Say which account answered each call (ADR-0073).
+    pub fn with_accounts(mut self, accounts: Arc<dyn AccountLabels>) -> Self {
+        self.accounts = Some(accounts);
+        self
+    }
+
+    fn account_of(&self, provider: &str) -> Option<String> {
+        self.accounts.as_ref().and_then(|a| a.used(provider))
     }
 
     /// What `default` means when the configuration does not say.
@@ -456,6 +475,7 @@ impl ModelGateway for Router {
                         outcome: "ok".into(),
                     });
                     response.provider = Some(candidate.provider.clone());
+                    response.account = self.account_of(&candidate.provider);
                     response.route = Some(RouteTrace { attempts });
                     return Ok(response);
                 }

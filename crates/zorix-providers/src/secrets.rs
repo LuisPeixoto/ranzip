@@ -112,7 +112,7 @@ impl SecretStore for MemoryStore {
     }
 }
 
-type Reader = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+pub type Reader = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// Keys from environment variables. Read-only.
 ///
@@ -261,6 +261,29 @@ impl SecretStore for KeychainStore {
         } else {
             "the system keyring (Secret Service)".into()
         }
+    }
+}
+
+/// Where keys cannot be kept (`ZORIX_SECRETS=env`: servers, CI and tests). Reads find nothing; writes say why they fail.
+pub struct NoKeychain;
+
+impl SecretStore for NoKeychain {
+    fn get(&self, _name: &str) -> Result<Option<Secret>, SecretError> {
+        Ok(None)
+    }
+
+    fn set(&self, _name: &str, _value: &Secret) -> Result<(), SecretError> {
+        Err(SecretError::Unavailable(
+            "There is no keychain here (ZORIX_SECRETS=env). Keep the key in an environment variable instead.".into(),
+        ))
+    }
+
+    fn remove(&self, _name: &str) -> Result<bool, SecretError> {
+        Ok(false)
+    }
+
+    fn describe(&self) -> String {
+        "nowhere (the keychain is off)".into()
     }
 }
 

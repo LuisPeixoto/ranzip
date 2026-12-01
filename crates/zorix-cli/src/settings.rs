@@ -136,7 +136,7 @@ async fn fetch_models(home: &Path) -> Result<(), CliError> {
 
 /// `telemetry.header` takes `Name: value`, or `off`. The value goes to the system keychain, never to the database or the screen.
 fn set_header(home: &Path, mut current: AppSettings, text: &str) -> Result<AppSettings, CliError> {
-    let secrets = crate::app::secrets(&crate::app::load_config(home)?);
+    let secrets = crate::app::secrets(home, &crate::app::load_config(home)?)?;
     if is_off(text.trim()) {
         let _ = secrets.remove(zorix_hub::telemetry::HEADER_SECRET);
         current.telemetry.header = None;

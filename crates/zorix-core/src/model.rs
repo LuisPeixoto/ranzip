@@ -179,6 +179,9 @@ pub struct ModelResponse {
     /// What a router did, when one was involved.
     #[serde(default)]
     pub route: Option<RouteTrace>,
+    /// The label of the account that was used, when the provider has saved accounts. Never a secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
 }
 
 impl ModelResponse {
@@ -200,6 +203,7 @@ impl ModelResponse {
             usage,
             finish,
             route: None,
+            account: None,
         }
     }
 }

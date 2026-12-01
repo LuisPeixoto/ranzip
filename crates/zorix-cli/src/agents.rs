@@ -32,7 +32,7 @@ use crate::render::shorten;
 /// The hub without an engine: no data-folder lock, so these commands work while the desktop app is open.
 pub fn open_hub(home: &Path, tenant: &TenantId) -> Result<Hub, CliError> {
     let registry = builtin_registry(home)?;
-    Ok(Hub::open(home, tenant.clone(), secrets(&load_config(home)?), registry)?)
+    Ok(Hub::open(home, tenant.clone(), secrets(home, &load_config(home)?)?, registry)?)
 }
 
 fn print_json(value: &impl serde::Serialize) -> Result<(), CliError> {

@@ -148,6 +148,13 @@ pub const CODES: &[(&str, &str)] = &[
     ),
     ("connection.too_many", "There are already {max} connections. Remove one first."),
     ("connection.exists", "There is already a connection called {name}."),
+    (
+        "account.label_invalid",
+        "“{label}” is not a valid account name: use 1 to 40 characters, with no line breaks and no spaces at the ends.",
+    ),
+    ("account.too_many", "There are already {max} accounts for this provider. Remove one first."),
+    ("account.exists", "The provider {provider} already has an account called {label}."),
+    ("account.not_found", "There is no account {id}. `zorix provider accounts` shows them."),
     ("connection.none", "There is no connection called {name}. `zorix connect list` shows them."),
     ("connection.needs_site", "The site address (for example https://acme.atlassian.net) is needed."),
     ("connection.needs_email", "The account email is needed."),
