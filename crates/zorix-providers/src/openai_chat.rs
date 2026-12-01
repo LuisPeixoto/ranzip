@@ -30,6 +30,20 @@ pub struct OpenAiChatOptions {
     pub max_completion_tokens_field: bool,
     /// Insist on an API key. When `None`, a key is required unless the server is on this computer.
     pub require_key: Option<bool>,
+    /// How to ask the server which models it has.
+    pub listing: Listing,
+}
+
+/// How a server lists its models.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Listing {
+    /// `GET /models`, as OpenAI does.
+    #[default]
+    Standard,
+    /// LM Studio's own listing, which says what each model is and how much context it has loaded.
+    LmStudio,
+    /// vLLM's `GET /models`, whose entries carry `max_model_len`.
+    Vllm,
 }
 
 /// A Chat Completions provider instance.
@@ -339,12 +353,30 @@ impl Discover for OpenAiChatGateway {
             crate::secrets::get_async(self.secrets.clone(), self.key_name.clone()).await.unwrap_or_default()
         };
         let mut url = self.url.clone();
-        let path =
-            url.path().trim_end_matches('/').rsplit_once('/').map(|(head, _)| head.to_string()).unwrap_or_default();
+        // The chat endpoint is `<base>/chat/completions`; the listing is `<base>/models`.
+        let path = url.path().trim_end_matches('/').strip_suffix("/chat/completions").unwrap_or_default().to_string();
         url.set_path(&format!("{path}/models"));
         let headers: Vec<(&str, Header)> = key.iter().map(|k| ("authorization", Header::Bearer(k))).collect();
+        if self.options.listing == Listing::LmStudio {
+            // LM Studio's own listing says what a model is and its real context. Older versions do not have it.
+            let own = url
+                .path()
+                .strip_suffix("/models")
+                .and_then(|head| head.strip_suffix("/v1"))
+                .map(|prefix| format!("{prefix}/api/v0/models"));
+            if let Some(path) = own {
+                let mut own_url = url.clone();
+                own_url.set_path(&path);
+                if let Ok(list) = self.http.get_json(&own_url, &headers, cancel).await {
+                    return Ok(crate::adapter::parse_lmstudio_models(self.name.as_str(), &list));
+                }
+            }
+        }
         let list = self.http.get_json(&url, &headers, cancel).await?;
-        Ok(parse_openai_models(self.name.as_str(), &list))
+        Ok(match self.options.listing {
+            Listing::Vllm => crate::adapter::parse_vllm_models(self.name.as_str(), &list),
+            _ => parse_openai_models(self.name.as_str(), &list),
+        })
     }
 }
 
