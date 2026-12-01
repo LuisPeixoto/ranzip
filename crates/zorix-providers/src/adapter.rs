@@ -52,6 +52,43 @@ pub fn parse_openai_models(provider: &str, list: &Value) -> Vec<ModelInfo> {
         .collect()
 }
 
+/// Read an Azure resource's deployments. A model there is the name of a deployment, and the model behind it says what it can
+/// do: what the catalogue knows about that model is used, otherwise the numbers are assumed. Deployments that did not
+/// succeed are left out.
+pub fn parse_azure_deployments(provider: &str, list: &Value, catalog: &crate::catalog::Catalog) -> Vec<ModelInfo> {
+    list["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| d["status"].as_str().is_none_or(|s| s == "succeeded"))
+        .filter_map(|d| {
+            let id = d["id"].as_str()?;
+            let behind = d["model"].as_str().unwrap_or(id);
+            let known = catalog.get(provider, behind).or_else(|| catalog.get("openai", behind));
+            Some(match known {
+                Some(info) => ModelInfo {
+                    provider: provider.to_string(),
+                    id: id.to_string(),
+                    display_name: format!("{id} ({behind})"),
+                    assumed: false,
+                    ..info.clone()
+                },
+                None => ModelInfo {
+                    provider: provider.to_string(),
+                    id: id.to_string(),
+                    display_name: format!("{id} ({behind})"),
+                    context_window: 128_000,
+                    max_output: 16_384,
+                    tools: true,
+                    tier: 3,
+                    assumed: true,
+                    ..ModelInfo::default()
+                },
+            })
+        })
+        .collect()
+}
+
 /// What a local server's window is assumed to be when it does not say.
 const LOCAL_ASSUMED_WINDOW: u64 = 32_768;
 
