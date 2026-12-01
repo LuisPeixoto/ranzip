@@ -1139,6 +1139,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "filetime"
+version = "0.2.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
+dependencies = [
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3847,6 +3857,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tar"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
+dependencies = [
+ "filetime",
+ "libc",
+]
+
+[[package]]
 name = "target-lexicon"
 version = "0.13.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5439,6 +5459,8 @@ name = "zorix-agents"
 version = "0.13.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
+ "flate2",
  "futures-util",
  "jsonschema",
  "parking_lot",
@@ -5447,13 +5469,16 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "similar",
+ "tar",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "url",
  "yaml-rust2",
  "zip",
  "zorix-core",
+ "zorix-net",
  "zorix-providers",
  "zorix-sandbox",
 ]
@@ -5480,13 +5505,17 @@ dependencies = [
  "arbitrary",
  "libfuzzer-sys",
  "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
  "zorix-agents",
  "zorix-core",
  "zorix-mcp",
  "zorix-memory",
+ "zorix-projects",
  "zorix-providers",
  "zorix-tools",
  "zorix-workflows",
+ "zorix-workforce",
 ]
 
 [[package]]
@@ -5511,6 +5540,7 @@ dependencies = [
  "zorix-integrations",
  "zorix-mcp",
  "zorix-memory",
+ "zorix-net",
  "zorix-providers",
  "zorix-runtime",
  "zorix-sandbox",
@@ -5574,6 +5604,7 @@ dependencies = [
  "zorix-net",
  "zorix-oauth",
  "zorix-providers",
+ "zorix-sandbox",
 ]
 
 [[package]]
@@ -5606,6 +5637,9 @@ dependencies = [
 name = "zorix-net"
 version = "0.13.0"
 dependencies = [
+ "reqwest",
+ "rustls",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
 ]
@@ -5627,6 +5661,27 @@ dependencies = [
  "zorix-core",
  "zorix-net",
  "zorix-providers",
+]
+
+[[package]]
+name = "zorix-projects"
+version = "0.13.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "zorix-agents",
+ "zorix-core",
+ "zorix-hub",
+ "zorix-runtime",
+ "zorix-store",
+ "zorix-workflows",
 ]
 
 [[package]]
@@ -5673,8 +5728,6 @@ version = "0.13.0"
 dependencies = [
  "async-trait",
  "parking_lot",
- "reqwest",
- "rustls",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
@@ -5685,6 +5738,7 @@ dependencies = [
  "wasmtime",
  "wasmtime-wasi",
  "zorix-core",
+ "zorix-net",
  "zorix-providers",
 ]
 
@@ -5743,6 +5797,25 @@ dependencies = [
  "zorix-providers",
  "zorix-runtime",
  "zorix-store",
+]
+
+[[package]]
+name = "zorix-workforce"
+version = "0.13.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "zorix-agents",
+ "zorix-core",
+ "zorix-hub",
+ "zorix-projects",
+ "zorix-runtime",
+ "zorix-store",
+ "zorix-workflows",
 ]
 
 [[package]]

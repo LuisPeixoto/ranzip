@@ -14,12 +14,16 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
 zorix-core = { path = "../crates/zorix-core" }
 zorix-agents = { path = "../crates/zorix-agents" }
 zorix-mcp = { path = "../crates/zorix-mcp" }
 zorix-memory = { path = "../crates/zorix-memory" }
+zorix-projects = { path = "../crates/zorix-projects" }
 zorix-providers = { path = "../crates/zorix-providers" }
 zorix-tools = { path = "../crates/zorix-tools" }
+zorix-workforce = { path = "../crates/zorix-workforce" }
 zorix-workflows = { path = "../crates/zorix-workflows" }
 
 # Its own workspace, so the main one does not build it and cargo-deny does not audit its tooling.
@@ -119,6 +123,27 @@ bench = false
 [[bin]]
 name = "defuse"
 path = "fuzz_targets/defuse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "package_unpack"
+path = "fuzz_targets/package_unpack.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "project_file"
+path = "fuzz_targets/project_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "org_file"
+path = "fuzz_targets/org_file.rs"
 test = false
 doc = false
 bench = false
