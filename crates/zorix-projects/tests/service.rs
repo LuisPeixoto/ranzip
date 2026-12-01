@@ -14,7 +14,7 @@ use zorix_core::{
     ProjectKey, RunOutcome, TaskKey, TaskState, TenantId, Timestamp, Tool, ToolCallId, ToolContext, Who, WorkflowRunId,
     access,
 };
-use zorix_projects::{Move, NewProject, NewTask, ProjectService, RUN_GOING, TaskFields, project_tools};
+use zorix_projects::{LaneDraft, Move, NewProject, NewTask, ProjectService, RUN_GOING, TaskFields, project_tools};
 use zorix_store::SqliteProjectStore;
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target, ToolCall};
 use zorix_workflows::{TaskDesk, WorkflowTask};
@@ -622,4 +622,74 @@ async fn a_task_a_workflow_made_runs_as_that_workflows_and_its_history_is_readab
     assert_eq!((&made.task, made.from, made.to), (&task, None, TaskState::InProgress));
     assert_eq!(made.workflow_run, Some(run));
     assert!(desk.exists(&key).await && !desk.exists(&ProjectKey::new("NONE").unwrap()).await);
+}
+
+fn lane(id: Option<&str>, name: &str, counts_as: TaskState) -> LaneDraft {
+    LaneDraft { id: id.map(String::from), name: name.into(), counts_as }
+}
+
+fn own_lanes() -> Vec<LaneDraft> {
+    vec![
+        lane(Some("backlog"), "Ideas", TaskState::Backlog),
+        lane(None, "Ready", TaskState::Backlog),
+        lane(Some("in_progress"), "Building", TaskState::InProgress),
+        lane(Some("review"), "QA", TaskState::Review),
+        lane(Some("done"), "Shipped", TaskState::Done),
+    ]
+}
+
+#[tokio::test]
+async fn a_task_moves_between_lanes_and_what_it_counts_as_decides_what_happens() {
+    let rig = rig();
+    let key = project(&rig, "REL").await;
+    let board = rig.service.set_lanes(&key, own_lanes(), None).await.unwrap();
+    let ready = board.lanes[1].id.clone();
+    let new = NewTask { title: "Docs".into(), assignee: Some(scout()), ..NewTask::default() };
+    let task = rig.service.add_task(&key, new, None).await.unwrap().key;
+    let move_to = |lane: &str| Move { lane: Some(lane.into()), ..Move::default() };
+
+    let moved = rig.service.move_task(&task, move_to("Ready"), None).await.unwrap();
+    assert_eq!((moved.state, moved.lane.as_deref()), (TaskState::Backlog, Some(ready.as_str())));
+    assert_eq!(rig.fake.started(), 0, "still backlog: nothing runs");
+    let moved = rig.service.move_task(&task, move_to("building"), None).await.unwrap();
+    assert_eq!(moved.state, TaskState::InProgress);
+    assert_eq!(rig.fake.started(), 1, "an in-progress lane starts the run");
+    // The run ends: ZORIX moves it to review, which is the QA lane without anybody saying so.
+    rig.fake.finish(0, "done");
+    let detail = rig.service.task(&task).await.unwrap();
+    assert_eq!(board.lane_of(&detail.task.task).name, "QA");
+    assert!(
+        detail
+            .events
+            .iter()
+            .any(|e| matches!(&e.kind, ProjectEventKind::LaneChanged { from, to } if from == "Ideas" && to == "Ready"))
+    );
+
+    assert!(rig.service.move_task(&task, move_to("Nowhere"), None).await.is_err());
+    let both = Move { lane: Some("Ideas".into()), to: Some(TaskState::Done), ..Move::default() };
+    assert!(rig.service.move_task(&task, both, None).await.is_err());
+}
+
+#[tokio::test]
+async fn removing_a_lane_keeps_the_tasks_and_every_state_keeps_a_lane() {
+    let rig = rig();
+    let key = project(&rig, "REL").await;
+    rig.service.set_lanes(&key, own_lanes(), None).await.unwrap();
+    let new = NewTask { title: "T".into(), lane: Some("Ready".into()), ..NewTask::default() };
+    let task = rig.service.add_task(&key, new, None).await.unwrap();
+
+    let mut fewer = own_lanes();
+    fewer.remove(1);
+    let board = rig.service.set_lanes(&key, fewer, None).await.unwrap();
+    let task = rig.service.task(&task.key).await.unwrap().task.task;
+    assert_eq!((task.state, board.lane_of(&task).name.as_str()), (TaskState::Backlog, "Ideas"));
+
+    let mut no_review = own_lanes();
+    no_review.remove(3);
+    no_review.remove(1);
+    let error = rig.service.set_lanes(&key, no_review, None).await.unwrap_err().to_string();
+    assert!(error.contains("counts as review"), "{error}");
+    let twice = vec![lane(None, "A", TaskState::Backlog), lane(None, "a", TaskState::Done)];
+    assert!(rig.service.set_lanes(&key, twice, None).await.is_err());
+    assert!(rig.service.set_lanes(&key, vec![lane(Some("other"), "X", TaskState::Done)], None).await.is_err());
 }

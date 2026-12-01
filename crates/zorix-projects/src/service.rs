@@ -11,9 +11,10 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 use zorix_core::{
-    AgentSlug, Clock, Date, Deliverable, DeliverableKind, Error, ExecutionId, NeedsYou, Project, ProjectEvent,
-    ProjectEventDraft, ProjectEventKind, ProjectKey, ProjectStore, Result, RunOutcome, RunRequest, Task, TaskKey,
-    TaskLink, TaskPriority, TaskRun, TaskState, TenantId, Timestamp, Who, WorkflowRunId, check_dependencies,
+    AgentSlug, Clock, Date, Deliverable, DeliverableKind, Error, ExecutionId, MAX_LANES, NeedsYou, Project,
+    ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey, ProjectLane, ProjectStore, Result, RunOutcome,
+    RunRequest, Task, TaskKey, TaskLink, TaskPriority, TaskRun, TaskState, TenantId, Timestamp, Who, WorkflowRunId,
+    check_dependencies, check_lanes, default_lanes,
 };
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target};
 
@@ -112,6 +113,9 @@ pub struct NewTask {
     /// The lane it starts in (Backlog when absent).
     #[serde(default)]
     pub state: Option<TaskState>,
+    /// The lane it starts in, by id or name; its state is the one it counts as.
+    #[serde(default)]
+    pub lane: Option<String>,
     /// How urgent.
     #[serde(default)]
     pub priority: TaskPriority,
@@ -130,6 +134,18 @@ pub struct NewTask {
     /// Links.
     #[serde(default)]
     pub links: Vec<TaskLink>,
+}
+
+/// A lane as a screen sends it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct LaneDraft {
+    /// The lane it was; none for a new one.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// What people read.
+    pub name: String,
+    /// The state its tasks are in.
+    pub counts_as: TaskState,
 }
 
 /// What a person may change about a task. All of it is replaced; a screen sends what it showed.
@@ -183,8 +199,11 @@ impl TaskFields {
 /// A move of a card.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Move {
-    /// The lane to go to.
+    /// The state to go to.
     pub to: Option<TaskState>,
+    /// The lane to go to, by id or name; its state is the one it counts as.
+    #[serde(default)]
+    pub lane: Option<String>,
     /// The place in that lane, from 0 (the end when absent).
     #[serde(default)]
     pub index: Option<usize>,
@@ -525,6 +544,37 @@ impl ProjectService {
         self.store.update_project(&self.tenant, &project, &events).await
     }
 
+    /// Replace the lanes of a project's board. A lane sent without an id is new; tasks in a lane that goes, or that now counts as
+    /// something else, are shown in the first lane of their own state: what a task is does not change with its board.
+    pub async fn set_lanes(&self, key: &ProjectKey, lanes: Vec<LaneDraft>, by: Option<Who>) -> Result<Project> {
+        let mut project = self.project_of(key).await?;
+        if project.archived {
+            return Err(invalid(format!("{key} is archived. Bring it back to change it.")));
+        }
+        let before = project.board_lanes();
+        let mut taken: Vec<String> = lanes.iter().filter_map(|l| l.id.clone()).collect();
+        if let Some(unknown) = taken.iter().find(|id| !before.iter().any(|l| &l.id == *id)) {
+            return Err(invalid(format!("{key} has no lane {unknown}.")));
+        }
+        let mut next = Vec::with_capacity(lanes.len().min(MAX_LANES));
+        for draft in lanes.into_iter().take(MAX_LANES + 1) {
+            let name = draft.name.trim().to_string();
+            let id = draft.id.unwrap_or_else(|| {
+                // A name no lane has had here, so no task remembers it.
+                let stamp = self.now().millis();
+                let id = (0..).map(|n| format!("lane-{stamp}-{n}")).find(|id| !taken.contains(id)).expect("unbounded");
+                taken.push(id.clone());
+                id
+            });
+            next.push(ProjectLane { id, name, counts_as: draft.counts_as });
+        }
+        check_lanes(&next).map_err(invalid)?;
+        project.lanes = if next == default_lanes() { Vec::new() } else { next };
+        project.updated_at = self.now();
+        let events = [self.draft(None, &by.or(Some(Who::You)), ProjectEventKind::ProjectEdited)];
+        self.store.update_project(&self.tenant, &project, &events).await
+    }
+
     /// Delete a project with its tasks and history. Runs that tasks started are left as they are.
     pub async fn remove_project(&self, key: &ProjectKey) -> Result<()> {
         let project = self.project_of(key).await?;
@@ -680,6 +730,15 @@ impl ProjectService {
         let mut task = Task::new(self.tenant.clone(), project.id, key.clone(), new.title.trim(), now);
         task.description = new.description;
         task.state = new.state.unwrap_or(TaskState::Backlog);
+        if let Some(text) = &new.lane {
+            let lane =
+                project.find_lane(text).ok_or_else(|| invalid(format!("{} has no lane {text}.", project.key)))?;
+            if new.state.is_some_and(|state| state != lane.counts_as) {
+                return Err(invalid("That lane is of another state.".to_string()));
+            }
+            task.state = lane.counts_as;
+            task.lane = (!project.lanes.is_empty()).then_some(lane.id);
+        }
         task.priority = new.priority;
         task.assignee = new.assignee;
         task.start = new.start;
@@ -784,8 +843,25 @@ impl ProjectService {
         if project.archived {
             return Err(invalid(format!("{} is archived. Bring it back to change its tasks.", project.key)));
         }
-        let to = mv.to.unwrap_or(task.state);
-        if to == task.state && mv.index.is_none() {
+        let lane = match &mv.lane {
+            Some(text) => {
+                Some(project.find_lane(text).ok_or_else(|| invalid(format!("{} has no lane {text}.", project.key)))?)
+            }
+            None => None,
+        };
+        if lane.as_ref().is_some_and(|l| mv.to.is_some_and(|to| to != l.counts_as)) {
+            return Err(invalid("That lane is of another state.".to_string()));
+        }
+        let to = lane.as_ref().map(|l| l.counts_as).or(mv.to).unwrap_or(task.state);
+        let before = project.lane_of(&task);
+        let target = lane.unwrap_or_else(|| {
+            if to == task.state {
+                before.clone()
+            } else {
+                project.lane_of(&Task { state: to, lane: None, ..task.clone() })
+            }
+        });
+        if to == task.state && mv.index.is_none() && target.id == before.id {
             return Ok(task);
         }
         let leaving = task.state == TaskState::InProgress && to != TaskState::InProgress;
@@ -795,7 +871,9 @@ impl ProjectService {
                 "{RUN_GOING} {key} has a run going. Moving it out of In progress stops the run."
             )));
         }
-        let rank = self.place(&siblings, key, to, mv.index).await?;
+        let in_lane: Vec<Task> =
+            siblings.iter().filter(|t| t.state == to && project.lane_of(t).id == target.id).cloned().collect();
+        let rank = self.place(&in_lane, key, to, mv.index).await?;
         // What the stopped run cost by then stays with the task.
         let mut stopped_cost = None;
         if let Some(run) = &running {
@@ -804,11 +882,16 @@ impl ProjectService {
         }
         let by = by.or(Some(Who::You));
         let moved = self
-            .update(key, |task, _project, siblings, now| {
+            .update(key, |task, project, siblings, now| {
                 let from = task.state;
                 let mut events = Vec::new();
                 task.state = to;
                 task.rank = rank;
+                task.lane = (!project.lanes.is_empty()).then(|| target.id.clone());
+                if from == to && target.id != before.id {
+                    let kind = ProjectEventKind::LaneChanged { from: before.name.clone(), to: target.name.clone() };
+                    events.push(self.draft(Some(key), &by, kind));
+                }
                 if to == TaskState::Done {
                     task.progress = 100;
                 }
