@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
   import { type SkillPackagesView, type SkillRecord, errorText, skillApprove, skillPackages } from "../../api.ts";
-  import { isNativePackage, shortHash } from "../../skills.ts";
+  import { isNativePackage, processorOf, shortHash } from "../../skills.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, Callout } from "../../ui/index.ts";
 
@@ -74,6 +74,7 @@
             <td class="px-2 py-2">
               {#if isNativePackage(p)}
                 <Badge tone="warn" variant="outline">{t("agents.skillPackages.containerOnly")}</Badge>
+                {#if processorOf(p.url)}<span class="ml-1.5 text-2xs text-muted">{processorOf(p.url)}</span>{/if}
               {:else}
                 <Badge tone="muted" variant="outline">{t("agents.skillPackages.sandbox")}</Badge>
               {/if}

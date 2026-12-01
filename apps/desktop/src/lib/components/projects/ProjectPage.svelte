@@ -129,7 +129,7 @@
             <Button icon="gauge" disabled={project.archived} onclick={() => (asking = true)}>{tr("projects.projectPage.ask", { managerName })}</Button>
           {/if}
           <IconButton label={tr("projects.projectPage.projectSettings")} icon="sliders" variant="secondary" onclick={() => (editing = true)} />
-          <Button icon="sliders" disabled={project.archived} onclick={() => (editingLanes = true)}>{tr("projects.projectPage.editLanes")}</Button>
+          <Button icon="kanban" disabled={project.archived} onclick={() => (editingLanes = true)}>{tr("projects.projectPage.editLanes")}</Button>
           <Button variant="primary" icon="plus" disabled={project.archived} onclick={() => add(lanes[0].id)}>{tr("projects.projectPage.newTask")}</Button>
         </div>
       </header>

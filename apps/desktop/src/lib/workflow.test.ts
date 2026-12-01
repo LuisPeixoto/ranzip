@@ -312,3 +312,7 @@ test("a bar is as tall as its run was long, never less than 40 percent", () => {
   assert.deepEqual(barHeights([]), []);
   assert.deepEqual(barHeights([{ ms: 0 }]), [40]);
 });
+
+test("a step that makes a task says so, and in which project", () => {
+  assert.equal(kindLine({ id: "t", title: "T", x: 0, y: 0, kind: { type: "task", project: "OPS", title: "x" } }), "Make a task · OPS");
+});

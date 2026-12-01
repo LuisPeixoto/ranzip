@@ -187,6 +187,8 @@ export function kindLine(step: WfStep): string {
       return `${word} · ${k.team}`;
     case "workflow":
       return `${word} · ${k.workflow}`;
+    case "task":
+      return `${tr("workflow.makeATask")} · ${k.project}`;
     case "approval":
       return k.timeout_ms ? `${word} · ${ms(k.timeout_ms)} timeout` : word;
     case "send":
