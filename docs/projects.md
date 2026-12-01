@@ -90,4 +90,4 @@ Schema 7: `projects` (with the counter that numbers tasks), `tasks` (with a revi
 
 ## Limits
 
-No custom lanes, recurring tasks or import and export of a project, and no workflow step or trigger for tasks (Phase 14); no *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.
+No custom lanes, recurring tasks or import and export of a project, and no *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.
