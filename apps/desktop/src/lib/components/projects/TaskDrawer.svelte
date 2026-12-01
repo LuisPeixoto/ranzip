@@ -33,6 +33,7 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Chip, Drawer, Field, Icon, IconButton, Input, Markdown, Modal, Segmented, Select, Stepper, Textarea } from "../../ui/index.ts";
+  import RepeatSection from "./RepeatSection.svelte";
   import WhoAvatar from "./WhoAvatar.svelte";
 
   /** One task beside its project: where it is, what it needs from you, its fields, its run, what it produced and what happened. */
@@ -76,6 +77,7 @@
       depends_on: [...t.depends_on],
       links: t.links.map((l) => ({ ...l })),
       progress: t.progress,
+      repeat: t.repeat ? { when: structuredClone($state.snapshot(t.repeat.when)), timezone: t.repeat.timezone ?? null } : null,
     };
   }
 
@@ -261,6 +263,7 @@
             {#snippet children(f)}<Input id={f.id} type="date" value={fields!.due ?? ""} invalid={f.invalid} oninput={(e) => (fields!.due = (e.currentTarget as HTMLInputElement).value || null)} />{/snippet}
           </Field>
         </div>
+        <RepeatSection bind:value={fields!.repeat} stored={task.repeat ?? null} />
         <Field label={tr("projects.taskDrawer.progress", { progress: fields.progress })} hint={agentRuns ? tr("projects.taskDrawer.anAgentReportsThis") : undefined}>
           {#snippet children(f)}
             <input id={f.id} type="range" min="0" max="100" step="5" bind:value={fields!.progress} class="w-full accent-accent" aria-label={tr("common.progress")} />

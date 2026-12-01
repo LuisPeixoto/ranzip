@@ -8,6 +8,8 @@ import {
   byLane,
   boardLanes,
   laneOf,
+  repeatMode,
+  repeatOf,
   cardStatus,
   countsOf,
   dayLabel,
@@ -248,4 +250,10 @@ test("a task shows in its own lane only while that lane is of its state", () => 
   assert.equal(laneOf(lanes, { state: "in_progress", lane: "b" }).name, "Doing");
   assert.equal(laneOf(lanes, { state: "backlog", lane: null }).name, "Ideas");
   assert.deepEqual(boardLanes({ lanes: [] }).map((l) => l.id), ["backlog", "in_progress", "review", "done"]);
+});
+
+test("a repeat reads back as the choice that made it", () => {
+  const v = { time: "09:00", day: "mon" as const, expr: "0 9 * * 1", timezone: null };
+  for (const mode of ["never", "daily", "weekdays", "weekly", "cron"] as const) assert.equal(repeatMode(repeatOf(mode, v)), mode);
+  assert.equal(repeatMode({ when: { type: "daily", times: ["09:00"], days: ["mon", "thu"] }, timezone: null }), "cron");
 });
