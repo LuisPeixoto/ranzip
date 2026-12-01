@@ -6,6 +6,7 @@
 
 mod accounts;
 mod aws;
+mod claude_code;
 pub mod command;
 mod exchange;
 mod google;
@@ -34,10 +35,12 @@ pub fn build_router(
         Some(dir) => catalog_for(config, &Services::load(dir)?.0)?,
         None => catalog_for(config, Services::shared()?)?,
     };
-    let router = zorix_providers::build_router_with(config, accounts.secrets(), sim, local_only, catalog)?;
+    let hooks = zorix_providers::Hooks { executable_approved: accounts.executable_check() };
+    let router = zorix_providers::build_router_with(config, accounts.secrets(), sim, local_only, catalog, &hooks)?;
     Ok(router.with_accounts(Arc::new(accounts.clone())))
 }
 pub use aws::{parse_ini, valid_profile};
+pub use claude_code::{Found, find as find_claude_code_path, version_of};
 pub use exchange::{AZURE_SCOPE, ENTRA_AUTHORITY, valid_client_id, valid_tenant};
 pub use google::{valid_location, valid_project};
 pub use local::{Detected, Listing, USUAL, detect, detect_at};

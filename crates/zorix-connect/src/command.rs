@@ -79,7 +79,7 @@ fn minimal_environment(command: &mut Command) {
 }
 
 /// Run an approved command and read its key. Blocking: call it from a blocking thread.
-pub fn run(argv: &[String], limits: &Limits) -> Result<Secret, SecretError> {
+pub fn run_line(argv: &[String], limits: &Limits) -> Result<String, SecretError> {
     validate(argv).map_err(SecretError::Invalid)?;
     let mut command = Command::new(&argv[0]);
     command.args(&argv[1..]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
@@ -134,8 +134,14 @@ pub fn run(argv: &[String], limits: &Limits) -> Result<Secret, SecretError> {
     if line.is_empty() {
         return Err(SecretError::Failed(format!("The command {:?} printed no key.", argv[0])));
     }
+    Ok(line.to_string())
+}
+
+/// Run an approved command and read its key.
+pub fn run(argv: &[String], limits: &Limits) -> Result<Secret, SecretError> {
+    let line = run_line(argv, limits)?;
     // A key with spaces or control characters is not a key: say so without printing it.
-    validate_value(line)
+    validate_value(&line)
         .map_err(|_| SecretError::Failed(format!("The first line the command {:?} printed is not a key.", argv[0])))?;
     Ok(Secret::new(line))
 }
