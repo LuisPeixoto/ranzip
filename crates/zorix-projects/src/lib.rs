@@ -5,12 +5,14 @@
 //! moving while the desktop app or `zorix serve` is awake.
 
 mod desk;
+pub mod file;
 pub mod links;
 pub mod rules;
 pub mod runtime;
 pub mod service;
 pub mod tools;
 
+pub use file::{Directory, FileTask, ImportPreview, ProjectFile};
 pub use links::{HubPullReader, PullReader, PullState};
 pub use rules::{LinkKind, sentence};
 pub use service::{
