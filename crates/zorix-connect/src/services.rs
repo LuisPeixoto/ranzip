@@ -192,6 +192,12 @@ fn setting_value_ok(setting: &Setting, value: &str) -> Result<(), String> {
             (value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')), 121)
         }
         Some("^[A-Za-z0-9][A-Za-z0-9-]{0,62}$") => (value.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), 63),
+        Some("^[a-z][a-z0-9-]{2,29}$") => (
+            value.len() >= 3
+                && value.starts_with(|c: char| c.is_ascii_lowercase())
+                && value.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+            30,
+        ),
         _ => (value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')), 64),
     };
     let starts = value.chars().next().is_some_and(|c| c.is_ascii_alphanumeric());
@@ -343,6 +349,7 @@ impl Service {
             "openai-chat" => Some(ProviderKind::OpenaiChat),
             "anthropic-compatible" => Some(ProviderKind::AnthropicCompatible),
             "azure" => Some(ProviderKind::Azure),
+            "bedrock" => Some(ProviderKind::Bedrock),
             "anthropic" => Some(ProviderKind::Anthropic),
             "openai" => Some(ProviderKind::Openai),
             "gemini" => Some(ProviderKind::Gemini),
@@ -377,6 +384,12 @@ impl Service {
                     .ok_or_else(|| format!("{} needs the {}.", self.name, setting.label))?;
                 setting_value_ok(setting, value)?;
                 address = address.replace(&format!("{{{}}}", setting.key), value.trim_end_matches('/'));
+            }
+            if kind == ProviderKind::Bedrock {
+                // Regions of China have their own domain; the region is also what requests are signed for.
+                let region = values.get("region").map(|v| v.trim().to_string()).unwrap_or_default();
+                address = zorix_providers::bedrock::runtime_address(&region);
+                config.region = Some(region);
             }
             validate_base_url(&address).map_err(|e| format!("{}: {e}", self.name))?;
             config.base_url = Some(address);

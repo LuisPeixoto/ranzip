@@ -5,6 +5,7 @@
 //! [`AccountSecrets`] is the [`SecretStore`] the adapters read through: **a saved account beats the environment**.
 
 mod accounts;
+mod aws;
 pub mod command;
 mod exchange;
 mod local;
@@ -12,7 +13,7 @@ mod secrets;
 mod services;
 pub mod update;
 
-pub use accounts::{Connect, ConnectError, EntraApp, Method};
+pub use accounts::{Connect, ConnectError, EntraApp, Method, WebIdentity};
 
 use std::sync::Arc;
 
@@ -35,6 +36,7 @@ pub fn build_router(
     let router = zorix_providers::build_router_with(config, accounts.secrets(), sim, local_only, catalog)?;
     Ok(router.with_accounts(Arc::new(accounts.clone())))
 }
+pub use aws::{parse_ini, valid_profile};
 pub use exchange::{AZURE_SCOPE, ENTRA_AUTHORITY, valid_client_id, valid_tenant};
 pub use local::{Detected, Listing, USUAL, detect, detect_at};
 pub use secrets::AccountSecrets;

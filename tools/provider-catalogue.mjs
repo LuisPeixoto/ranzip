@@ -55,6 +55,7 @@ const BUILT_IN = { anthropic: "anthropic", openai: "openai", google: "gemini" };
 const PATTERNS = {
   host: "^[A-Za-z0-9][A-Za-z0-9.-]{0,120}$",
   azure: "^[A-Za-z0-9][A-Za-z0-9-]{0,62}$",
+  region: "^[a-z][a-z0-9-]{2,29}$",
   id: "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
 };
 
@@ -101,6 +102,10 @@ function convertService(id, raw, skipped) {
     const domain = id === "azure" ? "openai.azure.com" : "cognitiveservices.azure.com";
     const resource = { key: "resource", label: "resource name", kind: "text", pattern: PATTERNS.azure, env: id === "azure" ? "AZURE_RESOURCE_NAME" : "AZURE_COGNITIVE_SERVICES_RESOURCE_NAME" };
     return build("azure", `https://{resource}.${domain}/openai/v1`, { settings: [resource] });
+  }
+  if (id === "amazon-bedrock") {
+    const region = { key: "region", label: "region", kind: "text", pattern: PATTERNS.region, env: "AWS_REGION" };
+    return build("bedrock", "https://bedrock-runtime.{region}.amazonaws.com", { settings: [region], key_env: "AWS_BEARER_TOKEN_BEDROCK" });
   }
   if (id in OWN_PROTOCOL) return build(OWN_PROTOCOL[id], null);
   const npm = raw.npm ?? "";

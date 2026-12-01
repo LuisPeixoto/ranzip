@@ -46,7 +46,10 @@ fn looks_like_credential(word: &str) -> bool {
         || (word.starts_with("github_pat_") && long_enough(30))
         || (["gho_", "ghu_", "ghs_", "ghr_"].iter().any(|p| word.starts_with(p)) && plain(30))
         || (word.starts_with("xox") && word.contains('-') && long_enough(20))
-        || (word.starts_with("AKIA") && word.len() == 20 && word.chars().all(|c| c.is_ascii_alphanumeric()))
+        // An AWS access key id: `AKIA` for a long-lived key, `ASIA` for a temporary one.
+        || ((word.starts_with("AKIA") || word.starts_with("ASIA"))
+            && word.len() == 20
+            && word.chars().all(|c| c.is_ascii_alphanumeric()))
         // A Google API key is `AIza` and 35 more characters.
         || (word.starts_with("AIza") && word.len() == 39 && plain(39))
         // Stripe secret and restricted keys, live or test.
@@ -212,6 +215,15 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn aws_access_key_ids_are_hidden_long_lived_and_temporary() {
+        for id in ["AKIAIOSFODNN7EXAMPLE", "ASIAIOSFODNN7EXAMPLE"] {
+            let text = redact_text(&format!("the signature used {id} for this call"));
+            assert!(!text.contains(id) && text.contains(REDACTED), "{text}");
+        }
+        assert_eq!(redact_text("ASIAshort"), "ASIAshort", "a word that only starts like one stays");
+    }
 
     #[test]
     fn values_under_secret_keys_are_replaced_at_any_depth() {

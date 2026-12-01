@@ -8370,12 +8370,15 @@ dependencies = [
 name = "zorix-connect"
 version = "0.14.0"
 dependencies = [
+ "dirs 6.0.0",
  "parking_lot",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
+ "time",
  "tokio",
  "tokio-util",
  "wiremock",
@@ -8629,13 +8632,16 @@ version = "0.14.0"
 dependencies = [
  "async-trait",
  "bytes",
+ "crc32fast",
  "futures-util",
+ "hmac 0.12.1",
  "keyring",
  "parking_lot",
  "reqwest",
  "rustls",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",

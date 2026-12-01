@@ -20,7 +20,7 @@ pub(crate) struct Token {
 
 /// The method names that are exchanges.
 pub(crate) fn handles(method: &str) -> bool {
-    matches!(method, "entra")
+    matches!(method, "entra" | "aws-profile" | "aws-sso" | "aws-web-identity")
 }
 
 /// Run a future to its end from code that is not async. It gets a thread and a runtime of its own, so it is safe to call from
@@ -91,11 +91,14 @@ pub const ENTRA_AUTHORITY: &str = "https://login.microsoftonline.com";
 
 /// Exchange the credentials of an account for a token. Blocking; the caller keeps the token.
 pub(crate) fn exchange(connect: &Connect, account: &Account) -> Result<Token, SecretError> {
-    let secret = connect.keychain.get(&account.id)?.ok_or_else(|| {
-        SecretError::Failed(format!("The secret of the account “{}” is not in the keychain.", account.label))
-    })?;
+    let secret_of = || {
+        connect.keychain.get(&account.id)?.ok_or_else(|| {
+            SecretError::Failed(format!("The secret of the account “{}” is not in the keychain.", account.label))
+        })
+    };
     match account.method.as_str() {
         "entra" => {
+            let secret = secret_of()?;
             let (tenant, client) = (
                 account.detail["tenant"].as_str().unwrap_or_default(),
                 account.detail["client_id"].as_str().unwrap_or_default(),
@@ -112,6 +115,9 @@ pub(crate) fn exchange(connect: &Connect, account: &Account) -> Result<Token, Se
             let (client, secret) = (client.to_string(), secret.expose().to_string());
             blocking(async move { client_credentials(&url, &client, &secret, AZURE_SCOPE).await })?
         }
+        "aws-profile" => crate::aws::profile_keys(&account.detail),
+        "aws-sso" => crate::aws::sso_keys(&account.detail),
+        "aws-web-identity" => crate::aws::web_identity_keys(&account.detail),
         other => Err(SecretError::Unavailable(format!("The method “{other}” is not an exchange."))),
     }
 }

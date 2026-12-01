@@ -5,9 +5,11 @@
 
 pub mod adapter;
 pub mod anthropic;
+pub mod bedrock;
 pub mod catalog;
 pub mod config;
 pub mod embed;
+pub mod eventstream;
 pub mod gemini;
 pub mod http;
 pub mod ndjson;
@@ -17,9 +19,11 @@ pub mod openai_responses;
 pub mod registry;
 pub mod router;
 pub mod secrets;
+pub mod sigv4;
 pub mod sse;
 
 pub use anthropic::{AnthropicGateway, AnthropicOptions};
+pub use bedrock::{BedrockGateway, BedrockOptions};
 pub use catalog::{CacheTtl, Catalog, Latency, ModelInfo, ModelKind, Price};
 pub use config::{
     CHAT_PRESETS, Capability, Order, Policy, ProviderConfig, ProviderKind, ProvidersConfig, RouteConfig, Selector,
