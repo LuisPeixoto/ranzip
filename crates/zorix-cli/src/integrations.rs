@@ -1086,6 +1086,9 @@ pub async fn sandbox(
                     let step = done * 10 / total.max(1);
                     if last.swap(step, std::sync::atomic::Ordering::Relaxed) != step {
                         eprintln!("  {}%", step * 10);
+                        if step == 10 {
+                            eprintln!("Compiling it for this computer (once; this can take a minute or two) …");
+                        }
                     }
                 })
                 .await

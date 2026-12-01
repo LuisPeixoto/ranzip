@@ -46,5 +46,5 @@ later runs start quickly.
 
 ```text
 zorix sandbox status            # what is ready, and the limits
-zorix sandbox install python    # download CPython (about 26 MB), verify, keep
+zorix sandbox install python    # download CPython (about 26 MB), verify, compile for this computer, keep
 ```

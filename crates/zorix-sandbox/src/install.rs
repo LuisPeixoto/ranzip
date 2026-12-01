@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use zorix_net::pinned::{self, Fetch, PinError, Size};
 
-use crate::runner::{PYTHON_BYTES, PYTHON_SHA256, PYTHON_URL, Sandbox, SandboxError};
+use crate::runner::{Language, PYTHON_BYTES, PYTHON_SHA256, PYTHON_URL, Sandbox, SandboxError};
 
 /// The only hosts a download may be redirected to (GitHub serves release files from its own storage).
 fn trusted(host: &str) -> bool {
@@ -29,7 +29,7 @@ fn failure(error: PinError) -> SandboxError {
 }
 
 impl Sandbox {
-    /// Download Python into the data folder. `progress` is told how many bytes have arrived and how many are expected.
+    /// Download Python into the data folder and compile it for this computer. `progress` is told how many bytes have arrived and how many are expected.
     pub async fn install_python(&self, progress: impl Fn(u64, u64) + Send + Sync) -> Result<(), SandboxError> {
         self.install_python_from(PYTHON_URL, progress).await
     }
@@ -47,6 +47,9 @@ impl Sandbox {
             follow: Arc::new(|url| url.scheme() == "https" && url.host_str().is_some_and(trusted)),
             timeout: Duration::from_secs(600),
         };
-        pinned::fetch(&want, &self.python_file(), &|received| progress(received, PYTHON_BYTES)).await.map_err(failure)
+        pinned::fetch(&want, &self.python_file(), &|received| progress(received, PYTHON_BYTES))
+            .await
+            .map_err(failure)?;
+        self.prepare(Language::Python).await
     }
 }

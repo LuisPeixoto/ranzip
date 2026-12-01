@@ -195,3 +195,25 @@ fn the_embedded_runtime_is_the_one_that_was_checked() {
     let hex: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(hex, zorix_sandbox::runner::QUICKJS_SHA256);
 }
+
+#[tokio::test]
+async fn a_language_is_prepared_ahead_so_a_first_run_does_not_pay_for_compiling_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let sandbox = zorix_sandbox::Sandbox::new(dir.path()).unwrap();
+    let cached = || {
+        std::fs::read_dir(sandbox.folder().join("cache"))
+            .map(|entries| {
+                entries.filter_map(Result::ok).filter(|e| e.path().extension().is_some_and(|x| x == "cwasm")).count()
+            })
+            .unwrap_or(0)
+    };
+    assert_eq!(cached(), 0);
+    // Several at once compile it once.
+    let (a, b) = tokio::join!(
+        sandbox.prepare(zorix_sandbox::Language::JavaScript),
+        sandbox.prepare(zorix_sandbox::Language::JavaScript)
+    );
+    a.unwrap();
+    b.unwrap();
+    assert_eq!(cached(), 1);
+}

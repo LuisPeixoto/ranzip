@@ -174,6 +174,8 @@ struct Inner {
     engine: Engine,
     data_dir: PathBuf,
     modules: Mutex<std::collections::HashMap<Language, Module>>,
+    /// Held while a module is compiled, so attempts that arrive together wait for one compilation instead of competing.
+    compiling: Mutex<()>,
 }
 
 /// Runs programs in WebAssembly.
@@ -246,6 +248,10 @@ impl Inner {
         if let Some(module) = self.modules.lock().get(&language) {
             return Ok(module.clone());
         }
+        let _one = self.compiling.lock();
+        if let Some(module) = self.modules.lock().get(&language) {
+            return Ok(module.clone());
+        }
         let bytes = self.bytes_of(language)?;
         let name = format!(
             "{}-{}-{}.cwasm",
@@ -288,8 +294,12 @@ impl Sandbox {
         let mut config = Config::new();
         config.epoch_interruption(true);
         let engine = Engine::new(&config).map_err(fail)?;
-        let inner =
-            Arc::new(Inner { engine, data_dir: data_dir.join("sandbox"), modules: Mutex::new(Default::default()) });
+        let inner = Arc::new(Inner {
+            engine,
+            data_dir: data_dir.join("sandbox"),
+            modules: Mutex::new(Default::default()),
+            compiling: Mutex::new(()),
+        });
         // The epoch ticks, so a program that never yields can be interrupted. The thread ends when the sandbox is dropped.
         let ticker = Arc::downgrade(&inner);
         std::thread::Builder::new()
@@ -318,6 +328,13 @@ impl Sandbox {
     /// The folder this sandbox keeps its files in.
     pub fn folder(&self) -> &Path {
         &self.inner.data_dir
+    }
+
+    /// Compile a language now and keep the result, so the first program does not wait for it. Compiling Python takes longer
+    /// than a tool call is given, so its installer does this.
+    pub async fn prepare(&self, language: Language) -> Result<(), SandboxError> {
+        let inner = self.inner.clone();
+        tokio::task::spawn_blocking(move || inner.module(language).map(|_| ())).await.map_err(fail)?
     }
 
     /// Run a program.
