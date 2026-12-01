@@ -2178,6 +2178,8 @@ pub enum ProjectCommand {
     Show(ProjectKeyArg),
     /// Change a project's name, description, manager, dates or cost limit.
     Edit(ProjectEditArgs),
+    /// Show or replace the lanes of a project's board.
+    Lanes(ProjectLanesArgs),
     /// Hide a project from the list. Nothing is deleted.
     Archive(ProjectKeyArg),
     /// Bring an archived project back.
@@ -2186,6 +2188,16 @@ pub enum ProjectCommand {
     Remove(ProjectKeyArg),
     /// Ask the project's manager to plan it, and follow its run. Every change it makes asks you first.
     Ask(ProjectAskArgs),
+}
+
+/// Options for `project lanes`.
+#[derive(Debug, Args)]
+pub struct ProjectLanesArgs {
+    /// The project's key.
+    pub project: String,
+    /// The lanes in order, each as `NAME:STATE` (backlog, in-progress, review or done). A name that exists keeps its tasks.
+    #[arg(long, value_name = "NAME:STATE")]
+    pub set: Vec<String>,
 }
 
 /// A project's key.
@@ -2338,7 +2350,7 @@ pub struct TaskAddArgs {
     /// A task that must be done first (repeat for more).
     #[arg(long, value_name = "TASK")]
     pub after: Vec<String>,
-    /// The lane it starts in (backlog by default).
+    /// The lane it starts in: a lane's name, or backlog, in-progress, review or done.
     #[arg(long)]
     pub state: Option<String>,
     #[command(flatten)]
@@ -2393,7 +2405,7 @@ pub struct TaskEditArgs {
 pub struct TaskMoveArgs {
     /// The task's key.
     pub task: String,
-    /// The lane: backlog, in-progress, review or done.
+    /// A lane of the board by name, or a state: backlog, in-progress, review or done.
     pub state: String,
     /// When sending a task back: what to change. It reaches the run that starts again.
     #[arg(long)]

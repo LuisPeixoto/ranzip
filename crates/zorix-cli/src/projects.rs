@@ -10,17 +10,19 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::Value;
 use zorix_core::{
-    AgentSlug, Date, DeliverableKind, ExecutionId, NeedsYou, ProjectKey, SystemClock, TaskKey, TaskPriority, TaskState,
-    TenantId, Timestamp, Who,
+    AgentSlug, Date, DeliverableKind, ExecutionId, NeedsYou, Project, ProjectKey, SystemClock, TaskKey, TaskPriority,
+    TaskState, TenantId, Timestamp, Who,
 };
-use zorix_projects::{Move, NewProject, NewTask, ProjectFields, ProjectService, TaskFields, TaskView, sentence};
+use zorix_projects::{
+    LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, TaskFields, TaskView, sentence,
+};
 use zorix_store::{SqliteProjectStore, database_path};
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, ToolCall};
 
 use crate::app::{CliError, open_engine};
 use crate::cli::{
-    ProjectAskArgs, ProjectCommand, ProjectCreateArgs, ProjectEditArgs, ProjectListArgs, TaskAddArgs, TaskCommand,
-    TaskDeliverArgs, TaskEditArgs, TaskHistoryArgs, TaskListArgs, TaskMoveArgs, TaskRestartArgs,
+    ProjectAskArgs, ProjectCommand, ProjectCreateArgs, ProjectEditArgs, ProjectLanesArgs, ProjectListArgs, TaskAddArgs,
+    TaskCommand, TaskDeliverArgs, TaskEditArgs, TaskHistoryArgs, TaskListArgs, TaskMoveArgs, TaskRestartArgs,
 };
 use crate::follow::{Exit, Printer};
 use crate::render::shorten;
@@ -196,6 +198,7 @@ pub async fn project(
         ProjectCommand::Create(args) => create(&service, printer, args).await,
         ProjectCommand::Show(arg) => show(&service, printer, &arg.project).await,
         ProjectCommand::Edit(args) => edit(&service, printer, args).await,
+        ProjectCommand::Lanes(args) => lanes(&service, printer, args).await,
         ProjectCommand::Archive(arg) => archive(&service, printer, &arg.project, true).await,
         ProjectCommand::Restore(arg) => archive(&service, printer, &arg.project, false).await,
         ProjectCommand::Remove(arg) => remove(&service, printer, &arg.project).await,
@@ -289,14 +292,48 @@ async fn show(service: &ProjectService, printer: Printer, key: &str) -> Result<E
     if board.manager_run.is_some() {
         println!("The manager is planning now.");
     }
-    for lane in TaskState::ALL {
-        let tasks: Vec<&TaskView> = board.tasks.iter().filter(|t| t.task.state == lane).collect();
-        println!("\n{} ({})", lane_name(lane), tasks.len());
+    for lane in p.board_lanes() {
+        let tasks: Vec<&TaskView> = board.tasks.iter().filter(|t| p.lane_of(&t.task).id == lane.id).collect();
+        println!("\n{} ({})", lane.name, tasks.len());
         for view in tasks {
             println!("  {}", task_line(view));
         }
     }
     Ok(Exit::Done)
+}
+
+async fn lanes(service: &ProjectService, printer: Printer, args: ProjectLanesArgs) -> Result<Exit, CliError> {
+    let key = project_key(&args.project)?;
+    let mut project = service.project(&key).await?;
+    if !args.set.is_empty() {
+        let before = project.board_lanes();
+        let mut drafts = Vec::new();
+        for text in &args.set {
+            let (name, counts) = text
+                .rsplit_once(':')
+                .ok_or_else(|| CliError(format!("“{text}” is not a lane: write NAME:STATE, such as QA:review.")))?;
+            let id = before.iter().find(|l| l.name.eq_ignore_ascii_case(name.trim())).map(|l| l.id.clone());
+            drafts.push(LaneDraft { id, name: name.into(), counts_as: state(counts)? });
+        }
+        project = service.set_lanes(&key, drafts, None).await?;
+    }
+    let board = project.board_lanes();
+    if printer.json {
+        print_json(&board)?;
+    } else {
+        for lane in board {
+            println!("{}  counts as {}", lane.name, lane_name(lane.counts_as).to_lowercase());
+        }
+    }
+    Ok(Exit::Done)
+}
+
+/// What a person typed where a lane goes: a lane of the board first, else a state.
+fn destination(project: &Project, text: &str) -> Result<(Option<TaskState>, Option<String>), CliError> {
+    match project.find_lane(text) {
+        Some(lane) => Ok((Some(lane.counts_as), Some(lane.id))),
+        None => Ok((Some(state(text)?), None)),
+    }
 }
 
 async fn edit(service: &ProjectService, printer: Printer, args: ProjectEditArgs) -> Result<Exit, CliError> {
@@ -463,11 +500,16 @@ async fn list_tasks(service: &ProjectService, printer: Printer, args: TaskListAr
     Ok(Exit::Done)
 }
 
-fn new_task(args: &TaskAddArgs) -> Result<NewTask, CliError> {
+fn new_task(args: &TaskAddArgs, project: &Project) -> Result<NewTask, CliError> {
+    let (state, lane) = match args.state.as_deref() {
+        Some(text) => destination(project, text)?,
+        None => (None, None),
+    };
     Ok(NewTask {
         title: args.title.clone(),
         description: args.description.clone().unwrap_or_default(),
-        state: args.state.as_deref().map(state).transpose()?,
+        state,
+        lane,
         priority: priority(&args.priority)?,
         assignee: args.assign.as_deref().map(who).transpose()?.flatten(),
         start: args.start.as_deref().map(day).transpose()?.flatten(),
@@ -478,7 +520,9 @@ fn new_task(args: &TaskAddArgs) -> Result<NewTask, CliError> {
 }
 
 async fn add(service: &ProjectService, printer: Printer, args: TaskAddArgs) -> Result<Exit, CliError> {
-    let task = service.add_task(&project_key(&args.project)?, new_task(&args)?, None).await?;
+    let key = project_key(&args.project)?;
+    let new = new_task(&args, &service.project(&key).await?)?;
+    let task = service.add_task(&key, new, None).await?;
     if printer.json {
         print_json(&task)?;
     } else {
@@ -490,7 +534,9 @@ async fn add(service: &ProjectService, printer: Printer, args: TaskAddArgs) -> R
 async fn add_with_engine(home: &Path, tenant: TenantId, printer: Printer, args: TaskAddArgs) -> Result<Exit, CliError> {
     let app = open_engine(home, &tenant, &args.model)?;
     let result = async {
-        let key = app.projects.add_task(&project_key(&args.project)?, new_task(&args)?, None).await?.key;
+        let project = project_key(&args.project)?;
+        let new = new_task(&args, &app.projects.project(&project).await?)?;
+        let key = app.projects.add_task(&project, new, None).await?.key;
         follow_task(&app.projects, printer, &key, true).await
     }
     .await;
@@ -678,8 +724,10 @@ async fn history(service: &ProjectService, printer: Printer, args: TaskHistoryAr
 // Moves that start runs
 
 async fn move_task(home: &Path, tenant: TenantId, printer: Printer, args: TaskMoveArgs) -> Result<Exit, CliError> {
-    let to = state(&args.state)?;
     let key = task_key(&args.task)?;
+    let board = quiet_service(home, &tenant)?.project(&key.project).await?;
+    let (to, lane) = destination(&board, &args.state)?;
+    let to = to.unwrap_or(TaskState::Backlog);
     let starts_a_run = to == TaskState::InProgress;
     if !starts_a_run {
         // Stopping a run needs the engine only when one is going; try without it first.
@@ -687,7 +735,11 @@ async fn move_task(home: &Path, tenant: TenantId, printer: Printer, args: TaskMo
         let current = service.task(&key).await?.task.task;
         if current.current_run().is_none() {
             let task = service
-                .move_task(&key, Move { to: Some(to), note: args.note.clone(), ..Move::default() }, None)
+                .move_task(
+                    &key,
+                    Move { to: Some(to), lane: lane.clone(), note: args.note.clone(), ..Move::default() },
+                    None,
+                )
                 .await?;
             return moved(printer, &task);
         }
@@ -698,7 +750,13 @@ async fn move_task(home: &Path, tenant: TenantId, printer: Printer, args: TaskMo
             .projects
             .move_task(
                 &key,
-                Move { to: Some(to), note: args.note.clone(), cancel_run: args.stop_run, ..Move::default() },
+                Move {
+                    to: Some(to),
+                    lane: lane.clone(),
+                    note: args.note.clone(),
+                    cancel_run: args.stop_run,
+                    ..Move::default()
+                },
                 None,
             )
             .await
