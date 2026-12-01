@@ -1579,6 +1579,19 @@ export const projectCreate = (request: NewProjectRequest) => invoke<Project>("pr
 export const projectUpdate = (key: string, fields: ProjectFields) => invoke<Project>("project_update", { key, fields }).then(fillProject);
 export const projectSetLanes = (key: string, lanes: { id: string | null; name: string; counts_as: TaskState }[]) =>
   invoke<Project>("project_set_lanes", { key, lanes }).then(fillProject);
+export interface ProjectImportPreview {
+  key: string;
+  name: string;
+  lanes: string[];
+  tasks: number;
+  repeating: number;
+  links: number;
+  missing: string[];
+  taken: boolean;
+}
+export const projectExport = (key: string) => invoke<string>("project_export", { key });
+export const projectImportPreview = (contents: string, key: string | null) => invoke<ProjectImportPreview>("project_import_preview", { contents, key });
+export const projectImport = (contents: string, key: string | null) => invoke<ProjectImportPreview>("project_import", { contents, key });
 export const projectRemove = (key: string) => invoke<void>("project_remove", { key });
 export const projectBoard = (key: string) =>
   invoke<Board>("project_board", { key }).then((b) => ({ ...b, project: fillProject(b.project), tasks: b.tasks.map(fillView) }));

@@ -153,7 +153,7 @@ const REPEAT_GRACE_MS: i64 = 120_000;
 const REPEAT_MISSED_CAP: usize = 1_000;
 
 /// A repeat as it starts: with the first time after now.
-fn planned(spec: &RepeatSpec, now: Timestamp) -> Result<Repeat> {
+pub(crate) fn planned(spec: &RepeatSpec, now: Timestamp) -> Result<Repeat> {
     spec.when.check().map_err(|why| invalid(format!("The repeat: {why}")))?;
     let zone = spec.timezone.as_deref().map(str::trim).filter(|z| !z.is_empty());
     let next_at = next_fire(&spec.when, zone, now)
@@ -450,7 +450,7 @@ impl ProjectService {
         &self.tenant
     }
 
-    fn now(&self) -> Timestamp {
+    pub(crate) fn now(&self) -> Timestamp {
         self.clock.now()
     }
 

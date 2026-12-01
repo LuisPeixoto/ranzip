@@ -35,6 +35,15 @@ Backlog lane while the app or `zorix serve` runs; the original keeps the schedul
 to start an agent, or let a [workflow](workflows.md#tasks) do it. A time that passed while nothing was running is counted as missed and
 not made up, and an archived project makes nothing. Decision: [ADR-0069](adr/0069-repeating-tasks.md).
 
+## Files
+
+*Copy file* in a project's settings, or `zorix project export KEY`, writes the project: its settings, lanes and tasks, with what each
+waits for, links and repeats. Runs, costs, deliverables and history stay behind. *Import* (or `zorix project import FILE`) shows what
+the file would make, then makes a **new** project, under another key when the file's is taken. Everything is checked first and nothing
+is written unless all of it is right. Tasks of agents or teams that do not exist here become yours, a missing manager is left out,
+nothing starts a run, and the imported tasks do not start *Task changes* workflows. A file is at most 5 MB. Decision:
+[ADR-0070](adr/0070-project-files.md).
+
 ## What moves a task
 
 | Move | What happens |
@@ -91,6 +100,7 @@ logged in `design/local-additions.md`.
 ```
 zorix project list [--archived] | create KEY NAME [--manager A] [--due D] [--cost-limit USD] | show KEY | edit KEY … | archive KEY | restore KEY | remove KEY
 zorix project lanes KEY [--set NAME:STATE]…   shows the lanes, or replaces them in this order
+zorix project export KEY [--out FILE] | import FILE [--key K] [--dry-run]
 zorix project ask KEY [PROMPT]       asks the manager to plan, and follows its run
 zorix task list [KEY] [--state S] [--mine] [--needs-you]
 zorix task add KEY TITLE [--assign WHO] [--priority P] [--start D] [--due D] [--after OPS-31] [--state S]
@@ -109,4 +119,4 @@ Schema 7: `projects` (with the counter that numbers tasks), `tasks` (with a revi
 
 ## Limits
 
-No import and export of a project, and no *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.
+No *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.

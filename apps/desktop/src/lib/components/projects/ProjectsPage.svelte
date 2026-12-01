@@ -4,10 +4,12 @@
   import { projects } from "../../stores/projects.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { AvatarStack, Badge, Button, Callout, Chip, EmptyState, Icon, PageHeader, Sparkbar } from "../../ui/index.ts";
+  import ImportProjectModal from "./ImportProjectModal.svelte";
   import NewProjectModal from "./NewProjectModal.svelte";
   import WhoAvatar from "./WhoAvatar.svelte";
 
   let creating = $state(false);
+  let importing = $state(false);
   const today = $derived(todayOf(store.now));
   const cards = $derived(projects.cards);
   const needing = $derived(cards.reduce((sum, c) => sum + c.needs_you, 0));
@@ -30,6 +32,7 @@
   <div class="mx-auto max-w-[1100px] p-6">
     <PageHeader title={t("common.projects")} subtitle={t("projects.projectsPage.tasksForYouAnd")} glow>
       {#snippet actions()}
+        <Button icon="arrow-up" onclick={() => (importing = true)}>{t("projects.import.import")}</Button>
         <Button variant="primary" icon="plus" onclick={() => (creating = true)}>{t("projects.projectsPage.newProject")}</Button>
       {/snippet}
     </PageHeader>
@@ -108,3 +111,4 @@
 </div>
 
 <NewProjectModal bind:open={creating} />
+<ImportProjectModal bind:open={importing} />

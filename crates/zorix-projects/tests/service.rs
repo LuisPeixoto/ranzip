@@ -15,7 +15,7 @@ use zorix_core::{
     WorkflowRunId, access,
 };
 use zorix_projects::{
-    LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, RUN_GOING, RepeatSpec, TaskFields,
+    Directory, LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, RUN_GOING, RepeatSpec, TaskFields,
     project_tools,
 };
 use zorix_store::SqliteProjectStore;
@@ -754,4 +754,63 @@ async fn times_missed_while_nothing_ran_are_counted_and_not_made_up() {
     let mut fields = TaskFields::of(&rig.service.task(&series).await.unwrap().task.task);
     fields.repeat = Some(RepeatSpec { when: When::Cron { expr: "0 0 30 2 *".into() }, timezone: None });
     assert!(rig.service.update_task(&series, fields, None).await.is_err(), "a repeat that never comes");
+}
+
+#[tokio::test]
+async fn a_project_goes_to_a_file_and_back_without_runs_and_without_starting_any() {
+    let rig = rig();
+    let key = project(&rig, "REL").await;
+    rig.service.set_lanes(&key, own_lanes(), None).await.unwrap();
+    let new = NewTask { title: "Write".into(), lane: Some("Ready".into()), ..NewTask::default() };
+    let first = rig.service.add_task(&key, new, None).await.unwrap().key;
+    let new = NewTask {
+        title: "Build".into(),
+        assignee: Some(scout()),
+        state: Some(TaskState::InProgress),
+        depends_on: vec![],
+        ..NewTask::default()
+    };
+    let second = rig.service.add_task(&key, new, None).await.unwrap().key;
+    let mut fields = TaskFields::of(&rig.service.task(&second).await.unwrap().task.task);
+    fields.depends_on = vec![first.clone()];
+    fields.repeat = Some(RepeatSpec { when: When::Cron { expr: "0 9 * * 1".into() }, timezone: None });
+    rig.service.update_task(&second, fields, None).await.unwrap();
+    let started = rig.fake.started();
+    let text = rig.service.export(&key).await.unwrap();
+    assert!(!text.contains("runs") && !text.contains("cost_micros\""), "{text}");
+
+    let copy = ProjectKey::new("COPY").unwrap();
+    // Nobody called scout or atlas is here.
+    let preview = rig.service.preview_import(&text, Some(copy.clone()), &Directory::default()).await.unwrap();
+    assert_eq!((preview.tasks, preview.repeating, preview.taken), (2, 1, false));
+    assert_eq!(preview.missing, ["atlas", "scout"]);
+    assert!(rig.service.preview_import(&text, None, &Directory::default()).await.unwrap().taken);
+    assert!(rig.service.import(&text, None, &Directory::default()).await.is_err());
+
+    rig.service.import(&text, Some(copy.clone()), &Directory::default()).await.unwrap();
+    assert_eq!(rig.fake.started(), started, "importing starts nothing");
+    let board = rig.service.board(&copy).await.unwrap();
+    assert_eq!(board.project.manager, None);
+    let names: Vec<_> = board.tasks.iter().map(|t| board.project.lane_of(&t.task).name).collect();
+    assert!(names.contains(&"Ready".to_string()), "{names:?}");
+    let build = &board.tasks.iter().find(|t| t.task.title == "Build").unwrap().task;
+    assert_eq!((build.assignee.clone(), build.runs.len()), (Some(Who::You), 0));
+    assert_eq!(build.depends_on, [TaskKey::new(copy.clone(), 1).unwrap()]);
+    assert!(build.repeat.is_some());
+    // The next task gets the next number.
+    let next = rig.service.add_task(&copy, NewTask { title: "Ship".into(), ..NewTask::default() }, None).await.unwrap();
+    assert_eq!(next.key.number, 3);
+
+    // Anything wrong anywhere writes nothing.
+    let other = ProjectKey::new("BAD").unwrap();
+    for broken in [
+        text.replace("\"depends_on\": [\n        1\n      ]", "\"depends_on\": [\n        9\n      ]"),
+        text.replace("\"title\": \"Write\"", "\"title\": \"\""),
+        text.replace("project/1", "project/9"),
+        text.replace("\"name\": ", "\"surprise\": 1, \"name\": "),
+    ] {
+        assert_ne!(broken, text);
+        assert!(rig.service.import(&broken, Some(other.clone()), &Directory::default()).await.is_err(), "{broken}");
+        assert!(rig.service.project(&other).await.is_err(), "nothing was written");
+    }
 }

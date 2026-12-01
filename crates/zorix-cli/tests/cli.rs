@@ -1247,3 +1247,24 @@ fn a_projects_board_takes_lanes_of_its_own_and_tasks_move_to_them_by_name() {
     ok(&["task", "move", "REL-1", "QA"]);
     assert!(ok(&["project", "show", "REL"]).contains("QA (1)"));
 }
+
+#[test]
+fn a_project_is_exported_and_imported_under_another_key() {
+    let zorix = Zorix::new();
+    let ok = |args: &[&str]| {
+        let out = zorix.run(args);
+        assert!(out.status.success(), "{args:?}: {}", text(&out.stderr));
+        text(&out.stdout)
+    };
+    ok(&["project", "create", "REL", "Release"]);
+    ok(&["task", "add", "REL", "Write the guide", "--assign", "agent:nobody-here"]);
+    let file = zorix.dir.path().join("rel.project.json");
+    let file = file.to_str().unwrap();
+    ok(&["project", "export", "REL", "--out", file]);
+    let out = zorix.run(&["project", "import", file]);
+    assert!(!out.status.success() && text(&out.stderr).contains("already a project"), "{}", text(&out.stderr));
+    let preview = ok(&["project", "import", file, "--key", "NEW", "--dry-run"]);
+    assert!(preview.contains("Would make NEW") && preview.contains("Not here: nobody-here"), "{preview}");
+    ok(&["project", "import", file, "--key", "NEW"]);
+    assert!(ok(&["task", "list", "NEW"]).contains("Write the guide"));
+}
