@@ -33,6 +33,8 @@ pub enum ProviderKind {
     AnthropicCompatible,
     /// Google's `generateContent` API.
     Gemini,
+    /// Amazon Bedrock's Converse API, signed with AWS Signature Version 4 or sent with a Bedrock API key.
+    Bedrock,
     /// Azure OpenAI and Azure AI services: Chat Completions at the resource's own address, where a model is a deployment
     /// the person made. A key goes in `api-key`; a token from Microsoft Entra ID goes in `Authorization`.
     Azure,
@@ -56,6 +58,7 @@ impl ProviderKind {
             // The address is always the person's own: `validate` asks for it.
             ProviderKind::AnthropicCompatible => "https://api.anthropic.com",
             ProviderKind::Gemini => "https://generativelanguage.googleapis.com",
+            ProviderKind::Bedrock => "https://bedrock-runtime.us-east-1.amazonaws.com",
             // Always the person's own resource: `validate` asks for the address.
             ProviderKind::Azure => "https://example.openai.azure.com/openai/v1",
             ProviderKind::Lmstudio => "http://127.0.0.1:1234/v1",
@@ -79,6 +82,7 @@ impl ProviderKind {
             ProviderKind::AnthropicCompatible => "anthropic-compatible",
             ProviderKind::Gemini => "gemini",
             ProviderKind::Azure => "azure",
+            ProviderKind::Bedrock => "bedrock",
             ProviderKind::Lmstudio => "lmstudio",
             ProviderKind::Vllm => "vllm",
             ProviderKind::Ollama => "ollama",
@@ -130,6 +134,9 @@ pub struct ProviderConfig {
     /// How long the provider keeps a cached prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_ttl: Option<crate::catalog::CacheTtl>,
+    /// The region of a cloud that has them (Amazon Bedrock): the address is made from it, and requests are signed for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
     /// Named sets of settings for every model of this provider, laid under the model's own variants of the same name.
     #[serde(default, rename = "variant", skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<crate::catalog::Variant>,
@@ -198,6 +205,7 @@ impl ProviderConfig {
             body: serde_json::Map::new(),
             timeout: Timeouts::default(),
             cache_ttl: None,
+            region: None,
             variants: Vec::new(),
         }
     }
@@ -545,6 +553,24 @@ impl ProvidersConfig {
                 ));
             }
             validate_extras(provider)?;
+            match (provider.kind, &provider.region) {
+                (ProviderKind::Bedrock, None) => {
+                    return Err(format!(
+                        "Provider “{}”: a Bedrock provider needs its region, such as us-east-1.",
+                        provider.name
+                    ));
+                }
+                (ProviderKind::Bedrock, Some(region)) if !crate::bedrock::valid_region(region) => {
+                    return Err(format!(
+                        "Provider “{}”: “{region}” is not a region name, such as us-east-1.",
+                        provider.name
+                    ));
+                }
+                (kind, Some(_)) if kind != ProviderKind::Bedrock => {
+                    return Err(format!("Provider “{}”: a region is only for Bedrock providers.", provider.name));
+                }
+                _ => {}
+            }
             let mut variants = BTreeSet::new();
             for variant in &provider.variants {
                 variant.check(&format!("Provider “{}”", provider.name))?;

@@ -8,6 +8,7 @@ use zorix_core::{ModelGateway, Secret};
 
 use crate::adapter::Discover;
 use crate::anthropic::{AnthropicGateway, AnthropicOptions};
+use crate::bedrock::{BedrockGateway, BedrockOptions};
 use crate::catalog::{Catalog, ModelInfo};
 use crate::config::{ProviderConfig, ProviderKind, ProvidersConfig};
 use crate::gemini::{GeminiGateway, GeminiOptions};
@@ -136,6 +137,25 @@ pub fn build_router_with(
                     name,
                     catalog.clone(),
                     OpenAiChatOptions::default(),
+                )?);
+                (g.clone(), Some(g))
+            }
+            ProviderKind::Bedrock => {
+                let region = instance.region.clone().unwrap_or_default();
+                // Without an address of its own, the usual one for the region.
+                let url = match &instance.base_url {
+                    Some(_) => url,
+                    None => validate_base_url(&crate::bedrock::runtime_address(&region))
+                        .map_err(|e| format!("Provider “{}”: {e}", instance.name))?,
+                };
+                let g = Arc::new(BedrockGateway::new(
+                    name,
+                    http,
+                    &url,
+                    secrets.clone(),
+                    name,
+                    catalog.clone(),
+                    BedrockOptions { region, ..BedrockOptions::default() },
                 )?);
                 (g.clone(), Some(g))
             }
