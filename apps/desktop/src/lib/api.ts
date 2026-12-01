@@ -1624,9 +1624,12 @@ export interface WorkerSchedule {
   last_report?: number | null;
 }
 
+export type WorkerKind = "agent" | "team";
 export interface Worker {
   tenant: string;
   agent: string;
+  /** Absent for an agent. */
+  kind?: WorkerKind;
   role: string;
   department: string;
   /** Who it answers to: another worker, or you (none). */
@@ -1763,6 +1766,7 @@ export interface WorkerDetail {
 
 export interface NewWorkerRequest {
   agent: string;
+  kind?: WorkerKind;
   role: string;
   department: string;
   reports_to: string | null;

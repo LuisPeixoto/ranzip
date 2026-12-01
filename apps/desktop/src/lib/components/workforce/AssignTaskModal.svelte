@@ -7,7 +7,7 @@
   import { Button, Field, Input, Modal, Select } from "../../ui/index.ts";
 
   /** Gives a worker a task: pick the project and say what it is. The task starts in the Backlog; moving it to In progress starts the run. */
-  let { open = $bindable(false), agent, name }: { open?: boolean; agent: string; name: string } = $props();
+  let { open = $bindable(false), agent, name, kind = "agent" }: { open?: boolean; agent: string; name: string; kind?: "agent" | "team" } = $props();
 
   let project = $state("");
   let title = $state("");
@@ -30,7 +30,7 @@
     if (!valid || busy) return;
     busy = true;
     try {
-      const task = await taskAdd(project, { title: title.trim(), assignee: { type: "agent", slug: agent }, due: due || null, state: "backlog" });
+      const task = await taskAdd(project, { title: title.trim(), assignee: { type: kind, slug: agent }, due: due || null, state: "backlog" });
       toast.ok(t("workforce.assignTaskModal.wasGivenTo", { key: task.key, name }));
       open = false;
       store.showProjects(project, "board", task.key);

@@ -97,11 +97,11 @@
       {/if}
 
       <div class="flex flex-wrap gap-2">
-        <Button size="sm" icon="message" onclick={() => store.showAgents(w.agent, "chat")}>{t("workforce.workerPanel.openChat")}</Button>
+        {#if w.kind !== "team"}<Button size="sm" icon="message" onclick={() => store.showAgents(w.agent, "chat")}>{t("workforce.workerPanel.openChat")}</Button>{/if}
         <Button size="sm" icon="plus" onclick={() => (assigning = true)}>{t("common.assignATask")}</Button>
         <Button size="sm" variant="ghost" icon="maximize" onclick={() => store.showWorkforce("chart", w.agent, true)}>{t("workforce.workerPanel.openPage")}</Button>
       </div>
     </div>
-    <AssignTaskModal bind:open={assigning} agent={w.agent} name={view.name} />
+    <AssignTaskModal bind:open={assigning} agent={w.agent} kind={w.kind} name={view.name} />
   {/if}
 </aside>
