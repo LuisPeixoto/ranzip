@@ -88,4 +88,4 @@ Everything but `plan` and `report` needs no engine, so it works while the app is
 
 ## Not here yet
 
-People other than you and hiring them, and a daily budget (Phase 16, with the Command Center).
+People other than you and hiring them, and a daily budget (Phase 17, with the Command Center).

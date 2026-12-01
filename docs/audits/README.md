@@ -45,5 +45,5 @@ Every claim that something does not exist yet, or is for a later phase, was chec
 | [testing](../testing.md) | 913 Rust tests and 61 for the interface | The counts at the time of this audit |
 | [guidelines](../engineering-guidelines.md#known-gaps) | Gaps #1, #2 and #3 open | Closed or reduced to what is tracked in [#27](https://github.com/LuisPeixoto/zorix/issues/27) |
 
-Checked and still true: *accounts and *Share* wait for Phase 16*; *automatic updates are not part of the releases* ([distribution](../distribution.md#updates)); *retention policies are not implemented*
+Checked and still true: *accounts and *Share* wait for Phase 17*; *automatic updates are not part of the releases* ([distribution](../distribution.md#updates)); *retention policies are not implemented*
 ([persistence](../persistence.md#limits)); the workflow actions that are not built ([workflows](../workflows.md)); *teams have no versions* ([teams](../teams.md)).

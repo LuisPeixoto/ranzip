@@ -14,7 +14,7 @@ Looked at:
 - **Memory** (`zorix-memory`, the memory part of `zorix-store`): scopes, recall, the folder indexer, search, embeddings.
 
 Left out: the tools, integrations and sandbox (Phase 12), agents, teams and orchestration (Phase 13), workflows,
-projects and the workforce (Phase 14), and the interface (Phase 15). Where this audit touched them (past work comes from
+projects and the workforce (Phase 14), and the interface (Phase 16). Where this audit touched them (past work comes from
 every kind of run) it says so.
 
 ## Findings
@@ -59,7 +59,7 @@ Kept as designed, and written down so nobody has to rediscover it:
 
 ## Not verified
 
-- The full pass over the interface of these areas (Phase 15 audits every screen).
+- The full pass over the interface of these areas (Phase 16 audits every screen).
 - Behaviour with a real Anthropic, OpenAI or Gemini key: those adapters are checked against mock servers only, as in
   Phases 2 and 3.
 - Windows and Linux for the new work, until CI runs it.
