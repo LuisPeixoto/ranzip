@@ -10,19 +10,21 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::Value;
 use zorix_core::{
-    AgentSlug, Date, DeliverableKind, ExecutionId, NeedsYou, Project, ProjectKey, SystemClock, TaskKey, TaskPriority,
-    TaskState, TenantId, Timestamp, When, Who,
+    AgentSlug, AgentStore, Date, DeliverableKind, ExecutionId, NeedsYou, Project, ProjectKey, SystemClock, TaskKey,
+    TaskPriority, TaskState, TenantId, Timestamp, When, Who,
 };
 use zorix_projects::{
-    LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, RepeatSpec, TaskFields, TaskView, sentence,
+    Directory, LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, RepeatSpec, TaskFields, TaskView,
+    sentence,
 };
-use zorix_store::{SqliteProjectStore, database_path};
+use zorix_store::{SqliteAgentStore, SqliteProjectStore, database_path};
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, ToolCall};
 
 use crate::app::{CliError, open_engine};
 use crate::cli::{
-    ProjectAskArgs, ProjectCommand, ProjectCreateArgs, ProjectEditArgs, ProjectLanesArgs, ProjectListArgs, TaskAddArgs,
-    TaskCommand, TaskDeliverArgs, TaskEditArgs, TaskHistoryArgs, TaskListArgs, TaskMoveArgs, TaskRestartArgs,
+    ProjectAskArgs, ProjectCommand, ProjectCreateArgs, ProjectEditArgs, ProjectExportArgs, ProjectImportArgs,
+    ProjectLanesArgs, ProjectListArgs, TaskAddArgs, TaskCommand, TaskDeliverArgs, TaskEditArgs, TaskHistoryArgs,
+    TaskListArgs, TaskMoveArgs, TaskRestartArgs,
 };
 use crate::follow::{Exit, Printer};
 use crate::render::shorten;
@@ -199,6 +201,8 @@ pub async fn project(
         ProjectCommand::Show(arg) => show(&service, printer, &arg.project).await,
         ProjectCommand::Edit(args) => edit(&service, printer, args).await,
         ProjectCommand::Lanes(args) => lanes(&service, printer, args).await,
+        ProjectCommand::Export(args) => export(&service, args).await,
+        ProjectCommand::Import(args) => import(&service, &directory(home, &tenant).await?, printer, args).await,
         ProjectCommand::Archive(arg) => archive(&service, printer, &arg.project, true).await,
         ProjectCommand::Restore(arg) => archive(&service, printer, &arg.project, false).await,
         ProjectCommand::Remove(arg) => remove(&service, printer, &arg.project).await,
@@ -298,6 +302,64 @@ async fn show(service: &ProjectService, printer: Printer, key: &str) -> Result<E
         for view in tasks {
             println!("  {}", task_line(view));
         }
+    }
+    Ok(Exit::Done)
+}
+
+async fn export(service: &ProjectService, args: ProjectExportArgs) -> Result<Exit, CliError> {
+    let text = service.export(&project_key(&args.project)?).await?;
+    match args.out {
+        Some(path) => std::fs::write(&path, text)
+            .map_err(|e| CliError(format!("{} could not be written: {e}", path.display())))?,
+        None => print!("{text}"),
+    }
+    Ok(Exit::Done)
+}
+
+/// The agents and teams a file's assignees can name here.
+async fn directory(home: &Path, tenant: &TenantId) -> Result<Directory, CliError> {
+    let agents = SqliteAgentStore::open(&database_path(home))?;
+    Ok(Directory {
+        agents: agents.agents(tenant, false).await?.into_iter().map(|a| a.slug).collect(),
+        teams: agents.teams(tenant).await?.into_iter().map(|t| t.slug).collect(),
+    })
+}
+
+async fn import(
+    service: &ProjectService,
+    here: &Directory,
+    printer: Printer,
+    args: ProjectImportArgs,
+) -> Result<Exit, CliError> {
+    let read = |e: std::io::Error| CliError(format!("{} could not be read: {e}", args.file.display()));
+    if std::fs::metadata(&args.file).map_err(read)?.len() > zorix_projects::file::MAX_FILE_BYTES as u64 {
+        return Err(CliError("A project file is at most 5 MB.".into()));
+    }
+    let text = std::fs::read_to_string(&args.file).map_err(read)?;
+    let key = args.key.as_deref().map(project_key).transpose()?;
+    let preview = if args.dry_run {
+        service.preview_import(&text, key, here).await?
+    } else {
+        service.import(&text, key, here).await?
+    };
+    if printer.json {
+        print_json(&preview)?;
+        return Ok(Exit::Done);
+    }
+    println!(
+        "{} {} · {} · {} tasks ({} repeat) · lanes: {}",
+        if args.dry_run { "Would make" } else { "Made" },
+        preview.key,
+        preview.name,
+        preview.tasks,
+        preview.repeating,
+        preview.lanes.join(", "),
+    );
+    if !preview.missing.is_empty() {
+        println!("Not here: {}. Their tasks are yours.", preview.missing.join(", "));
+    }
+    if preview.taken && args.dry_run {
+        println!("There is already a project {}: give another with --key.", preview.key);
     }
     Ok(Exit::Done)
 }

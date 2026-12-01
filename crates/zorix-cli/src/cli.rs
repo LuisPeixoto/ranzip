@@ -2180,6 +2180,10 @@ pub enum ProjectCommand {
     Edit(ProjectEditArgs),
     /// Show or replace the lanes of a project's board.
     Lanes(ProjectLanesArgs),
+    /// Write a project to a file: its settings, lanes and tasks, with no runs or costs.
+    Export(ProjectExportArgs),
+    /// Make a new project from a file. Nothing starts a run.
+    Import(ProjectImportArgs),
     /// Hide a project from the list. Nothing is deleted.
     Archive(ProjectKeyArg),
     /// Bring an archived project back.
@@ -2188,6 +2192,29 @@ pub enum ProjectCommand {
     Remove(ProjectKeyArg),
     /// Ask the project's manager to plan it, and follow its run. Every change it makes asks you first.
     Ask(ProjectAskArgs),
+}
+
+/// Options for `project export`.
+#[derive(Debug, Args)]
+pub struct ProjectExportArgs {
+    /// The project's key.
+    pub project: String,
+    /// Where to write it; printed when absent.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<std::path::PathBuf>,
+}
+
+/// Options for `project import`.
+#[derive(Debug, Args)]
+pub struct ProjectImportArgs {
+    /// The project file.
+    pub file: std::path::PathBuf,
+    /// Another key for the new project.
+    #[arg(long)]
+    pub key: Option<String>,
+    /// Only show what it would make.
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 /// Options for `project lanes`.
