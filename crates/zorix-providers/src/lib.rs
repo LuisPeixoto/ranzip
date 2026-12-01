@@ -20,14 +20,16 @@ pub mod secrets;
 pub mod sse;
 
 pub use anthropic::{AnthropicGateway, AnthropicOptions};
-pub use catalog::{Catalog, Latency, ModelInfo, Price};
+pub use catalog::{CacheTtl, Catalog, Latency, ModelInfo, ModelKind, Price};
 pub use config::{
-    CHAT_PRESETS, Capability, Order, ProviderConfig, ProviderKind, ProvidersConfig, RouteConfig, Selector, config_path,
+    CHAT_PRESETS, Capability, Order, Policy, ProviderConfig, ProviderKind, ProvidersConfig, RouteConfig, Selector,
+    Timeouts, ValueRef, config_path,
 };
 pub use embed::{EMBEDDING_MODELS, EmbeddingChoice, EmbeddingModel};
 pub use gemini::{GeminiGateway, GeminiOptions};
 pub use http::{
-    Header, HttpClient, HttpConfig, classify, classify_stream_error, is_loopback, retry_after_ms, validate_base_url,
+    Extras, Header, HttpClient, HttpConfig, classify, classify_stream_error, is_loopback, retry_after_ms,
+    validate_base_url,
 };
 pub use ndjson::NdjsonReader;
 pub use ollama::{EmbeddingModelInfo, OllamaGateway, OllamaOptions};

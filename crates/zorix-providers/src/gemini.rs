@@ -124,6 +124,7 @@ pub fn parse_model(provider: &str, model: &Value) -> Option<ModelInfo> {
         price: None,
         assumed: context.is_none(),
         id,
+        ..ModelInfo::default()
     })
 }
 

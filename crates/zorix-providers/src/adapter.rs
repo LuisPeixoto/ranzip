@@ -47,6 +47,7 @@ pub fn parse_openai_models(provider: &str, list: &Value) -> Vec<ModelInfo> {
             tier: 3,
             price: None,
             assumed: true,
+            ..ModelInfo::default()
         })
         .collect()
 }

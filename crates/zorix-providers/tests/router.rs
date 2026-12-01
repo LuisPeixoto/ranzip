@@ -107,12 +107,13 @@ fn model(
         tier,
         price: out_price.map(|o| Price { input: o / 4.0, output: o, cache_read: None, cache_write: None }),
         assumed: false,
+        ..ModelInfo::default()
     }
 }
 
 fn entry(name: &str, kind: ProviderKind, url: Option<&str>, gateway: Arc<dyn ModelGateway>) -> ProviderEntry {
     let config =
-        ProviderConfig { name: name.into(), kind, base_url: url.map(str::to_string), api_key_env: None, enabled: true };
+        ProviderConfig { name: name.into(), base_url: url.map(str::to_string), ..ProviderConfig::builtin(kind) };
     let local = config.is_local();
     ProviderEntry { config, gateway, local, discover: None }
 }

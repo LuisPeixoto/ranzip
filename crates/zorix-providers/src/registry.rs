@@ -1,6 +1,7 @@
 //! Building the router from `providers.toml`, asking providers what they offer, and reporting their state.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 use zorix_core::{ModelGateway, Secret};
@@ -10,7 +11,7 @@ use crate::anthropic::{AnthropicGateway, AnthropicOptions};
 use crate::catalog::{Catalog, ModelInfo};
 use crate::config::{ProviderConfig, ProviderKind, ProvidersConfig};
 use crate::gemini::{GeminiGateway, GeminiOptions};
-use crate::http::{HttpClient, HttpConfig, validate_base_url};
+use crate::http::{Extras, HttpClient, HttpConfig, validate_base_url};
 use crate::ollama::{OllamaGateway, OllamaOptions};
 use crate::openai_chat::{OpenAiChatGateway, OpenAiChatOptions};
 use crate::openai_responses::{OpenAiOptions, OpenAiResponsesGateway};
@@ -60,7 +61,11 @@ pub fn build_router(
     let mut entries: Vec<ProviderEntry> = Vec::new();
     for instance in config.instances().into_iter().filter(|p| p.enabled) {
         let url = validate_base_url(instance.url()).map_err(|e| format!("Provider “{}”: {e}", instance.name))?;
-        let http = HttpClient::new(&instance.name, HttpConfig::default())?;
+        let http = HttpClient::new(&instance.name, http_config(&instance))?.with_extras(Extras {
+            headers: instance.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+            body: instance.body.clone(),
+            secrets: Some(secrets.clone()),
+        });
         let name = instance.name.as_str();
         let (gateway, discover): (Arc<dyn ModelGateway>, Option<Arc<dyn Discover>>) = match instance.kind {
             ProviderKind::Anthropic => {
@@ -71,7 +76,24 @@ pub fn build_router(
                     secrets.clone(),
                     name,
                     catalog.clone(),
-                    AnthropicOptions::default(),
+                    AnthropicOptions { cache_ttl: instance.cache_ttl, ..AnthropicOptions::default() },
+                )?);
+                (g.clone(), Some(g))
+            }
+            ProviderKind::AnthropicCompatible => {
+                // Other servers do not know the beta that re-runs a declined request on a fallback model.
+                let g = Arc::new(AnthropicGateway::new(
+                    name,
+                    http,
+                    &url,
+                    secrets.clone(),
+                    name,
+                    catalog.clone(),
+                    AnthropicOptions {
+                        server_fallbacks: false,
+                        cache_ttl: instance.cache_ttl,
+                        ..AnthropicOptions::default()
+                    },
                 )?);
                 (g.clone(), Some(g))
             }
@@ -133,6 +155,22 @@ pub fn build_router(
         router = router.with_default(&default);
     }
     Ok(router)
+}
+
+/// The limits of one provider's connection: the defaults, changed by what the configuration sets.
+fn http_config(instance: &ProviderConfig) -> HttpConfig {
+    let mut config = HttpConfig::default();
+    let millis = Duration::from_millis;
+    if let Some(ms) = instance.timeout.first_answer_ms {
+        config.first_answer_timeout = Some(millis(ms));
+    }
+    if let Some(ms) = instance.timeout.between_pieces_ms {
+        config.stream_idle_timeout = millis(ms);
+    }
+    if let Some(ms) = instance.timeout.total_ms {
+        config.total_timeout = Some(millis(ms));
+    }
+    config
 }
 
 /// The default model when the configuration does not set one: Anthropic's, if there is a key for it.
