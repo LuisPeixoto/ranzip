@@ -105,10 +105,50 @@ Continue a paused execution and follow it.
 Continue executions that a crash or a closed terminal left in the middle of a step. Executions whose last tool call may
 not be repeated are put in `waiting_for_approval` with an explanation. See [persistence](persistence.md#recovery).
 
-### `zorix models [--available]`
+### `zorix models [--available] [enable <PROVIDER/MODEL> | disable <PROVIDER/MODEL>]`
 
 Lists the models ZORIX knows, with context window, capabilities and price. `--available` first asks each provider that has
-a key (or runs here) what it offers.
+a key (or runs here) what it offers. `disable` keeps a model out of routes and out of reach by name; `enable` allows it again.
+
+### `zorix provider connect <SERVICE> …`
+
+Connects to a service by name: builds the provider from the [catalogue](connections.md#what-is-in-the-catalogue-and-what-is-not), makes an
+account by the method chosen and writes the provider to `providers.toml`. Nothing is written if anything is refused. The secret is
+read from a hidden prompt or from the first line of standard input (`--stdin`), never from an argument.
+
+| Option | Meaning |
+|---|---|
+| `<SERVICE>` | An id from `zorix provider catalogue`, or `claude-code`, `ollama`, `lmstudio`, `vllm` |
+| `--name <NAME>` | The provider's name in model names (default: the service's id) |
+| `--label <LABEL>` | The account's label (default `default`) |
+| `--method <M>` | `key` (default), `env`, `command`, `entra`, `azure-cli`, `aws-keys`, `aws-profile`, `aws-sso`, `aws-web-identity`, `google` |
+| `--set <KEY=VALUE>` | What the service asks for besides a credential, repeatable (`region=eu-west-1`) |
+| `--variable <NAME>` | With `env`: the variable that holds the key |
+| `--entra-tenant <T>`, `--client-id <ID>` | With `entra` |
+| `--profile <P>` | With `aws-profile` and `aws-sso` |
+| `--role-arn <ARN>`, `--token-file <FILE>` | With `aws-web-identity` (the region is `--set region=…`) |
+| `--file <PATH>` | With `google`: the credentials file; it is read now and kept in the keychain |
+| `--activate` | Make the account the one in use |
+| `--yes` | Approve the command or the program that was shown, without asking |
+| `-- <COMMAND…>` | With `command`: the command that prints the key |
+
+A command or a program is **shown and approved first**; with no terminal and no `--yes` the answer is no.
+
+### `zorix provider accounts [PROVIDER] | use <ACCOUNT> | rename <ACCOUNT> <LABEL> | disconnect <ACCOUNT>`
+
+`accounts` lists them (`*` marks the one in use; `--json` for scripts). An account is named by its id or as `provider/label`.
+`disconnect` removes the account and its secret.
+
+### `zorix provider catalogue [SEARCH] [--update [--check] [--yes]]`
+
+Lists the services of the catalogue whose id or name contains the search, with their protocol, how many models they have and
+whether this version can connect to them. `--update` downloads a newer catalogue, checks it and shows what changes; `--check` stops
+there, `--yes` keeps it without asking.
+
+### `zorix provider enable <NAME> | disable <NAME> | detect [--add]`
+
+`enable` and `disable` turn a provider on and off. `detect` asks the usual ports of Ollama, LM Studio and vLLM on this computer and
+`--add` writes what answered to `providers.toml`.
 
 ### `zorix provider list | set-key <NAME> [--stdin] | remove-key <NAME> | test <NAME>`
 

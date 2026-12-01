@@ -14,7 +14,7 @@ nothing: it asks the engine and shows what comes back. Permissions, approvals an
 | **Run view** | State, steps, tool calls, tokens and work time; the result or the failure; the timeline of events live |
 | **Approval card** | The tool, the exact arguments, why you are asked, and a fingerprint of the call. Approve or refuse, with an optional note |
 | **Controls** | Pause, resume and cancel |
-| **Providers & keys** | Which providers exist, whether each has a key, save or remove a key (straight to the system keychain), test a provider |
+| **Providers & keys** | Which providers exist and their accounts, whether each has a key, save or remove a key (straight to the system keychain), test a provider. **Add provider** connects to a service from the catalogue (a key, a variable, a command, or a cloud's own sign-in); each provider lists its accounts, the models with their prices and variants (each can be turned off), the local servers found on this computer, and **Update catalogue**. A change to the providers is used after a restart, and the screen says so |
 | **Model picker** | In New run: the default, a route, an alias or a model, with a note when the conversation will be sent to the cloud |
 | **Models used** | In the run view: the provider and model of every step, and any switch |
 | **Memory** | Facts and preferences (search, add, edit, *still true*, forget with the runs that used it listed); **Documents** (folders, sync with progress and Stop, files that failed, try a question); **Past work** (search, open the run) |

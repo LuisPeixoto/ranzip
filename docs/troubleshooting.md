@@ -70,8 +70,30 @@ No provider has a key and no `default` alias is set. Store a key (`zorix provide
 
 ## `authentication` or "no key" for a provider
 
-`zorix provider list` shows which providers have a key. Store one with `zorix provider set-key <name>`; an environment
-variable such as `ANTHROPIC_API_KEY` is used first. On a server without a keychain set `ZORIX_SECRETS=env`.
+`zorix provider list` shows which providers have a key and `zorix provider accounts` shows the accounts. Store a key with
+`zorix provider set-key <name>` or connect an account with `zorix provider connect`; **a saved account is used before an
+environment variable** such as `ANTHROPIC_API_KEY` (this changed in 0.15). On a server without a keychain set `ZORIX_SECRETS=env`.
+
+## A provider I added is not used in the desktop app
+
+The app reads `providers.toml` when it starts. After connecting a provider, turning a model off or updating the catalogue the screen
+says **Restart to use the change**; the command line needs no restart.
+
+## "The command … is not approved" or "needs approval"
+
+An account that gets its key from a command (or Claude Code, which runs a program) works only while the exact arguments (the exact
+path) are approved. Approving again is `zorix provider connect … --yes` after reading what is shown. A command is never taken from a
+file, so a changed command is a new approval.
+
+## Bedrock says the single sign-on has expired, or the profile "runs a program"
+
+Run `aws sso login --profile <name>` and try again. A profile that gets its keys from `credential_process`, or assumes a role from
+another profile, is not used: connect with `--method aws-keys`, a Bedrock key, or a command that prints the keys.
+
+## A service says "not in this version"
+
+The catalogue lists it but ZORIX does not speak its protocol yet (Claude on Vertex AI, SAP AI Core, IBM watsonx.ai, GitLab Duo).
+Use another way to reach the same model, or add it as a custom provider if it has an OpenAI-compatible address.
 
 ## "Is Ollama running?"
 
