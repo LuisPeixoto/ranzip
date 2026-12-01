@@ -614,6 +614,39 @@ pub struct Edge {
     pub label: Option<String>,
 }
 
+/// How long a budget period lasts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BudgetPeriod {
+    /// From midnight.
+    Day,
+    /// From Monday at midnight.
+    Week,
+    /// From the first of the month at midnight.
+    Month,
+}
+
+impl BudgetPeriod {
+    /// The word in a sentence.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BudgetPeriod::Day => "day",
+            BudgetPeriod::Week => "week",
+            BudgetPeriod::Month => "month",
+        }
+    }
+}
+
+/// The most all the runs of a workflow may cost in a period.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PeriodBudget {
+    /// The limit, in millionths of a dollar.
+    pub micros: u64,
+    /// The period.
+    pub period: BudgetPeriod,
+}
+
 /// The definition of a workflow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -634,6 +667,9 @@ pub struct WorkflowSpec {
     /// A cost limit for one run, in millionths of a dollar.
     #[serde(default)]
     pub budget_micros: Option<u64>,
+    /// A cost limit for all its runs in a period.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period_budget: Option<PeriodBudget>,
     /// Minutes of a person's time one run saves, for the "time saved" figure.
     #[serde(default)]
     pub saves_minutes: Option<u32>,
@@ -660,6 +696,7 @@ impl WorkflowSpec {
             steps: vec![Step { id: "start".into(), title: "Manual".into(), x: 96, y: 28, kind: StepKind::Manual }],
             edges: Vec::new(),
             budget_micros: None,
+            period_budget: None,
             saves_minutes: None,
         }
     }
@@ -718,7 +755,7 @@ impl WorkflowSpec {
         if self.steps.is_empty() || self.steps.len() > MAX_STEPS {
             return bad(format!("A workflow has 1 to {MAX_STEPS} steps."));
         }
-        if self.budget_micros == Some(0) {
+        if self.budget_micros == Some(0) || self.period_budget.is_some_and(|b| b.micros == 0) {
             return bad("A budget of zero lets nothing run; leave it empty for no limit.".into());
         }
         let mut ids = BTreeSet::new();
@@ -1395,6 +1432,8 @@ pub trait WorkflowStore: Send + Sync {
     async fn put_run(&self, tenant: &TenantId, run: &WorkflowRun, expected: Option<u64>) -> Result<bool>;
     /// One run.
     async fn run(&self, tenant: &TenantId, id: WorkflowRunId) -> Result<Option<WorkflowRun>>;
+    /// Every run of a workflow that started at or after `since`.
+    async fn runs_since(&self, tenant: &TenantId, workflow: WorkflowId, since: Timestamp) -> Result<Vec<WorkflowRun>>;
     /// Runs, newest first, of one workflow or of all.
     async fn runs(&self, tenant: &TenantId, workflow: Option<WorkflowId>, limit: usize) -> Result<Vec<WorkflowRun>>;
     /// The runs that have not ended.
