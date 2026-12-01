@@ -275,6 +275,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         engine.clone(),
         router.clone(),
         workforce.clone(),
+        projects.clone(),
     )
     .map_err(ui)?;
     let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =

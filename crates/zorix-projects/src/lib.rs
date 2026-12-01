@@ -4,6 +4,7 @@
 //! [`ProjectService`] holds the rules; [`project_tools`] gives agents the `tasks.*` and `task.*` tools; [`ProjectTicker`] keeps tasks
 //! moving while the desktop app or `zorix serve` is awake.
 
+mod desk;
 pub mod links;
 pub mod rules;
 pub mod runtime;
