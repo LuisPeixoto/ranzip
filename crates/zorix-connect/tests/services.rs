@@ -177,3 +177,38 @@ fn a_services_models_are_added_without_replacing_what_is_known_and_the_file_wins
     assert_eq!(catalog.get("anthropic", "claude-opus-5-5").unwrap(), known, "a curated entry is not replaced");
     assert!(catalog.list().filter(|m| m.provider == "anthropic").count() >= 7);
 }
+
+#[test]
+fn every_service_that_cannot_be_connected_says_why_and_cloudflare_builds_from_its_two_settings() {
+    let services = Services::embedded().unwrap();
+    let mut left = Vec::new();
+    for service in services.all() {
+        match (service.provider_kind(), service.unsupported_reason()) {
+            (Some(_), None) => {}
+            (None, Some(reason)) => {
+                assert!(reason.len() > 20, "{}: {reason}", service.id);
+                left.push(service.id.as_str());
+            }
+            other => panic!("{}: {other:?}", service.id),
+        }
+    }
+    left.sort_unstable();
+    assert_eq!(
+        left,
+        ["gitlab", "google-vertex-anthropic", "sap-ai-core", "watsonx"],
+        "what is not there yet is a short, known list"
+    );
+    let cloudflare = services.get("cloudflare-ai-gateway").unwrap();
+    let values = BTreeMap::from([
+        ("account".to_string(), "a1b2c3".to_string()),
+        ("gateway".to_string(), "my-gateway".to_string()),
+    ]);
+    let config = cloudflare.provider_config(None, &values).unwrap();
+    assert_eq!(config.base_url.as_deref(), Some("https://gateway.ai.cloudflare.com/v1/a1b2c3/my-gateway/compat"));
+    assert_eq!(config.kind, ProviderKind::OpenaiChat);
+    for hostile in ["a/b", "a b", "../x", ""] {
+        let values =
+            BTreeMap::from([("account".to_string(), hostile.to_string()), ("gateway".to_string(), "g".to_string())]);
+        assert!(cloudflare.provider_config(None, &values).is_err(), "{hostile:?}");
+    }
+}
