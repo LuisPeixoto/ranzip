@@ -4,7 +4,7 @@ name: End-to-end
 # found the WebView2 debugging port on the runner (the issue linked in docs/testing.md), so both start the app and wait for it to say it has loaded. Every run uses a throwaway data folder. A failing scenario uploads a screenshot and the page's source.
 on:
   push:
-    branches: [main, test/e2e-phase-14]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
