@@ -336,6 +336,9 @@ impl Service {
     /// The kind of provider this service becomes, when ZORIX can speak its protocol in this version.
     pub fn provider_kind(&self) -> Option<ProviderKind> {
         match self.kind.as_str() {
+            // The two local servers have their own listings.
+            "openai-chat" if self.id == "lmstudio" => Some(ProviderKind::Lmstudio),
+            "openai-chat" if self.id == "vllm" => Some(ProviderKind::Vllm),
             "openai-chat" => Some(ProviderKind::OpenaiChat),
             "anthropic-compatible" => Some(ProviderKind::AnthropicCompatible),
             "anthropic" => Some(ProviderKind::Anthropic),
