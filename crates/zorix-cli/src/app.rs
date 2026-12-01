@@ -13,7 +13,7 @@ use zorix_store::{
 };
 use zorix_tools::{BuiltinConfig, register_builtin};
 
-use zorix_providers::{ProvidersConfig, Router, SecretStore, build_router, config_path};
+use zorix_providers::{ProvidersConfig, Router, SecretStore, config_path};
 
 use crate::cli::{ModelArgs, ModelChoice};
 
@@ -139,9 +139,8 @@ fn sim(choice: Option<&ModelChoice>) -> Result<Arc<dyn ModelGateway>, CliError> 
 pub fn open_router(home: &Path, args: &ModelArgs) -> Result<Arc<Router>, CliError> {
     let config = load_config(home)?;
     let accounts = connect(home, &config)?;
-    let router = build_router(&config, accounts.secrets(), Some(sim(args.model.as_ref())?), args.local_only)
-        .map_err(CliError)?
-        .with_accounts(Arc::new(accounts));
+    let router = zorix_connect::build_router(&config, &accounts, Some(sim(args.model.as_ref())?), args.local_only)
+        .map_err(CliError)?;
     Ok(Arc::new(router))
 }
 

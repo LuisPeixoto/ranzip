@@ -1,0 +1,16 @@
+{
+  "file": "services.json",
+  "size": 1544463,
+  "sha256": "08edb306feb0350da1e94a66da649c5d47b897ab0894dc815a3cf6dc5b60292e",
+  "as_of": "2026-12-01",
+  "services": 310,
+  "models": 8140,
+  "left_out": 5,
+  "models_left_out": {
+    "deprecated": 454,
+    "other_types": 332,
+    "not_text": 3,
+    "other_protocol": 473,
+    "no_limit": 7
+  }
+}

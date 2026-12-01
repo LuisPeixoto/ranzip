@@ -62,7 +62,20 @@ pub fn build_router(
     local_only: bool,
 ) -> Result<Router, String> {
     config.validate()?;
-    let catalog = Arc::new(catalog_for(config)?);
+    let catalog = catalog_for(config)?;
+    build_router_with(config, secrets, sim, local_only, catalog)
+}
+
+/// The same, with a catalogue made by the caller (the one that adds the models of the services a person connected).
+pub fn build_router_with(
+    config: &ProvidersConfig,
+    secrets: Arc<dyn SecretStore>,
+    sim: Option<Arc<dyn ModelGateway>>,
+    local_only: bool,
+    catalog: Catalog,
+) -> Result<Router, String> {
+    config.validate()?;
+    let catalog = Arc::new(catalog);
     let mut entries: Vec<ProviderEntry> = Vec::new();
     for instance in config.instances().into_iter().filter(|p| p.enabled) {
         let url = validate_base_url(instance.url()).map_err(|e| format!("Provider “{}”: {e}", instance.name))?;
