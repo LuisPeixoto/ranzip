@@ -14,6 +14,7 @@ use crate::agent::AgentSlug;
 use crate::error::{Error, Result};
 use crate::ids::{ExecutionId, ProjectId, TaskId, TenantId, WorkflowRunId};
 use crate::time::Timestamp;
+use crate::workflow::When;
 
 /// Most projects one tenant keeps.
 pub const MAX_PROJECTS: usize = 100;
@@ -461,6 +462,9 @@ pub struct Task {
     pub description: String,
     /// The state, which decides what happens to it.
     pub state: TaskState,
+    /// When it comes back, if it does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<Repeat>,
     /// The lane it was put in, when the project has its own. It counts only while it is of the task's state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lane: Option<String>,
@@ -535,6 +539,7 @@ impl Task {
             run_requested: None,
             workflow_run: None,
             lane: None,
+            repeat: None,
             rank: 0,
             revision: 0,
             created_at: now,
@@ -714,6 +719,22 @@ pub fn check_lanes(lanes: &[ProjectLane]) -> std::result::Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A task that comes back: at each time, a copy of it is made (ADR-0069).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Repeat {
+    /// When.
+    pub when: When,
+    /// The time zone; the computer's when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timezone: Option<String>,
+    /// The next time.
+    pub next_at: Timestamp,
+    /// Times that passed while nothing was running.
+    #[serde(default)]
+    pub missed: u32,
 }
 
 /// One project.
@@ -918,6 +939,11 @@ pub enum ProjectEventKind {
         /// Its title.
         title: String,
     },
+    /// Made as the next one of a repeating task.
+    Repeated {
+        /// The task it is a copy of.
+        from: TaskKey,
+    },
     /// Moved to another lane of the same state.
     LaneChanged {
         /// The lane's name before.
@@ -1026,6 +1052,8 @@ pub trait ProjectStore: Send + Sync {
     async fn task(&self, tenant: &TenantId, key: &TaskKey) -> Result<Option<Task>>;
     /// The tasks of a project, by rank.
     async fn tasks(&self, tenant: &TenantId, project: ProjectId) -> Result<Vec<Task>>;
+    /// Repeating tasks of active projects whose next time is not after `now`.
+    async fn repeats_due(&self, tenant: &TenantId, now: Timestamp) -> Result<Vec<Task>>;
     /// The tasks of active projects that are in a lane.
     async fn tasks_in_state(&self, tenant: &TenantId, state: TaskState) -> Result<Vec<Task>>;
     /// Delete a task. The tasks that depended on it stop waiting for it.
