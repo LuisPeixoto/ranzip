@@ -137,7 +137,19 @@
     "components/ScreenWorkforceDepartments/README.md",
     "components/ScreenWorkforceDepartments/preview.html",
     "components/ScreenOrgImport/README.md",
-    "components/ScreenOrgImport/preview.html"
+    "components/ScreenOrgImport/preview.html",
+    "components/ScreenConnectProvider/README.md",
+    "components/ScreenConnectProvider/preview.html",
+    "components/ScreenConnectCloud/README.md",
+    "components/ScreenConnectCloud/preview.html",
+    "components/ScreenProviderAccounts/README.md",
+    "components/ScreenProviderAccounts/preview.html",
+    "components/ScreenLocalServers/README.md",
+    "components/ScreenLocalServers/preview.html",
+    "components/ScreenKeyCommand/README.md",
+    "components/ScreenKeyCommand/preview.html",
+    "components/ScreenCatalogueUpdate/README.md",
+    "components/ScreenCatalogueUpdate/preview.html"
   ],
   "libraries": [],
   "components": [
@@ -669,6 +681,42 @@
       "name": "ScreenOrgImport",
       "group": "Screens",
       "summary": "The preview of an org file or CSV, row by row, before anything changes.",
+      "page": true
+    },
+    {
+      "name": "ScreenConnectProvider",
+      "group": "Screens",
+      "summary": "Choose a service by name, then how to sign in: a key, a variable, or a command you wrote.",
+      "page": true
+    },
+    {
+      "name": "ScreenConnectCloud",
+      "group": "Screens",
+      "summary": "The clouds have their own ways to sign in: profiles, single sign-on, service principals, service accounts.",
+      "page": true
+    },
+    {
+      "name": "ScreenProviderAccounts",
+      "group": "Screens",
+      "summary": "A provider can have several accounts; one is in use. Each model can be turned off and has its variants.",
+      "page": true
+    },
+    {
+      "name": "ScreenLocalServers",
+      "group": "Screens",
+      "summary": "Ollama, LM Studio and vLLM are found at their usual ports; the last good list is kept while one is off.",
+      "page": true
+    },
+    {
+      "name": "ScreenKeyCommand",
+      "group": "Screens",
+      "summary": "A key printed by a command you wrote runs code, so the exact command is shown and approved first.",
+      "page": true
+    },
+    {
+      "name": "ScreenCatalogueUpdate",
+      "group": "Screens",
+      "summary": "The catalogue of services is updated only when you ask, and you see what changes before you keep it.",
       "page": true
     }
   ],
