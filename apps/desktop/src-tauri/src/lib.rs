@@ -49,6 +49,7 @@ pub fn run() {
             project_commands::projects_overview,
             project_commands::project_create,
             project_commands::project_update,
+            project_commands::project_set_lanes,
             project_commands::project_remove,
             project_commands::project_board,
             project_commands::project_ask,

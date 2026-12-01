@@ -42,22 +42,22 @@ class ProjectsStore {
   index = $state<TaskIndexRow[]>([]);
   error = $state("");
   /** A move that would stop a run that is going, waiting for a yes. */
-  pendingStop = $state<{ key: string; to: TaskState; index: number | null; note: string | null } | null>(null);
+  pendingStop = $state<{ key: string; to: TaskState; index: number | null; note: string | null; lane: string | null } | null>(null);
 
   /**
    * Move a task. A move that would stop a run asks first (`pendingStop`); anything else that goes wrong is said, and the board is
    * read again so it shows what is true.
    */
-  async move(key: string, to: TaskState, index: number | null = null, note: string | null = null, cancel = false): Promise<boolean> {
+  async move(key: string, to: TaskState, index: number | null = null, note: string | null = null, cancel = false, lane: string | null = null): Promise<boolean> {
     try {
-      await taskMove(key, { to, index, note, cancel_run: cancel });
+      await taskMove(key, { to, lane, index, note, cancel_run: cancel });
       this.pendingStop = null;
       await Promise.all([this.refreshBoard(), this.refreshNeeds()]);
       return true;
     } catch (e) {
       const message = errorText(e);
       if (message.includes(RUN_GOING) && !cancel) {
-        this.pendingStop = { key, to, index, note };
+        this.pendingStop = { key, to, index, note, lane };
       } else {
         toast.err(message.replace(RUN_GOING, "").trim());
       }

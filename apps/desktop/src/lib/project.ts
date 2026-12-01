@@ -1,6 +1,6 @@
 // Projects and tasks: the pure rules the screens use. Dates are days with no time zone ("2026-12-20"); the rules that decide
 // anything (moves, runs, approvals) live in Rust. Tested in project.test.ts.
-import type { Counts, NeedsYou, ProjectEvent, TaskPriority, TaskState, TaskView, Who } from "./api.ts";
+import type { Counts, NeedsYou, ProjectEvent, ProjectLane, TaskPriority, TaskState, TaskView, Who } from "./api.ts";
 import type { UiTone } from "./ui/tone.ts";
 import { fmt, t } from "./i18n/index.ts";
 
@@ -19,6 +19,27 @@ export const LANES: Lane[] = [
   { id: "review", name: t("common.review"), tone: "warn" },
   { id: "done", name: t("common.done"), tone: "ok" },
 ];
+
+/** A column of a project's board. `counts_as` is the state its tasks are in. */
+export interface BoardLane {
+  id: string;
+  name: string;
+  tone: UiTone;
+  counts_as: TaskState;
+}
+
+/** The project's own lanes, or the usual four. */
+export function boardLanes(project: { lanes?: ProjectLane[] } | null | undefined): BoardLane[] {
+  const own = project?.lanes ?? [];
+  if (own.length === 0) return LANES.map((l) => ({ ...l, counts_as: l.id }));
+  return own.map((l) => ({ ...l, tone: LANE_TONE[l.counts_as] }));
+}
+
+/** The lane a task is in: its own while that is of its state, else the first of its state (as the core decides). */
+export function laneOf(lanes: BoardLane[], task: { state: TaskState; lane?: string | null }): BoardLane {
+  const ofState = lanes.filter((l) => l.counts_as === task.state);
+  return ofState.find((l) => l.id === task.lane) ?? ofState[0] ?? lanes[0];
+}
 
 export const LANE_NAME: Record<TaskState, string> = { backlog: t("project.backlog"), in_progress: t("project.inProgress"), review: t("common.review"), done: t("common.done") };
 export const LANE_TONE: Record<TaskState, UiTone> = { backlog: "muted", in_progress: "info", review: "warn", done: "ok" };
@@ -107,10 +128,10 @@ export function filterTasks(views: TaskView[], filter: Filter): TaskView[] {
   }
 }
 
-export function byLane(views: TaskView[]): Record<TaskState, TaskView[]> {
-  const out: Record<TaskState, TaskView[]> = { backlog: [], in_progress: [], review: [], done: [] };
-  for (const view of views) out[view.task.state].push(view);
-  for (const lane of LANES) out[lane.id].sort((a, b) => a.task.rank - b.task.rank || keyNumber(a.task.key) - keyNumber(b.task.key));
+export function byLane(views: TaskView[], lanes: BoardLane[] = boardLanes(null)): Record<string, TaskView[]> {
+  const out: Record<string, TaskView[]> = Object.fromEntries(lanes.map((l) => [l.id, [] as TaskView[]]));
+  for (const view of views) out[laneOf(lanes, view.task).id].push(view);
+  for (const lane of lanes) out[lane.id].sort((a, b) => a.task.rank - b.task.rank || keyNumber(a.task.key) - keyNumber(b.task.key));
   return out;
 }
 
@@ -369,6 +390,7 @@ export function eventGroup(event: ProjectEvent): EventGroup {
   if (k.type === "moved" && k.approved_by) return "approvals";
   switch (k.type) {
     case "moved":
+    case "lane_changed":
     case "task_created":
     case "assigned":
       return "moves";
@@ -401,6 +423,8 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
       return `${who} added ${task}: ${k.title}`;
     case "task_edited":
       return `${who} changed ${task}`;
+    case "lane_changed":
+      return t("project.movedFromTo", { who, task, from: k.from, to: k.to });
     case "moved":
       return `${who} ${k.approved_by ? t("project.askedToMove") : "moved"} ${task} ${k.approved_by ? "to" : `from ${LANE_NAME[k.from]} to`} ${LANE_NAME[k.to]}${k.note ? `: “${k.note}”` : ""}`;
     case "assigned":

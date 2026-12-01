@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
   import type { Deliverable, TaskView } from "../../api.ts";
-  import { LANE_NAME, LANE_TONE, clock, dayLabel, todayOf } from "../../project.ts";
+  import { type BoardLane, laneOf, clock, dayLabel, todayOf } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -9,7 +9,7 @@
   import WhoAvatar from "./WhoAvatar.svelte";
 
   /** What the project produced, by task: an agent's answer, a link, a file. An answer opens in place. */
-  let { views, onopen }: { views: TaskView[]; onopen: (key: string) => void } = $props();
+  let { lanes, views, onopen }: { lanes: BoardLane[]; views: TaskView[]; onopen: (key: string) => void } = $props();
 
   let openId = $state<string | null>(null);
   const groups = $derived(
@@ -47,7 +47,7 @@
         <div class="mb-2 flex items-center gap-2.5">
           <button type="button" class="mono text-xs text-faint outline-none hover:text-fg focus-visible:underline" onclick={() => onopen(task.key)}>{task.key}</button>
           <span class="font-semibold">{task.title}</span>
-          <Badge tone={LANE_TONE[task.state]}>{LANE_NAME[task.state]}</Badge>
+          <Badge tone={laneOf(lanes, task).tone}>{laneOf(lanes, task).name}</Badge>
           {#if task.assignee}<span class="ml-auto"><WhoAvatar who={task.assignee} /></span>{/if}
         </div>
         <ul class="divide-y divide-line-soft overflow-hidden rounded-2xl border border-line bg-panel shadow-card" role="list">

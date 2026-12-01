@@ -1352,6 +1352,8 @@ export interface Task {
   title: string;
   description: string;
   state: TaskState;
+  /** The lane it was put in, when the project has its own. */
+  lane?: string | null;
   priority: TaskPriority;
   assignee: Who | null;
   progress: number;
@@ -1375,6 +1377,12 @@ export interface TaskView {
   working: boolean;
 }
 
+export interface ProjectLane {
+  id: string;
+  name: string;
+  counts_as: TaskState;
+}
+
 export interface Project {
   id: string;
   key: string;
@@ -1385,6 +1393,8 @@ export interface Project {
   due: string | null;
   cost_limit_micros: number | null;
   archived: boolean;
+  /** The board's own lanes; empty for the usual four. */
+  lanes?: ProjectLane[];
   next_task: number;
   created_at: number;
   updated_at: number;
@@ -1416,6 +1426,7 @@ export type ProjectEventKind =
   | { type: "project_archived"; archived: boolean }
   | { type: "task_created"; title: string }
   | { type: "task_edited" }
+  | { type: "lane_changed"; from: string; to: string }
   | { type: "moved"; from: TaskState; to: TaskState; approved_by?: string; note?: string }
   | { type: "assigned"; to?: Who }
   | { type: "run_started"; execution: string }
@@ -1493,6 +1504,7 @@ export interface NewTaskRequest {
   title: string;
   description?: string;
   state?: TaskState | null;
+  lane?: string | null;
   priority?: TaskPriority;
   assignee?: Who | null;
   start?: string | null;
@@ -1515,6 +1527,7 @@ export interface TaskFields {
 
 export interface TaskMove {
   to: TaskState;
+  lane?: string | null;
   index?: number | null;
   note?: string | null;
   cancel_run?: boolean;
@@ -1552,6 +1565,8 @@ export const projectsOverview = (archived = false) =>
   invoke<ProjectCard[]>("projects_overview", { archived }).then((cards) => cards.map((c) => ({ ...c, project: fillProject(c.project) })));
 export const projectCreate = (request: NewProjectRequest) => invoke<Project>("project_create", { new: request }).then(fillProject);
 export const projectUpdate = (key: string, fields: ProjectFields) => invoke<Project>("project_update", { key, fields }).then(fillProject);
+export const projectSetLanes = (key: string, lanes: { id: string | null; name: string; counts_as: TaskState }[]) =>
+  invoke<Project>("project_set_lanes", { key, lanes }).then(fillProject);
 export const projectRemove = (key: string) => invoke<void>("project_remove", { key });
 export const projectBoard = (key: string) =>
   invoke<Board>("project_board", { key }).then((b) => ({ ...b, project: fillProject(b.project), tasks: b.tasks.map(fillView) }));

@@ -1,30 +1,37 @@
 <script lang="ts">
-  import type { TaskState, TaskView } from "../../api.ts";
-  import { LANES, PRIORITY, byLane, cardStatus, dueLabel, linkLabel } from "../../project.ts";
+  import type { TaskView } from "../../api.ts";
+  import { type BoardLane, PRIORITY, byLane, cardStatus, dueLabel, linkLabel } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
   import { AvatarStack, TaskBoard, TaskCard } from "../../ui/index.ts";
   import WhoAvatar from "./WhoAvatar.svelte";
 
-  /** The board: a card per task in four lanes. A drop says which lane and place; the rules (a run starting, a run stopping) are Rust's. */
+  /** The board: a card per task in the project's lanes. A drop says which lane and place; the rules (a run starting, a run stopping) are Rust's. */
   let {
+    lanes,
     views,
     manager,
     today,
     onopen,
     onadd,
-  }: { views: TaskView[]; manager: string | null; today: string; onopen: (key: string) => void; onadd: (lane: TaskState) => void } = $props();
+  }: { lanes: BoardLane[]; views: TaskView[]; manager: string | null; today: string; onopen: (key: string) => void; onadd: (lane: string) => void } = $props();
 
-  const items = $derived(
-    LANES.flatMap((lane) => byLane(views)[lane.id].map((view) => ({ id: view.task.key, lane: lane.id as string, label: view.task.key, view }))),
-  );
+  const items = $derived.by(() => {
+    const grouped = byLane(views, lanes);
+    return lanes.flatMap((lane) => grouped[lane.id].map((view) => ({ id: view.task.key, lane: lane.id, label: view.task.key, view })));
+  });
+
+  function drop(key: string, laneId: string, index: number) {
+    const lane = lanes.find((l) => l.id === laneId);
+    if (lane) void projects.move(key, lane.counts_as, index, null, false, lane.id);
+  }
 </script>
 
 <TaskBoard
-  lanes={LANES}
+  {lanes}
   {items}
   onopen={(item) => onopen(item.id)}
-  onadd={(lane) => onadd(lane as TaskState)}
-  onmove={(item, lane, index) => void projects.move(item.id, lane as TaskState, index)}
+  {onadd}
+  onmove={(item, lane, index) => drop(item.id, lane, index)}
 >
   {#snippet card(item, dragging, open)}
     {@const task = item.view.task}

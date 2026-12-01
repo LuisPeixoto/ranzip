@@ -4,8 +4,8 @@ use serde::Serialize;
 use tauri::State;
 use zorix_core::{DeliverableKind, ExecutionId, Project, ProjectEvent, ProjectKey, Task, TaskKey};
 use zorix_projects::{
-    Board, LinkState, Move, NewProject, NewTask, ProjectCard, ProjectFields, TaskDetail, TaskFields, TaskIndexRow,
-    TaskNeed,
+    Board, LaneDraft, LinkState, Move, NewProject, NewTask, ProjectCard, ProjectFields, TaskDetail, TaskFields,
+    TaskIndexRow, TaskNeed,
 };
 
 use crate::state::AppState;
@@ -41,6 +41,15 @@ pub async fn project_update(
     fields: ProjectFields,
 ) -> Result<Project, UiError> {
     state.services()?.projects.update_project(&project_key(&key)?, fields, None).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn project_set_lanes(
+    state: State<'_, AppState>,
+    key: String,
+    lanes: Vec<LaneDraft>,
+) -> Result<Project, UiError> {
+    state.services()?.projects.set_lanes(&project_key(&key)?, lanes, None).await.map_err(text)
 }
 
 #[tauri::command]

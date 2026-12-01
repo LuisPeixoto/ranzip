@@ -1,11 +1,12 @@
 <script lang="ts">
   import { t as tr } from "../../i18n/index.ts";
-  import { type TaskState, errorText, projectAsk } from "../../api.ts";
-  import { FILTERS, type Filter, type Scale, countOf, dueLabel, filterTasks, progressOf, todayOf, whoKey } from "../../project.ts";
+  import { errorText, projectAsk } from "../../api.ts";
+  import { FILTERS, type Filter, type Scale, boardLanes, countOf, dueLabel, filterTasks, progressOf, todayOf, whoKey } from "../../project.ts";
   import { PROJECT_TABS, type ProjectTab, projects } from "../../stores/projects.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { AvatarStack, Badge, Button, Callout, Chip, Field, Icon, IconButton, Modal, Segmented, Skeleton, Sparkbar, Tabs, Textarea } from "../../ui/index.ts";
+  import LanesModal from "./LanesModal.svelte";
   import NewProjectModal from "./NewProjectModal.svelte";
   import NewTaskModal from "./NewTaskModal.svelte";
   import ProjectBoard from "./ProjectBoard.svelte";
@@ -26,7 +27,8 @@
   let filter = $state<Filter>("everyone");
   let scale = $state<Scale>("weeks");
   let adding = $state(false);
-  let lane = $state<TaskState>("backlog");
+  let lane = $state<string>("backlog");
+  let editingLanes = $state(false);
   let editing = $state(false);
   let asking = $state(false);
   let prompt = $state("");
@@ -59,8 +61,9 @@
   const due = $derived(dueLabel(project?.due ?? null, today));
   const tabs = $derived(PROJECT_TABS.map((t) => ({ value: t, label: t === "board" ? tr("projects.projectPage.board") : t === "list" ? tr("projects.projectPage.list") : t === "timeline" ? tr("projects.projectPage.timeline") : t === "deliverables" ? tr("projects.projectPage.deliverables") : tr("projects.projectPage.history"), count: t === "deliverables" ? deliverableCount : undefined })));
 
+  const lanes = $derived(boardLanes(project));
   const open = (taskKey: string) => projects.openTask(taskKey);
-  const add = (to: TaskState) => {
+  const add = (to: string) => {
     lane = to;
     adding = true;
   };
@@ -126,7 +129,8 @@
             <Button icon="gauge" disabled={project.archived} onclick={() => (asking = true)}>{tr("projects.projectPage.ask", { managerName })}</Button>
           {/if}
           <IconButton label={tr("projects.projectPage.projectSettings")} icon="sliders" variant="secondary" onclick={() => (editing = true)} />
-          <Button variant="primary" icon="plus" disabled={project.archived} onclick={() => add("backlog")}>{tr("projects.projectPage.newTask")}</Button>
+          <Button icon="sliders" disabled={project.archived} onclick={() => (editingLanes = true)}>{tr("projects.projectPage.editLanes")}</Button>
+          <Button variant="primary" icon="plus" disabled={project.archived} onclick={() => add(lanes[0].id)}>{tr("projects.projectPage.newTask")}</Button>
         </div>
       </header>
 
@@ -145,13 +149,13 @@
         {#if countOf(counts) === 0}
           <Callout tone="info" title={tr("projects.projectPage.noTasksYet")}>{tr("projects.projectPage.addTheFirstTask")}</Callout>
         {/if}
-        <div class="mt-3"><ProjectBoard views={shown} {manager} {today} onopen={open} onadd={add} /></div>
+        <div class="mt-3"><ProjectBoard {lanes} views={shown} {manager} {today} onopen={open} onadd={add} /></div>
       {:else if tab === "list"}
-        <ProjectList views={shown} {manager} {today} onopen={open} onadd={add} />
+        <ProjectList {lanes} views={shown} {manager} {today} onopen={open} onadd={add} />
       {:else if tab === "timeline"}
         <ProjectTimeline {views} {today} {scale} onopen={open} />
       {:else if tab === "deliverables"}
-        <ProjectDeliverables {views} onopen={open} />
+        <ProjectDeliverables {lanes} {views} onopen={open} />
       {:else}
         <ProjectHistory project={project.key} onopen={open} />
       {/if}
@@ -159,8 +163,9 @@
       {#if projects.taskKey}
         {#key projects.taskKey}<TaskDrawer bind:open={drawer} taskKey={projects.taskKey} {project} {views} onask={() => (asking = true)} />{/key}
       {/if}
-      <NewTaskModal bind:open={adding} project={project.key} {lane} tasks={views} onadded={(k) => { void projects.refreshBoard(); open(k); }} />
+      <NewTaskModal bind:open={adding} project={project.key} {lanes} {lane} tasks={views} onadded={(k) => { void projects.refreshBoard(); open(k); }} />
       <NewProjectModal bind:open={editing} {project} />
+      <LanesModal bind:open={editingLanes} {project} onsaved={() => void projects.refreshBoard()} />
 
       <Modal bind:open={asking} title={tr("projects.projectPage.ask", { managerName })} icon="gauge" size="md">
         <p class="mb-3 text-sm text-muted">{tr("projects.projectPage.readsTheProjectS", { managerName })}</p>
@@ -182,7 +187,7 @@
             icon="x"
             onclick={() => {
               const p = projects.pendingStop;
-              if (p) void projects.move(p.key, p.to, p.index, p.note, true);
+              if (p) void projects.move(p.key, p.to, p.index, p.note, true, p.lane);
             }}>{tr("projects.projectPage.stopItAndMove")}</Button
           >
         {/snippet}
