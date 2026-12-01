@@ -228,6 +228,62 @@ impl OrgStore for SqliteOrgStore {
         })
     }
 
+    async fn apply_org(
+        &self,
+        tenant: &TenantId,
+        settings: &OrgSettings,
+        workers: &[(Worker, Option<u64>)],
+        events: &[OrgEventDraft],
+    ) -> Result<bool> {
+        settings.validate()?;
+        for (worker, _) in workers {
+            worker.validate()?;
+        }
+        self.with(|db| {
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
+            tx.execute(
+                "INSERT INTO org_settings (tenant, doc) VALUES (?1, ?2) ON CONFLICT(tenant) DO UPDATE SET doc = excluded.doc",
+                params![tenant.as_str(), encode(settings)?],
+            )
+            .map_err(storage)?;
+            for (worker, expected) in workers {
+                let written = match expected {
+                    None => tx
+                        .execute(
+                            "INSERT INTO workers (tenant, agent, revision, hired_at, doc) VALUES (?1, ?2, 1, ?3, ?4)
+                             ON CONFLICT DO NOTHING",
+                            params![tenant.as_str(), worker.agent.as_str(), worker.hired_at.millis(), encode(worker)?],
+                        )
+                        .map_err(storage)?,
+                    Some(revision) => tx
+                        .execute(
+                            "UPDATE workers SET revision = revision + 1, doc = ?1 WHERE tenant = ?2 AND agent = ?3 AND revision = ?4",
+                            params![
+                                encode(worker)?,
+                                tenant.as_str(),
+                                worker.agent.as_str(),
+                                i64::try_from(*revision).map_err(storage)?
+                            ],
+                        )
+                        .map_err(storage)?,
+                };
+                // Dropping the transaction undoes everything written before.
+                if written == 0 {
+                    return Ok(false);
+                }
+            }
+            let count: i64 = tx
+                .query_row("SELECT COUNT(*) FROM workers WHERE tenant = ?1", [tenant.as_str()], |r| r.get(0))
+                .map_err(storage)?;
+            if count > MAX_WORKERS as i64 {
+                return Err(invalid(format!("A tenant keeps at most {MAX_WORKERS} workers.")));
+            }
+            insert_events(&tx, tenant, events)?;
+            tx.commit().map_err(storage)?;
+            Ok(true)
+        })
+    }
+
     async fn remove_worker(&self, tenant: &TenantId, agent: &AgentSlug, events: &[OrgEventDraft]) -> Result<bool> {
         self.with(|db| {
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;

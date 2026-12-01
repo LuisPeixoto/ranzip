@@ -10,14 +10,15 @@ use zorix_core::{
     AgentSlug, AutonomyLevel, Day, Department, OrgSettings, SystemClock, TenantId, Timestamp, WorkerKind,
 };
 use zorix_store::{SqliteAgentStore, SqliteOrgStore, SqliteProjectStore, SqliteRepository, database_path};
+use zorix_workforce::import::{ChangedField, RowAction, RowChange};
 use zorix_workforce::{
     ActivityLine, NewWorker, Overview, SettingsFields, WorkerDetail, WorkerFields, WorkerView, WorkforceService,
 };
 
 use crate::app::{CliError, open_engine};
 use crate::cli::{
-    ActivityArgs, DeptCommand, NoticesArgs, OrgCommand, OrgSettingsArgs, WorkerAskArgs, WorkerCommand, WorkerEditArgs,
-    WorkerHireArgs, WorkerLevelArgs, WorkerScheduleArgs,
+    ActivityArgs, DeptCommand, NoticesArgs, OrgCommand, OrgImportArgs, OrgSettingsArgs, WorkerAskArgs, WorkerCommand,
+    WorkerEditArgs, WorkerHireArgs, WorkerLevelArgs, WorkerScheduleArgs,
 };
 use crate::follow::{Exit, Printer};
 use crate::projects::NoEngine;
@@ -259,6 +260,73 @@ fn print_detail(d: &WorkerDetail) {
 // ---------------------------------------------------------------------------------------------------------------------
 // org
 
+/// "level: ask → full", for the terminal.
+fn change_text(change: &RowChange) -> String {
+    let (what, empty) = match change.field {
+        ChangedField::Level => ("level", "none"),
+        ChangedField::Budget => ("weekly budget", "no limit"),
+        ChangedField::StillAsk => ("always asks", "nothing"),
+        ChangedField::Manager => ("manager", "no"),
+        ChangedField::TaskTime => ("minutes for a task", "none"),
+    };
+    let value = |v: &Option<String>| match (v, change.field) {
+        (Some(v), ChangedField::Budget) => v.parse().map_or_else(|_| v.clone(), usd),
+        (Some(v), _) => v.clone(),
+        (None, _) => empty.to_string(),
+    };
+    match &change.before {
+        None if change.after.is_some() && change.field != ChangedField::StillAsk => {
+            format!("{what}: {}", value(&change.after))
+        }
+        _ => format!("{what}: {} → {}", value(&change.before), value(&change.after)),
+    }
+}
+
+async fn import(service: &WorkforceService, printer: Printer, args: OrgImportArgs) -> Result<(), CliError> {
+    let read = |e: std::io::Error| CliError(format!("{} could not be read: {e}", args.file.display()));
+    if std::fs::metadata(&args.file).map_err(read)?.len() > zorix_workforce::import::MAX_FILE_BYTES as u64 {
+        return Err(CliError("An org file is at most 1 MB.".into()));
+    }
+    let text = std::fs::read_to_string(&args.file).map_err(read)?;
+    let mut preview = service.preview_org(&text).await?;
+    if args.apply && preview.valid() {
+        preview = service.import_org(&text, &preview.fingerprint, &by()).await?;
+    }
+    if printer.json {
+        print_json(&preview)?;
+    } else {
+        for row in &preview.rows {
+            let what = match row.action {
+                RowAction::None => "no change".to_string(),
+                RowAction::Update => "update".to_string(),
+                RowAction::Hire => "hire".to_string(),
+                RowAction::HireTeam => "hire team".to_string(),
+                RowAction::Error => format!("error: {}", row.problem.as_deref().unwrap_or_default()),
+            };
+            let changes: Vec<String> = row.changes.iter().map(change_text).collect();
+            let changes = if changes.is_empty() { String::new() } else { format!(" ({})", changes.join("; ")) };
+            println!("{:<20} {what}{changes}", row.name);
+        }
+        for name in &preview.new_departments {
+            println!("New department: {name}");
+        }
+        if let Some(problem) = &preview.problem {
+            println!("{problem}");
+        }
+    }
+    if !preview.valid() {
+        return Err(CliError("Nothing was changed: fix what is marked.".into()));
+    }
+    if !printer.json {
+        match (args.apply, preview.changes) {
+            (true, n) => println!("Applied {n} change{}.", if n == 1 { "" } else { "s" }),
+            (false, 0) => println!("Nothing to change."),
+            (false, _) => println!("Nothing was changed yet. Add --apply to make these changes."),
+        }
+    }
+    Ok(())
+}
+
 pub async fn org(home: &Path, tenant: TenantId, printer: Printer, command: OrgCommand) -> Result<Exit, CliError> {
     let service = quiet_service(home, &tenant)?;
     match command {
@@ -272,6 +340,15 @@ pub async fn org(home: &Path, tenant: TenantId, printer: Printer, command: OrgCo
         }
         OrgCommand::Settings(args) => settings(&service, printer, args).await?,
         OrgCommand::Dept(command) => dept(&service, printer, command).await?,
+        OrgCommand::Export(args) => {
+            let text = service.export_org().await?;
+            match args.out {
+                Some(path) => std::fs::write(&path, text)
+                    .map_err(|e| CliError(format!("{} could not be written: {e}", path.display())))?,
+                None => print!("{text}"),
+            }
+        }
+        OrgCommand::Import(args) => import(&service, printer, args).await?,
         OrgCommand::Activity(ActivityArgs { limit }) => {
             let lines = service.activity(limit).await?;
             if printer.json {

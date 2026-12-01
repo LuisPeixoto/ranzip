@@ -2,6 +2,7 @@
 
 use tauri::State;
 use zorix_core::{AgentSlug, OrgReport, OrgSettings, Worker};
+use zorix_workforce::import::OrgPreview;
 use zorix_workforce::{ActivityLine, NewWorker, Notice, Overview, SettingsFields, WorkerDetail, WorkerFields};
 
 use crate::state::AppState;
@@ -25,6 +26,25 @@ pub async fn workforce_overview(state: State<'_, AppState>) -> Result<Overview, 
 #[tauri::command]
 pub async fn worker_detail(state: State<'_, AppState>, agent: String) -> Result<WorkerDetail, UiError> {
     state.services()?.workforce.detail(&slug(&agent)?).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn org_export(state: State<'_, AppState>) -> Result<String, UiError> {
+    state.services()?.workforce.export_org().await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn org_import_preview(state: State<'_, AppState>, contents: String) -> Result<OrgPreview, UiError> {
+    state.services()?.workforce.preview_org(&contents).await.map_err(text)
+}
+
+#[tauri::command]
+pub async fn org_import(
+    state: State<'_, AppState>,
+    contents: String,
+    fingerprint: String,
+) -> Result<OrgPreview, UiError> {
+    state.services()?.workforce.import_org(&contents, &fingerprint, "you").await.map_err(text)
 }
 
 #[tauri::command]

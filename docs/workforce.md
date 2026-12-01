@@ -55,6 +55,15 @@ still goes through `tasks.*`, so it asks or runs by the manager's level.
 A manager has a **schedule**: plan on Mondays at 09:00 and report on Fridays at 16:00. It is **off** until you turn it on, runs only while the app or `zorix serve` is open, does not catch up the
 slots that went by while it was off, and records a missed slot instead of running it late.
 
+## From a file
+
+*Import* (or `zorix org import FILE`) reads an `org/1` JSON file, as *Copy org file* or `zorix org export` writes it, or a CSV whose
+first line is exactly `name,role,department,reports_to,kind` (names are short names or what people call them; `reports_to` empty or
+`you`; `kind` `agent` or `team`). It shows row by row what would happen, including every change to a level, budget, *still asks* list or
+manager flag, and applies **all of it or none**, only while the organisation is still as it was shown. Agents and teams are never
+created, nobody is removed, and a department a JSON file lists is added when missing. A file is at most 1 MB. Decision:
+[ADR-0072](adr/0072-org-chart-import.md).
+
 ## The screens
 
 The *Workforce* entry of the sidebar opens the org chart, a list and the activity of the workers, with the selected worker's panel; a worker has a page with its figures, its autonomy, its schedule,
@@ -66,6 +75,7 @@ without asking at Notify, budget warnings); it does not count in the bell, becau
 ## The command line
 
 ```
+zorix org export [--out FILE] | import FILE [--apply]
 zorix org show | settings [--budget USD|none] [--level L] [--week-start DAY] | activity [--limit N] | notices [--read]
 zorix org dept add SLUG NAME [--description T] [--lead W] | edit SLUG [--name N] [--description T] [--lead W|none] | remove SLUG
 zorix worker list | show W | fire W | level W LEVEL | schedule W on|off
@@ -78,4 +88,4 @@ Everything but `plan` and `report` needs no engine, so it works while the app is
 
 ## Not here yet
 
-People other than you and hiring them, a daily budget (Phase 16, with the Command Center), importing an org chart.
+People other than you and hiring them, and a daily budget (Phase 16, with the Command Center).

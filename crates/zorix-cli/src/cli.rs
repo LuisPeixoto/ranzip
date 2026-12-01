@@ -2567,10 +2567,32 @@ pub enum OrgCommand {
     /// Departments: groups of workers.
     #[command(subcommand)]
     Dept(DeptCommand),
+    /// Write the organisation to a file.
+    Export(OrgExportArgs),
+    /// Show what a file (org/1 JSON, or a CSV) would change; apply it with --apply.
+    Import(OrgImportArgs),
     /// What the workers did, newest first.
     Activity(ActivityArgs),
     /// What is worth your eye: plans and reports, proposals, calls that ran without asking, budget warnings.
     Notices(NoticesArgs),
+}
+
+/// Options for `org export`.
+#[derive(Debug, Args)]
+pub struct OrgExportArgs {
+    /// Where to write it; printed when absent.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<std::path::PathBuf>,
+}
+
+/// Options for `org import`.
+#[derive(Debug, Args)]
+pub struct OrgImportArgs {
+    /// An org/1 JSON file, or a CSV with the columns name,role,department,reports_to,kind.
+    pub file: std::path::PathBuf,
+    /// Apply the changes (all of them, or none). Without it, they are only shown.
+    #[arg(long)]
+    pub apply: bool,
 }
 
 /// Options for `org settings`. Say `none` for no limit.

@@ -5,6 +5,7 @@
 //! schedules and budget notices moving while the desktop app or `zorix serve` is awake. The service implements
 //! [`zorix_projects::RunShaper`], so a task's run starts under its worker's level and limits.
 
+pub mod import;
 pub mod rules;
 pub mod runtime;
 pub mod service;

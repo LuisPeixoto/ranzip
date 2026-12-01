@@ -18,6 +18,7 @@ use zorix_projects::{NewProject, NewTask, ProjectService, RunShaper};
 use zorix_runtime::MemoryRepository;
 use zorix_store::{SqliteAgentStore, SqliteOrgStore, SqliteProjectStore};
 use zorix_workflows::launcher::{Outcome, RunRestrictor, RunStart, StepLauncher, Target, ToolCall};
+use zorix_workforce::import::{ChangedField, RowAction, RowChange};
 use zorix_workforce::{NewWorker, SettingsFields, WorkerFields, WorkforceService, org_tools};
 
 /// Wednesday 2026-11-18 12:00 UTC. The week of the tests starts on Monday 2026-11-16 00:00 UTC.
@@ -806,4 +807,64 @@ async fn moving_a_worker_changes_only_its_department_and_never_a_departments_lea
     let error = rig.service.move_to_department(&slug("atlas"), "research", "you").await.unwrap_err().to_string();
     assert!(error.contains("The lead of Operations"), "{error}");
     assert_eq!(rig.service.worker(&slug("atlas")).await.unwrap().department, "operations");
+}
+
+#[tokio::test]
+async fn an_org_chart_is_previewed_row_by_row_and_applied_all_or_nothing() {
+    let rig = rig(&["atlas", "forge", "scout"]).await;
+    rig.service.hire(new_worker("atlas", "operations", None, AutonomyLevel::Ask), "you").await.unwrap();
+    let csv = "name,role,department,reports_to,kind\n\
+        atlas,atlas role,Operations,you,agent\n\
+        forge,Engineering lead,engineering,atlas,\n\
+        pilot,Release helper,operations,atlas,agent\n";
+    let preview = rig.service.preview_org(csv).await.unwrap();
+    let actions: Vec<RowAction> = preview.rows.iter().map(|r| r.action).collect();
+    assert_eq!(actions, [RowAction::None, RowAction::Hire, RowAction::Error]);
+    assert!(preview.rows[2].problem.as_ref().unwrap().contains("pilot is not an agent here"));
+    assert!(!preview.valid());
+    assert!(rig.service.import_org(csv, &preview.fingerprint, "you").await.is_err());
+    assert_eq!(rig.service.workers().await.unwrap().len(), 1, "nothing was written");
+
+    let good = csv.replace("pilot,Release helper,operations,atlas,agent\n", "scout,Researcher,research,forge,agent\n");
+    let preview = rig.service.preview_org(&good).await.unwrap();
+    assert!(preview.valid() && preview.changes == 2, "{preview:?}");
+    // The organisation changes between looking and applying.
+    rig.service.hire(new_worker("scout", "research", None, AutonomyLevel::Ask), "you").await.unwrap();
+    let error = rig.service.import_org(&good, &preview.fingerprint, "you").await.unwrap_err().to_string();
+    assert!(error.contains("changed since you looked"), "{error}");
+
+    let preview = rig.service.preview_org(&good).await.unwrap();
+    rig.service.import_org(&good, &preview.fingerprint, "you").await.unwrap();
+    let scout = rig.service.worker(&slug("scout")).await.unwrap();
+    assert_eq!(scout.reports_to, Some(slug("forge")));
+}
+
+#[tokio::test]
+async fn a_file_that_widens_what_a_worker_may_do_says_so_and_the_rules_hold_for_the_whole_result() {
+    let rig = rig(&["atlas", "forge"]).await;
+    rig.service.hire(new_worker("atlas", "operations", None, AutonomyLevel::Ask), "you").await.unwrap();
+    rig.service.hire(new_worker("forge", "engineering", Some("atlas"), AutonomyLevel::Ask), "you").await.unwrap();
+    let exported = rig.service.export_org().await.unwrap();
+    assert_eq!(rig.service.preview_org(&exported).await.unwrap().changes, 0, "its own export changes nothing");
+
+    let mut file: serde_json::Value = serde_json::from_str(&exported).unwrap();
+    let row = |file: &serde_json::Value, name: &str| {
+        file["workers"].as_array().unwrap().iter().position(|w| w["agent"] == name).unwrap()
+    };
+    let atlas = row(&file, "atlas");
+    file["workers"][atlas]["autonomy"] = "full".into();
+    let preview = rig.service.preview_org(&file.to_string()).await.unwrap();
+    let changed = preview.rows.iter().find(|r| r.action == RowAction::Update).unwrap();
+    let expected = RowChange { field: ChangedField::Level, before: Some("ask".into()), after: Some("full".into()) };
+    assert_eq!(changed.changes, [expected]);
+
+    // A report freer than its manager is refused as a whole.
+    file["workers"][atlas]["autonomy"] = "ask".into();
+    let forge = row(&file, "forge");
+    file["workers"][forge]["autonomy"] = "full".into();
+    let preview = rig.service.preview_org(&file.to_string()).await.unwrap();
+    assert!(preview.problem.as_ref().unwrap().contains("freer than atlas"), "{preview:?}");
+    assert!(rig.service.import_org(&file.to_string(), &preview.fingerprint, "you").await.is_err());
+    file["surprise"] = 1.into();
+    assert!(rig.service.preview_org(&file.to_string()).await.is_err());
 }
