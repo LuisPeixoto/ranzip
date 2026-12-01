@@ -21,6 +21,15 @@ use crate::secrets::{ChainStore, EnvStore, KeychainStore, SecretStore};
 /// The model the default is built around when Anthropic has a key.
 pub const DEFAULT_ANTHROPIC_MODEL: &str = "anthropic/claude-opus-5-5";
 
+/// The environment variables keys may come from: the usual ones and each provider's `api_key_env`.
+pub fn env_store_for(config: &ProvidersConfig) -> EnvStore {
+    config
+        .instances()
+        .iter()
+        .filter_map(|p| p.api_key_env.as_ref().map(|var| (p.name.clone(), var.clone())))
+        .fold(EnvStore::new(), |env, (name, var)| env.with_variable(&name, &var))
+}
+
 /// The secret store the apps use: environment variables (including each provider's `api_key_env`), then the keychain.
 pub fn standard_secrets(config: &ProvidersConfig) -> Arc<dyn SecretStore> {
     secrets_with(config, true)
@@ -28,11 +37,7 @@ pub fn standard_secrets(config: &ProvidersConfig) -> Arc<dyn SecretStore> {
 
 /// The same, with the keychain left out when `keychain` is false (servers, CI and tests: `ZORIX_SECRETS=env`).
 pub fn secrets_with(config: &ProvidersConfig, keychain: bool) -> Arc<dyn SecretStore> {
-    let env = config
-        .instances()
-        .iter()
-        .filter_map(|p| p.api_key_env.as_ref().map(|var| (p.name.clone(), var.clone())))
-        .fold(EnvStore::new(), |env, (name, var)| env.with_variable(&name, &var));
+    let env = env_store_for(config);
     let mut stores: Vec<Arc<dyn SecretStore>> = vec![Arc::new(env)];
     if keychain {
         stores.push(Arc::new(KeychainStore::new()));

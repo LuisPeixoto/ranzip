@@ -36,9 +36,9 @@ pub use ollama::{EmbeddingModelInfo, OllamaGateway, OllamaOptions};
 pub use openai_chat::{OpenAiChatGateway, OpenAiChatOptions};
 pub use openai_responses::{OpenAiOptions, OpenAiResponsesGateway};
 pub use registry::{
-    Discovered, KeyStatus, ProviderStatus, build_router, catalog_for, discover_all, embedding_choices,
+    Discovered, KeyStatus, ProviderStatus, build_router, catalog_for, discover_all, embedding_choices, env_store_for,
     provider_statuses, secrets_with, standard_secrets,
 };
-pub use router::{Candidate, ProviderEntry, Resolved, Router};
-pub use secrets::{ChainStore, EnvStore, KeychainStore, MemoryStore, SecretError, SecretStore, get_async};
+pub use router::{AccountLabels, Candidate, ProviderEntry, Resolved, Router};
+pub use secrets::{ChainStore, EnvStore, KeychainStore, MemoryStore, NoKeychain, SecretError, SecretStore, get_async};
 pub use sse::{SseEvent, SseParser, SseReader};

@@ -506,6 +506,12 @@ impl ProvidersConfig {
         let mut names = BTreeSet::new();
         for provider in &self.providers {
             slug(&provider.name, "provider")?;
+            if ["acct-", "conn.", "mcp."].iter().any(|p| provider.name.starts_with(p)) {
+                return Err(format!(
+                    "“{}” starts with a prefix ZORIX keeps for its own keychain entries (acct-, conn., mcp.). Pick another name.",
+                    provider.name
+                ));
+            }
             if provider.name == "sim" || provider.kind == ProviderKind::Sim {
                 return Err("“sim” is reserved for the built-in simulated models.".into());
             }
