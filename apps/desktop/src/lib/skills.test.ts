@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { isNativePackage, shortHash } from "./skills.ts";
+import { isNativePackage, processorOf, shortHash } from "./skills.ts";
 
 test("only a wheel built for one system is native", () => {
   const url = (file: string) => `https://files.pythonhosted.org/p/${file}`;
@@ -12,4 +12,11 @@ test("only a wheel built for one system is native", () => {
 
 test("a hash is shown by its two ends", () => {
   assert.equal(shortHash("3f9a0000c2e1"), "3f9a…c2e1");
+});
+
+test("a native wheel says which processor it is for, so two of one version can be told apart", () => {
+  const url = (file: string) => `https://files.pythonhosted.org/p/${file}`;
+  assert.equal(processorOf(url("markupsafe-3.0.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl")), "x86-64");
+  assert.equal(processorOf(url("markupsafe-3.0.2-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl")), "ARM64");
+  assert.equal(processorOf(url("six-1.17.0-py2.py3-none-any.whl")), null);
 });

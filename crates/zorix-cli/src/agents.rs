@@ -458,7 +458,11 @@ pub async fn skill(home: &Path, tenant: &TenantId, printer: Printer, command: Sk
                     }
                 }
                 for p in &s.packages {
-                    let runs = if p.is_native() { "container only" } else { "sandbox" };
+                    let runs = match (p.is_native(), processor(&p.url)) {
+                        (true, Some(processor)) => format!("container only, {processor}"),
+                        (true, None) => "container only".to_string(),
+                        (false, _) => "sandbox".to_string(),
+                    };
                     println!(
                         "Package      {} {} {}  {} bytes  {runs}",
                         p.ecosystem.as_str(),
@@ -509,7 +513,11 @@ pub async fn skill(home: &Path, tenant: &TenantId, printer: Printer, command: Sk
             }
             eprintln!("The skill {name} needs these packages:");
             for p in &state.record.packages {
-                let runs = if p.is_native() { "runs only in a container" } else { "runs in the sandbox" };
+                let runs = match (p.is_native(), processor(&p.url)) {
+                    (true, Some(processor)) => format!("runs only in a container, for {processor}"),
+                    (true, None) => "runs only in a container".to_string(),
+                    (false, _) => "runs in the sandbox".to_string(),
+                };
                 eprintln!(
                     "  {} {} {}  {} bytes, {runs}\n    {}",
                     p.ecosystem.as_str(),
@@ -1253,5 +1261,17 @@ fn report_team(printer: Printer, what: &str, saved: &zorix_hub::teams::TeamCard)
     } else {
         eprintln!("{what} the team {} (lead {}, asks {}).", saved.team.slug, saved.team.lead, saved.team.members.len());
         Ok(())
+    }
+}
+
+/// The processor a native wheel was built for, when its file name says.
+fn processor(url: &str) -> Option<&'static str> {
+    let file = url.strip_suffix(".whl")?;
+    if file.ends_with("_x86_64") || file.ends_with("_amd64") {
+        Some("x86-64")
+    } else if file.ends_with("_aarch64") || file.ends_with("_arm64") {
+        Some("ARM64")
+    } else {
+        None
     }
 }
