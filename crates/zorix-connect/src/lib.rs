@@ -6,12 +6,13 @@
 
 mod accounts;
 pub mod command;
+mod exchange;
 mod local;
 mod secrets;
 mod services;
 pub mod update;
 
-pub use accounts::{Connect, ConnectError, Method};
+pub use accounts::{Connect, ConnectError, EntraApp, Method};
 
 use std::sync::Arc;
 
@@ -34,6 +35,7 @@ pub fn build_router(
     let router = zorix_providers::build_router_with(config, accounts.secrets(), sim, local_only, catalog)?;
     Ok(router.with_accounts(Arc::new(accounts.clone())))
 }
+pub use exchange::{AZURE_SCOPE, ENTRA_AUTHORITY, valid_client_id, valid_tenant};
 pub use local::{Detected, Listing, USUAL, detect, detect_at};
 pub use secrets::AccountSecrets;
 pub use services::{LeftOut, Manifest, Service, ServiceModel, ServicePrice, Services, Setting, catalog_for};

@@ -187,14 +187,15 @@ fn setting_value_ok(setting: &Setting, value: &str) -> Result<(), String> {
     if setting.kind == "url" {
         return validate_base_url(value).map(|_| ()).map_err(|e| format!("{}: {e}", setting.label));
     }
-    let (first, rest_ok, limit) = match setting.pattern.as_deref() {
+    let (rest_ok, limit) = match setting.pattern.as_deref() {
         Some("^[A-Za-z0-9][A-Za-z0-9.-]{0,120}$") => {
-            (true, value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')), 121)
+            (value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')), 121)
         }
-        _ => (true, value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')), 64),
+        Some("^[A-Za-z0-9][A-Za-z0-9-]{0,62}$") => (value.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), 63),
+        _ => (value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')), 64),
     };
     let starts = value.chars().next().is_some_and(|c| c.is_ascii_alphanumeric());
-    if !(first && starts && rest_ok && value.len() <= limit) {
+    if !(starts && rest_ok && value.len() <= limit) {
         return bad("use letters, digits and '-' only (no slashes, spaces or other characters)");
     }
     if value.contains("..") {
@@ -341,6 +342,7 @@ impl Service {
             "openai-chat" if self.id == "vllm" => Some(ProviderKind::Vllm),
             "openai-chat" => Some(ProviderKind::OpenaiChat),
             "anthropic-compatible" => Some(ProviderKind::AnthropicCompatible),
+            "azure" => Some(ProviderKind::Azure),
             "anthropic" => Some(ProviderKind::Anthropic),
             "openai" => Some(ProviderKind::Openai),
             "gemini" => Some(ProviderKind::Gemini),

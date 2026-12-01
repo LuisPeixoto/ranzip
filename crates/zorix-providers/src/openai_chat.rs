@@ -32,6 +32,24 @@ pub struct OpenAiChatOptions {
     pub require_key: Option<bool>,
     /// How to ask the server which models it has.
     pub listing: Listing,
+    /// How the credential is sent.
+    pub auth: Auth,
+}
+
+/// How a credential travels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Auth {
+    /// `Authorization: Bearer <credential>`.
+    #[default]
+    Bearer,
+    /// Azure: a token from Microsoft Entra ID (it looks like a JWT) goes in `Authorization`, anything else is a key and
+    /// goes in `api-key`.
+    Azure,
+}
+
+/// A JWT has three dot-separated parts and starts with `eyJ` (the base64 of `{"`).
+fn looks_like_jwt(text: &str) -> bool {
+    text.starts_with("eyJ") && text.matches('.').count() == 2
 }
 
 /// How a server lists its models.
@@ -40,6 +58,8 @@ pub enum Listing {
     /// `GET /models`, as OpenAI does.
     #[default]
     Standard,
+    /// Azure: the deployments of the resource, which are what a model is called there.
+    Azure,
     /// LM Studio's own listing, which says what each model is and how much context it has loaded.
     LmStudio,
     /// vLLM's `GET /models`, whose entries carry `max_model_len`.
@@ -59,6 +79,13 @@ pub struct OpenAiChatGateway {
 }
 
 impl OpenAiChatGateway {
+    fn auth_header<'a>(&self, key: &'a zorix_core::Secret) -> (&'static str, Header<'a>) {
+        match self.options.auth {
+            Auth::Azure if !looks_like_jwt(key.expose()) => ("api-key", Header::Secret(key)),
+            _ => ("authorization", Header::Bearer(key)),
+        }
+    }
+
     /// A gateway for the instance called `name` at `base_url` (such as `https://openrouter.ai/api/v1`).
     pub fn new(
         name: &str,
@@ -356,7 +383,16 @@ impl Discover for OpenAiChatGateway {
         // The chat endpoint is `<base>/chat/completions`; the listing is `<base>/models`.
         let path = url.path().trim_end_matches('/').strip_suffix("/chat/completions").unwrap_or_default().to_string();
         url.set_path(&format!("{path}/models"));
-        let headers: Vec<(&str, Header)> = key.iter().map(|k| ("authorization", Header::Bearer(k))).collect();
+        let headers: Vec<(&str, Header)> = key.iter().map(|k| self.auth_header(k)).collect();
+        if self.options.listing == Listing::Azure {
+            // `<resource>/openai/v1/chat/completions` -> `<resource>/openai/deployments`.
+            let root = url.path().strip_suffix("/openai/v1/models").unwrap_or_default().to_string();
+            let mut deployments = url.clone();
+            deployments.set_path(&format!("{root}/openai/deployments"));
+            deployments.set_query(Some("api-version=2023-03-15-preview"));
+            let list = self.http.get_json(&deployments, &headers, cancel).await?;
+            return Ok(crate::adapter::parse_azure_deployments(self.name.as_str(), &list, &self.catalog));
+        }
         if self.options.listing == Listing::LmStudio {
             // LM Studio's own listing says what a model is and its real context. Older versions do not have it.
             let own = url
@@ -402,7 +438,7 @@ impl ModelGateway for OpenAiChatGateway {
         }
         let (mut body, names) = build_request(&request, &self.options);
         crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Other);
-        let headers: Vec<(&str, Header)> = key.iter().map(|k| ("authorization", Header::Bearer(k))).collect();
+        let headers: Vec<(&str, Header)> = key.iter().map(|k| self.auth_header(k)).collect();
         let response = self.http.post_json(&self.url, &headers, &body, true, &cancel).await?;
         let mut reader = self.http.sse(response);
         let mut aggregator = ChatAggregator::new().with_sink(sink.clone());

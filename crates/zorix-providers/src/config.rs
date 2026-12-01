@@ -33,6 +33,9 @@ pub enum ProviderKind {
     AnthropicCompatible,
     /// Google's `generateContent` API.
     Gemini,
+    /// Azure OpenAI and Azure AI services: Chat Completions at the resource's own address, where a model is a deployment
+    /// the person made. A key goes in `api-key`; a token from Microsoft Entra ID goes in `Authorization`.
+    Azure,
     /// LM Studio's local server: Chat Completions, with the real context length of each model read from its own listing.
     Lmstudio,
     /// A vLLM server: Chat Completions, with each model's `max_model_len` as its window.
@@ -53,6 +56,8 @@ impl ProviderKind {
             // The address is always the person's own: `validate` asks for it.
             ProviderKind::AnthropicCompatible => "https://api.anthropic.com",
             ProviderKind::Gemini => "https://generativelanguage.googleapis.com",
+            // Always the person's own resource: `validate` asks for the address.
+            ProviderKind::Azure => "https://example.openai.azure.com/openai/v1",
             ProviderKind::Lmstudio => "http://127.0.0.1:1234/v1",
             ProviderKind::Vllm => "http://127.0.0.1:8000/v1",
             ProviderKind::Ollama => "http://127.0.0.1:11434",
@@ -73,6 +78,7 @@ impl ProviderKind {
             ProviderKind::OpenaiChat => "openai-chat",
             ProviderKind::AnthropicCompatible => "anthropic-compatible",
             ProviderKind::Gemini => "gemini",
+            ProviderKind::Azure => "azure",
             ProviderKind::Lmstudio => "lmstudio",
             ProviderKind::Vllm => "vllm",
             ProviderKind::Ollama => "ollama",
@@ -529,10 +535,13 @@ impl ProvidersConfig {
             if let Some(url) = &provider.base_url {
                 validate_base_url(url).map_err(|e| format!("Provider “{}”: {e}", provider.name))?;
             }
-            if provider.kind == ProviderKind::AnthropicCompatible && provider.base_url.is_none() {
+            if matches!(provider.kind, ProviderKind::AnthropicCompatible | ProviderKind::Azure)
+                && provider.base_url.is_none()
+            {
                 return Err(format!(
-                    "Provider “{}”: an anthropic-compatible provider needs its address (base_url).",
-                    provider.name
+                    "Provider “{}”: a provider of kind {} needs its address (base_url).",
+                    provider.name,
+                    provider.kind.as_str()
                 ));
             }
             validate_extras(provider)?;

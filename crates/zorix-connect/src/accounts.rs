@@ -42,6 +42,15 @@ pub enum Method {
         /// The variable's name.
         variable: String,
     },
+    /// Credentials of a service principal in Microsoft Entra ID, exchanged for a token: the secret is in the keychain.
+    Entra {
+        /// The tenant.
+        tenant: String,
+        /// The application's id.
+        client_id: String,
+        /// Where tokens are issued, when it is not the public cloud (a sovereign cloud). HTTPS.
+        authority: Option<String>,
+    },
     /// A key printed by a command the person wrote, approved as it is.
     Command {
         /// The program and its arguments.
@@ -55,6 +64,7 @@ impl Method {
         match self {
             Method::Key => "key",
             Method::Env { .. } => "env",
+            Method::Entra { .. } => "entra",
             Method::Command { .. } => "command",
         }
     }
@@ -63,9 +73,23 @@ impl Method {
         match self {
             Method::Key => json!({}),
             Method::Env { variable } => json!({"variable": variable}),
+            Method::Entra { tenant, client_id, authority } => {
+                json!({"tenant": tenant, "client_id": client_id, "authority": authority})
+            }
             Method::Command { argv } => json!({"argv": argv, "hash": crate::command::hash(argv)}),
         }
     }
+}
+
+/// An application registered in Microsoft Entra ID.
+#[derive(Clone, Copy, Debug)]
+pub struct EntraApp<'a> {
+    /// The tenant: its id or its domain name.
+    pub tenant: &'a str,
+    /// The application's id.
+    pub client_id: &'a str,
+    /// Where tokens are issued, when it is not the public cloud.
+    pub authority: Option<&'a str>,
 }
 
 /// The accounts of every provider, and the keychain that holds their secrets.
@@ -184,6 +208,66 @@ impl Connect {
     /// The data folder, when there is one.
     pub fn data_dir(&self) -> Option<&std::path::Path> {
         self.data_dir.as_deref()
+    }
+
+    /// Connect with the credentials of a service principal in Microsoft Entra ID. Its secret is kept in the keychain.
+    pub fn connect_entra(
+        &self,
+        provider: &str,
+        label: &str,
+        app: &EntraApp<'_>,
+        client_secret: &Secret,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        let (tenant, client_id, authority) = (app.tenant, app.client_id, app.authority);
+        self.check_provider(provider)?;
+        if let Some(authority) = authority {
+            zorix_oauth::endpoint(authority, "authority").map_err(|e| ConnectError::Invalid(e.to_string()))?;
+        }
+        if !crate::exchange::valid_tenant(tenant) {
+            return Err(ConnectError::Invalid(format!("“{tenant}” is not a tenant: use its id or its domain name.")));
+        }
+        if !crate::exchange::valid_client_id(client_id) {
+            return Err(ConnectError::Invalid(format!("“{client_id}” is not an application id.")));
+        }
+        validate_value(client_secret.expose())?;
+        let method = Method::Entra {
+            tenant: tenant.to_string(),
+            client_id: client_id.to_string(),
+            authority: authority.map(str::to_string),
+        };
+        let account = self.accounts.add(provider, label, method.name(), &method.detail(), activate, (self.clock)())?;
+        if let Err(error) = self.keychain.set(&account.id, client_secret) {
+            let _ = self.accounts.remove(&account.id);
+            return Err(error.into());
+        }
+        Ok(account)
+    }
+
+    /// Connect to Azure with the Azure CLI that is installed here: `az` prints a token, which is a command like any other and
+    /// is approved the same way.
+    pub fn connect_azure_cli(
+        &self,
+        provider: &str,
+        label: &str,
+        approve: bool,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        let argv: Vec<String> = [
+            "az",
+            "account",
+            "get-access-token",
+            "--resource",
+            "https://cognitiveservices.azure.com",
+            "--query",
+            "accessToken",
+            "--output",
+            "tsv",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        self.connect_command(provider, label, &argv, approve, activate)
     }
 
     /// Use other limits for commands (tests).
