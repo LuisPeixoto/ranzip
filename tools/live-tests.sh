@@ -19,6 +19,8 @@
 #                                  through the real command line on a throwaway data folder; `phase11 ocr|watch|attach|telemetry` runs one
 #   tools/live-tests.sh phase12    the MCP sandbox, what a server asks, `mcp serve` approvals, the git tools against a local remote
 #                                  and watching a public repository, through the real command line
+#   tools/live-tests.sh phase14    skill packages from the real PyPI and npm (and a native one in a container, when Docker or Podman
+#                                  runs), through the real command line
 #   tools/live-tests.sh embeddings embeddings and memory: Ollama (all-minilm, plus qwen3:1.7b for the run that cites a
 #                                  document) and, with a stored key, OpenAI and Gemini embeddings
 #
@@ -55,6 +57,10 @@ fi
 
 if [ "$filter" = workforce ]; then
   exec tools/live-workforce.sh
+fi
+
+if [ "$filter" = phase14 ]; then
+  exec tools/live-phase14.sh
 fi
 
 if [ "$filter" = phase13 ]; then

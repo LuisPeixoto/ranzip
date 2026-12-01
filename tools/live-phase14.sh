@@ -68,7 +68,7 @@ if add_skill pure; then
   # Package files are kept by their SHA-256. Change every one: whichever a script uses is checked again.
   for file in "$ZORIX_HOME"/packages/*; do printf 'x' >>"$file"; done
   use pure a.py
-  if has '"status":"failed"' && ! has "six 1.17.0"; then ok "a changed package file is refused: $(sed 's/.*"error":"\([^"]\{0,80\}\).*/\1/' <<<"$OUT")"; else bad "a changed package file still ran" "$OUT"; fi
+  if has "is not here or has changed"; then ok "a changed package file is refused: $(sed 's/.*"error":"\([^"]\{0,80\}\).*/\1/' <<<"$OUT")"; else bad "a changed package file still ran" "$OUT"; fi
 fi
 
 echo "== a wheel with native code, in a container"
