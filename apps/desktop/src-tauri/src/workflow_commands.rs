@@ -154,6 +154,8 @@ pub struct Detail {
     pub to_confirm: Vec<String>,
     /// Whether the draft differs from the live version.
     pub unpublished_changes: bool,
+    /// What the current period has spent or holds, when the draft has a period budget.
+    pub period_spent_micros: Option<u64>,
 }
 
 #[tauri::command]
@@ -165,7 +167,12 @@ pub async fn workflow_detail(state: State<'_, AppState>, id: String) -> Result<D
         service.store().workflow(service.tenant(), id).await.map_err(text)?.ok_or("That workflow no longer exists.")?;
     let versions = service.store().versions(service.tenant(), id).await.map_err(text)?;
     let unpublished_changes = versions.first().is_none_or(|v| v.hash != workflow.draft.hash());
+    let period_spent_micros = match workflow.draft.period_budget {
+        Some(budget) => Some(service.period_spent(id, budget).await.map_err(text)?),
+        None => None,
+    };
     Ok(Detail {
+        period_spent_micros,
         missing: service.missing(&workflow.draft).await.map_err(text)?,
         to_confirm: service.to_confirm(id).await.map_err(text)?,
         versions: versions
