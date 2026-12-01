@@ -52,6 +52,62 @@ pub fn parse_openai_models(provider: &str, list: &Value) -> Vec<ModelInfo> {
         .collect()
 }
 
+/// What a local server's window is assumed to be when it does not say.
+const LOCAL_ASSUMED_WINDOW: u64 = 32_768;
+
+fn local_model(provider: &str, id: &str, window: Option<u64>, tools: bool, vision: bool) -> ModelInfo {
+    let context = window.filter(|n| *n > 0).unwrap_or(LOCAL_ASSUMED_WINDOW);
+    ModelInfo {
+        provider: provider.to_string(),
+        id: id.to_string(),
+        display_name: id.to_string(),
+        context_window: context,
+        max_output: (context / 4).clamp(512, 8_192).min(context),
+        tools,
+        vision,
+        thinking: false,
+        latency: crate::catalog::Latency::Standard,
+        tier: 2,
+        price: None,
+        assumed: window.filter(|n| *n > 0).is_none(),
+        ..ModelInfo::default()
+    }
+}
+
+/// Read LM Studio's `GET /api/v0/models`: models that only embed are left out, the vision ones are marked, and the window
+/// is the context the model is loaded with (or, when it is not loaded, the most it supports).
+pub fn parse_lmstudio_models(provider: &str, list: &Value) -> Vec<ModelInfo> {
+    list["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| matches!(m["type"].as_str(), Some("llm") | Some("vlm") | None))
+        .filter_map(|m| {
+            let id = m["id"].as_str()?;
+            let window = m["loaded_context_length"].as_u64().or(m["max_context_length"].as_u64());
+            let tools = m["capabilities"].as_array().is_none_or(|c| c.iter().any(|x| x == "tool_use"));
+            Some(local_model(provider, id, window, tools, m["type"] == "vlm"))
+        })
+        .collect()
+}
+
+/// Read vLLM's `GET /v1/models`: the window is each entry's `max_model_len`.
+pub fn parse_vllm_models(provider: &str, list: &Value) -> Vec<ModelInfo> {
+    const NOT_CHAT: &[&str] = &["embed", "rerank", "whisper", "score"];
+    list["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| {
+            let id = m["id"].as_str()?;
+            if NOT_CHAT.iter().any(|needle| id.to_lowercase().contains(needle)) {
+                return None;
+            }
+            Some(local_model(provider, id, m["max_model_len"].as_u64(), true, false))
+        })
+        .collect()
+}
+
 /// How tool ids are written on the wire. ZORIX ids look like `math.evaluate`; providers allow fewer characters, and the
 /// model must see names it can use. The map is rebuilt for every request from the tool definitions, so it needs no storage.
 #[derive(Clone, Debug, Default)]

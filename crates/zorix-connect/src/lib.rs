@@ -6,6 +6,7 @@
 
 mod accounts;
 pub mod command;
+mod local;
 mod secrets;
 mod services;
 pub mod update;
@@ -33,5 +34,6 @@ pub fn build_router(
     let router = zorix_providers::build_router_with(config, accounts.secrets(), sim, local_only, catalog)?;
     Ok(router.with_accounts(Arc::new(accounts.clone())))
 }
+pub use local::{Detected, Listing, USUAL, detect, detect_at};
 pub use secrets::AccountSecrets;
 pub use services::{LeftOut, Manifest, Service, ServiceModel, ServicePrice, Services, Setting, catalog_for};

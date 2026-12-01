@@ -13,7 +13,7 @@ use crate::config::{ProviderConfig, ProviderKind, ProvidersConfig};
 use crate::gemini::{GeminiGateway, GeminiOptions};
 use crate::http::{Extras, HttpClient, HttpConfig, validate_base_url};
 use crate::ollama::{OllamaGateway, OllamaOptions};
-use crate::openai_chat::{OpenAiChatGateway, OpenAiChatOptions};
+use crate::openai_chat::{Listing, OpenAiChatGateway, OpenAiChatOptions};
 use crate::openai_responses::{OpenAiOptions, OpenAiResponsesGateway};
 use crate::router::{ProviderEntry, Router};
 use crate::secrets::{ChainStore, EnvStore, KeychainStore, SecretStore};
@@ -136,6 +136,20 @@ pub fn build_router_with(
                     name,
                     catalog.clone(),
                     OpenAiChatOptions::default(),
+                )?);
+                (g.clone(), Some(g))
+            }
+            ProviderKind::Lmstudio | ProviderKind::Vllm => {
+                // A key is optional: a server on another computer may want one, a local one usually does not.
+                let listing = if instance.kind == ProviderKind::Lmstudio { Listing::LmStudio } else { Listing::Vllm };
+                let g = Arc::new(OpenAiChatGateway::new(
+                    name,
+                    http,
+                    &url,
+                    secrets.clone(),
+                    name,
+                    catalog.clone(),
+                    OpenAiChatOptions { require_key: Some(false), listing, ..OpenAiChatOptions::default() },
                 )?);
                 (g.clone(), Some(g))
             }

@@ -33,6 +33,10 @@ pub enum ProviderKind {
     AnthropicCompatible,
     /// Google's `generateContent` API.
     Gemini,
+    /// LM Studio's local server: Chat Completions, with the real context length of each model read from its own listing.
+    Lmstudio,
+    /// A vLLM server: Chat Completions, with each model's `max_model_len` as its window.
+    Vllm,
     /// Ollama's native API, with discovery.
     Ollama,
     /// The built-in simulated models. Reserved: it cannot be configured.
@@ -49,6 +53,8 @@ impl ProviderKind {
             // The address is always the person's own: `validate` asks for it.
             ProviderKind::AnthropicCompatible => "https://api.anthropic.com",
             ProviderKind::Gemini => "https://generativelanguage.googleapis.com",
+            ProviderKind::Lmstudio => "http://127.0.0.1:1234/v1",
+            ProviderKind::Vllm => "http://127.0.0.1:8000/v1",
             ProviderKind::Ollama => "http://127.0.0.1:11434",
             ProviderKind::Sim => "http://127.0.0.1",
         }
@@ -56,7 +62,7 @@ impl ProviderKind {
 
     /// True when the provider normally needs an API key.
     pub fn needs_key(&self) -> bool {
-        !matches!(self, ProviderKind::Ollama | ProviderKind::Sim)
+        !matches!(self, ProviderKind::Ollama | ProviderKind::Lmstudio | ProviderKind::Vllm | ProviderKind::Sim)
     }
 
     /// The name used in the file and in messages.
@@ -67,6 +73,8 @@ impl ProviderKind {
             ProviderKind::OpenaiChat => "openai-chat",
             ProviderKind::AnthropicCompatible => "anthropic-compatible",
             ProviderKind::Gemini => "gemini",
+            ProviderKind::Lmstudio => "lmstudio",
+            ProviderKind::Vllm => "vllm",
             ProviderKind::Ollama => "ollama",
             ProviderKind::Sim => "sim",
         }
