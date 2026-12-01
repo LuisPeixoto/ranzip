@@ -30,6 +30,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | New ticket | An issue was created in a GitHub or GitLab repository or a Jira project, looked for every few minutes while the app or `zorix serve` runs ([below](#new-tickets)) |
 | Manual | `zorix workflow run`, *Test run*, the list, or *Run as › Workflow* in New run. What you write there arrives as `trigger.payload.prompt` |
 | Agent, Team | Ask an agent (a version, a model and a cost limit are optional) or a team through its lead |
+| Run a workflow | Runs another workflow's published version and waits for it ([below](#a-workflow-inside-a-workflow)) |
 | Condition | A yes/no expression |
 | Loop | For each item of a list (at most 8), ask an agent |
 | Wait | For a while, or until a time of day in a time zone (the computer's by default). A durable timer |
@@ -40,6 +41,15 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | Pull request | Opens a pull or merge request on GitHub or GitLab, as a draft or not. The repository and the target branch are written in the step; the head branch, title and description may use values |
 
 Not yet: an on-call rotation as the approver.
+
+## A workflow inside a workflow
+
+*Run a workflow* starts the other workflow's **published** version, with `input` as what its trigger receives (its manual trigger
+when it has one), and waits. Its steps' outputs arrive as `{{steps.NAME.output.steps.STEP.…}}`, its cost counts in the step, and
+the step's cost limit and this run's budget narrow it. The other workflow's own confirmations apply to what it sends. Cancelling
+this run cancels it; a test run tests it too, so nothing goes out without asking. A workflow cannot run itself, directly or through
+others (checked when publishing), and at most four may start one another. If ZORIX stops in the middle, the step takes up the
+run it had started instead of starting a second one.
 
 ## Cron expressions
 
@@ -140,5 +150,5 @@ The design system's *Workflow run* screen was specified for this phase in `desig
 
 ## Limits
 
-An `agents.delegate` tree is open-ended; a workflow is fixed on purpose. Equal budget shares per loop item, one definition per name, no sub-workflows, one host at a time,
+An `agents.delegate` tree is open-ended; a workflow is fixed on purpose. Equal budget shares per loop item, one definition per name, one host at a time,
 and a missed schedule is never replayed.
