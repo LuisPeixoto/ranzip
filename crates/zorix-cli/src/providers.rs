@@ -78,7 +78,7 @@ pub async fn provider(home: &Path, printer: Printer, command: ProviderCommand) -
     match command {
         ProviderCommand::List => {
             let config = load_config(home)?;
-            let statuses = provider_statuses(&config, &secrets(&config));
+            let statuses = provider_statuses(&config, &secrets(home, &config)?);
             if printer.json {
                 let rows: Vec<_> = statuses
                     .iter()
@@ -107,14 +107,14 @@ pub async fn provider(home: &Path, printer: Printer, command: ProviderCommand) -
             let config = known(home, &args.name)?;
             let value = read_key(&args)?;
             validate_value(&value).map_err(|e| CliError(e.to_string()))?;
-            let store = secrets(&config);
+            let store = secrets(home, &config)?;
             store.set(&args.name, &Secret::new(value)).map_err(|e| CliError(e.to_string()))?;
             eprintln!("Stored the key for {} in {}.", args.name, store.describe());
             Ok(Exit::Done)
         }
         ProviderCommand::RemoveKey(NameArg { name }) => {
             let config = known(home, &name)?;
-            let removed = secrets(&config).remove(&name).map_err(|e| CliError(e.to_string()))?;
+            let removed = secrets(home, &config)?.remove(&name).map_err(|e| CliError(e.to_string()))?;
             eprintln!(
                 "{}",
                 if removed { format!("Removed the key for {name}.") } else { format!("There was no key for {name}.") }

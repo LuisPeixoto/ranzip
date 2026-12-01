@@ -13,7 +13,7 @@ use zorix_store::{
 };
 use zorix_tools::{BuiltinConfig, register_builtin};
 
-use zorix_providers::{ProvidersConfig, Router, SecretStore, build_router, config_path, secrets_with};
+use zorix_providers::{ProvidersConfig, Router, SecretStore, build_router, config_path};
 
 use crate::cli::{ModelArgs, ModelChoice};
 
@@ -99,15 +99,29 @@ pub fn load_config(home: &Path) -> Result<ProvidersConfig, CliError> {
     ProvidersConfig::load(&config_path(home)).map_err(CliError)
 }
 
-/// Where keys are kept. `ZORIX_SECRETS=env` leaves the keychain out (servers, CI, tests).
-pub fn secrets(config: &ProvidersConfig) -> Arc<dyn SecretStore> {
+/// The place secrets are kept. `ZORIX_SECRETS=env` leaves the keychain out (servers, CI, tests).
+fn keychain() -> Arc<dyn SecretStore> {
     // Debug builds only (so tests can keep secrets across processes without touching a real keychain). A release build has
     // no such switch: secrets go to the keychain.
     #[cfg(debug_assertions)]
     if let Ok(path) = std::env::var("ZORIX_TEST_SECRETS_FILE") {
         return Arc::new(test_store::FileStore(std::path::PathBuf::from(path)));
     }
-    secrets_with(config, std::env::var("ZORIX_SECRETS").map(|v| v != "env").unwrap_or(true))
+    if std::env::var("ZORIX_SECRETS").map(|v| v == "env").unwrap_or(false) {
+        Arc::new(zorix_providers::NoKeychain)
+    } else {
+        Arc::new(zorix_providers::KeychainStore::new())
+    }
+}
+
+/// The accounts of the model providers in the data folder.
+pub fn connect(home: &Path, config: &ProvidersConfig) -> Result<zorix_connect::Connect, CliError> {
+    zorix_connect::Connect::standard(&database_path(home), config, keychain()).map_err(|e| CliError(e.to_string()))
+}
+
+/// Where keys are found: the active account of the provider, then the key kept under its name, then the environment.
+pub fn secrets(home: &Path, config: &ProvidersConfig) -> Result<Arc<dyn SecretStore>, CliError> {
+    Ok(connect(home, config)?.secrets())
 }
 
 fn sim(choice: Option<&ModelChoice>) -> Result<Arc<dyn ModelGateway>, CliError> {
@@ -124,8 +138,10 @@ fn sim(choice: Option<&ModelChoice>) -> Result<Arc<dyn ModelGateway>, CliError> 
 /// The router for a command: providers from `providers.toml`, keys from the keychain, the simulated models.
 pub fn open_router(home: &Path, args: &ModelArgs) -> Result<Arc<Router>, CliError> {
     let config = load_config(home)?;
-    let store = secrets(&config);
-    let router = build_router(&config, store, Some(sim(args.model.as_ref())?), args.local_only).map_err(CliError)?;
+    let accounts = connect(home, &config)?;
+    let router = build_router(&config, accounts.secrets(), Some(sim(args.model.as_ref())?), args.local_only)
+        .map_err(CliError)?
+        .with_accounts(Arc::new(accounts));
     Ok(Arc::new(router))
 }
 
@@ -151,12 +167,12 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     let stack = Arc::new(MemoryStack::new(store, repository.clone(), Some(gateway.clone())));
     let registry = builtin_registry(home)?;
     stack.register_tools(&*registry)?;
-    let hub = Arc::new(Hub::open(home, tenant.clone(), secrets(&load_config(home)?), registry.clone())?);
+    let hub = Arc::new(Hub::open(home, tenant.clone(), secrets(home, &load_config(home)?)?, registry.clone())?);
     hub.register_native_tools()?;
     let calibration = Arc::new(SqliteCalibration::open(&database)?);
     let saved = SqliteSettingsStore::open(&database)?.load(tenant)?;
     if let Some(switch) = zorix_hub::telemetry::switch()
-        && let Err(error) = switch.apply_at_start(&saved.telemetry, &*secrets(&load_config(home)?))
+        && let Err(error) = switch.apply_at_start(&saved.telemetry, &*secrets(home, &load_config(home)?)?)
     {
         eprintln!("zorix: telemetry is off: {error}");
     }

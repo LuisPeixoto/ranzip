@@ -571,7 +571,7 @@ async fn webhook(
     if !workflow.draft.triggers().any(|t| matches!(t.kind, zorix_core::StepKind::Webhook { .. })) {
         return Err(CliError(format!("{} has no webhook trigger.", workflow.slug)));
     }
-    let store = secrets(&load_config(home)?);
+    let store = secrets(home, &load_config(home)?)?;
     let token = if args.reset {
         zorix_workflows::reset_webhook_token(&store, workflow.id).await?
     } else {

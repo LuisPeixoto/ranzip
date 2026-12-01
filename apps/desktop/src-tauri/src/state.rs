@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 use zorix_core::{ExecutionId, SettingsCell, SettingsStore, TenantId};
 use zorix_hub::Hub;
 use zorix_memory::MemoryStack;
-use zorix_providers::{ProvidersConfig, Router, SecretStore, build_router, config_path, secrets_with};
+use zorix_providers::{ProvidersConfig, Router, SecretStore, build_router, config_path};
 use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
 use zorix_sim::DemoModel;
 use zorix_store::{
@@ -183,9 +183,18 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     }
     let config = EngineConfig { sole_owner: true, ..EngineConfig::default() };
     let providers = ProvidersConfig::load(&config_path(home))?;
-    let keychain = std::env::var("ZORIX_SECRETS").map(|v| v != "env").unwrap_or(true);
-    let secrets = secrets_with(&providers, keychain);
-    let router = Arc::new(build_router(&providers, secrets.clone(), Some(Arc::new(DemoModel::new())), false)?);
+    let keychain: Arc<dyn zorix_providers::SecretStore> =
+        if std::env::var("ZORIX_SECRETS").map(|v| v == "env").unwrap_or(false) {
+            Arc::new(zorix_providers::NoKeychain)
+        } else {
+            Arc::new(zorix_providers::KeychainStore::new())
+        };
+    let accounts = zorix_connect::Connect::standard(&database_path(home), &providers, keychain).map_err(ui)?;
+    let secrets = accounts.secrets();
+    let router = Arc::new(
+        build_router(&providers, secrets.clone(), Some(Arc::new(DemoModel::new())), false)?
+            .with_accounts(Arc::new(accounts)),
+    );
     let database = database_path(home);
     let memory_store = Arc::new(SqliteMemoryStore::open(&database).map_err(ui)?);
     let gateway: Arc<dyn zorix_core::ModelGateway> = router.clone();

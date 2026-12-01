@@ -43,7 +43,8 @@ struct Session {
 /// Open the hub. Commands that change anything hold the data-folder lock; the ones that only read do not.
 fn open(home: &Path, tenant: &TenantId, write: bool) -> Result<Session, CliError> {
     let lock = if write { Some(DataDirLock::acquire(home)?) } else { None };
-    let hub = Hub::open(home, tenant.clone(), secrets(&load_config(home)?), Arc::new(InMemoryToolRegistry::new()))?;
+    let hub =
+        Hub::open(home, tenant.clone(), secrets(home, &load_config(home)?)?, Arc::new(InMemoryToolRegistry::new()))?;
     Ok(Session { hub, _lock: lock })
 }
 
