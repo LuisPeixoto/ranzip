@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-01
+
 Phase 14: workflows, projects and the workforce audited against the engineering guidelines ([the audit](docs/audits/phase-14-workflows-projects-workforce.md)) and completed. The database goes to schema 21 on first start; an older ZORIX will not open it again.
 
 For an upgrade: a workflow run of a worker now takes that worker's level, *still asks* list and weekly budget, so a step that ran alone may now ask.
