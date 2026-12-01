@@ -19,6 +19,11 @@ const MAX_SERVICES: usize = 1_000;
 const MAX_MODELS_PER_SERVICE: usize = 5_000;
 const MAX_SETTINGS: usize = 6;
 
+/// The bytes of the catalogue that ships.
+pub(crate) fn embedded_bytes() -> &'static [u8] {
+    EMBEDDED.as_bytes()
+}
+
 /// What the manifest says about a catalogue file.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Manifest {
