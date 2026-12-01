@@ -86,6 +86,79 @@ impl CacheTtl {
     }
 }
 
+/// A named set of settings laid over a call: `provider/model#name`. Every field that is left out changes nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Variant {
+    /// The name after the `#`: lowercase letters, digits, `-`, `_`.
+    pub name: String,
+    /// How hard to think.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<zorix_core::Effort>,
+    /// Tokens to spend thinking, for the providers that take a budget.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking_budget: Option<u32>,
+    /// Fields laid over the top level of the request body.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub body: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Variant {
+    /// The variants every thinking model has: the effort levels.
+    pub fn builtin(name: &str) -> Option<Variant> {
+        use zorix_core::Effort;
+        let effort = match name {
+            "low" => Effort::Low,
+            "medium" => Effort::Medium,
+            "high" => Effort::High,
+            "xhigh" => Effort::XHigh,
+            "max" => Effort::Max,
+            _ => return None,
+        };
+        Some(Variant { name: name.into(), effort: Some(effort), ..Variant::default() })
+    }
+
+    /// Lay `over` on this one: what it sets wins, and the body fields are merged.
+    pub fn overlaid(mut self, over: &Variant) -> Variant {
+        if over.effort.is_some() {
+            self.effort = over.effort;
+        }
+        if over.thinking_budget.is_some() {
+            self.thinking_budget = over.thinking_budget;
+        }
+        for (field, value) in &over.body {
+            self.body.insert(field.clone(), value.clone());
+        }
+        self
+    }
+
+    /// Check what can be checked without a provider.
+    pub fn check(&self, who: &str) -> Result<(), String> {
+        let ok = !self.name.is_empty()
+            && self.name.len() <= 32
+            && self.name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_'));
+        if !ok {
+            return Err(format!(
+                "{who}: “{}” is not a variant name: use lowercase letters, digits, '-' or '_'.",
+                self.name
+            ));
+        }
+        if self.thinking_budget.is_some_and(|n| !(1..=1_000_000).contains(&n)) {
+            return Err(format!(
+                "{who}: the thinking budget of “{}” must be between 1 and 1,000,000 tokens.",
+                self.name
+            ));
+        }
+        if let Some(reserved) = self.body.keys().find(|k| matches!(k.as_str(), "model" | "messages" | "stream")) {
+            return Err(format!(
+                "{who}: variant “{}” cannot set the body field “{reserved}”: ZORIX sets it.",
+                self.name
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// Everything known about one model of one provider.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ModelInfo {
@@ -130,6 +203,9 @@ pub struct ModelInfo {
     /// How long the provider keeps a cached prompt for this model, overriding the provider's setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_ttl: Option<CacheTtl>,
+    /// Variants of this model, beyond the effort levels every thinking model has.
+    #[serde(default, rename = "variant", skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<Variant>,
 }
 
 fn is_chat(kind: &ModelKind) -> bool {
@@ -164,6 +240,13 @@ impl ModelInfo {
         }
         if self.max_output > self.context_window {
             return Err(format!("{name}: the output limit is larger than the context window."));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for variant in &self.variants {
+            variant.check(&name)?;
+            if !seen.insert(variant.name.as_str()) {
+                return Err(format!("{name}: the variant “{}” is listed twice.", variant.name));
+            }
         }
         if let Some(price) = &self.price
             && [price.input, price.output, price.cache_read.unwrap_or(0.0), price.cache_write.unwrap_or(0.0)]

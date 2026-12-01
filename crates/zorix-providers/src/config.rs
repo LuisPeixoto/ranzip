@@ -116,6 +116,9 @@ pub struct ProviderConfig {
     /// How long the provider keeps a cached prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_ttl: Option<crate::catalog::CacheTtl>,
+    /// Named sets of settings for every model of this provider, laid under the model's own variants of the same name.
+    #[serde(default, rename = "variant", skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<crate::catalog::Variant>,
 }
 
 /// Timeouts of one provider, in milliseconds. Left out, the defaults of [`crate::http::HttpConfig`] apply.
@@ -181,6 +184,7 @@ impl ProviderConfig {
             body: serde_json::Map::new(),
             timeout: Timeouts::default(),
             cache_ttl: None,
+            variants: Vec::new(),
         }
     }
 
@@ -282,6 +286,8 @@ pub enum Selector {
         provider: String,
         /// The model id.
         model: String,
+        /// The variant after the `#`, when there is one.
+        variant: Option<String>,
     },
     /// `route:<name>`.
     Route(String),
@@ -302,7 +308,19 @@ impl Selector {
         match text.split_once('/') {
             Some((provider, model)) if !model.is_empty() => {
                 slug(provider, "provider")?;
-                Ok(Selector::Model { provider: provider.to_string(), model: model.to_string() })
+                // A variant is the part after the last `#`; model ids with a `#` of their own are not expected.
+                let (model, variant) = match model.rsplit_once('#') {
+                    Some((model, variant)) => {
+                        if model.is_empty() {
+                            return Err(format!("“{text}” has no model before the #."));
+                        }
+                        let named = crate::catalog::Variant { name: variant.to_string(), ..Default::default() };
+                        named.check(text)?;
+                        (model, Some(variant.to_string()))
+                    }
+                    None => (model, None),
+                };
+                Ok(Selector::Model { provider: provider.to_string(), model: model.to_string(), variant })
             }
             Some(_) => Err(format!("“{text}” has no model after the slash.")),
             None => slug(text, "alias").map(|()| Selector::Alias(text.to_string())),
@@ -504,6 +522,16 @@ impl ProvidersConfig {
                 ));
             }
             validate_extras(provider)?;
+            let mut variants = BTreeSet::new();
+            for variant in &provider.variants {
+                variant.check(&format!("Provider “{}”", provider.name))?;
+                if !variants.insert(variant.name.clone()) {
+                    return Err(format!(
+                        "Provider “{}”: the variant “{}” is listed twice.",
+                        provider.name, variant.name
+                    ));
+                }
+            }
             if let Some(var) = &provider.api_key_env
                 && (var.is_empty() || !var.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
             {
@@ -693,15 +721,15 @@ continue = ["anthropic/claude-haiku-5-5"]
     fn selectors_are_parsed_the_way_a_person_writes_them() {
         assert_eq!(
             Selector::parse("anthropic/claude-opus-5-5").unwrap(),
-            Selector::Model { provider: "anthropic".into(), model: "claude-opus-5-5".into() }
+            Selector::Model { provider: "anthropic".into(), model: "claude-opus-5-5".into(), variant: None }
         );
         assert_eq!(
             Selector::parse("openrouter/openai/some-model").unwrap(),
-            Selector::Model { provider: "openrouter".into(), model: "openai/some-model".into() }
+            Selector::Model { provider: "openrouter".into(), model: "openai/some-model".into(), variant: None }
         );
         assert_eq!(
             Selector::parse("ollama/qwen3:8b").unwrap(),
-            Selector::Model { provider: "ollama".into(), model: "qwen3:8b".into() }
+            Selector::Model { provider: "ollama".into(), model: "qwen3:8b".into(), variant: None }
         );
         assert_eq!(Selector::parse("route:reliable").unwrap(), Selector::Route("reliable".into()));
         assert_eq!(Selector::parse("fast").unwrap(), Selector::Alias("fast".into()));

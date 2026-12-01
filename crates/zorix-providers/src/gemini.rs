@@ -494,7 +494,8 @@ impl ModelGateway for GeminiGateway {
     ) -> Result<ModelResponse, ModelError> {
         let key = resolve_key(&self.secrets, &self.name, &self.key_name).await?;
         let max_output = self.catalog.get(&self.name, &request.model).map(|m| m.max_output);
-        let (body, names) = build_request(&request, &self.options, max_output)?;
+        let (mut body, names) = build_request(&request, &self.options, max_output)?;
+        crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Gemini);
         let model = request.model.trim_start_matches("models/");
         let mut url = self.endpoint(&format!("models/{model}:streamGenerateContent"))?;
         url.query_pairs_mut().append_pair("alt", "sse");

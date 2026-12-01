@@ -368,7 +368,8 @@ impl ModelGateway for OpenAiChatGateway {
         if self.key_required && key.is_none() {
             return Err(missing_key(&self.name, &self.key_name));
         }
-        let (body, names) = build_request(&request, &self.options);
+        let (mut body, names) = build_request(&request, &self.options);
+        crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Other);
         let headers: Vec<(&str, Header)> = key.iter().map(|k| ("authorization", Header::Bearer(k))).collect();
         let response = self.http.post_json(&self.url, &headers, &body, true, &cancel).await?;
         let mut reader = self.http.sse(response);

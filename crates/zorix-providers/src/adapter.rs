@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use zorix_core::{ModelError, ModelErrorKind, Secret, ToolDefinition};
 
 use crate::catalog::ModelInfo;
@@ -162,6 +162,44 @@ pub fn schema_instruction(schema: &Value) -> String {
         "Reply with a single JSON value that matches this JSON Schema, and nothing else (no prose, no code fence):\n{}",
         serde_json::to_string(schema).unwrap_or_default()
     )
+}
+
+/// How a provider's request body takes a thinking budget.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    /// Anthropic's Messages API: `thinking.budget_tokens`.
+    Anthropic,
+    /// Gemini: `generationConfig.thinkingConfig.thinkingBudget`.
+    Gemini,
+    /// The others have no budget; only the extra body fields apply.
+    Other,
+}
+
+/// Lay a variant's settings over a request body (ADR-0075). The fields ZORIX sets for the conversation are never replaced.
+pub fn apply_tuning(body: &mut Value, tuning: Option<&zorix_core::Tuning>, family: Family) {
+    let (Some(tuning), Some(map)) = (tuning, body.as_object_mut()) else { return };
+    if let Some(budget) = tuning.thinking_budget {
+        match family {
+            Family::Anthropic => {
+                map.insert("thinking".into(), json!({"type": "enabled", "budget_tokens": budget}));
+            }
+            Family::Gemini => {
+                let generation = map.entry("generationConfig").or_insert_with(|| json!({}));
+                if let Some(generation) = generation.as_object_mut() {
+                    let config = generation.entry("thinkingConfig").or_insert_with(|| json!({}));
+                    if let Some(config) = config.as_object_mut() {
+                        config.insert("thinkingBudget".into(), json!(budget));
+                    }
+                }
+            }
+            Family::Other => {}
+        }
+    }
+    for (field, value) in &tuning.body {
+        if !matches!(field.as_str(), "model" | "messages" | "stream" | "contents") {
+            map.insert(field.clone(), value.clone());
+        }
+    }
 }
 
 /// The error for a provider that has no key.
