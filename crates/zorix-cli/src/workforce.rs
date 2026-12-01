@@ -6,7 +6,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use zorix_core::{AgentSlug, AutonomyLevel, Day, Department, OrgSettings, SystemClock, TenantId, Timestamp};
+use zorix_core::{
+    AgentSlug, AutonomyLevel, Day, Department, OrgSettings, SystemClock, TenantId, Timestamp, WorkerKind,
+};
 use zorix_store::{SqliteAgentStore, SqliteOrgStore, SqliteProjectStore, SqliteRepository, database_path};
 use zorix_workforce::{
     ActivityLine, NewWorker, Overview, SettingsFields, WorkerDetail, WorkerFields, WorkerView, WorkforceService,
@@ -123,7 +125,10 @@ fn worker_line(v: &WorkerView) -> String {
     let f = &v.figures;
     format!(
         "{:<12} {:<22} {:<11} {:<9} {:>3} tasks  {:>5} on time  {:>5} eval  {:>7} week{}",
-        w.agent.to_string(),
+        match w.kind {
+            WorkerKind::Agent => w.agent.to_string(),
+            WorkerKind::Team => format!("team:{}", w.agent),
+        },
         shorten(&w.role, 22),
         w.department,
         w.autonomy.label(),
@@ -484,6 +489,7 @@ fn said(printer: Printer, worker: &str, what: &str) -> Result<(), CliError> {
 async fn hire(service: &WorkforceService, printer: Printer, args: WorkerHireArgs) -> Result<(), CliError> {
     let new = NewWorker {
         agent: slug(&args.agent)?,
+        kind: if args.team { WorkerKind::Team } else { WorkerKind::Agent },
         role: args.role,
         department: args.dept,
         reports_to: boss(&args.reports_to)?,
