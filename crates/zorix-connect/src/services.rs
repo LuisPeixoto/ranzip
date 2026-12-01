@@ -350,6 +350,7 @@ impl Service {
             "anthropic-compatible" => Some(ProviderKind::AnthropicCompatible),
             "azure" => Some(ProviderKind::Azure),
             "bedrock" => Some(ProviderKind::Bedrock),
+            "vertex" => Some(ProviderKind::Vertex),
             "anthropic" => Some(ProviderKind::Anthropic),
             "openai" => Some(ProviderKind::Openai),
             "gemini" => Some(ProviderKind::Gemini),
@@ -385,6 +386,19 @@ impl Service {
                 setting_value_ok(setting, value)?;
                 address = address.replace(&format!("{{{}}}", setting.key), value.trim_end_matches('/'));
             }
+            if kind == ProviderKind::Vertex {
+                let project = values.get("project").map(|v| v.trim().to_string()).unwrap_or_default();
+                let location = values.get("location").map(|v| v.trim().to_string()).unwrap_or_default();
+                if !crate::google::valid_project(&project) {
+                    return Err(
+                        "The project id is not valid: use 6 to 30 lowercase letters, digits and hyphens.".into()
+                    );
+                }
+                if !crate::google::valid_location(&location) {
+                    return Err("The location is not valid: use global or a region such as us-central1.".into());
+                }
+                address = crate::google::endpoint_address(&project, &location);
+            }
             if kind == ProviderKind::Bedrock {
                 // Regions of China have their own domain; the region is also what requests are signed for.
                 let region = values.get("region").map(|v| v.trim().to_string()).unwrap_or_default();
@@ -404,7 +418,12 @@ impl Service {
             .iter()
             .map(|m| ModelInfo {
                 provider: provider.to_string(),
-                id: m.id.clone(),
+                // Vertex's compatible endpoint names a model with its publisher.
+                id: if self.kind == "vertex" && !m.id.contains('/') {
+                    format!("google/{}", m.id)
+                } else {
+                    m.id.clone()
+                },
                 display_name: m.name.clone(),
                 context_window: m.ctx,
                 max_output: m.out.min(m.ctx),

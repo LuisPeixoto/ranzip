@@ -8,6 +8,7 @@ mod accounts;
 mod aws;
 pub mod command;
 mod exchange;
+mod google;
 mod local;
 mod secrets;
 mod services;
@@ -38,6 +39,7 @@ pub fn build_router(
 }
 pub use aws::{parse_ini, valid_profile};
 pub use exchange::{AZURE_SCOPE, ENTRA_AUTHORITY, valid_client_id, valid_tenant};
+pub use google::{valid_location, valid_project};
 pub use local::{Detected, Listing, USUAL, detect, detect_at};
 pub use secrets::AccountSecrets;
 pub use services::{LeftOut, Manifest, Service, ServiceModel, ServicePrice, Services, Setting, catalog_for};
