@@ -226,4 +226,57 @@ export const scenarios = [
       }
     },
   },
+  {
+    name: "a board with its own lanes shows them and offers to edit them, and a project file can be imported",
+    setup(home) {
+      zorix(home, "project", "create", "REL", "Release");
+      zorix(home, "project", "lanes", "REL", "--set", "Ideas:backlog", "--set", "Building:in-progress", "--set", "QA:review", "--set", "Shipped:done");
+    },
+    async run(s) {
+      await s.clickOn(nav("Projects"));
+      await s.waitFor(button("Import"), { label: "the Import button" });
+      await s.clickOn(containingText("button", "Release"), { label: "the project's card" });
+      for (const lane of ["Ideas", "Building", "QA", "Shipped"]) {
+        await s.waitFor(`//section[starts-with(@aria-label, ${JSON.stringify(`${lane},`)})]`, { label: `the lane “${lane}”` });
+      }
+      await s.clickOn(button("Edit lanes"));
+      await s.waitFor(`//div[@role="dialog"]//button[contains(normalize-space(.), "Add a lane")]`, { label: "the lanes dialog" });
+    },
+  },
+  {
+    name: "a worker is moved to another department from the keyboard, and an org chart can be imported",
+    setup(home) {
+      zorix(home, "agent", "add", "--template", "researcher");
+      zorix(home, "worker", "hire", "researcher", "--role", "Analyst", "--dept", "operations");
+    },
+    async run(s) {
+      await s.clickOn(nav("Workforce"));
+      await s.waitFor(button("Import"), { label: "the Import button" });
+      await s.clickOn(containingText("button", "Departments"), { label: "the Departments view" });
+      const card = await s.waitFor(`//section[starts-with(@aria-label, "Operations,")]//li//button`, { label: "the worker's card" });
+      // M picks the card up, the right arrow chooses the next department, Enter drops it.
+      for (const key of ["m", "\uE014", "\uE007"]) await s.type(card, key);
+      await s.waitFor(`//section[starts-with(@aria-label, "Research,")]//li//button`, { label: "the card in Research" });
+      await s.clickOn(button("Import"));
+      await s.waitFor(containingText("h2", "Import an org chart"), { label: "the import dialog" });
+    },
+  },
+  {
+    name: "the workflow editor offers the steps for other workflows and tasks",
+    setup(home) {
+      zorix(home, "project", "create", "OPS", "Operations");
+    },
+    async run(s) {
+      await s.clickOn(nav("Workflows"));
+      await s.clickOn(button("New workflow"));
+      const [name] = await s.find(`//input[@maxlength="80"]`);
+      if (!name) throw new Error("The new-workflow form has no name field.");
+      await s.type(name, "Report");
+      await s.clickOn(button("Create"));
+      for (const step of ["Run a workflow", "Task changes", "Make a task"]) {
+        await s.waitFor(`//aside//button[contains(normalize-space(.), ${JSON.stringify(step)})]`, { label: `“${step}” in the palette` });
+      }
+      await s.waitFor(containingText("*", "Budget per period"), { label: "the period budget" });
+    },
+  },
 ];
