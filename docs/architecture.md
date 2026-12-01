@@ -116,6 +116,17 @@ Chat Completions, Ollama, Gemini) sits on a shared HTTP client (HTTPS, size and 
 and streaming parsers. A catalogue knows windows, capabilities and prices; a secret store reads keys when a call is made.
 See [providers](providers.md) and ADR-0009 to ADR-0012.
 
+### Connections (zorix-connect)
+
+`zorix-connect` sits above the providers and owns **getting connected** ([connections](connections.md)). It keeps the accounts of
+each provider (a table, never a secret), hands the adapters a `SecretStore` that finds the right credential (**a saved account beats
+the environment**) and exchanges what some methods hold for short-lived tokens: a service principal of Entra ID, an AWS profile, single
+sign-on or web identity, a Google service account, a command that prints a key. It also holds the **catalogue of services** (pinned
+by size and SHA-256, updated only on request), the detection of local servers, the approval of a command or a program by the hash of
+what runs, and the one flow that connects to a service from end to end, used by the command line and the app alike. The adapters
+added for it are in `zorix-providers`: Azure, Amazon Bedrock (AWS Signature Version 4 and the event-stream framing, written here
+and tested against independent vectors), Vertex AI, LM Studio, vLLM and the Claude Code program. See ADR-0073 to ADR-0080.
+
 ## Memory (zorix-memory)
 
 Memory plugs in through the `ContextSource` seam and the tool registry, and nothing in the runtime knows about it. The

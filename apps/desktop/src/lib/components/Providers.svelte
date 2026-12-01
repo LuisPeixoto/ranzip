@@ -3,7 +3,14 @@
   import { keyLabel, keyTone } from "../format.ts";
   import Embeddings from "./Embeddings.svelte";
   import { store } from "../stores/runs.svelte.ts";
-  import { Badge, Button, Callout, Card, Chip, Icon, Input, Modal, PageHeader } from "../ui/index.ts";
+  import { onMount } from "svelte";
+  import { type ProviderModel, errorText, listProviderModels, restartApp, setLocalOnly, setModelEnabled, setProviderEnabled } from "../api.ts";
+  import { providerAccounts } from "../stores/providers.svelte.ts";
+  import { Badge, Button, Callout, Card, Chip, Icon, Input, Modal, PageHeader, Switch } from "../ui/index.ts";
+  import AccountsCard from "./providers/AccountsCard.svelte";
+  import CatalogueUpdate from "./providers/CatalogueUpdate.svelte";
+  import ConnectProvider from "./providers/ConnectProvider.svelte";
+  import LocalServers from "./providers/LocalServers.svelte";
 
   // The typed key lives only in this field until it is sent to the keychain, then it is cleared.
   let drafts = $state<Record<string, string>>({});
@@ -30,18 +37,59 @@
   import { agents } from "../stores/agents.svelte.ts";
   import { providerName } from "../newRun.ts";
 
+  let connecting = $state(false);
+  let updating = $state(false);
+  let providerModels = $state<ProviderModel[]>([]);
+  let changeError = $state<string | null>(null);
+
+  onMount(() => providerAccounts.refresh());
+
   let picked = $state<string | null>(null);
   const current = $derived(store.providers.find((p) => p.name === picked) ?? store.providers[0]);
-  const models = $derived(current ? (store.models?.models ?? []).filter((m) => m.reference.startsWith(`${current.name}/`)) : []);
+  $effect(() => {
+    const name = current?.name;
+    if (!name) return;
+    listProviderModels(name)
+      .then((rows) => (providerModels = rows))
+      .catch(() => (providerModels = []));
+  });
+
+  async function change(work: () => Promise<void>) {
+    try {
+      await work();
+      providerAccounts.needRestart();
+      changeError = null;
+    } catch (e) {
+      changeError = errorText(e);
+    }
+  }
+  const toggleModel = (provider: string, m: ProviderModel) =>
+    change(async () => {
+      await setModelEnabled(provider, m.id, !m.enabled);
+      m.enabled = !m.enabled;
+    });
+  const price = (p: number | null) => (p === null ? "—" : `$${p.toFixed(2)}`);
   const usedBy = (reference: string) => agents.cards.filter((c) => c.default_model === reference).length;
   const contextText = (tokens: number) => (tokens >= 1_000_000 ? `${tokens / 1_000_000}M` : `${Math.round(tokens / 1000)}k`);
 </script>
 
 <div class="h-full overflow-y-auto">
   <div class="mx-auto max-w-[1100px] p-6">
-    <PageHeader title={t("providers.providers")} subtitle={t("providers.whereModelsComeFrom")} glow />
+    <PageHeader title={t("providers.providers")} subtitle={t("providers.whereModelsComeFrom")} glow>
+      {#snippet actions()}
+        <Button icon="refresh" onclick={() => (updating = true)}>{t("connect.updateCatalogue")}</Button>
+        <Button variant="primary" icon="plus" onclick={() => (connecting = true)}>{t("connect.addProvider")}</Button>
+      {/snippet}
+    </PageHeader>
 
     {#if store.error}<Callout tone="err" class="mb-4">{store.error}</Callout>{/if}
+    {#if changeError}<Callout tone="err" class="mb-4">{changeError}</Callout>{/if}
+    {#if providerAccounts.restartNeeded}
+      <Callout tone="warn" class="mb-4" title={t("connect.restartNeeded")}>
+        {t("connect.restartNeededWhy")}
+        {#snippet actions()}<Button variant="primary" icon="refresh" onclick={() => restartApp()}>{t("connect.restartNow")}</Button>{/snippet}
+      </Callout>
+    {/if}
 
     <div class="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       <ul class="space-y-2" aria-label={t("providers.providers")}>
@@ -66,7 +114,7 @@
           <Card title={providerName(p.name)} icon={p.local ? "laptop" : "cloud"}>
             {#snippet actions()}
               <Badge tone={p.local ? "accent" : "muted"}>{p.local ? "local" : "cloud"}</Badge>
-              {#if !p.enabled}<Badge tone="muted">off</Badge>{/if}
+              <Switch checked={p.enabled} aria-label={t("connect.providerIsOn", { name: p.name })} onchange={(e) => change(() => setProviderEnabled(p.name, (e.currentTarget as HTMLInputElement).checked))}>{p.enabled ? t("connect.on") : t("connect.off")}</Switch>
               <Button size="sm" icon="refresh" disabled={store.busy} onclick={() => store.check(p.name)}>{t("common.test")}</Button>
             {/snippet}
             <p class="selectable mono truncate text-sm text-muted" title={p.url}>{p.kind} · {p.url}</p>
@@ -97,8 +145,10 @@
             </div>
           </Card>
 
+          <AccountsCard provider={p.name} />
+
           <Card title={t("providers.models")} icon="cpu" padding="none">
-            {#if models.length === 0}
+            {#if providerModels.length === 0}
               <p class="px-4 py-6 text-center text-base text-muted">{t("providers.noModelsAreListed", { value: providerName(p.name) })}</p>
             {:else}
               <div class="overflow-x-auto">
@@ -108,19 +158,23 @@
                     <tr class="border-b border-line-soft bg-panel-2 text-2xs font-semibold tracking-wider text-faint uppercase">
                       <th scope="col" class="px-4 py-2">{t("common.model")}</th>
                       <th scope="col" class="px-3 py-2">{t("providers.context")}</th>
-                      <th scope="col" class="px-3 py-2">{t("providers.can")}</th>
-                      <th scope="col" class="px-3 py-2">{t("providers.price")}</th>
-                      <th scope="col" class="px-4 py-2">{t("providers.usedBy")}</th>
+                      <th scope="col" class="px-3 py-2 text-right">{t("connect.inPerMillion")}</th>
+                      <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.outPerMillion")}</th>
+                      <th scope="col" class="px-3 py-2">{t("connect.variants")}</th>
+                      <th scope="col" class="px-4 py-2 whitespace-nowrap">{t("providers.usedBy")}</th>
+                      <th scope="col" class="px-4 py-2">{t("connect.modelOn")}</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-line-soft">
-                    {#each models as m (m.reference)}
-                      <tr>
-                        <td class="mono px-4 py-2.5 text-sm font-medium">{m.reference.slice(m.reference.indexOf("/") + 1)}</td>
+                    {#each providerModels as m (m.id)}
+                      <tr class={m.enabled ? "" : "opacity-60"}>
+                        <td class="mono px-4 py-2.5 text-sm font-medium">{m.id}</td>
                         <td class="mono tnum px-3 py-2.5 text-sm text-muted">{contextText(m.context_window)}</td>
-                        <td class="px-3 py-2.5 text-sm text-muted">{[m.tools && "tools", m.vision && "images"].filter(Boolean).join(", ") || "text"}</td>
-                        <td class="px-3 py-2.5 text-sm text-muted">{m.local ? "free" : m.price_known ? "priced" : "unknown"}</td>
-                        <td class="px-4 py-2.5 text-sm text-muted">{usedBy(m.reference) ? `${usedBy(m.reference)} agent${usedBy(m.reference) === 1 ? "" : "s"}` : "none"}</td>
+                        <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.input_price)}</td>
+                        <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.output_price)}</td>
+                        <td class="px-3 py-2.5 text-sm"><span class="flex flex-wrap gap-1">{#each m.variants.slice(0, 4) as v (v)}<Chip><span class="mono">#{v}</span></Chip>{:else}<span class="text-muted">—</span>{/each}</span></td>
+                        <td class="px-4 py-2.5 text-sm text-muted">{usedBy(`${p.name}/${m.id}`) ? t("connect.usedByAgents", { count: usedBy(`${p.name}/${m.id}`) }) : t("connect.noOne")}</td>
+                        <td class="px-4 py-2.5"><Switch checked={m.enabled} aria-label={t("connect.modelIsOn", { name: m.id })} onchange={() => toggleModel(p.name, m)} /></td>
                       </tr>
                     {/each}
                   </tbody>
@@ -144,9 +198,19 @@
       {/if}
     </div>
 
-    <div class="mt-5"><Embeddings /></div>
+    <div class="mt-5 space-y-5">
+      <LocalServers />
+      <Card title={t("connect.localOnly")} icon="lock">
+        <Switch checked={store.models?.local_only ?? false} onchange={(e) => change(() => setLocalOnly((e.currentTarget as HTMLInputElement).checked))}>{t("connect.localOnlyLabel")}</Switch>
+        <p class="mt-2 text-xs text-muted">{t("connect.localOnlyHint")}</p>
+      </Card>
+      <Embeddings />
+    </div>
   </div>
 </div>
+
+<ConnectProvider bind:open={connecting} />
+<CatalogueUpdate bind:open={updating} />
 
 <Modal bind:open={confirmOpen} title={t("providers.removeTheKey")} icon="key" size="sm">
   <p class="text-base text-muted">

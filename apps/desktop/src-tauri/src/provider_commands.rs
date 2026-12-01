@@ -1,0 +1,526 @@
+//! The commands behind connecting to model providers (ADR-0073 to 0078): the catalogue, the ways to sign in, the accounts of
+//! a provider, the local servers, and what a person turns off. The rules are in `zorix-connect`; these only ask and answer.
+//!
+//! A change to `providers.toml` is read when the app starts (the router is built once), so the interface is told that a
+//! restart is needed. A secret goes from the field to the keychain and is not logged or returned.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use tauri::State;
+use zorix_connect::flow::{ConnectRequest, Outcome, SignIn, put_provider};
+use zorix_connect::{ConnectError, Services as Catalogue};
+use zorix_core::Secret;
+use zorix_providers::sigv4::AwsCredentials;
+use zorix_providers::{ProvidersConfig, config_path};
+
+use crate::state::{AppState, Services};
+use crate::ui_error::{UiError, ui};
+
+fn services(state: &AppState) -> Result<&Services, UiError> {
+    state.services()
+}
+
+fn load(services: &Services) -> Result<ProvidersConfig, UiError> {
+    ProvidersConfig::load(&config_path(&services.home)).map_err(UiError::message)
+}
+
+fn save(services: &Services, config: &ProvidersConfig) -> Result<(), UiError> {
+    config.save(&config_path(&services.home)).map_err(UiError::message)
+}
+
+/// A setting a service asks for.
+#[derive(Serialize)]
+pub struct SettingRow {
+    key: String,
+    label: String,
+}
+
+/// A service in the catalogue.
+#[derive(Serialize)]
+pub struct ServiceRow {
+    id: String,
+    name: String,
+    kind: String,
+    models: usize,
+    /// Whether this version can connect to it.
+    supported: bool,
+    reason: Option<String>,
+    settings: Vec<SettingRow>,
+    /// The ways to sign in, best first.
+    methods: Vec<String>,
+}
+
+/// The result of a search.
+#[derive(Serialize)]
+pub struct ServiceSearch {
+    total: usize,
+    as_of: String,
+    note: Option<String>,
+    rows: Vec<ServiceRow>,
+}
+
+fn methods_for(kind: &str) -> Vec<&'static str> {
+    match kind {
+        "azure" => vec!["key", "entra", "azure-cli", "env", "command"],
+        "bedrock" => vec!["key", "aws-keys", "aws-profile", "aws-sso", "aws-web-identity", "command"],
+        "vertex" => vec!["google"],
+        "claude-code" => vec!["program"],
+        "lmstudio" | "vllm" | "ollama" => vec!["none", "key", "env"],
+        _ => vec!["key", "env", "command"],
+    }
+}
+
+fn row(service: &zorix_connect::Service) -> ServiceRow {
+    let reason = service.unsupported_reason();
+    ServiceRow {
+        id: service.id.clone(),
+        name: service.name.clone(),
+        kind: service.kind.clone(),
+        models: service.models.len(),
+        supported: reason.is_none(),
+        reason,
+        settings: service.settings.iter().map(|s| SettingRow { key: s.key.clone(), label: s.label.clone() }).collect(),
+        methods: methods_for(&service.kind).into_iter().map(String::from).collect(),
+    }
+}
+
+/// Look through the catalogue by name. Claude Code, which is not a service, is offered when the search could mean it.
+#[tauri::command]
+pub fn search_services(state: State<'_, AppState>, query: String) -> Result<ServiceSearch, UiError> {
+    let services = services(&state)?;
+    let (catalogue, note) = Catalogue::load(&services.home).map_err(UiError::message)?;
+    let found = catalogue.search(&query);
+    let mut rows: Vec<ServiceRow> = Vec::new();
+    if "claude code".contains(&query.trim().to_lowercase()) {
+        rows.push(ServiceRow {
+            id: "claude-code".into(),
+            name: "Claude Code (on this computer)".into(),
+            kind: "claude-code".into(),
+            models: 3,
+            supported: true,
+            reason: None,
+            settings: Vec::new(),
+            methods: methods_for("claude-code").into_iter().map(String::from).collect(),
+        });
+    }
+    let total = found.len();
+    rows.extend(found.into_iter().take(60).map(row));
+    Ok(ServiceSearch { total, as_of: catalogue.as_of().to_string(), note, rows })
+}
+
+/// An account, as the screen shows it. Never carries a secret or a command's arguments beyond what is shown for approval.
+#[derive(Serialize)]
+pub struct AccountRow {
+    id: String,
+    provider: String,
+    label: String,
+    method: String,
+    active: bool,
+    last_used_at: Option<i64>,
+    /// For a command account: the command, as the person approved it.
+    command: Option<String>,
+    approved: Option<bool>,
+}
+
+#[tauri::command]
+pub async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountRow>, UiError> {
+    let services = services(&state)?;
+    let accounts = services.accounts.clone();
+    tokio::task::spawn_blocking(move || {
+        let list = accounts.list(None).map_err(ui)?;
+        Ok::<_, UiError>(
+            list.into_iter()
+                .map(|a| {
+                    let argv: Option<Vec<String>> = a.detail["argv"]
+                        .as_array()
+                        .map(|v| v.iter().filter_map(|x| x.as_str().map(String::from)).collect());
+                    let approved = argv.as_ref().map(|argv| accounts.command_is_approved(&a.provider, argv));
+                    AccountRow {
+                        id: a.id,
+                        provider: a.provider,
+                        label: a.label,
+                        method: a.method,
+                        active: a.active,
+                        last_used_at: a.last_used_at,
+                        command: argv.map(|argv| zorix_connect::command::display(&argv)),
+                        approved,
+                    }
+                })
+                .collect(),
+        )
+    })
+    .await
+    .map_err(ui)?
+}
+
+#[tauri::command]
+pub async fn use_account(state: State<'_, AppState>, id: String) -> Result<(), UiError> {
+    let accounts = services(&state)?.accounts.clone();
+    tokio::task::spawn_blocking(move || accounts.use_account(&id).map(|_| ()).map_err(ui)).await.map_err(ui)?
+}
+
+#[tauri::command]
+pub async fn rename_account(state: State<'_, AppState>, id: String, label: String) -> Result<(), UiError> {
+    let accounts = services(&state)?.accounts.clone();
+    tokio::task::spawn_blocking(move || accounts.rename(&id, &label).map_err(ui)).await.map_err(ui)?
+}
+
+#[tauri::command]
+pub async fn remove_account(state: State<'_, AppState>, id: String) -> Result<(), UiError> {
+    let accounts = services(&state)?.accounts.clone();
+    tokio::task::spawn_blocking(move || accounts.disconnect(&id).map(|_| ()).map_err(ui)).await.map_err(ui)?
+}
+
+#[tauri::command]
+pub async fn revoke_account_command(state: State<'_, AppState>, id: String) -> Result<(), UiError> {
+    let accounts = services(&state)?.accounts.clone();
+    tokio::task::spawn_blocking(move || accounts.revoke_command(&id).map_err(ui)).await.map_err(ui)?
+}
+
+/// What a person entered to connect. Secrets are in `secret`, `aws_secret_access_key` and `file_text`.
+#[derive(Deserialize)]
+pub struct ConnectInput {
+    /// Add an account to this provider, which exists already, instead of connecting to a service.
+    provider: Option<String>,
+    service: String,
+    method: String,
+    name: Option<String>,
+    label: String,
+    activate: bool,
+    approve: bool,
+    settings: BTreeMap<String, String>,
+    secret: Option<String>,
+    variable: Option<String>,
+    command: Option<String>,
+    profile: Option<String>,
+    tenant: Option<String>,
+    client_id: Option<String>,
+    role_arn: Option<String>,
+    token_file: Option<String>,
+    aws_access_key_id: Option<String>,
+    aws_secret_access_key: Option<String>,
+    aws_session_token: Option<String>,
+    file_text: Option<String>,
+}
+
+/// How a connect ended.
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum ConnectOutcome {
+    /// Done. The provider is in the file; it is used after a restart.
+    Connected { provider: String },
+    /// A command or a program runs code: show it and ask.
+    NeedsApproval { command: String },
+}
+
+#[tauri::command]
+pub async fn connect_provider(state: State<'_, AppState>, input: ConnectInput) -> Result<ConnectOutcome, UiError> {
+    let services = services(&state)?;
+    let method: SignIn =
+        if input.method == "none" { SignIn::Key } else { input.method.parse().map_err(UiError::message)? };
+    let secret_free = input.method == "none";
+    let mut request = ConnectRequest {
+        service: input.service.clone(),
+        name: input.name.filter(|n| !n.trim().is_empty()),
+        label: input.label,
+        activate: input.activate,
+        approve: input.approve,
+        settings: input.settings,
+        secret: input.secret.filter(|s| !s.is_empty()).map(Secret::new),
+        variable: input.variable.filter(|v| !v.trim().is_empty()),
+        argv: input.command.map(|c| shell_words(&c)).unwrap_or_default(),
+        profile: input.profile.filter(|v| !v.trim().is_empty()),
+        tenant: input.tenant.filter(|v| !v.trim().is_empty()),
+        client_id: input.client_id.filter(|v| !v.trim().is_empty()),
+        role_arn: input.role_arn.filter(|v| !v.trim().is_empty()),
+        token_file: input.token_file.filter(|v| !v.trim().is_empty()).map(Into::into),
+        file_text: input.file_text.filter(|v| !v.trim().is_empty()),
+        ..ConnectRequest::default()
+    };
+    if let (Some(id), Some(secret)) =
+        (input.aws_access_key_id.filter(|v| !v.is_empty()), input.aws_secret_access_key.filter(|v| !v.is_empty()))
+    {
+        request.aws_keys = Some(AwsCredentials {
+            access_key_id: id,
+            secret_access_key: secret,
+            session_token: input.aws_session_token.filter(|t| !t.is_empty()),
+        });
+    }
+    let accounts = services.accounts.clone();
+    let home = services.home.clone();
+    let existing = input.provider.filter(|p| !p.trim().is_empty());
+    tokio::task::spawn_blocking(move || {
+        if let Some(provider) = existing {
+            return match accounts.add_account(&provider, method, &request) {
+                Ok(_) => Ok(ConnectOutcome::Connected { provider }),
+                Err(ConnectError::NeedsApproval { command, .. }) => Ok(ConnectOutcome::NeedsApproval { command }),
+                Err(other) => Err(ui(other)),
+            };
+        }
+        let (catalogue, _) = Catalogue::load(&home).map_err(UiError::message)?;
+        let mut config = ProvidersConfig::load(&config_path(&home)).map_err(UiError::message)?;
+        // A local server with nothing to sign in with is only added.
+        let result =
+            if secret_free { local_provider(&request) } else { accounts.connect_service(&catalogue, method, &request) };
+        match result {
+            Ok(Outcome::Connected { provider, .. }) => {
+                let name = provider.name.clone();
+                put_provider(&mut config, provider);
+                config.save(&config_path(&home)).map_err(UiError::message)?;
+                Ok(ConnectOutcome::Connected { provider: name })
+            }
+            Err(ConnectError::NeedsApproval { command, .. }) => Ok(ConnectOutcome::NeedsApproval { command }),
+            Err(other) => Err(ui(other)),
+        }
+    })
+    .await
+    .map_err(ui)?
+}
+
+/// A local server added without a credential.
+fn local_provider(request: &ConnectRequest) -> Result<Outcome, ConnectError> {
+    let kind = match request.service.as_str() {
+        "ollama" => zorix_providers::ProviderKind::Ollama,
+        "lmstudio" => zorix_providers::ProviderKind::Lmstudio,
+        "vllm" => zorix_providers::ProviderKind::Vllm,
+        other => return Err(ConnectError::Invalid(format!("“{other}” needs a way to sign in."))),
+    };
+    let provider = zorix_providers::ProviderConfig {
+        name: request.name.clone().unwrap_or_else(|| request.service.clone()),
+        ..zorix_providers::ProviderConfig::builtin(kind)
+    };
+    Ok(Outcome::Connected { provider, account: None })
+}
+
+/// Split a command line into words, honouring double quotes. No shell is involved: this only separates the arguments.
+fn shell_words(text: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let (mut quoted, mut any) = (false, false);
+    for c in text.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                any = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if any {
+                    words.push(std::mem::take(&mut current));
+                    any = false;
+                }
+            }
+            c => {
+                current.push(c);
+                any = true;
+            }
+        }
+    }
+    if any {
+        words.push(current);
+    }
+    words
+}
+
+#[tauri::command]
+pub async fn set_provider_enabled(state: State<'_, AppState>, name: String, enabled: bool) -> Result<(), UiError> {
+    let services = services(&state)?;
+    let mut config = load(services)?;
+    let instance = config
+        .instances()
+        .into_iter()
+        .find(|p| p.name == name)
+        .ok_or_else(|| UiError::message(format!("There is no provider called “{name}”.")))?;
+    put_provider(&mut config, zorix_providers::ProviderConfig { enabled, ..instance });
+    save(services, &config)
+}
+
+#[tauri::command]
+pub async fn set_model_enabled(
+    state: State<'_, AppState>,
+    provider: String,
+    model: String,
+    enabled: bool,
+) -> Result<(), UiError> {
+    let services = services(&state)?;
+    let mut config = load(services)?;
+    let mut info = services
+        .router
+        .model_info(&provider, &model)
+        .ok_or_else(|| UiError::message(format!("ZORIX does not know the model “{provider}/{model}”.")))?;
+    info.disabled = !enabled;
+    config.models.retain(|m| !(m.provider == provider && m.id == model));
+    config.models.push(info);
+    save(services, &config)
+}
+
+#[tauri::command]
+pub async fn set_local_only(state: State<'_, AppState>, on: bool) -> Result<(), UiError> {
+    let services = services(&state)?;
+    let mut config = load(services)?;
+    config.local_only = on;
+    save(services, &config)
+}
+
+/// A model of one provider.
+#[derive(Serialize)]
+pub struct ProviderModel {
+    id: String,
+    name: String,
+    context_window: u64,
+    input_price: Option<f64>,
+    output_price: Option<f64>,
+    enabled: bool,
+    /// The variants that can follow `#`: the effort levels of a model that thinks, and those written in the file.
+    variants: Vec<String>,
+}
+
+#[tauri::command]
+pub fn list_provider_models(state: State<'_, AppState>, provider: String) -> Result<Vec<ProviderModel>, UiError> {
+    let services = services(&state)?;
+    let mut rows: Vec<ProviderModel> = services
+        .router
+        .known_models()
+        .into_iter()
+        .filter(|m| m.provider == provider && m.kind == zorix_providers::ModelKind::Chat)
+        .map(|m| {
+            let mut variants: Vec<String> = if m.thinking {
+                ["low", "medium", "high", "xhigh", "max"].map(String::from).to_vec()
+            } else {
+                Vec::new()
+            };
+            let own = services.router.provider(&provider).map(|p| p.config.variants.clone()).unwrap_or_default();
+            for v in own.iter().chain(m.variants.iter()) {
+                if !variants.contains(&v.name) {
+                    variants.push(v.name.clone());
+                }
+            }
+            ProviderModel {
+                id: m.id.clone(),
+                name: if m.display_name.is_empty() { m.id.clone() } else { m.display_name.clone() },
+                context_window: m.context_window,
+                input_price: m.price.map(|p| p.input),
+                output_price: m.price.map(|p| p.output),
+                enabled: !m.disabled,
+                variants,
+            }
+        })
+        .collect();
+    rows.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(rows)
+}
+
+/// A local server that answered.
+#[derive(Serialize)]
+pub struct DetectedRow {
+    kind: String,
+    url: String,
+    models: usize,
+    added: bool,
+}
+
+#[tauri::command]
+pub async fn detect_local(state: State<'_, AppState>) -> Result<Vec<DetectedRow>, UiError> {
+    let services = services(&state)?;
+    let config = load(services)?;
+    let found = zorix_connect::detect(&tokio_util::sync::CancellationToken::new()).await;
+    Ok(found
+        .into_iter()
+        .map(|d| DetectedRow {
+            kind: d.kind.as_str().to_string(),
+            url: d.url.clone(),
+            models: d.models.len(),
+            added: config
+                .providers
+                .iter()
+                .any(|p| p.kind == d.kind && p.base_url.as_deref().is_none_or(|u| u == d.url)),
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn add_local(state: State<'_, AppState>, kind: String, url: String) -> Result<(), UiError> {
+    let services = services(&state)?;
+    let kind = match kind.as_str() {
+        "ollama" => zorix_providers::ProviderKind::Ollama,
+        "lmstudio" => zorix_providers::ProviderKind::Lmstudio,
+        "vllm" => zorix_providers::ProviderKind::Vllm,
+        other => return Err(UiError::message(format!("“{other}” is not a local server ZORIX looks for."))),
+    };
+    let mut config = load(services)?;
+    put_provider(
+        &mut config,
+        zorix_providers::ProviderConfig { base_url: Some(url), ..zorix_providers::ProviderConfig::builtin(kind) },
+    );
+    save(services, &config)
+}
+
+/// What a new catalogue changes.
+#[derive(Serialize)]
+pub struct CatalogueDiff {
+    as_of: String,
+    services_added: usize,
+    services_removed: usize,
+    models_added: usize,
+    models_removed: usize,
+    price_changes_total: usize,
+    price_changes: Vec<PriceChangeRow>,
+}
+
+#[derive(Serialize)]
+pub struct PriceChangeRow {
+    model: String,
+    from: Option<f64>,
+    to: Option<f64>,
+}
+
+/// Download the newest catalogue and say what it changes. Nothing is kept until `apply_catalogue`.
+#[tauri::command]
+pub async fn check_catalogue(state: State<'_, AppState>) -> Result<Option<CatalogueDiff>, UiError> {
+    let services = services(&state)?;
+    let pending = Catalogue::check_for_update(
+        &services.home,
+        zorix_connect::update::DEFAULT_SOURCE,
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .await
+    .map_err(UiError::message)?;
+    let Some(pending) = pending else {
+        *services.pending_catalogue.lock() = None;
+        return Ok(None);
+    };
+    let d = &pending.diff;
+    let out = CatalogueDiff {
+        as_of: pending.services.as_of().to_string(),
+        services_added: d.services_added.len(),
+        services_removed: d.services_removed.len(),
+        models_added: d.models_added,
+        models_removed: d.models_removed,
+        price_changes_total: d.price_changes_total,
+        price_changes: d
+            .price_changes
+            .iter()
+            .take(30)
+            .map(|c| PriceChangeRow { model: format!("{}/{}", c.service, c.model), from: c.from, to: c.to })
+            .collect(),
+    };
+    *services.pending_catalogue.lock() = Some(pending);
+    Ok(Some(out))
+}
+
+#[tauri::command]
+pub async fn apply_catalogue(state: State<'_, AppState>) -> Result<(), UiError> {
+    let services = services(&state)?;
+    let pending = services
+        .pending_catalogue
+        .lock()
+        .take()
+        .ok_or_else(|| UiError::message("There is no new catalogue waiting. Check for one first."))?;
+    pending.apply(&services.home).map_err(UiError::message)
+}
+
+/// Start again, so the router is built from what is now in `providers.toml`.
+#[tauri::command]
+pub fn restart_app(app: tauri::AppHandle) {
+    app.restart();
+}

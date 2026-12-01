@@ -8,10 +8,11 @@ use std::io::{IsTerminal, Read, Write};
 use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
-use zorix_connect::{Connect, ConnectError, EntraApp, Services, WebIdentity, update::DEFAULT_SOURCE};
+use zorix_connect::flow::{ConnectRequest, Outcome, put_provider};
+use zorix_connect::{Connect, ConnectError, Services, update::DEFAULT_SOURCE};
 use zorix_core::Secret;
 use zorix_providers::sigv4::AwsCredentials;
-use zorix_providers::{ProviderConfig, ProviderKind, ProvidersConfig, config_path};
+use zorix_providers::{ProviderConfig, ProvidersConfig, config_path};
 use zorix_store::Account;
 
 use crate::app::{CliError, connect, load_config};
@@ -26,14 +27,6 @@ fn fail(error: impl std::fmt::Display) -> CliError {
 
 fn save(home: &Path, config: &ProvidersConfig) -> Result<(), CliError> {
     config.save(&config_path(home)).map_err(CliError)
-}
-
-/// Add a provider to the file, replacing one of the same name.
-fn put_provider(config: &mut ProvidersConfig, provider: ProviderConfig) {
-    match config.providers.iter_mut().find(|p| p.name == provider.name) {
-        Some(existing) => *existing = provider,
-        None => config.providers.push(provider),
-    }
 }
 
 /// The first line of standard input (or a hidden prompt), for a secret.
@@ -102,25 +95,6 @@ fn find_account(connect: &Connect, text: &str) -> Result<Account, CliError> {
     Err(CliError(format!("There is no account “{text}”. `zorix provider accounts` lists them.")))
 }
 
-/// Handle a command that asked for approval: show it, ask, or refuse.
-fn approval<T>(
-    result: Result<T, ConnectError>,
-    yes: bool,
-    again: impl FnOnce() -> Result<T, ConnectError>,
-) -> Result<T, CliError> {
-    match result {
-        Err(ConnectError::NeedsApproval { command, .. }) => {
-            eprintln!("This will run on your computer, whenever ZORIX needs the key:\n\n    {command}\n");
-            if yes || confirm("Approve running exactly this?") {
-                again().map_err(fail)
-            } else {
-                Err(CliError("Not approved, so nothing was added. Add --yes to approve what you have read.".into()))
-            }
-        }
-        other => other.map_err(fail),
-    }
-}
-
 /// `zorix provider catalogue`.
 pub async fn catalogue(home: &Path, printer: Printer, args: CatalogueArgs) -> Result<Exit, CliError> {
     if args.update {
@@ -184,96 +158,48 @@ pub async fn catalogue(home: &Path, printer: Printer, args: CatalogueArgs) -> Re
     Ok(Exit::Done)
 }
 
-/// `zorix provider connect`.
-pub async fn connect_service(home: &Path, args: ConnectArgs) -> Result<Exit, CliError> {
-    let mut config = load_config(home)?;
-    let accounts = connect(home, &config)?;
-    let settings = settings_of(&args)?;
-    let id = args.service.as_str();
-    if id == "claude-code" {
-        return connect_claude_code(home, &mut config, &accounts, &args);
+/// What `--method` means to the shared flow.
+fn method_of(method: SignIn) -> zorix_connect::flow::SignIn {
+    use zorix_connect::flow::SignIn as Flow;
+    match method {
+        SignIn::Key => Flow::Key,
+        SignIn::Env => Flow::Env,
+        SignIn::Command => Flow::Command,
+        SignIn::Entra => Flow::Entra,
+        SignIn::AzureCli => Flow::AzureCli,
+        SignIn::AwsKeys => Flow::AwsKeys,
+        SignIn::AwsProfile => Flow::AwsProfile,
+        SignIn::AwsSso => Flow::AwsSso,
+        SignIn::AwsWebIdentity => Flow::AwsWebIdentity,
+        SignIn::Google => Flow::Google,
     }
-    let (services, _) = Services::load(home).map_err(CliError)?;
-    let local_kind = match id {
-        "ollama" => Some(ProviderKind::Ollama),
-        "lmstudio" => Some(ProviderKind::Lmstudio),
-        "vllm" => Some(ProviderKind::Vllm),
-        _ => None,
-    };
-    let provider = match (local_kind, services.get(id)) {
-        (Some(kind), _) => ProviderConfig {
-            name: args.name.clone().unwrap_or_else(|| id.to_string()),
-            ..ProviderConfig::builtin(kind)
-        },
-        (None, Some(service)) => service.provider_config(args.name.as_deref(), &settings).map_err(CliError)?,
-        (None, None) => {
-            return Err(CliError(format!(
-                "There is no service called “{id}”. `zorix provider catalogue {id}` searches the catalogue."
-            )));
-        }
-    };
-    let name = provider.name.clone();
-    let key_needed = provider.kind.needs_key() || args.method != SignIn::Key;
-    let activate = args.activate;
-    let label = args.label.as_str();
-    if key_needed {
-        sign_in(&accounts, &name, label, activate, &args)?;
-    }
-    put_provider(&mut config, provider);
-    save(home, &config)?;
-    eprintln!(
-        "Connected {name}{}. Try: zorix provider test {name}",
-        if key_needed { format!(" (account “{label}”)") } else { String::new() }
-    );
-    Ok(Exit::Done)
 }
 
-fn sign_in(
-    accounts: &Connect,
-    provider: &str,
-    label: &str,
-    activate: bool,
-    args: &ConnectArgs,
-) -> Result<(), CliError> {
-    let yes = args.yes;
+/// Read what the method needs and was not given as an option. Secrets come from a hidden prompt or standard input.
+fn request_of(args: &ConnectArgs, settings: BTreeMap<String, String>) -> Result<ConnectRequest, CliError> {
+    let mut request = ConnectRequest {
+        service: args.service.clone(),
+        name: args.name.clone(),
+        label: args.label.clone(),
+        activate: args.activate,
+        approve: false,
+        settings,
+        variable: args.variable.clone(),
+        argv: args.command.clone(),
+        profile: args.profile.clone(),
+        tenant: args.entra_tenant.clone(),
+        client_id: args.client_id.clone(),
+        role_arn: args.role_arn.clone(),
+        token_file: args.token_file.clone(),
+        ..ConnectRequest::default()
+    };
+    let provider = args.service.as_str();
     match args.method {
-        SignIn::Key => {
-            let key = read_secret(&format!("Key for {provider}"), args.stdin)?;
-            accounts.connect_key(provider, label, &Secret::new(key), activate).map_err(fail)?;
-        }
-        SignIn::Env => {
-            let variable = need(&args.variable, "--variable NAME", "env")?;
-            accounts.connect_env(provider, label, variable, activate).map_err(fail)?;
-        }
-        SignIn::Command => {
-            if args.command.is_empty() {
-                return Err(CliError(
-                    "--method command needs the command after `--`, such as: -- op read op://vault/key".into(),
-                ));
-            }
-            let argv = args.command.clone();
-            approval(accounts.connect_command(provider, label, &argv, false, activate), yes, || {
-                accounts.connect_command(provider, label, &argv, true, activate)
-            })?;
-        }
-        SignIn::AzureCli => {
-            approval(accounts.connect_azure_cli(provider, label, false, activate), yes, || {
-                accounts.connect_azure_cli(provider, label, true, activate)
-            })?;
-        }
+        SignIn::Key => request.secret = Some(Secret::new(read_secret(&format!("Key for {provider}"), args.stdin)?)),
         SignIn::Entra => {
-            let tenant = need(&args.entra_tenant, "--entra-tenant", "entra")?;
-            let client_id = need(&args.client_id, "--client-id", "entra")?;
-            let secret = read_secret("Client secret", args.stdin)?;
-            accounts
-                .connect_entra(
-                    provider,
-                    label,
-                    &EntraApp { tenant, client_id, authority: None },
-                    &Secret::new(secret),
-                    activate,
-                )
-                .map_err(fail)?;
+            need(&args.entra_tenant, "--entra-tenant", "entra")?;
+            need(&args.client_id, "--client-id", "entra")?;
+            request.secret = Some(Secret::new(read_secret("Client secret", args.stdin)?));
         }
         SignIn::AwsKeys => {
             let (id, secret, token) = if args.stdin {
@@ -291,82 +217,93 @@ fn sign_in(
                 let token = read_secret("Session token (leave empty if none)", false)?;
                 (id, secret, Some(token).filter(|t| !t.is_empty()))
             };
-            accounts
-                .connect_aws_keys(
-                    provider,
-                    label,
-                    &AwsCredentials { access_key_id: id, secret_access_key: secret, session_token: token },
-                    activate,
-                )
-                .map_err(fail)?;
-        }
-        SignIn::AwsProfile | SignIn::AwsSso => {
-            let profile = need(&args.profile, "--profile", "aws-profile")?;
-            eprintln!(
-                "ZORIX will read the profile “{profile}” from your AWS files when it needs the keys, and nothing else in them."
-            );
-            accounts
-                .connect_aws_profile(provider, label, profile, args.method == SignIn::AwsSso, None, activate)
-                .map_err(fail)?;
-        }
-        SignIn::AwsWebIdentity => {
-            let role = need(&args.role_arn, "--role-arn", "aws-web-identity")?;
-            let file = args
-                .token_file
-                .as_deref()
-                .ok_or_else(|| CliError("--method aws-web-identity needs --token-file.".into()))?;
-            let region = args
-                .settings
-                .iter()
-                .find_map(|s| s.strip_prefix("region="))
-                .ok_or_else(|| CliError("--method aws-web-identity needs --set region=…".into()))?;
-            accounts
-                .connect_aws_web_identity(
-                    provider,
-                    label,
-                    &WebIdentity { role_arn: role, token_file: file, region, sts_url: None },
-                    activate,
-                )
-                .map_err(fail)?;
+            request.aws_keys =
+                Some(AwsCredentials { access_key_id: id, secret_access_key: secret, session_token: token });
         }
         SignIn::Google => {
             let file = args
                 .file
                 .as_deref()
                 .ok_or_else(|| CliError("--method google needs --file PATH to the credentials file.".into()))?;
-            let text = std::fs::read_to_string(file)
-                .map_err(|e| CliError(format!("Cannot read {}: {}.", file.display(), e.kind())))?;
-            accounts.connect_google(provider, label, &text, activate).map_err(fail)?;
+            request.file_text = Some(
+                std::fs::read_to_string(file)
+                    .map_err(|e| CliError(format!("Cannot read {}: {}.", file.display(), e.kind())))?,
+            );
         }
+        SignIn::Env => {
+            need(&args.variable, "--variable NAME", "env")?;
+        }
+        SignIn::Command => {
+            if args.command.is_empty() {
+                return Err(CliError(
+                    "--method command needs the command after `--`, such as: -- op read op://vault/key".into(),
+                ));
+            }
+        }
+        SignIn::AwsProfile | SignIn::AwsSso => {
+            need(&args.profile, "--profile", "aws-profile")?;
+            eprintln!(
+                "ZORIX will read that profile from your AWS files when it needs the keys, and nothing else in them."
+            );
+        }
+        SignIn::AwsWebIdentity => {
+            if args.token_file.is_none() || args.role_arn.is_none() {
+                return Err(CliError(
+                    "--method aws-web-identity needs --role-arn, --token-file and --set region=…".into(),
+                ));
+            }
+        }
+        SignIn::AzureCli => {}
     }
-    Ok(())
+    Ok(request)
 }
 
-fn connect_claude_code(
-    home: &Path,
-    config: &mut ProvidersConfig,
-    accounts: &Connect,
-    args: &ConnectArgs,
-) -> Result<Exit, CliError> {
-    let Some(found) = accounts.find_claude_code() else {
-        return Err(CliError("Claude Code was not found on this computer. Install it, and run this again.".into()));
+/// `zorix provider connect`.
+pub async fn connect_service(home: &Path, args: ConnectArgs) -> Result<Exit, CliError> {
+    let mut config = load_config(home)?;
+    let accounts = connect(home, &config)?;
+    let settings = settings_of(&args)?;
+    let (services, _) = Services::load(home).map_err(CliError)?;
+    let id = args.service.as_str();
+    let known = matches!(id, "claude-code" | "ollama" | "lmstudio" | "vllm") || services.get(id).is_some();
+    if !known {
+        return Err(CliError(format!(
+            "There is no service called “{id}”. `zorix provider catalogue {id}` searches the catalogue."
+        )));
+    }
+    let program = id == "claude-code";
+    let flow_method = if program { zorix_connect::flow::SignIn::Program } else { method_of(args.method) };
+    // A local server has no key to ask for unless a method says so.
+    let needs_secret = !program && matches!(id, "ollama" | "lmstudio" | "vllm") && args.method == SignIn::Key;
+    let mut request = if needs_secret {
+        ConnectRequest {
+            service: id.to_string(),
+            name: args.name.clone(),
+            label: args.label.clone(),
+            ..ConnectRequest::default()
+        }
+    } else {
+        request_of(&args, settings)?
     };
-    eprintln!(
-        "Found Claude Code at {}{}.\nZORIX will run this program to answer in text, in an empty folder, with its tools, plugins and settings switched off. It uses your own sign-in and your subscription.",
-        found.path.display(),
-        found.version.as_ref().map(|v| format!(" (it says: {v})")).unwrap_or_default()
-    );
-    if !(args.yes || confirm("Approve running exactly this program?")) {
-        return Err(CliError("Not approved, so nothing was added. Add --yes to approve what you have read.".into()));
+    let mut outcome = accounts.connect_service(&services, flow_method, &request);
+    if let Err(ConnectError::NeedsApproval { command, .. }) = &outcome {
+        eprintln!("This will run on your computer:\n\n    {command}\n");
+        if !(args.yes || confirm("Approve running exactly this?")) {
+            return Err(CliError(
+                "Not approved, so nothing was added. Add --yes to approve what you have read.".into(),
+            ));
+        }
+        request.approve = true;
+        outcome = accounts.connect_service(&services, flow_method, &request);
     }
-    let mut provider = accounts.approve_claude_code(&found.path).map_err(fail)?;
-    if let Some(name) = &args.name {
-        provider.name = name.clone();
-    }
+    let Outcome::Connected { provider, account } = outcome.map_err(fail)?;
     let name = provider.name.clone();
-    put_provider(config, provider);
-    save(home, config)?;
-    eprintln!("Connected {name}. It answers in text only, so it is offered for work that needs no tools.");
+    put_provider(&mut config, provider);
+    save(home, &config)?;
+    match account {
+        Some(account) => eprintln!("Connected {name} (account “{}”). Try: zorix provider test {name}", account.label),
+        None => eprintln!("Connected {name}. Try: zorix provider test {name}"),
+    }
     Ok(Exit::Done)
 }
 

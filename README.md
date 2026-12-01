@@ -137,7 +137,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 | Observability | Spans, redaction, execution summary | [Permissions](docs/permissions.md#credentials) |
 | Command line | `zorix run`, `approve`, `events`, `recover`… | [CLI](docs/cli.md) |
 | Desktop app | Runs, new run, live view, approval card, providers and keys, model picker | [Desktop](docs/desktop.md) |
-| Providers | Anthropic, OpenAI, Gemini, compatible servers, Ollama; keychain keys; routes and fallback | [Providers](docs/providers.md) |
+| Providers | Anthropic, OpenAI, Gemini, Ollama, LM Studio, vLLM, Azure, Amazon Bedrock, Vertex AI, Claude Code and about three hundred more by name; accounts, keys in the keychain, variants; routes and fallback | [Providers](docs/providers.md), [Connections](docs/connections.md) |
 | Memory | Conversation, approved facts, past work, scopes, frozen recall, calibrated token budgets | [Memory](docs/memory.md) |
 | Documents | Folders of text, code, HTML and PDF; citations; keyword and embeddings search | [Documents](docs/knowledge.md) |
 | MCP | Client for both protocol eras, stdio and HTTP, OAuth, pinned and reviewed tools, catalogue, import; ZORIX as a server | [MCP](docs/mcp.md) |
@@ -199,7 +199,8 @@ cargo run -p zorix-runtime --example embed
 | [Tools](docs/tools.md) | The contract, the built-in tools, writing your own |
 | [Events](docs/events.md) | Every event and how to follow them |
 | [Persistence and recovery](docs/persistence.md) | What is saved, what happens after a crash |
-| [Providers, models and routing](docs/providers.md) | Anthropic, OpenAI, Gemini, Ollama; keys; routes and fallback |
+| [Providers, models and routing](docs/providers.md) | The kinds of provider, keys, routes and fallback |
+| [Connecting to model providers](docs/connections.md) | Three hundred services by name, accounts, the clouds, local servers, Claude Code, variants |
 | [Memory](docs/memory.md) | What ZORIX remembers, who writes it, how a run finds it, how to forget |
 | [Documents](docs/knowledge.md) | Indexing folders, citations, embeddings |
 | [MCP servers](docs/mcp.md) | Using, trusting and serving MCP |

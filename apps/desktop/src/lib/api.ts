@@ -239,6 +239,89 @@ export interface ModelChoices {
   models: ModelRow[];
   /** What "default" means, or why it means nothing yet. */
   default: { Ok: string } | { Err: string };
+  /** Only providers on this computer are used. */
+  local_only: boolean;
+}
+
+export interface ServiceRow {
+  id: string;
+  name: string;
+  kind: string;
+  models: number;
+  supported: boolean;
+  reason: string | null;
+  settings: { key: string; label: string }[];
+  methods: string[];
+}
+
+export interface ServiceSearch {
+  total: number;
+  as_of: string;
+  note: string | null;
+  rows: ServiceRow[];
+}
+
+export interface AccountRow {
+  id: string;
+  provider: string;
+  label: string;
+  method: string;
+  active: boolean;
+  last_used_at: number | null;
+  command: string | null;
+  approved: boolean | null;
+}
+
+export interface ConnectInput {
+  provider?: string | null;
+  service: string;
+  method: string;
+  name?: string | null;
+  label: string;
+  activate: boolean;
+  approve: boolean;
+  settings: Record<string, string>;
+  secret?: string | null;
+  variable?: string | null;
+  command?: string | null;
+  profile?: string | null;
+  tenant?: string | null;
+  client_id?: string | null;
+  role_arn?: string | null;
+  token_file?: string | null;
+  aws_access_key_id?: string | null;
+  aws_secret_access_key?: string | null;
+  aws_session_token?: string | null;
+  file_text?: string | null;
+}
+
+export type ConnectOutcome = { status: "connected"; provider: string } | { status: "needs_approval"; command: string };
+
+export interface ProviderModel {
+  id: string;
+  name: string;
+  context_window: number;
+  input_price: number | null;
+  output_price: number | null;
+  enabled: boolean;
+  variants: string[];
+}
+
+export interface DetectedServer {
+  kind: string;
+  url: string;
+  models: number;
+  added: boolean;
+}
+
+export interface CatalogueDiff {
+  as_of: string;
+  services_added: number;
+  services_removed: number;
+  models_added: number;
+  models_removed: number;
+  price_changes_total: number;
+  price_changes: { model: string; from: number | null; to: number | null }[];
 }
 
 export const listMemory = (includeInactive: boolean) => invoke<MemoryRow[]>("list_memory", { includeInactive });
@@ -416,6 +499,22 @@ export async function onKnowledge(handlers: {
 
 export const listProviders = () => invoke<ProviderRow[]>("list_providers");
 export const listModels = () => invoke<ModelChoices>("list_models");
+export const searchServices = (query: string) => invoke<ServiceSearch>("search_services", { query });
+export const listAccounts = () => invoke<AccountRow[]>("list_accounts");
+export const useAccount = (id: string) => invoke<void>("use_account", { id });
+export const renameAccount = (id: string, label: string) => invoke<void>("rename_account", { id, label });
+export const removeAccount = (id: string) => invoke<void>("remove_account", { id });
+export const revokeAccountCommand = (id: string) => invoke<void>("revoke_account_command", { id });
+export const connectProvider = (input: ConnectInput) => invoke<ConnectOutcome>("connect_provider", { input });
+export const setProviderEnabled = (name: string, enabled: boolean) => invoke<void>("set_provider_enabled", { name, enabled });
+export const setModelEnabled = (provider: string, model: string, enabled: boolean) => invoke<void>("set_model_enabled", { provider, model, enabled });
+export const setLocalOnly = (on: boolean) => invoke<void>("set_local_only", { on });
+export const listProviderModels = (provider: string) => invoke<ProviderModel[]>("list_provider_models", { provider });
+export const detectLocal = () => invoke<DetectedServer[]>("detect_local");
+export const addLocal = (kind: string, url: string) => invoke<void>("add_local", { kind, url });
+export const checkCatalogue = () => invoke<CatalogueDiff | null>("check_catalogue");
+export const applyCatalogue = () => invoke<void>("apply_catalogue");
+export const restartApp = () => invoke<void>("restart_app");
 /** The key goes straight to the system keychain on the Rust side; nothing keeps it here. */
 export const setProviderKey = (name: string, key: string) => invoke<void>("set_provider_key", { name, key });
 export const removeProviderKey = (name: string) => invoke<boolean>("remove_provider_key", { name });

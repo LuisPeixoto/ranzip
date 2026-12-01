@@ -134,6 +134,13 @@ The two OCR models are files in `models/ocr/` next to the database ([ADR-0048](a
 `packages/` next to the database, named by their SHA-256 ([skills](skills.md#packages)); `zorix skill gc` removes the ones no skill
 needs. Opening a schema-19 database adds the table; a 0.13 program refuses a schema-20 database.
 
+### Connections to model providers (schema 22)
+
+Migration 22 adds `provider_accounts` (a provider, a label, how it signs in and what that needs besides a secret; **never a secret**, one
+active account per provider and one label per provider), `provider_models_cache` (the last good list of a local server, for while it is off)
+and `approved_commands` (the SHA-256 of the exact arguments of a command or of the path of a program that a person approved). See
+[ADR-0073](adr/0073-accounts-of-model-providers.md). A test upgrades a schema-21 database.
+
 ### Records an older program cannot read (schema 21)
 
 No table changes. Projects may now have their own lanes, tasks the run that made them, and workflows period budgets and steps that make

@@ -488,6 +488,8 @@ pub struct ModelChoices {
     models: Vec<ModelRow>,
     /// What “default” resolves to, or why it does not.
     default: Result<String, String>,
+    /// Only providers on this computer are used.
+    local_only: bool,
 }
 
 #[tauri::command]
@@ -518,6 +520,7 @@ pub fn list_models(state: State<'_, AppState>) -> Result<ModelChoices, UiError> 
         routes: services.config.routes.iter().map(|r| r.name.clone()).collect(),
         models,
         default,
+        local_only: services.config.local_only,
     })
 }
 

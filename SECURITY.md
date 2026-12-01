@@ -161,3 +161,23 @@ These notes grow with each feature that handles data, files, network or permissi
   Python Package Index or npm by size and SHA-256, approved by a person for one version of the skill, checked at every use,
   unpacked per run, run in the sandbox without network (native code only in a container). A skill's own files are checked at
   every use too.
+- **Connecting to model providers** ([connections](docs/connections.md), [ADR-0073](docs/adr/0073-accounts-of-model-providers.md) to
+  [ADR-0080](docs/adr/0080-no-sign-in-with-a-subscription-of-another-service.md)):
+  - *Accounts hold no secret.* A secret is in the keychain under the account's id; the database, `providers.toml`, events and errors
+    never hold one. A saved account beats the environment, and a chosen account that fails does not fall through to another credential.
+  - *A key printed by a command runs code*, so the command is shown and approved by the hash of its **exact arguments**, per provider;
+    it runs without a shell, with no input, a minimal environment, a 10-second limit and 4 KiB of output, and is never read from a file
+    or a project. The same holds for the Claude Code program, which is approved by its path and run alone in an empty folder with its
+    own tools, plugins, settings and servers switched off, and none of ZORIX's keys in its environment.
+  - *The catalogue of services is untrusted input:* pinned by size and SHA-256 and checked every time it is loaded, with a strict schema
+    and limits; an update is fetched only when asked, refused if it fails its checks or is older, and shown as a diff before it is kept.
+    Every value that becomes part of an address (a resource, region, project, account, gateway, host) is checked against a shape first.
+  - *Cloud credentials:* Amazon Bedrock requests are signed with AWS Signature Version 4 written in ZORIX and checked against AWS's own
+    vectors; its event-stream parser verifies every length and checksum and never panics on hostile bytes. The files of the AWS tools
+    are read only after that method is chosen, only the one profile, and nothing is scanned for. A Google service-account key is read
+    once, kept in the keychain and exchanged for a short-lived token; tokens are kept in memory and never written. Token endpoints are
+    held to the rules of the sign-in code (HTTPS or loopback, no private address named by a remote server, no redirects).
+  - *No sign-in with another company's app:* ZORIX does not present the client id of a service's own app to sign in with a consumer
+    subscription.
+  - *Extra headers and body fields* of a provider cannot hold a credential in plain text, cannot replace what ZORIX sets, and a missing
+    `{env:}` or `{secret:}` fails that provider's calls without printing a value. `acct-`, `conn.` and `mcp.` are reserved in the keychain.
