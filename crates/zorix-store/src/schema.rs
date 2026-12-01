@@ -583,6 +583,9 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (tenant, hash)
     ) WITHOUT ROWID;
     ",
+    // 21: no table changes. Records may now hold what an older ZORIX cannot read (custom lanes, period budgets, steps that
+    // make tasks or run workflows), so an older one must refuse the database rather than fail on a record.
+    "-- records only",
 ];
 
 /// The newest schema version this build knows.
@@ -1211,6 +1214,10 @@ mod real_data {
         assert!(!first.deliverables.is_empty() && !first.links.is_empty() && !first.runs.is_empty());
         let second = tasks.iter().find(|t| t.title == "Review the notes").unwrap();
         assert_eq!(second.depends_on.len(), 1);
+        // A project and its tasks from before lanes existed have the usual four.
+        assert!(project.lanes.is_empty());
+        assert_eq!(project.lane_of(first).id, "review");
+        assert!(tasks.iter().all(|t| t.lane.is_none() && t.workflow_run.is_none()));
         assert!(!store.events(&tenant, project.id, None, 50).await.unwrap().is_empty());
     }
 
