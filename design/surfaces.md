@@ -10,6 +10,7 @@ Every screen of ZORIX at version 1.0, the components it is built from, and the o
 | 1 · Runtime | New run with attachments | Textarea, Chip, CommandPalette list, Callout, KeyValue | Start run |
 | 1 · Runtime | Settings · General: long conversations, keeping runs, telemetry | Card, ToggleRow, Field, Segmented, Callout, KeyValue | Save |
 | 2 · Providers | Providers and keys | List, BrandLogo, StatusPill, Field, Modal | Save key |
+| 2 · Providers | Connect a provider, connect a cloud, accounts, local servers, approve a command, update the catalogue | List, Card, Segmented, Field, Switch, Chip, Badge, ApprovalCard, Modal, Callout | Connect |
 | 3 · Memory | Memory, Documents | List, Markdown, Sparkbar, Callout, DiffView | Approve memory |
 | 4 · Tools | Integrations, MCP servers | HealthGrid, BrandLogo, StatusPill, Stepper, KeyValue, Drawer | Connect |
 | 4 · Tools | Server sandbox (in the server drawer) | Segmented, ToggleRow, KeyValue, Badge, Callout | Save |
