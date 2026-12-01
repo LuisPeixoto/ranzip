@@ -64,6 +64,8 @@ pub enum Listing {
     LmStudio,
     /// vLLM's `GET /models`, whose entries carry `max_model_len`.
     Vllm,
+    /// The server has no listing: its models come from the catalogue and the configuration.
+    None,
 }
 
 /// A Chat Completions provider instance.
@@ -384,6 +386,9 @@ impl Discover for OpenAiChatGateway {
         let path = url.path().trim_end_matches('/').strip_suffix("/chat/completions").unwrap_or_default().to_string();
         url.set_path(&format!("{path}/models"));
         let headers: Vec<(&str, Header)> = key.iter().map(|k| self.auth_header(k)).collect();
+        if self.options.listing == Listing::None {
+            return Ok(Vec::new());
+        }
         if self.options.listing == Listing::Azure {
             // `<resource>/openai/v1/chat/completions` -> `<resource>/openai/deployments`.
             let root = url.path().strip_suffix("/openai/v1/models").unwrap_or_default().to_string();

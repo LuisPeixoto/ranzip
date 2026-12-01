@@ -35,6 +35,9 @@ pub enum ProviderKind {
     Gemini,
     /// Amazon Bedrock's Converse API, signed with AWS Signature Version 4 or sent with a Bedrock API key.
     Bedrock,
+    /// Google Vertex AI through its OpenAI-compatible endpoint: Gemini and the partner models that endpoint serves, named
+    /// `publisher/model` (such as `google/gemini-2.5-flash`). The credential is an access token.
+    Vertex,
     /// Azure OpenAI and Azure AI services: Chat Completions at the resource's own address, where a model is a deployment
     /// the person made. A key goes in `api-key`; a token from Microsoft Entra ID goes in `Authorization`.
     Azure,
@@ -59,6 +62,9 @@ impl ProviderKind {
             ProviderKind::AnthropicCompatible => "https://api.anthropic.com",
             ProviderKind::Gemini => "https://generativelanguage.googleapis.com",
             ProviderKind::Bedrock => "https://bedrock-runtime.us-east-1.amazonaws.com",
+            ProviderKind::Vertex => {
+                "https://us-central1-aiplatform.googleapis.com/v1/projects/example/locations/us-central1/endpoints/openapi"
+            }
             // Always the person's own resource: `validate` asks for the address.
             ProviderKind::Azure => "https://example.openai.azure.com/openai/v1",
             ProviderKind::Lmstudio => "http://127.0.0.1:1234/v1",
@@ -83,6 +89,7 @@ impl ProviderKind {
             ProviderKind::Gemini => "gemini",
             ProviderKind::Azure => "azure",
             ProviderKind::Bedrock => "bedrock",
+            ProviderKind::Vertex => "vertex",
             ProviderKind::Lmstudio => "lmstudio",
             ProviderKind::Vllm => "vllm",
             ProviderKind::Ollama => "ollama",
@@ -543,7 +550,7 @@ impl ProvidersConfig {
             if let Some(url) = &provider.base_url {
                 validate_base_url(url).map_err(|e| format!("Provider “{}”: {e}", provider.name))?;
             }
-            if matches!(provider.kind, ProviderKind::AnthropicCompatible | ProviderKind::Azure)
+            if matches!(provider.kind, ProviderKind::AnthropicCompatible | ProviderKind::Azure | ProviderKind::Vertex)
                 && provider.base_url.is_none()
             {
                 return Err(format!(

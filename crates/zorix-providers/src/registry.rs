@@ -159,6 +159,22 @@ pub fn build_router_with(
                 )?);
                 (g.clone(), Some(g))
             }
+            ProviderKind::Vertex => {
+                let g = Arc::new(OpenAiChatGateway::new(
+                    name,
+                    http,
+                    &url,
+                    secrets.clone(),
+                    name,
+                    catalog.clone(),
+                    OpenAiChatOptions {
+                        require_key: Some(true),
+                        listing: Listing::None,
+                        ..OpenAiChatOptions::default()
+                    },
+                )?);
+                (g.clone(), Some(g))
+            }
             ProviderKind::Azure => {
                 let g = Arc::new(OpenAiChatGateway::new(
                     name,
