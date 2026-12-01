@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use zorix_core::{
     Ask, Clock, Error, Fired, MAX_ACTIVE_STEPS, MAX_CHAIN, MAX_LOOP_ITEMS, Result, RunState, Service, Step, StepKind,
     StepRun, StepState, TenantId, Then, Timestamp, WaitDecision, WaitId, WaitKind, WaitStatus, WorkflowId, WorkflowRun,
-    WorkflowRunId, WorkflowStore, WorkflowWait, redact, wait_fingerprint,
+    WorkflowRunId, WorkflowSlug, WorkflowStore, WorkflowWait, redact, wait_fingerprint,
 };
 
 use crate::expr::Expr;
@@ -42,6 +42,10 @@ pub struct StartRequest {
     pub payload: Value,
     /// A test: the draft runs, and every action asks first.
     pub test: bool,
+    /// The most this run may cost, when whoever starts it narrows it.
+    pub budget_micros: Option<u64>,
+    /// The step of `from_run` that asks for this run.
+    pub from_step: Option<String>,
     /// How many workflows started each other to get here.
     pub chain: u32,
     /// The run that started this one.
@@ -51,7 +55,16 @@ pub struct StartRequest {
 impl StartRequest {
     /// A run started by hand with a payload.
     pub fn manual(workflow: WorkflowId, payload: Value) -> Self {
-        Self { workflow, trigger: None, payload, test: false, chain: 0, from_run: None }
+        Self {
+            workflow,
+            trigger: None,
+            payload,
+            test: false,
+            budget_micros: None,
+            chain: 0,
+            from_run: None,
+            from_step: None,
+        }
     }
 }
 
@@ -103,7 +116,7 @@ fn clip(text: &str) -> String {
 
 /// Whether starting a step spends money: it asks an agent.
 fn spends(kind: &StepKind) -> bool {
-    matches!(kind, StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. })
+    matches!(kind, StepKind::Agent { .. } | StepKind::Team { .. } | StepKind::Loop { .. } | StepKind::Workflow { .. })
 }
 
 /// What the runs of a budget period have spent or hold: an ended run what it cost, a working one its limit too.
@@ -210,6 +223,9 @@ impl WorkflowEngine {
         }
         // A period budget narrows the run to what is left of it, and a run holds its limit until it ends.
         let mut spec = spec;
+        if let Some(cap) = request.budget_micros {
+            spec.budget_micros = Some(spec.budget_micros.map_or(cap, |limit| limit.min(cap)));
+        }
         let mut gate = None;
         let mut spent_out = None;
         if let Some(budget) = spec.period_budget {
@@ -259,6 +275,7 @@ impl WorkflowEngine {
             error: None,
             chain: request.chain,
             from_run: request.from_run,
+            from_step: request.from_step,
             started_at: now,
             finished_at: None,
             revision: 0,
@@ -489,6 +506,14 @@ impl WorkflowEngine {
                     }
                     // What it cost by the time it stopped, which can be more than the last look saw.
                     let mut spent = 0;
+                    if let Some(child) = run.steps[&id].child {
+                        match Box::pin(self.cancel(child, why)).await {
+                            Ok(child) => spent += child.cost_micros,
+                            Err(error) => {
+                                tracing::warn!(run = %child, "the run a step started was not cancelled: {error}")
+                            }
+                        }
+                    }
                     for execution in &executions {
                         if let Ok(outcome) = self.launcher.outcome(*execution).await {
                             spent += outcome.cost_micros();
@@ -539,7 +564,12 @@ impl WorkflowEngine {
             (step.execution, step.executions.clone())
         };
         let now = self.clock.now();
-        if let Some(execution) = single {
+        if let Some(child) = run.steps[id].child {
+            match self.store.run(&self.tenant, child).await? {
+                Some(child) => self.apply_child(run, id, child, now),
+                None => self.fail(run, id, "The run it started is gone.".into(), now),
+            }
+        } else if let Some(execution) = single {
             match self.launcher.outcome(execution).await {
                 Ok(outcome) => self.apply_outcome(run, id, execution, outcome, now),
                 Err(error) => self.fail(run, id, format!("The run could not be read: {error}"), now),
@@ -783,7 +813,7 @@ impl WorkflowEngine {
             .steps
             .values()
             .filter(|s| matches!(s.state, StepState::Running | StepState::Waiting))
-            .filter(|s| s.execution.is_some() || !s.executions.is_empty())
+            .filter(|s| s.execution.is_some() || s.child.is_some() || !s.executions.is_empty())
             .map(|s| s.cap_micros.unwrap_or(0).saturating_sub(s.cost_micros))
             .sum();
         Some((unspent, unspent.saturating_sub(held)))
@@ -834,6 +864,9 @@ impl WorkflowEngine {
                 self.start_execution(run, id, target, prompt, model.clone(), *max_cost_micros, &ctx, now).await?;
             }
             StepKind::Loop { over, agent, prompt } => self.start_loop(run, id, over, agent, prompt, &ctx, now).await?,
+            StepKind::Workflow { workflow, input, max_cost_micros } => {
+                self.start_child(run, id, workflow, input, *max_cost_micros, &ctx, now).await?;
+            }
             StepKind::Condition { expr } => match Expr::parse(expr) {
                 Ok(parsed) => {
                     let value = parsed.test(&ctx);
@@ -947,6 +980,92 @@ impl WorkflowEngine {
             }
         }
         Ok(())
+    }
+
+    /// Start the published version of another workflow as this step's run, narrowed to the step's share of the budget. A test
+    /// run tests the other one too, so nothing it does goes out without asking.
+    #[allow(clippy::too_many_arguments)]
+    async fn start_child(
+        &self,
+        run: &mut WorkflowRun,
+        id: &str,
+        slug: &WorkflowSlug,
+        input: &str,
+        own_cap: Option<u64>,
+        ctx: &Value,
+        now: Timestamp,
+    ) -> Result<()> {
+        if *slug == run.slug {
+            return self.failed(run, id, "A workflow cannot run itself.".into(), now);
+        }
+        let Some(child) = self.store.workflow_by_slug(&self.tenant, slug).await? else {
+            return self.failed(run, id, format!("There is no workflow called {slug}."), now);
+        };
+        let payload = if input.is_empty() {
+            json!({})
+        } else {
+            match render_value(input, ctx) {
+                Ok(value) => value,
+                Err(error) => return self.failed(run, id, error.to_string(), now),
+            }
+        };
+        // A run this step already started, if ZORIX stopped before noting it, is taken up again and not started twice.
+        let earlier = self.store.runs_since(&self.tenant, child.id, run.started_at).await?;
+        if let Some(started) =
+            earlier.into_iter().find(|r| r.from_run == Some(run.id) && r.from_step.as_deref() == Some(id))
+        {
+            let step = run.steps.get_mut(id).expect("step exists");
+            step.child = Some(started.id);
+            step.cap_micros = started.spec.budget_micros;
+            self.apply_child(run, id, started, now);
+            return Ok(());
+        }
+        let cap = match self.cap(run, id, own_cap) {
+            Ok(cap) => cap,
+            Err(error) => return self.failed(run, id, error, now),
+        };
+        run.steps.get_mut(id).expect("step exists").cap_micros = cap;
+        let request = StartRequest {
+            test: run.test,
+            budget_micros: cap,
+            chain: run.chain + 1,
+            from_run: Some(run.id),
+            from_step: Some(id.to_string()),
+            ..StartRequest::manual(child.id, payload)
+        };
+        // Boxed: a child may itself start one, up to the chain limit.
+        match Box::pin(self.start(request)).await {
+            Ok(started) => {
+                run.steps.get_mut(id).expect("step exists").child = Some(started.id);
+                self.apply_child(run, id, started, now);
+            }
+            Err(error) => self.fail(run, id, error.to_string(), now),
+        }
+        Ok(())
+    }
+
+    /// Take what the child run has become into the step that waits for it.
+    fn apply_child(&self, run: &mut WorkflowRun, id: &str, child: WorkflowRun, now: Timestamp) {
+        run.steps.get_mut(id).expect("step exists").cost_micros = child.cost_micros;
+        match child.state {
+            RunState::Completed => {
+                let outputs: Map<String, Value> =
+                    child.steps.iter().filter_map(|(step, r)| r.output.clone().map(|o| (step.clone(), o))).collect();
+                let note = format!("{} · {}", child.slug, dollars(child.cost_micros));
+                self.done(run, id, redact(json!({"run": child.id.to_string(), "steps": outputs})), Some(note), now);
+            }
+            RunState::Failed => {
+                let why = child.error.unwrap_or_else(|| "it failed".into());
+                self.fail(run, id, format!("{}: {why}", child.slug), now);
+            }
+            RunState::Cancelled => self.fail(run, id, format!("{} was cancelled.", child.slug), now),
+            RunState::Running | RunState::Waiting => {
+                let step = run.steps.get_mut(id).expect("step exists");
+                let waiting = child.state == RunState::Waiting;
+                step.state = if waiting { StepState::Waiting } else { StepState::Running };
+                step.note = Some(format!("{} {}", child.slug, if waiting { "is waiting" } else { "is running" }));
+            }
+        }
     }
 
     /// The run as whoever it is for may make it: a worker's restrictions apply in a workflow too.

@@ -75,6 +75,7 @@ fn run_of(workflow: &zorix_core::Workflow, state: RunState, at: i64) -> Workflow
         error: None,
         chain: 0,
         from_run: None,
+        from_step: None,
         started_at: Timestamp(at),
         finished_at: None,
         revision: 0,

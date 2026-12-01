@@ -324,6 +324,8 @@ impl Inner {
             trigger: Some(step.to_string()),
             payload,
             test: false,
+            budget_micros: None,
+            from_step: None,
             chain,
             from_run: from.map(|r| r.id),
         };

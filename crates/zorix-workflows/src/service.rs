@@ -361,12 +361,46 @@ impl WorkflowService {
         let workflow =
             self.store.workflow(&self.tenant, id).await?.ok_or_else(|| Error::Missing(format!("workflow {id}")))?;
         crate::check::validate(&workflow.draft).map_err(Error::InvalidInput)?;
+        self.refuse_cycles(&workflow.slug, &workflow.draft).await?;
         let published = self.store.publish(&self.tenant, id, note, confirm, self.clock.now()).await?;
         if published.1 {
             // Schedules are computed again from the new settings.
             self.store.clear_trigger_states(&self.tenant, id).await?;
         }
         Ok(published)
+    }
+
+    /// Refuse a definition whose workflow steps lead back to itself through the published versions of the others. The run-time
+    /// chain limit is the backstop for what changes later.
+    async fn refuse_cycles(&self, own: &WorkflowSlug, spec: &WorkflowSpec) -> Result<()> {
+        let targets = |spec: &WorkflowSpec| -> Vec<WorkflowSlug> {
+            spec.steps
+                .iter()
+                .filter_map(|s| match &s.kind {
+                    StepKind::Workflow { workflow, .. } => Some(workflow.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut pending = targets(spec);
+        let mut seen = std::collections::BTreeSet::new();
+        while let Some(next) = pending.pop() {
+            if next == *own {
+                return Err(Error::InvalidInput(format!(
+                    "{own} would run itself, directly or through another workflow."
+                )));
+            }
+            if !seen.insert(next.to_string()) {
+                continue;
+            }
+            let Some(found) = self.store.workflow_by_slug(&self.tenant, &next).await? else { continue };
+            if let Some(live) = found.live_version
+                && let Some(version) = self.store.version(&self.tenant, found.id, live).await?
+            {
+                pending.extend(targets(&version.spec));
+            }
+        }
+        Ok(())
     }
 
     /// Publish an old version again as a new one.
@@ -517,6 +551,12 @@ impl WorkflowService {
                 StepKind::Team { team, .. } => {
                     if self.hub.agents.team(&self.tenant, team).await?.is_none() {
                         out.push(Missing { step: step.id.clone(), kind: "team", name: team.to_string() });
+                    }
+                }
+                StepKind::Workflow { workflow, .. } => {
+                    let found = self.store.workflow_by_slug(&self.tenant, workflow).await?;
+                    if found.is_none_or(|w| w.live_version.is_none()) {
+                        out.push(Missing { step: step.id.clone(), kind: "workflow", name: workflow.to_string() });
                     }
                 }
                 StepKind::NewTicket { source, connection, .. } => {
@@ -751,6 +791,15 @@ fn settings(kind: &StepKind) -> Vec<(&'static str, String)> {
                 out.push(("cost limit", format!("${:.2}", *cap as f64 / 1_000_000.0)));
             }
             out.push(("prompt", prompt.clone()));
+        }
+        StepKind::Workflow { workflow, input, max_cost_micros } => {
+            out.push(("workflow", workflow.to_string()));
+            if !input.is_empty() {
+                out.push(("input", input.clone()));
+            }
+            if let Some(cap) = max_cost_micros {
+                out.push(("cost limit", format!("${:.2}", *cap as f64 / 1_000_000.0)));
+            }
         }
         StepKind::Team { team, prompt, model, max_cost_micros } => {
             out.push(("team", team.to_string()));

@@ -317,3 +317,28 @@ async fn the_history_of_a_step_gives_its_last_outcomes_and_how_long_people_took(
     assert_eq!(rig.service.step_history(flow.id, "nope", 5).await.unwrap().outcomes.len(), 0);
     let _ = rig.clock.now();
 }
+
+fn calling(name: &str, other: &str) -> WorkflowSpec {
+    let mut spec = WorkflowSpec::blank(name);
+    let kind =
+        StepKind::Workflow { workflow: WorkflowSlug::new(other).unwrap(), input: String::new(), max_cost_micros: None };
+    spec.steps.push(step("sub", kind));
+    spec.edges.push(Edge { from: "start".into(), to: "sub".into(), label: None });
+    spec
+}
+
+#[tokio::test]
+async fn a_workflow_that_would_run_itself_through_another_is_not_published() {
+    let rig = rig();
+    publish(&rig, "base", simple("Base")).await;
+    publish(&rig, "middle", calling("Middle", "base")).await;
+    let top = publish(&rig, "top", calling("Top", "middle")).await;
+    // `base` would now lead to `top`, which leads back to it.
+    let base = rig.store.workflow_by_slug(&rig.tenant, &WorkflowSlug::new("base").unwrap()).await.unwrap().unwrap();
+    rig.service.save_draft(base.id, calling("Base", "top")).await.unwrap();
+    let error = rig.service.publish(base.id, None, None).await.unwrap_err().to_string();
+    assert!(error.contains("would run itself"), "{error}");
+    let missing = rig.service.missing(&calling("X", "nowhere")).await.unwrap();
+    assert_eq!((missing[0].kind, missing[0].name.as_str()), ("workflow", "nowhere"));
+    assert!(rig.service.missing(&top.draft).await.unwrap().is_empty());
+}

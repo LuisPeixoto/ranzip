@@ -349,6 +349,20 @@
       <Field label={tr("common.model")} hint={tr("workflows.stepInspector.emptyTheAgentS")}>
         {#snippet children(f)}<Input id={f.id} mono value={kind.model ?? ""} placeholder="provider/model" oninput={(e) => set({ model: orNull(e.currentTarget.value) })} />{/snippet}
       </Field>
+    {:else if kind.type === "workflow"}
+      <Field label={tr("workflows.stepInspector.whichWorkflow")} hint={tr("workflows.stepInspector.itsPublishedVersion")}>
+        {#snippet children(f)}
+          <Select id={f.id} value={kind.workflow} onchange={(e) => set({ workflow: e.currentTarget.value })}>
+            {#each optionsOf(known.workflows, kind.workflow) as slug (slug)}<option value={slug}>{slug}</option>{/each}
+          </Select>
+        {/snippet}
+      </Field>
+      <Field label={tr("workflows.stepInspector.input")} hint={tr("workflows.stepInspector.whatItsTriggerReceives", { value: '{{', value2: '}}' })}>
+        {#snippet children(f)}<Textarea id={f.id} mono rows={3} value={kind.input ?? ""} oninput={(e) => set({ input: e.currentTarget.value })} />{/snippet}
+      </Field>
+      <Field label={tr("workflows.stepInspector.costLimit")} hint={tr("workflows.stepInspector.emptyTheWorkflowS")}>
+        {#snippet children(f)}<Input id={f.id} type="number" min="0" step="0.05" value={usd(kind.max_cost_micros)} oninput={(e) => set({ max_cost_micros: micros(e.currentTarget.value) })} />{/snippet}
+      </Field>
     {:else if kind.type === "condition"}
       <Field label={tr("workflows.stepInspector.isThisTrue")} hint={tr("workflows.stepInspector.yesGoesOneWay")}>
         {#snippet children(f)}<Textarea id={f.id} mono rows={3} value={kind.expr} oninput={(e) => set({ expr: e.currentTarget.value })} />{/snippet}
