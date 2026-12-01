@@ -219,7 +219,7 @@ cargo run -p zorix-runtime --example embed
 | [Engineering guidelines](docs/engineering-guidelines.md) | The rules every change follows, and where ZORIX enforces them |
 | [Distribution](docs/distribution.md) | Installers, signing, releases |
 | [Troubleshooting](docs/troubleshooting.md) | Symptom, cause, fix |
-| [Roadmap](docs/roadmap.md) | What is done, and the seventeen phases |
+| [Roadmap](docs/roadmap.md) | What is done, and the eighteen phases |
 
 ## Project layout
 

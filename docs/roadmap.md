@@ -3,9 +3,9 @@
 ZORIX is built in phases. Each phase ends in a release with acceptance criteria, and each is designed to work alone and
 plug into the rest. The order follows what depends on what: the runtime first, because everything else runs on it.
 
-Phases 1 to 9 built the product. Phases 10 to 15 make sure what was built meets the [engineering guidelines](engineering-guidelines.md),
-fix what that finds, and complete the features that were deferred. The Command Center and the Marketplace come after them,
-on a base that has been audited.
+Phases 1 to 9 built the product. Phases 10 to 14 made sure what was built meets the [engineering guidelines](engineering-guidelines.md),
+fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16
+finishes the interface and its languages, and the Command Center and the Marketplace come after them, on a base that has been audited.
 
 ## ✅ Phase 1 — Harness Runtime · v0.1.0
 
@@ -36,7 +36,7 @@ HTML and PDF folders, with citations) and **past work**, found by keyword search
 model, by meaning (Ollama, OpenAI, Gemini). What was retrieved is frozen per execution. Token counts are learned per model from the
 usage providers report. Scopes: global, project, conversation. Guides: [memory](memory.md), [knowledge](knowledge.md).
 
-Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 16.
+Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 17.
 
 ## ✅ Phase 4 — Tool & Integration Engine · v0.4.0
 
@@ -106,7 +106,7 @@ Decisions: [ADR-0033](adr/0033-workflows-are-versioned-graphs-that-create-execut
 The screens add *Workflow run* to the design system, logged in `design/local-additions.md`.
 
 The **pull request** action and the **new ticket** event arrived with Phase 12. Per-period budgets and sub-workflows arrived in Phase 14. Later: an
-**on-call rotation** as the approver (needs people and accounts, Phase 16).
+**on-call rotation** as the approver (needs people and accounts, Phase 17).
 
 ## ✅ Phase 8 — Task & Project Management · v0.8.0
 
@@ -123,9 +123,9 @@ Guide: [projects](projects.md). Shipped: the model and store (schema 7), `zorix-
 Decisions: [ADR-0036](adr/0036-projects-and-tasks-are-records-that-create-runs.md) (projects and tasks are records that create runs; fixed lanes; *Needs you* is derived)
 and [ADR-0037](adr/0037-project-tools-and-the-manager.md) (project tools and the manager; a move to Done always asks).
 The screens add *Projects*, the project's *List*, *Deliverables* and *History*, *Task* and *New project* to the design system, and dependency arrows to the timeline,
-logged in `design/local-additions.md`. Until accounts exist (Phase 16) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
+logged in `design/local-additions.md`. Until accounts exist (Phase 17) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
 
-Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 16).
+Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 17).
 
 ## ✅ Phase 9 — AI Workforce Management · v0.9.0
 
@@ -143,7 +143,7 @@ and [ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md) (autonomy is decid
 The screens add the Workforce *List* and *Activity* tabs, *Worker*, *Hire a worker* and *Org settings* to the design system, logged in `design/local-additions.md`.
 
 Moving workers between departments, teams as workers and importing an org chart arrived in Phase 14. Later: people other than you and
-hiring them, and a **daily** budget (Phase 16, with the Command Center).
+hiring them, and a **daily** budget (Phase 17, with the Command Center).
 
 ## How a quality phase works
 
@@ -213,19 +213,56 @@ Completed: **skills with packages**, pinned, approved and sandboxed, native code
 **custom lanes** ([ADR-0068](adr/0068-project-lanes.md), schema 21), **repeating tasks** ([ADR-0069](adr/0069-repeating-tasks.md)) and **project files** ([ADR-0070](adr/0070-project-files.md)) ·
 **teams as workers** ([ADR-0071](adr/0071-teams-as-workers.md)), moving workers between departments and **org chart import** ([ADR-0072](adr/0072-org-chart-import.md)) · the first Python run no longer times out.
 
-**What is left, each tracked:** an **on-call rotation** and people (Phase 16) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) ·
+**What is left, each tracked:** an **on-call rotation** and people (Phase 17) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) ·
 webhooks were not received from real GitHub or GitLab services.
 
-## Phase 15 — Interface and languages · v0.15.0
+## Phase 15 — Model connections · v0.15.0
 
-Every screen audited and finished.
+Many more ways to reach a model, so a person connects the service they already use without writing a provider by hand.
+Today ZORIX has four built-in providers and one generic kind; this phase adds a catalogue of services, more ways to sign in,
+the three large clouds, local servers that are found by themselves, and finer control of each model. The router, routes,
+fallback, budgets, approvals and events do not change: a new provider is one more name behind `ModelGateway`
+([ADR-0009](adr/0009-raw-http-adapters.md)), and a route can mix any of them.
+
+- **One way to connect:** a *Connect a provider* flow in **Providers & keys** and in `zorix provider`, with four methods: an **API key** (kept in the keychain),
+  a **sign-in** (browser or device code, tokens refreshed and kept in the keychain, built on the OAuth already used for [integrations](adr/0019-oauth-and-tokens.md)),
+  an **environment variable** (read, never stored) and **a key printed by a command you wrote**. The last one runs code, so it is approved one command at a time,
+  never taken from a file inside a project, and run with a timeout and a cap on its output. A provider can have **several accounts**, each with a label; one is active,
+  you switch between them, and every run records which account it used. A saved account beats the environment.
+- **A catalogue of services:** about three hundred services as data (gateways, GPU clouds, regional and national clouds, hosts of open models), each with its address,
+  the variable that holds its key and its models with their windows, limits, capabilities and prices. You choose a service by name, not by address. Most speak the
+  Chat Completions protocol and need no new code; the catalogue is pinned by size and SHA-256, ships with the release and is never fetched while a run is going.
+  Services that need more than a key get the settings they need: account and gateway ids (Cloudflare AI Gateway), a service key (SAP AI Core), a project id (watsonx), a token (GitLab).
+- **The large clouds,** each with its own protocol: **Azure** (a key or Microsoft Entra ID, a resource name, the models listed from your own deployments) ·
+  **Amazon Bedrock** (a profile, access keys, single sign-on, a web identity or a Bedrock key; a region; a private endpoint; requests signed in the cloud's own way) ·
+  **Google Vertex AI** (application default credentials or a service account; a project and a location; Gemini, Claude and compatible models).
+  These read the credential files their own tools keep only after you choose that method, and say which file; nothing is scanned for.
+- **Sign in with a subscription:** **GitHub Copilot** (device code, github.com or a company domain), **ChatGPT** and **a Claude Code installation on this computer**
+  used as a provider. Each has its own ADR and security review, and its service's terms are read first; one the terms do not allow is left out, and the docs say so.
+- **Local servers found by themselves:** **LM Studio** and **vLLM** join Ollama. ZORIX looks at the usual local port, asks the server for its models (leaving out the
+  ones that only embed, reading the real context length), keeps the last good list while the server is off, and can also be pointed at a server on another computer with an
+  optional key. Any other server that speaks Chat Completions, llama.cpp for one, is a custom provider.
+- **Custom providers and models:** in `providers.toml`, extra headers and body fields, the key from an environment variable, an **Anthropic-compatible** kind beside
+  the OpenAI-compatible one, and timeouts (to the first answer, between pieces of the answer, for the whole call). Per model: a name, a kind (chat or embeddings),
+  capabilities, context and output limits, prices per million tokens (input, output, cache) and *disabled*. Any provider can be pointed at a proxy or gateway by changing only its address.
+- **Variants:** a model name can end in `#high`, `#max` or a name you define, such as `anthropic/claude-sonnet-5-5#high`: a named set of settings (reasoning effort, a thinking budget,
+  extra fields) laid over the provider's and the model's, in that order. The catalogue ships the variants of the models it knows. A cache lifetime can be set per provider and per model.
+- **Turn off what you do not want:** a provider or a model can be switched off, and a policy can deny a provider, on top of `local_only` and [the model allow-list](adr/0027-model-allow-list-and-live-text.md).
+- **Safe by design:** a security review in each ADR ([guidelines, section 6](engineering-guidelines.md#6-security-and-privacy)). Addresses keep today's rules (HTTPS except loopback, no redirects);
+  resource names, regions and projects are validated before they become part of an address; keys, tokens and credential files never reach a log, an event or an error;
+  an approval is bound to the exact command. Tests for the refusals come before the tests for the successes.
+- **Screens first:** the connect flow and the list of accounts are drawn in the design system before they are built. Everything is tried against mock servers; a real account is used only where a key exists, and the report says which.
+
+## Phase 16 — Interface and languages · v0.16.0
+
+Every screen audited and finished, the screens added in Phase 15 included.
 
 - **Layout:** responsive at the smallest window, 1280, 1440 and very large sizes, with nothing cut, overlapping or off screen.
 - **States:** loading, empty, error, success and disabled on every screen.
 - **Accessibility:** keyboard paths, visible focus, screen-reader labels and contrast, with a design critique and an accessibility review whose findings are fixed. Light and Dark screenshots beside the design system.
 - **Languages:** full translations into **Português (Brasil)**, **Español** and **简体中文**, with a language picker in Settings and each language's date and number formats; font fallback and text-width checks for Chinese; a CI check that every key is translated; a glossary per language; and an invitation to native speakers to review through Discussions.
 
-## Phase 16 — Command Center · v0.16.0
+## Phase 17 — Command Center · v0.17.0
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
 Screens: Overview, Logs and traces, Settings (permissions and policy, members, secrets, retention, updates). Built from MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow and KeyValue.
@@ -236,7 +273,7 @@ Screens: Overview, Logs and traces, Settings (permissions and policy, members, s
 - Per-provider latency (p95) and spend; today's budget in the sidebar.
 - **Accounts, people and roles** (Owner, Approver, Viewer), behind the existing repository trait (the tenant is already part of every record). They unlock what earlier phases deferred: *Share* on projects, hiring people as workers, on-call rotations as workflow approvers, memory shared between people, and the **daily budget**.
 
-## Phase 17 — Marketplace & Ecosystem · v0.17.0
+## Phase 18 — Marketplace & Ecosystem · v0.18.0
 
 Sharing agents, skills, integrations and workflows.
 Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callout and Modal.
@@ -248,7 +285,7 @@ Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callou
 ## Across phases
 
 - **Signed releases and automatic updates** (see [distribution](distribution.md)).
-- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 16).
+- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 17).
 
 ## Ideas
 
