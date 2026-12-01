@@ -101,6 +101,8 @@ const DAY_NAMES: Record<Day, [string, string]> = {
 };
 export const DAYS: Day[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 export const WEEKDAYS: Day[] = ["mon", "tue", "wed", "thu", "fri"];
+/** The short name of a day. */
+export const dayName = (day: Day): string => DAY_NAMES[day][0];
 
 /** "Weekdays 08:00", "Fridays 16:00", "Every 15 minutes": the same words the Rust side writes. */
 export function describeWhen(when: When): string {

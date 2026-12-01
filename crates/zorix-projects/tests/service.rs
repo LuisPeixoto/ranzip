@@ -11,10 +11,13 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
     Action, AgentBinding, AgentId, AgentSlug, ExecutionId, ManualClock, NeedsYou, Permission, ProjectEventKind,
-    ProjectKey, RunOutcome, TaskKey, TaskState, TenantId, Timestamp, Tool, ToolCallId, ToolContext, Who, WorkflowRunId,
-    access,
+    ProjectKey, RunOutcome, TaskKey, TaskState, TenantId, Timestamp, Tool, ToolCallId, ToolContext, When, Who,
+    WorkflowRunId, access,
 };
-use zorix_projects::{LaneDraft, Move, NewProject, NewTask, ProjectService, RUN_GOING, TaskFields, project_tools};
+use zorix_projects::{
+    LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, RUN_GOING, RepeatSpec, TaskFields,
+    project_tools,
+};
 use zorix_store::SqliteProjectStore;
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target, ToolCall};
 use zorix_workflows::{TaskDesk, WorkflowTask};
@@ -86,14 +89,15 @@ impl StepLauncher for Fake {
 struct Rig {
     service: Arc<ProjectService>,
     fake: Fake,
+    clock: Arc<ManualClock>,
 }
 
 fn rig() -> Rig {
     let store = Arc::new(SqliteProjectStore::open_in_memory().unwrap());
     let fake = Fake::default();
     let clock = Arc::new(ManualClock::new(Timestamp(1_700_000_000_000)));
-    let service = Arc::new(ProjectService::new(store, Arc::new(fake.clone()), TenantId::local(), clock));
-    Rig { service, fake }
+    let service = Arc::new(ProjectService::new(store, Arc::new(fake.clone()), TenantId::local(), clock.clone()));
+    Rig { service, fake, clock }
 }
 
 fn atlas() -> AgentSlug {
@@ -692,4 +696,62 @@ async fn removing_a_lane_keeps_the_tasks_and_every_state_keeps_a_lane() {
     let twice = vec![lane(None, "A", TaskState::Backlog), lane(None, "a", TaskState::Done)];
     assert!(rig.service.set_lanes(&key, twice, None).await.is_err());
     assert!(rig.service.set_lanes(&key, vec![lane(Some("other"), "X", TaskState::Done)], None).await.is_err());
+}
+
+const DAY_MS: u64 = 24 * 3600 * 1000;
+
+async fn repeating(rig: &Rig, project: &ProjectKey) -> TaskKey {
+    let new = NewTask { title: "Weekly report".into(), assignee: Some(scout()), ..NewTask::default() };
+    let task = rig.service.add_task(project, new, None).await.unwrap();
+    let mut fields = TaskFields::of(&task);
+    // The clock starts on Tuesday 2023-11-14 22:13 UTC: the next 09:00 is Wednesday's.
+    let when = When::Daily { times: vec!["09:00".into()], days: vec![] };
+    fields.repeat = Some(RepeatSpec { when, timezone: Some("UTC".into()) });
+    rig.service.update_task(&task.key, fields, None).await.unwrap();
+    task.key
+}
+
+#[tokio::test]
+async fn a_repeating_task_comes_back_once_at_its_time_and_starts_nothing() {
+    let rig = rig();
+    let key = project(&rig, "OPS").await;
+    let series = repeating(&rig, &key).await;
+    assert_eq!(rig.service.repeat_due().await.unwrap(), 0, "not due yet");
+    // Wednesday 09:00:13.
+    rig.clock.advance(38_813_000);
+    assert_eq!(rig.service.repeat_due().await.unwrap(), 1);
+    assert_eq!(rig.service.repeat_due().await.unwrap(), 0, "once");
+    let tasks = rig.service.tasks(&key).await.unwrap();
+    let copy = &tasks.iter().find(|t| t.task.key != series).unwrap().task;
+    assert_eq!(
+        (copy.title.as_str(), copy.state, copy.assignee.clone()),
+        ("Weekly report", TaskState::Backlog, Some(scout()))
+    );
+    assert!(copy.repeat.is_none(), "only the first one repeats");
+    assert_eq!(rig.fake.started(), 0, "nothing starts by itself");
+    let history = rig.service.task(&copy.key).await.unwrap().events;
+    assert!(history.iter().any(|e| matches!(&e.kind, ProjectEventKind::Repeated { from } if *from == series)));
+}
+
+#[tokio::test]
+async fn times_missed_while_nothing_ran_are_counted_and_not_made_up() {
+    let rig = rig();
+    let key = project(&rig, "OPS").await;
+    let series = repeating(&rig, &key).await;
+    rig.clock.advance(4 * DAY_MS);
+    assert_eq!(rig.service.repeat_due().await.unwrap(), 0, "Saturday 22:13 is long after 09:00");
+    let repeat = rig.service.task(&series).await.unwrap().task.task.repeat.unwrap();
+    assert_eq!(repeat.missed, 4);
+    assert_eq!(rig.service.tasks(&key).await.unwrap().len(), 1);
+
+    // An archived project makes nothing.
+    let mut fields = ProjectFields::of(&rig.service.project(&key).await.unwrap());
+    fields.archived = true;
+    rig.service.update_project(&key, fields, None).await.unwrap();
+    rig.clock.advance(38_813_000);
+    assert_eq!(rig.service.repeat_due().await.unwrap(), 0);
+
+    let mut fields = TaskFields::of(&rig.service.task(&series).await.unwrap().task.task);
+    fields.repeat = Some(RepeatSpec { when: When::Cron { expr: "0 0 30 2 *".into() }, timezone: None });
+    assert!(rig.service.update_task(&series, fields, None).await.is_err(), "a repeat that never comes");
 }

@@ -165,6 +165,32 @@ pub enum When {
 }
 
 impl When {
+    /// Check what a person typed. Whether it ever fires is for whoever computes the times.
+    pub fn check(&self) -> std::result::Result<(), String> {
+        match self {
+            When::Every { minutes } => {
+                if *minutes < MIN_EVERY_MINUTES || *minutes > 7 * 24 * 60 {
+                    return Err(format!("a schedule repeats every {MIN_EVERY_MINUTES} minutes to 7 days."));
+                }
+            }
+            When::Daily { times, days } => {
+                if times.is_empty() || times.len() > 24 || !times.iter().all(|t| valid_time_of_day(t)) {
+                    return Err("give the times as HH:MM, at most 24 of them.".into());
+                }
+                let unique: BTreeSet<&Day> = days.iter().collect();
+                if unique.len() != days.len() {
+                    return Err("a day is listed twice.".into());
+                }
+            }
+            When::Cron { expr } => {
+                if expr.trim().is_empty() || expr.chars().count() > 100 {
+                    return Err("the cron expression has 1 to 100 characters.".into());
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// What people read: "Weekdays 08:00", "Fridays 16:00", "Every 15 minutes".
     pub fn describe(&self) -> String {
         match self {
@@ -928,25 +954,7 @@ fn validate_kind(step: &Step) -> Result<()> {
     match &step.kind {
         StepKind::Manual => {}
         StepKind::Schedule { when, timezone } => {
-            match when {
-                When::Every { minutes } => {
-                    if *minutes < MIN_EVERY_MINUTES || *minutes > 7 * 24 * 60 {
-                        return bad(format!(
-                            "Step {id}: a schedule repeats every {MIN_EVERY_MINUTES} minutes to 7 days."
-                        ));
-                    }
-                }
-                When::Daily { times, days } => {
-                    if times.is_empty() || times.len() > 24 || !times.iter().all(|t| valid_time_of_day(t)) {
-                        return bad(format!("Step {id}: give the times as HH:MM, at most 24 of them."));
-                    }
-                    let unique: BTreeSet<&Day> = days.iter().collect();
-                    if unique.len() != days.len() {
-                        return bad(format!("Step {id}: a day is listed twice."));
-                    }
-                }
-                When::Cron { expr } => text_ok(&format!("Step {id}: the cron expression"), expr, 100)?,
-            }
+            when.check().or_else(|why| bad(format!("Step {id}: {why}")))?;
             if let Some(zone) = timezone {
                 text_ok(&format!("Step {id}: the time zone"), zone, 64)?;
             }

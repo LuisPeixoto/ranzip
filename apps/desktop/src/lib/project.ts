@@ -1,8 +1,10 @@
 // Projects and tasks: the pure rules the screens use. Dates are days with no time zone ("2026-12-20"); the rules that decide
 // anything (moves, runs, approvals) live in Rust. Tested in project.test.ts.
-import type { Counts, NeedsYou, ProjectEvent, ProjectLane, TaskPriority, TaskState, TaskView, Who } from "./api.ts";
+import type { Counts, Day, NeedsYou, ProjectEvent, ProjectLane, RepeatSpec, TaskPriority, TaskState, TaskView, Who } from "./api.ts";
 import type { UiTone } from "./ui/tone.ts";
 import { fmt, t } from "./i18n/index.ts";
+
+const WEEKDAYS: Day[] = ["mon", "tue", "wed", "thu", "fri"];
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Lanes, priorities, words
@@ -39,6 +41,25 @@ export function boardLanes(project: { lanes?: ProjectLane[] } | null | undefined
 export function laneOf(lanes: BoardLane[], task: { state: TaskState; lane?: string | null }): BoardLane {
   const ofState = lanes.filter((l) => l.counts_as === task.state);
   return ofState.find((l) => l.id === task.lane) ?? ofState[0] ?? lanes[0];
+}
+
+export type RepeatMode = "never" | "daily" | "weekdays" | "weekly" | "cron";
+
+/** Which of the screen's choices a repeat is. */
+export function repeatMode(repeat: RepeatSpec | null | undefined): RepeatMode {
+  if (!repeat) return "never";
+  if (repeat.when.type !== "daily") return "cron";
+  const days = repeat.when.days;
+  if (days.length === 0 || days.length === 7) return "daily";
+  if (days.length === 1) return "weekly";
+  return days.length === 5 && WEEKDAYS.every((d) => days.includes(d)) ? "weekdays" : "cron";
+}
+
+export function repeatOf(mode: RepeatMode, v: { time: string; day: Day; expr: string; timezone: string | null }): RepeatSpec | null {
+  const daily = (days: Day[]): RepeatSpec => ({ when: { type: "daily", times: [v.time], days }, timezone: v.timezone });
+  if (mode === "never") return null;
+  if (mode === "cron") return { when: { type: "cron", expr: v.expr }, timezone: v.timezone };
+  return daily(mode === "daily" ? [] : mode === "weekdays" ? [...WEEKDAYS] : [v.day]);
 }
 
 export const LANE_NAME: Record<TaskState, string> = { backlog: t("project.backlog"), in_progress: t("project.inProgress"), review: t("common.review"), done: t("common.done") };
@@ -391,6 +412,7 @@ export function eventGroup(event: ProjectEvent): EventGroup {
   switch (k.type) {
     case "moved":
     case "lane_changed":
+    case "repeated":
     case "task_created":
     case "assigned":
       return "moves";
@@ -423,6 +445,8 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
       return `${who} added ${task}: ${k.title}`;
     case "task_edited":
       return `${who} changed ${task}`;
+    case "repeated":
+      return t("project.madeTheNextOne", { who, task, from: k.from });
     case "lane_changed":
       return t("project.movedFromTo", { who, task, from: k.from, to: k.to });
     case "moved":

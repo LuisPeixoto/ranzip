@@ -2396,6 +2396,12 @@ pub struct TaskEditArgs {
     /// Replace what it waits for with these tasks (repeat for more; `none` clears).
     #[arg(long, value_name = "TASK")]
     pub after: Vec<String>,
+    /// Make the task come back: a cron expression such as "0 9 * * 1", or `none`.
+    #[arg(long, value_name = "CRON")]
+    pub repeat: Option<String>,
+    /// The time zone of --repeat; this computer's when absent.
+    #[arg(long, requires = "repeat")]
+    pub timezone: Option<String>,
     #[command(flatten)]
     pub model: ModelArgs,
 }

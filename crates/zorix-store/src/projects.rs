@@ -11,7 +11,7 @@ use rusqlite::{Connection as Db, OptionalExtension, Transaction, TransactionBeha
 use zorix_core::project::MAX_PROJECT_TASKS;
 use zorix_core::{
     Error, MAX_PROJECTS, Project, ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectId, ProjectKey,
-    ProjectStore, Result, Task, TaskCount, TaskKey, TaskState, TenantId, Who,
+    ProjectStore, Result, Task, TaskCount, TaskKey, TaskState, TenantId, Timestamp, Who,
 };
 
 /// Stores projects in the same SQLite file as everything else.
@@ -409,6 +409,19 @@ impl ProjectStore for SqliteProjectStore {
 
     async fn tasks(&self, tenant: &TenantId, project: ProjectId) -> Result<Vec<Task>> {
         self.with(|db| tasks_of(db, tenant, project))
+    }
+
+    async fn repeats_due(&self, tenant: &TenantId, now: Timestamp) -> Result<Vec<Task>> {
+        self.with(|db| {
+            let mut statement = db
+                .prepare(
+                    "SELECT t.revision, t.doc FROM tasks t JOIN projects p ON p.id = t.project_id AND p.tenant = t.tenant
+                     WHERE t.tenant = ?1 AND p.archived = 0 AND json_extract(t.doc, '$.repeat.next_at') <= ?2",
+                )
+                .map_err(storage)?;
+            let rows = statement.query_map(params![tenant.as_str(), now.millis()], task_from).map_err(storage)?;
+            rows.collect::<rusqlite::Result<Vec<_>>>().map_err(storage)?.into_iter().map(build_task).collect()
+        })
     }
 
     async fn tasks_in_state(&self, tenant: &TenantId, state: TaskState) -> Result<Vec<Task>> {

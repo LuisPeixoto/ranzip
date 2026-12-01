@@ -1354,6 +1354,7 @@ export interface Task {
   state: TaskState;
   /** The lane it was put in, when the project has its own. */
   lane?: string | null;
+  repeat?: Repeat | null;
   priority: TaskPriority;
   assignee: Who | null;
   progress: number;
@@ -1427,6 +1428,7 @@ export type ProjectEventKind =
   | { type: "task_created"; title: string }
   | { type: "task_edited" }
   | { type: "lane_changed"; from: string; to: string }
+  | { type: "repeated"; from: string }
   | { type: "moved"; from: TaskState; to: TaskState; approved_by?: string; note?: string }
   | { type: "assigned"; to?: Who }
   | { type: "run_started"; execution: string }
@@ -1513,6 +1515,15 @@ export interface NewTaskRequest {
   links?: TaskLink[];
 }
 
+export interface RepeatSpec {
+  when: When;
+  timezone: string | null;
+}
+export interface Repeat extends RepeatSpec {
+  next_at: number;
+  missed: number;
+}
+
 export interface TaskFields {
   title: string;
   description: string;
@@ -1523,6 +1534,7 @@ export interface TaskFields {
   depends_on: string[];
   links: TaskLink[];
   progress: number;
+  repeat?: RepeatSpec | null;
 }
 
 export interface TaskMove {

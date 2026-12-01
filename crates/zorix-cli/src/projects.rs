@@ -11,10 +11,10 @@ use async_trait::async_trait;
 use serde_json::Value;
 use zorix_core::{
     AgentSlug, Date, DeliverableKind, ExecutionId, NeedsYou, Project, ProjectKey, SystemClock, TaskKey, TaskPriority,
-    TaskState, TenantId, Timestamp, Who,
+    TaskState, TenantId, Timestamp, When, Who,
 };
 use zorix_projects::{
-    LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, TaskFields, TaskView, sentence,
+    LaneDraft, Move, NewProject, NewTask, ProjectFields, ProjectService, RepeatSpec, TaskFields, TaskView, sentence,
 };
 use zorix_store::{SqliteProjectStore, database_path};
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, ToolCall};
@@ -640,6 +640,10 @@ fn fields_from(args: &TaskEditArgs, current: &zorix_core::Task) -> Result<TaskFi
     }
     if let Some(v) = args.progress {
         fields.progress = v;
+    }
+    if let Some(expr) = args.repeat.clone() {
+        fields.repeat =
+            (expr != "none").then(|| RepeatSpec { when: When::Cron { expr }, timezone: args.timezone.clone() });
     }
     if !args.after.is_empty() {
         fields.depends_on = if args.after == ["none"] {

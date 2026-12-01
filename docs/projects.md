@@ -27,6 +27,14 @@ Each state keeps at least one lane, so ZORIX can always move a task on: a run th
 Removing a lane, or changing what it counts as, never changes a task's state; the task shows in the first lane of its state. Decision:
 [ADR-0068](adr/0068-project-lanes.md).
 
+## Repeating tasks
+
+A task can come back: in its drawer, *Repeats* is daily, on weekdays, weekly or a [cron expression](workflows.md#cron-expressions), in
+a time zone (the computer's by default). At each time a copy (title, description, priority, assignee and links) is made in the first
+Backlog lane while the app or `zorix serve` runs; the original keeps the schedule, even once it is Done. A copy starts nothing: move it
+to start an agent, or let a [workflow](workflows.md#tasks) do it. A time that passed while nothing was running is counted as missed and
+not made up, and an archived project makes nothing. Decision: [ADR-0069](adr/0069-repeating-tasks.md).
+
 ## What moves a task
 
 | Move | What happens |
@@ -89,6 +97,7 @@ zorix task add KEY TITLE [--assign WHO] [--priority P] [--start D] [--due D] [--
 zorix task show T [--full] | edit T … | comment T TEXT | link T URL | deliver T (--text | --file | --url) | remove T | history KEY|T
 zorix task move T LANE|STATE [--note TEXT] [--stop-run] [--no-wait]    follows the run; exit 3 when it waits for a person
 zorix task restart T [--note TEXT]
+zorix task edit T --repeat "0 9 * * 1" [--timezone Europe/Lisbon]   (--repeat none stops it)
 ```
 
 Managing works while the desktop app is open, because it needs no engine. Moving a task to *In progress*, `task restart` and `project ask` start a run, so they need the engine and with it the
@@ -100,4 +109,4 @@ Schema 7: `projects` (with the counter that numbers tasks), `tasks` (with a revi
 
 ## Limits
 
-No recurring tasks or import and export of a project, and no *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.
+No import and export of a project, and no *Share* or other people (Phase 16). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.

@@ -12,11 +12,12 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 use zorix_core::{
     AgentSlug, Clock, Date, Deliverable, DeliverableKind, Error, ExecutionId, MAX_LANES, NeedsYou, Project,
-    ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey, ProjectLane, ProjectStore, Result, RunOutcome,
-    RunRequest, Task, TaskKey, TaskLink, TaskPriority, TaskRun, TaskState, TenantId, Timestamp, Who, WorkflowRunId,
-    check_dependencies, check_lanes, default_lanes,
+    ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey, ProjectLane, ProjectStore, Repeat, Result,
+    RunOutcome, RunRequest, Task, TaskKey, TaskLink, TaskPriority, TaskRun, TaskState, TenantId, Timestamp, When, Who,
+    WorkflowRunId, check_dependencies, check_lanes, default_lanes,
 };
 use zorix_workflows::launcher::{Outcome, RunStart, StepLauncher, Target};
+use zorix_workflows::schedule::{fires_between, next_fire};
 
 use crate::links::{PullReader, PullState};
 use crate::rules::{LinkKind, RANK_STEP, answer_title, manager_prompt, rank_at, renumber, task_prompt};
@@ -136,6 +137,31 @@ pub struct NewTask {
     pub links: Vec<TaskLink>,
 }
 
+/// When a task comes back, as a person sets it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct RepeatSpec {
+    /// When.
+    pub when: When,
+    /// The time zone; the computer's when absent.
+    #[serde(default)]
+    pub timezone: Option<String>,
+}
+
+/// A repeating task later than this when it is looked at was missed, not late: it is counted and not made.
+const REPEAT_GRACE_MS: i64 = 120_000;
+/// Most missed times counted at once.
+const REPEAT_MISSED_CAP: usize = 1_000;
+
+/// A repeat as it starts: with the first time after now.
+fn planned(spec: &RepeatSpec, now: Timestamp) -> Result<Repeat> {
+    spec.when.check().map_err(|why| invalid(format!("The repeat: {why}")))?;
+    let zone = spec.timezone.as_deref().map(str::trim).filter(|z| !z.is_empty());
+    let next_at = next_fire(&spec.when, zone, now)
+        .map_err(invalid)?
+        .ok_or_else(|| invalid("That repeat would never happen.".to_string()))?;
+    Ok(Repeat { when: spec.when.clone(), timezone: zone.map(str::to_string), next_at, missed: 0 })
+}
+
 /// A lane as a screen sends it.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct LaneDraft {
@@ -177,6 +203,9 @@ pub struct TaskFields {
     /// 0 to 100.
     #[serde(default)]
     pub progress: u8,
+    /// When it comes back; none when it does not.
+    #[serde(default)]
+    pub repeat: Option<RepeatSpec>,
 }
 
 impl TaskFields {
@@ -192,6 +221,7 @@ impl TaskFields {
             depends_on: task.depends_on.clone(),
             links: task.links.clone(),
             progress: task.progress,
+            repeat: task.repeat.as_ref().map(|r| RepeatSpec { when: r.when.clone(), timezone: r.timezone.clone() }),
         }
     }
 }
@@ -785,6 +815,13 @@ impl ProjectService {
                     )));
                 }
                 check_dependencies(key, &fields.depends_on, siblings)?;
+                // A changed schedule starts counting from now; an unchanged one keeps its place.
+                if before.repeat != fields.repeat {
+                    task.repeat = match &fields.repeat {
+                        Some(spec) => Some(planned(spec, _now)?),
+                        None => None,
+                    };
+                }
                 let mut events = Vec::new();
                 if before.assignee != fields.assignee {
                     events.push(self.draft(Some(key), &by, ProjectEventKind::Assigned { to: fields.assignee.clone() }));
@@ -805,6 +842,7 @@ impl ProjectService {
                     &before.due,
                     &before.depends_on,
                     before.progress,
+                    &before.repeat,
                 ) != (
                     &fields.title,
                     &fields.description,
@@ -813,6 +851,7 @@ impl ProjectService {
                     &fields.due,
                     &fields.depends_on,
                     fields.progress,
+                    &fields.repeat,
                 );
                 if rest_changed {
                     events.push(self.draft(Some(key), &by, ProjectEventKind::TaskEdited));
@@ -993,6 +1032,57 @@ impl ProjectService {
             }
         }
         Ok(numbers[index])
+    }
+
+    /// Make the next copy of every repeating task whose time has come. A time that passed long ago is counted, not made up for.
+    /// A copy goes to the first Backlog lane: nothing starts by itself. Returns how many were made.
+    pub async fn repeat_due(&self) -> Result<usize> {
+        let now = self.now();
+        let mut made = 0;
+        for task in self.store.repeats_due(&self.tenant, now).await? {
+            let Some(mut repeat) = task.repeat.clone() else { continue };
+            let zone = repeat.timezone.as_deref();
+            let due = repeat.next_at;
+            let mut fire = true;
+            if now.millis() - due.millis() > REPEAT_GRACE_MS {
+                let edge = Timestamp(now.millis() - REPEAT_GRACE_MS - 1);
+                let from = Timestamp(due.millis() - 1);
+                let missed = fires_between(&repeat.when, zone, from, edge, REPEAT_MISSED_CAP).map_err(invalid)?.len();
+                let fresh = fires_between(&repeat.when, zone, edge, now, REPEAT_MISSED_CAP).map_err(invalid)?.len();
+                fire = fresh > 0;
+                repeat.missed = repeat.missed.saturating_add((missed + fresh.saturating_sub(1)) as u32);
+            }
+            let next = next_fire(&repeat.when, zone, now).map_err(invalid)?;
+            let mut series = task.clone();
+            series.repeat = next.map(|next_at| Repeat { next_at, ..repeat });
+            series.updated_at = now;
+            // The time is taken before the copy is made: a stop in between skips one, and never makes two.
+            if !self.store.put_task(&self.tenant, &series, Some(task.revision), &[]).await? || !fire {
+                continue;
+            }
+            let project = self.store.project(&self.tenant, task.project).await?;
+            let Some(project) = project else { continue };
+            let new = NewTask {
+                title: task.title.clone(),
+                description: task.description.clone(),
+                priority: task.priority,
+                assignee: task.assignee.clone(),
+                links: task.links.clone(),
+                ..NewTask::default()
+            };
+            match self.add_task_from(&project.key, new, None, None).await {
+                Ok(copy) => {
+                    let event =
+                        self.draft(Some(&copy.key), &None, ProjectEventKind::Repeated { from: task.key.clone() });
+                    self.store.add_events(&self.tenant, project.id, &[event]).await?;
+                    made += 1;
+                }
+                Err(error) => {
+                    tracing::warn!(task = %task.key, %error, "the next copy of a repeating task was not made")
+                }
+            }
+        }
+        Ok(made)
     }
 
     /// Delete a task. A run it has going is stopped.

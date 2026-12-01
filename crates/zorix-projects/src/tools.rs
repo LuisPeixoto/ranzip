@@ -436,12 +436,14 @@ impl Tool for ProjectTool {
 /// Keeps tasks moving: at the end of every beat of the workflow host it reads the runs of tasks and starts, finishes or unblocks them.
 pub struct ProjectTicker {
     service: Arc<ProjectService>,
+    /// When repeating tasks were last looked at.
+    looked: std::sync::Mutex<Option<std::time::Instant>>,
 }
 
 impl ProjectTicker {
     /// A ticker for a service.
     pub fn new(service: Arc<ProjectService>) -> Self {
-        Self { service }
+        Self { service, looked: Default::default() }
     }
 }
 
@@ -450,6 +452,18 @@ impl Ticker for ProjectTicker {
     async fn tick(&self) {
         if let Err(error) = self.service.reconcile().await {
             tracing::warn!(%error, "tasks could not be brought up to date");
+        }
+        // Times are minutes apart at least: looking every few seconds is enough.
+        let due = {
+            let mut looked = self.looked.lock().unwrap_or_else(|e| e.into_inner());
+            let due = looked.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(15));
+            if due {
+                *looked = Some(std::time::Instant::now());
+            }
+            due
+        };
+        if due && let Err(error) = self.service.repeat_due().await {
+            tracing::warn!(%error, "repeating tasks could not be made");
         }
     }
 }
