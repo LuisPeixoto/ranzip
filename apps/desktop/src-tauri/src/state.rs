@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 use zorix_core::{ExecutionId, SettingsCell, SettingsStore, TenantId};
 use zorix_hub::Hub;
 use zorix_memory::MemoryStack;
-use zorix_providers::{ProvidersConfig, Router, SecretStore, build_router, config_path};
+use zorix_providers::{ProvidersConfig, Router, SecretStore, config_path};
 use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
 use zorix_sim::DemoModel;
 use zorix_store::{
@@ -191,10 +191,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         };
     let accounts = zorix_connect::Connect::standard(&database_path(home), &providers, keychain).map_err(ui)?;
     let secrets = accounts.secrets();
-    let router = Arc::new(
-        build_router(&providers, secrets.clone(), Some(Arc::new(DemoModel::new())), false)?
-            .with_accounts(Arc::new(accounts)),
-    );
+    let router = Arc::new(zorix_connect::build_router(&providers, &accounts, Some(Arc::new(DemoModel::new())), false)?);
     let database = database_path(home);
     let memory_store = Arc::new(SqliteMemoryStore::open(&database).map_err(ui)?);
     let gateway: Arc<dyn zorix_core::ModelGateway> = router.clone();
