@@ -49,6 +49,17 @@ pub enum StepPhase {
     Retry,
 }
 
+/// Settings a model variant lays over a call (`provider/model#variant`). Adapters that have no such control ignore them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Tuning {
+    /// Tokens the model may spend thinking, for the providers that take a budget.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking_budget: Option<u32>,
+    /// Fields laid over the top level of the request body.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub body: serde_json::Map<String, Value>,
+}
+
 /// What is sent to a model.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ModelRequest {
@@ -80,6 +91,9 @@ pub struct ModelRequest {
     /// (ADR-0027). Empty means any. The router drops every candidate outside it, fallbacks included. Never sent to a provider.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_models: Vec<String>,
+    /// What a variant of the model adds to this call. The router fills it in; callers leave it empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tuning: Option<Tuning>,
 }
 
 impl ModelRequest {

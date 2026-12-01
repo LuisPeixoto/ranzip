@@ -84,7 +84,7 @@ pub use message::{Message, NativeTurn, Provenance, Role, ToolCallRequest};
 pub use model::{
     BatchHandle, BatchState, Effort, EmbedPurpose, EmbeddingProfile, EmbeddingRequest, EmbeddingResponse, FinishReason,
     GenerationParams, ModelError, ModelErrorKind, ModelGateway, ModelProfile, ModelRequest, ModelResponse, NoSink,
-    RouteAttempt, RouteTrace, SegmentReport, StepPhase, TextSink,
+    RouteAttempt, RouteTrace, SegmentReport, StepPhase, TextSink, Tuning,
 };
 pub use org::{
     DEFAULT_TASK_TIME_MS, Department, MAX_DEPARTMENTS, MAX_WORKERS, OrgEvent, OrgEventDraft, OrgEventKind, OrgReport,
