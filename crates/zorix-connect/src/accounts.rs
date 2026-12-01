@@ -1,0 +1,184 @@
+//! Making, switching and removing accounts.
+
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use zorix_core::Secret;
+use zorix_providers::secrets::{SecretError, SecretStore, validate_name, validate_value};
+use zorix_providers::{AccountLabels, EnvStore};
+use zorix_store::{Account, SqliteAccountStore};
+
+use crate::secrets::AccountSecrets;
+
+/// Why an account could not be made or changed. The text is for a person.
+#[derive(Debug, thiserror::Error)]
+pub enum ConnectError {
+    /// The request is not acceptable.
+    #[error("{0}")]
+    Invalid(String),
+    /// The keychain refused.
+    #[error("{0}")]
+    Secret(#[from] SecretError),
+    /// The database refused.
+    #[error("{0}")]
+    Store(#[from] zorix_core::Error),
+}
+
+/// How an account signs in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Method {
+    /// A key kept in the keychain.
+    Key,
+    /// A key read from an environment variable, never stored.
+    Env {
+        /// The variable's name.
+        variable: String,
+    },
+}
+
+impl Method {
+    /// The name stored with the account.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Method::Key => "key",
+            Method::Env { .. } => "env",
+        }
+    }
+
+    fn detail(&self) -> Value {
+        match self {
+            Method::Key => json!({}),
+            Method::Env { variable } => json!({"variable": variable}),
+        }
+    }
+}
+
+/// The accounts of every provider, and the keychain that holds their secrets.
+#[derive(Clone)]
+pub struct Connect {
+    pub(crate) accounts: SqliteAccountStore,
+    pub(crate) keychain: Arc<dyn SecretStore>,
+    pub(crate) env: EnvStore,
+    pub(crate) clock: Arc<dyn Fn() -> i64 + Send + Sync>,
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+/// An environment variable name: uppercase letters, digits and `_`.
+pub fn valid_variable(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 100
+        && name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+impl Connect {
+    /// Accounts in `accounts`, with secrets in `keychain` and the usual variables in `env`.
+    pub fn new(accounts: SqliteAccountStore, keychain: Arc<dyn SecretStore>, env: EnvStore) -> Self {
+        Self { accounts, keychain, env, clock: Arc::new(now_ms) }
+    }
+
+    /// The accounts kept in the database at `database`, with secrets in `keychain` and the variables `config` names.
+    pub fn standard(
+        database: &std::path::Path,
+        config: &zorix_providers::ProvidersConfig,
+        keychain: Arc<dyn SecretStore>,
+    ) -> Result<Self, ConnectError> {
+        Ok(Self::new(SqliteAccountStore::open(database)?, keychain, zorix_providers::env_store_for(config)))
+    }
+
+    /// Use another clock (tests).
+    pub fn with_clock(mut self, clock: Arc<dyn Fn() -> i64 + Send + Sync>) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// The secret store the adapters read through: the active account first, then the key kept under the provider's name,
+    /// then the environment.
+    pub fn secrets(&self) -> Arc<dyn SecretStore> {
+        Arc::new(AccountSecrets::new(self.clone()))
+    }
+
+    /// The accounts of one provider, or of all.
+    pub fn list(&self, provider: Option<&str>) -> Result<Vec<Account>, ConnectError> {
+        Ok(self.accounts.list(provider)?)
+    }
+
+    /// The account calls to `provider` use.
+    pub fn active(&self, provider: &str) -> Result<Option<Account>, ConnectError> {
+        Ok(self.accounts.active(provider)?)
+    }
+
+    /// Connect with a key, kept in the keychain.
+    pub fn connect_key(
+        &self,
+        provider: &str,
+        label: &str,
+        key: &Secret,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        self.check_provider(provider)?;
+        validate_value(key.expose())?;
+        let account =
+            self.accounts.add(provider, label, Method::Key.name(), &Method::Key.detail(), activate, (self.clock)())?;
+        if let Err(error) = self.keychain.set(&account.id, key) {
+            // Do not leave an account that has no key.
+            let _ = self.accounts.remove(&account.id);
+            return Err(error.into());
+        }
+        Ok(account)
+    }
+
+    /// Connect to a key that lives in an environment variable. Nothing is stored but the variable's name.
+    pub fn connect_env(
+        &self,
+        provider: &str,
+        label: &str,
+        variable: &str,
+        activate: bool,
+    ) -> Result<Account, ConnectError> {
+        self.check_provider(provider)?;
+        if !valid_variable(variable) {
+            return Err(ConnectError::Invalid(format!(
+                "“{variable}” is not an environment variable name: use uppercase letters, digits and '_', such as MY_API_KEY."
+            )));
+        }
+        let method = Method::Env { variable: variable.to_string() };
+        Ok(self.accounts.add(provider, label, method.name(), &method.detail(), activate, (self.clock)())?)
+    }
+
+    /// Make an account the one calls use.
+    pub fn use_account(&self, id: &str) -> Result<Account, ConnectError> {
+        Ok(self.accounts.activate(id)?)
+    }
+
+    /// Change an account's label.
+    pub fn rename(&self, id: &str, label: &str) -> Result<(), ConnectError> {
+        Ok(self.accounts.rename(id, label)?)
+    }
+
+    /// Remove an account and its secret.
+    pub fn disconnect(&self, id: &str) -> Result<Account, ConnectError> {
+        let account = self.accounts.remove(id)?;
+        // A secret that cannot be removed is reported: leaving a key behind unannounced would be worse than failing.
+        self.keychain.remove(&account.id)?;
+        Ok(account)
+    }
+
+    fn check_provider(&self, provider: &str) -> Result<(), ConnectError> {
+        validate_name(provider)?;
+        if provider == "sim" {
+            return Err(ConnectError::Invalid("The simulated models have no account.".into()));
+        }
+        Ok(())
+    }
+}
+
+impl AccountLabels for Connect {
+    fn used(&self, provider: &str) -> Option<String> {
+        let account = self.accounts.active(provider).ok().flatten()?;
+        let _ = self.accounts.touch(&account.id, (self.clock)());
+        Some(account.label)
+    }
+}
