@@ -76,6 +76,7 @@ pub struct Connect {
     pub(crate) env: EnvStore,
     pub(crate) clock: Arc<dyn Fn() -> i64 + Send + Sync>,
     pub(crate) limits: crate::command::Limits,
+    pub(crate) data_dir: Option<std::path::PathBuf>,
 }
 
 fn now_ms() -> i64 {
@@ -92,7 +93,14 @@ pub fn valid_variable(name: &str) -> bool {
 impl Connect {
     /// Accounts in `accounts`, with secrets in `keychain` and the usual variables in `env`.
     pub fn new(accounts: SqliteAccountStore, keychain: Arc<dyn SecretStore>, env: EnvStore) -> Self {
-        Self { accounts, keychain, env, clock: Arc::new(now_ms), limits: crate::command::Limits::default() }
+        Self {
+            accounts,
+            keychain,
+            env,
+            clock: Arc::new(now_ms),
+            limits: crate::command::Limits::default(),
+            data_dir: None,
+        }
     }
 
     /// The accounts kept in the database at `database`, with secrets in `keychain` and the variables `config` names.
@@ -101,7 +109,10 @@ impl Connect {
         config: &zorix_providers::ProvidersConfig,
         keychain: Arc<dyn SecretStore>,
     ) -> Result<Self, ConnectError> {
-        Ok(Self::new(SqliteAccountStore::open(database)?, keychain, zorix_providers::env_store_for(config)))
+        let mut connect =
+            Self::new(SqliteAccountStore::open(database)?, keychain, zorix_providers::env_store_for(config));
+        connect.data_dir = database.parent().map(std::path::Path::to_path_buf);
+        Ok(connect)
     }
 
     /// Use another clock (tests).
@@ -162,6 +173,17 @@ impl Connect {
         }
         let method = Method::Env { variable: variable.to_string() };
         Ok(self.accounts.add(provider, label, method.name(), &method.detail(), activate, (self.clock)())?)
+    }
+
+    /// Keep the catalogue of services in `dir` too (an updated copy is read from there).
+    pub fn with_data_dir(mut self, dir: std::path::PathBuf) -> Self {
+        self.data_dir = Some(dir);
+        self
+    }
+
+    /// The data folder, when there is one.
+    pub fn data_dir(&self) -> Option<&std::path::Path> {
+        self.data_dir.as_deref()
     }
 
     /// Use other limits for commands (tests).

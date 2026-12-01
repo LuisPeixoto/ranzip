@@ -8,6 +8,7 @@ mod accounts;
 pub mod command;
 mod secrets;
 mod services;
+pub mod update;
 
 pub use accounts::{Connect, ConnectError, Method};
 
@@ -24,7 +25,11 @@ pub fn build_router(
     sim: Option<Arc<dyn ModelGateway>>,
     local_only: bool,
 ) -> Result<Router, String> {
-    let catalog = catalog_for(config, Services::shared()?)?;
+    let catalog = match accounts.data_dir() {
+        // An updated catalogue is used when it is intact; if it is not, the shipped one is, and the run is not stopped.
+        Some(dir) => catalog_for(config, &Services::load(dir)?.0)?,
+        None => catalog_for(config, Services::shared()?)?,
+    };
     let router = zorix_providers::build_router_with(config, accounts.secrets(), sim, local_only, catalog)?;
     Ok(router.with_accounts(Arc::new(accounts.clone())))
 }
