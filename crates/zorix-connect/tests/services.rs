@@ -141,9 +141,13 @@ fn the_catalogue_that_ships_is_intact_and_has_what_it_promises() {
         "azure",
         "amazon-bedrock",
         "google-vertex",
+        "opencode-go",
     ] {
         assert!(services.get(id).is_some(), "{id} is in the catalogue");
     }
+    // A service whose models repeat its own address is not left out for it.
+    let go = services.get("opencode-go").unwrap();
+    assert!(!go.models.is_empty() && go.provider_kind().is_some());
     assert!(services.source().contains("MIT"), "the licence travels with the data");
     let search: Vec<&str> = services.search("open").iter().map(|s| s.id.as_str()).collect();
     assert!(search.contains(&"openrouter"), "{search:?}");
