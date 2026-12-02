@@ -643,3 +643,45 @@ async fn read_dms_can_look_back_a_number_of_minutes_by_the_clock_of_this_compute
     let seconds: u64 = oldest.split('.').next().unwrap().parse().unwrap();
     assert!((before - 360..=after - 360).contains(&seconds), "{oldest} is six minutes before now");
 }
+
+#[tokio::test]
+async fn one_conversation_slack_cannot_open_is_skipped_but_a_token_problem_still_fails() {
+    for (code, survives) in [("channel_not_found", true), ("missing_scope", false), ("invalid_auth", false)] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/auth.test"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "user_id": "UME00000001"})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/conversations.list"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "channels": [
+                {"id": "D0000BROKEN1", "user": "UBRK0000001"}, {"id": "D0000ANA0001", "user": "UANA0000001"}]})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/conversations.history"))
+            .and(query_param("channel", "D0000BROKEN1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": false, "error": code})))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/conversations.history"))
+            .and(query_param("channel", "D0000ANA0001"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                json!({"ok": true, "messages": [{"user": "UANA0000001", "ts": "1767312100.000200", "text": "hello"}]}),
+            ))
+            .mount(&server)
+            .await;
+        let rig = rig(slack_tools);
+        rig.connect(ConnectionKind::Slack, json!({"base_url": server.uri()}), Some("xoxp-token")).await;
+        let got = rig.call("slack.read_dms", grant(Action::Read, "slack:dm"), json!({"within_minutes": 6})).await;
+        if survives {
+            let got = got.unwrap();
+            assert_eq!(got["conversations"][0]["channel"], "D0000ANA0001", "{got}");
+            assert_eq!(got["skipped"], 1, "what could not be opened is counted");
+        } else {
+            assert!(got.is_err(), "{code} is a problem of the connection, never skipped");
+        }
+    }
+}
