@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-02
+
 Phase 15: many more ways to connect to a model ([the guide](docs/connections.md)). The database goes to schema 22 on first start; an older ZORIX will not open it again.
 
 For an upgrade: **a saved account, and a key saved with `zorix provider set-key`, are now used before an environment variable** such as `ANTHROPIC_API_KEY` (they were used after it); see [ADR-0073](docs/adr/0073-accounts-of-model-providers.md).

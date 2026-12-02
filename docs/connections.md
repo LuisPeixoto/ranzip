@@ -46,6 +46,10 @@ A few services are listed but cannot be connected yet, and say why: **Claude on 
 **SAP AI Core**, **IBM watsonx.ai** and **GitLab Duo** (their own protocols). `zorix provider catalogue` marks them *not in this
 version*.
 
+![Connect a provider](screenshots-0.15.0/connect-a-provider.png)
+
+![Connect Amazon Bedrock](screenshots-0.15.0/connect-amazon-bedrock.png)
+
 ## How to sign in
 
 | `--method` | What happens | Secret |

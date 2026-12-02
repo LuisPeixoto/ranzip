@@ -24,7 +24,9 @@ nothing: it asks the engine and shows what comes back. Permissions, approvals an
 
 ![The new run form](images/ui-new-run.png)
 
-![Providers and keys](images/ui-providers.png)
+![Providers](screenshots-0.15.0/providers-light.png)
+
+The same screen in the dark theme: [providers-dark.png](screenshots-0.15.0/providers-dark.png).
 
 Memory, documents and embeddings (version 0.3) are shown in the [memory](memory.md) and [documents](knowledge.md) guides.
 
