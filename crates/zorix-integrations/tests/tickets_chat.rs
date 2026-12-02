@@ -465,3 +465,181 @@ async fn a_discord_id_never_carries_anything_into_the_path_of_a_request() {
     }
     assert_eq!(server.received_requests().await.unwrap().len(), 1, "only the good one was sent");
 }
+
+async fn dm_workspace() -> (MockServer, Rig) {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/auth.test"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "user_id": "UME00000001"})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/conversations.list"))
+        .and(query_param("types", "im"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "channels": [
+            {"id": "D0000ANA0001", "user": "UANA0000001"},
+            {"id": "D0000BOB0002", "user": "UBOB0000002"},
+            {"id": "D0000GONE003", "user": "UGONE000003", "is_user_deleted": true},
+            {"id": "G0000GROUP04", "user": "UGRP0000004"}]})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/conversations.history"))
+        .and(query_param("channel", "D0000ANA0001"))
+        .and(query_param("oldest", "1767312000.000000"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "messages": [
+            {"user": "UANA0000001", "ts": "1767312100.000200", "text": "Can you check ticket 42?"},
+            {"user": "UME00000001", "ts": "1767312090.000100", "text": "my own message"},
+            {"subtype": "channel_join", "user": "UANA0000001", "ts": "1767312080.000100", "text": "joined"}]})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/conversations.history"))
+        .and(query_param("channel", "D0000BOB0002"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "messages": []})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/users.info"))
+        .and(query_param("user", "UANA0000001"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "user": {"real_name": "Ana Souza"}})))
+        .mount(&server)
+        .await;
+    let rig = rig(slack_tools);
+    rig.connect(ConnectionKind::Slack, json!({"base_url": server.uri()}), Some("xoxp-token")).await;
+    (server, rig)
+}
+
+#[tokio::test]
+async fn read_dms_needs_the_dm_grant_and_a_channel_grant_is_not_one() {
+    let (_server, rig) = dm_workspace().await;
+    let args = json!({"since": "1767312000.000000"});
+    for grants in [Grants::none(), grant(Action::Read, "slack:general"), grant(Action::Write, "slack:dm")] {
+        let error = message(rig.call("slack.read_dms", grants, args.clone()).await.unwrap_err());
+        assert!(error.contains("no permission to read slack:dm"), "{error}");
+    }
+    // A time that is not a timestamp is refused before anything is read.
+    for bad in [
+        json!({}),
+        json!({"since": ""}),
+        json!({"since": "yesterday"}),
+        json!({"since": "1; drop"}),
+        json!({"since": "1767312000.000000", "within_minutes": 5}),
+        json!({"within_minutes": 0}),
+        json!({"within_minutes": 5000}),
+        json!({"within_minutes": "5"}),
+    ] {
+        assert!(rig.call("slack.read_dms", grant(Action::Read, "slack:dm"), bad).await.is_err());
+    }
+}
+
+#[tokio::test]
+async fn read_dms_gives_only_what_others_wrote_since_and_leaves_out_groups_and_deleted_people() {
+    let (server, rig) = dm_workspace().await;
+    let got = rig
+        .call("slack.read_dms", grant(Action::Read, "slack:dm"), json!({"since": "1767312000.000000"}))
+        .await
+        .unwrap();
+    let conversations = got["conversations"].as_array().unwrap();
+    assert_eq!(conversations.len(), 1, "{got}");
+    assert_eq!(conversations[0]["channel"], "D0000ANA0001");
+    assert_eq!(conversations[0]["name"], "Ana Souza");
+    let texts: Vec<&str> =
+        conversations[0]["messages"].as_array().unwrap().iter().map(|m| m["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["Can you check ticket 42?"], "not my own, not a join notice");
+    assert_eq!(got["incomplete"], false);
+    assert_eq!(got["looked_at"], 2, "a group (G…) and a deleted person are not looked at");
+    // Nothing was asked of the group or of the deleted person.
+    for request in server.received_requests().await.unwrap() {
+        let url = request.url.to_string();
+        assert!(!url.contains("G0000GROUP04") && !url.contains("D0000GONE003"), "{url}");
+    }
+}
+
+#[tokio::test]
+async fn the_dm_grant_covers_a_direct_message_but_never_a_channel_or_a_group() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/conversations.info"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "channel": {"name": null}})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/conversations.history"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "messages": []})))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/chat.postMessage"))
+        .and(body_partial_json(json!({"channel": "D0000ANA0001", "text": "On it", "thread_ts": "1767312100.000200"})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "ts": "1767312200.000300"})))
+        .mount(&server)
+        .await;
+    let rig = rig(slack_tools);
+    rig.connect(ConnectionKind::Slack, json!({"base_url": server.uri()}), Some("xoxp-token")).await;
+    let read = grant(Action::Read, "slack:dm");
+    rig.call("slack.read_channel", read.clone(), json!({"channel": "D0000ANA0001"})).await.unwrap();
+    for other in ["C0001GENERAL", "G0000GROUP04"] {
+        let error = message(rig.call("slack.read_channel", read.clone(), json!({"channel": other})).await.unwrap_err());
+        assert!(error.contains("no permission to read"), "{other}: {error}");
+    }
+    // Writing needs its own grant, and a read grant on DMs is not one.
+    let denied =
+        rig.call("slack.send_message", read, json!({"channel": "D0000ANA0001", "text": "On it"})).await.unwrap_err();
+    assert!(message(denied).contains("no permission to write"));
+    let sent = rig
+        .call(
+            "slack.send_message",
+            grant(Action::Write, "slack:dm"),
+            json!({"channel": "D0000ANA0001", "text": "On it", "thread_ts": "1767312100.000200"}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sent["ok"], true);
+    let error = message(
+        rig.call(
+            "slack.send_message",
+            grant(Action::Write, "slack:dm"),
+            json!({"channel": "C0001GENERAL", "text": "x"}),
+        )
+        .await
+        .unwrap_err(),
+    );
+    assert!(error.contains("no permission to write"), "{error}");
+    assert!(
+        rig.tool("slack.read_dms").spec().annotations.read_only && !rig.tool("slack.read_dms").spec().requires_approval
+    );
+}
+
+#[tokio::test]
+async fn read_dms_can_look_back_a_number_of_minutes_by_the_clock_of_this_computer() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/auth.test"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "user_id": "UME00000001"})))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/conversations.list"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"ok": true, "channels": [{"id": "D0000ANA0001", "user": "UANA0000001"}]})),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/conversations.history"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "messages": []})))
+        .mount(&server)
+        .await;
+    let rig = rig(slack_tools);
+    rig.connect(ConnectionKind::Slack, json!({"base_url": server.uri()}), Some("xoxp-token")).await;
+    let before = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    rig.call("slack.read_dms", grant(Action::Read, "slack:dm"), json!({"within_minutes": 6})).await.unwrap();
+    let after = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let requests = server.received_requests().await.unwrap();
+    let history = requests.iter().find(|r| r.url.path() == "/conversations.history").unwrap();
+    let oldest = history.url.query_pairs().find(|(k, _)| k == "oldest").unwrap().1.to_string();
+    let seconds: u64 = oldest.split('.').next().unwrap().parse().unwrap();
+    assert!((before - 360..=after - 360).contains(&seconds), "{oldest} is six minutes before now");
+}

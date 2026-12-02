@@ -714,7 +714,8 @@ pub struct RunArgs {
     #[arg(long, value_name = "KEY", value_parser = parse_jira_grant)]
     pub allow_jira: Vec<GrantFlag>,
 
-    /// Let the execution use a chat channel: `slack:#channel[:write]` or `discord:<channel id>[:write]`.
+    /// Let the execution use a chat channel: `slack:#channel[:write]`, `slack:dm[:write]` (every direct message between two
+    /// people) or `discord:<channel id>[:write]`.
     #[arg(long, value_name = "CHANNEL", value_parser = parse_chat_grant)]
     pub allow_chat: Vec<GrantFlag>,
 
