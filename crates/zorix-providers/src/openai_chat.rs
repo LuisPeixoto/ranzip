@@ -34,6 +34,15 @@ pub struct OpenAiChatOptions {
     pub listing: Listing,
     /// How the credential is sent.
     pub auth: Auth,
+    /// Send the id of the execution as `x-opencode-session`, which OpenCode's services need to route a conversation and
+    /// reuse its cached prompt (they refuse a request without it). It is always on for their address; it names no
+    /// content and is never sent to another service.
+    pub session_header: bool,
+}
+
+/// Whether `host` is one of OpenCode's inference services.
+fn wants_session_header(host: &str) -> bool {
+    host == "opencode.ai" || host.ends_with(".opencode.ai")
 }
 
 /// How a credential travels.
@@ -96,12 +105,13 @@ impl OpenAiChatGateway {
         secrets: Arc<dyn SecretStore>,
         key_name: &str,
         catalog: Arc<Catalog>,
-        options: OpenAiChatOptions,
+        mut options: OpenAiChatOptions,
     ) -> Result<Self, String> {
         let url = Url::parse(&format!("{}/chat/completions", base_url.as_str().trim_end_matches('/')))
             .map_err(|e| e.to_string())?;
         let local = base_url.host_str().is_some_and(is_loopback);
         let key_required = options.require_key.unwrap_or(!local);
+        options.session_header |= base_url.host_str().is_some_and(wants_session_header);
         Ok(Self { name: name.into(), http, url, secrets, key_name: key_name.into(), catalog, options, key_required })
     }
 }
@@ -443,7 +453,11 @@ impl ModelGateway for OpenAiChatGateway {
         }
         let (mut body, names) = build_request(&request, &self.options);
         crate::adapter::apply_tuning(&mut body, request.tuning.as_ref(), crate::adapter::Family::Other);
-        let headers: Vec<(&str, Header)> = key.iter().map(|k| self.auth_header(k)).collect();
+        let mut headers: Vec<(&str, Header)> = key.iter().map(|k| self.auth_header(k)).collect();
+        let session = request.execution_id.to_string();
+        if self.options.session_header {
+            headers.push(("x-opencode-session", Header::Plain(&session)));
+        }
         let response = self.http.post_json(&self.url, &headers, &body, true, &cancel).await?;
         let mut reader = self.http.sse(response);
         let mut aggregator = ChatAggregator::new().with_sink(sink.clone());
@@ -494,6 +508,15 @@ impl ModelGateway for OpenAiChatGateway {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_opencode_hosts_get_the_session_header() {
+        assert!(wants_session_header("opencode.ai"));
+        assert!(wants_session_header("api.opencode.ai"));
+        for other in ["notopencode.ai", "opencode.ai.example.com", "openrouter.ai", "127.0.0.1", ""] {
+            assert!(!wants_session_header(other), "{other}");
+        }
+    }
 
     #[test]
     fn thinking_blocks_written_into_the_answer_are_removed() {
