@@ -76,7 +76,7 @@ pub fn slack_tools(services: Arc<Services>) -> Vec<Arc<dyn Tool>> {
                 Op::ReadChannel => ("Read the latest messages of a channel.", vec![("channel", channel.clone()), ("limit", limit.clone())], vec!["channel"]),
                 Op::ReadThread => ("Read the replies of a thread.", vec![("channel", channel.clone()), ("thread_ts", json!({"type": "string", "pattern": "^[0-9]+\\.[0-9]+$", "description": "The thread's timestamp."})), ("limit", limit.clone())], vec!["channel", "thread_ts"]),
                 Op::ReadDms => (
-                    "Read the new direct messages, from every conversation between two people, written by others since a time. Needs the grant `slack:dm`.",
+                    "Read the new direct messages, from every conversation between two people, written by others since a time. Needs the grant `slack:dm`. It reads every conversation, so call it once: calling again soon makes Slack limit the requests, and an answer marked incomplete stays so for about a minute.",
                     vec![
                         ("since", json!({"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Only messages after this Slack timestamp (seconds since 1970), such as 1767312000.000000. Give this or within_minutes."})),
                         ("within_minutes", json!({"type": "integer", "minimum": 1, "maximum": 1440, "description": "Only messages written in the last this many minutes. Give this or since."})),
@@ -307,6 +307,7 @@ impl SlackTool {
 
         let mut found: Vec<Value> = Vec::new();
         let mut partial = false;
+        let mut skipped = 0;
         for (id, user) in &conversations {
             if found.len() >= MAX_DMS_SHOWN {
                 partial = true;
@@ -329,6 +330,12 @@ impl SlackTool {
                 }
                 Err(other) => return Err(other),
             };
+            // One conversation Slack lists but will not open must not hide what the others hold. Only that answer is skipped: a
+            // problem of the token or of its permissions stops the call.
+            if serde_json::from_slice::<Value>(&reply.body).is_ok_and(|b| b["error"] == "channel_not_found") {
+                skipped += 1;
+                continue;
+            }
             let body = match slack_check(&reply) {
                 Ok(body) => body,
                 Err(ToolError::Retryable(_)) => {
@@ -369,7 +376,9 @@ impl SlackTool {
                 entry["name"] = json!(name);
             }
         }
-        Ok(json!({"conversations": found, "looked_at": conversations.len(), "incomplete": partial || cut}))
+        Ok(
+            json!({"conversations": found, "looked_at": conversations.len(), "skipped": skipped, "incomplete": partial || cut}),
+        )
     }
 
     async fn run(&self, ctx: &ToolContext, args: &Value) -> Result<Value, ToolError> {
