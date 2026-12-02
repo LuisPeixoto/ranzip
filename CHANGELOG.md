@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-02
+
 ### Added
 
 - Slack direct messages: the grant `slack:dm` covers every direct message between two people (and nothing else), and the tool `slack.read_dms` reads what others wrote in all of them since a time. Sending still asks before every message ([ADR-0081](docs/adr/0081-direct-messages-on-slack.md)).
