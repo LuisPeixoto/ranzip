@@ -3,7 +3,7 @@
   import { methodText } from "../../connectMethods.ts";
   import { t } from "../../i18n/index.ts";
   import { providerAccounts } from "../../stores/providers.svelte.ts";
-  import { Badge, Button, Callout, Field, Icon, Input, Modal, Segmented, Switch } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Field, Icon, Input, Modal, Segmented, Select, Switch } from "../../ui/index.ts";
 
   /** `provider` adds an account to a provider that exists; without it a service is chosen from the catalogue. */
   let { open = $bindable(false), provider = null, onconnected }: { open?: boolean; provider?: string | null; onconnected?: () => void } = $props();
@@ -58,8 +58,15 @@
     error = null;
   });
 
+  function settingHint(key: string, label: string): string {
+    if (key === "region") return t("connect.regionHint");
+    return t("connect.settingHint", { name: label });
+  }
+
   function choose(service: ServiceRow) {
     picked = service;
+    // The list scrolls to what was chosen, so a service that was picked from outside the visible part is not lost.
+    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-service="${service.id}"]`)?.scrollIntoView({ block: "nearest" }));
     settings = {};
     method = service.methods[0] === "none" ? "none" : (service.methods[0] ?? "key");
     approving = null;
@@ -128,53 +135,23 @@
   );
 </script>
 
-<Modal bind:open title={provider ? t("connect.addAccountTo", { name: provider }) : t("connect.connectAProvider")} icon="cloud" size="lg">
-  <div class="space-y-4">
-    {#if !provider}
-      <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <div class="min-w-0 space-y-2">
-          <Input icon="search" bind:value={query} placeholder={found ? t("connect.searchServices", { count: found.total }) : t("connect.search")} aria-label={t("connect.search")} />
-          <ul class="max-h-72 space-y-1 overflow-y-auto pr-1" aria-label={t("connect.services")}>
-            {#each found?.rows ?? [] as s (s.id)}
-              <li>
-                <button
-                  type="button"
-                  aria-pressed={picked?.id === s.id}
-                  onclick={() => choose(s)}
-                  class="flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition duration-150 {picked?.id === s.id ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}"
-                >
-                  <Icon name={s.kind === "claude-code" ? "laptop" : "cloud"} size={14} class="shrink-0 text-muted" />
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate text-base font-medium">{s.name}</span>
-                    <span class="mono block truncate text-xs text-muted">{s.id}</span>
-                  </span>
-                  {#if !s.supported}<Badge tone="muted">{t("connect.notYet")}</Badge>{/if}
-                </button>
-              </li>
-            {/each}
-          </ul>
-          {#if found}<p class="text-xs text-muted">{t("connect.catalogueOf", { date: found.as_of })}</p>{/if}
-          {#if found?.note}<p class="text-xs text-warn">{found.note}</p>{/if}
-        </div>
-
-        <div class="min-w-0">
-          {#if !picked}
-            <p class="text-base text-muted">{t("connect.chooseAService")}</p>
-          {:else if !picked.supported}
-            <Callout tone="muted" title={t("connect.notInThisVersion", { name: picked.name })}>{picked.reason}</Callout>
-          {/if}
-        </div>
-      </div>
-    {/if}
-
+{#snippet detail()}
     {#if provider || (picked && picked.supported)}
       <div class="space-y-3">
-        {#if methods.length > 1}
+        {#if methods.length > 4}
+          <Field label={t("connect.howToSignIn")}>
+            {#snippet children(ids)}
+              <Select id={ids.id} bind:value={method}>
+                {#each methods as m (m)}<option value={m}>{methodText(m)}</option>{/each}
+              </Select>
+            {/snippet}
+          </Field>
+        {:else if methods.length > 1}
           <Segmented label={t("connect.howToSignIn")} options={methods.map((m) => ({ value: m, label: methodText(m) }))} bind:value={method} />
         {/if}
 
         {#each picked?.settings ?? [] as s (s.key)}
-          <Field label={s.label}>
+          <Field label={s.label} hint={settingHint(s.key, s.label)}>
             {#snippet children(ids)}
               <Input id={ids.id} mono bind:value={() => settings[s.key] ?? "", (v) => (settings[s.key] = v)} autocomplete="off" spellcheck={false} />
             {/snippet}
@@ -262,6 +239,51 @@
     {/if}
 
     {#if error}<Callout tone="err">{error}</Callout>{/if}
+{/snippet}
+
+<Modal bind:open title={provider ? t("connect.addAccountTo", { name: provider }) : t("connect.connectAProvider")} icon="cloud" size="lg">
+  <div class="space-y-4">
+    {#if !provider}
+      <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div class="min-w-0 space-y-2">
+          <Input icon="search" bind:value={query} placeholder={found ? t("connect.searchServices", { count: found.total }) : t("connect.search")} aria-label={t("connect.search")} />
+          <ul class="max-h-96 space-y-1 overflow-y-auto pr-1" aria-label={t("connect.services")}>
+            {#each found?.rows ?? [] as s (s.id)}
+              <li>
+                <button
+                  type="button"
+                  data-service={s.id}
+                  aria-pressed={picked?.id === s.id}
+                  onclick={() => choose(s)}
+                  class="flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition duration-150 {picked?.id === s.id ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}"
+                >
+                  <Icon name={s.kind === "claude-code" ? "laptop" : "cloud"} size={14} class="shrink-0 text-muted" />
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-base font-medium">{s.name}</span>
+                    <span class="mono block truncate text-xs text-muted">{s.id}</span>
+                  </span>
+                  {#if !s.supported}<Badge tone="muted">{t("connect.notYet")}</Badge>{/if}
+                </button>
+              </li>
+            {/each}
+          </ul>
+          {#if found}<p class="text-xs text-muted">{t("connect.catalogueOf", { date: found.as_of })}</p>{/if}
+          {#if found?.note}<p class="text-xs text-warn">{found.note}</p>{/if}
+        </div>
+
+        <div class="min-w-0 space-y-4">
+          {#if !picked}
+            <p class="text-base text-muted">{t("connect.chooseAService")}</p>
+          {:else if !picked.supported}
+            <Callout tone="muted" title={t("connect.notInThisVersion", { name: picked.name })}>{picked.reason}</Callout>
+          {/if}
+          {@render detail()}
+        </div>
+      </div>
+    {:else}
+      {@render detail()}
+    {/if}
+
   </div>
 
   {#snippet footer()}

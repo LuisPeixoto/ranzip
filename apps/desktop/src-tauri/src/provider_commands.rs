@@ -90,7 +90,25 @@ fn row(service: &zorix_connect::Service) -> ServiceRow {
 pub fn search_services(state: State<'_, AppState>, query: String) -> Result<ServiceSearch, UiError> {
     let services = services(&state)?;
     let (catalogue, note) = Catalogue::load(&services.home).map_err(UiError::message)?;
-    let found = catalogue.search(&query);
+    let mut found = catalogue.search(&query);
+    // With nothing typed, the services most people come for are first; the rest follow in the order of the catalogue.
+    if query.trim().is_empty() {
+        const FIRST: &[&str] = &[
+            "anthropic",
+            "openai",
+            "google",
+            "groq",
+            "openrouter",
+            "amazon-bedrock",
+            "azure",
+            "google-vertex",
+            "mistral",
+            "deepseek",
+            "togetherai",
+            "xai",
+        ];
+        found.sort_by_key(|s| FIRST.iter().position(|id| *id == s.id).unwrap_or(FIRST.len()));
+    }
     let mut rows: Vec<ServiceRow> = Vec::new();
     if "claude code".contains(&query.trim().to_lowercase()) {
         rows.push(ServiceRow {
