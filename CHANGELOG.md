@@ -5,6 +5,12 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-02
+
+### Fixed
+
+- OpenCode Go and OpenCode answered "missing_session_id": their services need the id of the conversation in a header, and ZORIX now sends it (to them only).
+
 ## [0.15.1] - 2026-12-02
 
 ### Fixed
