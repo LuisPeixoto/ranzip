@@ -244,9 +244,23 @@ impl ModelGateway for ClaudeCodeGateway {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        let mut child = command.spawn().map_err(|e| {
-            self.error(ModelErrorKind::Unavailable, format!("the program could not be started ({}).", e.kind()))
-        })?;
+        // A program that was written a moment ago can still be "busy" for an instant on Linux (ETXTBSY): try again briefly.
+        let mut tries = 0;
+        let mut child = loop {
+            match command.spawn() {
+                Ok(child) => break child,
+                Err(e) if e.raw_os_error() == Some(26) && tries < 10 => {
+                    tries += 1;
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                Err(e) => {
+                    return Err(self.error(
+                        ModelErrorKind::Unavailable,
+                        format!("the program could not be started ({}).", e.kind()),
+                    ));
+                }
+            }
+        };
         let mut stdin =
             child.stdin.take().ok_or_else(|| self.error(ModelErrorKind::Unavailable, "it has no input."))?;
         let mut stdout = BufReader::new(
