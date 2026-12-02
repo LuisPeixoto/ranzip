@@ -5,6 +5,10 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- `slack.read_dms` failed altogether when Slack listed a direct message it would not open. That one is now skipped and counted.
+
 ## [0.15.3] - 2026-12-02
 
 ### Added
