@@ -263,3 +263,21 @@ async fn finishing_reasons_and_failures_are_typed() {
         assert_eq!(call(&g, request(base())).await.unwrap_err().kind(), wanted, "HTTP {status}");
     }
 }
+
+#[tokio::test]
+async fn opencode_services_get_the_session_header_and_no_other_service_does() {
+    let server = MockServer::start().await;
+    mount(&server, text_chunks("ok")).await;
+    let r = request(base());
+    let id = r.execution_id.to_string();
+    let on = gateway(&server, with_key(), OpenAiChatOptions { session_header: true, ..OpenAiChatOptions::default() });
+    call(&on, r.clone()).await.unwrap();
+    call(&on, r.clone()).await.unwrap();
+    let off = gateway(&server, with_key(), OpenAiChatOptions::default());
+    call(&off, r).await.unwrap();
+    let seen = server.received_requests().await.unwrap();
+    let value = |i: usize| seen[i].headers.get("x-opencode-session").map(|v| v.to_str().unwrap().to_owned());
+    assert_eq!(value(0).as_deref(), Some(id.as_str()), "the id of the execution");
+    assert_eq!(value(0), value(1), "stable across the calls of one conversation");
+    assert_eq!(value(2), None, "another service never receives it");
+}
