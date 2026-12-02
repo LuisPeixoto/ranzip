@@ -59,10 +59,6 @@ const PATTERNS = {
   id: "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
 };
 
-/** Entries this repository does not list, kept out on purpose. The pattern is assembled so the file itself does not name them. */
-const LEFT_OUT = new RegExp(["open", "code"].join(""), "i");
-const OMIT = (id, raw) => LEFT_OUT.test(`${id} ${raw.name ?? ""} ${raw.doc ?? ""} ${raw.api ?? ""}`);
-
 const slugOk = (s) => /^[a-z0-9][a-z0-9._-]{0,63}$/.test(s);
 
 function setting(variable, template) {
@@ -173,9 +169,10 @@ function convertModels(service, raw, counts) {
     if (m.status === "deprecated") { counts.deprecated++; continue; }
     const out = m.modalities?.output ?? ["text"];
     if (kind === "chat" && !out.includes("text")) { counts.not_text++; continue; }
-    // A model that another protocol or address serves cannot be reached the way the rest of the service is.
+    // A model that another protocol or address serves cannot be reached the way the rest of the service is; one that repeats the
+    // service's own address is the same as the rest.
     const own = m.provider ?? {};
-    if (own.api || (own.npm && own.npm !== raw.npm) || own.shape) { counts.other_protocol++; continue; }
+    if ((own.api && own.api !== raw.api) || (own.npm && own.npm !== raw.npm) || own.shape) { counts.other_protocol++; continue; }
     const limit = m.limit ?? {};
     const context = limit.context ?? 0;
     if (!Number.isFinite(context) || context <= 0) { counts.no_limit++; continue; }
@@ -229,7 +226,6 @@ async function build(source) {
   const counts = { deprecated: 0, other_types: 0, not_text: 0, other_protocol: 0, no_limit: 0 };
   const services = [];
   for (const [id, raw] of Object.entries(registry).sort(([a], [b]) => a.localeCompare(b))) {
-    if (OMIT(id, raw)) continue;
     const service = convertService(id, raw, skipped);
     if (!service) continue;
     service.models = convertModels(service, raw, counts);
