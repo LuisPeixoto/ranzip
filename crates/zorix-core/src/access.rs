@@ -79,7 +79,8 @@ pub fn jira(text: &str) -> Result<Vec<Permission>, String> {
     Ok(grants)
 }
 
-/// `--allow-chat slack:CHANNEL[:write]` or `discord:CHANNEL_ID[:write]`.
+/// `--allow-chat slack:CHANNEL[:write]`, `slack:dm[:write]` (every direct message between two people) or
+/// `discord:CHANNEL_ID[:write]`.
 pub fn chat(text: &str) -> Result<Vec<Permission>, String> {
     let (text, write) = split_write(text);
     let Some((service, channel)) = text.split_once(':') else {
@@ -304,6 +305,9 @@ mod tests {
 
         assert!(has(&jira("eng:write").unwrap(), Action::Write, "jira:ENG"));
         assert!(has(&chat("slack:#alerts:write").unwrap(), Action::Write, "slack:#alerts"));
+        let dm = chat("slack:dm").unwrap();
+        assert!(has(&dm, Action::Read, "slack:dm") && !has(&dm, Action::Write, "slack:dm"), "read only unless :write");
+        assert!(has(&chat("slack:dm:write").unwrap(), Action::Write, "slack:dm"));
         assert!(has(&chat("discord:123456789012345678").unwrap(), Action::Read, "discord:123456789012345678"));
         assert!(
             has(&db("prod").unwrap(), Action::Read, "db:prod") && !has(&db("prod").unwrap(), Action::Write, "db:prod")
