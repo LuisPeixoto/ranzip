@@ -5,6 +5,10 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- The catalogue of services lists OpenCode Go and OpenCode, which were left out; a service whose models repeat its own address is no longer left without models.
+
 ## [0.15.0] - 2026-12-02
 
 Phase 15: many more ways to connect to a model ([the guide](docs/connections.md)). The database goes to schema 22 on first start; an older ZORIX will not open it again.
