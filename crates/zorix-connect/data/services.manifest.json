@@ -1,16 +1,16 @@
 {
   "file": "services.json",
-  "size": 1545601,
-  "sha256": "23f6678fa59aa80a43e7d27d16cc3bb82b696c7214eee4661ce30361cdd4d7ad",
-  "as_of": "2026-12-01",
-  "services": 310,
-  "models": 8140,
-  "left_out": 5,
+  "size": 1584978,
+  "sha256": "129847bd7c8314e2b9635978f8c5cd0af8578715a087af606d303a199b8b0d84",
+  "as_of": "2026-12-02",
+  "services": 320,
+  "models": 8337,
+  "left_out": 6,
   "models_left_out": {
-    "deprecated": 454,
+    "deprecated": 540,
     "other_types": 332,
     "not_text": 3,
-    "other_protocol": 473,
+    "other_protocol": 568,
     "no_limit": 7
   }
 }
