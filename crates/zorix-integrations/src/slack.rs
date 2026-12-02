@@ -1,5 +1,7 @@
 //! Slack tools (ADR-0021): see the channels a run may read, read them, and post. A channel is the resource a person grants:
 //! `read` or `write` on `slack:<channel id>` or `slack:<channel name>`. Posting always asks and cannot ping everyone.
+//! The resource `slack:dm` stands for every direct message between two people (their ids start with `D`), and nothing else:
+//! no channel, no group conversation (ADR-0080).
 
 use std::sync::Arc;
 
@@ -15,6 +17,18 @@ use crate::connections::{Services, clip, query};
 
 const DEFAULT_API: &str = "https://slack.com/api";
 const TEXT_CHARS: usize = 4_000;
+/// The resource of a grant that covers every direct message between two people.
+const DM: &str = "dm";
+/// Most conversations looked at in one call, and most of them that are shown.
+const MAX_DMS_LISTED: usize = 200;
+const MAX_DMS_SHOWN: usize = 30;
+/// Most names of people looked up in one call.
+const MAX_NAMES: usize = 20;
+
+/// Whether a conversation id is a direct message between two people.
+fn is_direct_message(id: &str) -> bool {
+    id.len() >= 9 && id.starts_with('D') && id.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+}
 
 fn failed(message: impl Into<String>) -> ToolError {
     ToolError::Failed(message.into())
@@ -25,6 +39,7 @@ enum Op {
     ListChannels,
     ReadChannel,
     ReadThread,
+    ReadDms,
     SendMessage,
 }
 
@@ -34,6 +49,7 @@ impl Op {
             Op::ListChannels => "list_channels",
             Op::ReadChannel => "read_channel",
             Op::ReadThread => "read_thread",
+            Op::ReadDms => "read_dms",
             Op::SendMessage => "send_message",
         }
     }
@@ -52,13 +68,22 @@ pub fn slack_tools(services: Arc<Services>) -> Vec<Arc<dyn Tool>> {
     let connection = json!({"type": "string", "maxLength": 32, "description": "Which Slack connection, when there is more than one."});
     let limit =
         json!({"type": "integer", "minimum": 1, "maximum": 50, "description": "How many messages (default 20)."});
-    [Op::ListChannels, Op::ReadChannel, Op::ReadThread, Op::SendMessage]
+    [Op::ListChannels, Op::ReadChannel, Op::ReadThread, Op::ReadDms, Op::SendMessage]
         .into_iter()
         .map(|op| {
             let (describe, props, required): (&str, Vec<(&str, Value)>, Vec<&str>) = match op {
                 Op::ListChannels => ("List the channels this execution may read.", vec![], vec![]),
                 Op::ReadChannel => ("Read the latest messages of a channel.", vec![("channel", channel.clone()), ("limit", limit.clone())], vec!["channel"]),
                 Op::ReadThread => ("Read the replies of a thread.", vec![("channel", channel.clone()), ("thread_ts", json!({"type": "string", "pattern": "^[0-9]+\\.[0-9]+$", "description": "The thread's timestamp."})), ("limit", limit.clone())], vec!["channel", "thread_ts"]),
+                Op::ReadDms => (
+                    "Read the new direct messages, from every conversation between two people, written by others since a time. Needs the grant `slack:dm`.",
+                    vec![
+                        ("since", json!({"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Only messages after this Slack timestamp (seconds since 1970), such as 1767312000.000000. Give this or within_minutes."})),
+                        ("within_minutes", json!({"type": "integer", "minimum": 1, "maximum": 1440, "description": "Only messages written in the last this many minutes. Give this or since."})),
+                        ("limit", json!({"type": "integer", "minimum": 1, "maximum": 20, "description": "How many messages per conversation (default 5)."})),
+                    ],
+                    vec![],
+                ),
                 Op::SendMessage => (
                     "Post a message to a channel, or as a reply in a thread. A person approves every message first. It cannot notify the whole channel.",
                     vec![
@@ -147,7 +172,10 @@ impl SlackTool {
     /// May this execution use the channel? A grant names its id or its name.
     fn allowed(ctx: &ToolContext, action: Action, id: &str, name: Option<&str>) -> bool {
         let check = |r: &str| ctx.grants.allows(&Permission::new(action, format!("slack:{r}")));
-        check(id)
+        // A direct message between two people has an id that starts with D; group conversations (G…) and channels (C…) never
+        // count as one.
+        (is_direct_message(id) && check(DM))
+            || check(id)
             || name
                 .is_some_and(|n| check(n.trim_start_matches('#')) || check(&format!("#{}", n.trim_start_matches('#'))))
     }
@@ -206,6 +234,144 @@ impl SlackTool {
         Err(failed(format!("Slack has no channel called {asked} that the app can see.")))
     }
 
+    /// The new direct messages written by others, from every conversation between two people (ADR-0080). Bounded: at most
+    /// [`MAX_DMS_LISTED`] conversations are looked at and [`MAX_DMS_SHOWN`] shown; what was cut is said.
+    async fn read_dms(&self, ctx: &ToolContext, api: &Api, args: &Value) -> Result<Value, ToolError> {
+        if !ctx.grants.allows(&Permission::new(Action::Read, format!("slack:{DM}"))) {
+            return Err(failed(
+                "This execution has no permission to read slack:dm. A person can grant it with `--allow-chat slack:dm`.",
+            ));
+        }
+        let since = match (args.get("since"), args.get("within_minutes")) {
+            (Some(since), None) => since
+                .as_str()
+                .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit() || c == '.'))
+                .ok_or_else(|| failed("since is not a Slack timestamp such as 1767312000.000000."))?
+                .to_string(),
+            (None, Some(minutes)) => {
+                let minutes = minutes
+                    .as_u64()
+                    .filter(|m| (1..=1440).contains(m))
+                    .ok_or_else(|| failed("within_minutes is a whole number from 1 to 1440."))?;
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|_| failed("The clock of this computer is before 1970."))?
+                    .as_secs();
+                format!("{}.000000", now.saturating_sub(minutes * 60))
+            }
+            _ => return Err(failed("give exactly one of since (a Slack timestamp) or within_minutes.")),
+        };
+        let since = since.as_str();
+        let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(5).clamp(1, 20).to_string();
+        let me = slack_check(&api.send(Method::GET, "/auth.test", None, None).await?)?["user_id"]
+            .as_str()
+            .map(str::to_string);
+
+        let mut conversations: Vec<(String, Option<String>)> = Vec::new();
+        let mut cursor: Option<String> = None;
+        let mut cut = false;
+        for _ in 0..5 {
+            let body = slack_check(
+                &api.send(
+                    Method::GET,
+                    &format!(
+                        "/conversations.list{}",
+                        query(&[
+                            ("types", Some("im".into())),
+                            ("exclude_archived", Some("true".into())),
+                            ("limit", Some("200".into())),
+                            ("cursor", cursor.clone())
+                        ])
+                    ),
+                    None,
+                    None,
+                )
+                .await?,
+            )?;
+            for c in body["channels"].as_array().into_iter().flatten() {
+                let id = c["id"].as_str().unwrap_or("");
+                if is_direct_message(id) && c["is_user_deleted"] != true {
+                    if conversations.len() >= MAX_DMS_LISTED {
+                        cut = true;
+                    } else {
+                        conversations.push((id.to_string(), c["user"].as_str().map(str::to_string)));
+                    }
+                }
+            }
+            cursor = body["response_metadata"]["next_cursor"].as_str().filter(|c| !c.is_empty()).map(str::to_string);
+            if cursor.is_none() {
+                break;
+            }
+        }
+        cut |= cursor.is_some();
+
+        let mut found: Vec<Value> = Vec::new();
+        let mut partial = false;
+        for (id, user) in &conversations {
+            if found.len() >= MAX_DMS_SHOWN {
+                partial = true;
+                break;
+            }
+            let path = format!(
+                "/conversations.history{}",
+                query(&[
+                    ("channel", Some(id.clone())),
+                    ("oldest", Some(since.to_string())),
+                    ("limit", Some(limit.clone()))
+                ])
+            );
+            let reply = match api.send(Method::GET, &path, None, None).await {
+                Ok(reply) => reply,
+                // Slack is limiting requests: what was found so far is still worth giving, and it is said to be incomplete.
+                Err(ToolError::Retryable(_)) => {
+                    partial = true;
+                    break;
+                }
+                Err(other) => return Err(other),
+            };
+            let body = match slack_check(&reply) {
+                Ok(body) => body,
+                Err(ToolError::Retryable(_)) => {
+                    partial = true;
+                    break;
+                }
+                Err(other) => return Err(other),
+            };
+            let messages: Vec<Value> = body["messages"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|m| m["subtype"].is_null() && m["user"].as_str() != me.as_deref())
+                .map(|m| json!({"user": m.get("user").or_else(|| m.get("bot_id")), "ts": m["ts"], "thread_ts": m.get("thread_ts"), "text": clip(m["text"].as_str().unwrap_or(""), TEXT_CHARS)}))
+                .collect();
+            if !messages.is_empty() {
+                found.push(json!({"channel": id, "with": user, "messages": messages}));
+            }
+        }
+
+        // Names, for the few people who wrote: they make a reply easier to write. A failed lookup only leaves the id.
+        let mut names: std::collections::BTreeMap<String, String> = Default::default();
+        for entry in &found {
+            let Some(user) = entry["with"].as_str() else { continue };
+            if names.len() >= MAX_NAMES || names.contains_key(user) {
+                continue;
+            }
+            let path = format!("/users.info{}", query(&[("user", Some(user.to_string()))]));
+            if let Ok(reply) = api.send(Method::GET, &path, None, None).await
+                && let Ok(body) = slack_check(&reply)
+                && let Some(name) = body["user"]["real_name"].as_str().or_else(|| body["user"]["name"].as_str())
+            {
+                names.insert(user.to_string(), clip(name, 80));
+            }
+        }
+        for entry in &mut found {
+            if let Some(name) = entry["with"].as_str().and_then(|u| names.get(u)).cloned() {
+                entry["name"] = json!(name);
+            }
+        }
+        Ok(json!({"conversations": found, "looked_at": conversations.len(), "incomplete": partial || cut}))
+    }
+
     async fn run(&self, ctx: &ToolContext, args: &Value) -> Result<Value, ToolError> {
         let api = self.api(ctx, args).await?;
         if self.op == Op::ListChannels {
@@ -236,6 +402,9 @@ impl SlackTool {
                 })
                 .unwrap_or_default();
             return Ok(json!({"channels": channels}));
+        }
+        if self.op == Op::ReadDms {
+            return self.read_dms(ctx, &api, args).await;
         }
         let asked = args
             .get("channel")
@@ -292,7 +461,7 @@ impl SlackTool {
                 let sent = slack_check(&api.send(Method::POST, "/chat.postMessage", None, Some(&body)).await?)?;
                 Ok(json!({"ok": true, "channel": id, "ts": sent["ts"]}))
             }
-            Op::ListChannels => unreachable!("handled above"),
+            Op::ListChannels | Op::ReadDms => unreachable!("handled above"),
         }
     }
 }
@@ -308,6 +477,9 @@ impl Tool for SlackTool {
     }
 
     fn describe_call(&self, args: &Value) -> Option<String> {
+        if self.op == Op::ReadDms {
+            return Some("Read the new direct messages on Slack".to_string());
+        }
         let channel = args.get("channel").and_then(Value::as_str)?;
         Some(match self.op {
             Op::SendMessage => format!(
