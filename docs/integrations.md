@@ -9,7 +9,7 @@ ADR [0021](adr/0021-integrations-and-grants.md).
 | Web | `http.get`, `http.request`, `webhook.send` | `network` on `http:<host>` |
 | GitHub, GitLab | `github.*`, `gitlab.*`: issues, pull or merge requests (read, open, review a line), files, comments, search | `read` / `write` on `github:<owner>/<repo>` |
 | Jira | `jira.*`: search, get, comments, transitions, create | `read` / `write` on `jira:<KEY>` |
-| Slack, Discord | `slack.*`, `discord.*`: list channels, read, send | `read` / `write` on `slack:<channel>` |
+| Slack, Discord | `slack.*`, `discord.*`: list channels, read, read the new direct messages (Slack), send | `read` / `write` on `slack:<channel>`, or on `slack:dm` for every direct message |
 | Databases | `db.schema`, `db.query`, `db.execute` (SQLite and Postgres) | `read` / `write` on `db:<connection>` |
 | Code | `code.run`, `code.run_in_workspace` ([sandbox](sandbox.md)) | `execute` on `code:javascript` / `code:python` |
 
@@ -21,7 +21,7 @@ card of the New run form) give both:
 | `--allow-http HOST` | `http.get`, `http.request`, `webhook.send` to this host over HTTPS (a `*` is allowed alone, or at the end after a `.` or `:`, as in `docs.*` or `localhost:*`; `api.example.com*` is refused, because it would also cover `api.example.com.evil.net`) |
 | `--allow-repo [github:\|gitlab:]OWNER/REPO[:write]` | A repository, or `OWNER/*`. Without `:write`, read only |
 | `--allow-jira KEY[:write]` | A Jira project |
-| `--allow-chat slack:#channel[:write]` or `discord:<channel id>[:write]` | A channel. Sending needs `:write` and still asks |
+| `--allow-chat slack:#channel[:write]`, `slack:dm[:write]` or `discord:<channel id>[:write]` | A channel, or (`slack:dm`) every direct message between two people. Sending needs `:write` and still asks |
 | `--allow-db NAME[:write]` | A database connection. `db.execute` needs `:write` and always asks |
 | `--allow-code javascript\|python` | Run code in the sandbox |
 
@@ -85,7 +85,7 @@ writes a copy of the database wherever it is told. What a read-only transaction 
 may call that acts outside the tables (`dblink_exec`, `pg_terminate_backend`, `pg_read_file`): give a connection a role that has
 only what the model may reach.
 
-**Slack and Discord.** Reading needs a read grant on the channel; sending needs a write grant and always asks. Slack refuses
+**Slack and Discord.** Reading needs a read grant on the channel; sending needs a write grant and always asks. On Slack, `slack:dm` stands for every direct message between two people and nothing else; with it `slack.read_dms` gives what others wrote since a time, in all of them at once ([ADR-0081](adr/0081-direct-messages-on-slack.md)). Your own direct messages need a user token (`xoxp-`, scopes `im:history`, `im:read`, `chat:write`); a bot token sees only its own conversations. Slack refuses
 `@channel`, `@here` and `@everyone`; Discord messages are sent with `allowed_mentions` empty, so nothing is pinged.
 
 **Databases.** SQLite opens read-only with an authorizer, so even `ATTACH` or `PRAGMA` writes fail. Postgres uses
