@@ -380,20 +380,12 @@ async fn read_line(reader: &mut BufReader<tokio::process::ChildStdout>, line: &m
     Ok(n)
 }
 
-/// A folder that did not exist, for one call.
+/// A folder that did not exist, for one call. The name has the process, the time and a counter, so two calls at once never meet.
 fn tempfile_dir() -> Result<std::path::PathBuf, String> {
-    let mut random = [0u8; 8];
-    for (i, byte) in random.iter_mut().enumerate() {
-        *byte =
-            (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0)
-                >> (i * 3)) as u8;
-    }
-    let name = format!(
-        "zorix-claude-{}-{}",
-        std::process::id(),
-        random.iter().map(|b| format!("{b:02x}")).collect::<String>()
-    );
-    let path = std::env::temp_dir().join(name);
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("zorix-claude-{}-{nanos:x}-{n}", std::process::id()));
     std::fs::create_dir(&path).map_err(|e| format!("could not make a working folder ({}).", e.kind()))?;
     Ok(path)
 }

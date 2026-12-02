@@ -1,0 +1,2 @@
+# The catalogue of services is checked by size and SHA-256: its bytes must be the same on every system.
+crates/zorix-connect/data/*.json -text
