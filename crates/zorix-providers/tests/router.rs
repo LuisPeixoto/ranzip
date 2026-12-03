@@ -559,3 +559,89 @@ async fn the_price_of_a_run_is_known_for_a_priced_model_free_on_this_computer_an
     // A route is priced as its first candidate (big/smart).
     assert_eq!(w.router.price_of("route:main", 1_000_000, 0), Some(10_000_000));
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Reading the configuration again without starting again (issue #139)
+
+/// A gateway that answers only when it is let go.
+struct Held {
+    started: tokio::sync::Notify,
+    go: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl ModelGateway for Held {
+    async fn generate(&self, request: ModelRequest, _cancel: CancellationToken) -> Result<ModelResponse, ModelError> {
+        self.started.notify_one();
+        self.go.notified().await;
+        Ok(ModelResponse::new(request.model, "held".into(), vec![], Usage::default(), FinishReason::Stop))
+    }
+
+    fn describe(&self, _model: &str) -> Option<ModelProfile> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn a_new_configuration_applies_to_the_next_call_and_a_call_under_way_finishes_as_it_started() {
+    let held = Arc::new(Held { started: Default::default(), go: Default::default() });
+    let before = vec![entry("old", ProviderKind::OpenaiChat, Some("https://old.example"), held.clone())];
+    let router = Arc::new(Router::new(before, ProvidersConfig::default(), Catalog::empty()));
+    let under_way = tokio::spawn({
+        let router = router.clone();
+        async move { router.generate(request("old/one"), CancellationToken::new()).await }
+    });
+    held.started.notified().await;
+
+    let new = Fake::always_ok("new");
+    let after = vec![entry("new", ProviderKind::OpenaiChat, Some("https://new.example"), new.clone())];
+    router.reload(Router::new(after, ProvidersConfig::default(), Catalog::empty()).with_default("new/two"));
+
+    assert!(router.resolve("old/one", StepPhase::Start).unwrap_err().contains("old"));
+    assert_eq!(router.generate(request("default"), CancellationToken::new()).await.unwrap().text, "from new");
+    held.go.notify_one();
+    assert_eq!(under_way.await.unwrap().unwrap().text, "held");
+}
+
+#[tokio::test]
+async fn what_discovery_found_stays_for_a_provider_that_did_not_move() {
+    let providers = |url: &str| {
+        vec![
+            entry("home", ProviderKind::Ollama, Some("http://127.0.0.1:11434"), Fake::always_ok("home")),
+            entry("box", ProviderKind::OpenaiChat, Some(url), Fake::always_ok("box")),
+        ]
+    };
+    let router = Router::new(providers("https://one.example"), ProvidersConfig::default(), Catalog::empty());
+    let found = |provider: &str| model(provider, "found", 8_000, true, 2, Latency::Standard, None);
+    router.learn(vec![found("home"), found("box")]);
+
+    router.reload(Router::new(providers("https://two.example"), ProvidersConfig::default(), Catalog::empty()));
+    assert!(router.model_info("home", "found").is_some());
+    assert!(router.model_info("box", "found").is_none(), "it points somewhere else now");
+
+    // What the configuration says about a model, here that it is off, is not undone by finding it again.
+    let off = ModelInfo { disabled: true, ..found("home") };
+    let config = ProvidersConfig { models: vec![off.clone()], ..ProvidersConfig::default() };
+    let mut catalog = Catalog::empty();
+    catalog.insert(off).unwrap();
+    router.reload(Router::new(providers("https://two.example"), config, catalog));
+    assert!(router.model_info("home", "found").unwrap().disabled);
+    router.learn(vec![found("home")]);
+    assert!(router.model_info("home", "found").unwrap().disabled);
+}
+
+#[tokio::test]
+async fn a_new_configuration_gives_a_resting_model_another_chance() {
+    let flaky = Fake::new("big", vec![err(ModelErrorKind::Auth)]);
+    let build = |gateway: Arc<Fake>| {
+        let providers = vec![entry("big", ProviderKind::OpenaiChat, Some("https://big.example"), gateway)];
+        let config = config_of("[[route]]\nname = \"only\"\ncandidates = [\"big/smart\", \"big/cheap\"]\n");
+        Router::new(providers, config, catalog())
+    };
+    let router = build(flaky.clone());
+    assert!(ask(&router, request("big/smart")).await.is_err());
+    // The rest ends with the configuration that caused it: the route starts at its first model again.
+    router.reload(build(flaky.clone()));
+    ask(&router, request("route:only")).await.unwrap();
+    assert_eq!(flaky.asked(), ["smart", "smart"]);
+}
