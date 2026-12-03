@@ -5,6 +5,10 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- Delete runs: one from its page or the list, several selected, or every finished one (`zorix delete`). What they asked, read and answered is removed for good, including from the database file; when they were and what they cost stay, so spend and budgets do not change. A run that is still going is stopped first, and one a workflow or a task still needs is left with the reason ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
+
 ### Fixed
 
 - Forms kept resetting while you typed: *Hire a worker*, the organisation settings, a team, a project, an evaluation case and other dialogs filled their fields again every time the screen behind them refreshed. A dialog now fills its fields only when it opens.
