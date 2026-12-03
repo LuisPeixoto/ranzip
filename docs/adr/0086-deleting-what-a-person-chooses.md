@@ -41,6 +41,17 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 - **Other workflows that name a deleted one** (a *Run a workflow* step, an *After a workflow* trigger) are not edited; the
   person is told which they are.
 
+## Deleting an agent
+
+- **The question says where it is used** (teams, workflows, agents that may ask it, its place in the organisation) and what it
+  holds (conversations, memories of its own).
+- **Its conversations and memory go only when asked**, as ADR-0026 said: two choices, off by default. Memories of other scopes
+  stay, whichever run they came from.
+- **A worker is let go first**, with the organisation's own rules: while others answer to it, or it leads a department, nothing is
+  deleted.
+- **References are not edited.** A team, a workflow or an agent that names it keeps the name and says it is missing, so that
+  nothing quietly gains or loses access.
+
 ## Removing a provider
 
 - **Everything kept for it goes:** accounts and their secrets, the key under its name, command approvals and listed models, then its

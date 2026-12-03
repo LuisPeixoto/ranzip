@@ -1556,6 +1556,27 @@ impl MemoryStore for SqliteMemoryStore {
         .await
     }
 
+    async fn scope_memories(&self, tenant: &TenantId, scope: &Scope) -> Result<Vec<MemoryId>> {
+        let tenant = tenant.clone();
+        let (name, key) = scope.parts();
+        self.run(move |conn| {
+            let mut statement = conn
+                .prepare("SELECT id FROM memory_items WHERE tenant = ?1 AND scope = ?2 AND scope_key = ?3 ORDER BY created_at, id")
+                .map_err(storage)?;
+            let rows = statement
+                .query_map(params![tenant.as_str(), name, key], |r| r.get::<_, String>(0))
+                .map_err(storage)?;
+            let mut out = Vec::new();
+            for row in rows {
+                if let Ok(id) = row.map_err(storage)?.parse() {
+                    out.push(id);
+                }
+            }
+            Ok(out)
+        })
+        .await
+    }
+
     async fn forget_operation(&self, tenant: &TenantId, id: ExecutionId) -> Result<bool> {
         let tenant = tenant.clone();
         self.run(move |conn| {

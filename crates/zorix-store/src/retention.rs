@@ -159,6 +159,24 @@ impl SqliteRetention {
         .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
     }
 
+    /// How many conversations an agent has, and how many of their runs are still going.
+    pub async fn conversation_counts(&self, tenant: &TenantId, agent: AgentId) -> Result<(u32, u32)> {
+        let (conn, tenant, agent) = (self.conn.clone(), tenant.clone(), agent.to_string());
+        tokio::task::spawn_blocking(move || {
+            conn.lock()
+                .query_row(
+                    "SELECT COUNT(DISTINCT conversation),
+                            COALESCE(SUM(state NOT IN ('completed', 'failed', 'cancelled')), 0)
+                     FROM executions WHERE tenant = ?1 AND agent = ?2 AND parent IS NULL AND erased = 0 AND conversation IS NOT NULL",
+                    params![tenant.as_str(), agent],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .map_err(storage)
+        })
+        .await
+        .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
+    }
+
     /// Every run a person asked for that has finished and is still there, oldest first: what "delete all finished" deletes.
     pub async fn finished_roots(&self, tenant: &TenantId) -> Result<Vec<ExecutionId>> {
         let (conn, tenant) = (self.conn.clone(), tenant.clone());
