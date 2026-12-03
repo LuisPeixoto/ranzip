@@ -1279,3 +1279,31 @@ fn an_org_csv_is_shown_first_and_changes_nothing_while_a_row_is_wrong() {
     assert!(text(&out.stdout).contains("nobody is not an agent here"), "{}", text(&out.stdout));
     assert!(text(&out.stderr).contains("Nothing was changed"), "{}", text(&out.stderr));
 }
+
+#[test]
+fn a_deleted_run_leaves_the_list_and_says_so_when_it_cannot_go() {
+    let z = Zorix::new();
+    assert_eq!(code(&z.run(&["run", "What time is it?", "--model", "demo"])), 0);
+    let id = z.newest_id();
+
+    // Which runs must be said, and "all of them" must be meant.
+    assert_eq!(code(&z.run(&["delete"])), 2);
+    assert_eq!(code(&z.run(&["delete", "--finished"])), 2);
+    assert_eq!(code(&z.run(&["delete", "--finished", &id, "--yes"])), 2);
+
+    let out = z.run(&["delete", &id]);
+    assert_eq!(code(&out), 0, "{}", text(&out.stderr));
+    assert!(text(&out.stderr).contains("Deleted 1 run"), "{}", text(&out.stderr));
+    let list: Value = serde_json::from_slice(&z.run(&["list", "--json"]).stdout).unwrap();
+    assert_eq!(list.as_array().map(Vec::len), Some(0));
+
+    let again = z.run(&["delete", &id]);
+    assert_eq!(code(&again), 1);
+    assert!(text(&again.stderr).contains("there is no such run"), "{}", text(&again.stderr));
+
+    assert_eq!(code(&z.run(&["run", "What time is it?", "--model", "demo"])), 0);
+    let all = z.run(&["delete", "--finished", "--yes", "--json"]);
+    assert_eq!(code(&all), 0, "{}", text(&all.stderr));
+    let report: Value = serde_json::from_slice(&all.stdout).unwrap();
+    assert_eq!(report["deleted"].as_array().map(Vec::len), Some(1), "{report}");
+}
