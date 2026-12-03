@@ -137,3 +137,28 @@ fn calls_report_the_account_label_only_when_the_provider_has_one() {
     connect.rename(&account.id, "office").unwrap();
     assert_eq!(connect.used("anthropic"), Some("office".into()));
 }
+
+#[test]
+fn forgetting_a_provider_takes_its_accounts_keys_and_approvals_and_nobody_elses() {
+    let (connect, keychain) = connect_with(&[("ACME_TOKEN", "from-env")]);
+    let argv = vec!["/usr/bin/true".to_string()];
+    connect.connect_key("acme", "work", &key("sk-1"), true).unwrap();
+    connect.connect_env("acme", "ci", "ACME_TOKEN", false).unwrap();
+    connect.connect_command("acme", "script", &argv, true, false).unwrap();
+    connect.connect_key("other", "work", &key("sk-2"), true).unwrap();
+    keychain.set("acme", &key("sk-old")).unwrap();
+    keychain.set("other", &key("sk-kept")).unwrap();
+    assert!(connect.has_own_key("acme").unwrap());
+    assert!(connect.command_is_approved("acme", &argv));
+
+    let forgotten = connect.forget_provider("acme").unwrap();
+    assert_eq!(forgotten.accounts.len(), 3);
+    assert!(forgotten.key);
+    assert!(connect.list(Some("acme")).unwrap().is_empty());
+    assert!(!connect.has_own_key("acme").unwrap());
+    assert!(!connect.command_is_approved("acme", &argv), "a command approved before has to be approved again");
+    // Only the keychain was emptied: the environment variable is the person's.
+    assert_eq!(connect.list(Some("other")).unwrap().len(), 1);
+    assert_eq!(keychain.get("other").unwrap().unwrap().expose(), "sk-kept");
+    assert!(connect.forget_provider("sim").is_err());
+}

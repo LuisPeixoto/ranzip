@@ -16,7 +16,7 @@ mod secrets;
 mod services;
 pub mod update;
 
-pub use accounts::{Connect, ConnectError, EntraApp, Method, WebIdentity};
+pub use accounts::{Connect, ConnectError, EntraApp, Forgotten, Method, WebIdentity};
 
 use std::path::Path;
 use std::sync::Arc;

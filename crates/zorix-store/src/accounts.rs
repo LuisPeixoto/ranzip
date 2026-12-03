@@ -308,6 +308,16 @@ impl SqliteAccountStore {
         })
     }
 
+    /// Take back every command approval of a provider and drop the models it listed.
+    pub fn forget_provider(&self, provider: &str) -> Result<()> {
+        self.with(|conn| {
+            conn.execute("DELETE FROM approved_commands WHERE provider = ?1", params![provider]).map_err(storage)?;
+            conn.execute("DELETE FROM provider_models_cache WHERE provider = ?1", params![provider])
+                .map_err(storage)?;
+            Ok(())
+        })
+    }
+
     /// Keep the models a server listed, for while it is off.
     pub fn save_models(&self, provider: &str, models: &Value, now_ms: i64) -> Result<()> {
         self.with(|conn| {

@@ -114,8 +114,9 @@ fn missing(what: &str, method: &str) -> ConnectError {
     ConnectError::Invalid(format!("Signing in with {method} needs {what}."))
 }
 
-/// Put a provider into the configuration, replacing one with the same name.
+/// Put a provider into the configuration, replacing one with the same name and bringing it back if it had been removed.
 pub fn put_provider(config: &mut ProvidersConfig, provider: ProviderConfig) {
+    config.restore_provider(&provider.name);
     match config.providers.iter_mut().find(|p| p.name == provider.name) {
         Some(existing) => *existing = provider,
         None => config.providers.push(provider),
