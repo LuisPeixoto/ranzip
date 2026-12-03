@@ -5,6 +5,7 @@ mod app;
 mod asks;
 mod cli;
 mod commands;
+mod conversations;
 mod estimate;
 mod follow;
 mod integrations;

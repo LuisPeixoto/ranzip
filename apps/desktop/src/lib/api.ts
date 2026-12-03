@@ -542,6 +542,8 @@ export const cancelRun = (id: string, reason?: string) => invoke<Execution>("can
 /** Why a run a person asked to delete was left whole. */
 export type KeepReason = "missing" | "sub_run" | "active" | "workflow" | "task" | "report";
 export interface EraseReport {
+  /** Memories removed, when the person asked to forget what was remembered. */
+  forgotten?: number;
   deleted: string[];
   /** Rows removed, sub-runs included. */
   records: number;
@@ -987,7 +989,10 @@ export interface CompareRow {
 
 export interface AgentConversation {
   conversation: string;
+  /** The name a person gave it, or else its first message. */
   title: string;
+  /** One of its runs has not finished. */
+  going?: boolean;
   runs: number;
   last_at: number;
 }
@@ -1047,6 +1052,10 @@ export const evalCancel = (slug: string) => invoke<void>("eval_cancel", { slug }
 export const evalCompare = (before: string, after: string) => invoke<CompareRow[]>("eval_compare", { before, after });
 export const agentAsk = (request: AskAgent) => invoke<Execution>("agent_ask", { request });
 export const agentThreads = (slug: string) => invoke<AgentConversation[]>("agent_threads", { slug });
+/** An empty name goes back to the first message. */
+export const conversationRename = (conversation: string, name: string) => invoke<void>("conversation_rename", { conversation, name });
+export const conversationsDelete = (slug: string, conversations: string[], all: boolean, stop: boolean, forget: boolean) =>
+  invoke<EraseReport>("conversations_delete", { slug, conversations, all, stop, forget });
 export const threadRuns = (slug: string, conversation: string) => invoke<ThreadRun[]>("thread_runs", { slug, conversation });
 export const stopLive = (id: string) => invoke<void>("stop_live", { id });
 export const openExternal = (url: string) => invoke<void>("open_external", { url });

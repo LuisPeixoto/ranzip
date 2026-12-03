@@ -9,7 +9,7 @@ use zorix_core::{
     TaskRequest, TenantId,
 };
 use zorix_runtime::summarize;
-use zorix_store::{SqliteRetention, database_path};
+use zorix_store::{EraseOptions, SqliteRetention, database_path};
 
 use crate::app::{App, CliError, builtin_registry, home_dir, open_engine, open_reader};
 use crate::cli::{
@@ -33,6 +33,7 @@ pub async fn dispatch(cli: Cli) -> Result<Exit, CliError> {
         Command::Deny(args) => decide(&home, tenant, printer, args, false).await,
         Command::Cancel(args) => cancel(&home, tenant, printer, args).await,
         Command::Delete(args) => delete(&home, tenant, printer, args).await,
+        Command::Conversation(command) => crate::conversations::conversation(&home, tenant, printer, command).await,
         Command::Resume(args) => resume(&home, tenant, printer, args).await,
         Command::Replay(args) => replay(&home, tenant, printer, args).await,
         Command::Recover(args) => recover(&home, tenant, printer, args).await,
@@ -505,19 +506,36 @@ fn kept_because(why: KeepReason) -> &'static str {
 }
 
 async fn delete(home: &Path, tenant: TenantId, printer: Printer, args: DeleteArgs) -> Result<Exit, CliError> {
+    let ids = if args.finished {
+        SqliteRetention::open(&database_path(home))?.finished_roots(&tenant).await?
+    } else {
+        args.ids.clone()
+    };
+    delete_runs(home, tenant, printer, ids, args.stop, EraseOptions::default()).await
+}
+
+/// Delete runs a person chose and say what went and what stayed. It exits 1 when something stayed.
+pub async fn delete_runs(
+    home: &Path,
+    tenant: TenantId,
+    printer: Printer,
+    ids: Vec<ExecutionId>,
+    stop: bool,
+    options: EraseOptions,
+) -> Result<Exit, CliError> {
     let app = open_engine(home, &tenant, &ModelArgs::default_demo())?;
-    let result = erase(home, &tenant, &app, &args).await;
+    let result = erase(home, &tenant, &app, &ids, stop, options).await;
     app.shutdown().await;
     let report = result?;
     if printer.json {
         println!("{}", serde_json::to_string(&report)?);
     } else {
-        eprintln!(
-            "Deleted {} run{} ({} with their sub-runs).",
-            report.deleted.len(),
-            if report.deleted.len() == 1 { "" } else { "s" },
-            report.records
-        );
+        let s = if report.deleted.len() == 1 { "" } else { "s" };
+        eprintln!("Deleted {} run{s} ({} with their sub-runs).", report.deleted.len(), report.records);
+        if options.forget_learned {
+            let items = if report.forgotten == 1 { "memory" } else { "memories" };
+            eprintln!("Forgot {} {items} remembered from them.", report.forgotten);
+        }
         for kept in &report.kept {
             eprintln!("Kept {}: {}.", kept.id, kept_because(kept.why));
         }
@@ -525,16 +543,21 @@ async fn delete(home: &Path, tenant: TenantId, printer: Printer, args: DeleteArg
     Ok(if report.kept.is_empty() { Exit::Done } else { Exit::Failed })
 }
 
-async fn erase(home: &Path, tenant: &TenantId, app: &App, args: &DeleteArgs) -> Result<EraseReport, CliError> {
-    let retention = SqliteRetention::open(&database_path(home))?;
-    let ids = if args.finished { retention.finished_roots(tenant).await? } else { args.ids.clone() };
-    if args.stop {
-        zorix_hub::runs::stop_runs(&app.engine, tenant, &ids).await;
+async fn erase(
+    home: &Path,
+    tenant: &TenantId,
+    app: &App,
+    ids: &[ExecutionId],
+    stop: bool,
+    options: EraseOptions,
+) -> Result<EraseReport, CliError> {
+    if stop {
+        zorix_hub::runs::stop_runs(&app.engine, tenant, ids).await;
     }
     // Tasks and reports read what their runs answered before the answers go.
     app.projects.reconcile().await?;
     app.workforce.reconcile().await?;
-    Ok(retention.erase(tenant, &ids).await?)
+    Ok(SqliteRetention::open(&database_path(home))?.erase_with(tenant, ids, options).await?)
 }
 
 async fn resume(home: &Path, tenant: TenantId, printer: Printer, args: ResumeArgs) -> Result<Exit, CliError> {

@@ -329,9 +329,12 @@ impl AgentStore for SqliteAgentStore {
             let mut statement = db
                 .prepare(
                     "SELECT e.conversation, COUNT(*), MAX(e.created_at),
-                        (SELECT json_extract(e2.doc, '$.request.prompt') FROM executions e2
-                         WHERE e2.tenant = e.tenant AND e2.agent = e.agent AND e2.conversation = e.conversation
-                         ORDER BY e2.created_at ASC, e2.id ASC LIMIT 1)
+                        COALESCE(
+                          (SELECT title FROM conversation_titles t WHERE t.tenant = e.tenant AND t.conversation = e.conversation),
+                          (SELECT json_extract(e2.doc, '$.request.prompt') FROM executions e2
+                           WHERE e2.tenant = e.tenant AND e2.agent = e.agent AND e2.conversation = e.conversation
+                           ORDER BY e2.created_at ASC, e2.id ASC LIMIT 1)),
+                        SUM(e.state NOT IN ('completed', 'failed', 'cancelled'))
                      FROM executions e
                      WHERE e.tenant = ?1 AND e.agent = ?2 AND e.conversation IS NOT NULL
                      GROUP BY e.conversation ORDER BY MAX(e.created_at) DESC LIMIT ?3",
@@ -344,12 +347,14 @@ impl AgentStore for SqliteAgentStore {
                         row.get::<_, u32>(1)?,
                         row.get::<_, i64>(2)?,
                         row.get::<_, Option<String>>(3)?,
+                        row.get::<_, i64>(4)?,
                     ))
                 })
                 .map_err(storage)?;
             rows.map(|r| {
-                let (conversation, runs, last, title) = r.map_err(storage)?;
+                let (conversation, runs, last, title, going) = r.map_err(storage)?;
                 Ok(AgentConversation {
+                    going: going > 0,
                     conversation: ConversationId::new(conversation).map_err(storage)?,
                     title: title.unwrap_or_default().chars().take(80).collect(),
                     runs,
@@ -357,6 +362,41 @@ impl AgentStore for SqliteAgentStore {
                 })
             })
             .collect()
+        })
+    }
+
+    async fn rename_conversation(
+        &self,
+        tenant: &TenantId,
+        conversation: &ConversationId,
+        title: Option<&str>,
+    ) -> Result<()> {
+        self.with(|db| {
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
+            let known: Option<i64> = tx
+                .query_row(
+                    "SELECT 1 FROM executions WHERE tenant = ?1 AND conversation = ?2 LIMIT 1",
+                    params![tenant.as_str(), conversation.to_string()],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(storage)?;
+            if known.is_none() {
+                return Err(Error::InvalidInput(format!("There is no conversation {conversation}.")));
+            }
+            match title {
+                Some(title) => tx.execute(
+                    "INSERT INTO conversation_titles (tenant, conversation, title) VALUES (?1, ?2, ?3)
+                     ON CONFLICT (tenant, conversation) DO UPDATE SET title = excluded.title",
+                    params![tenant.as_str(), conversation.to_string(), title],
+                ),
+                None => tx.execute(
+                    "DELETE FROM conversation_titles WHERE tenant = ?1 AND conversation = ?2",
+                    params![tenant.as_str(), conversation.to_string()],
+                ),
+            }
+            .map_err(storage)?;
+            tx.commit().map_err(storage)
         })
     }
 

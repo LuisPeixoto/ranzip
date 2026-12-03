@@ -22,7 +22,8 @@ a project's budget are sums over runs. A person who tidies a list should not fre
   run in progress or a report being written still needs, and a sub-run. *Stop and delete* cancels first. Before deleting, tasks and
   reports read what their finished runs answered, so a deliverable is not lost.
 - **A conversation that loses its last run loses what was remembered for that conversation only**, and its name. Memories of an agent,
-  of the project or of everything stay: a person deletes those where they are.
+  of the project or of everything stay, unless the person deleting a conversation ticks the box that forgets what was remembered
+  from its runs. Memories a person typed are never taken that way.
 - **The text leaves the file, not only the tables.** The connection overwrites freed pages (`secure_delete`), the search indexes are
   optimised and the write-ahead log is truncated after a deletion.
 - **A deleted run cannot be replayed**, and the recorder of past work and the recall snapshot do nothing for it, so a job that was

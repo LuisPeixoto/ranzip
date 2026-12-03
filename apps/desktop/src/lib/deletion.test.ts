@@ -18,6 +18,10 @@ test("a deletion says what went and, once for each reason, why the rest stayed",
   assert.equal(mixed.left, "3 runs were left: a task still counts it as its run in progress; it is still going");
 });
 
+test("what was forgotten with the runs is said too", () => {
+  assert.equal(eraseSummary({ deleted: ["a"], records: 1, kept: [], forgotten: 2 }).done, "Deleted 1 run and forgot 2 memories");
+});
+
 test("nothing deleted claims nothing", () => {
   assert.deepEqual(eraseSummary({ deleted: [], records: 0, kept: [{ id: "x", why: "missing" }] }), {
     done: null,

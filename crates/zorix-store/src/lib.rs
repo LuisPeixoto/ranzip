@@ -27,7 +27,7 @@ pub use memory::SqliteMemoryStore;
 pub use org::SqliteOrgStore;
 pub use paths::{DataDirLock, HOME_VARIABLE, LockError, data_dir, database_path};
 pub use projects::SqliteProjectStore;
-pub use retention::SqliteRetention;
+pub use retention::{EraseOptions, SqliteRetention};
 pub use schema::LATEST as SCHEMA_VERSION;
 pub use settings::SqliteSettingsStore;
 pub use sqlite::SqliteRepository;

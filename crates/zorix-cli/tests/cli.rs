@@ -1307,3 +1307,33 @@ fn a_deleted_run_leaves_the_list_and_says_so_when_it_cannot_go() {
     let report: Value = serde_json::from_slice(&all.stdout).unwrap();
     assert_eq!(report["deleted"].as_array().map(Vec::len), Some(1), "{report}");
 }
+
+#[test]
+fn a_conversation_is_named_listed_and_deleted_with_its_runs() {
+    let z = Zorix::new();
+    assert_eq!(code(&z.run(&["agent", "add", "--template", "writer"])), 0);
+    for prompt in ["Draft a note", "Make it shorter"] {
+        let out = z.run(&["run", prompt, "--agent", "writer", "--model", "demo", "--conversation", "notes"]);
+        assert_eq!(code(&out), 0, "{}", text(&out.stderr));
+    }
+    let list = || -> Value {
+        let out = z.run(&["conversation", "list", "--agent", "writer", "--json"]);
+        assert_eq!(code(&out), 0, "{}", text(&out.stderr));
+        serde_json::from_slice(&out.stdout).expect("conversations")
+    };
+    assert_eq!(list()[0]["title"], "Draft a note");
+    assert_eq!(list()[0]["runs"], 2);
+
+    assert_eq!(code(&z.run(&["conversation", "rename", "notes", "Release notes"])), 0);
+    assert_eq!(list()[0]["title"], "Release notes");
+    assert_eq!(code(&z.run(&["conversation", "rename", "notes"])), 2, "a name or --reset");
+    assert_eq!(code(&z.run(&["conversation", "rename", "notes", "--reset"])), 0);
+    assert_eq!(list()[0]["title"], "Draft a note");
+
+    assert_eq!(code(&z.run(&["conversation", "delete", "--all", "--agent", "writer"])), 2, "all must be meant");
+    assert_eq!(code(&z.run(&["conversation", "delete", "elsewhere"])), 1);
+    let out = z.run(&["conversation", "delete", "notes", "--forget-learned"]);
+    assert_eq!(code(&out), 0, "{}", text(&out.stderr));
+    assert!(text(&out.stderr).contains("Deleted 2 runs"), "{}", text(&out.stderr));
+    assert_eq!(list().as_array().map(Vec::len), Some(0));
+}

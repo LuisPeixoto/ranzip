@@ -283,6 +283,27 @@ export const scenarios = [
     },
   },
   {
+    name: "a conversation with an agent is renamed and deleted from the chat",
+    setup(home) {
+      zorix(home, "agent", "add", "--template", "writer");
+      zorix(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
+    },
+    async run(s) {
+      await s.clickOn(nav("Agents"));
+      await s.clickOn(containingText("button", "writer"), { label: "the writer" });
+      const thread = (text) => `//aside//button[contains(normalize-space(.), ${JSON.stringify(text)})]`;
+      await s.clickOn(thread("Draft a note"), { label: "the conversation" });
+      await s.clickOn(`//button[starts-with(@aria-label, "Rename the conversation:")]`, { label: "rename" });
+      const name = await s.waitFor(`//div[@role="dialog"]//input`, { label: "the name field" });
+      await s.type(name, " for today");
+      await s.clickOn(button("Save name"));
+      await s.waitFor(thread("Draft a note for today"), { label: "the new name" });
+      await s.clickOn(`//button[starts-with(@aria-label, "Delete the conversation:")]`, { label: "delete" });
+      await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Delete conversation"]`, { label: "the confirmation" });
+      await s.waitFor(containingText("*", "No conversations yet"), { timeout: 30_000, label: "the empty list" });
+    },
+  },
+  {
     name: "what is typed in the hire form stays while the screen behind it refreshes",
     async run(s) {
       await s.clickOn(nav("Workforce"));

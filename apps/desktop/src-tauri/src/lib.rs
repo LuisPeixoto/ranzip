@@ -212,6 +212,8 @@ pub fn run() {
             agent_commands::eval_compare,
             agent_commands::agent_ask,
             agent_commands::agent_threads,
+            agent_commands::conversation_rename,
+            agent_commands::conversations_delete,
             agent_commands::thread_runs,
             agent_commands::watch_live,
             agent_commands::stop_live,

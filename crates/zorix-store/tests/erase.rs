@@ -7,12 +7,12 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 use zorix_core::{
-    ConversationId, ExecutionEngine, ExecutionId, ExecutionRepository, ExecutionState as S, Grants, KeepReason,
-    ListFilter, NewExecution, Permission, TaskRequest, TenantId, Timestamp,
+    AgentStore, ConversationId, ExecutionEngine, ExecutionId, ExecutionRepository, ExecutionState as S, Grants,
+    KeepReason, ListFilter, NewExecution, Permission, TaskRequest, TenantId, Timestamp,
 };
 use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
 use zorix_sim::DemoModel;
-use zorix_store::{SqliteRepository, SqliteRetention};
+use zorix_store::{EraseOptions, SqliteAgentStore, SqliteRepository, SqliteRetention};
 use zorix_tools::{BuiltinConfig, register_builtin};
 
 struct World {
@@ -218,4 +218,57 @@ async fn finished_roots_are_what_delete_all_finished_deletes() {
     w.retention.erase(&tenant(), &ids).await.unwrap();
     assert!(w.retention.finished_roots(&tenant()).await.unwrap().is_empty());
     assert!(w.repository.get(&tenant(), waiting.id).await.unwrap().is_some_and(|e| !e.erased));
+}
+
+#[tokio::test]
+async fn deleting_a_conversation_takes_its_runs_and_forgets_what_was_learned_only_when_asked() {
+    let w = world();
+    let agents = SqliteAgentStore::open(&w.dir.path().join("zorix.sqlite")).unwrap();
+    let talk = ConversationId::new("talk-9").unwrap();
+    let first = run(&w, request("What is 17*23 and save it as result", Some("talk-9")), false).await;
+    let second = run(&w, request("What is 17*23 and save it as result", Some("talk-9")), false).await;
+    let apart = run(&w, request("What is 17*23 and save it as result", Some("talk-10")), false).await;
+
+    // A name is kept for a conversation that exists, and only for the tenant that has it.
+    agents.rename_conversation(&tenant(), &talk, Some("Sums")).await.unwrap();
+    assert!(agents.rename_conversation(&tenant(), &ConversationId::new("nothing").unwrap(), Some("x")).await.is_err());
+    assert!(agents.rename_conversation(&TenantId::new("globex").unwrap(), &talk, Some("x")).await.is_err());
+
+    // What was approved into the agent's memory during the first run, and something a person typed.
+    let conn = db(&w);
+    for (id, origin) in [
+        (
+            "018f0000-0000-7000-8000-000000000002",
+            format!(
+                r#"{{"by":"model","execution_id":"{}","call_id":"c","approval_id":null,"approved_by":"l"}}"#,
+                first.id
+            ),
+        ),
+        ("018f0000-0000-7000-8000-000000000003", r#"{"by":"user","name":"cli"}"#.to_string()),
+    ] {
+        conn.execute(
+            "INSERT INTO memory_items (id, tenant, scope, scope_key, kind, content, content_hash, status, origin, created_at, updated_at, confirmed_at) VALUES (?1,'local','global','','fact',?1,?1,'active',?2,1,1,1)",
+            [id.to_string(), origin],
+        )
+        .unwrap();
+    }
+    drop(conn);
+
+    let ids = w.retention.conversation_roots(&tenant(), Some(&talk), None).await.unwrap();
+    assert_eq!(ids, vec![first.id, second.id]);
+    let all = w.retention.conversation_roots(&tenant(), None, None).await.unwrap();
+    assert_eq!(all, vec![first.id, second.id, apart.id]);
+    assert!(
+        w.retention.conversation_roots(&tenant(), None, Some(zorix_core::AgentId::new())).await.unwrap().is_empty()
+    );
+
+    // Without asking, deleting keeps what was approved; asking takes it, and never what a person typed.
+    let report = w.retention.erase(&tenant(), &[second.id]).await.unwrap();
+    assert_eq!(report.forgotten, 0);
+    assert_eq!(count(&w, "SELECT COUNT(*) FROM conversation_titles"), 1, "the conversation still has a run");
+    let report = w.retention.erase_with(&tenant(), &[first.id], EraseOptions { forget_learned: true }).await.unwrap();
+    assert_eq!((report.deleted.len(), report.forgotten), (1, 1));
+    assert_eq!(count(&w, "SELECT COUNT(*) FROM memory_items"), 1);
+    assert_eq!(count(&w, "SELECT COUNT(*) FROM conversation_titles"), 0);
+    assert_eq!(w.retention.conversation_roots(&tenant(), None, None).await.unwrap(), vec![apart.id]);
 }
