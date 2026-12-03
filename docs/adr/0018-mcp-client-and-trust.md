@@ -17,6 +17,9 @@ definition that was shown and is refused when the server lists another one (`Pin
 `--approve-all` on the command line stay "what is listed now", as the flags say), and a tool may skip asking only when it reports
 `readOnlyHint: true` and `openWorldHint: false`; an earlier choice that the rule no longer allows is withdrawn when the tools are next read.
 
+A later amendment, [ADR-0082](0082-skip-asking-for-a-read-that-reaches-outside.md), lets a person skip asking for a read-only tool that does
+not promise to stay inside the server, as a separate, explicit choice for one tool.
+
 ## Decision
 
 - **Hand-written client**, not `rmcp`: JSON-RPC 2.0, **stdio** and **Streamable HTTP**, on the HTTP client the providers use
