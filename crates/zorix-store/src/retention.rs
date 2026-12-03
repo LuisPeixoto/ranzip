@@ -19,8 +19,8 @@ use parking_lot::Mutex;
 use rusqlite::{Connection as Db, OptionalExtension, params};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AppSettings, Clock, EraseReport, Error, Execution, ExecutionId, KeepReason, KeptRun, Result, RetentionMode,
-    RetentionReport, SettingsCell, TenantId, Timestamp, exchange_key, operation_key,
+    AgentId, AppSettings, Clock, ConversationId, EraseReport, Error, Execution, ExecutionId, KeepReason, KeptRun,
+    Result, RetentionMode, RetentionReport, SettingsCell, TenantId, Timestamp, exchange_key, operation_key,
 };
 
 /// How many runs one transaction handles.
@@ -121,31 +121,54 @@ impl SqliteRetention {
 
     /// Delete the runs a person chose, each with everything it started. A run that cannot go is reported and left whole.
     pub async fn erase(&self, tenant: &TenantId, ids: &[ExecutionId]) -> Result<EraseReport> {
+        self.erase_with(tenant, ids, EraseOptions::default()).await
+    }
+
+    /// [`erase`](Self::erase), with what else the person asked to go.
+    pub async fn erase_with(
+        &self,
+        tenant: &TenantId,
+        ids: &[ExecutionId],
+        options: EraseOptions,
+    ) -> Result<EraseReport> {
         let (conn, tenant, ids) = (self.conn.clone(), tenant.clone(), ids.to_vec());
-        tokio::task::spawn_blocking(move || erase(&mut conn.lock(), &tenant, &ids))
+        tokio::task::spawn_blocking(move || erase(&mut conn.lock(), &tenant, &ids, options))
             .await
             .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
+    }
+
+    /// The runs a person asked for in a conversation (every conversation when `None`), of one agent when given, oldest first:
+    /// what deleting a conversation deletes.
+    pub async fn conversation_roots(
+        &self,
+        tenant: &TenantId,
+        conversation: Option<&ConversationId>,
+        agent: Option<AgentId>,
+    ) -> Result<Vec<ExecutionId>> {
+        let (conn, tenant) = (self.conn.clone(), tenant.clone());
+        let (conversation, agent) = (conversation.map(ToString::to_string), agent.map(|a| a.to_string()));
+        tokio::task::spawn_blocking(move || {
+            ids_where(
+                &conn.lock(),
+                "SELECT id FROM executions WHERE tenant = ?1 AND parent IS NULL AND erased = 0 AND conversation IS NOT NULL
+                 AND (?2 IS NULL OR conversation = ?2) AND (?3 IS NULL OR agent = ?3) ORDER BY created_at, id",
+                params![tenant.as_str(), conversation, agent],
+            )
+        })
+        .await
+        .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
     }
 
     /// Every run a person asked for that has finished and is still there, oldest first: what "delete all finished" deletes.
     pub async fn finished_roots(&self, tenant: &TenantId) -> Result<Vec<ExecutionId>> {
         let (conn, tenant) = (self.conn.clone(), tenant.clone());
         tokio::task::spawn_blocking(move || {
-            let db = conn.lock();
-            let mut stmt = db
-                .prepare(
-                    "SELECT id FROM executions WHERE tenant = ?1 AND parent IS NULL AND erased = 0
-                     AND state IN ('completed', 'failed', 'cancelled') ORDER BY created_at, id",
-                )
-                .map_err(storage)?;
-            let rows = stmt.query_map(params![tenant.as_str()], |r| r.get::<_, String>(0)).map_err(storage)?;
-            let mut out = Vec::new();
-            for row in rows {
-                if let Ok(id) = row.map_err(storage)?.parse() {
-                    out.push(id);
-                }
-            }
-            Ok(out)
+            ids_where(
+                &conn.lock(),
+                "SELECT id FROM executions WHERE tenant = ?1 AND parent IS NULL AND erased = 0
+                 AND state IN ('completed', 'failed', 'cancelled') ORDER BY created_at, id",
+                params![tenant.as_str()],
+            )
         })
         .await
         .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
@@ -351,6 +374,26 @@ fn run(
     Ok(report)
 }
 
+/// The execution ids a query selects.
+fn ids_where(db: &Db, sql: &str, values: impl rusqlite::Params) -> Result<Vec<ExecutionId>> {
+    let mut stmt = db.prepare(sql).map_err(storage)?;
+    let rows = stmt.query_map(values, |r| r.get::<_, String>(0)).map_err(storage)?;
+    let mut out = Vec::new();
+    for row in rows {
+        if let Ok(id) = row.map_err(storage)?.parse() {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
+/// What a deletion removes besides the runs themselves.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EraseOptions {
+    /// Forget what was remembered from these runs, wherever it applies.
+    pub forget_learned: bool,
+}
+
 /// Whether a run may be deleted, and if so the ids of its tree.
 fn tree_of(db: &Db, tenant: &TenantId, id: &str) -> Result<std::result::Result<Vec<String>, KeepReason>> {
     let found: Option<(Option<String>, i64)> = db
@@ -405,7 +448,7 @@ fn tree_of(db: &Db, tenant: &TenantId, id: &str) -> Result<std::result::Result<V
     Ok(Ok(tree))
 }
 
-fn erase(db: &mut Db, tenant: &TenantId, ids: &[ExecutionId]) -> Result<EraseReport> {
+fn erase(db: &mut Db, tenant: &TenantId, ids: &[ExecutionId], options: EraseOptions) -> Result<EraseReport> {
     let mut report = EraseReport::default();
     let mut seen = HashSet::new();
     for id in ids.iter().filter(|id| seen.insert(**id)) {
@@ -414,6 +457,9 @@ fn erase(db: &mut Db, tenant: &TenantId, ids: &[ExecutionId]) -> Result<EraseRep
             Err(why) => report.kept.push(KeptRun { id: *id, why }),
             Ok(tree) => {
                 for run in &tree {
+                    if options.forget_learned {
+                        report.forgotten += crate::memory::forget_from(&tx, tenant, run)?;
+                    }
                     erase_one(&tx, tenant, run)?;
                 }
                 report.records += tree.len() as u64;

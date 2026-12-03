@@ -416,6 +416,22 @@ pub(crate) fn forget_conversation(tx: &Connection, tenant: &TenantId, conversati
     Ok(())
 }
 
+/// Forget what was remembered from one run: what it proposed and a person approved. Says how many memories went.
+pub(crate) fn forget_from(tx: &Connection, tenant: &TenantId, execution: &str) -> Result<u64> {
+    let ids: Vec<String> = {
+        let mut stmt = tx
+            .prepare("SELECT id FROM memory_items WHERE tenant = ?1 AND json_extract(origin, '$.execution_id') = ?2")
+            .map_err(storage)?;
+        let rows = stmt.query_map(params![tenant.as_str(), execution], |r| r.get(0)).map_err(storage)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(storage)?
+    };
+    let mut removed = 0;
+    for id in ids {
+        removed += u64::from(remove_item(tx, tenant, &id)?);
+    }
+    Ok(removed)
+}
+
 /// Remove one memory from every place it is in. Says whether there was one.
 pub(crate) fn remove_item(tx: &Connection, tenant: &TenantId, id: &str) -> Result<bool> {
     let removed = tx
