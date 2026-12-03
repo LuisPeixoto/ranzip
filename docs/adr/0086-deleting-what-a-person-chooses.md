@@ -29,6 +29,18 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 - **A deleted run cannot be replayed**, and the recorder of past work and the recall snapshot do nothing for it, so a job that was
   queued cannot bring its text back.
 
+## Deleting workflows and their runs
+
+- **A run of a workflow** goes with what it ran (its agent and team runs, deleted as above), its waits and the runs its steps
+  started in other workflows. Its row stays without content (schema 24), for the budget of its period and so that the event
+  that started it does not start it again.
+- **A workflow** goes with its versions, runs, waits, trigger state and webhook deliveries. The agent runs it made keep their
+  cost rows, so spend does not move. Its own budgets go with it, since there is nothing left to spend them.
+- **All or nothing.** A run that is still going, a child another running workflow waits for, or an agent run that something
+  still needs keeps everything, with the reason. *Stop and delete* cancels the workflow's runs first.
+- **Other workflows that name a deleted one** (a *Run a workflow* step, an *After a workflow* trigger) are not edited; the
+  person is told which they are.
+
 ## Removing a provider
 
 - **Everything kept for it goes:** accounts and their secrets, the key under its name, command approvals and listed models, then its
@@ -58,4 +70,4 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 
 - Spend, budgets and the numbers of a worker are the same before and after.
 - An erased row is small, and stays until retention in *delete* mode removes it, if a person turned that on.
-- A program older than 0.16 cannot open the database (schema 23).
+- A program older than 0.16 cannot open the database (schemas 23 and 24).

@@ -7,12 +7,14 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 use zorix_core::{
-    AgentStore, ConversationId, ExecutionEngine, ExecutionId, ExecutionRepository, ExecutionState as S, Grants,
-    KeepReason, ListFilter, NewExecution, Permission, TaskRequest, TenantId, Timestamp,
+    AgentSlug, AgentStore, ConversationId, ExecutionEngine, ExecutionId, ExecutionRepository, ExecutionState as S,
+    Fired, Grants, KeepReason, ListFilter, NewExecution, Permission, RunState, StepKind, StepRun, StepState,
+    TaskRequest, TenantId, Then, Timestamp, WaitId, WaitKind, WaitStatus, Workflow, WorkflowRun, WorkflowRunId,
+    WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowWait,
 };
 use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
 use zorix_sim::DemoModel;
-use zorix_store::{EraseOptions, SqliteAgentStore, SqliteRepository, SqliteRetention};
+use zorix_store::{EraseOptions, SqliteAgentStore, SqliteRepository, SqliteRetention, SqliteWorkflowStore};
 use zorix_tools::{BuiltinConfig, register_builtin};
 
 struct World {
@@ -271,4 +273,185 @@ async fn deleting_a_conversation_takes_its_runs_and_forgets_what_was_learned_onl
     assert_eq!(count(&w, "SELECT COUNT(*) FROM memory_items"), 1);
     assert_eq!(count(&w, "SELECT COUNT(*) FROM conversation_titles"), 0);
     assert_eq!(w.retention.conversation_roots(&tenant(), None, None).await.unwrap(), vec![apart.id]);
+}
+
+fn workflows(world: &World) -> SqliteWorkflowStore {
+    SqliteWorkflowStore::open(&world.dir.path().join("zorix.sqlite")).unwrap()
+}
+
+async fn workflow(store: &SqliteWorkflowStore, slug: &str, text: &str) -> Workflow {
+    let mut spec = WorkflowSpec::blank(slug);
+    spec.description = text.into();
+    spec.steps.push(zorix_core::Step {
+        id: "ask".into(),
+        title: "Ask".into(),
+        x: 0,
+        y: 0,
+        kind: StepKind::Agent {
+            agent: AgentSlug::new("researcher").unwrap(),
+            prompt: text.into(),
+            version: None,
+            model: None,
+            max_cost_micros: None,
+        },
+    });
+    spec.edges.push(zorix_core::Edge { from: "start".into(), to: "ask".into(), label: None });
+    store.create_workflow(&tenant(), WorkflowSlug::new(slug).unwrap(), spec, Timestamp(1)).await.unwrap()
+}
+
+/// A run of `workflow` whose one step ran `execution`, saying `text` everywhere a run says something.
+async fn workflow_run(
+    store: &SqliteWorkflowStore,
+    workflow: &Workflow,
+    state: RunState,
+    execution: Option<ExecutionId>,
+    child: Option<WorkflowRunId>,
+    parent: Option<WorkflowRunId>,
+    text: &str,
+) -> WorkflowRun {
+    let step = StepRun {
+        state: StepState::Done,
+        output: Some(serde_json::json!({ "said": text })),
+        note: Some(text.into()),
+        execution,
+        child,
+        cost_micros: 700,
+        ..StepRun::default()
+    };
+    let run = WorkflowRun {
+        id: WorkflowRunId::new(),
+        tenant: tenant(),
+        workflow: workflow.id,
+        slug: workflow.slug.clone(),
+        version: Some(1),
+        test: false,
+        spec: workflow.draft.clone(),
+        fired: Fired {
+            step: "start".into(),
+            label: text.into(),
+            payload: serde_json::json!({ "execution": "e-42", "title": text }),
+            at: Timestamp(10),
+        },
+        state,
+        steps: [("ask".to_string(), step)].into(),
+        cost_micros: 700,
+        error: None,
+        chain: 0,
+        from_run: parent,
+        from_step: parent.map(|_| "ask".to_string()),
+        started_at: Timestamp(10),
+        finished_at: state.is_final().then_some(Timestamp(20)),
+        revision: 0,
+    };
+    assert!(store.put_run(&tenant(), &run, None).await.unwrap());
+    run
+}
+
+fn wait_for(run: &WorkflowRun, text: &str) -> WorkflowWait {
+    WorkflowWait {
+        id: WaitId::new(),
+        tenant: run.tenant.clone(),
+        run: run.id,
+        workflow: run.workflow,
+        step: "ask".into(),
+        kind: WaitKind::Approval,
+        title: "Approve".into(),
+        message: text.into(),
+        shown: serde_json::json!({ "shown": text }),
+        fingerprint: "abc".into(),
+        status: WaitStatus::Approved,
+        due_at: None,
+        then: Then::Refuse,
+        default_answer: None,
+        remind_at: None,
+        reminded: false,
+        created_at: Timestamp(11),
+        decided_at: None,
+        decided_by: None,
+        answer: None,
+        note: None,
+    }
+}
+
+#[tokio::test]
+async fn deleting_a_workflow_run_takes_what_it_ran_and_keeps_its_cost_and_what_stops_a_second_firing() {
+    let w = world();
+    let store = workflows(&w);
+    let marker = "numbat-forty-marker";
+    let done = run(&w, request(&format!("What is 2+2? {marker}"), None), false).await;
+    let wf = workflow(&store, "digest", "plain words").await;
+    let ran = workflow_run(&store, &wf, RunState::Completed, Some(done.id), None, None, marker).await;
+    store.put_wait(&tenant(), &wait_for(&ran, marker)).await.unwrap();
+
+    let report = store.erase_run(&tenant(), ran.id).await.unwrap();
+    assert_eq!((report.runs, report.executions, report.kept), (1, 1, None), "{report:?}");
+    assert!(!on_disk(w.dir.path(), marker), "the text is gone from the file and its log");
+    assert!(store.run(&tenant(), ran.id).await.unwrap().is_none());
+    assert!(store.runs(&tenant(), Some(wf.id), 10).await.unwrap().is_empty());
+    assert!(store.waits_of(&tenant(), ran.id).await.unwrap().is_empty());
+    assert!(w.repository.get(&tenant(), done.id).await.unwrap().unwrap().erased);
+    // The budget of its period still sees what it cost, and the event that started it does not start it again.
+    let budgeted = store.runs_since(&tenant(), wf.id, Timestamp(0)).await.unwrap();
+    assert_eq!((budgeted.len(), budgeted[0].cost_micros, budgeted[0].state), (1, 700, RunState::Completed));
+    assert!(store.fired_before(&tenant(), wf.id, "execution", "e-42").await.unwrap());
+    assert!(!store.fired_before(&tenant(), wf.id, "execution", "e-43").await.unwrap());
+    assert!(!store.fired_before(&TenantId::new("globex").unwrap(), wf.id, "execution", "e-42").await.unwrap());
+    assert_eq!(store.erase_run(&tenant(), ran.id).await.unwrap().kept, Some(KeepReason::Missing));
+}
+
+#[tokio::test]
+async fn a_workflow_run_that_is_going_or_part_of_another_stays_and_a_parent_takes_what_its_steps_started() {
+    let w = world();
+    let store = workflows(&w);
+    let outer = workflow(&store, "outer", "outer words").await;
+    let inner = workflow(&store, "inner", "inner words").await;
+
+    let going = workflow_run(&store, &outer, RunState::Waiting, None, None, None, "going").await;
+    assert_eq!(store.erase_run(&tenant(), going.id).await.unwrap().kept, Some(KeepReason::Active));
+    assert_eq!(store.remove_workflow(&tenant(), outer.id).await.unwrap().kept, Some(KeepReason::Active));
+    assert!(store.workflow(&tenant(), outer.id).await.unwrap().is_some());
+    assert!(store.run(&tenant(), going.id).await.unwrap().is_some());
+
+    // A run whose step still waits for a run of `inner` keeps that one, and `inner` with it.
+    let child = workflow_run(&store, &inner, RunState::Completed, None, None, None, "child").await;
+    let mut waiting = store.run(&tenant(), going.id).await.unwrap().unwrap();
+    waiting.steps.get_mut("ask").unwrap().child = Some(child.id);
+    assert!(store.put_run(&tenant(), &waiting, Some(waiting.revision)).await.unwrap());
+    assert_eq!(store.remove_workflow(&tenant(), inner.id).await.unwrap().kept, Some(KeepReason::Workflow));
+
+    let parent = workflow_run(&store, &outer, RunState::Completed, None, None, None, "parent").await;
+    let started = workflow_run(&store, &inner, RunState::Completed, None, None, Some(parent.id), "started").await;
+    let mut linked = store.run(&tenant(), parent.id).await.unwrap().unwrap();
+    linked.steps.get_mut("ask").unwrap().child = Some(started.id);
+    assert!(store.put_run(&tenant(), &linked, Some(linked.revision)).await.unwrap());
+    assert_eq!(store.erase_run(&tenant(), started.id).await.unwrap().kept, Some(KeepReason::SubRun));
+    let report = store.erase_run(&tenant(), parent.id).await.unwrap();
+    assert_eq!((report.runs, report.kept), (2, None), "{report:?}");
+    assert!(store.run(&tenant(), started.id).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn deleting_a_workflow_leaves_nothing_of_it_and_the_others_alone() {
+    let w = world();
+    let store = workflows(&w);
+    let marker = "bilby-ninety-marker";
+    let done = run(&w, request(&format!("What is 3+3? {marker}"), None), false).await;
+    let doomed = workflow(&store, "doomed", marker).await;
+    let other = workflow(&store, "other", "other words").await;
+    let ran = workflow_run(&store, &doomed, RunState::Failed, Some(done.id), None, None, marker).await;
+    let kept = workflow_run(&store, &other, RunState::Completed, None, None, None, "kept words").await;
+    store.put_wait(&tenant(), &wait_for(&ran, marker)).await.unwrap();
+    store.set_meta(&tenant(), &format!("cursor.task.{}.start", doomed.id), marker).await.unwrap();
+    store.delivery_seen(&tenant(), doomed.id, marker, Timestamp(5), 1_000).await.unwrap();
+
+    let report = store.remove_workflow(&tenant(), doomed.id).await.unwrap();
+    assert_eq!((report.runs, report.executions, report.kept), (1, 1, None), "{report:?}");
+    assert!(!on_disk(w.dir.path(), marker), "nothing it held is left in the file or its log");
+    for table in ["workflow_runs", "workflows"] {
+        assert_eq!(count(&w, &format!("SELECT COUNT(*) FROM {table}")), 1, "{table}");
+    }
+    for table in ["workflow_waits", "workflow_meta", "workflow_deliveries"] {
+        assert_eq!(count(&w, &format!("SELECT COUNT(*) FROM {table}")), 0, "{table}");
+    }
+    assert!(store.run(&tenant(), kept.id).await.unwrap().is_some());
 }

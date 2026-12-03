@@ -449,8 +449,7 @@ impl Inner {
     }
 
     async fn already_fired(&self, workflow: WorkflowId, key: &str, value: &str) -> Result<bool> {
-        let runs = self.engine.store().runs(&self.tenant, Some(workflow), 50).await?;
-        Ok(runs.iter().any(|r| r.fired.payload.get(key).and_then(Value::as_str) == Some(value)))
+        self.engine.store().fired_before(&self.tenant, workflow, key, value).await
     }
 
     async fn poll_events(&self, now: Timestamp) -> Result<()> {

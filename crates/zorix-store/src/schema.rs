@@ -673,6 +673,11 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX learning_runs_by_time ON learning_runs (tenant, at DESC);
     CREATE INDEX learning_runs_by_agent ON learning_runs (tenant, agent, at DESC);
     ",
+    // 24: a run of a workflow somebody deleted keeps a row without its content, for the budget of its period and so that its
+    // trigger does not start it again (ADR-0086).
+    "
+    ALTER TABLE workflow_runs ADD COLUMN erased INTEGER NOT NULL DEFAULT 0;
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -734,6 +739,24 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('avatar_images','conversation_titles','memory_links','memory_changes','learning_runs')", [], |r| r.get(0))
             .unwrap();
         assert_eq!(tables, 5);
+    }
+
+    #[test]
+    fn a_database_of_schema_23_upgrades_and_no_workflow_run_starts_erased() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(23) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO workflow_runs (id, tenant, workflow_id, state, started_at, revision, doc) VALUES ('r1','local','w1','completed',1,0,'{}')",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        assert_eq!(version(&conn), LATEST);
+        let erased: i64 = conn.query_row("SELECT erased FROM workflow_runs WHERE id = 'r1'", [], |r| r.get(0)).unwrap();
+        assert_eq!(erased, 0, "a run that was there before is whole");
     }
 
     #[test]

@@ -469,12 +469,41 @@ fn erase(db: &mut Db, tenant: &TenantId, ids: &[ExecutionId], options: EraseOpti
         }
     }
     if !report.deleted.is_empty() {
-        // Merge the text indexes, so no deleted word stays in an old segment, then let the log forget what secure_delete overwrote.
-        db.execute("INSERT INTO operations_fts (operations_fts) VALUES ('optimize')", []).map_err(storage)?;
-        db.execute("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')", []).map_err(storage)?;
-        let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        settle(db)?;
     }
     Ok(report)
+}
+
+/// Delete the content of these runs, each with everything it started, inside the caller's transaction. A run that is gone
+/// already is skipped; the first one that cannot go says why, and the caller rolls everything back.
+pub(crate) fn erase_runs(
+    tx: &Db,
+    tenant: &TenantId,
+    ids: &[ExecutionId],
+) -> Result<std::result::Result<u64, KeepReason>> {
+    let mut erased = 0;
+    for id in ids {
+        match tree_of(tx, tenant, &id.to_string())? {
+            Err(KeepReason::Missing | KeepReason::SubRun) => {}
+            Err(why) => return Ok(Err(why)),
+            Ok(tree) => {
+                for run in &tree {
+                    erase_one(tx, tenant, run)?;
+                }
+                erased += tree.len() as u64;
+            }
+        }
+    }
+    Ok(Ok(erased))
+}
+
+/// After a deletion was committed: merge the text indexes, so no deleted word stays in an old segment, then let the log forget
+/// what `secure_delete` overwrote.
+pub(crate) fn settle(db: &Db) -> Result<()> {
+    db.execute("INSERT INTO operations_fts (operations_fts) VALUES ('optimize')", []).map_err(storage)?;
+    db.execute("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')", []).map_err(storage)?;
+    let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    Ok(())
 }
 
 /// Remove one finished run's content, inside the transaction of its tree.

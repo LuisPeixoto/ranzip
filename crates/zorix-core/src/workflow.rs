@@ -16,6 +16,7 @@ use crate::approval::canonical_hash;
 use crate::error::{Error, Result};
 use crate::ids::{ExecutionId, TenantId, WaitId, WorkflowId, WorkflowRunId};
 use crate::project::{ProjectKey, TaskState, Who};
+use crate::settings::WorkflowErase;
 use crate::time::Timestamp;
 
 /// Most steps (triggers included) in one workflow.
@@ -1320,6 +1321,36 @@ pub struct WorkflowRun {
     pub revision: u64,
 }
 
+/// What of a run's trigger data is kept when the run is deleted: the keys that stop the same event from starting it twice.
+const FIRED_KEYS: [&str; 4] = ["change", "execution", "run", "ticket"];
+
+impl WorkflowRun {
+    /// Drop everything the run held and produced, keeping what budgets and triggers are made of: when it was, how it ended,
+    /// what each step cost, and the identity of the event that started it (ADR-0086).
+    pub fn erase(&mut self) {
+        let mut kept = serde_json::Map::new();
+        for key in FIRED_KEYS {
+            if let Some(id @ Value::String(_)) = self.fired.payload.get(key) {
+                kept.insert(key.to_string(), id.clone());
+            }
+        }
+        self.fired.payload = Value::Object(kept);
+        self.fired.label = String::new();
+        let name = std::mem::take(&mut self.spec.name);
+        self.spec = WorkflowSpec { steps: Vec::new(), edges: Vec::new(), ..WorkflowSpec::blank(name) };
+        for step in self.steps.values_mut() {
+            step.output = None;
+            step.error = None;
+            step.note = None;
+            step.execution = None;
+            step.executions.clear();
+            step.wait = None;
+            step.child = None;
+        }
+        self.error = None;
+    }
+}
+
 /// What a wait is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1526,8 +1557,9 @@ pub trait WorkflowStore: Send + Sync {
     ) -> Result<WorkflowVersion>;
     /// Turn triggers on or off. Only a published workflow can be turned on.
     async fn set_enabled(&self, tenant: &TenantId, id: WorkflowId, enabled: bool, now: Timestamp) -> Result<()>;
-    /// Delete a workflow with its versions and trigger state. Its runs and waits stay.
-    async fn remove_workflow(&self, tenant: &TenantId, id: WorkflowId) -> Result<bool>;
+    /// Delete a workflow with its versions, runs, waits and trigger state, and the content of what its runs ran. Nothing goes
+    /// while one of them is still going (ADR-0086).
+    async fn remove_workflow(&self, tenant: &TenantId, id: WorkflowId) -> Result<WorkflowErase>;
 
     /// Write a run. A new run has `revision` 0; an existing one is written only when `expected` is its current revision, which
     /// then goes up by one. Returns false when somebody else changed it first.
@@ -1536,10 +1568,14 @@ pub trait WorkflowStore: Send + Sync {
     async fn run(&self, tenant: &TenantId, id: WorkflowRunId) -> Result<Option<WorkflowRun>>;
     /// Every run of a workflow that started at or after `since`.
     async fn runs_since(&self, tenant: &TenantId, workflow: WorkflowId, since: Timestamp) -> Result<Vec<WorkflowRun>>;
-    /// Runs, newest first, of one workflow or of all.
+    /// Runs, newest first, of one workflow or of all. Deleted runs are not listed.
     async fn runs(&self, tenant: &TenantId, workflow: Option<WorkflowId>, limit: usize) -> Result<Vec<WorkflowRun>>;
+    /// Whether a run of `workflow`, deleted ones included, was started by the event whose trigger data holds `value` under `key`.
+    async fn fired_before(&self, tenant: &TenantId, workflow: WorkflowId, key: &str, value: &str) -> Result<bool>;
     /// The runs that have not ended.
     async fn active_runs(&self, tenant: &TenantId) -> Result<Vec<WorkflowRun>>;
+    /// Delete one finished run with what it ran and the runs its steps started. Its row stays without content (ADR-0086).
+    async fn erase_run(&self, tenant: &TenantId, id: WorkflowRunId) -> Result<WorkflowErase>;
 
     /// Record a new wait.
     async fn put_wait(&self, tenant: &TenantId, wait: &WorkflowWait) -> Result<()>;
