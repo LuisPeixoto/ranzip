@@ -348,7 +348,8 @@ impl Facts {
     }
 
     fn status_of(&self, agent: &AgentSlug) -> Option<&'static str> {
-        let mine: Vec<&Execution> = self.executions.iter().filter(|e| self.is_of(e, agent)).collect();
+        // A run a person deleted still counts as spend, but says nothing about how the worker is doing.
+        let mine: Vec<&Execution> = self.executions.iter().filter(|e| !e.erased && self.is_of(e, agent)).collect();
         if mine.iter().any(|e| e.state == ExecutionState::WaitingForApproval) {
             return Some("warn");
         }
