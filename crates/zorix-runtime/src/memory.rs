@@ -133,6 +133,7 @@ impl ExecutionRepository for MemoryRepository {
             .filter(|e| filter.parent.is_none() || e.parent == filter.parent)
             .filter(|e| !filter.roots_only || e.parent.is_none())
             .filter(|e| filter.since.is_none_or(|since| e.created_at >= since))
+            .filter(|e| filter.include_erased || !e.erased)
             .cloned()
             .collect();
         found.sort_by_key(|e| std::cmp::Reverse((e.created_at, e.id)));

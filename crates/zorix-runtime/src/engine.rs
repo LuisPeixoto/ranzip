@@ -407,6 +407,9 @@ impl Engine {
         if !source.state.is_terminal() {
             return Err(Error::InvalidInput("Only a finished run can be replayed.".into()));
         }
+        if source.erased {
+            return Err(Error::InvalidInput("This run was deleted, so there is nothing to replay.".into()));
+        }
         if source.compacted {
             return Err(Error::InvalidInput(
                 "This run was compacted, so there is no record of its tool calls to replay.".into(),
