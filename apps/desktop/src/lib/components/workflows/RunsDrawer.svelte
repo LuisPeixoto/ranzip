@@ -5,20 +5,23 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { Badge, Drawer, EmptyState } from "../../ui/index.ts";
   import { RUN_STATE_LABEL, ms } from "../../workflow.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   let { open = $bindable(false), id }: { open?: boolean; id: string } = $props();
 
   let runs = $state<WfRun[]>([]);
   let loaded = $state(false);
 
-  $effect(() => {
-    if (!open) return;
-    loaded = false;
-    void workflowRuns(id, 40).then((r) => {
-      runs = r;
-      loaded = true;
-    });
-  });
+  onOpen(
+    () => open,
+    () => {
+      loaded = false;
+      void workflowRuns(id, 40).then((r) => {
+        runs = r;
+        loaded = true;
+      });
+    },
+  );
 
   const TONE = { running: "info", waiting: "warn", completed: "ok", failed: "err", cancelled: "muted" } as const;
   const usd = (micros: number) => fmt.usd2(micros);
