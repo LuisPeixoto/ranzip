@@ -387,6 +387,58 @@ fn active_count(tx: &Connection, tenant: &TenantId) -> Result<u64> {
     .map_err(storage)
 }
 
+/// Whether a person deleted the run.
+fn erased(conn: &Connection, id: ExecutionId) -> Result<bool> {
+    let found: Option<i64> = conn
+        .query_row("SELECT 1 FROM executions WHERE id = ?1 AND erased = 1", params![id.to_string()], |r| r.get(0))
+        .optional()
+        .map_err(storage)?;
+    Ok(found.is_some())
+}
+
+/// What was remembered only for a conversation, and its name, once none of its runs is left.
+pub(crate) fn forget_conversation(tx: &Connection, tenant: &TenantId, conversation: &str) -> Result<()> {
+    tx.execute(
+        "DELETE FROM conversation_titles WHERE tenant = ?1 AND conversation = ?2",
+        params![tenant.as_str(), conversation],
+    )
+    .map_err(storage)?;
+    let ids: Vec<String> = {
+        let mut stmt = tx
+            .prepare("SELECT id FROM memory_items WHERE tenant = ?1 AND scope = 'conversation' AND scope_key = ?2")
+            .map_err(storage)?;
+        let rows = stmt.query_map(params![tenant.as_str(), conversation], |r| r.get(0)).map_err(storage)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(storage)?
+    };
+    for id in ids {
+        remove_item(tx, tenant, &id)?;
+    }
+    Ok(())
+}
+
+/// Remove one memory from every place it is in. Says whether there was one.
+pub(crate) fn remove_item(tx: &Connection, tenant: &TenantId, id: &str) -> Result<bool> {
+    let removed = tx
+        .execute("DELETE FROM memory_items WHERE id = ?1 AND tenant = ?2", params![id, tenant.as_str()])
+        .map_err(storage)?;
+    if removed == 0 {
+        return Ok(false);
+    }
+    tx.execute("UPDATE memory_items SET superseded_by = NULL WHERE superseded_by = ?1", params![id])
+        .map_err(storage)?;
+    tx.execute(
+        "DELETE FROM memory_links WHERE tenant = ?1 AND (from_id = ?2 OR to_id = ?2)",
+        params![tenant.as_str(), id],
+    )
+    .map_err(storage)?;
+    tx.execute("DELETE FROM memory_changes WHERE tenant = ?1 AND item = ?2", params![tenant.as_str(), id])
+        .map_err(storage)?;
+    if let Ok(parsed) = id.parse() {
+        scrub(tx, &[memory_key(parsed)])?;
+    }
+    Ok(true)
+}
+
 /// Remove `keys` from every frozen snapshot that holds them, and forget the references.
 pub(crate) fn scrub(tx: &Connection, keys: &[String]) -> Result<()> {
     if keys.is_empty() {
@@ -746,15 +798,9 @@ impl MemoryStore for SqliteMemoryStore {
         let tenant = tenant.clone();
         self.run(move |conn| {
             let tx = immediate(conn)?;
-            let removed = tx
-                .execute("DELETE FROM memory_items WHERE id = ?1 AND tenant = ?2", params![id.to_string(), tenant.as_str()])
-                .map_err(storage)?;
-            if removed == 0 {
+            if !remove_item(&tx, &tenant, &id.to_string())? {
                 return Ok(false);
             }
-            tx.execute("UPDATE memory_items SET superseded_by = NULL WHERE superseded_by = ?1", params![id.to_string()])
-                .map_err(storage)?;
-            scrub(&tx, &[memory_key(id)])?;
             // The vector of a text nobody else has goes with it.
             tx.execute(
                 "DELETE FROM vectors WHERE text_hash NOT IN (SELECT content_hash FROM memory_items UNION SELECT text_hash FROM knowledge_chunks UNION SELECT text_hash FROM operations)",
@@ -1416,6 +1462,10 @@ impl MemoryStore for SqliteMemoryStore {
     async fn record_operation(&self, record: OperationRecord) -> Result<()> {
         self.run(move |conn| {
             let tx = immediate(conn)?;
+            // A recorder that read the run before a person deleted it must not write it back.
+            if erased(&tx, record.execution_id)? {
+                return Ok(());
+            }
             // Not INSERT OR REPLACE: the delete trigger must run to keep the full-text index in step.
             tx.execute("DELETE FROM operations WHERE execution_id = ?1", params![record.execution_id.to_string()]).map_err(storage)?;
             tx.execute(
@@ -1474,7 +1524,7 @@ impl MemoryStore for SqliteMemoryStore {
             let mut stmt = conn
                 .prepare(
                     "SELECT e.id FROM executions e LEFT JOIN operations o ON o.execution_id = e.id
-                     WHERE e.state IN ('completed', 'failed', 'cancelled') AND o.execution_id IS NULL
+                     WHERE e.state IN ('completed', 'failed', 'cancelled') AND e.erased = 0 AND o.execution_id IS NULL
                      ORDER BY e.created_at, e.id LIMIT ?1",
                 )
                 .map_err(storage)?;
@@ -1523,6 +1573,10 @@ impl MemoryStore for SqliteMemoryStore {
     async fn save_snapshot(&self, snapshot: RecallSnapshot) -> Result<RecallSnapshot> {
         self.run(move |conn| {
             let tx = immediate(conn)?;
+            // A run a person deleted while it was being stopped keeps nothing.
+            if erased(&tx, snapshot.execution_id)? {
+                return Ok(snapshot);
+            }
             let inserted = tx
                 .execute(
                     "INSERT OR IGNORE INTO context_snapshots (execution_id, tenant, created_at, doc) VALUES (?1, ?2, ?3, ?4)",

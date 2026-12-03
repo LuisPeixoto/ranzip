@@ -6,6 +6,9 @@
 //! organisation event refers to it, in which case it is compacted instead.
 //!
 //! Work is done in small transactions so it never holds the database for long, and `preview` counts without changing anything.
+//!
+//! A person may also delete runs one by one (ADR-0086): [`SqliteRetention::erase`] removes everything a run said and read, from every table
+//! and from the log, and leaves a row with its numbers, so that no budget is reset by deleting.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -13,11 +16,11 @@ use std::sync::Arc;
 
 use crate::errors::storage;
 use parking_lot::Mutex;
-use rusqlite::{Connection as Db, params};
+use rusqlite::{Connection as Db, OptionalExtension, params};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AppSettings, Clock, Error, ExecutionId, Result, RetentionMode, RetentionReport, SettingsCell, TenantId, Timestamp,
-    operation_key,
+    AppSettings, Clock, EraseReport, Error, Execution, ExecutionId, KeepReason, KeptRun, Result, RetentionMode,
+    RetentionReport, SettingsCell, TenantId, Timestamp, exchange_key, operation_key,
 };
 
 /// How many runs one transaction handles.
@@ -114,6 +117,38 @@ impl SqliteRetention {
     /// Compact or delete the runs of `tenant` that finished before `cutoff`.
     pub async fn apply(&self, tenant: &TenantId, cutoff: Timestamp, mode: RetentionMode) -> Result<RetentionReport> {
         self.work(tenant, cutoff, mode, false).await
+    }
+
+    /// Delete the runs a person chose, each with everything it started. A run that cannot go is reported and left whole.
+    pub async fn erase(&self, tenant: &TenantId, ids: &[ExecutionId]) -> Result<EraseReport> {
+        let (conn, tenant, ids) = (self.conn.clone(), tenant.clone(), ids.to_vec());
+        tokio::task::spawn_blocking(move || erase(&mut conn.lock(), &tenant, &ids))
+            .await
+            .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
+    }
+
+    /// Every run a person asked for that has finished and is still there, oldest first: what "delete all finished" deletes.
+    pub async fn finished_roots(&self, tenant: &TenantId) -> Result<Vec<ExecutionId>> {
+        let (conn, tenant) = (self.conn.clone(), tenant.clone());
+        tokio::task::spawn_blocking(move || {
+            let db = conn.lock();
+            let mut stmt = db
+                .prepare(
+                    "SELECT id FROM executions WHERE tenant = ?1 AND parent IS NULL AND erased = 0
+                     AND state IN ('completed', 'failed', 'cancelled') ORDER BY created_at, id",
+                )
+                .map_err(storage)?;
+            let rows = stmt.query_map(params![tenant.as_str()], |r| r.get::<_, String>(0)).map_err(storage)?;
+            let mut out = Vec::new();
+            for row in rows {
+                if let Ok(id) = row.map_err(storage)?.parse() {
+                    out.push(id);
+                }
+            }
+            Ok(out)
+        })
+        .await
+        .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
     }
 
     async fn work(
@@ -308,9 +343,147 @@ fn run(
     }
     if !dry_run {
         // The freed pages and the log forget what was removed (secure_delete overwrote it).
+        let busy: i64 = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0)).map_err(storage)?;
+        if busy != 0 {
+            tracing::warn!("another reader held the log: what was deleted leaves it at the next checkpoint");
+        }
+    }
+    Ok(report)
+}
+
+/// Whether a run may be deleted, and if so the ids of its tree.
+fn tree_of(db: &Db, tenant: &TenantId, id: &str) -> Result<std::result::Result<Vec<String>, KeepReason>> {
+    let found: Option<(Option<String>, i64)> = db
+        .query_row(
+            "SELECT parent, erased FROM executions WHERE id = ?1 AND tenant = ?2",
+            params![id, tenant.as_str()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(storage)?;
+    match found {
+        None | Some((_, 1)) => return Ok(Err(KeepReason::Missing)),
+        Some((Some(_), _)) => return Ok(Err(KeepReason::SubRun)),
+        Some(_) => {}
+    }
+    let mut stmt = db
+        .prepare_cached("SELECT id, state FROM executions WHERE tenant = ?1 AND (id = ?2 OR root = ?2)")
+        .map_err(storage)?;
+    let rows = stmt
+        .query_map(params![tenant.as_str(), id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map_err(storage)?;
+    let mut tree = Vec::new();
+    for row in rows {
+        let (id, state) = row.map_err(storage)?;
+        if !matches!(state.as_str(), "completed" | "failed" | "cancelled") {
+            return Ok(Err(KeepReason::Active));
+        }
+        tree.push(id);
+    }
+    // Something that is still going may read the run once more: a workflow its step, a task its answer, a report its text.
+    for id in &tree {
+        let needle = format!("%{id}%");
+        for (sql, why) in [
+            (
+                "SELECT 1 FROM workflow_runs WHERE tenant = ?1 AND state IN ('running', 'waiting') AND doc LIKE ?2 LIMIT 1",
+                KeepReason::Workflow,
+            ),
+            (
+                "SELECT 1 FROM tasks t, json_each(t.doc, '$.runs') r WHERE t.tenant = ?1 AND t.doc LIKE ?2
+                 AND json_extract(r.value, '$.outcome') IN ('running', 'waiting') AND json_extract(r.value, '$.execution') LIKE ?2 LIMIT 1",
+                KeepReason::Task,
+            ),
+            ("SELECT 1 FROM org_reports WHERE tenant = ?1 AND status = 'running' AND doc LIKE ?2 LIMIT 1", KeepReason::Report),
+        ] {
+            let needed: Option<i64> =
+                db.query_row(sql, params![tenant.as_str(), needle], |r| r.get(0)).optional().map_err(storage)?;
+            if needed.is_some() {
+                return Ok(Err(why));
+            }
+        }
+    }
+    Ok(Ok(tree))
+}
+
+fn erase(db: &mut Db, tenant: &TenantId, ids: &[ExecutionId]) -> Result<EraseReport> {
+    let mut report = EraseReport::default();
+    let mut seen = HashSet::new();
+    for id in ids.iter().filter(|id| seen.insert(**id)) {
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
+        match tree_of(&tx, tenant, &id.to_string())? {
+            Err(why) => report.kept.push(KeptRun { id: *id, why }),
+            Ok(tree) => {
+                for run in &tree {
+                    erase_one(&tx, tenant, run)?;
+                }
+                report.records += tree.len() as u64;
+                report.deleted.push(*id);
+                tx.commit().map_err(storage)?;
+            }
+        }
+    }
+    if !report.deleted.is_empty() {
+        // Merge the text indexes, so no deleted word stays in an old segment, then let the log forget what secure_delete overwrote.
+        db.execute("INSERT INTO operations_fts (operations_fts) VALUES ('optimize')", []).map_err(storage)?;
+        db.execute("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')", []).map_err(storage)?;
         let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
     }
     Ok(report)
+}
+
+/// Remove one finished run's content, inside the transaction of its tree.
+fn erase_one(tx: &Db, tenant: &TenantId, id: &str) -> Result<()> {
+    let doc: String =
+        tx.query_row("SELECT doc FROM executions WHERE id = ?1", params![id], |r| r.get(0)).map_err(storage)?;
+    let mut execution: Execution =
+        serde_json::from_str(&doc).map_err(|e| Error::Storage(format!("a stored record could not be read: {e}")))?;
+    let conversation = execution.conversation.as_ref().map(|c| c.to_string());
+    // Its text in the frozen recall of other runs: its past work, and the exchange later runs of its conversation read.
+    crate::memory::scrub(tx, &[operation_key(execution.id), exchange_key(execution.id)])?;
+    for table in [
+        "events",
+        "checkpoints",
+        "tool_calls",
+        "approvals",
+        "context_snapshots",
+        "snapshot_items",
+        "leases",
+        "operations",
+    ] {
+        tx.execute(&format!("DELETE FROM {table} WHERE execution_id = ?1"), params![id]).map_err(storage)?;
+    }
+    tx.execute("DELETE FROM tree_notes WHERE root = ?1", params![id]).map_err(storage)?;
+    tx.execute("UPDATE memory_changes SET execution_id = NULL WHERE execution_id = ?1", params![id])
+        .map_err(storage)?;
+    tx.execute("UPDATE learning_runs SET error = NULL WHERE execution_id = ?1", params![id]).map_err(storage)?;
+    execution.erase();
+    execution.version += 1;
+    let doc = serde_json::to_string(&execution).map_err(storage)?;
+    tx.execute(
+        "UPDATE executions SET erased = 1, compacted = 1, conversation = NULL, version = ?1, doc = ?2 WHERE id = ?3",
+        params![execution.version as i64, doc, id],
+    )
+    .map_err(storage)?;
+    // A conversation with no run left takes its name and what was remembered only for it.
+    if let Some(conversation) = conversation {
+        let left: i64 = tx
+            .query_row(
+                "SELECT COUNT(*) FROM executions WHERE tenant = ?1 AND conversation = ?2",
+                params![tenant.as_str(), conversation],
+                |r| r.get(0),
+            )
+            .map_err(storage)?;
+        if left == 0 {
+            crate::memory::forget_conversation(tx, tenant, &conversation)?;
+        }
+    }
+    // The vector of a text nobody else has goes with it.
+    tx.execute(
+        "DELETE FROM vectors WHERE text_hash NOT IN (SELECT content_hash FROM memory_items UNION SELECT text_hash FROM knowledge_chunks UNION SELECT text_hash FROM operations)",
+        [],
+    )
+    .map_err(storage)?;
+    Ok(())
 }
 
 #[cfg(test)]
