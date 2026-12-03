@@ -23,7 +23,7 @@ const ALLOW = [
   { file: "lib/views/DesignSystem.svelte", reason: "the design system showcase (⌘⇧D) is a developer screen that documents the kit in English, not a screen of the product" },
 ];
 
-// Screens whose single words, suffix plurals and key/value keys are not yet in the catalogue (issue #111, Phase 16). Only those
+// Screens whose single words, suffix plurals and key/value keys are not yet in the catalogue (issue #111, Phase 17). Only those
 // newer rules are off for them; every other rule applies. Take a file off the list when it is done.
 const PENDING = new Set([
   "lib/components/ApprovalCard.svelte",
