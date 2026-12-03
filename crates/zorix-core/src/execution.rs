@@ -457,6 +457,10 @@ pub struct Execution {
     /// Retention dropped its events, steps, approvals and recall (it keeps the request, the answer, the usage and the time). Never set by a run.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub compacted: bool,
+    /// A person deleted the run (ADR-0086): none of its content is left, only when it was, which agent made it and what it used and cost,
+    /// so that spend and budgets stay as they were. Lists leave it out. Never set by a run.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub erased: bool,
     /// The most the run may ever have: its agent's own limits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<Limits>,
@@ -504,7 +508,35 @@ impl Execution {
             started_at: None,
             finished_at: None,
             compacted: false,
+            erased: false,
         }
+    }
+
+    /// Drop everything the run said and read, keeping what totals are made of: when it was, how it ended, its place in a tree, the agent
+    /// and team it counts for, the model, the usage and the cost.
+    pub fn erase(&mut self) {
+        // The label of an evaluation is not content, and totals leave evaluations out by it.
+        let eval = self.request.metadata.remove(crate::agent::EVAL_LABEL);
+        self.request = TaskRequest {
+            model: std::mem::take(&mut self.request.model),
+            metadata: eval.into_iter().map(|v| (crate::agent::EVAL_LABEL.to_string(), v)).collect(),
+            ..TaskRequest::default()
+        };
+        if let Some(binding) = &mut self.agent {
+            binding.skills.clear();
+            binding.allowed_models.clear();
+            binding.autonomy = None;
+        }
+        self.conversation = None;
+        self.grants = Grants::none();
+        self.workspace = None;
+        self.tool_pins = None;
+        self.replay = None;
+        self.result = None;
+        self.failure = None;
+        self.cancel_reason = None;
+        self.compacted = true;
+        self.erased = true;
     }
 
     /// Move to the next state, if the lifecycle allows it, and keep the timestamps.
@@ -702,5 +734,28 @@ mod memory_options_tests {
             ..NewExecution::default()
         };
         assert_eq!(Execution::new(ExecutionId::new(), new, Timestamp(1)).memory, MemoryOptions::none());
+    }
+
+    #[test]
+    fn erasing_a_run_keeps_what_totals_are_made_of_and_nothing_it_said() {
+        let mut request =
+            TaskRequest { prompt: "secret words".into(), model: "sim/demo".into(), ..TaskRequest::default() };
+        request.instructions = Some("be secret".into());
+        request.metadata.insert(crate::agent::EVAL_LABEL.into(), "run-1".into());
+        request.metadata.insert("task".into(), "OPS-1".into());
+        let new = NewExecution {
+            request,
+            conversation: Some(crate::ids::ConversationId::new("talk").unwrap()),
+            ..NewExecution::default()
+        };
+        let mut run = Execution::new(ExecutionId::new(), new, Timestamp(7));
+        run.usage.cost_micros = 42;
+        run.result = Some(ExecutionResult { text: "secret answer".into(), structured: None });
+        run.erase();
+        assert!(run.erased && run.compacted);
+        assert_eq!((run.request.model.as_str(), run.usage.cost_micros, run.created_at), ("sim/demo", 42, Timestamp(7)));
+        assert_eq!(run.request.metadata.keys().collect::<Vec<_>>(), [crate::agent::EVAL_LABEL]);
+        let stored = serde_json::to_string(&run).unwrap();
+        assert!(!stored.contains("secret") && !stored.contains("OPS-1") && !stored.contains("talk"), "{stored}");
     }
 }

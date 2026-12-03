@@ -35,6 +35,11 @@ pub fn chunk_key(id: i64) -> String {
     format!("k:{id}")
 }
 
+/// The key a snapshot uses for what was asked and answered earlier in a conversation.
+pub fn exchange_key(id: ExecutionId) -> String {
+    format!("c:{id}")
+}
+
 /// The key a snapshot uses for an operational record.
 pub fn operation_key(id: ExecutionId) -> String {
     format!("o:{id}")

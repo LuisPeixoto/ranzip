@@ -181,13 +181,16 @@ pub struct ListFilter {
     pub since: Option<Timestamp>,
     /// At most this many (newest first). Zero means the default of 100.
     pub limit: usize,
+    /// Also the runs a person deleted, which keep only their numbers. For totals, never for a list a person reads.
+    pub include_erased: bool,
 }
 
 impl ListFilter {
-    /// Everything created at or after `since`, however many: for totals, where a cap would silently leave money out.
+    /// Everything created at or after `since`, however many, deleted runs included: for totals, where a cap or a deletion would silently
+    /// leave money out.
     pub fn all_since(since: Timestamp) -> Self {
         // The largest count every store accepts.
-        Self { since: Some(since), limit: i32::MAX as usize, ..Self::default() }
+        Self { since: Some(since), limit: i32::MAX as usize, include_erased: true, ..Self::default() }
     }
 }
 
