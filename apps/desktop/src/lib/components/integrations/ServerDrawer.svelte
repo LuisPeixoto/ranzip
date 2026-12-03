@@ -128,10 +128,18 @@
               {#if tool.status === "pinned" && tool.can_skip_asking}
                 <ToggleRow
                   class="pt-0 pl-8"
-                  checked={tool.trust === "read_only_no_ask"}
+                  checked={tool.trust !== "ask"}
                   label={tr("integrations.serverDrawer.donTAskBefore")}
                   description={tr("integrations.serverDrawer.theServerSaysIt")}
                   onchange={(on) => void integrations.trust(detail.name, tool.name, on)}
+                />
+              {:else if tool.status === "pinned" && tool.can_skip_asking_outside}
+                <ToggleRow
+                  class="pt-0 pl-8"
+                  checked={tool.trust === "read_only_no_ask_outside"}
+                  label={tr("integrations.serverDrawer.donTAskBefore")}
+                  description={tr("integrations.serverDrawer.onlyReadsMayReachOutside")}
+                  onchange={(on) => void integrations.trust(detail.name, tool.name, on, true)}
                 />
               {/if}
             </li>

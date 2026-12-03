@@ -176,8 +176,11 @@ pub struct ToolRow {
     read_only_hint: bool,
     destructive_hint: bool,
     open_world_hint: bool,
-    /// The server reports it as read-only, so a person may let it run without asking.
+    /// The server reports it as read-only and as staying inside the server, so a person may let it run without asking.
     can_skip_asking: bool,
+    /// The server reports it as read-only but does not say it stays inside: a person may still let it run without asking, knowing
+    /// that what it is given may reach an outside service.
+    can_skip_asking_outside: bool,
 }
 
 /// One server in full.
@@ -281,6 +284,7 @@ fn tool_row(pin: &zorix_core::McpToolPin) -> ToolRow {
         destructive_hint: destructive,
         open_world_hint: open_world,
         can_skip_asking: read_only && !destructive && !open_world,
+        can_skip_asking_outside: read_only && !destructive && open_world,
     }
 }
 
@@ -526,10 +530,15 @@ pub async fn mcp_trust(
     name: String,
     tool: String,
     skip_asking: bool,
+    reaches_outside: bool,
 ) -> Result<(), UiError> {
     let services = services(&state)?;
     let server = services.hub.server(&name).await.map_err(text)?;
-    let level = if skip_asking { ToolTrust::ReadOnlyNoAsk } else { ToolTrust::Ask };
+    let level = match (skip_asking, reaches_outside) {
+        (false, _) => ToolTrust::Ask,
+        (true, false) => ToolTrust::ReadOnlyNoAsk,
+        (true, true) => ToolTrust::ReadOnlyNoAskOutside,
+    };
     services.hub.manager.set_trust(server.id, &tool, level).await.map(|_| ()).map_err(text)
 }
 

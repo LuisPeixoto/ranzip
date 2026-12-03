@@ -124,6 +124,7 @@ pub const CODES: &[(&str, &str)] = &[
         "mcp.not_read_only",
         "{tool} does not report itself as read-only (or it reaches outside the server), so it always asks.",
     ),
+    ("mcp.not_read_only_at_all", "{tool} does not report itself as read-only, so it always asks."),
     ("mcp.no_server", "There is no MCP server called {name}. `zorix mcp list` shows them."),
     ("mcp.no_catalog_entry", "The catalogue has no entry called {id}. `zorix mcp catalog` lists them."),
     ("mcp.no_such_secret", "{name} does not take a secret called {variable}."),

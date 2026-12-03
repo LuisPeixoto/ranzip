@@ -171,8 +171,8 @@ class IntegrationsStore {
     return done === true;
   }
 
-  async trust(name: string, tool: string, skipAsking: boolean): Promise<void> {
-    await this.#act(() => mcpTrust(name, tool, skipAsking));
+  async trust(name: string, tool: string, skipAsking: boolean, reachesOutside = false): Promise<void> {
+    await this.#act(() => mcpTrust(name, tool, skipAsking, reachesOutside));
   }
 
   async login(name: string): Promise<void> {

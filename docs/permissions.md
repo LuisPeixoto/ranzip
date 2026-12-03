@@ -28,7 +28,7 @@ Tools that are not granted are not even shown to the model, and if the model ask
 
 | Grant | Meaning |
 |---|---|
-| `use_tool mcp.<server>.*` | The tools of one MCP server (an MCP tool **always asks**, whatever the grant) |
+| `use_tool mcp.<server>.*` | The tools of one MCP server (an MCP tool **asks**, whatever the grant, unless a person chose not to be asked about that tool, which is only possible for a tool the server reports as read-only: [MCP](mcp.md#what-zorix-does-to-keep-it-safe)) |
 | `network http:<host>` | Reach a host (`http.*`, `webhook.send`); a trailing `*` is allowed |
 | `read` / `write` `github:<owner>/<repo>`, `gitlab:<group>/<project>` | A repository; `<owner>/*` covers an owner |
 | `read` / `write` `jira:<KEY>`, `slack:<channel>`, `discord:<channel id>` | A project or a channel |

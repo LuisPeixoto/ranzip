@@ -95,7 +95,7 @@ impl McpTool {
         // The runtime checks results against an output schema; ours wrap the server's result, so the server's schema is not used.
         spec.output_schema = None;
         spec.annotations = annotations;
-        spec.requires_approval = trust != ToolTrust::ReadOnlyNoAsk;
+        spec.requires_approval = !trust.skips_asking();
         spec.timeout_ms = CALL_TIMEOUT.as_millis() as u64 + 5_000;
         spec.source = ToolSource::Mcp { server: server.to_string() };
         McpTool { spec, remote_name: definition.name.clone(), caller }
@@ -299,6 +299,27 @@ mod tests {
             Arc::new(Nobody),
         );
         assert!(!no_ask.spec().requires_approval, "only a person's choice does");
+    }
+
+    #[test]
+    fn a_tool_a_person_let_run_although_it_reaches_outside_still_says_so() {
+        let outside = McpTool::new(
+            "docs",
+            &def("search", json!({"readOnlyHint": true, "openWorldHint": true})),
+            ToolTrust::ReadOnlyNoAskOutside,
+            Arc::new(Nobody),
+        );
+        let spec = outside.spec();
+        assert!(!spec.requires_approval, "the person chose not to be asked");
+        assert!(spec.annotations.open_world && spec.annotations.read_only, "the policy still sees what it is");
+        // Asking is only ever lifted by the trust level: the same definition at the default level asks.
+        let asks = McpTool::new(
+            "docs",
+            &def("search", json!({"readOnlyHint": true, "openWorldHint": true})),
+            ToolTrust::Ask,
+            Arc::new(Nobody),
+        );
+        assert!(asks.spec().requires_approval);
     }
 
     #[test]

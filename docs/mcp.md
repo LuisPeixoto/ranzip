@@ -40,7 +40,10 @@ Tool ids are `mcp.<server>.<tool>`; the server name is the one you chose.
   (`readOnlyHint: true` and `openWorldHint: false`; the specification's default for a tool that says nothing is that it reaches
   outside) a person may choose *Don't ask before using it* (`zorix mcp trust <name> --tool <tool> --read-only-without-asking`);
   the call still shows in the run. A choice made earlier for a tool that does not say so is taken back the next time the server's
-  tools are read.
+  tools are read. A server that marks its reads as read-only but does not promise they stay inside it (most do not) has a second, separate
+  choice: `--read-only-without-asking --even-if-it-reaches-outside`, or the second switch in the tool drawer. It still needs `readOnlyHint: true`
+  and no `destructiveHint`, is made for one tool, and means that what the tool is given may reach an outside service. A tool that changes
+  anything is never offered it ([ADR-0082](adr/0082-skip-asking-for-a-read-that-reaches-outside.md)).
 - **Tool definitions are pinned.** The hash of a tool's name, description and schemas is stored when you approve it. If the
   server later lists something different (a "rug pull", or a description with instructions added) the tool is withdrawn, its
   trust goes back to *ask*, and the screen shows exactly what changed (`DiffView`, or `zorix mcp review`) until you decide.

@@ -240,6 +240,24 @@ fn a_server_goes_from_new_to_approved_to_used_by_a_run() {
     assert!(events.contains("tool.completed") && events.contains("mcp"), "{events}");
     let shown = text(&z.run(&["show", &id]).stdout);
     assert!(shown.contains("mcp.self.memory.search"), "{shown}");
+    // Accepting that a tool may reach outside is a second, explicit flag, and it needs the first.
+    let alone = z.run(&["mcp", "trust", "self", "--tool", "memory.search", "--even-if-it-reaches-outside"]);
+    assert_ne!(code(&alone), 0, "{}", all(&alone));
+    let both = z.run(&[
+        "mcp",
+        "trust",
+        "self",
+        "--tool",
+        "memory.search",
+        "--read-only-without-asking",
+        "--even-if-it-reaches-outside",
+    ]);
+    assert_eq!(code(&both), 0, "{}", all(&both));
+    assert!(
+        text(&both.stderr).contains("outside service") || text(&both.stdout).contains("outside service"),
+        "{}",
+        all(&both)
+    );
     // Asking again after switching back.
     assert_eq!(code(&z.run(&["mcp", "trust", "self", "--tool", "memory.search", "--ask"])), 0);
     // The server logs are reachable.

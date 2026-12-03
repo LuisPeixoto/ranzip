@@ -495,6 +495,33 @@ mod tests {
     }
 
     #[test]
+    fn a_read_the_person_chose_not_to_be_asked_about_runs_in_a_workflow_while_a_write_to_the_same_service_asks() {
+        use AutonomyLevel::*;
+        let policy = DefaultPolicy::default();
+        let held = |level| {
+            let mut exec = with_level(level, &[]);
+            exec.agent.as_mut().unwrap().autonomy.as_mut().unwrap().hold_default = true;
+            exec
+        };
+        // What an MCP tool is when the server says it only reads and a person lifted the question: it reaches outside, asks for nothing.
+        let mut lifted = reader();
+        lifted.annotations =
+            ToolAnnotations { read_only: true, destructive: false, idempotent: true, open_world: true };
+        // The same service's tool that changes something, which nobody lifted.
+        let mut write = default_held();
+        write.annotations =
+            ToolAnnotations { read_only: false, destructive: true, idempotent: false, open_world: true };
+        write.requires_approval = true;
+        for level in [Ask, Notify, Budgeted, Full] {
+            assert_eq!(kind(decide(&policy, &held(level), &lifted)), Kind::Allow, "{level}");
+            assert_eq!(kind(decide(&policy, &held(level), &write)), Kind::Ask, "{level}");
+        }
+        // And when the environment forbids tools that reach outside, nothing lifts that.
+        let closed = DefaultPolicy::new(Policy { allow_open_world: false, ..Policy::default() });
+        assert!(matches!(decide(&closed, &held(Full), &lifted), PolicyDecision::Deny { .. }));
+    }
+
+    #[test]
     fn a_missing_grant_is_still_a_denial_whatever_the_level() {
         let policy = DefaultPolicy::default();
         let mut exec = with_level(AutonomyLevel::Full, &[]);

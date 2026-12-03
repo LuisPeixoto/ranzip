@@ -165,8 +165,24 @@ fn load_pin(conn: &Db, server: McpServerId, tool: &str) -> Result<McpToolPin> {
 /// (`openWorldHint: false`): the specification's default is a tool that reaches outside, so a definition with no such hint does not
 /// qualify, however read-only it claims to be.
 fn reports_read_only(definition: &Value) -> bool {
+    reports_read_only_outside(definition) && definition["annotations"]["openWorldHint"] == false
+}
+
+/// True when the definition says the tool only reads, whether or not it says the tool stays inside the server. A person may choose
+/// not to be asked about such a tool, knowing it can send its arguments to an outside service (ADR-0082). A tool that does not say it
+/// only reads, or that says it is destructive, never qualifies.
+fn reports_read_only_outside(definition: &Value) -> bool {
     let hints = &definition["annotations"];
-    hints["readOnlyHint"] == true && hints["destructiveHint"] != true && hints["openWorldHint"] == false
+    hints["readOnlyHint"] == true && hints["destructiveHint"] != true
+}
+
+/// Whether a definition lets a tool run at this level without asking.
+fn qualifies_for(trust: ToolTrust, definition: &Value) -> bool {
+    match trust {
+        ToolTrust::Ask => true,
+        ToolTrust::ReadOnlyNoAsk => reports_read_only(definition),
+        ToolTrust::ReadOnlyNoAskOutside => reports_read_only_outside(definition),
+    }
 }
 
 const CONNECTION_COLUMNS: &str =
@@ -421,8 +437,8 @@ impl IntegrationStore for SqliteIntegrationStore {
                         };
                         // A tool is only left unasked while its approved definition still qualifies: this also takes back a choice made
                         // before "inside the server" had to be said by the server.
-                        let qualifies = pin.approved.as_ref().is_some_and(reports_read_only);
-                        let trust = if status == PinStatus::Pinned && (pin.trust != ToolTrust::ReadOnlyNoAsk || qualifies) {
+                        let qualifies = pin.approved.as_ref().is_some_and(|approved| qualifies_for(pin.trust, approved));
+                        let trust = if status == PinStatus::Pinned && qualifies {
                             pin.trust
                         } else {
                             ToolTrust::Ask
@@ -495,13 +511,18 @@ impl IntegrationStore for SqliteIntegrationStore {
         self.with(|conn| {
             owns(conn, tenant, server)?;
             let pin = load_pin(conn, server, tool)?;
-            if trust == ToolTrust::ReadOnlyNoAsk {
+            if trust.skips_asking() {
                 if pin.status != PinStatus::Pinned {
                     return Err(refused("mcp.approve_first", []));
                 }
                 let approved = pin.approved.as_ref().unwrap_or(&pin.seen);
-                if !reports_read_only(approved) {
-                    return Err(refused("mcp.not_read_only", [("tool", tool.to_string())]));
+                if !qualifies_for(trust, approved) {
+                    let code = if trust == ToolTrust::ReadOnlyNoAskOutside {
+                        "mcp.not_read_only_at_all"
+                    } else {
+                        "mcp.not_read_only"
+                    };
+                    return Err(refused(code, [("tool", tool.to_string())]));
                 }
             }
             conn.execute(

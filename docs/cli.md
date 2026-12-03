@@ -232,7 +232,7 @@ Connect ZORIX to [MCP servers](mcp.md), or serve ZORIX over MCP.
 | `mcp disable <NAME>`, `mcp remove <NAME>` | Turn off, or delete with every secret kept for it |
 | `mcp tools <NAME>` | Start the server briefly and list its tools: *new*, *pinned*, *changed*, *disabled* |
 | `mcp review <NAME> [--approve TOOL] [--approve-all] [--disable TOOL]` | Without flags, show what is new or changed (a changed description shows was and now) |
-| `mcp trust <NAME> --tool TOOL (--read-only-without-asking \| --ask)` | Whether calls ask first; the first only for a tool the server reports as read-only |
+| `mcp trust <NAME> --tool TOOL (--read-only-without-asking [--even-if-it-reaches-outside] \| --ask)` | Whether calls ask first; the first only for a tool the server reports as read-only and as staying inside the server, or, with `--even-if-it-reaches-outside`, as read-only alone ([ADR-0082](adr/0082-skip-asking-for-a-read-that-reaches-outside.md)) |
 | `mcp login <NAME>`, `mcp logout <NAME>` | Browser sign-in (OAuth) and forgetting it |
 | `mcp import [--from claude\|vscode\|cursor] [--path FILE] [--yes]` | Shows what another program has configured; adds it (off) only with `--yes` |
 | `mcp logs <NAME>` | Start briefly and show what the server wrote on its error stream |

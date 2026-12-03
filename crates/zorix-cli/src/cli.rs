@@ -321,9 +321,13 @@ pub struct McpTrustArgs {
     /// The tool.
     #[arg(long, value_name = "TOOL")]
     pub tool: String,
-    /// Do not ask before calling it. Only for a tool the server reports as read-only.
+    /// Do not ask before calling it. Only for a tool the server reports as read-only and as staying inside the server.
     #[arg(long, conflicts_with = "ask")]
     pub read_only_without_asking: bool,
+    /// With --read-only-without-asking: also for a read-only tool that does not promise to stay inside the server, accepting that
+    /// what it is given may reach an outside service. Never for a tool that changes anything.
+    #[arg(long, requires = "read_only_without_asking")]
+    pub even_if_it_reaches_outside: bool,
     /// Ask before every call (the default).
     #[arg(long)]
     pub ask: bool,
