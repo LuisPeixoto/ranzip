@@ -130,6 +130,7 @@ pub async fn provider(home: &Path, printer: Printer, command: ProviderCommand) -
         ProviderCommand::Use(args) => crate::provider_connect::use_account(home, args),
         ProviderCommand::Disconnect(args) => crate::provider_connect::disconnect(home, args),
         ProviderCommand::Rename(args) => crate::provider_connect::rename(home, args),
+        ProviderCommand::Remove(args) => crate::provider_connect::remove(home, printer, args).await,
         ProviderCommand::Enable(NameArg { name }) => crate::provider_connect::set_enabled(home, &name, true),
         ProviderCommand::Disable(NameArg { name }) => crate::provider_connect::set_enabled(home, &name, false),
         ProviderCommand::Detect(args) => crate::provider_connect::detect(home, args).await,

@@ -1,4 +1,4 @@
-//! `zorix provider catalogue|connect|accounts|use|disconnect|rename|enable|disable|detect` and `zorix models enable|disable`.
+//! `zorix provider catalogue|connect|accounts|use|disconnect|rename|remove|enable|disable|detect` and `zorix models enable|disable`.
 //!
 //! Arguments are checked before anything touches the network or the keychain. A secret is read from a hidden prompt or from
 //! standard input, never from an argument. What runs code (a command that prints a key, a program) is shown and approved first.
@@ -10,14 +10,17 @@ use std::path::Path;
 use tokio_util::sync::CancellationToken;
 use zorix_connect::flow::{ConnectRequest, Outcome, put_provider};
 use zorix_connect::{Connect, ConnectError, Services, update::DEFAULT_SOURCE};
-use zorix_core::Secret;
+use zorix_core::{MemoryStore, Secret, TenantId};
+use zorix_hub::providers::agents_using;
 use zorix_providers::sigv4::AwsCredentials;
-use zorix_providers::{ProviderConfig, ProvidersConfig, config_path};
-use zorix_store::Account;
+use zorix_providers::{ProviderConfig, ProvidersConfig, config_path, is_built_in};
+use zorix_store::{Account, SqliteMemoryStore, database_path};
 
+use crate::agents::open_hub;
 use crate::app::{CliError, connect, load_config};
 use crate::cli::{
-    AccountArg, AccountsArgs, CatalogueArgs, ConnectArgs, DetectArgs, ModelRefArg, ModelsAction, RenameArgs, SignIn,
+    AccountArg, AccountsArgs, CatalogueArgs, ConnectArgs, DetectArgs, ModelRefArg, ModelsAction, ProviderRemoveArgs,
+    RenameArgs, SignIn,
 };
 use crate::follow::{Exit, Printer};
 
@@ -364,9 +367,75 @@ pub fn rename(home: &Path, args: RenameArgs) -> Result<Exit, CliError> {
     Ok(Exit::Done)
 }
 
+/// `zorix provider remove`.
+pub async fn remove(home: &Path, printer: Printer, args: ProviderRemoveArgs) -> Result<Exit, CliError> {
+    let name = args.name.as_str();
+    let config = load_config(home)?;
+    let mut next = config.clone();
+    let removal = next.remove_provider(name).map_err(CliError)?;
+    next.validate().map_err(CliError)?;
+    let connect = connect(home, &config)?;
+    let accounts: Vec<String> = connect.list(Some(name)).map_err(fail)?.into_iter().map(|a| a.label).collect();
+    // Without a keychain there is no key to count; removing says so if one cannot be removed.
+    let key = connect.has_own_key(name).unwrap_or(false);
+    let tenant = TenantId::local();
+    let hub = open_hub(home, &tenant)?;
+    let agents = agents_using(&*hub.agents, &tenant, &config, name).await?;
+    let embeds = SqliteMemoryStore::open(&database_path(home))?
+        .settings(&tenant)
+        .await?
+        .embedding_model
+        .is_some_and(|model| config.leads_to(&model, name));
+
+    eprintln!("Removing {name} deletes:");
+    eprintln!("  its settings in providers.toml");
+    if !accounts.is_empty() {
+        eprintln!("  its accounts and their secrets: {}", accounts.join(", "));
+    }
+    if key {
+        eprintln!("  the key kept under its name");
+    }
+    for (what, names) in
+        [("aliases", &removal.aliases_removed), ("routes that have nothing else", &removal.routes_removed)]
+    {
+        if !names.is_empty() {
+            eprintln!("  {what}: {}", names.join(", "));
+        }
+    }
+    if !removal.routes_changed.is_empty() {
+        eprintln!("Routes that lose some of their models: {}", removal.routes_changed.join(", "));
+    }
+    if !agents.is_empty() {
+        eprintln!("Agents that use it: {}. Their runs fail until they are given another model.", agents.join(", "));
+    }
+    if embeds {
+        eprintln!(
+            "Documents and memory search by meaning with one of its models; that stops until you choose another."
+        );
+    }
+    if !(args.yes || confirm("Remove it?")) {
+        return Err(CliError("Nothing was removed. Add --yes to remove without being asked.".into()));
+    }
+    connect.forget_provider(name).map_err(fail)?;
+    save(home, &next)?;
+    if printer.json {
+        println!("{}", serde_json::json!({"removed": name, "accounts": accounts, "key": key, "changes": removal}));
+    } else if is_built_in(name) {
+        eprintln!("Removed {name}. `zorix provider enable {name}` brings it back.");
+    } else {
+        eprintln!("Removed {name}.");
+    }
+    Ok(Exit::Done)
+}
+
 /// `zorix provider enable|disable`.
 pub fn set_enabled(home: &Path, name: &str, enabled: bool) -> Result<Exit, CliError> {
     let mut config = load_config(home)?;
+    if enabled && config.restore_provider(name) {
+        save(home, &config)?;
+        eprintln!("{name} is back.");
+        return Ok(Exit::Done);
+    }
     let Some(instance) = config.instances().into_iter().find(|p| p.name == name) else {
         return Err(CliError(format!("There is no provider called “{name}”.")));
     };
