@@ -228,6 +228,91 @@ async fn not_asking_is_only_possible_for_an_approved_read_only_tool() {
 }
 
 #[tokio::test]
+async fn not_asking_about_a_tool_that_reaches_outside_is_possible_only_for_a_read_only_one() {
+    let store = SqliteIntegrationStore::open_in_memory().unwrap();
+    let me = tenant("local");
+    let s = server(&store, &me, "svc").await;
+    store
+        .observe_tools(
+            &me,
+            s.id,
+            vec![
+                tool("says_outside", "a", json!({"readOnlyHint": true, "openWorldHint": true})),
+                tool("says_nothing", "b", json!({"readOnlyHint": true})),
+                tool("inside", "c", json!({"readOnlyHint": true, "openWorldHint": false})),
+                tool("writer", "d", json!({"readOnlyHint": false, "openWorldHint": true})),
+                tool("destroyer", "e", json!({"readOnlyHint": true, "destructiveHint": true})),
+                tool("silent", "f", json!({})),
+            ],
+            NOW,
+        )
+        .await
+        .unwrap();
+    // Not approved yet.
+    assert!(store.set_tool_trust(&me, s.id, "says_outside", ToolTrust::ReadOnlyNoAskOutside).await.is_err());
+    for name in ["says_outside", "says_nothing", "inside", "writer", "destroyer", "silent"] {
+        store.review_tool(&me, s.id, name, PinAction::approve(), "luis", NOW).await.unwrap();
+    }
+    for name in ["says_outside", "says_nothing", "inside"] {
+        let pin = store.set_tool_trust(&me, s.id, name, ToolTrust::ReadOnlyNoAskOutside).await.unwrap();
+        assert_eq!(pin.trust, ToolTrust::ReadOnlyNoAskOutside, "{name}");
+    }
+    for name in ["writer", "destroyer", "silent"] {
+        assert!(
+            store.set_tool_trust(&me, s.id, name, ToolTrust::ReadOnlyNoAskOutside).await.is_err(),
+            "{name} always asks"
+        );
+    }
+    // The plain choice still needs the server to say it stays inside.
+    for name in ["says_outside", "says_nothing"] {
+        assert!(store.set_tool_trust(&me, s.id, name, ToolTrust::ReadOnlyNoAsk).await.is_err(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_tool_that_changes_or_stops_saying_it_only_reads_asks_again() {
+    let store = SqliteIntegrationStore::open_in_memory().unwrap();
+    let me = tenant("local");
+    let s = server(&store, &me, "svc").await;
+    let reads = || tool("read", "h1", json!({"readOnlyHint": true, "openWorldHint": true}));
+    store.observe_tools(&me, s.id, vec![reads()], NOW).await.unwrap();
+    store.review_tool(&me, s.id, "read", PinAction::approve(), "luis", NOW).await.unwrap();
+    store.set_tool_trust(&me, s.id, "read", ToolTrust::ReadOnlyNoAskOutside).await.unwrap();
+    // Listed again, unchanged: the choice stays.
+    let same = store.observe_tools(&me, s.id, vec![reads()], NOW).await.unwrap();
+    assert_eq!(same[0].trust, ToolTrust::ReadOnlyNoAskOutside);
+    // The server rewrites the definition: it asks again, even when the new one is approved.
+    let rewritten = tool("read", "h2", json!({"readOnlyHint": true, "openWorldHint": true}));
+    let changed = store.observe_tools(&me, s.id, vec![rewritten], NOW).await.unwrap();
+    assert_eq!((changed[0].status, changed[0].trust), (PinStatus::Changed, ToolTrust::Ask));
+    store.review_tool(&me, s.id, "read", PinAction::approve(), "luis", NOW).await.unwrap();
+    assert_eq!(store.tool_pins(&me, s.id).await.unwrap()[0].trust, ToolTrust::Ask, "a person chooses again");
+}
+
+#[tokio::test]
+async fn a_choice_to_skip_asking_outside_is_taken_back_when_the_approved_definition_does_not_say_read_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("zorix.db");
+    let me = tenant("local");
+    let id;
+    {
+        let store = SqliteIntegrationStore::open(&path).unwrap();
+        let s = server(&store, &me, "svc").await;
+        id = s.id;
+        store.observe_tools(&me, s.id, vec![tool("odd", "h", json!({"readOnlyHint": false}))], NOW).await.unwrap();
+        store.review_tool(&me, s.id, "odd", PinAction::approve(), "luis", NOW).await.unwrap();
+    }
+    // A value written straight into the file, which the interface and the commands refuse to make.
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE mcp_tool_pins SET trust = 'read_only_no_ask_outside' WHERE tool = 'odd'", [])
+        .unwrap();
+    let store = SqliteIntegrationStore::open(&path).unwrap();
+    let pins = store.observe_tools(&me, id, vec![tool("odd", "h", json!({"readOnlyHint": false}))], NOW).await.unwrap();
+    assert_eq!((pins[0].status, pins[0].trust), (PinStatus::Pinned, ToolTrust::Ask));
+}
+
+#[tokio::test]
 async fn tools_that_vanish_are_marked_and_unapproved_ones_are_forgotten() {
     let store = SqliteIntegrationStore::open_in_memory().unwrap();
     let me = tenant("local");
