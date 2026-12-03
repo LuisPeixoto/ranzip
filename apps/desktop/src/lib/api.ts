@@ -584,7 +584,7 @@ export interface McpToolRow {
   /** The hash of this definition: approving sends it back, so what is approved is what was shown. */
   hash: string;
   status: "new" | "pinned" | "changed" | "disabled";
-  trust: "ask" | "read_only_no_ask";
+  trust: "ask" | "read_only_no_ask" | "read_only_no_ask_outside";
   listed: boolean;
   title: string | null;
   description: string;
@@ -597,6 +597,7 @@ export interface McpToolRow {
   destructive_hint: boolean;
   open_world_hint: boolean;
   can_skip_asking: boolean;
+  can_skip_asking_outside: boolean;
 }
 
 export interface ServerDetail extends ServerRow {
@@ -693,7 +694,8 @@ export const mcpRestart = (name: string) => invoke<ServerRow>("mcp_restart", { n
 export const mcpRefresh = (name: string) => invoke<void>("mcp_refresh", { name });
 export const mcpReview = (name: string, tool: string, action: "approve" | "disable", hash: string | null = null) => invoke<void>("mcp_review", { name, tool, action, hash });
 export const mcpApproveAll = (name: string, shown: [string, string][]) => invoke<number>("mcp_approve_all", { name, shown });
-export const mcpTrust = (name: string, tool: string, skipAsking: boolean) => invoke<void>("mcp_trust", { name, tool, skipAsking });
+export const mcpTrust = (name: string, tool: string, skipAsking: boolean, reachesOutside = false) =>
+  invoke<void>("mcp_trust", { name, tool, skipAsking, reachesOutside });
 export const mcpSetSandbox = (name: string, sandbox: ServerSandbox) => invoke<void>("mcp_set_sandbox", { name, sandbox });
 export const mcpLogin = (name: string) => invoke<string>("mcp_login", { name });
 export const mcpLoginCancel = (name: string) => invoke<void>("mcp_login_cancel", { name });
