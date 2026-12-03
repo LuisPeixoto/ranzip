@@ -14,6 +14,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- Chips with an icon, such as the routes on **Providers**, drew the icon above the text.
 - Forms kept resetting while you typed: *Hire a worker*, the organisation settings, a team, a project, an evaluation case and other dialogs filled their fields again every time the screen behind them refreshed. A dialog now fills its fields only when it opens.
 
 ## [0.15.5] - 2026-12-03
