@@ -615,6 +615,64 @@ const MIGRATIONS: &[&str] = &[
         approved_at INTEGER NOT NULL
     ) STRICT;
     ",
+    // 23: agents under a person's control (ADR-0083 to 0086). A run somebody deleted keeps a row without its content, so
+    // that spend and budgets stay as they were (`erased`). Pictures of agents are kept by their hash. A conversation may
+    // be given a name. Memory that learns records what each change came from, which memories are related, and what each
+    // learning pass did and cost.
+    "
+    ALTER TABLE executions ADD COLUMN erased INTEGER NOT NULL DEFAULT 0;
+
+    CREATE TABLE avatar_images (
+        tenant TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        bytes BLOB NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (tenant, hash)
+    ) STRICT;
+
+    CREATE TABLE conversation_titles (
+        tenant TEXT NOT NULL,
+        conversation TEXT NOT NULL,
+        title TEXT NOT NULL,
+        PRIMARY KEY (tenant, conversation)
+    ) STRICT, WITHOUT ROWID;
+
+    CREATE TABLE memory_links (
+        tenant TEXT NOT NULL,
+        from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (tenant, from_id, to_id)
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX memory_links_by_target ON memory_links (tenant, to_id);
+
+    CREATE TABLE memory_changes (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        tenant TEXT NOT NULL,
+        item TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        execution_id TEXT,
+        at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX memory_changes_by_item ON memory_changes (tenant, item);
+
+    CREATE TABLE learning_runs (
+        execution_id TEXT PRIMARY KEY,
+        tenant TEXT NOT NULL,
+        agent TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        model TEXT NOT NULL,
+        cost_micros INTEGER NOT NULL,
+        added INTEGER NOT NULL,
+        reinforced INTEGER NOT NULL,
+        corrected INTEGER NOT NULL,
+        waiting INTEGER NOT NULL,
+        error TEXT
+    ) STRICT;
+    CREATE INDEX learning_runs_by_time ON learning_runs (tenant, at DESC);
+    CREATE INDEX learning_runs_by_agent ON learning_runs (tenant, agent, at DESC);
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -643,6 +701,39 @@ mod tests {
 
     fn version(conn: &Connection) -> u32 {
         conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_database_of_schema_22_upgrades_and_no_run_starts_erased() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(22) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO executions (id, tenant, conversation, state, version, idempotency_key, created_at, doc) VALUES ('e1','local','c1','completed',1,NULL,1,'{}')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO memory_items (id, tenant, scope, scope_key, kind, content, content_hash, status, origin, created_at, updated_at, confirmed_at) VALUES ('m1','local','global','','fact','Likes tea','h','active','{}',1,1,1)",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        assert_eq!(version(&conn), LATEST);
+        let (erased, conversation): (i64, Option<String>) = conn
+            .query_row("SELECT erased, conversation FROM executions WHERE id = 'e1'", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((erased, conversation.as_deref()), (0, Some("c1")), "a run that was there before is whole");
+        let memories: u32 = conn.query_row("SELECT COUNT(*) FROM memory_items", [], |r| r.get(0)).unwrap();
+        assert_eq!(memories, 1);
+        let tables: u32 = conn
+            .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('avatar_images','conversation_titles','memory_links','memory_changes','learning_runs')", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(tables, 5);
     }
 
     #[test]
