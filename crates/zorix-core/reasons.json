@@ -252,6 +252,10 @@
     "{tool} does not report itself as read-only (or it reaches outside the server), so it always asks."
   ],
   [
+    "mcp.not_read_only_at_all",
+    "{tool} does not report itself as read-only, so it always asks."
+  ],
+  [
     "mcp.no_server",
     "There is no MCP server called {name}. `zorix mcp list` shows them."
   ],

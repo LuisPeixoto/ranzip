@@ -266,6 +266,9 @@ pub enum ToolTrust {
     Ask,
     /// Calls do not ask. Only allowed for a tool the server reports as read-only (ADR-0018).
     ReadOnlyNoAsk,
+    /// Calls do not ask, for a tool the server reports as read-only but does not promise stays inside the server: a person chose
+    /// this knowing its arguments may reach an outside service (ADR-0082). Never offered for a tool that changes anything.
+    ReadOnlyNoAskOutside,
 }
 
 impl ToolTrust {
@@ -274,7 +277,13 @@ impl ToolTrust {
         match self {
             ToolTrust::Ask => "ask",
             ToolTrust::ReadOnlyNoAsk => "read_only_no_ask",
+            ToolTrust::ReadOnlyNoAskOutside => "read_only_no_ask_outside",
         }
+    }
+
+    /// Whether calls to a tool at this level run without asking.
+    pub fn skips_asking(&self) -> bool {
+        !matches!(self, ToolTrust::Ask)
     }
 
     /// Read a stored name.
@@ -282,6 +291,7 @@ impl ToolTrust {
         match text {
             "ask" => Some(ToolTrust::Ask),
             "read_only_no_ask" => Some(ToolTrust::ReadOnlyNoAsk),
+            "read_only_no_ask_outside" => Some(ToolTrust::ReadOnlyNoAskOutside),
             _ => None,
         }
     }
@@ -522,7 +532,7 @@ pub trait IntegrationStore: Send + Sync {
         now: Timestamp,
     ) -> Result<McpToolPin>;
     /// Whether a tool asks. `ReadOnlyNoAsk` is refused unless the listed definition's annotations say `readOnlyHint` and
-    /// not `destructiveHint` or `openWorldHint`.
+    /// `openWorldHint: false`, and not `destructiveHint`; `ReadOnlyNoAskOutside` only drops the demand about `openWorldHint`.
     async fn set_tool_trust(
         &self,
         tenant: &TenantId,
@@ -575,7 +585,16 @@ mod tests {
         for kind in ["http", "webhook", "github", "gitlab", "jira", "slack", "discord", "postgres", "sqlite"] {
             assert_eq!(ConnectionKind::parse(kind).unwrap().as_str(), kind);
         }
-        assert_eq!(ToolTrust::parse("read_only_no_ask"), Some(ToolTrust::ReadOnlyNoAsk));
+        for trust in [ToolTrust::Ask, ToolTrust::ReadOnlyNoAsk, ToolTrust::ReadOnlyNoAskOutside] {
+            assert_eq!(ToolTrust::parse(trust.as_str()), Some(trust));
+        }
+        assert_eq!(ToolTrust::parse("read_only_no_ask_outside"), Some(ToolTrust::ReadOnlyNoAskOutside));
+    }
+
+    #[test]
+    fn only_asking_is_the_level_that_asks() {
+        assert!(!ToolTrust::Ask.skips_asking());
+        assert!(ToolTrust::ReadOnlyNoAsk.skips_asking() && ToolTrust::ReadOnlyNoAskOutside.skips_asking());
     }
 
     #[test]
