@@ -11,6 +11,7 @@ use zorix_core::{
     ToolSpec, tool_grant, workspace_grant,
 };
 use zorix_runtime::{ExecutionSummary, summarize};
+use zorix_store::EraseOptions;
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{UiError, ui};
@@ -374,7 +375,7 @@ pub async fn cancel_run(state: State<'_, AppState>, id: String, reason: Option<S
 pub async fn delete_runs(state: State<'_, AppState>, ids: Vec<String>, stop: bool) -> Result<EraseReport, UiError> {
     let services = services(&state)?;
     let ids = ids.iter().map(|id| id_of(id)).collect::<Result<Vec<_>, _>>()?;
-    erase(services, ids, stop).await
+    erase(services, ids, stop, EraseOptions::default()).await
 }
 
 /// Delete every run that has finished.
@@ -382,17 +383,22 @@ pub async fn delete_runs(state: State<'_, AppState>, ids: Vec<String>, stop: boo
 pub async fn delete_finished_runs(state: State<'_, AppState>) -> Result<EraseReport, UiError> {
     let services = services(&state)?;
     let ids = services.retention.finished_roots(&services.tenant).await.map_err(ui)?;
-    erase(services, ids, false).await
+    erase(services, ids, false, EraseOptions::default()).await
 }
 
-async fn erase(services: &Services, ids: Vec<ExecutionId>, stop: bool) -> Result<EraseReport, UiError> {
+pub(crate) async fn erase(
+    services: &Services,
+    ids: Vec<ExecutionId>,
+    stop: bool,
+    options: EraseOptions,
+) -> Result<EraseReport, UiError> {
     if stop {
         zorix_hub::runs::stop_runs(&services.engine, &services.tenant, &ids).await;
     }
     // Tasks and reports read what their runs answered before the answers go.
     services.projects.reconcile().await.map_err(ui)?;
     services.workforce.reconcile().await.map_err(ui)?;
-    services.retention.erase(&services.tenant, &ids).await.map_err(ui)
+    services.retention.erase_with(&services.tenant, &ids, options).await.map_err(ui)
 }
 
 #[tauri::command]

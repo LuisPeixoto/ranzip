@@ -13,9 +13,11 @@ use zorix_agents::diff::Change as Line;
 use zorix_agents::evals::{EvalOptions, Evaluator, compare};
 use zorix_agents::{AgentAsk, AgentCard};
 use zorix_core::{
-    Agent, AgentConversation, AgentSpec, AgentStore, AgentVersion, Approval, EvalCase, EvalRun, EvalRunId, Execution,
-    ExecutionEngine, ExecutionId, ListFilter, LiveEvent, SkillRecord, StoredCase, ToolCallRecord,
+    Agent, AgentConversation, AgentSpec, AgentStore, AgentVersion, Approval, ConversationId, EraseReport, EvalCase,
+    EvalRun, EvalRunId, Execution, ExecutionEngine, ExecutionId, ListFilter, LiveEvent, SkillRecord, StoredCase,
+    ToolCallRecord, conversation_title,
 };
+use zorix_store::EraseOptions;
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{IntoUi, UiError};
@@ -531,6 +533,44 @@ pub async fn agent_threads(state: State<'_, AppState>, slug: String) -> Result<V
     let services = services(&state)?;
     let (agent, _) = services.hub.agent(&slug).await.map_err(text)?;
     services.hub.agents.conversations(&services.tenant, agent.id, 50).await.map_err(text)
+}
+
+/// Name a conversation; an empty name goes back to its first message.
+#[tauri::command]
+pub async fn conversation_rename(
+    state: State<'_, AppState>,
+    conversation: String,
+    name: String,
+) -> Result<(), UiError> {
+    let services = services(&state)?;
+    let conversation = ConversationId::new(conversation).map_err(text)?;
+    let title = conversation_title(&name).map_err(text)?;
+    services.hub.agents.rename_conversation(&services.tenant, &conversation, title.as_deref()).await.map_err(text)
+}
+
+/// Delete conversations of an agent (every one with `all`): each run in them is deleted as a run is (ADR-0086).
+#[tauri::command]
+pub async fn conversations_delete(
+    state: State<'_, AppState>,
+    slug: String,
+    conversations: Vec<String>,
+    all: bool,
+    stop: bool,
+    forget: bool,
+) -> Result<EraseReport, UiError> {
+    let services = services(&state)?;
+    let (agent, _) = services.hub.agent(&slug).await.map_err(text)?;
+    let (retention, tenant) = (&services.retention, &services.tenant);
+    let mut ids = Vec::new();
+    if all {
+        ids = retention.conversation_roots(tenant, None, Some(agent.id)).await.map_err(text)?;
+    } else {
+        for conversation in conversations {
+            let conversation = ConversationId::new(conversation).map_err(text)?;
+            ids.extend(retention.conversation_roots(tenant, Some(&conversation), Some(agent.id)).await.map_err(text)?);
+        }
+    }
+    crate::commands::erase(services, ids, stop, EraseOptions { forget_learned: forget }).await
 }
 
 /// One run of a conversation, with what the chat draws from it.
