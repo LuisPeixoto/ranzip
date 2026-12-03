@@ -317,6 +317,19 @@ export const scenarios = [
     },
   },
   {
+    name: "a provider turned off is off at once, with nothing to restart",
+    async run(s) {
+      await s.clickOn(nav("Providers"));
+      await s.clickOn(`//ul[@aria-label="Providers"]//button[contains(normalize-space(.), "Ollama")]`, { label: "Ollama in the list" });
+      const toggle = `//label[.//input[@aria-label="ollama is on"]]`;
+      await s.waitFor(`${toggle}[normalize-space(.)="On"]`, { label: "Ollama on" });
+      await s.clickOn(toggle, { label: "the switch" });
+      await s.waitFor(`${toggle}[normalize-space(.)="Off"]`, { label: "Ollama off" });
+      await s.clickOn(toggle, { label: "the switch again" });
+      await s.waitFor(`${toggle}[normalize-space(.)="On"]`, { label: "Ollama on again" });
+    },
+  },
+  {
     name: "the workflow editor offers the steps for other workflows and tasks",
     setup(home) {
       zorix(home, "project", "create", "OPS", "Operations");
