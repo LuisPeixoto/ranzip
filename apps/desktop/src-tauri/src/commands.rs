@@ -430,7 +430,7 @@ pub struct ProviderRow {
 pub async fn list_providers(state: State<'_, AppState>) -> Result<Vec<ProviderRow>, UiError> {
     let services = services(&state)?;
     let secrets = services.secrets.clone();
-    let config = services.config.clone();
+    let config = services.router.config();
     // The keychain can be slow; keep it off the async threads.
     tokio::task::spawn_blocking(move || {
         zorix_providers::provider_statuses(&config, &secrets)
@@ -461,7 +461,7 @@ pub async fn list_providers(state: State<'_, AppState>) -> Result<Vec<ProviderRo
 
 fn known_provider(services: &Services, name: &str) -> Result<(), UiError> {
     zorix_providers::secrets::validate_name(name).map_err(ui)?;
-    if services.config.instances().iter().any(|p| p.name == name) {
+    if services.router.config().instances().iter().any(|p| p.name == name) {
         Ok(())
     } else {
         Err(UiError::message(format!("There is no provider called “{name}”.")))
@@ -471,22 +471,30 @@ fn known_provider(services: &Services, name: &str) -> Result<(), UiError> {
 /// The key goes from the field straight to the keychain. It is not stored in the interface, logged or returned.
 #[tauri::command]
 pub async fn set_provider_key(state: State<'_, AppState>, name: String, key: String) -> Result<(), UiError> {
-    let services = services(&state)?;
-    known_provider(services, &name)?;
+    let services = state.services_arc()?;
+    known_provider(&services, &name)?;
     let key = key.trim().to_string();
     zorix_providers::secrets::validate_value(&key).map_err(ui)?;
-    let secrets = services.secrets.clone();
-    tokio::task::spawn_blocking(move || secrets.set(&name, &zorix_core::Secret::new(key)).map_err(ui))
-        .await
-        .map_err(ui)?
+    tokio::task::spawn_blocking(move || {
+        services.secrets.set(&name, &zorix_core::Secret::new(key)).map_err(ui)?;
+        // What “default” means depends on which keys there are.
+        crate::provider_commands::reread(&services)
+    })
+    .await
+    .map_err(ui)?
 }
 
 #[tauri::command]
 pub async fn remove_provider_key(state: State<'_, AppState>, name: String) -> Result<bool, UiError> {
-    let services = services(&state)?;
-    known_provider(services, &name)?;
-    let secrets = services.secrets.clone();
-    tokio::task::spawn_blocking(move || secrets.remove(&name).map_err(ui)).await.map_err(ui)?
+    let services = state.services_arc()?;
+    known_provider(&services, &name)?;
+    tokio::task::spawn_blocking(move || {
+        let removed = services.secrets.remove(&name).map_err(ui)?;
+        crate::provider_commands::reread(&services)?;
+        Ok(removed)
+    })
+    .await
+    .map_err(ui)?
 }
 
 /// What a provider offers. Asks the provider (no conversation is sent) and teaches the router what it finds.
@@ -545,15 +553,16 @@ pub fn list_models(state: State<'_, AppState>) -> Result<ModelChoices, UiError> 
         })
         .collect();
     models.sort_by(|a, b| a.reference.cmp(&b.reference));
+    let config = router.config();
     let default = router
         .resolve("default", StepPhase::Start)
         .map(|r| r.candidates.first().map(|c| c.label()).unwrap_or_default());
     Ok(ModelChoices {
-        aliases: services.config.alias.keys().cloned().collect(),
-        routes: services.config.routes.iter().map(|r| r.name.clone()).collect(),
+        aliases: config.alias.keys().cloned().collect(),
+        routes: config.routes.iter().map(|r| r.name.clone()).collect(),
         models,
         default,
-        local_only: services.config.local_only,
+        local_only: config.local_only,
     })
 }
 

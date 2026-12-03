@@ -23,7 +23,7 @@
   async function add(server: DetectedServer) {
     try {
       await addLocal(server.kind, server.url);
-      providerAccounts.needRestart();
+      await providerAccounts.changed();
       await look();
     } catch (e) {
       error = errorText(e);

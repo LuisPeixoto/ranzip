@@ -158,5 +158,5 @@ next step goes to another model, it sends the portable form instead. See [ADR-00
 - No classifier-based routing, and no image or audio generation. Batches are used to [judge evaluations](evals.md#judging-in-a-batch) only.
 - Embeddings are used for [documents](knowledge.md) and [memory](memory.md) only.
 - Prices are known only for some models. A model of a connected service carries the price the catalogue has, at its highest tier.
-- The desktop app reads `providers.toml` when it starts. More in [Connecting to model providers](connections.md#limits-of-this-version).
+- A program that keeps running reads `providers.toml` when it starts; the desktop app reads it again [when something changes](connections.md#when-a-change-is-used).
 - The Windows and Linux keychain paths are covered by CI builds, not by a hands-on run.

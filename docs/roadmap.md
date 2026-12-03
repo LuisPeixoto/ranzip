@@ -235,7 +235,7 @@ Many more ways to reach a model, so a person connects the service they already u
 - **Left out on purpose:** signing in with a ChatGPT, GitHub Copilot or Grok subscription, which work only by presenting another company's app ([ADR-0080](adr/0080-no-sign-in-with-a-subscription-of-another-service.md)); an API key or Claude Code reaches the same models.
 - Found on the way and fixed: an Anthropic provider behind a proxy lost the path of its address, and the models of every Chat Completions server were asked for at `/chat/models`.
 
-**What is left, each tracked:** Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo (their own protocols) · a bridge that gives ZORIX's tools to Claude Code · a profile that runs a program or assumes a role · the desktop reads `providers.toml` when it starts, so a change asks for a restart ·
+**What is left, each tracked:** Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo (their own protocols) · a bridge that gives ZORIX's tools to Claude Code · a profile that runs a program or assumes a role ·
 real accounts were tried only where a key existed.
 
 ## Phase 16 — Agents under your control · v0.16.0

@@ -138,7 +138,7 @@ async fn ollama_runs_a_whole_execution_with_a_real_tool_loop() {
 
 async fn cloud(name: &str, default_model: &str) {
     let router = router();
-    let status = zorix_providers::provider_statuses(router.config(), &standard_secrets(router.config()));
+    let status = zorix_providers::provider_statuses(&router.config(), &standard_secrets(&router.config()));
     let has_key = status.iter().any(|s| s.name == name && s.key == zorix_providers::KeyStatus::Present);
     if !has_key {
         eprintln!("{name}: no key stored (zorix provider set-key {name}), skipped");
@@ -169,7 +169,7 @@ async fn gemini_plain_answer_and_tool_call() {
 /// Embed two texts with a cloud model and check the vectors are usable.
 async fn cloud_embeddings(name: &str, default_model: &str) {
     let router = router();
-    let status = zorix_providers::provider_statuses(router.config(), &standard_secrets(router.config()));
+    let status = zorix_providers::provider_statuses(&router.config(), &standard_secrets(&router.config()));
     if !status.iter().any(|s| s.name == name && s.key == zorix_providers::KeyStatus::Present) {
         eprintln!("{name}: no key stored (zorix provider set-key {name}), skipped");
         return;

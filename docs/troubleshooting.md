@@ -76,8 +76,9 @@ environment variable** such as `ANTHROPIC_API_KEY` (this changed in 0.15). On a 
 
 ## A provider I added is not used in the desktop app
 
-The app reads `providers.toml` when it starts. After connecting a provider, turning a model off or updating the catalogue the screen
-says **Restart to use the change**; the command line needs no restart.
+What you change in the app is used from the next call on. If you edited `providers.toml` by hand or used `zorix provider` while the
+app was open, open **Providers**: the file is read again there. A message on that screen says what is wrong when the file cannot be
+used; until it is fixed the app keeps the settings it had.
 
 ## "The command … is not approved" or "needs approval"
 

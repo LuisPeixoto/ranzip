@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use parking_lot::RwLock;
+
 use parking_lot::Mutex;
 use zorix_core::Secret;
 
@@ -127,7 +129,8 @@ pub type Reader = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 #[derive(Clone)]
 pub struct EnvStore {
     reader: Reader,
-    variables: HashMap<String, Vec<String>>,
+    /// Shared by the copies of this store, so what [`follow`](Self::follow) registers reaches whoever already reads it.
+    variables: Arc<RwLock<HashMap<String, Vec<String>>>>,
 }
 
 impl EnvStore {
@@ -147,13 +150,20 @@ impl EnvStore {
         ] {
             variables.entry(name.to_string()).or_default().push(var.to_string());
         }
-        Self { reader, variables }
+        Self { reader, variables: Arc::new(RwLock::new(variables)) }
     }
 
     /// Also look in `variable` for the key called `name`.
-    pub fn with_variable(mut self, name: &str, variable: &str) -> Self {
-        self.variables.entry(name.to_string()).or_default().push(variable.to_string());
+    pub fn with_variable(self, name: &str, variable: &str) -> Self {
+        self.variables.write().entry(name.to_string()).or_default().push(variable.to_string());
         self
+    }
+
+    /// Register what `other` has registered and nothing else, in this store and every copy of it: for a configuration that
+    /// was read again.
+    pub fn follow(&self, other: &Self) {
+        let next = other.variables.read().clone();
+        *self.variables.write() = next;
     }
 
     fn own_variable(name: &str) -> String {
@@ -170,7 +180,7 @@ impl Default for EnvStore {
 impl SecretStore for EnvStore {
     fn get(&self, name: &str) -> Result<Option<Secret>, SecretError> {
         let mut candidates = vec![Self::own_variable(name)];
-        candidates.extend(self.variables.get(name).cloned().unwrap_or_default());
+        candidates.extend(self.variables.read().get(name).cloned().unwrap_or_default());
         for variable in candidates {
             if let Some(value) = (self.reader)(&variable) {
                 let value = value.trim().to_string();

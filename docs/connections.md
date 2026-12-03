@@ -204,10 +204,18 @@ allow_providers = ["anthropic", "ollama"]  # when not empty, only these
 of routes and out of reach by name. All of it adds to `local_only` and to [the model allow-list of an agent](agents.md); a call
 that is refused says which rule refused it.
 
+## When a change is used
+
+In the desktop app a new provider, a key, an account, a provider or model turned off, *local only* and a new catalogue are used
+from the next call to a model on, without starting again. A call that is already under way finishes as it started, so a run that
+is going uses the new settings from its next step. A configuration that cannot be used is not written, and nothing changes.
+
+A `providers.toml` edited by hand, or changed with the command line while the app is open, is read again when **Providers** is
+opened. The command line reads the file for every command; a program that keeps running (the MCP server, a workflow host) read it
+when it started.
+
 ## Limits of this version
 
-- The desktop app reads `providers.toml` when it starts: a new provider, a turned-off model or a new catalogue is used after a
-  restart, and the screen says so. The command line reads it for every command.
 - Claude Code answers in text only; there is no bridge that gives it ZORIX's tools.
 - Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo are not connected yet (see above).
 - A profile that runs a program, and a role that is assumed from another profile, are not used.

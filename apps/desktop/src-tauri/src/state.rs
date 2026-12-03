@@ -37,8 +37,10 @@ pub struct Services {
     pub home: PathBuf,
     /// A newer catalogue of services that was downloaded and is waiting for a person to keep it.
     pub pending_catalogue: Mutex<Option<zorix_connect::update::Pending>>,
-    /// The providers configuration read at start.
-    pub config: ProvidersConfig,
+    /// Held while `providers.toml` is read, changed and put to use, so that no change is lost.
+    pub providers_file: Mutex<()>,
+    /// The simulated models, kept so that reading the configuration again does not start them over.
+    pub sim: Arc<dyn zorix_core::ModelGateway>,
     /// Memory: tools, context sources, the recorder and the indexer.
     pub memory: Arc<MemoryStack>,
     /// Where runs are kept, for what an estimate learns from them.
@@ -197,7 +199,8 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         };
     let accounts = zorix_connect::Connect::standard(&database_path(home), &providers, keychain).map_err(ui)?;
     let secrets = accounts.secrets();
-    let router = Arc::new(zorix_connect::build_router(&providers, &accounts, Some(Arc::new(DemoModel::new())), false)?);
+    let sim: Arc<dyn zorix_core::ModelGateway> = Arc::new(DemoModel::new());
+    let router = Arc::new(zorix_connect::build_router(&providers, &accounts, Some(sim.clone()), false)?);
     let database = database_path(home);
     let memory_store = Arc::new(SqliteMemoryStore::open(&database).map_err(ui)?);
     let gateway: Arc<dyn zorix_core::ModelGateway> = router.clone();
@@ -315,7 +318,8 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         accounts,
         home: home.to_path_buf(),
         pending_catalogue: Mutex::new(None),
-        config: providers,
+        providers_file: Mutex::new(()),
+        sim,
         memory,
         runs,
         memory_store,

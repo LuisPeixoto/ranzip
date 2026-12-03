@@ -1,8 +1,9 @@
 //! The commands behind connecting to model providers (ADR-0073 to 0078): the catalogue, the ways to sign in, the accounts of
 //! a provider, the local servers, and what a person turns off. The rules are in `zorix-connect`; these only ask and answer.
 //!
-//! A change to `providers.toml` is read when the app starts (the router is built once), so the interface is told that a
-//! restart is needed. A secret goes from the field to the keychain and is not logged or returned.
+//! A change to `providers.toml`, to a key or to an account is used from the next call on: the router reads the
+//! configuration again, and calls under way finish as they started. A secret goes from the field to the keychain and is
+//! not logged or returned.
 
 use std::collections::BTreeMap;
 
@@ -25,8 +26,49 @@ fn load(services: &Services) -> Result<ProvidersConfig, UiError> {
     ProvidersConfig::load(&config_path(&services.home)).map_err(UiError::message)
 }
 
-fn save(services: &Services, config: &ProvidersConfig) -> Result<(), UiError> {
-    config.save(&config_path(&services.home)).map_err(UiError::message)
+/// Read `providers.toml`, change it, use it and keep it. One change at a time, so that none is lost.
+fn change(services: &Services, edit: impl FnOnce(&mut ProvidersConfig) -> Result<(), UiError>) -> Result<(), UiError> {
+    let _one = services.providers_file.lock();
+    let mut config = load(services)?;
+    edit(&mut config)?;
+    zorix_connect::apply_config(
+        &services.router,
+        &config,
+        &services.accounts,
+        Some(services.sim.clone()),
+        &config_path(&services.home),
+    )
+    .map_err(UiError::message)
+}
+
+/// Build the router again from the file as it is, because a key, an account or the catalogue changed.
+pub(crate) fn reread(services: &Services) -> Result<(), UiError> {
+    let _one = services.providers_file.lock();
+    let config = load(services)?;
+    zorix_connect::reload_router(&services.router, &config, &services.accounts, Some(services.sim.clone()))
+        .map_err(UiError::message)
+}
+
+/// Run a change away from the threads that answer the window: it may ask the keychain, which can be slow.
+async fn in_background<T: Send + 'static>(
+    state: &AppState,
+    work: impl FnOnce(&Services) -> Result<T, UiError> + Send + 'static,
+) -> Result<T, UiError> {
+    let services = state.services_arc()?;
+    tokio::task::spawn_blocking(move || work(&services)).await.map_err(ui)?
+}
+
+/// Use what was changed in `providers.toml` outside the app. Says whether anything had changed.
+#[tauri::command]
+pub async fn reload_providers(state: State<'_, AppState>) -> Result<bool, UiError> {
+    in_background(&state, |services| {
+        if load(services)? == *services.router.config() {
+            return Ok(false);
+        }
+        reread(services)?;
+        Ok(true)
+    })
+    .await
 }
 
 /// A setting a service asks for.
@@ -174,8 +216,11 @@ pub async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountRow>
 
 #[tauri::command]
 pub async fn use_account(state: State<'_, AppState>, id: String) -> Result<(), UiError> {
-    let accounts = services(&state)?.accounts.clone();
-    tokio::task::spawn_blocking(move || accounts.use_account(&id).map(|_| ()).map_err(ui)).await.map_err(ui)?
+    in_background(&state, move |services| {
+        services.accounts.use_account(&id).map_err(ui)?;
+        reread(services)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -186,8 +231,11 @@ pub async fn rename_account(state: State<'_, AppState>, id: String, label: Strin
 
 #[tauri::command]
 pub async fn remove_account(state: State<'_, AppState>, id: String) -> Result<(), UiError> {
-    let accounts = services(&state)?.accounts.clone();
-    tokio::task::spawn_blocking(move || accounts.disconnect(&id).map(|_| ()).map_err(ui)).await.map_err(ui)?
+    in_background(&state, move |services| {
+        services.accounts.disconnect(&id).map_err(ui)?;
+        reread(services)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -226,7 +274,7 @@ pub struct ConnectInput {
 #[derive(Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum ConnectOutcome {
-    /// Done. The provider is in the file; it is used after a restart.
+    /// Done. The provider is in the file and in use.
     Connected { provider: String },
     /// A command or a program runs code: show it and ask.
     NeedsApproval { command: String },
@@ -234,7 +282,6 @@ pub enum ConnectOutcome {
 
 #[tauri::command]
 pub async fn connect_provider(state: State<'_, AppState>, input: ConnectInput) -> Result<ConnectOutcome, UiError> {
-    let services = services(&state)?;
     let method: SignIn =
         if input.method == "none" { SignIn::Key } else { input.method.parse().map_err(UiError::message)? };
     let secret_free = input.method == "none";
@@ -265,27 +312,32 @@ pub async fn connect_provider(state: State<'_, AppState>, input: ConnectInput) -
             session_token: input.aws_session_token.filter(|t| !t.is_empty()),
         });
     }
-    let accounts = services.accounts.clone();
-    let home = services.home.clone();
     let existing = input.provider.filter(|p| !p.trim().is_empty());
-    tokio::task::spawn_blocking(move || {
+    in_background(&state, move |services| {
         if let Some(provider) = existing {
-            return match accounts.add_account(&provider, method, &request) {
-                Ok(_) => Ok(ConnectOutcome::Connected { provider }),
+            return match services.accounts.add_account(&provider, method, &request) {
+                Ok(_) => {
+                    reread(services)?;
+                    Ok(ConnectOutcome::Connected { provider })
+                }
                 Err(ConnectError::NeedsApproval { command, .. }) => Ok(ConnectOutcome::NeedsApproval { command }),
                 Err(other) => Err(ui(other)),
             };
         }
-        let (catalogue, _) = Catalogue::load(&home).map_err(UiError::message)?;
-        let mut config = ProvidersConfig::load(&config_path(&home)).map_err(UiError::message)?;
+        let (catalogue, _) = Catalogue::load(&services.home).map_err(UiError::message)?;
         // A local server with nothing to sign in with is only added.
-        let result =
-            if secret_free { local_provider(&request) } else { accounts.connect_service(&catalogue, method, &request) };
+        let result = if secret_free {
+            local_provider(&request)
+        } else {
+            services.accounts.connect_service(&catalogue, method, &request)
+        };
         match result {
             Ok(Outcome::Connected { provider, .. }) => {
                 let name = provider.name.clone();
-                put_provider(&mut config, provider);
-                config.save(&config_path(&home)).map_err(UiError::message)?;
+                change(services, |config| {
+                    put_provider(config, provider);
+                    Ok(())
+                })?;
                 Ok(ConnectOutcome::Connected { provider: name })
             }
             Err(ConnectError::NeedsApproval { command, .. }) => Ok(ConnectOutcome::NeedsApproval { command }),
@@ -293,7 +345,6 @@ pub async fn connect_provider(state: State<'_, AppState>, input: ConnectInput) -
         }
     })
     .await
-    .map_err(ui)?
 }
 
 /// A local server added without a credential.
@@ -342,15 +393,18 @@ fn shell_words(text: &str) -> Vec<String> {
 
 #[tauri::command]
 pub async fn set_provider_enabled(state: State<'_, AppState>, name: String, enabled: bool) -> Result<(), UiError> {
-    let services = services(&state)?;
-    let mut config = load(services)?;
-    let instance = config
-        .instances()
-        .into_iter()
-        .find(|p| p.name == name)
-        .ok_or_else(|| UiError::message(format!("There is no provider called “{name}”.")))?;
-    put_provider(&mut config, zorix_providers::ProviderConfig { enabled, ..instance });
-    save(services, &config)
+    in_background(&state, move |services| {
+        change(services, |config| {
+            let instance = config
+                .instances()
+                .into_iter()
+                .find(|p| p.name == name)
+                .ok_or_else(|| UiError::message(format!("There is no provider called “{name}”.")))?;
+            put_provider(config, zorix_providers::ProviderConfig { enabled, ..instance });
+            Ok(())
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -360,24 +414,30 @@ pub async fn set_model_enabled(
     model: String,
     enabled: bool,
 ) -> Result<(), UiError> {
-    let services = services(&state)?;
-    let mut config = load(services)?;
-    let mut info = services
-        .router
-        .model_info(&provider, &model)
-        .ok_or_else(|| UiError::message(format!("ZORIX does not know the model “{provider}/{model}”.")))?;
-    info.disabled = !enabled;
-    config.models.retain(|m| !(m.provider == provider && m.id == model));
-    config.models.push(info);
-    save(services, &config)
+    in_background(&state, move |services| {
+        let mut info = services
+            .router
+            .model_info(&provider, &model)
+            .ok_or_else(|| UiError::message(format!("ZORIX does not know the model “{provider}/{model}”.")))?;
+        info.disabled = !enabled;
+        change(services, |config| {
+            config.models.retain(|m| !(m.provider == provider && m.id == model));
+            config.models.push(info);
+            Ok(())
+        })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn set_local_only(state: State<'_, AppState>, on: bool) -> Result<(), UiError> {
-    let services = services(&state)?;
-    let mut config = load(services)?;
-    config.local_only = on;
-    save(services, &config)
+    in_background(&state, move |services| {
+        change(services, |config| {
+            config.local_only = on;
+            Ok(())
+        })
+    })
+    .await
 }
 
 /// A model of one provider.
@@ -458,19 +518,25 @@ pub async fn detect_local(state: State<'_, AppState>) -> Result<Vec<DetectedRow>
 
 #[tauri::command]
 pub async fn add_local(state: State<'_, AppState>, kind: String, url: String) -> Result<(), UiError> {
-    let services = services(&state)?;
     let kind = match kind.as_str() {
         "ollama" => zorix_providers::ProviderKind::Ollama,
         "lmstudio" => zorix_providers::ProviderKind::Lmstudio,
         "vllm" => zorix_providers::ProviderKind::Vllm,
         other => return Err(UiError::message(format!("“{other}” is not a local server ZORIX looks for."))),
     };
-    let mut config = load(services)?;
-    put_provider(
-        &mut config,
-        zorix_providers::ProviderConfig { base_url: Some(url), ..zorix_providers::ProviderConfig::builtin(kind) },
-    );
-    save(services, &config)
+    in_background(&state, move |services| {
+        change(services, |config| {
+            put_provider(
+                config,
+                zorix_providers::ProviderConfig {
+                    base_url: Some(url),
+                    ..zorix_providers::ProviderConfig::builtin(kind)
+                },
+            );
+            Ok(())
+        })
+    })
+    .await
 }
 
 /// What a new catalogue changes.
@@ -528,17 +594,14 @@ pub async fn check_catalogue(state: State<'_, AppState>) -> Result<Option<Catalo
 
 #[tauri::command]
 pub async fn apply_catalogue(state: State<'_, AppState>) -> Result<(), UiError> {
-    let services = services(&state)?;
-    let pending = services
-        .pending_catalogue
-        .lock()
-        .take()
-        .ok_or_else(|| UiError::message("There is no new catalogue waiting. Check for one first."))?;
-    pending.apply(&services.home).map_err(UiError::message)
-}
-
-/// Start again, so the router is built from what is now in `providers.toml`.
-#[tauri::command]
-pub fn restart_app(app: tauri::AppHandle) {
-    app.restart();
+    in_background(&state, |services| {
+        let pending = services
+            .pending_catalogue
+            .lock()
+            .take()
+            .ok_or_else(|| UiError::message("There is no new catalogue waiting. Check for one first."))?;
+        pending.apply(&services.home).map_err(UiError::message)?;
+        reread(services)
+    })
+    .await
 }

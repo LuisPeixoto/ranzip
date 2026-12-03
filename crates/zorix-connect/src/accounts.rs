@@ -152,6 +152,12 @@ impl Connect {
         Ok(connect)
     }
 
+    /// Look for keys in the variables `config` names, and no longer in ones it stopped naming. The secret stores already
+    /// handed out follow.
+    pub fn follow(&self, config: &zorix_providers::ProvidersConfig) {
+        self.env.follow(&zorix_providers::env_store_for(config));
+    }
+
     /// Use another clock (tests).
     pub fn with_clock(mut self, clock: Arc<dyn Fn() -> i64 + Send + Sync>) -> Self {
         self.clock = clock;

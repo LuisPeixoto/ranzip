@@ -18,6 +18,7 @@ pub mod update;
 
 pub use accounts::{Connect, ConnectError, EntraApp, Method, WebIdentity};
 
+use std::path::Path;
 use std::sync::Arc;
 
 use zorix_core::ModelGateway;
@@ -39,6 +40,47 @@ pub fn build_router(
     let hooks = zorix_providers::Hooks { executable_approved: accounts.executable_check() };
     let router = zorix_providers::build_router_with(config, accounts.secrets(), sim, local_only, catalog, &hooks)?;
     Ok(router.with_accounts(Arc::new(accounts.clone())))
+}
+
+/// Use `config` from the next call on and keep it in `path`. A configuration that cannot be used is not written, and one
+/// that cannot be written is not used.
+pub fn apply_config(
+    router: &Router,
+    config: &ProvidersConfig,
+    accounts: &Connect,
+    sim: Option<Arc<dyn ModelGateway>>,
+    path: &Path,
+) -> Result<(), String> {
+    let before = router.config();
+    reload_router(router, config, accounts, sim.clone())?;
+    if let Err(why) = config.save(path) {
+        reload_router(router, &before, accounts, sim)?;
+        return Err(why);
+    }
+    Ok(())
+}
+
+/// Make `router` use `config` from its next call on, without starting again. A configuration that cannot be used changes
+/// nothing: the router and the accounts stay as they were, and the reason is returned.
+pub fn reload_router(
+    router: &Router,
+    config: &ProvidersConfig,
+    accounts: &Connect,
+    sim: Option<Arc<dyn ModelGateway>>,
+) -> Result<(), String> {
+    let before = router.config();
+    // Before building: what `default` means depends on which keys can be found.
+    accounts.follow(config);
+    match build_router(config, accounts, sim, false) {
+        Ok(fresh) => {
+            router.reload(fresh);
+            Ok(())
+        }
+        Err(why) => {
+            accounts.follow(&before);
+            Err(why)
+        }
+    }
 }
 pub use aws::{parse_ini, valid_profile};
 pub use claude_code::{Found, find as find_claude_code_path, version_of};

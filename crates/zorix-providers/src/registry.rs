@@ -357,10 +357,10 @@ pub struct Discovered {
 /// Ask every provider that has what it needs (a key, or a local address) which models it offers, and teach the router.
 pub async fn discover_all(router: &Router, cancel: &CancellationToken) -> Vec<Discovered> {
     let mut out = Vec::new();
-    let mut names: Vec<&str> = router.providers().map(|p| p.config.name.as_str()).collect();
+    let mut names: Vec<String> = router.providers().into_iter().map(|p| p.config.name).collect();
     names.sort_unstable();
     for name in names {
-        let Some(entry) = router.provider(name) else { continue };
+        let Some(entry) = router.provider(&name) else { continue };
         let Some(discover) = &entry.discover else { continue };
         if !entry.config.enabled {
             continue;
@@ -369,7 +369,7 @@ pub async fn discover_all(router: &Router, cancel: &CancellationToken) -> Vec<Di
         if let Ok(models) = &result {
             router.learn(models.clone());
         }
-        out.push(Discovered { provider: name.to_string(), models: result });
+        out.push(Discovered { provider: name, models: result });
     }
     out
 }
@@ -387,10 +387,10 @@ pub async fn embedding_choices(
 ) -> (Vec<crate::embed::EmbeddingChoice>, Vec<(String, String)>) {
     let mut choices = Vec::new();
     let mut problems = Vec::new();
-    let mut names: Vec<&str> = router.providers().map(|p| p.config.name.as_str()).collect();
+    let mut names: Vec<String> = router.providers().into_iter().map(|p| p.config.name).collect();
     names.sort_unstable();
     for name in names {
-        let Some(entry) = router.provider(name) else { continue };
+        let Some(entry) = router.provider(&name) else { continue };
         if !entry.config.enabled {
             continue;
         }
