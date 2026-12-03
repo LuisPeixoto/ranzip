@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-03
+
 ### Added
 
 - A read-only tool of an MCP server that does not promise to stay inside the server (a ticket server that says nothing, a documentation server that fetches from GitHub) can now run without asking, as an explicit choice for that one tool: `zorix mcp trust NAME --tool TOOL --read-only-without-asking --even-if-it-reaches-outside`, or the second switch in the tool drawer. A write of the same server still asks, and so does a tool that is not read-only ([ADR-0082](docs/adr/0082-skip-asking-for-a-read-that-reaches-outside.md)).
