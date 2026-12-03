@@ -2260,8 +2260,8 @@ pub enum WorkflowCommand {
     Enable(WorkflowNameArg),
     /// Turn a workflow's triggers off.
     Disable(WorkflowNameArg),
-    /// Delete a workflow. Its runs stay.
-    Remove(WorkflowNameArg),
+    /// Delete a workflow with its runs. What they cost stays counted.
+    Remove(WorkflowRemoveArgs),
     /// Start a run now and follow it until it ends or needs a person.
     Run(WorkflowRunArgs),
     /// List runs, newest first.
@@ -2270,6 +2270,8 @@ pub enum WorkflowCommand {
     RunShow(WorkflowRunIdArg),
     /// Cancel a run.
     Cancel(WorkflowRunIdArg),
+    /// Delete one run with what it ran. What it cost stays counted.
+    RunDelete(WorkflowRunDeleteArgs),
     /// List what is waiting for a person: approvals, questions and actions.
     Waits,
     /// Answer a wait: approve, refuse, or write the answer to a question.
@@ -2287,6 +2289,32 @@ pub enum WorkflowCommand {
 pub struct WorkflowNameArg {
     /// The workflow's short name.
     pub workflow: String,
+}
+
+/// Options for `workflow remove`.
+#[derive(Debug, Args)]
+pub struct WorkflowRemoveArgs {
+    /// The workflow's short name.
+    pub workflow: String,
+    /// Say yes without being asked: this cannot be undone.
+    #[arg(long)]
+    pub yes: bool,
+    /// Cancel runs that are still going first.
+    #[arg(long)]
+    pub stop: bool,
+}
+
+/// Options for `workflow run-delete`.
+#[derive(Debug, Args)]
+pub struct WorkflowRunDeleteArgs {
+    /// The run's id.
+    pub run: String,
+    /// Say yes without being asked: this cannot be undone.
+    #[arg(long)]
+    pub yes: bool,
+    /// Cancel it first when it is still going.
+    #[arg(long)]
+    pub stop: bool,
 }
 
 /// Options for `workflow show`.

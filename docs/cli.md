@@ -224,7 +224,9 @@ Say what the run would probably cost and how long it would take, without startin
 
 ### `zorix workflow …`, `zorix serve`
 
-Workflows: list, show, create, edit, import, export, versions, diff, publish, rollback, enable, disable, remove, run, runs, run-show, cancel, waits, answer, webhook, templates and add.
+Workflows: list, show, create, edit, import, export, versions, diff, publish, rollback, enable, disable, remove, run, runs, run-show, cancel, run-delete, waits, answer, webhook, templates and add.
+
+`workflow remove NAME --yes [--stop]` deletes a workflow with its versions and runs and what they ran; `workflow run-delete RUN --yes [--stop]` deletes one run. What they cost stays counted. Nothing goes while a run is still going unless `--stop` cancels it first.
 `serve` runs schedules, events and (with `--webhooks` or `--bind`) webhooks until Ctrl-C. See [workflows](workflows.md#the-command-line).
 
 ### `zorix project …`, `zorix task …`

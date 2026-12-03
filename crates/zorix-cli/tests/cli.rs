@@ -1376,3 +1376,31 @@ fn a_provider_is_removed_only_after_a_yes_and_a_built_in_one_can_come_back() {
     assert_eq!(code(&z.run_env(&["provider", "enable", "gemini"], "", &vars)), 0);
     assert!(names().contains(&"gemini".to_string()));
 }
+
+#[test]
+fn a_workflow_and_its_runs_are_deleted_only_after_a_yes() {
+    let z = Zorix::new();
+    assert_eq!(code(&z.run_env(&["workflow", "create", "tidy"], "", &[])), 0);
+    let ran = z.run_env(&["workflow", "run", "tidy", "--test"], "", &[]);
+    assert_eq!(code(&ran), 0, "{}", text(&ran.stderr));
+    let listed = || -> Vec<serde_json::Value> {
+        serde_json::from_slice(&z.run_env(&["--json", "workflow", "runs", "tidy"], "", &[]).stdout).unwrap()
+    };
+    let id = listed()[0]["id"].as_str().unwrap().to_string();
+
+    let unasked = z.run_env(&["workflow", "run-delete", &id], "", &[]);
+    assert_eq!(code(&unasked), 1);
+    assert!(text(&unasked.stderr).contains("--yes"));
+    assert_eq!(listed().len(), 1);
+    assert_eq!(code(&z.run_env(&["workflow", "run-delete", &id, "--yes"], "", &[])), 0);
+    assert!(listed().is_empty());
+    let again = z.run_env(&["workflow", "run-delete", &id, "--yes"], "", &[]);
+    assert!(text(&again.stderr).contains("there is no such run"), "{}", text(&again.stderr));
+
+    let unasked = z.run_env(&["workflow", "remove", "tidy"], "", &[]);
+    assert_eq!(code(&unasked), 1);
+    assert!(text(&unasked.stderr).contains("--yes"));
+    assert_eq!(code(&z.run_env(&["workflow", "show", "tidy"], "", &[])), 0);
+    assert_eq!(code(&z.run_env(&["workflow", "remove", "tidy", "--yes"], "", &[])), 0);
+    assert_eq!(code(&z.run_env(&["workflow", "show", "tidy"], "", &[])), 1);
+}
