@@ -28,6 +28,7 @@ Every screen of ZORIX at version 1.0, the components it is built from, and the o
 | 7 · Workflows | Budgets, Run a workflow and Create a task steps, Task changed trigger | Card, Field, Segmented, KeyValue, Callout | Publish workflow |
 | 8 · Projects | Lanes, repeating tasks, importing a project | Modal, Select, Segmented, KeyValue, Callout | Save |
 | 9 · Workforce | Departments with drag, teams as workers, importing an org chart | WorkerCard, Segmented, Modal, Badge, Callout | Apply changes |
+| 16 · Control | Deleting runs, conversations, agents, providers and more | PageHeader, Checkbox, List, Modal, Callout | Delete N |
 | 10 · Command Center | Overview, costs, logs, health, reports, settings and permissions | MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow, KeyValue | Export report |
 | 11 · Marketplace | Browse, listing, publish | ListingCard, Tabs, Stepper, Callout, Modal | Install |
 

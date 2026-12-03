@@ -43,6 +43,8 @@
     "components/ScreenAgentVersions/README.md",
     "components/ScreenAgents/README.md",
     "components/ScreenCommandCenter/README.md",
+    "components/ScreenDelete/README.md",
+    "components/ScreenDelete/preview.html",
     "components/ScreenHireWorker/README.md",
     "components/ScreenHireWorker/preview.html",
     "components/ScreenIntegrations/README.md",
@@ -350,6 +352,12 @@
       "name": "ScreenCommandCenter",
       "group": "Screens",
       "summary": "The home of an operator: live figures, spend against budget, everything waiting for a person, the health of every connection and the live log.",
+      "page": true
+    },
+    {
+      "name": "ScreenDelete",
+      "group": "Screens",
+      "summary": "Deleting what a person chooses: runs selected in the list, and the one dialog that says what goes, what stays and where it was used.",
       "page": true
     },
     {
