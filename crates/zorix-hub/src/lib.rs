@@ -8,6 +8,7 @@ pub mod connections;
 pub mod estimate;
 pub mod grants;
 pub mod ocr;
+pub mod providers;
 pub mod runs;
 pub mod teams;
 pub mod telemetry;
