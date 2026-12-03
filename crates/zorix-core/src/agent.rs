@@ -942,13 +942,33 @@ pub struct PendingJudgement {
     pub judge: EvalJudge,
 }
 
+/// The longest name a person may give a conversation.
+pub const MAX_CONVERSATION_TITLE: usize = 80;
+
+/// The name a person typed for a conversation, as it is kept: `None` (nothing typed) goes back to the first prompt.
+pub fn conversation_title(typed: &str) -> Result<Option<String>> {
+    let title = typed.trim();
+    if title.chars().count() > MAX_CONVERSATION_TITLE {
+        return Err(crate::error::Error::InvalidInput(format!(
+            "A conversation's name is at most {MAX_CONVERSATION_TITLE} characters."
+        )));
+    }
+    if title.chars().any(char::is_control) {
+        return Err(crate::error::Error::InvalidInput("A conversation's name is one line of text.".into()));
+    }
+    Ok((!title.is_empty()).then(|| title.to_string()))
+}
+
 /// A conversation of an agent, for the list beside the chat.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentConversation {
     /// Its id.
     pub conversation: ConversationId,
-    /// The first prompt, as a title.
+    /// The name a person gave it, or else the first prompt.
     pub title: String,
+    /// Whether one of its runs has not finished.
+    #[serde(default)]
+    pub going: bool,
     /// How many runs it has.
     pub runs: u32,
     /// When the newest run started.
@@ -997,6 +1017,13 @@ pub trait AgentStore: Send + Sync {
     async fn remove_agent(&self, tenant: &TenantId, id: AgentId) -> Result<bool>;
     /// The conversations of an agent, newest first.
     async fn conversations(&self, tenant: &TenantId, id: AgentId, limit: usize) -> Result<Vec<AgentConversation>>;
+    /// Name a conversation, or with `None` go back to its first prompt. A conversation with no run is not found.
+    async fn rename_conversation(
+        &self,
+        tenant: &TenantId,
+        conversation: &ConversationId,
+        title: Option<&str>,
+    ) -> Result<()>;
 
     /// The skills of a tenant, by name.
     async fn skills(&self, tenant: &TenantId) -> Result<Vec<SkillRecord>>;
@@ -1225,5 +1252,19 @@ mod tests {
         assert!(judged.validate().is_err());
         let json = serde_json::to_string(&case).unwrap();
         assert_eq!(serde_json::from_str::<EvalCase>(&json).unwrap(), case);
+    }
+}
+
+#[cfg(test)]
+mod conversation_tests {
+    use super::*;
+
+    #[test]
+    fn a_conversation_name_is_one_short_line_and_nothing_goes_back_to_the_first_prompt() {
+        assert_eq!(conversation_title("  Q3 retention  ").unwrap().as_deref(), Some("Q3 retention"));
+        assert_eq!(conversation_title("   ").unwrap(), None);
+        assert!(conversation_title(&"é".repeat(MAX_CONVERSATION_TITLE)).unwrap().is_some());
+        assert!(conversation_title(&"x".repeat(MAX_CONVERSATION_TITLE + 1)).is_err());
+        assert!(conversation_title("two\nlines").is_err());
     }
 }

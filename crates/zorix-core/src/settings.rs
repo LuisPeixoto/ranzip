@@ -118,6 +118,9 @@ pub struct EraseReport {
     pub records: u64,
     /// What stayed.
     pub kept: Vec<KeptRun>,
+    /// Memories removed because the person asked to forget what was remembered from these runs.
+    #[serde(default)]
+    pub forgotten: u64,
 }
 
 /// Where traces go.

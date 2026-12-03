@@ -40,9 +40,9 @@ pub mod workflow;
 pub use agent::{
     Agent, AgentBinding, AgentConversation, AgentModels, AgentSlug, AgentSpec, AgentStore, AgentVersion, Avatar,
     CheckOutcome, EVAL_LABEL, Ecosystem, EvalBatch, EvalCase, EvalCheck, EvalCriterion, EvalJudge, EvalResult, EvalRun,
-    JudgeOutcome, MAX_AGENTS, MAX_TEAMS, MAX_VERSIONS, PendingJudgement, SkillApproval, SkillFile, SkillPackage,
-    SkillPin, SkillRecord, StoredCase, Team, TeamVersion, model_allowed, shared_models, valid_skill_name,
-    validate_model_pattern,
+    JudgeOutcome, MAX_AGENTS, MAX_CONVERSATION_TITLE, MAX_TEAMS, MAX_VERSIONS, PendingJudgement, SkillApproval,
+    SkillFile, SkillPackage, SkillPin, SkillRecord, StoredCase, Team, TeamVersion, conversation_title, model_allowed,
+    shared_models, valid_skill_name, validate_model_pattern,
 };
 pub use approval::{Approval, ApprovalDecision, ApprovalStatus, call_hash, canonical_hash};
 pub use ask::{
