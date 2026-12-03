@@ -709,14 +709,25 @@ async fn trust(home: &Path, tenant: &TenantId, printer: Printer, args: McpTrustA
     }
     let session = open(home, tenant, true)?;
     let server = session.hub.server(&args.name).await?;
-    let level = if args.read_only_without_asking { ToolTrust::ReadOnlyNoAsk } else { ToolTrust::Ask };
+    let level = match (args.read_only_without_asking, args.even_if_it_reaches_outside) {
+        (false, _) => ToolTrust::Ask,
+        (true, false) => ToolTrust::ReadOnlyNoAsk,
+        (true, true) => ToolTrust::ReadOnlyNoAskOutside,
+    };
     session.hub.manager.set_trust(server.id, &args.tool, level).await?;
     say(
         printer,
-        if args.ask {
-            format!("{} now asks before every call.", args.tool)
-        } else {
-            format!("{} will run without asking, as long as the server keeps reporting it as read-only.", args.tool)
+        match level {
+            ToolTrust::Ask => format!("{} now asks before every call.", args.tool),
+            ToolTrust::ReadOnlyNoAsk => format!(
+                "{} will run without asking, as long as the server keeps reporting it as read-only and inside the server.",
+                args.tool
+            ),
+            ToolTrust::ReadOnlyNoAskOutside => format!(
+                "{} will run without asking, as long as the server keeps reporting it as read-only. What it is given may reach \
+                 an outside service.",
+                args.tool
+            ),
         },
     );
     Ok(Exit::Done)
