@@ -4,8 +4,9 @@ ZORIX is built in phases. Each phase ends in a release with acceptance criteria,
 plug into the rest. The order follows what depends on what: the runtime first, because everything else runs on it.
 
 Phases 1 to 9 built the product. Phases 10 to 14 made sure what was built meets the [engineering guidelines](engineering-guidelines.md),
-fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16
-finishes the interface and its languages, and the Command Center and the Marketplace come after them, on a base that has been audited.
+fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16 puts
+agents, their memory and what is kept under the person's control, Phase 17 finishes the interface and its languages, and the Command
+Center and the Marketplace come after them, on a base that has been audited.
 
 ## ✅ Phase 1 — Harness Runtime · v0.1.0
 
@@ -36,7 +37,7 @@ HTML and PDF folders, with citations) and **past work**, found by keyword search
 model, by meaning (Ollama, OpenAI, Gemini). What was retrieved is frozen per execution. Token counts are learned per model from the
 usage providers report. Scopes: global, project, conversation. Guides: [memory](memory.md), [knowledge](knowledge.md).
 
-Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 17.
+Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 18.
 
 ## ✅ Phase 4 — Tool & Integration Engine · v0.4.0
 
@@ -106,7 +107,7 @@ Decisions: [ADR-0033](adr/0033-workflows-are-versioned-graphs-that-create-execut
 The screens add *Workflow run* to the design system, logged in `design/local-additions.md`.
 
 The **pull request** action and the **new ticket** event arrived with Phase 12. Per-period budgets and sub-workflows arrived in Phase 14. Later: an
-**on-call rotation** as the approver (needs people and accounts, Phase 17).
+**on-call rotation** as the approver (needs people and accounts, Phase 18).
 
 ## ✅ Phase 8 — Task & Project Management · v0.8.0
 
@@ -123,9 +124,9 @@ Guide: [projects](projects.md). Shipped: the model and store (schema 7), `zorix-
 Decisions: [ADR-0036](adr/0036-projects-and-tasks-are-records-that-create-runs.md) (projects and tasks are records that create runs; fixed lanes; *Needs you* is derived)
 and [ADR-0037](adr/0037-project-tools-and-the-manager.md) (project tools and the manager; a move to Done always asks).
 The screens add *Projects*, the project's *List*, *Deliverables* and *History*, *Task* and *New project* to the design system, and dependency arrows to the timeline,
-logged in `design/local-additions.md`. Until accounts exist (Phase 17) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
+logged in `design/local-additions.md`. Until accounts exist (Phase 18) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
 
-Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 17).
+Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 18).
 
 ## ✅ Phase 9 — AI Workforce Management · v0.9.0
 
@@ -143,7 +144,7 @@ and [ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md) (autonomy is decid
 The screens add the Workforce *List* and *Activity* tabs, *Worker*, *Hire a worker* and *Org settings* to the design system, logged in `design/local-additions.md`.
 
 Moving workers between departments, teams as workers and importing an org chart arrived in Phase 14. Later: people other than you and
-hiring them, and a **daily** budget (Phase 17, with the Command Center).
+hiring them, and a **daily** budget (Phase 18, with the Command Center).
 
 ## How a quality phase works
 
@@ -213,7 +214,7 @@ Completed: **skills with packages**, pinned, approved and sandboxed, native code
 **custom lanes** ([ADR-0068](adr/0068-project-lanes.md), schema 21), **repeating tasks** ([ADR-0069](adr/0069-repeating-tasks.md)) and **project files** ([ADR-0070](adr/0070-project-files.md)) ·
 **teams as workers** ([ADR-0071](adr/0071-teams-as-workers.md)), moving workers between departments and **org chart import** ([ADR-0072](adr/0072-org-chart-import.md)) · the first Python run no longer times out.
 
-**What is left, each tracked:** an **on-call rotation** and people (Phase 17) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) ·
+**What is left, each tracked:** an **on-call rotation** and people (Phase 18) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) ·
 webhooks were not received from real GitHub or GitLab services.
 
 ## ✅ Phase 15 — Model connections · v0.15.0
@@ -237,16 +238,28 @@ Many more ways to reach a model, so a person connects the service they already u
 **What is left, each tracked:** Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo (their own protocols) · a bridge that gives ZORIX's tools to Claude Code · a profile that runs a program or assumes a role · the desktop reads `providers.toml` when it starts, so a change asks for a restart ·
 real accounts were tried only where a key existed.
 
-## Phase 16 — Interface and languages · v0.16.0
+## Phase 16 — Agents under your control · v0.16.0
 
-Every screen audited and finished, the screens added in Phase 15 included.
+What using the product every day asked for: a person decides what an agent may do, what it knows and what stays.
+
+- **Delete what you want:** a run, several runs or every finished one, a conversation, an archived agent, a provider (the built-in ones too), the runs of a workflow, evaluation runs and records of past work. The content goes for good; only the date and the cost stay, so a budget is not reset by deleting.
+- **Permission levels for every agent:** only suggest, careful, read freely and ask before changing, or trusted, with exceptions per tool, in chat, new runs, tasks and workflows; *Approve and do not ask again* on an approval.
+- **What an agent may reach, chosen instead of typed:** the MCP servers and their tools, built-in tools, connections, websites and folders, each checked as you write, with a sentence that says what it adds up to.
+- **Make your own agents:** from scratch, from a description a model drafts for you to review, or from one of seventeen templates; duplicate any agent; give it a picture.
+- **Memory that learns:** after a conversation an agent keeps what it learned about you and about the work, with the protection that what did not come from your own words waits for your review; every memory says where it came from.
+- **A graph of what it knows**, with a timeline that shows how it grew.
+- Providers take effect at once ([#139](https://github.com/LuisPeixoto/zorix/issues/139)), and forms keep what you type.
+
+## Phase 17 — Interface and languages · v0.17.0
+
+Every screen audited and finished, the screens added in Phases 15 and 16 included.
 
 - **Layout:** responsive at the smallest window, 1280, 1440 and very large sizes, with nothing cut, overlapping or off screen.
 - **States:** loading, empty, error, success and disabled on every screen.
 - **Accessibility:** keyboard paths, visible focus, screen-reader labels and contrast, with a design critique and an accessibility review whose findings are fixed. Light and Dark screenshots beside the design system.
 - **Languages:** full translations into **Português (Brasil)**, **Español** and **简体中文**, with a language picker in Settings and each language's date and number formats; font fallback and text-width checks for Chinese; a CI check that every key is translated; a glossary per language; and an invitation to native speakers to review through Discussions.
 
-## Phase 17 — Command Center · v0.17.0
+## Phase 18 — Command Center · v0.18.0
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
 Screens: Overview, Logs and traces, Settings (permissions and policy, members, secrets, retention, updates). Built from MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow and KeyValue.
@@ -257,7 +270,7 @@ Screens: Overview, Logs and traces, Settings (permissions and policy, members, s
 - Per-provider latency (p95) and spend; today's budget in the sidebar.
 - **Accounts, people and roles** (Owner, Approver, Viewer), behind the existing repository trait (the tenant is already part of every record). They unlock what earlier phases deferred: *Share* on projects, hiring people as workers, on-call rotations as workflow approvers, memory shared between people, and the **daily budget**.
 
-## Phase 18 — Marketplace & Ecosystem · v0.18.0
+## Phase 19 — Marketplace & Ecosystem · v0.19.0
 
 Sharing agents, skills, integrations and workflows.
 Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callout and Modal.
@@ -266,10 +279,12 @@ Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callou
 - Every item lists the permissions it asks for before install, and nothing is granted until a person says so.
 - The listing page and the publish flow.
 
+**Numbering.** Phase 16 was added in December 2026. Architecture decisions and audits written before that call the interface phase 16 and the Command Center 17.
+
 ## Across phases
 
 - **Signed releases and automatic updates** (see [distribution](distribution.md)).
-- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 17).
+- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 18).
 
 ## Ideas
 
