@@ -83,6 +83,9 @@ pub enum Command {
     /// Agents: reusable AI workers with their own instructions, skills, tools, memory and versions.
     #[command(subcommand)]
     Agent(AgentCommand),
+    /// Conversations with agents: list, name and delete them.
+    #[command(subcommand)]
+    Conversation(ConversationCommand),
     /// Teams: a lead and the agents it may ask to do part of the work.
     #[command(subcommand)]
     Team(TeamCommand),
@@ -843,6 +846,73 @@ pub enum AgentCommand {
     Add(AgentAddArgs),
     /// List the ready-made agents.
     Templates,
+}
+
+/// `zorix conversation …`
+#[derive(Debug, Subcommand)]
+pub enum ConversationCommand {
+    /// The conversations of an agent, newest first.
+    List(ConversationListArgs),
+    /// Name a conversation, or go back to its first message.
+    Rename(ConversationRenameArgs),
+    /// Delete conversations: every run in them goes, as `zorix delete` deletes a run.
+    Delete(ConversationDeleteArgs),
+}
+
+/// Options for `conversation list`.
+#[derive(Debug, Args)]
+pub struct ConversationListArgs {
+    /// The agent's name.
+    #[arg(long, value_parser = parse_slug)]
+    pub agent: String,
+
+    /// The most conversations to show.
+    #[arg(long, default_value_t = 50, value_parser = clap::value_parser!(u32).range(1..=500))]
+    pub limit: u32,
+}
+
+/// Options for `conversation rename`.
+#[derive(Debug, Args)]
+pub struct ConversationRenameArgs {
+    /// The conversation's id.
+    #[arg(value_parser = parse_conversation)]
+    pub id: zorix_core::ConversationId,
+
+    /// Its new name.
+    #[arg(required_unless_present = "reset", conflicts_with = "reset")]
+    pub name: Option<String>,
+
+    /// Show its first message again.
+    #[arg(long)]
+    pub reset: bool,
+}
+
+/// Options for `conversation delete`.
+#[derive(Debug, Args)]
+pub struct ConversationDeleteArgs {
+    /// The conversations to delete.
+    #[arg(value_parser = parse_conversation, required_unless_present = "all", conflicts_with = "all")]
+    pub ids: Vec<zorix_core::ConversationId>,
+
+    /// Only what this agent ran in them.
+    #[arg(long, value_parser = parse_slug)]
+    pub agent: Option<String>,
+
+    /// Every conversation of the agent.
+    #[arg(long, requires = "agent", requires = "yes")]
+    pub all: bool,
+
+    /// Cancel what is still going, then delete it.
+    #[arg(long)]
+    pub stop: bool,
+
+    /// Also forget what was remembered from these runs.
+    #[arg(long)]
+    pub forget_learned: bool,
+
+    /// Do not ask: required with --all.
+    #[arg(long)]
+    pub yes: bool,
 }
 
 /// An agent's name (slug).
