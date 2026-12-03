@@ -141,6 +141,15 @@ active account per provider and one label per provider), `provider_models_cache`
 and `approved_commands` (the SHA-256 of the exact arguments of a command or of the path of a program that a person approved). See
 [ADR-0073](adr/0073-accounts-of-model-providers.md). A test upgrades a schema-21 database.
 
+### Agents under your control (schema 23)
+
+`executions` gains `erased` (0 or 1): a run a person deleted keeps a row with its date, its agent, its usage and its cost and
+none of its content, so spend and budgets stay as they were; lists leave it out. `avatar_images` holds the pictures of agents
+and teams, by hash. `conversation_titles` holds the name a person gave a conversation. `memory_links` says which memories are
+related, `memory_changes` when each was learned, reinforced or corrected and by which run, and `learning_runs` what each
+learning pass did and what it cost. Opening a schema-22 database upgrades it in one transaction; a 0.15 program refuses a
+schema-23 database.
+
 ### Records an older program cannot read (schema 21)
 
 No table changes. Projects may now have their own lanes, tasks the run that made them, and workflows period budgets and steps that make
