@@ -330,6 +330,21 @@ export const scenarios = [
     },
   },
   {
+    name: "a built-in provider is removed and brought back from Add provider",
+    async run(s) {
+      const inList = `//ul[@aria-label="Providers"]//button[contains(normalize-space(.), "Gemini")]`;
+      await s.clickOn(nav("Providers"));
+      await s.clickOn(inList, { label: "Gemini in the list" });
+      await s.clickOn(button("Remove provider"));
+      await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Remove provider"]`, { label: "the confirmation" });
+      await s.waitFor(containingText("*", "Gemini was removed"), { label: "the notice" });
+      if ((await s.find(inList)).length) throw new Error("Gemini is still listed after it was removed.");
+      await s.clickOn(button("Add provider"));
+      await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Bring back"]`, { label: "bringing it back" });
+      await s.waitFor(inList, { label: "Gemini listed again" });
+    },
+  },
+  {
     name: "the workflow editor offers the steps for other workflows and tasks",
     setup(home) {
       zorix(home, "project", "create", "OPS", "Operations");
