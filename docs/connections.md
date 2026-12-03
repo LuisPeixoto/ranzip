@@ -204,6 +204,22 @@ allow_providers = ["anthropic", "ollama"]  # when not empty, only these
 of routes and out of reach by name. All of it adds to `local_only` and to [the model allow-list of an agent](agents.md); a call
 that is refused says which rule refused it.
 
+## Removing a provider
+
+Any provider can be removed, the built-in ones included: **Providers → Remove provider**, or `zorix provider remove <name>`. Before
+it asks, it says what goes and where the provider is used. What goes:
+
+- its entry in `providers.toml`, and the numbers written for its models;
+- its accounts and their secrets, the key kept under its name, the approvals of its commands and the models it listed;
+- its candidates in routes, a route that has no other, and aliases that only pointed at what is gone.
+
+Runs and what they cost stay, and so do keys in environment variables. Agents that use the provider are not changed: their runs fail,
+saying there is no such provider, until they are given another model. The `deny_providers` and `allow_providers` lists are left as
+they are, so removing a provider never allows another one.
+
+A removed built-in provider is written as `removed = ["gemini"]` in `providers.toml`. **Add provider** offers to bring it back, and so
+does `zorix provider enable gemini`; connecting a service under that name brings it back too.
+
 ## When a change is used
 
 In the desktop app a new provider, a key, an account, a provider or model turned off, *local only* and a new catalogue are used

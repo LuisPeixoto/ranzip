@@ -40,6 +40,9 @@ These notes grow with each feature that handles data, files, network or permissi
 
 - **Deny by default.** An execution only has the permissions it was created with. Tools are checked when they are
   *run*, not only when they are offered to the model, and the policy is evaluated again after an approval.
+- **Removing a provider removes its secrets** ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md#removing-a-provider)):
+  accounts, keys under its name and command approvals go with it, only after a person confirms, and the policy's allow and deny lists
+  are never edited by it.
 - **Deleting a run empties it** ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)): its text is removed from every table, the
   search indexes, the database file and its log, and a row with its date and cost stays. Only a person can ask for it; no tool, agent
   or server can. It cannot reach backups, what a provider or an outside service already received, or exported files.

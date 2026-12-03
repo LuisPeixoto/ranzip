@@ -80,6 +80,12 @@ What you change in the app is used from the next call on. If you edited `provide
 app was open, open **Providers**: the file is read again there. A message on that screen says what is wrong when the file cannot be
 used; until it is fixed the app keeps the settings it had.
 
+## A provider cannot be removed: the keychain is unavailable
+
+Removing a provider deletes its key, and ZORIX does not claim to have done it when the keychain cannot be reached. Unlock the
+keychain and try again. On a computer with no keychain service, start ZORIX with `ZORIX_SECRETS=env`, which keeps keys in
+environment variables only.
+
 ## "The command … is not approved" or "needs approval"
 
 An account that gets its key from a command (or Claude Code, which runs a program) works only while the exact arguments (the exact

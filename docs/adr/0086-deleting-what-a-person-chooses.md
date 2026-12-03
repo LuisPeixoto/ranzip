@@ -29,6 +29,19 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 - **A deleted run cannot be replayed**, and the recorder of past work and the recall snapshot do nothing for it, so a job that was
   queued cannot bring its text back.
 
+## Removing a provider
+
+- **Everything kept for it goes:** accounts and their secrets, the key under its name, command approvals and listed models, then its
+  settings. A secret that cannot be removed stops the removal and is reported.
+- **A built-in provider is listed as removed** in `providers.toml` (`removed`), since it exists without being written there.
+- **References are cut, never widened:** its candidates leave the routes, and routes and aliases with nothing left are removed. The
+  policy's allow and deny lists are not edited: emptying an allow list would allow every provider. Agents are not edited either; the
+  person is told which ones use it.
+- **Who can:** a person, in the app or on the command line, after a confirmation (`--yes` when there is no terminal). No tool or agent
+  can.
+- **Tests:** an allow list naming only the removed provider still refuses the others; nobody else's accounts or keys are touched; a
+  command approved before has to be approved again; without a yes nothing changes; no secret is printed.
+
 ## Security review
 
 - **Who can delete.** A person, in the app or with `zorix delete`. No tool, no agent and no server offers it, so a model cannot cover its

@@ -159,9 +159,14 @@ Lists the services of the catalogue whose id or name contains the search, with t
 whether this version can connect to them. `--update` downloads a newer catalogue, checks it and shows what changes; `--check` stops
 there, `--yes` keeps it without asking.
 
+### `zorix provider remove <NAME> [--yes]`
+
+Removes a provider with its accounts, keys and the routes and aliases that only pointed at it, after saying what goes and which
+agents use it. With no terminal to ask on, nothing is removed without `--yes`. See [removing a provider](connections.md#removing-a-provider).
+
 ### `zorix provider enable <NAME> | disable <NAME> | detect [--add]`
 
-`enable` and `disable` turn a provider on and off. `detect` asks the usual ports of Ollama, LM Studio and vLLM on this computer and
+`enable` and `disable` turn a provider on and off; `enable` also brings back a built-in provider that was removed. `detect` asks the usual ports of Ollama, LM Studio and vLLM on this computer and
 `--add` writes what answered to `providers.toml`.
 
 ### `zorix provider list | set-key <NAME> [--stdin] | remove-key <NAME> | test <NAME>`

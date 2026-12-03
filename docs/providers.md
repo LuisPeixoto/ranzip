@@ -79,6 +79,7 @@ It lives in the data folder (`zorix data-dir`). Every part is optional.
 
 ```toml
 local_only = false              # true: never use a provider that is not on this computer
+removed = []                    # built-in providers you removed, such as ["gemini"]
 
 [[provider]]                    # an extra server, or a change to a built-in one (same name)
 name = "openrouter"
