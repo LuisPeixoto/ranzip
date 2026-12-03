@@ -262,6 +262,27 @@ export const scenarios = [
     },
   },
   {
+    name: "a run is deleted from the list and from its own page, and the list says there is none",
+    async run(s) {
+      const confirm = (text) => `//div[@role="dialog"]//button[normalize-space(.)=${JSON.stringify(text)}]`;
+      for (let i = 0; i < 2; i++) {
+        await s.clickOn(newRun);
+        await s.clickOn(button("What time is it?"));
+        await s.clickOn(button("Start run"));
+        await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
+      }
+      // The second run is still open: it is deleted from its page, which goes back to the list.
+      await s.clickOn(button("Delete"), { label: "the run's Delete button" });
+      await s.waitFor(containingText("h2", "Delete this run?"), { label: "the question" });
+      await s.waitFor(containingText("*", "what it cost"), { label: "what is kept" });
+      await s.clickOn(confirm("Delete 1 run"));
+      await s.waitFor(title("Runs"), { label: "the list of runs" });
+      await s.clickOn(`//button[starts-with(@aria-label, "Delete the run:")]`, { label: "the other run's delete button" });
+      await s.clickOn(confirm("Delete 1 run"));
+      await s.waitFor(containingText("*", "No runs yet"), { timeout: 30_000, label: "the empty list" });
+    },
+  },
+  {
     name: "what is typed in the hire form stays while the screen behind it refreshes",
     async run(s) {
       await s.clickOn(nav("Workforce"));
