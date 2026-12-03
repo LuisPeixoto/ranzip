@@ -2,6 +2,7 @@
   import { t as tr } from "../../i18n/index.ts";
   import type { EvalCase, EvalCheck } from "../../api.ts";
   import { Button, Field, IconButton, Input, Modal, Select, Switch, Textarea } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   let { open = $bindable(false), initial, onsave }: { open: boolean; initial: EvalCase | null; onsave: (c: EvalCase) => Promise<{ text: string; code: string | null } | null> } = $props();
 
@@ -66,19 +67,21 @@
   };
 
   // Load the case being edited each time the dialog opens.
-  $effect(() => {
-    if (!open) return;
-    name = initial?.name ?? "";
-    prompt = initial?.prompt ?? "";
-    tags = (initial?.tags ?? []).join(", ");
-    rows = (initial?.checks ?? []).map(toRow).filter((r): r is Row => r !== null);
-    if (!initial) rows = [{ kind: "contains", value: "" }];
-    judging = !!initial?.judge;
-    rubric = initial?.judge?.rubric ?? "";
-    judgeModel = initial?.judge?.model ?? "default";
-    passScore = String(initial?.judge?.pass_score ?? 4);
-    error = null;
-  });
+  onOpen(
+    () => open,
+    () => {
+      name = initial?.name ?? "";
+      prompt = initial?.prompt ?? "";
+      tags = (initial?.tags ?? []).join(", ");
+      rows = (initial?.checks ?? []).map(toRow).filter((r): r is Row => r !== null);
+      if (!initial) rows = [{ kind: "contains", value: "" }];
+      judging = !!initial?.judge;
+      rubric = initial?.judge?.rubric ?? "";
+      judgeModel = initial?.judge?.model ?? "default";
+      passScore = String(initial?.judge?.pass_score ?? 4);
+      error = null;
+    },
+  );
 
   async function save() {
     saving = true;
