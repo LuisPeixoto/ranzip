@@ -6,6 +6,7 @@
   import { workforce } from "../../stores/workforce.svelte.ts";
   import { AutonomyDial, Button, Checkbox, Field, Input, Modal, Segmented, Select } from "../../ui/index.ts";
   import { levelIndex, levelsUnder, money } from "../../workforce.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** Makes an agent a worker, or (with `worker`) changes where it is in the organisation. */
   let { open = $bindable(false), worker = null }: { open?: boolean; worker?: WorkerView | null } = $props();
@@ -55,20 +56,22 @@
   const timeError = $derived(!Number.isFinite(time) || time < 1 / 60 || time > 24 ? t("workforce.hireWorkerModal.between1MinuteAnd") : null);
   const valid = $derived((worker !== null || agent !== "") && role.trim() !== "" && department !== "" && !budgetError && !timeError);
 
-  $effect(() => {
-    if (!open) return;
-    void workforce.loadAgents();
-    const w = worker?.worker;
-    agent = w?.agent ?? "";
-    kind = w?.kind ?? "agent";
-    role = w?.role ?? "";
-    department = w?.department ?? overview?.settings.departments[0]?.slug ?? "";
-    reportsTo = w?.reports_to ?? "";
-    manager = w?.manager ?? false;
-    level = w?.autonomy ?? overview?.settings.default_level ?? "ask";
-    budget = w?.weekly_budget_micros ? String(w.weekly_budget_micros / 1_000_000) : "";
-    hours = w ? String(w.task_time_ms / 3_600_000) : "2";
-  });
+  onOpen(
+    () => open,
+    () => {
+      void workforce.loadAgents();
+      const w = worker?.worker;
+      agent = w?.agent ?? "";
+      kind = w?.kind ?? "agent";
+      role = w?.role ?? "";
+      department = w?.department ?? overview?.settings.departments[0]?.slug ?? "";
+      reportsTo = w?.reports_to ?? "";
+      manager = w?.manager ?? false;
+      level = w?.autonomy ?? overview?.settings.default_level ?? "ask";
+      budget = w?.weekly_budget_micros ? String(w.weekly_budget_micros / 1_000_000) : "";
+      hours = w ? String(w.task_time_ms / 3_600_000) : "2";
+    },
+  );
 
   // A worker cannot be freer than who it reports to, so the level follows when the manager is chosen.
   $effect(() => {

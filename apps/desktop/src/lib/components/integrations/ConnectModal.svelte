@@ -7,6 +7,7 @@
   import { integrations } from "../../stores/integrations.svelte.ts";
   import { KINDS } from "./kinds.ts";
   import { BrandLogo, Button, Callout, Field, Icon, Input, Modal, Segmented, Stepper } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   let { open = $bindable(false), kind }: { open?: boolean; kind: ConnectionKind | null } = $props();
 
@@ -30,8 +31,9 @@
   const spec = $derived(kind ? KINDS[kind] : null);
   const taken = $derived(integrations.connections.some((c) => c.name === name));
 
-  $effect(() => {
-    if (open) {
+  onOpen(
+    () => open,
+    () => {
       step = 0;
       name = kind ?? "";
       values = {};
@@ -53,8 +55,8 @@
           signInInfo = info;
           if (info) method = "signin";
         });
-    }
-  });
+    },
+  );
 
   // Closing the window while a sign-in waits gives it up.
   $effect(() => {

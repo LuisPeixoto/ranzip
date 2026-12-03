@@ -4,6 +4,7 @@
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Avatar, Button, Chip, Field, Input, Modal, Select } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   let { open = $bindable(false), editing = null }: { open: boolean; editing: string | null } = $props();
 
@@ -23,18 +24,20 @@
   const choices = $derived(agents.cards.filter((c) => c.slug !== lead));
 
   // Load the team being edited each time the dialog opens.
-  $effect(() => {
-    if (!open) return;
-    const t = editing ? agents.team(editing)?.team : null;
-    slug = t?.slug ?? "";
-    name = t?.name ?? "";
-    description = t?.description ?? "";
-    emoji = t?.avatar.emoji ?? "🗂️";
-    color = t?.avatar.color ?? "accent";
-    lead = t?.lead ?? agents.cards[0]?.slug ?? "";
-    members = t?.members ?? [];
-    error = null;
-  });
+  onOpen(
+    () => open,
+    () => {
+      const t = editing ? agents.team(editing)?.team : null;
+      slug = t?.slug ?? "";
+      name = t?.name ?? "";
+      description = t?.description ?? "";
+      emoji = t?.avatar.emoji ?? "🗂️";
+      color = t?.avatar.color ?? "accent";
+      lead = t?.lead ?? agents.cards[0]?.slug ?? "";
+      members = t?.members ?? [];
+      error = null;
+    },
+  );
 
   const toggle = (s: string) => (members = members.includes(s) ? members.filter((m) => m !== s) : [...members, s]);
 

@@ -2,7 +2,7 @@
 // English, the language the app is in. They use what a person sees (a button's text, a page's title) and nothing the code could rename.
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { containingText, withText } from "./webdriver.mjs";
+import { containingText, sleep, withText } from "./webdriver.mjs";
 
 // The command line and the test MCP server the job builds, for scenarios that need data already there.
 const CLI = resolve(process.env.ZORIX_CLI ?? "target/debug/zorix");
@@ -259,6 +259,19 @@ export const scenarios = [
       await s.waitFor(`//section[starts-with(@aria-label, "Research,")]//li//button`, { label: "the card in Research" });
       await s.clickOn(button("Import"));
       await s.waitFor(containingText("h2", "Import an org chart"), { label: "the import dialog" });
+    },
+  },
+  {
+    name: "what is typed in the hire form stays while the screen behind it refreshes",
+    async run(s) {
+      await s.clickOn(nav("Workforce"));
+      await s.clickOn(button("Hire a worker"), { label: "the Hire a worker button" });
+      const role = await s.waitFor(`//div[@role="dialog"]//label[starts-with(normalize-space(.), "Role")]/following::input[1]`, { label: "the Role field" });
+      await s.type(role, "Release analyst");
+      // The screen reads the organisation again every 4 seconds; the form used to be filled again with each read.
+      await sleep(10_000);
+      const kept = await s.execute(`return [...document.querySelectorAll('[role="dialog"] input')].map((input) => input.value)`);
+      if (!kept.includes("Release analyst")) throw new Error(`The role that was typed is gone; the fields hold ${JSON.stringify(kept)}.`);
     },
   },
   {

@@ -5,6 +5,7 @@
   import { projects } from "../../stores/projects.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Chip, Field, Input, Modal, Segmented, Select, Textarea } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** Adds a task to a project, in the lane it was asked for from. */
   let {
@@ -28,18 +29,20 @@
   let pick = $state("");
   let busy = $state(false);
 
-  $effect(() => {
-    if (!open) return;
-    title = "";
-    description = "";
-    priority = "normal";
-    assignee = "none";
-    start = "";
-    due = "";
-    after = [];
-    pick = "";
-    void projects.loadPeople();
-  });
+  onOpen(
+    () => open,
+    () => {
+      title = "";
+      description = "";
+      priority = "normal";
+      assignee = "none";
+      start = "";
+      due = "";
+      after = [];
+      pick = "";
+      void projects.loadPeople();
+    },
+  );
 
   const dateError = $derived(start && due && start > due ? tr("projects.newTaskModal.aTaskCannotStart") : null);
   const valid = $derived(title.trim() !== "" && !dateError);

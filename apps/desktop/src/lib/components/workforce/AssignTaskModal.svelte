@@ -5,6 +5,7 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Field, Input, Modal, Select } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** Gives a worker a task: pick the project and say what it is. The task starts in the Backlog; moving it to In progress starts the run. */
   let { open = $bindable(false), agent, name, kind = "agent" }: { open?: boolean; agent: string; name: string; kind?: "agent" | "team" } = $props();
@@ -14,14 +15,16 @@
   let due = $state("");
   let busy = $state(false);
 
-  $effect(() => {
-    if (!open) return;
-    title = "";
-    due = "";
-    void projects.refreshList().then(() => {
-      if (!projects.cards.some((c) => c.project.key === project)) project = projects.cards[0]?.project.key ?? "";
-    });
-  });
+  onOpen(
+    () => open,
+    () => {
+      title = "";
+      due = "";
+      void projects.refreshList().then(() => {
+        if (!projects.cards.some((c) => c.project.key === project)) project = projects.cards[0]?.project.key ?? "";
+      });
+    },
+  );
 
   const choices = $derived(projects.cards.filter((c) => !c.project.archived));
   const valid = $derived(project !== "" && title.trim() !== "");

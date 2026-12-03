@@ -6,6 +6,7 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Field, Input, Modal, Select, Textarea } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** Makes a project, or (with `project`) changes one: its name, dates, manager and the cost limit of each task run. */
   let { open = $bindable(false), project = null }: { open?: boolean; project?: Project | null } = $props();
@@ -22,19 +23,21 @@
   let confirmDelete = $state(false);
 
   // Each time it opens it starts from the project, or empty.
-  $effect(() => {
-    if (!open) return;
-    name = project?.name ?? "";
-    key = project?.key ?? "";
-    keyTouched = project !== null;
-    description = project?.description ?? "";
-    manager = project?.manager ?? "";
-    start = project?.start ?? "";
-    due = project?.due ?? "";
-    limit = microsToUsd(project?.cost_limit_micros ?? null);
-    confirmDelete = false;
-    void projects.loadPeople();
-  });
+  onOpen(
+    () => open,
+    () => {
+      name = project?.name ?? "";
+      key = project?.key ?? "";
+      keyTouched = project !== null;
+      description = project?.description ?? "";
+      manager = project?.manager ?? "";
+      start = project?.start ?? "";
+      due = project?.due ?? "";
+      limit = microsToUsd(project?.cost_limit_micros ?? null);
+      confirmDelete = false;
+      void projects.loadPeople();
+    },
+  );
 
   $effect(() => {
     if (!project && !keyTouched) key = suggestKey(name);

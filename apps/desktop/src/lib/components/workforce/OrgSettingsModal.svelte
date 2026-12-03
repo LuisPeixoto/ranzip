@@ -5,6 +5,7 @@
   import { toast } from "../../stores/toast.svelte.ts";
   import { workforce } from "../../stores/workforce.svelte.ts";
   import { AutonomyDial, Button, Field, IconButton, Input, Modal, Select } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** What applies to the whole organisation: the weekly budget, the level new workers start at, and the departments. */
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -25,14 +26,16 @@
   const used = (slug: string) => workers.filter((w) => w.worker.department === slug).length;
   const valid = $derived(!budgetError && departments.every((d) => d.name.trim() !== ""));
 
-  $effect(() => {
-    if (!open) return;
-    const s = workforce.overview?.settings;
-    budget = s?.weekly_budget_micros ? String(s.weekly_budget_micros / 1_000_000) : "";
-    level = s?.default_level ?? "ask";
-    weekStart = s?.week_start ?? "mon";
-    departments = (s?.departments ?? []).map((d) => ({ ...d, lead: d.lead ?? "" }));
-  });
+  onOpen(
+    () => open,
+    () => {
+      const s = workforce.overview?.settings;
+      budget = s?.weekly_budget_micros ? String(s.weekly_budget_micros / 1_000_000) : "";
+      level = s?.default_level ?? "ask";
+      weekStart = s?.week_start ?? "mon";
+      departments = (s?.departments ?? []).map((d) => ({ ...d, lead: d.lead ?? "" }));
+    },
+  );
 
   function slugOf(name: string): string {
     const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "department";
