@@ -1052,6 +1052,12 @@ pub struct AgentRemoveArgs {
     /// Say yes without being asked: this cannot be undone.
     #[arg(long)]
     pub yes: bool,
+    /// Also delete its conversations, cancelling those still going.
+    #[arg(long)]
+    pub conversations: bool,
+    /// Also forget what it remembers.
+    #[arg(long)]
+    pub memory: bool,
 }
 
 /// Options for `agent add`.

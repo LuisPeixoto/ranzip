@@ -192,7 +192,7 @@ Text that looks like a credential is refused. `forget` asks unless `--yes` is gi
 Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `create NAME [--from-file F | --instructions T …]`, `edit NAME`
 (opens `$VISUAL` or `$EDITOR`; a saved change is a new version), `import FILE [--as NAME] [--skills DIR] [--accept-wider] [--note T]`,
 `export NAME [--version N] [-o FILE] [--with-skills DIR]`, `versions NAME`, `diff NAME A B`, `rollback NAME N`, `archive NAME [--undo]`,
-`remove NAME --yes`, `add --template researcher|code-reviewer|data-analyst|writer [--as NAME]` and `templates`.
+`remove NAME --yes [--conversations] [--memory]` (says where the agent is used before it asks for `--yes`), `add --template researcher|code-reviewer|data-analyst|writer [--as NAME]` and `templates`.
 Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `lock <folder>` (pins its packages), `approve NAME [--yes]`,
 `remove NAME`, `gc`.
 Evaluations ([evals](evals.md)): `eval add AGENT FILE.json`, `list AGENT`, `remove AGENT CASE`, `run AGENT [--version N] [--model M]… [--tag T]… [--offline] [--concurrency N]`

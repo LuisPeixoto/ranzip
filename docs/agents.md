@@ -108,6 +108,14 @@ The list beside the chat is yours to tidy. The conversation in view (and any row
 Deleting a conversation deletes each of its runs as [any run is deleted](persistence.md#deleting-runs): the text goes, the cost
 stays. What the agent had remembered from those runs stays too, unless you tick the box that forgets it.
 
+## Archive or delete
+
+**Archive** hides an agent from lists and pickers and keeps everything; the *Archived* filter of the gallery brings it back.
+**Delete** removes the agent with its versions and evaluations, and first says where it is used: teams, workflows, agents that may
+ask it and its place in the organisation (it is let go; while others answer to it, or it leads a department, deleting is
+refused). Two boxes, off until you tick them, also delete its conversations (cancelling those still going) and forget what it
+remembers. What its runs cost stays counted.
+
 ## Start a run from New run
 
 The New run form has a **Run as** picker. With an agent chosen the form shows what the agent keeps (tools, access, skills,
@@ -124,7 +132,7 @@ may ask) is the shortcut for that. A child run gets only what both it and its pa
 ```
 zorix agent list [--all] | show NAME [--version N] | create NAME … | edit NAME | import FILE [--as NAME] [--skills DIR] [--accept-wider]
 zorix agent export NAME [-o FILE] [--with-skills DIR] | versions NAME | diff NAME A B | rollback NAME N
-zorix agent archive NAME [--undo] | remove NAME --yes | add --template NAME [--as NAME] | templates
+zorix agent archive NAME [--undo] | remove NAME --yes [--conversations] [--memory] | add --template NAME [--as NAME] | templates
 zorix skill list | show NAME | import PATH | remove NAME | gc
 zorix eval add AGENT FILE.json | list AGENT | remove AGENT CASE | run AGENT [--model M]… | runs AGENT | show RUN | compare A B
 zorix run --agent NAME [--agent-version N] [--input JSON] [narrowing flags] "…"

@@ -454,3 +454,23 @@ fn a_suite_runs_several_agents_on_a_scripted_model_and_a_baseline_catches_what_g
     assert!(why.contains("two/says-yes passed before and fails now"), "{why}");
     assert!(home.fails(&["eval", "suite", &write(&home, "bad.yaml", "agents: []\n")]).contains("suite"));
 }
+
+#[test]
+fn removing_an_agent_says_what_it_holds_and_takes_conversations_and_memory_only_when_asked() {
+    let home = Home::new();
+    home.ok(CALC);
+    home.ok(&["memory", "add", "Always give units.", "--scope", "agent:calc"]);
+    home.ok(&["run", "--agent", "calc", "What is 2+2?", "--conversation", "sums"]);
+
+    let asked = home.fails(&["agent", "remove", "calc"]);
+    assert!(asked.contains("1 conversation(s) stay unless you add --conversations"), "{asked}");
+    assert!(asked.contains("1 thing(s) it remembers stay unless you add --memory"), "{asked}");
+    home.ok(&["agent", "show", "calc"]);
+
+    let gone = home.json(&["agent", "remove", "calc", "--yes", "--conversations", "--memory"]);
+    assert_eq!(gone["forgotten"], 1, "{gone}");
+    assert_eq!(gone["runs"]["deleted"].as_array().map(Vec::len), Some(1), "{gone}");
+    assert!(home.fails(&["agent", "show", "calc"]).contains("no agent called calc"));
+    assert!(!home.ok(&["list"]).0.contains("What is 2+2?"));
+    assert!(!home.ok(&["memory", "list"]).0.contains("Always give units."));
+}
