@@ -4,9 +4,12 @@
   import Embeddings from "./Embeddings.svelte";
   import { store } from "../stores/runs.svelte.ts";
   import { onMount } from "svelte";
-  import { type ProviderModel, errorText, listProviderModels, setLocalOnly, setModelEnabled, setProviderEnabled } from "../api.ts";
+  import { type ProviderModel, type ProviderRemoval, errorText, listProviderModels, providerRemoval, removeProvider, setLocalOnly, setModelEnabled, setProviderEnabled } from "../api.ts";
+  import { providerSummary } from "../deletion.ts";
   import { providerAccounts } from "../stores/providers.svelte.ts";
+  import { toast } from "../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Card, Chip, Icon, Input, Modal, PageHeader, Switch } from "../ui/index.ts";
+  import ConfirmDelete from "../ui/ConfirmDelete.svelte";
   import AccountsCard from "./providers/AccountsCard.svelte";
   import CatalogueUpdate from "./providers/CatalogueUpdate.svelte";
   import ConnectProvider from "./providers/ConnectProvider.svelte";
@@ -63,6 +66,41 @@
       changeError = errorText(e);
     }
   }
+  // What is about to be removed, and what that takes with it.
+  let leaving = $state<{ name: string; summary: ReturnType<typeof providerSummary> } | null>(null);
+  let leaveOpen = $state(false);
+  let leaveBusy = $state(false);
+
+  async function askLeave(name: string) {
+    try {
+      const removal: ProviderRemoval = await providerRemoval(name);
+      leaving = { name, summary: providerSummary(removal) };
+      leaveOpen = true;
+      changeError = null;
+    } catch (e) {
+      changeError = errorText(e);
+    }
+  }
+
+  async function leave() {
+    const name = leaving?.name;
+    if (!name) return;
+    leaveBusy = true;
+    try {
+      await removeProvider(name);
+      toast.ok(t("providers.removed", { name: providerName(name) }));
+      changeError = null;
+      picked = null;
+    } catch (e) {
+      changeError = errorText(e);
+    } finally {
+      // Some of it may be gone even when the removal failed, so what is shown is read again either way.
+      await providerAccounts.changed();
+      leaveBusy = false;
+      leaveOpen = false;
+    }
+  }
+
   const toggleModel = (provider: string, m: ProviderModel) =>
     change(async () => {
       await setModelEnabled(provider, m.id, !m.enabled);
@@ -103,7 +141,11 @@
         {/each}
       </ul>
 
-      {#if current}
+      {#if !current}
+        <Card title={t("providers.noProviders")} icon="cloud">
+          <p class="text-base text-muted">{t("providers.noProvidersHint")}</p>
+        </Card>
+      {:else}
         {@const p = current}
         <div class="min-w-0 space-y-5">
           <Card title={providerName(p.name)} icon={p.local ? "laptop" : "cloud"}>
@@ -111,6 +153,7 @@
               <Badge tone={p.local ? "accent" : "muted"}>{p.local ? "local" : "cloud"}</Badge>
               <Switch checked={p.enabled} aria-label={t("connect.providerIsOn", { name: p.name })} onchange={(e) => change(() => setProviderEnabled(p.name, (e.currentTarget as HTMLInputElement).checked))}>{p.enabled ? t("connect.on") : t("connect.off")}</Switch>
               <Button size="sm" icon="refresh" disabled={store.busy} onclick={() => store.check(p.name)}>{t("common.test")}</Button>
+              <Button size="sm" variant="danger" icon="trash" disabled={store.busy} onclick={() => askLeave(p.name)}>{t("providers.removeProvider")}</Button>
             {/snippet}
             <p class="selectable mono truncate text-sm text-muted" title={p.url}>{p.kind} · {p.url}</p>
             {#if p.key_note}<p class="mt-1 text-sm text-err">{p.key_note}</p>{/if}
@@ -205,6 +248,18 @@
 </div>
 
 <ConnectProvider bind:open={connecting} />
+{#if leaving}
+  <ConfirmDelete
+    bind:open={leaveOpen}
+    title={t("deletion.provider.title", { name: providerName(leaving.name) })}
+    confirmLabel={t("providers.removeProvider")}
+    gone={leaving.summary.gone}
+    kept={leaving.summary.kept}
+    warning={leaving.summary.warning}
+    busy={leaveBusy}
+    onconfirm={leave}
+  />
+{/if}
 <CatalogueUpdate bind:open={updating} />
 
 <Modal bind:open={confirmOpen} title={t("providers.removeTheKey")} icon="key" size="sm">

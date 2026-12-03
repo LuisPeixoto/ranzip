@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { type ConnectInput, type ServiceRow, connectProvider, errorText, searchServices } from "../../api.ts";
+  import { type ConnectInput, type ServiceRow, connectProvider, errorText, removedProviders, restoreProvider, searchServices } from "../../api.ts";
   import { methodText } from "../../connectMethods.ts";
   import { t } from "../../i18n/index.ts";
+  import { providerName } from "../../newRun.ts";
   import { providerAccounts } from "../../stores/providers.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Field, Icon, Input, Modal, Segmented, Select, Switch } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** `provider` adds an account to a provider that exists; without it a service is chosen from the catalogue. */
   let { open = $bindable(false), provider = null, onconnected }: { open?: boolean; provider?: string | null; onconnected?: () => void } = $props();
@@ -34,6 +36,34 @@
   let approving = $state<string | null>(null);
   let busy = $state(false);
   let error = $state<string | null>(null);
+
+  /** Built-in providers that were removed, offered to be brought back. */
+  let removed = $state<string[]>([]);
+
+  onOpen(
+    () => open,
+    () => {
+      if (provider) return;
+      removedProviders()
+        .then((names) => (removed = names))
+        .catch((e) => (error = errorText(e)));
+    },
+  );
+
+  async function bringBack(name: string) {
+    busy = true;
+    error = null;
+    try {
+      await restoreProvider(name);
+      await providerAccounts.changed();
+      toast.ok(t("connect.providerBack", { name: providerName(name) }));
+      open = false;
+    } catch (e) {
+      error = errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
 
   const methods = $derived(provider ? KINDS_FOR_ACCOUNT : (picked?.methods ?? []));
   const target = $derived(provider ?? picked?.id ?? "");
@@ -248,6 +278,15 @@
       <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div class="min-w-0 space-y-2">
           <Input icon="search" bind:value={query} placeholder={found ? t("connect.searchServices", { count: found.total }) : t("connect.search")} aria-label={t("connect.search")} />
+          {#each removed as name (name)}
+            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-2.5 py-2">
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-base font-medium">{providerName(name)}</span>
+                <span class="block text-xs text-muted">{t("connect.removedBuiltIn")}</span>
+              </span>
+              <Button size="sm" icon="refresh" disabled={busy} onclick={() => bringBack(name)}>{t("connect.bringBack")}</Button>
+            </div>
+          {/each}
           <ul class="max-h-96 space-y-1 overflow-y-auto pr-1" aria-label={t("connect.services")}>
             {#each found?.rows ?? [] as s (s.id)}
               <li>

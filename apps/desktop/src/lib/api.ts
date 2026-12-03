@@ -516,6 +516,21 @@ export const detectLocal = () => invoke<DetectedServer[]>("detect_local");
 export const addLocal = (kind: string, url: string) => invoke<void>("add_local", { kind, url });
 export const checkCatalogue = () => invoke<CatalogueDiff | null>("check_catalogue");
 export const applyCatalogue = () => invoke<void>("apply_catalogue");
+/** What removing a provider would take. */
+export interface ProviderRemoval {
+  built_in: boolean;
+  accounts: string[];
+  key: boolean;
+  routes_changed: string[];
+  routes_removed: string[];
+  aliases_removed: string[];
+  agents: string[];
+  embeddings: boolean;
+}
+export const providerRemoval = (name: string) => invoke<ProviderRemoval>("provider_removal", { name });
+export const removeProvider = (name: string) => invoke<void>("remove_provider", { name });
+export const removedProviders = () => invoke<string[]>("removed_providers");
+export const restoreProvider = (name: string) => invoke<void>("restore_provider", { name });
 /** Use what was changed in `providers.toml` outside the app. */
 export const reloadProviders = () => invoke<boolean>("reload_providers");
 /** The key goes straight to the system keychain on the Rust side; nothing keeps it here. */

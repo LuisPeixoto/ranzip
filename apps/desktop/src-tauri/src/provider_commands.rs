@@ -11,9 +11,10 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use zorix_connect::flow::{ConnectRequest, Outcome, SignIn, put_provider};
 use zorix_connect::{ConnectError, Services as Catalogue};
-use zorix_core::Secret;
+use zorix_core::{MemoryStore, Secret};
+use zorix_hub::providers::agents_using;
 use zorix_providers::sigv4::AwsCredentials;
-use zorix_providers::{ProvidersConfig, config_path};
+use zorix_providers::{ProvidersConfig, config_path, is_built_in};
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{UiError, ui};
@@ -435,6 +436,93 @@ pub async fn set_local_only(state: State<'_, AppState>, on: bool) -> Result<(), 
         change(services, |config| {
             config.local_only = on;
             Ok(())
+        })
+    })
+    .await
+}
+
+/// What removing a provider would take, for the dialog that asks.
+#[derive(Serialize)]
+pub struct ProviderRemoval {
+    built_in: bool,
+    /// The labels of its accounts, which go with their secrets.
+    accounts: Vec<String>,
+    /// A key is kept under its name.
+    key: bool,
+    routes_changed: Vec<String>,
+    routes_removed: Vec<String>,
+    aliases_removed: Vec<String>,
+    /// Agents whose usual model can go to it.
+    agents: Vec<String>,
+    /// Search by meaning (documents and memory) uses one of its models.
+    embeddings: bool,
+}
+
+#[tauri::command]
+pub async fn provider_removal(state: State<'_, AppState>, name: String) -> Result<ProviderRemoval, UiError> {
+    let services = services(&state)?;
+    let config = load(services)?;
+    let mut next = config.clone();
+    let removal = next.remove_provider(&name).map_err(UiError::message)?;
+    next.validate().map_err(UiError::message)?;
+    let agents = agents_using(&*services.hub.agents, &services.tenant, &config, &name).await.map_err(ui)?;
+    let embeddings = services
+        .memory_store
+        .settings(&services.tenant)
+        .await
+        .map_err(ui)?
+        .embedding_model
+        .is_some_and(|model| config.leads_to(&model, &name));
+    let (accounts, key, name) = in_background(&state, move |services| {
+        let accounts: Vec<String> =
+            services.accounts.list(Some(&name)).map_err(ui)?.into_iter().map(|a| a.label).collect();
+        // Without a keychain there is no key to count; removing says so if one cannot be removed.
+        let key = services.accounts.has_own_key(&name).unwrap_or(false);
+        Ok((accounts, key, name))
+    })
+    .await?;
+    Ok(ProviderRemoval {
+        built_in: is_built_in(&name),
+        accounts,
+        key,
+        routes_changed: removal.routes_changed,
+        routes_removed: removal.routes_removed,
+        aliases_removed: removal.aliases_removed,
+        agents,
+        embeddings,
+    })
+}
+
+/// Remove a provider: its accounts and keys, and what in `providers.toml` only pointed at it.
+#[tauri::command]
+pub async fn remove_provider(state: State<'_, AppState>, name: String) -> Result<(), UiError> {
+    in_background(&state, move |services| {
+        change(services, |config| {
+            config.remove_provider(&name).map_err(UiError::message)?;
+            // Checked before anything is deleted: a key does not go for a change that cannot be made.
+            config.validate().map_err(UiError::message)?;
+            services.accounts.forget_provider(&name).map_err(ui)?;
+            Ok(())
+        })
+    })
+    .await
+}
+
+/// The built-in providers that were removed, which can be brought back.
+#[tauri::command]
+pub fn removed_providers(state: State<'_, AppState>) -> Result<Vec<String>, UiError> {
+    Ok(services(&state)?.router.config().removed.clone())
+}
+
+#[tauri::command]
+pub async fn restore_provider(state: State<'_, AppState>, name: String) -> Result<(), UiError> {
+    in_background(&state, move |services| {
+        change(services, |config| {
+            if config.restore_provider(&name) {
+                Ok(())
+            } else {
+                Err(UiError::message(format!("{name} was not removed.")))
+            }
         })
     })
     .await
