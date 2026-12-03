@@ -269,6 +269,10 @@ A person can delete any finished run: from **Runs** (one, several selected, or *
 | Kept | A row with the ids of the tree, the state, the times, the usage and cost, the agent or team and the model, so spend and budgets do not change. Deliverables a task took, and memories of an agent, a project or everything |
 | Left whole, with the reason | A run that is still going (*Stop and delete* cancels it first), a sub-run, and a run that a running workflow, a task's run in progress or a report being written still needs |
 
+**Conversations** are deleted the same way, one run at a time, from an agent's *Chat* tab or with `zorix conversation delete`. A
+person may also ask to forget what was remembered from those runs (the memories they approved while the agent worked), wherever it
+applies.
+
 The text leaves the database file too: freed pages are overwritten, the search indexes are optimised and the write-ahead log is
 truncated. Copies elsewhere are out of reach: a backup of the data folder, what a model provider or a service received, and exported files.
 

@@ -7,6 +7,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- Rename and delete agent conversations, one or all of them, from the chat or with `zorix conversation`, with a choice to forget what was remembered from them.
 - Delete runs: one from its page or the list, several selected, or every finished one (`zorix delete`). What they asked, read and answered is removed for good, including from the database file; when they were and what they cost stay, so spend and budgets do not change. A run that is still going is stopped first, and one a workflow or a task still needs is left with the reason ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
 
 ### Fixed

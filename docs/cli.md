@@ -96,6 +96,13 @@ being decided. `--then ask|never|yes|no` says what to do if the run asks for som
 
 ### `zorix cancel <ID> [--reason TEXT]`
 
+### `zorix conversation list --agent NAME | rename ID [NAME] [--reset] | delete …`
+
+`list` shows an agent's conversations, newest first (`--limit`, 1 to 500). `rename` gives one a name of at most 80 characters on
+one line; `--reset` shows its first message again. `delete ID…` deletes every run of the conversations (with `--agent`, only what
+that agent ran in them), and `delete --all --agent NAME --yes` every conversation of the agent. `--stop` cancels what is still
+going first, and `--forget-learned` also forgets what was remembered from those runs. Runs are deleted as `zorix delete` does it.
+
 ### `zorix delete <ID>… [--stop]` and `zorix delete --finished --yes`
 
 Deletes runs, each with everything it started: what they asked, read and answered goes for good, and only when they were and what they

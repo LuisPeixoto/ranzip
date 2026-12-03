@@ -103,6 +103,11 @@ replaces the draft. A conversation is a normal conversation, so *Continue* on a 
 
 ![Chat with an agent](screenshots-0.5.0/agents-chat-light.png)
 
+The list beside the chat is yours to tidy. The conversation in view (and any row under the pointer or the keyboard) can be
+**renamed** (an empty name goes back to the first message) or **deleted**, and *Delete all conversations* clears the list.
+Deleting a conversation deletes each of its runs as [any run is deleted](persistence.md#deleting-runs): the text goes, the cost
+stays. What the agent had remembered from those runs stays too, unless you tick the box that forgets it.
+
 ## Start a run from New run
 
 The New run form has a **Run as** picker. With an agent chosen the form shows what the agent keeps (tools, access, skills,
@@ -124,6 +129,8 @@ zorix skill list | show NAME | import PATH | remove NAME | gc
 zorix eval add AGENT FILE.json | list AGENT | remove AGENT CASE | run AGENT [--model M]… | runs AGENT | show RUN | compare A B
 zorix run --agent NAME [--agent-version N] [--input JSON] [narrowing flags] "…"
 zorix list --agent NAME
+zorix conversation list --agent NAME | rename ID "New name" | rename ID --reset
+zorix conversation delete ID… [--agent NAME] [--stop] [--forget-learned] | delete --all --agent NAME --yes
 ```
 
 `edit` opens the agent file in `$VISUAL` or `$EDITOR`; saving makes a new version, an unchanged file makes none.
