@@ -305,6 +305,9 @@ pub struct ProvidersConfig {
     /// Only use providers on this computer, for every route.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_only: bool,
+    /// Built-in providers the person removed. Connecting one again takes it off this list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removed: Vec<String>,
     /// Provider instances (besides the built-in ones, which can be overridden by name).
     #[serde(default, rename = "provider", skip_serializing_if = "Vec::is_empty")]
     pub providers: Vec<ProviderConfig>,
@@ -320,6 +323,26 @@ pub struct ProvidersConfig {
     /// Providers that are denied or the only ones allowed.
     #[serde(default, skip_serializing_if = "Policy::is_empty")]
     pub policy: Policy,
+}
+
+/// The providers ZORIX has without anything in the file.
+const BUILT_IN: [ProviderKind; 4] =
+    [ProviderKind::Anthropic, ProviderKind::Openai, ProviderKind::Gemini, ProviderKind::Ollama];
+
+/// Whether `name` is a provider ZORIX has without anything in the file.
+pub fn is_built_in(name: &str) -> bool {
+    BUILT_IN.iter().any(|kind| kind.as_str() == name)
+}
+
+/// What leaving a provider out changed besides the provider itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Removal {
+    /// Routes that lost candidates.
+    pub routes_changed: Vec<String>,
+    /// Routes that had nothing else and are gone.
+    pub routes_removed: Vec<String>,
+    /// Aliases that pointed at its models, or at a route that is gone.
+    pub aliases_removed: Vec<String>,
 }
 
 /// A model as a person writes it.
@@ -527,11 +550,11 @@ impl ProvidersConfig {
 
     /// Every provider instance: the built-in ones, replaced by name by the configured ones, then the extra ones.
     pub fn instances(&self) -> Vec<ProviderConfig> {
-        let mut all: Vec<ProviderConfig> =
-            [ProviderKind::Anthropic, ProviderKind::Openai, ProviderKind::Gemini, ProviderKind::Ollama]
-                .into_iter()
-                .map(ProviderConfig::builtin)
-                .collect();
+        let mut all: Vec<ProviderConfig> = BUILT_IN
+            .into_iter()
+            .filter(|kind| !self.removed.iter().any(|name| name == kind.as_str()))
+            .map(ProviderConfig::builtin)
+            .collect();
         for configured in &self.providers {
             match all.iter_mut().find(|p| p.name == configured.name) {
                 Some(existing) => *existing = configured.clone(),
@@ -539,6 +562,89 @@ impl ProvidersConfig {
             }
         }
         all
+    }
+
+    /// Leave a provider out: its entry (a built-in one is listed as removed), the model numbers written for it, and every
+    /// route candidate and alias that pointed at it. What the policy allows and denies is left as it is, so that removing a
+    /// provider never allows more than before.
+    pub fn remove_provider(&mut self, name: &str) -> Result<Removal, String> {
+        if !self.instances().iter().any(|p| p.name == name) {
+            return Err(format!("There is no provider called “{name}”."));
+        }
+        self.providers.retain(|p| p.name != name);
+        if is_built_in(name) {
+            self.removed.push(name.to_string());
+            self.removed.sort_unstable();
+        }
+        self.models.retain(|m| m.provider != name);
+        let of_it = |reference: &String| matches!(Selector::parse(reference), Ok(Selector::Model { provider, .. }) if provider == name);
+        let mut removal = Removal::default();
+        self.routes.retain_mut(|route| {
+            let mut changed = false;
+            let before = route.candidates.len();
+            route.candidates.retain(|c| !of_it(c));
+            changed |= route.candidates.len() != before;
+            for list in [&mut route.start, &mut route.continue_, &mut route.retry] {
+                if let Some(candidates) = list {
+                    let before = candidates.len();
+                    candidates.retain(|c| !of_it(c));
+                    changed |= candidates.len() != before;
+                    // A phase with nothing left uses the route's own list.
+                    if candidates.is_empty() {
+                        *list = None;
+                    }
+                }
+            }
+            if route.candidates.is_empty() {
+                removal.routes_removed.push(route.name.clone());
+                return false;
+            }
+            if changed {
+                removal.routes_changed.push(route.name.clone());
+            }
+            true
+        });
+        self.alias.retain(|alias, target| {
+            let gone = match Selector::parse(target) {
+                Ok(Selector::Route(route)) => removal.routes_removed.contains(&route),
+                _ => of_it(target),
+            };
+            if gone {
+                removal.aliases_removed.push(alias.clone());
+            }
+            !gone
+        });
+        Ok(removal)
+    }
+
+    /// Bring back a built-in provider that was removed. Says whether there was one to bring back.
+    pub fn restore_provider(&mut self, name: &str) -> bool {
+        let before = self.removed.len();
+        self.removed.retain(|removed| removed != name);
+        self.removed.len() != before
+    }
+
+    /// Whether a model written as a person writes it (`provider/model`, a route, an alias) can go to `provider`.
+    pub fn leads_to(&self, reference: &str, provider: &str) -> bool {
+        let of_it = |reference: &str| matches!(Selector::parse(reference), Ok(Selector::Model { provider: p, .. }) if p == provider);
+        let route = |name: &str| {
+            self.route(name).is_some_and(|r| {
+                [Some(&r.candidates), r.start.as_ref(), r.continue_.as_ref(), r.retry.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .any(|c| of_it(c))
+            })
+        };
+        match Selector::parse(reference) {
+            Ok(Selector::Route(name)) => route(&name),
+            Ok(Selector::Alias(alias)) => match self.alias.get(&alias).map(|target| Selector::parse(target)) {
+                Some(Ok(Selector::Route(name))) => route(&name),
+                Some(Ok(Selector::Model { provider: p, .. })) => p == provider,
+                _ => false,
+            },
+            _ => of_it(reference),
+        }
     }
 
     /// The route called `name`.
@@ -629,6 +735,16 @@ impl ProvidersConfig {
                     "Provider “{}”: api_key_env must be an environment variable name such as MY_API_KEY.",
                     provider.name
                 ));
+            }
+        }
+        for name in &self.removed {
+            if !is_built_in(name) {
+                return Err(format!(
+                    "removed names “{name}”, which is not a built-in provider. Delete its [[provider]] entry instead."
+                ));
+            }
+            if self.providers.iter().any(|p| &p.name == name) {
+                return Err(format!("The provider “{name}” is both configured and listed as removed."));
             }
         }
         for name in self.policy.deny_providers.iter().chain(&self.policy.allow_providers) {
@@ -860,5 +976,74 @@ continue = ["anthropic/claude-haiku-5-5"]
         let text = toml::to_string_pretty(&ProvidersConfig::parse(SAMPLE).unwrap()).unwrap();
         assert!(!text.contains("api_key =") && !text.contains("token"), "{text}");
         assert!(text.contains("api_key_env"));
+    }
+
+    const REFERRING: &str = r#"
+[[provider]]
+name = "acme"
+kind = "openai-chat"
+base_url = "https://api.acme.example/v1"
+
+[[model]]
+provider = "acme"
+id = "small"
+context_window = 8000
+max_output = 1000
+
+[alias]
+default = "route:main"
+cheap = "acme/small"
+only = "route:acme-only"
+other = "openai/gpt"
+
+[[route]]
+name = "main"
+candidates = ["acme/small", "anthropic/claude"]
+start = ["acme/small"]
+
+[[route]]
+name = "acme-only"
+candidates = ["acme/small", "acme/big"]
+
+[policy]
+allow_providers = ["acme"]
+"#;
+
+    #[test]
+    fn removing_a_provider_takes_what_only_pointed_at_it_and_never_allows_more() {
+        let mut config = ProvidersConfig::parse(REFERRING).unwrap();
+        assert!(config.leads_to("default", "acme") && config.leads_to("cheap", "acme"));
+        assert!(config.leads_to("route:main", "anthropic") && config.leads_to("acme/anything", "acme"));
+        assert!(!config.leads_to("other", "acme") && !config.leads_to("demo", "acme"));
+
+        let removal = config.remove_provider("acme").unwrap();
+        assert_eq!(removal.routes_changed, ["main"]);
+        assert_eq!(removal.routes_removed, ["acme-only"]);
+        assert_eq!(removal.aliases_removed, ["cheap", "only"]);
+        assert!(config.providers.is_empty() && config.models.is_empty() && config.removed.is_empty());
+        assert_eq!(config.route("main").unwrap().candidates, ["anthropic/claude"]);
+        assert_eq!(config.route("main").unwrap().start, None, "a phase with nothing left uses the route's list");
+        // The allow-list still names only the provider that is gone: emptying it would have allowed every other one.
+        assert_eq!(config.policy.allow_providers, ["acme"]);
+        assert!(config.policy.refuses("anthropic").is_some());
+        config.validate().unwrap();
+        assert!(config.remove_provider("acme").unwrap_err().contains("no provider"));
+    }
+
+    #[test]
+    fn a_built_in_provider_stays_removed_until_it_is_brought_back() {
+        let mut config = ProvidersConfig::default();
+        config.remove_provider("gemini").unwrap();
+        config.remove_provider("ollama").unwrap();
+        let text = toml::to_string_pretty(&config).unwrap();
+        let again = ProvidersConfig::parse(&text).unwrap();
+        assert_eq!(again, config);
+        let names: Vec<String> = again.instances().into_iter().map(|p| p.name).collect();
+        assert_eq!(names, ["anthropic", "openai"]);
+        assert!(config.restore_provider("gemini") && !config.restore_provider("gemini"));
+        assert!(config.instances().iter().any(|p| p.name == "gemini"));
+        assert!(ProvidersConfig::parse("removed = [\"acme\"]").unwrap_err().contains("not a built-in"));
+        let both = "removed = [\"ollama\"]\n[[provider]]\nname = \"ollama\"\nkind = \"ollama\"\n";
+        assert!(ProvidersConfig::parse(both).unwrap_err().contains("both"));
     }
 }

@@ -645,3 +645,14 @@ async fn a_new_configuration_gives_a_resting_model_another_chance() {
     ask(&router, request("route:only")).await.unwrap();
     assert_eq!(flaky.asked(), ["smart", "smart"]);
 }
+
+#[test]
+fn the_models_of_a_removed_provider_are_not_offered() {
+    let mut config = ProvidersConfig::default();
+    config.remove_provider("gemini").unwrap();
+    let mut catalog = catalog();
+    catalog.insert(model("gemini", "flash", 1_000_000, true, 2, Latency::Fast, None)).unwrap();
+    let router = Router::new(vec![], config, catalog);
+    assert!(router.known_models().iter().all(|m| m.provider != "gemini"));
+    assert!(router.known_models().iter().any(|m| m.provider == "big"));
+}
