@@ -44,6 +44,8 @@ pub enum Command {
     Deny(DecideArgs),
     /// Cancel an execution.
     Cancel(CancelArgs),
+    /// Delete runs: what they asked, read and answered goes for good. Only when they were and what they used stay, for spend and budgets.
+    Delete(DeleteArgs),
     /// Continue a paused execution and follow it.
     Resume(ResumeArgs),
     /// Run a finished execution again on another model, and compare the two.
@@ -1880,6 +1882,26 @@ pub struct DecideArgs {
     /// What to do if the execution asks for something else afterwards.
     #[arg(long, value_enum, default_value = "never")]
     pub then: ApproveMode,
+}
+
+/// Options for `delete`.
+#[derive(Debug, Args)]
+pub struct DeleteArgs {
+    /// The runs to delete, each with everything it started.
+    #[arg(value_parser = parse_execution_id, required_unless_present = "finished", conflicts_with = "finished")]
+    pub ids: Vec<ExecutionId>,
+
+    /// Every run that has finished.
+    #[arg(long, requires = "yes")]
+    pub finished: bool,
+
+    /// Cancel a run that is still going, then delete it.
+    #[arg(long)]
+    pub stop: bool,
+
+    /// Do not ask: required with --finished.
+    #[arg(long)]
+    pub yes: bool,
 }
 
 /// Options for `cancel`.

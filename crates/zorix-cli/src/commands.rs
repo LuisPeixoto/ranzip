@@ -4,15 +4,17 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use zorix_core::{
-    Action, ApprovalDecision, ApprovalStatus, ExecutionDetail, ExecutionEngine, ExecutionId, ExecutionRepository,
-    ExecutionState, Grants, Limits, ListFilter, NewExecution, Permission, ReplayTools, TaskRequest, TenantId,
+    Action, ApprovalDecision, ApprovalStatus, EraseReport, ExecutionDetail, ExecutionEngine, ExecutionId,
+    ExecutionRepository, ExecutionState, Grants, KeepReason, Limits, ListFilter, NewExecution, Permission, ReplayTools,
+    TaskRequest, TenantId,
 };
 use zorix_runtime::summarize;
+use zorix_store::{SqliteRetention, database_path};
 
-use crate::app::{CliError, builtin_registry, home_dir, open_engine, open_reader};
+use crate::app::{App, CliError, builtin_registry, home_dir, open_engine, open_reader};
 use crate::cli::{
-    CancelArgs, Cli, Command, DecideArgs, EventsArgs, IdArg, ListArgs, McpCommand, ModelArgs, RecoverArgs, ReplayArgs,
-    ReplayMode, ResumeArgs, RunArgs,
+    CancelArgs, Cli, Command, DecideArgs, DeleteArgs, EventsArgs, IdArg, ListArgs, McpCommand, ModelArgs, RecoverArgs,
+    ReplayArgs, ReplayMode, ResumeArgs, RunArgs,
 };
 use crate::follow::{Exit, Printer, decider, default_mode, follow, hint_for_pending};
 use crate::render::{event_line, execution_row, shorten};
@@ -30,6 +32,7 @@ pub async fn dispatch(cli: Cli) -> Result<Exit, CliError> {
         Command::Approve(args) => decide(&home, tenant, printer, args, true).await,
         Command::Deny(args) => decide(&home, tenant, printer, args, false).await,
         Command::Cancel(args) => cancel(&home, tenant, printer, args).await,
+        Command::Delete(args) => delete(&home, tenant, printer, args).await,
         Command::Resume(args) => resume(&home, tenant, printer, args).await,
         Command::Replay(args) => replay(&home, tenant, printer, args).await,
         Command::Recover(args) => recover(&home, tenant, printer, args).await,
@@ -332,6 +335,11 @@ async fn show(home: &Path, tenant: &TenantId, printer: Printer, arg: IdArg) -> R
     let e = &detail.execution;
     println!("Execution  {}", e.id);
     println!("State      {}", e.state);
+    if e.erased {
+        println!("Deleted    What it asked, did and answered was deleted. When it was and what it cost are kept.");
+        println!("Cost       {} micro-dollars", e.usage.cost_micros);
+        return Ok(Exit::Done);
+    }
     println!("Task       {}", shorten(&e.request.prompt, 100));
     println!("Model      {}", summary.model);
     if let Some(agent) = &e.agent {
@@ -482,6 +490,51 @@ async fn cancel(home: &Path, tenant: TenantId, printer: Printer, args: CancelArg
         eprintln!("Cancelled execution {}.", execution.id);
     }
     Ok(Exit::Cancelled)
+}
+
+/// Why a run was left, in words.
+fn kept_because(why: KeepReason) -> &'static str {
+    match why {
+        KeepReason::Missing => "there is no such run",
+        KeepReason::SubRun => "it is part of another run; delete the one at the top",
+        KeepReason::Active => "it is still going; add --stop to cancel it first",
+        KeepReason::Workflow => "a workflow that is still going needs it",
+        KeepReason::Task => "a task still counts it as its run in progress",
+        KeepReason::Report => "a report that is still being written needs it",
+    }
+}
+
+async fn delete(home: &Path, tenant: TenantId, printer: Printer, args: DeleteArgs) -> Result<Exit, CliError> {
+    let app = open_engine(home, &tenant, &ModelArgs::default_demo())?;
+    let result = erase(home, &tenant, &app, &args).await;
+    app.shutdown().await;
+    let report = result?;
+    if printer.json {
+        println!("{}", serde_json::to_string(&report)?);
+    } else {
+        eprintln!(
+            "Deleted {} run{} ({} with their sub-runs).",
+            report.deleted.len(),
+            if report.deleted.len() == 1 { "" } else { "s" },
+            report.records
+        );
+        for kept in &report.kept {
+            eprintln!("Kept {}: {}.", kept.id, kept_because(kept.why));
+        }
+    }
+    Ok(if report.kept.is_empty() { Exit::Done } else { Exit::Failed })
+}
+
+async fn erase(home: &Path, tenant: &TenantId, app: &App, args: &DeleteArgs) -> Result<EraseReport, CliError> {
+    let retention = SqliteRetention::open(&database_path(home))?;
+    let ids = if args.finished { retention.finished_roots(tenant).await? } else { args.ids.clone() };
+    if args.stop {
+        zorix_hub::runs::stop_runs(&app.engine, tenant, &ids).await;
+    }
+    // Tasks and reports read what their runs answered before the answers go.
+    app.projects.reconcile().await?;
+    app.workforce.reconcile().await?;
+    Ok(retention.erase(tenant, &ids).await?)
 }
 
 async fn resume(home: &Path, tenant: TenantId, printer: Printer, args: ResumeArgs) -> Result<Exit, CliError> {

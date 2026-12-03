@@ -96,6 +96,13 @@ being decided. `--then ask|never|yes|no` says what to do if the run asks for som
 
 ### `zorix cancel <ID> [--reason TEXT]`
 
+### `zorix delete <ID>… [--stop]` and `zorix delete --finished --yes`
+
+Deletes runs, each with everything it started: what they asked, read and answered goes for good, and only when they were and what they
+cost stay, so spend and budgets do not change ([deleting runs](persistence.md#deleting-runs)). A run that is still going is left unless
+you add `--stop`, which cancels it first. `--finished` deletes every finished run and needs `--yes`. A run that is left is named with
+the reason, and the command then exits 1. `--json` prints what was deleted and what was kept.
+
 ### `zorix resume <ID>`
 
 Continue a paused execution and follow it.

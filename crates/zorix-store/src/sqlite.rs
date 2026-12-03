@@ -411,6 +411,9 @@ impl ExecutionRepository for SqliteRepository {
             if filter.roots_only {
                 sql.push_str(" AND parent IS NULL");
             }
+            if !filter.include_erased {
+                sql.push_str(" AND erased = 0");
+            }
             if let Some(since) = filter.since {
                 sql.push_str(" AND created_at >= CAST(? AS INTEGER)");
                 args.push(since.millis().to_string());

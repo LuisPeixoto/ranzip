@@ -116,7 +116,7 @@ pub fn work_id(id: zorix_core::ExecutionId) -> String {
 
 /// The id of an exchange item.
 pub fn exchange_id(id: zorix_core::ExecutionId) -> String {
-    format!("c:{id}")
+    zorix_core::exchange_key(id)
 }
 
 fn segment(origin: &str, messages: Vec<Message>, priority: u8) -> ContextSegment {

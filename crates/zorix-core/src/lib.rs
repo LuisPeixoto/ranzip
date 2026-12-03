@@ -78,7 +78,7 @@ pub use memory::{
     ChunkView, Corpus, DocState, DocStatus, DocumentWrite, KnowledgeRoot, MemoryFilter, MemoryItem, MemoryKind,
     MemoryOptions, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus, MemoryStore, NewChunk, NewMemory, NewRoot,
     OCR_KIND, OperationRecord, RecallMode, RecallSnapshot, Remembered, SCAN_NOTE, SCAN_UNREAD_NOTE, ScanCounts, Scope,
-    TextHit, VectorHit, Visibility, bytes_hash, chunk_key, memory_key, operation_key, text_hash,
+    TextHit, VectorHit, Visibility, bytes_hash, chunk_key, exchange_key, memory_key, operation_key, text_hash,
 };
 pub use message::{Message, NativeTurn, Provenance, Role, ToolCallRequest};
 pub use model::{
@@ -114,8 +114,9 @@ pub use scratch::{
 };
 pub use secret::{REDACTED, Secret};
 pub use settings::{
-    AppSettings, ContextSettings, KnowledgeSettings, MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, RetentionMode,
-    RetentionReport, RetentionSettings, SettingsCell, SettingsStore, TelemetrySettings,
+    AppSettings, ContextSettings, EraseReport, KeepReason, KeptRun, KnowledgeSettings, MAX_RETENTION_DAYS,
+    MIN_RETENTION_DAYS, RetentionMode, RetentionReport, RetentionSettings, SettingsCell, SettingsStore,
+    TelemetrySettings,
 };
 pub use state::{ExecutionState, InvalidTransition, Trigger, transition};
 pub use time::{Clock, ManualClock, SystemClock, Timestamp};

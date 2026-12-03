@@ -13,6 +13,7 @@
     taskLink,
     taskRemove,
     taskRestart,
+    runDetail,
     taskUpdate,
   } from "../../api.ts";
   import {
@@ -65,6 +66,20 @@
   const assigneeKey = $derived(fields ? whoKey(fields.assignee) : "none");
   const runs = $derived(task?.runs ?? []);
   const lastRun = $derived(runs.length ? runs[runs.length - 1] : null);
+  // A person may have deleted the run since the task recorded it: then there is nothing to open, and the drawer says so.
+  const lastRunId = $derived(lastRun?.execution ?? null);
+  let deletedRun = $state<string | null>(null);
+  $effect(() => {
+    const id = lastRunId;
+    if (!id) return;
+    void runDetail(id)
+      .then((detail) => {
+        if (detail.execution.erased) deletedRun = id;
+      })
+      // If it cannot be read, the button stays and the run's own page says why.
+      .catch(() => {});
+  });
+  const lastRunGone = $derived(lastRunId !== null && deletedRun === lastRunId);
 
   function fieldsOf(t: TaskView["task"]): TaskFields {
     return {
@@ -223,7 +238,7 @@
         </Callout>
       {:else if view.needs_you === "run_waiting"}
         <Callout tone="warn" title={tr("projects.taskDrawer.theRunWaitsFor")}>{tr("projects.taskDrawer.itAskedForAn")}
-          {#if lastRun}<div class="mt-2"><Button size="sm" icon="play" onclick={() => void store.select(lastRun.execution)}>{tr("common.openTheRun")}</Button></div>{/if}
+          {#if lastRun && !lastRunGone}<div class="mt-2"><Button size="sm" icon="play" onclick={() => void store.select(lastRun.execution)}>{tr("common.openTheRun")}</Button></div>{/if}
         </Callout>
       {:else if view.blocked_by.length > 0 && task.state === "in_progress"}
         <Callout tone="info" title={tr("projects.taskDrawer.waitingFor", { value: view.blocked_by.join(', ') })}>{tr("projects.taskDrawer.itsRunStartsBy")}</Callout>
@@ -328,7 +343,11 @@
               <p class="text-xs text-muted">{lastRun.ended_at ? `${OUTCOME[lastRun.outcome][1]} in ${duration(lastRun.started_at, lastRun.ended_at)}` : tr("projects.taskDrawer.started", { value: when(lastRun.started_at) })} · <span class="mono">{usd(lastRun.cost_micros)}</span>{lastRun.note ? tr("projects.taskDrawer.askedTo", { note: lastRun.note }) : ""}</p>
             </div>
             <Badge tone={outcome[0]} live={lastRun.outcome === "running"}>{outcome[1]}</Badge>
-            <Button variant="ghost" size="sm" iconRight="arrow-right" onclick={() => void store.select(lastRun.execution)}>{tr("projects.taskDrawer.openRun")}</Button>
+            {#if lastRunGone}
+              <span class="text-sm text-faint">{tr("projects.taskDrawer.runDeleted")}</span>
+            {:else}
+              <Button variant="ghost" size="sm" iconRight="arrow-right" onclick={() => void store.select(lastRun.execution)}>{tr("projects.taskDrawer.openRun")}</Button>
+            {/if}
           </div>
           {#if runs.length > 1}<p class="text-xs text-muted">{tr("projects.taskDrawer.earlierInAll", { value: runs.length - 1, value2: runs.length === 2 ? "run" : "runs", value3: usd(task.runs.reduce((sum, r) => sum + r.cost_micros, 0)) })}</p>{/if}
         {:else}

@@ -55,6 +55,8 @@ export interface Execution {
   updated_at: number;
   started_at: number | null;
   finished_at: number | null;
+  /** Deleted by a person: only when it was and what it cost are left. */
+  erased?: boolean;
 }
 
 export interface ExecEvent {
@@ -537,6 +539,16 @@ export const stopWatch = (id: string) => invoke<void>("stop_watch", { id });
 export const pauseRun = (id: string) => invoke<Execution>("pause_run", { id });
 export const resumeRun = (id: string) => invoke<Execution>("resume_run", { id });
 export const cancelRun = (id: string, reason?: string) => invoke<Execution>("cancel_run", { id, reason });
+/** Why a run a person asked to delete was left whole. */
+export type KeepReason = "missing" | "sub_run" | "active" | "workflow" | "task" | "report";
+export interface EraseReport {
+  deleted: string[];
+  /** Rows removed, sub-runs included. */
+  records: number;
+  kept: { id: string; why: KeepReason }[];
+}
+export const deleteRuns = (ids: string[], stop: boolean) => invoke<EraseReport>("delete_runs", { ids, stop });
+export const deleteFinishedRuns = () => invoke<EraseReport>("delete_finished_runs");
 export const decideRun = (
   id: string,
   approvalId: string,

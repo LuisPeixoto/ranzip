@@ -258,6 +258,20 @@ time, so it never holds the database for long. Schema 14 adds the `compacted` fl
 The files a person attached to a run are stored with its request, as text with the name and the size ([ADR-0049](adr/0049-files-attached-to-a-run.md)). **Compacting** a run drops that text and keeps the name, the size and the fact that the file was given
 (the preview counts those bytes); **deleting** the run removes everything. An older run has no attachments and is read as before: the field is absent from its stored request.
 
+## Deleting runs
+
+A person can delete any finished run: from **Runs** (one, several selected, or *Delete all finished*), from a run's page, or with
+`zorix delete` ([ADR-0086](adr/0086-deleting-what-a-person-chooses.md)). It is not the same as retention's *delete*, which removes rows by age.
+
+| | |
+|---|---|
+| Removed | The request, instructions, attached files, answer and failure text; events, checkpoints, tool calls, approvals and recall; the record of past work; the tree's shared notes; the run's text inside what later runs recalled; and, when a conversation loses its last run, what was remembered for that conversation and its name |
+| Kept | A row with the ids of the tree, the state, the times, the usage and cost, the agent or team and the model, so spend and budgets do not change. Deliverables a task took, and memories of an agent, a project or everything |
+| Left whole, with the reason | A run that is still going (*Stop and delete* cancels it first), a sub-run, and a run that a running workflow, a task's run in progress or a report being written still needs |
+
+The text leaves the database file too: freed pages are overwritten, the search indexes are optimised and the write-ahead log is
+truncated. Copies elsewhere are out of reach: a backup of the data folder, what a model provider or a service received, and exported files.
+
 ## Backups
 
 Copy the data folder while ZORIX is closed. SQLite files are ordinary files.

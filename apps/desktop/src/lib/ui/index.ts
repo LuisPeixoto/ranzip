@@ -41,6 +41,7 @@ export { default as Callout } from "./Callout.svelte";
 export { default as Card } from "./Card.svelte";
 export { default as Checkbox } from "./Checkbox.svelte";
 export { default as Chip } from "./Chip.svelte";
+export { default as ConfirmDelete } from "./ConfirmDelete.svelte";
 export { default as Divider } from "./Divider.svelte";
 export { default as Dot } from "./Dot.svelte";
 export { default as EmptyState } from "./EmptyState.svelte";

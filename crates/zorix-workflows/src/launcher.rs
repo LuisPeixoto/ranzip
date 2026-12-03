@@ -384,6 +384,10 @@ impl StepLauncher for HubLauncher {
     async fn outcome(&self, id: ExecutionId) -> Result<Outcome, String> {
         let execution = self.engine.get(&self.tenant, id).await.map_err(|e| e.to_string())?;
         let cost = execution.usage.cost_micros;
+        // A run a person deleted has no answer left to hand on.
+        if execution.erased {
+            return Ok(Outcome::Cancelled { cost_micros: cost });
+        }
         Ok(match execution.state {
             ExecutionState::Completed => {
                 let result = execution

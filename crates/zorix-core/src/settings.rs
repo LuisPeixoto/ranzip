@@ -82,6 +82,44 @@ pub struct RetentionReport {
     pub bytes: u64,
 }
 
+/// Why a run a person asked to delete was left whole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeepReason {
+    /// There is no such run (or it was deleted already).
+    Missing,
+    /// It is part of what another run asked for: the run at the top is deleted, with everything under it.
+    SubRun,
+    /// Something in its tree has not finished.
+    Active,
+    /// A workflow that is still going needs it.
+    Workflow,
+    /// A task still counts it as its run in progress.
+    Task,
+    /// A report that is still being written needs it.
+    Report,
+}
+
+/// A run that was not deleted, and why.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptRun {
+    /// The run.
+    pub id: crate::ids::ExecutionId,
+    /// Why it stays.
+    pub why: KeepReason,
+}
+
+/// What deleting runs did (ADR-0086).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EraseReport {
+    /// Runs a person asked for that are gone.
+    pub deleted: Vec<crate::ids::ExecutionId>,
+    /// All the runs that went, the sub-runs included.
+    pub records: u64,
+    /// What stayed.
+    pub kept: Vec<KeptRun>,
+}
+
 /// Where traces go.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
