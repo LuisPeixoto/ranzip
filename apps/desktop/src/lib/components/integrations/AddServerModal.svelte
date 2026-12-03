@@ -5,6 +5,7 @@
   import { type AddServer, type CatalogEntry, errorText } from "../../api.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
   import { BrandLogo, Button, Callout, Field, Icon, Input, KeyValue, Modal, Segmented, Stepper } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** Add a server from the catalogue (`entry`), or one of your own (`entry` is null). */
   let { open = $bindable(false), entry }: { open?: boolean; entry: CatalogEntry | null } = $props();
@@ -29,8 +30,9 @@
   let auth = $state<"none" | "bearer" | "oauth">("none");
   let clientId = $state("");
 
-  $effect(() => {
-    if (open) {
+  onOpen(
+    () => open,
+    () => {
       step = 0;
       busy = false;
       error = null;
@@ -41,8 +43,8 @@
       custom = "stdio";
       command = argsText = envText = cwd = url = clientId = "";
       auth = "none";
-    }
-  });
+    },
+  );
 
   const isStdio = $derived(entry ? entry.transport.kind === "stdio" : custom === "stdio");
   const entryAuth = $derived(entry && entry.transport.kind === "http" ? entry.transport.auth : null);

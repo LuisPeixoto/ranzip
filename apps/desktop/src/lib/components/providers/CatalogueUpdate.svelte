@@ -3,6 +3,7 @@
   import { t } from "../../i18n/index.ts";
   import { providerAccounts } from "../../stores/providers.svelte.ts";
   import { Button, Callout, Modal } from "../../ui/index.ts";
+  import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -11,20 +12,22 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
 
-  $effect(() => {
-    if (!open) return;
-    diff = null;
-    upToDate = false;
-    error = null;
-    busy = true;
-    checkCatalogue()
-      .then((d) => {
-        diff = d;
-        upToDate = d === null;
-      })
-      .catch((e) => (error = errorText(e)))
-      .finally(() => (busy = false));
-  });
+  onOpen(
+    () => open,
+    () => {
+      diff = null;
+      upToDate = false;
+      error = null;
+      busy = true;
+      checkCatalogue()
+        .then((d) => {
+          diff = d;
+          upToDate = d === null;
+        })
+        .catch((e) => (error = errorText(e)))
+        .finally(() => (busy = false));
+    },
+  );
 
   async function keep() {
     busy = true;

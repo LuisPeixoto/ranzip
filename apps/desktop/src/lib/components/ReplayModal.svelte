@@ -4,6 +4,7 @@
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
   import { Button, Field, Modal, Switch } from "../ui/index.ts";
+  import { onOpen } from "../ui/onOpen.svelte.ts";
 
   let { open = $bindable(false), runId }: { open: boolean; runId: string } = $props();
 
@@ -12,13 +13,15 @@
   let live = $state(false);
   let busy = $state(false);
 
-  $effect(() => {
-    if (!open) return;
-    listModels().then(
-      (found) => (choices = found),
-      (e) => toast.err(errorText(e)),
-    );
-  });
+  onOpen(
+    () => open,
+    () => {
+      listModels().then(
+        (found) => (choices = found),
+        (e) => toast.err(errorText(e)),
+      );
+    },
+  );
 
   async function start() {
     busy = true;

@@ -28,13 +28,7 @@
     looked = true;
   }
 
-  $effect(() => {
-    if (open) {
-      previews = [];
-      looked = false;
-      void look();
-    }
-  });
+  // Looked for when the dialog opens, and again when another source is picked.
   $effect(() => {
     void source;
     if (open) void look();
