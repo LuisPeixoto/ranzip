@@ -132,7 +132,11 @@ impl Writer {
         let Some(execution) = self.repository.load(id).await? else { return Ok(false) };
         // An evaluation is a test, not work: it must not turn up later as something that was done.
         // A replay repeats work that is already in the record: remembering it again would count it twice.
-        if execution.replay.is_some() || execution.request.metadata.contains_key(zorix_core::EVAL_LABEL) {
+        // A run a person deleted has nothing left to record.
+        if execution.erased
+            || execution.replay.is_some()
+            || execution.request.metadata.contains_key(zorix_core::EVAL_LABEL)
+        {
             return Ok(false);
         }
         if !matches!(execution.state, ExecutionState::Completed | ExecutionState::Failed | ExecutionState::Cancelled) {
