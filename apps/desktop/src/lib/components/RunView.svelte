@@ -5,12 +5,13 @@
   import { usd } from "../shell.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, Icon, IconButton, KeyValue, List, ListRow, Markdown, ReasoningBlock, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
+  import { Badge, Button, Callout, Card, EmptyState, Icon, IconButton, KeyValue, List, ListRow, Markdown, ReasoningBlock, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
   import { type Execution, type TreeApproval, errorText, runTree, treeApprovals, treeNotes, type TreeNote } from "../api.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { buildTree, totals } from "../tree.ts";
   import ReplayCompare from "./ReplayCompare.svelte";
   import ReplayModal from "./ReplayModal.svelte";
+  import DeleteRuns from "./DeleteRuns.svelte";
   import TreeApprovals from "./agents/TreeApprovals.svelte";
   import ApprovalCard from "./ApprovalCard.svelte";
   import ServerAskCard from "./ServerAskCard.svelte";
@@ -40,6 +41,7 @@
   let waitingBelow = $state<TreeApproval[]>([]);
   let familyError = $state<string | null>(null);
   let replayOpen = $state(false);
+  let deleting = $state(false);
   let notes = $state<TreeNote[]>([]);
   let familyTimer: ReturnType<typeof setTimeout> | null = null;
   const topId = $derived(run?.root ?? run?.id);
@@ -117,7 +119,14 @@
   const resultText = (value: unknown) => (value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value, null, 2));
 </script>
 
-{#if run && detail}
+{#if run?.erased}
+  <div class="h-full overflow-y-auto p-6">
+    <EmptyState icon="trash" title={t("runView.deletedTitle")} text={t("runView.deletedText", { when: ago(run.created_at, store.now), cost: usd(run.usage.cost_micros) })}>
+      {#snippet actions()}<Button icon="history" onclick={() => store.showRuns()}>{t("runView.backToRuns")}</Button>{/snippet}
+    </EmptyState>
+  </div>
+{:else if run && detail}
+  <DeleteRuns bind:open={deleting} runs={[run]} />
   <div class="h-full overflow-y-auto">
     <div class="mx-auto w-full max-w-[1200px] p-6">
       <header class="relative mb-5">
@@ -167,6 +176,7 @@
             {#if run.conversation}
               <Button variant="ghost" icon="message" onclick={() => (run.agent ? store.showAgents(run.agent.slug, "chat", run.conversation ?? null, team) : store.continueConversation())}>{t("runView.continueInChat")}</Button>
             {/if}
+            {#if !run.parent}<Button variant="ghost" icon="trash" onclick={() => (deleting = true)}>{t("common.delete")}</Button>{/if}
           </div>
         </div>
       </header>

@@ -7,6 +7,9 @@ import {
   type AskAgent,
   cancelRun,
   decideRun,
+  deleteFinishedRuns,
+  deleteRuns,
+  type EraseReport,
   errorText,
   type ExecEvent,
   type Execution,
@@ -41,6 +44,7 @@ import {
   watchRun,
   workflowWaits,
 } from "../api.ts";
+import { eraseSummary } from "../deletion.ts";
 import { isFinished } from "../format.ts";
 import { startOfDay } from "../shell.ts";
 import { type AgentTab, agents } from "./agents.svelte.ts";
@@ -382,6 +386,33 @@ class RunsStore {
     if (!id) return;
     await this.#act(() => cancelRun(id, t("stores.runs.cancelledFromTheDesktop")));
     this.#scheduleRefresh(id);
+  }
+
+  /** Delete runs a person confirmed. With `stop`, one still going is cancelled first. True when the question was answered. */
+  async deleteRuns(ids: string[], stop: boolean): Promise<boolean> {
+    return this.#erase(() => deleteRuns(ids, stop));
+  }
+
+  async deleteFinishedRuns(): Promise<boolean> {
+    return this.#erase(() => deleteFinishedRuns());
+  }
+
+  async #erase(work: () => Promise<EraseReport>): Promise<boolean> {
+    let report: EraseReport | null = null;
+    const ok = await this.#act(async () => {
+      report = await work();
+    });
+    if (!ok || !report) {
+      if (this.error) toast.err(this.error);
+      return false;
+    }
+    const { deleted } = report as EraseReport;
+    const { done, left } = eraseSummary(report);
+    if (done) toast.ok(done);
+    if (left) toast.err(left);
+    if (this.selectedId && deleted.includes(this.selectedId)) this.showRuns();
+    await this.refreshList();
+    return true;
   }
 
   async pause(): Promise<void> {
