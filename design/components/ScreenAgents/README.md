@@ -4,3 +4,5 @@ The gallery of agents: face, version, model, eval score, tools, and the last thi
 
 - Built from PageHeader, Chip filters, Input and interactive Cards with Avatar, Badge and Chip.
 - New agent is the primary action; templates are a subtle suggestion beside it.
+- The *Archived* chip lists archived agents; each card then offers **Restore** and **Delete** in its foot. Deleting asks with the
+  confirmation of [ScreenDelete](../ScreenDelete/README.md), naming where the agent is used.

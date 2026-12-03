@@ -4,3 +4,4 @@ Every workflow with its trigger, the result of its last 14 runs, its live versio
 
 - Built from PageHeader, Stat, a table with TriggerChip, run bars, Badge and Switch.
 - Run bars: one bar per run, `ok` finished, `warn` waited for a person, `err` failed. New workflow is primary.
+- Each row ends with a Delete IconButton beside Open. A run of a workflow is deleted from the run's page and from its list of runs.
