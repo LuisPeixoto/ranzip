@@ -131,6 +131,8 @@ pub fn run() {
             commands::stop_watch,
             commands::decide_run,
             commands::cancel_run,
+            commands::delete_runs,
+            commands::delete_finished_runs,
             commands::pause_run,
             commands::resume_run,
             commands::list_providers,

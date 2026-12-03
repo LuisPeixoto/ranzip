@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use tauri::ipc::Channel;
 use zorix_core::{
-    Action, Approval, ApprovalDecision, ApprovalId, Execution, ExecutionDetail, ExecutionEngine, ExecutionEvent,
-    ExecutionId, Grants, Limits, ListFilter, NewExecution, TaskRequest, Timestamp, ToolCallRecord, ToolSpec,
-    tool_grant, workspace_grant,
+    Action, Approval, ApprovalDecision, ApprovalId, EraseReport, Execution, ExecutionDetail, ExecutionEngine,
+    ExecutionEvent, ExecutionId, Grants, Limits, ListFilter, NewExecution, TaskRequest, Timestamp, ToolCallRecord,
+    ToolSpec, tool_grant, workspace_grant,
 };
 use zorix_runtime::{ExecutionSummary, summarize};
 
@@ -366,6 +366,33 @@ pub async fn decide_run(
 pub async fn cancel_run(state: State<'_, AppState>, id: String, reason: Option<String>) -> Result<Execution, UiError> {
     let services = services(&state)?;
     services.engine.cancel(&services.tenant, id_of(&id)?, reason).await.map_err(ui)
+}
+
+/// Delete runs a person chose, each with everything it started (ADR-0086). With `stop`, one that is still going is cancelled first;
+/// without it, it is left and the report says why.
+#[tauri::command]
+pub async fn delete_runs(state: State<'_, AppState>, ids: Vec<String>, stop: bool) -> Result<EraseReport, UiError> {
+    let services = services(&state)?;
+    let ids = ids.iter().map(|id| id_of(id)).collect::<Result<Vec<_>, _>>()?;
+    erase(services, ids, stop).await
+}
+
+/// Delete every run that has finished.
+#[tauri::command]
+pub async fn delete_finished_runs(state: State<'_, AppState>) -> Result<EraseReport, UiError> {
+    let services = services(&state)?;
+    let ids = services.retention.finished_roots(&services.tenant).await.map_err(ui)?;
+    erase(services, ids, false).await
+}
+
+async fn erase(services: &Services, ids: Vec<ExecutionId>, stop: bool) -> Result<EraseReport, UiError> {
+    if stop {
+        zorix_hub::runs::stop_runs(&services.engine, &services.tenant, &ids).await;
+    }
+    // Tasks and reports read what their runs answered before the answers go.
+    services.projects.reconcile().await.map_err(ui)?;
+    services.workforce.reconcile().await.map_err(ui)?;
+    services.retention.erase(&services.tenant, &ids).await.map_err(ui)
 }
 
 #[tauri::command]
