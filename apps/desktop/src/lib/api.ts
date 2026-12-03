@@ -516,7 +516,8 @@ export const detectLocal = () => invoke<DetectedServer[]>("detect_local");
 export const addLocal = (kind: string, url: string) => invoke<void>("add_local", { kind, url });
 export const checkCatalogue = () => invoke<CatalogueDiff | null>("check_catalogue");
 export const applyCatalogue = () => invoke<void>("apply_catalogue");
-export const restartApp = () => invoke<void>("restart_app");
+/** Use what was changed in `providers.toml` outside the app. */
+export const reloadProviders = () => invoke<boolean>("reload_providers");
 /** The key goes straight to the system keychain on the Rust side; nothing keeps it here. */
 export const setProviderKey = (name: string, key: string) => invoke<void>("set_provider_key", { name, key });
 export const removeProviderKey = (name: string) => invoke<boolean>("remove_provider_key", { name });

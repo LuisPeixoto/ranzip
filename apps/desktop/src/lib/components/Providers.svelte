@@ -4,7 +4,7 @@
   import Embeddings from "./Embeddings.svelte";
   import { store } from "../stores/runs.svelte.ts";
   import { onMount } from "svelte";
-  import { type ProviderModel, errorText, listProviderModels, restartApp, setLocalOnly, setModelEnabled, setProviderEnabled } from "../api.ts";
+  import { type ProviderModel, errorText, listProviderModels, setLocalOnly, setModelEnabled, setProviderEnabled } from "../api.ts";
   import { providerAccounts } from "../stores/providers.svelte.ts";
   import { Badge, Button, Callout, Card, Chip, Icon, Input, Modal, PageHeader, Switch } from "../ui/index.ts";
   import AccountsCard from "./providers/AccountsCard.svelte";
@@ -42,7 +42,7 @@
   let providerModels = $state<ProviderModel[]>([]);
   let changeError = $state<string | null>(null);
 
-  onMount(() => providerAccounts.refresh());
+  onMount(() => providerAccounts.open());
 
   let picked = $state<string | null>(null);
   const current = $derived(store.providers.find((p) => p.name === picked) ?? store.providers[0]);
@@ -57,7 +57,7 @@
   async function change(work: () => Promise<void>) {
     try {
       await work();
-      providerAccounts.needRestart();
+      await providerAccounts.changed();
       changeError = null;
     } catch (e) {
       changeError = errorText(e);
@@ -84,12 +84,7 @@
 
     {#if store.error}<Callout tone="err" class="mb-4">{store.error}</Callout>{/if}
     {#if changeError}<Callout tone="err" class="mb-4">{changeError}</Callout>{/if}
-    {#if providerAccounts.restartNeeded}
-      <Callout tone="warn" class="mb-4" title={t("connect.restartNeeded")}>
-        {t("connect.restartNeededWhy")}
-        {#snippet actions()}<Button variant="primary" icon="refresh" onclick={() => restartApp()}>{t("connect.restartNow")}</Button>{/snippet}
-      </Callout>
-    {/if}
+    {#if providerAccounts.error}<Callout tone="err" class="mb-4">{providerAccounts.error}</Callout>{/if}
 
     <div class="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
       <ul class="space-y-2" aria-label={t("providers.providers")}>

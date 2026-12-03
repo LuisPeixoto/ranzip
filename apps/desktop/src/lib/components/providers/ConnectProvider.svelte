@@ -3,6 +3,7 @@
   import { methodText } from "../../connectMethods.ts";
   import { t } from "../../i18n/index.ts";
   import { providerAccounts } from "../../stores/providers.svelte.ts";
+  import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Field, Icon, Input, Modal, Segmented, Select, Switch } from "../../ui/index.ts";
 
   /** `provider` adds an account to a provider that exists; without it a service is chosen from the catalogue. */
@@ -107,8 +108,8 @@
         approving = outcome.command;
         return;
       }
-      providerAccounts.needRestart();
-      await providerAccounts.refresh();
+      await providerAccounts.changed();
+      toast.ok(t("connect.providerReady", { name: outcome.provider }));
       open = false;
       onconnected?.();
     } catch (e) {

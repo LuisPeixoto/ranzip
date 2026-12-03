@@ -155,7 +155,7 @@ pub fn run() {
             provider_commands::add_local,
             provider_commands::check_catalogue,
             provider_commands::apply_catalogue,
-            provider_commands::restart_app,
+            provider_commands::reload_providers,
             integration_commands::mcp_list,
             integration_commands::mcp_server,
             integration_commands::mcp_catalog,
