@@ -28,6 +28,7 @@
   import { buildThread, canSend, openRun } from "../../thread.ts";
   import { Avatar, Badge, Button, Card, ChatBubble, Chip, Composer, DelegationCard, ReasoningBlock, Icon, KeyValue, Markdown, ToolCallCard } from "../../ui/index.ts";
   import { usd } from "../../shell.ts";
+  import ConversationList from "./ConversationList.svelte";
   import TreeApprovals from "./TreeApprovals.svelte";
   import { AttachedFiles } from "../../stores/attachments.svelte.ts";
   import AtMenu from "../attachments/AtMenu.svelte";
@@ -181,6 +182,13 @@
     await loadRuns();
   }
 
+  /** A conversation was named or deleted: read the list again, and leave the one in view if it is gone. */
+  async function changed(gone: string[]) {
+    await loadThreads();
+    if (active && gone.includes(active) && !threads.some((c) => c.conversation === active)) await select(null);
+    else if (gone.length) await loadRuns();
+  }
+
   async function send(text: string) {
     sending = true;
     try {
@@ -244,26 +252,7 @@
 </script>
 
 <div class="flex h-full min-h-0">
-  <aside class="flex w-64 shrink-0 flex-col border-r border-line bg-panel-2" aria-label={tr("agents.agentChat.conversations")}>
-    <div class="p-3">
-      <Button class="w-full" icon="plus" variant="secondary" onclick={() => select(null)}>{tr("agents.agentChat.newChat")}</Button>
-    </div>
-    <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-      {#each threads as t (t.conversation)}
-        <button
-          type="button"
-          class="mb-0.5 block w-full rounded-lg px-2.5 py-2 text-left transition duration-150 hover:bg-hover {active === t.conversation ? 'bg-accent-soft' : ''}"
-          aria-current={active === t.conversation ? "true" : undefined}
-          onclick={() => select(t.conversation)}
-        >
-          <span class="block truncate text-md font-medium">{shorten(t.title, 48)}</span>
-          <span class="mt-0.5 flex justify-between text-xs text-muted"><span>{tr("agents.agentChat.messageCount", { count: t.runs })}</span><span class="tnum">{ago(t.last_at)}</span></span>
-        </button>
-      {:else}
-        <p class="px-2.5 py-2 text-sm text-muted">{tr("agents.agentChat.noConversationsYet")}</p>
-      {/each}
-    </nav>
-  </aside>
+  <ConversationList {slug} {threads} {active} onselect={(id) => void select(id)} onchanged={changed} />
 
   <section class="flex min-w-0 flex-1 flex-col">
     <div bind:this={scroller} {onscroll} class="min-h-0 flex-1 overflow-y-auto" role="log" aria-live="polite" aria-label={tr("agents.agentChat.conversationWith", { name: spec.name })}>
