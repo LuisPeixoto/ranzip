@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { eraseSummary } from "./deletion.ts";
+import { eraseSummary, providerSummary } from "./deletion.ts";
 
 test("a deletion says what went and, once for each reason, why the rest stayed", () => {
   assert.deepEqual(eraseSummary({ deleted: ["a"], records: 1, kept: [] }), { done: "Deleted 1 run", left: null });
@@ -28,3 +28,18 @@ test("nothing deleted claims nothing", () => {
     left: "1 run was left: there is no such run",
   });
 });
+
+const nothingElse = { built_in: false, accounts: [], key: false, routes_changed: [], routes_removed: [], aliases_removed: [], agents: [], embeddings: false };
+
+test("removing a provider names what goes with it and who uses it", () => {
+  const plain = providerSummary(nothingElse);
+  assert.deepEqual(plain.gone, ["The provider and its settings in providers.toml"]);
+  assert.equal(plain.warning, null);
+  const busy = providerSummary({ ...nothingElse, built_in: true, accounts: ["work", "ci"], key: true, aliases_removed: ["cheap"], agents: ["Writer"], embeddings: true });
+  assert.equal(busy.gone[0], "The provider, until you bring it back from Add provider");
+  assert.ok(busy.gone.includes("2 accounts and their secrets: work, ci"), busy.gone.join("; "));
+  assert.ok(busy.gone.includes("Aliases: cheap"));
+  assert.match(busy.warning ?? "", /^1 agent uses it: Writer\./);
+  assert.match(busy.warning ?? "", /search by meaning/);
+});
+

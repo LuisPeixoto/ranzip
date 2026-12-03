@@ -4,3 +4,4 @@ Where models come from: providers with their keys and health, the models each of
 
 - Built from List, Card, Field (masked key in mono), a model table, Chip chains for routes, StatusPill and Badge.
 - Keys are shown masked with a keychain badge; Remove key is a danger button with a confirmation Modal.
+- **Remove provider** is on the provider's card, built-in ones included; its confirmation names the accounts, keys, routes, aliases and agents it touches (the dialog of Delete).

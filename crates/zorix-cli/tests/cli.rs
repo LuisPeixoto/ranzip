@@ -1337,3 +1337,42 @@ fn a_conversation_is_named_listed_and_deleted_with_its_runs() {
     assert!(text(&out.stderr).contains("Deleted 2 runs"), "{}", text(&out.stderr));
     assert_eq!(list().as_array().map(Vec::len), Some(0));
 }
+
+#[test]
+fn a_provider_is_removed_only_after_a_yes_and_a_built_in_one_can_come_back() {
+    let z = Zorix::new();
+    std::fs::create_dir_all(z.home()).unwrap();
+    let file = z.home().join("providers.toml");
+    std::fs::write(
+        &file,
+        "[[provider]]\nname = \"acme\"\nkind = \"openai-chat\"\nbase_url = \"https://api.acme.example/v1\"\n\n[alias]\ncheap = \"acme/small\"\n",
+    )
+    .unwrap();
+    let keys = z.dir.path().join("secrets.json");
+    let vars = [("ZORIX_TEST_SECRETS_FILE", keys.to_str().unwrap())];
+    let stored = z.run_env(&["provider", "set-key", "acme", "--stdin"], "sk-acme-0123456789abcdef\n", &vars);
+    assert_eq!(code(&stored), 0, "{}", text(&stored.stderr));
+
+    let asked = z.run_env(&["provider", "remove", "acme"], "y\n", &vars);
+    assert_eq!(code(&asked), 1, "with no terminal to ask on, nothing is removed");
+    let said = text(&asked.stderr);
+    assert!(said.contains("aliases: cheap") && said.contains("the key kept under its name"), "{said}");
+    assert!(!said.contains("sk-acme"), "{said}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("acme"));
+
+    let removed = z.run_env(&["provider", "remove", "acme", "--yes"], "", &vars);
+    assert_eq!(code(&removed), 0, "{}", text(&removed.stderr));
+    assert!(!std::fs::read_to_string(&file).unwrap().contains("acme"));
+    assert!(!std::fs::read_to_string(&keys).unwrap().contains("sk-acme"));
+
+    let names = || -> Vec<String> {
+        let out = z.run_env(&["provider", "list"], "", &vars);
+        text(&out.stdout).lines().filter_map(|l| l.split_whitespace().next().map(str::to_string)).collect()
+    };
+    assert_eq!(code(&z.run_env(&["provider", "remove", "gemini", "--yes"], "", &vars)), 0);
+    assert!(!names().contains(&"gemini".to_string()));
+    let again = z.run_env(&["provider", "remove", "gemini", "--yes"], "", &vars);
+    assert!(text(&again.stderr).contains("There is no provider called"), "{}", text(&again.stderr));
+    assert_eq!(code(&z.run_env(&["provider", "enable", "gemini"], "", &vars)), 0);
+    assert!(names().contains(&"gemini".to_string()));
+}

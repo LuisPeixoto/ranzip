@@ -28,8 +28,8 @@ pub use bedrock::{BedrockGateway, BedrockOptions};
 pub use catalog::{CacheTtl, Catalog, Latency, ModelInfo, ModelKind, Price};
 pub use claude_code::ClaudeCodeGateway;
 pub use config::{
-    CHAT_PRESETS, Capability, Order, Policy, ProviderConfig, ProviderKind, ProvidersConfig, RouteConfig, Selector,
-    Timeouts, ValueRef, config_path,
+    CHAT_PRESETS, Capability, Order, Policy, ProviderConfig, ProviderKind, ProvidersConfig, Removal, RouteConfig,
+    Selector, Timeouts, ValueRef, config_path, is_built_in,
 };
 pub use embed::{EMBEDDING_MODELS, EmbeddingChoice, EmbeddingModel};
 pub use gemini::{GeminiGateway, GeminiOptions};

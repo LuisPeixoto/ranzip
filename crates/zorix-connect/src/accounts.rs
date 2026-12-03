@@ -120,6 +120,15 @@ fn now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
+/// What forgetting a provider took.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Forgotten {
+    /// The labels of the accounts that were removed.
+    pub accounts: Vec<String>,
+    /// Whether a key was kept under the provider's name.
+    pub key: bool,
+}
+
 /// An environment variable name: uppercase letters, digits and `_`.
 pub fn valid_variable(name: &str) -> bool {
     !name.is_empty()
@@ -462,6 +471,27 @@ impl Connect {
         // A secret that cannot be removed is reported: leaving a key behind unannounced would be worse than failing.
         self.keychain.remove(&account.id)?;
         Ok(account)
+    }
+
+    /// Whether a key is kept under the provider's own name (as `set-key` keeps it).
+    pub fn has_own_key(&self, provider: &str) -> Result<bool, ConnectError> {
+        validate_name(provider)?;
+        Ok(self.keychain.get(provider)?.is_some())
+    }
+
+    /// Forget what is kept for a provider that is going: its accounts and their secrets, the key under its name, the
+    /// approvals of its commands and the models it listed. Keys in environment variables are the person's and stay. A
+    /// secret that cannot be removed stops this, with what went before it already gone.
+    pub fn forget_provider(&self, provider: &str) -> Result<Forgotten, ConnectError> {
+        self.check_provider(provider)?;
+        let mut forgotten = Forgotten::default();
+        for account in self.accounts.list(Some(provider))? {
+            self.disconnect(&account.id)?;
+            forgotten.accounts.push(account.label);
+        }
+        forgotten.key = self.keychain.remove(provider)?;
+        self.accounts.forget_provider(provider)?;
+        Ok(forgotten)
     }
 
     fn check_provider(&self, provider: &str) -> Result<(), ConnectError> {

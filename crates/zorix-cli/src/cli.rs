@@ -1704,6 +1704,16 @@ pub struct ModelRefArg {
     pub model: String,
 }
 
+/// Options for `provider remove`.
+#[derive(Debug, Args)]
+pub struct ProviderRemoveArgs {
+    /// The provider, as `zorix provider list` shows it.
+    pub name: String,
+    /// Remove it without asking.
+    #[arg(long)]
+    pub yes: bool,
+}
+
 /// What `zorix provider` does.
 #[derive(Debug, Subcommand)]
 pub enum ProviderCommand {
@@ -1727,7 +1737,9 @@ pub enum ProviderCommand {
     Disconnect(AccountArg),
     /// Change the label of an account.
     Rename(RenameArgs),
-    /// Turn a provider on.
+    /// Remove a provider, with its accounts and keys and the routes and aliases that only pointed at it.
+    Remove(ProviderRemoveArgs),
+    /// Turn a provider on. A built-in one that was removed comes back.
     Enable(NameArg),
     /// Turn a provider off without removing it.
     Disable(NameArg),

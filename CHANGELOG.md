@@ -9,6 +9,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 - Rename and delete agent conversations, one or all of them, from the chat or with `zorix conversation`, with a choice to forget what was remembered from them.
 - Providers, keys, accounts, turned-off models, *local only* and a new catalogue are used from the next call on: the desktop app no longer asks to be restarted ([#139](https://github.com/LuisPeixoto/zorix/issues/139)).
+- Remove any provider, built-in ones included, with its accounts and keys, from **Providers** or with `zorix provider remove`. It says first what goes, which routes and aliases change and which agents use it; **Add provider** brings a built-in one back ([connections](docs/connections.md#removing-a-provider)). ZORIX 0.15 cannot read a `providers.toml` with a removed built-in provider.
 - Delete runs: one from its page or the list, several selected, or every finished one (`zorix delete`). What they asked, read and answered is removed for good, including from the database file; when they were and what they cost stay, so spend and budgets do not change. A run that is still going is stopped first, and one a workflow or a task still needs is left with the reason ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
 
 ### Fixed

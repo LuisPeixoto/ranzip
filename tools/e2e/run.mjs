@@ -27,9 +27,10 @@ for (const scenario of scenarios) {
   const home = mkdtempSync(join(tmpdir(), "zorix-e2e-"));
   // A scenario may fill the data folder with the command line before the app opens it.
   scenario.setup?.(home);
-  // The driver starts the app, so the app inherits the driver's environment: a throwaway data folder, never the person's own.
+  // The driver starts the app, so the app inherits the driver's environment: a throwaway data folder, never the person's own,
+  // and keys from the environment only, never the keychain of whoever runs this.
   const driver = spawn("tauri-driver", [...(nativeDriver ? ["--native-driver", nativeDriver] : []), "--port", String(PORT)], {
-    env: { ...process.env, ZORIX_HOME: home },
+    env: { ...process.env, ZORIX_HOME: home, ZORIX_SECRETS: "env" },
     stdio: ["ignore", "inherit", "inherit"],
   });
   let session;

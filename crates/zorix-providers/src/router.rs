@@ -216,9 +216,11 @@ impl Router {
         }
     }
 
-    /// Every model known so far.
+    /// Every model known so far, of the providers that were not removed.
     pub fn known_models(&self) -> Vec<ModelInfo> {
-        self.table().catalog.read().list().cloned().collect()
+        let table = self.table();
+        let catalog = table.catalog.read();
+        catalog.list().filter(|m| !table.config.removed.contains(&m.provider)).cloned().collect()
     }
 
     /// Turn what a person typed into candidates. `phase` picks the route's list for that phase, when it has one.
