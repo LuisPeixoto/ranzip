@@ -123,6 +123,17 @@ pub struct EraseReport {
     pub forgotten: u64,
 }
 
+/// What deleting a run of a workflow, or a whole workflow, did (ADR-0086). Everything goes or nothing does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkflowErase {
+    /// Runs of the workflow that are gone, those they started in other workflows included.
+    pub runs: u64,
+    /// Agent and team runs whose content went with them.
+    pub executions: u64,
+    /// Why nothing was deleted.
+    pub kept: Option<KeepReason>,
+}
+
 /// Where traces go.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

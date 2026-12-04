@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
-  import type { Overview } from "../../api.ts";
-  import { Avatar, Badge } from "../../ui/index.ts";
+  import { type Overview, errorText, workerFire } from "../../api.ts";
+  import { toast } from "../../stores/toast.svelte.ts";
+  import { workforce } from "../../stores/workforce.svelte.ts";
+  import { Avatar, Badge, ConfirmDelete, IconButton } from "../../ui/index.ts";
   import { STATUS_TEXT, evalText, levelLabel, money, onTimeText } from "../../workforce.ts";
 
   let { overview, selected, onselect }: { overview: Overview; selected: string | null; onselect: (id: string) => void } = $props();
@@ -21,6 +23,26 @@
     walk(null, 0, new Set());
     return out;
   });
+  // Letting a worker go from its row.
+  let doomed = $state({ agent: "", name: "" });
+  let confirming = $state(false);
+  let busy = $state(false);
+
+  async function letGo() {
+    busy = true;
+    try {
+      await workerFire(doomed.agent);
+      toast.ok(t("workforce.workerPage.wasLetGo", { name: doomed.name }));
+      if (workforce.selected === doomed.agent) workforce.selected = null;
+      confirming = false;
+      await workforce.refresh();
+    } catch (e) {
+      toast.err(errorText(e));
+    } finally {
+      busy = false;
+    }
+  }
+
   const dept = (slug: string) => overview.settings.departments.find((d) => d.slug === slug)?.name ?? slug;
   const nameOf = (slug: string | null) => (slug === null ? t("common.you") : (overview.workers.find((w) => w.worker.agent === slug)?.name ?? slug));
 </script>
@@ -38,6 +60,7 @@
           <th scope="col" class="px-3.5 py-2.5 font-semibold">{t("common.onTime")}</th>
           <th scope="col" class="px-3.5 py-2.5 font-semibold">{t("workforce.workerList.eval")}</th>
           <th scope="col" class="px-3.5 py-2.5 font-semibold">{t("workforce.workerList.week")}</th>
+          <th scope="col" class="w-12 px-3.5 py-2.5"><span class="sr-only">{t("deletion.worker.confirm")}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -65,9 +88,14 @@
             <td class="tnum px-3.5 py-2">{onTimeText(v.figures.on_time_done, v.figures.on_time_all)}</td>
             <td class="tnum px-3.5 py-2">{evalText(v.own.eval)}</td>
             <td class="tnum px-3.5 py-2">{money(v.figures.week_micros)}</td>
+            <td class="px-3.5 py-2 text-right">
+              <IconButton size="sm" icon="trash" label={t("deletion.worker.remove", { name: v.name })} onclick={(e) => { e.stopPropagation(); doomed = { agent: w.agent, name: v.name }; confirming = true; }} />
+            </td>
           </tr>
         {/each}
       </tbody>
     </table>
   </div>
 </div>
+
+<ConfirmDelete bind:open={confirming} title={t("deletion.worker.title", { name: doomed.name })} confirmLabel={t("deletion.worker.confirm")} gone={[t("deletion.worker.gone")]} kept={[t("deletion.worker.kept")]} {busy} onconfirm={letGo} />

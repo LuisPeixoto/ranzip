@@ -7,11 +7,14 @@ use std::path::Path;
 use zorix_agents::diff::{DiffLine, diff};
 use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 
+use serde::Serialize;
 use zorix_core::{
-    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EvalCase, NewExecution, SkillApproval, SkillPackage,
-    SkillRecord, SystemClock,
+    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EraseReport, EvalCase, EvalRunId, ExecutionEngine,
+    MemoryStore, NewExecution, OrgStore, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock,
+    WorkflowSpec, WorkflowStore,
 };
 use zorix_sandbox::container::{PYTHON_IMAGE, container_runtime, ensure_image};
+use zorix_store::SqliteRetention;
 
 use crate::{Hub, HubError};
 
@@ -24,6 +27,68 @@ pub struct SkillPackagesState {
     pub approval: Option<SkillApproval>,
     /// Whether every package file is here and unchanged.
     pub present: bool,
+}
+
+/// What deleting an agent would take with it, and where it is used.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct AgentUses {
+    /// Teams it leads or is a member of, by name.
+    pub teams: Vec<String>,
+    /// Workflows whose draft or published steps name it.
+    pub workflows: Vec<String>,
+    /// Other agents that may ask it.
+    pub delegators: Vec<String>,
+    /// It works in the organisation.
+    pub worker: bool,
+    /// Workers that answer to it: they move to somebody else before it can go.
+    pub reports: Vec<String>,
+    /// The department it leads: another lead is chosen before it can go.
+    pub leads: Option<String>,
+    /// Its conversations.
+    pub conversations: u32,
+    /// Runs of those conversations that are still going.
+    pub running: u32,
+    /// What it remembers for itself.
+    pub memories: u32,
+}
+
+/// Where an agent can be used, besides the agents themselves.
+#[derive(Clone, Copy)]
+pub struct AgentPlaces<'a> {
+    /// The workflows.
+    pub workflows: &'a dyn WorkflowStore,
+    /// The organisation.
+    pub org: &'a dyn OrgStore,
+    /// What is remembered.
+    pub memory: &'a dyn MemoryStore,
+    /// The runs.
+    pub retention: &'a SqliteRetention,
+}
+
+/// What goes with an agent besides its versions and evaluations.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DeleteAgent {
+    /// Its conversations, runs still going included.
+    pub conversations: bool,
+    /// What it remembers for itself.
+    pub memory: bool,
+}
+
+/// What deleting an agent removed besides the agent.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct AgentDeleted {
+    /// What happened to its conversations, when they were asked for.
+    pub runs: EraseReport,
+    /// Memories removed.
+    pub forgotten: u64,
+}
+
+fn names_agent(spec: &WorkflowSpec, slug: &AgentSlug) -> bool {
+    spec.steps.iter().any(|s| match &s.kind {
+        StepKind::Agent { agent, .. } | StepKind::Loop { agent, .. } => agent == slug,
+        StepKind::Event { agent, .. } => agent.as_ref().is_some_and(|a| a.as_str() == slug.as_str()),
+        _ => false,
+    })
 }
 
 /// What importing a file did.
@@ -230,6 +295,100 @@ impl Hub {
         let (agent, _) = self.agent(slug).await?;
         self.agents.set_archived(&self.tenant, agent.id, archived).await?;
         Ok(Agent { archived, ..agent })
+    }
+
+    /// What deleting an agent would take with it, and where it is used.
+    pub async fn agent_uses(&self, slug: &str, places: AgentPlaces<'_>) -> Result<AgentUses, HubError> {
+        let (agent, _) = self.agent(slug).await?;
+        let own = agent.slug.clone();
+        let mut uses = AgentUses::default();
+        for team in self.agents.teams(&self.tenant).await? {
+            if team.lead == own || team.members.contains(&own) {
+                uses.teams.push(team.name);
+            }
+        }
+        for workflow in places.workflows.workflows(&self.tenant).await? {
+            let live = match workflow.live_version {
+                Some(v) => places.workflows.version(&self.tenant, workflow.id, v).await?,
+                None => None,
+            };
+            if names_agent(&workflow.draft, &own) || live.is_some_and(|v| names_agent(&v.spec, &own)) {
+                uses.workflows.push(workflow.slug.to_string());
+            }
+        }
+        let asks = format!("agent:{own}");
+        for other in self.agents.agents(&self.tenant, false).await?.into_iter().filter(|a| a.id != agent.id) {
+            if let Some(version) = self.agents.version(&self.tenant, other.id, other.current_version).await?
+                && version.spec.access.iter().any(|a| a.trim() == asks)
+            {
+                uses.delegators.push(other.slug.to_string());
+            }
+        }
+        let workers = places.org.workers(&self.tenant).await?;
+        if workers.iter().any(|w| w.agent == own && w.kind.is_agent()) {
+            uses.worker = true;
+            uses.reports =
+                workers.iter().filter(|w| w.reports_to.as_ref() == Some(&own)).map(|w| w.agent.to_string()).collect();
+            uses.leads = places
+                .org
+                .settings(&self.tenant)
+                .await?
+                .departments
+                .into_iter()
+                .find(|d| d.lead.as_ref() == Some(&own))
+                .map(|d| d.name);
+        }
+        (uses.conversations, uses.running) = places.retention.conversation_counts(&self.tenant, agent.id).await?;
+        uses.memories = places.memory.scope_memories(&self.tenant, &Scope::Agent(agent.id)).await?.len() as u32;
+        Ok(uses)
+    }
+
+    /// Delete an agent, with its conversations and what it remembers when the person asks for that. An agent that works in the
+    /// organisation is let go first, by the caller.
+    pub async fn delete_agent(
+        &self,
+        slug: &str,
+        options: DeleteAgent,
+        engine: &dyn ExecutionEngine,
+        retention: &SqliteRetention,
+        memory: &dyn MemoryStore,
+    ) -> Result<AgentDeleted, HubError> {
+        let (agent, _) = self.agent(slug).await?;
+        let mut done = AgentDeleted::default();
+        if options.conversations {
+            let ids = retention.conversation_roots(&self.tenant, None, Some(agent.id)).await?;
+            crate::runs::stop_runs(engine, &self.tenant, &ids).await;
+            done.runs = retention.erase(&self.tenant, &ids).await?;
+        }
+        if options.memory {
+            for id in memory.scope_memories(&self.tenant, &Scope::Agent(agent.id)).await? {
+                done.forgotten += u64::from(memory.forget(&self.tenant, id).await?);
+            }
+        }
+        self.agents.remove_agent(&self.tenant, agent.id).await?;
+        Ok(done)
+    }
+
+    /// Delete an evaluation run with the runs its cases made; only what they cost stays. One whose cases are still going is
+    /// refused: it is cancelled first.
+    pub async fn delete_eval_run(
+        &self,
+        id: EvalRunId,
+        engine: &dyn ExecutionEngine,
+        retention: &SqliteRetention,
+    ) -> Result<EraseReport, HubError> {
+        let gone = || HubError::new("There is no such evaluation run.");
+        let found = self.agents.eval_run(&self.tenant, id).await?.ok_or_else(gone)?;
+        let (ids, going) = retention.eval_roots(&self.tenant, id).await?;
+        if found.status == "running" && going > 0 {
+            return Err(HubError::new("This evaluation is still running. Cancel it first."));
+        }
+        // The record goes first, so an evaluation that is between two cases finds it gone and stops.
+        if !self.agents.remove_eval_run(&self.tenant, id).await? {
+            return Err(gone());
+        }
+        crate::runs::stop_runs(engine, &self.tenant, &ids).await;
+        Ok(retention.erase(&self.tenant, &ids).await?)
     }
 
     /// Delete an agent with its versions and evaluation cases. What it remembered stays until a person forgets it.

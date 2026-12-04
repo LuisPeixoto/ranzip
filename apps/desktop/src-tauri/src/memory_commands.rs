@@ -215,6 +215,16 @@ pub async fn forget_memory(state: State<'_, AppState>, id: String) -> Result<boo
     Ok(removed)
 }
 
+/// Delete the record of past work a run left; later runs no longer recall it. The run itself stays.
+#[tauri::command]
+pub async fn forget_work(state: State<'_, AppState>, execution: String) -> Result<bool, UiError> {
+    let services = state.services()?;
+    let id: ExecutionId = execution.parse().map_err(|e: zorix_core::IdError| e.to_string())?;
+    let removed = services.memory_store.forget_operation(&services.tenant, id).await.map_err(ui)?;
+    services.memory.recall().invalidate_all();
+    Ok(removed)
+}
+
 /// What memory put into a run's context: the frozen recall and what each part cost.
 #[tauri::command]
 pub async fn run_context(state: State<'_, AppState>, id: String) -> Result<Value, UiError> {

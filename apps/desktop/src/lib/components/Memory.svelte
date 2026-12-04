@@ -2,15 +2,17 @@
   import { t } from "../i18n/index.ts";
   import { onMount } from "svelte";
 
+  import ForgetMemories from "./ForgetMemories.svelte";
   import History from "./History.svelte";
   import MemoryProposals from "./MemoryProposals.svelte";
 
-  import { type MemoryRow, errorText, memoryUsage } from "../api.ts";
+  import type { MemoryRow } from "../api.ts";
   import { ago } from "../format.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
-  import { Badge, Button, Callout, Card, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Tabs, Textarea } from "../ui/index.ts";
+  import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Tabs, Textarea } from "../ui/index.ts";
+  import { SvelteSet } from "svelte/reactivity";
 
   let tab = $state(store.startTab);
   let scope = $state("all");
@@ -95,26 +97,25 @@
     }
   }
 
-  // Deleting names the runs that used the memory: what they already received cannot be taken back.
-  let doomed = $state<MemoryRow | null>(null);
-  let doomedRuns = $state<string[]>([]);
-  let confirm = $state(false);
+  // Forgetting one or several. Only what is both ticked and shown goes, so a filter never hides what is about to be deleted.
+  const picked = new SvelteSet<string>();
+  const chosen = $derived(rows.filter((m) => picked.has(m.id)));
+  let doomed = $state<MemoryRow[]>([]);
+  let forgetting = $state(false);
 
-  async function askDelete(m: MemoryRow) {
-    try {
-      doomedRuns = await memoryUsage(m.id);
-    } catch (e) {
-      doomedRuns = [];
-      store.error = errorText(e);
-    }
-    doomed = m;
-    confirm = true;
+  function askForget(which: MemoryRow[]) {
+    doomed = which;
+    forgetting = true;
   }
 
-  async function reallyDelete() {
-    if (doomed) await store.deleteFact(doomed.id, true);
-    confirm = false;
-    doomed = null;
+  function tick(id: string, on: boolean) {
+    if (on) picked.add(id);
+    else picked.delete(id);
+  }
+
+  async function forgotten() {
+    picked.clear();
+    await store.refreshMemory(true);
   }
 
   const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -183,10 +184,20 @@
         />
     {/if}
 
+    {#if chosen.length}
+      <div class="raised sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel px-3.5 py-2.5" role="region" aria-label={t("memory.selection")}>
+        <span class="flex-1 text-sm font-medium">{t("memory.selected", { count: chosen.length })}</span>
+        <Button size="sm" onclick={() => rows.forEach((m) => picked.add(m.id))}>{t("memory.selectAll", { count: rows.length })}</Button>
+        <Button size="sm" onclick={() => picked.clear()}>{t("common.cancel")}</Button>
+        <Button size="sm" variant="danger" icon="trash" onclick={() => askForget(chosen)}>{t("memory.forgetCount", { count: chosen.length })}</Button>
+      </div>
+    {/if}
+
     <div class="space-y-3">
       {#each rows as m (m.id)}
         <Card class={m.status === "active" ? "" : "opacity-65"}>
           <div class="flex items-start justify-between gap-4">
+            <Checkbox class="mt-1 shrink-0" checked={picked.has(m.id)} onchange={(e) => tick(m.id, e.currentTarget.checked)} aria-label={t("memory.select", { content: m.content })} />
             <div class="min-w-0 flex-1">
               <p class="selectable text-md leading-relaxed break-words">{m.content}</p>
               <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -207,10 +218,10 @@
               <div class="flex shrink-0 gap-1.5">
                 {#if m.stale_days}<Button size="sm" icon="check" onclick={() => store.changeFact({ id: m.id, confirm: true }, true)}>{t("memory.stillTrue")}</Button>{/if}
                 <Button size="sm" icon="edit" onclick={() => openEdit(m)}>{t("memory.edit")}</Button>
-                <Button size="sm" variant="danger" icon="trash" onclick={() => askDelete(m)}>{t("memory.forget")}</Button>
+                <Button size="sm" variant="danger" icon="trash" onclick={() => askForget([m])}>{t("memory.forget")}</Button>
               </div>
             {:else}
-              <Button size="sm" variant="danger" icon="trash" onclick={() => askDelete(m)}>{t("memory.forget")}</Button>
+              <Button size="sm" variant="danger" icon="trash" onclick={() => askForget([m])}>{t("memory.forget")}</Button>
             {/if}
           </div>
         </Card>
@@ -267,18 +278,4 @@
   {/snippet}
 </Modal>
 
-<Modal bind:open={confirm} title={t("memory.forgetThis")} icon="trash" size="md">
-  {#if doomed}
-    <p class="selectable text-md">{doomed.content}</p>
-    <p class="mt-3 text-sm text-muted">{t("memory.itIsDeletedFrom")}</p>
-    {#if doomedRuns.length}
-      <Callout tone="warn" class="mt-3">
-        {t("memory.itWasUsedIn", { length: doomedRuns.length })}
-      </Callout>
-    {/if}
-  {/if}
-  {#snippet footer()}
-    <Button onclick={() => (confirm = false)}>{t("common.keepIt")}</Button>
-    <Button variant="danger" icon="trash" loading={store.busy} onclick={reallyDelete}>{t("memory.forget")}</Button>
-  {/snippet}
-</Modal>
+<ForgetMemories bind:open={forgetting} items={doomed} ondone={forgotten} />

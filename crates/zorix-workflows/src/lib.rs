@@ -27,4 +27,5 @@ pub use launcher::{
 pub use runtime::{DEFAULT_WEBHOOK_ADDRESS, Workflows, parse_address};
 pub use service::{
     Card, DiffLine, Figures, Health, Imported, Missing, StepHistory, Template, WorkflowFile, WorkflowService,
+    WorkflowUses,
 };

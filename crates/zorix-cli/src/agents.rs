@@ -13,17 +13,19 @@ use zorix_agents::skills::packages::Requirement;
 use zorix_agents::skills::parse_skill_md;
 use zorix_agents::{AgentCard, format};
 use zorix_core::{
-    AgentSpec, AgentStore, EvalCase, EvalRun, EvalRunId, ExecutionEngine, ModelGateway, TenantId, Timestamp,
+    AgentSlug, AgentSpec, AgentStore, EvalCase, EvalRun, EvalRunId, ExecutionEngine, ModelGateway, TenantId, Timestamp,
 };
 use zorix_hub::Hub;
-use zorix_hub::agents::Imported;
+use zorix_hub::agents::{AgentPlaces, AgentUses, DeleteAgent, Imported};
+use zorix_store::{SqliteMemoryStore, SqliteOrgStore, SqliteRetention, SqliteWorkflowStore, database_path};
 
 use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
 use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
     AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs,
-    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillApproveArgs,
-    SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalRunDeleteArgs, EvalSuiteArgs, ModelArgs,
+    SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand,
+    TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::integrations::ask_yes;
@@ -56,6 +58,10 @@ fn tenant_of(hub: &Hub) -> TenantId {
 // zorix agent
 
 pub async fn agent(home: &Path, tenant: &TenantId, printer: Printer, command: AgentCommand) -> Result<Exit, CliError> {
+    let command = match command {
+        AgentCommand::Remove(args) => return remove(home, tenant, printer, args).await,
+        other => other,
+    };
     let hub = open_hub(home, tenant)?;
     match command {
         AgentCommand::List(args) => list(&hub, printer, args).await,
@@ -68,7 +74,7 @@ pub async fn agent(home: &Path, tenant: &TenantId, printer: Printer, command: Ag
         AgentCommand::Diff(args) => diff(&hub, printer, args).await,
         AgentCommand::Rollback(args) => rollback(&hub, printer, args).await,
         AgentCommand::Archive(args) => archive(&hub, printer, args).await,
-        AgentCommand::Remove(args) => remove(&hub, printer, args).await,
+        AgentCommand::Remove(_) => unreachable!("handled above"),
         AgentCommand::Add(args) => add(&hub, printer, args).await,
         AgentCommand::Templates => templates(&hub, printer).await,
     }
@@ -343,21 +349,96 @@ async fn archive(hub: &Hub, printer: Printer, args: AgentArchiveArgs) -> Result<
     Ok(Exit::Done)
 }
 
-async fn remove(hub: &Hub, printer: Printer, args: AgentRemoveArgs) -> Result<Exit, CliError> {
-    hub.agent(&args.agent).await?;
-    if !args.yes {
+async fn remove(home: &Path, tenant: &TenantId, printer: Printer, args: AgentRemoveArgs) -> Result<Exit, CliError> {
+    let database = database_path(home);
+    let retention = SqliteRetention::open(&database)?;
+    let memory = SqliteMemoryStore::open(&database)?;
+    let uses = {
+        let workflows = SqliteWorkflowStore::open(&database)?;
+        let org = SqliteOrgStore::open(&database)?;
+        let places = AgentPlaces { workflows: &workflows, org: &org, memory: &memory, retention: &retention };
+        open_hub(home, tenant)?.agent_uses(&args.agent, places).await?
+    };
+    let agent = &args.agent;
+    if !uses.reports.is_empty() {
         return Err(CliError(format!(
-            "This deletes {} with all its versions and evaluation cases, and cannot be undone. Add --yes to do it (or `zorix agent archive {}` to only hide it).",
-            args.agent, args.agent
+            "{agent} cannot go yet: {} answer to it. Move them to somebody else first (`zorix worker edit`).",
+            uses.reports.join(", ")
         )));
     }
-    hub.remove_agent(&args.agent).await?;
+    if let Some(department) = &uses.leads {
+        return Err(CliError(format!("{agent} cannot go yet: it leads {department}. Choose another lead first.")));
+    }
+    if !args.yes {
+        return Err(CliError(format!(
+            "This deletes {agent} with all its versions and evaluation cases, and cannot be undone.{} Add --yes to do it (or `zorix agent archive {agent}` to only hide it).",
+            described(&uses, &args)
+        )));
+    }
+    let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+    let result = async {
+        if uses.worker {
+            let by = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_else(|_| "cli".into());
+            app.workforce.fire(&AgentSlug::new(agent).map_err(CliError)?, &by).await?;
+        }
+        if args.conversations {
+            // Tasks and reports read what their runs answered before the answers go.
+            app.projects.reconcile().await?;
+            app.workforce.reconcile().await?;
+        }
+        let options = DeleteAgent { conversations: args.conversations, memory: args.memory };
+        Ok::<_, CliError>(app.hub.delete_agent(agent, options, &app.engine, &retention, &memory).await?)
+    }
+    .await;
+    app.shutdown().await;
+    let done = result?;
     if printer.json {
-        print_json(&json!({"agent": args.agent, "removed": true}))?;
+        print_json(&json!({"agent": agent, "removed": true, "runs": done.runs, "forgotten": done.forgotten}))?;
     } else {
-        eprintln!("{} was deleted.", args.agent);
+        eprintln!("{agent} was deleted.");
+        if !done.runs.deleted.is_empty() || !done.runs.kept.is_empty() {
+            eprintln!(
+                "Conversations: {} run(s) deleted, {} left whole.",
+                done.runs.deleted.len(),
+                done.runs.kept.len()
+            );
+        }
+        for kept in &done.runs.kept {
+            eprintln!("  {} stays: {}.", kept.id, crate::commands::kept_because(kept.why));
+        }
+        if done.forgotten > 0 {
+            eprintln!("Forgot {} thing(s) it remembered.", done.forgotten);
+        }
     }
     Ok(Exit::Done)
+}
+
+/// Where an agent about to be deleted is used, and what the choices would take with it.
+fn described(uses: &AgentUses, args: &AgentRemoveArgs) -> String {
+    let mut text = String::new();
+    let mut used = Vec::new();
+    for (what, names) in
+        [("teams", &uses.teams), ("workflows", &uses.workflows), ("agents that may ask it", &uses.delegators)]
+    {
+        if !names.is_empty() {
+            used.push(format!("{what}: {}", names.join(", ")));
+        }
+    }
+    if !used.is_empty() {
+        text.push_str(&format!(" It is used by {}.", used.join("; ")));
+    }
+    if uses.worker {
+        text.push_str(" It works in the organisation and is let go.");
+    }
+    if uses.conversations > 0 {
+        let verb = if args.conversations { "are deleted" } else { "stay unless you add --conversations" };
+        text.push_str(&format!(" Its {} conversation(s) {verb}.", uses.conversations));
+    }
+    if uses.memories > 0 {
+        let verb = if args.memory { "are forgotten" } else { "stay unless you add --memory" };
+        text.push_str(&format!(" The {} thing(s) it remembers {verb}.", uses.memories));
+    }
+    text
 }
 
 async fn add(hub: &Hub, printer: Printer, args: AgentAddArgs) -> Result<Exit, CliError> {
@@ -571,6 +652,9 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
     if let EvalCommand::Suite(args) = command {
         return eval_suite(home, tenant, printer, args).await;
     }
+    if let EvalCommand::RunDelete(args) = command {
+        return eval_run_delete(home, tenant, printer, args).await;
+    }
     let hub = open_hub(home, tenant)?;
     match command {
         EvalCommand::Add(args) => eval_add(&hub, printer, args).await,
@@ -579,7 +663,9 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
         EvalCommand::Runs(arg) => eval_runs(&hub, printer, arg).await,
         EvalCommand::Show(arg) => eval_show(&hub, printer, arg).await,
         EvalCommand::Compare(args) => eval_compare(&hub, printer, args).await,
-        EvalCommand::Run(_) | EvalCommand::Suite(_) | EvalCommand::Collect(_) => unreachable!("handled above"),
+        EvalCommand::Run(_) | EvalCommand::Suite(_) | EvalCommand::Collect(_) | EvalCommand::RunDelete(_) => {
+            unreachable!("handled above")
+        }
     }
 }
 
@@ -957,6 +1043,38 @@ async fn eval_runs(hub: &Hub, printer: Printer, arg: AgentSlugArg) -> Result<Exi
                 r.status
             );
         }
+    }
+    Ok(Exit::Done)
+}
+
+async fn eval_run_delete(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: EvalRunDeleteArgs,
+) -> Result<Exit, CliError> {
+    let found = find_run(&open_hub(home, tenant)?, &args.run).await?;
+    if !args.yes {
+        let batch = if found.status == "pending_batch" {
+            " It still waits for a batch: its verdicts are then never collected, and the provider may still bill it."
+        } else {
+            ""
+        };
+        return Err(CliError(format!(
+            "This deletes the evaluation run {} with the runs its {} case(s) made, and cannot be undone. What they cost stays.{batch} Add --yes to do it.",
+            found.id,
+            found.results.len()
+        )));
+    }
+    let retention = SqliteRetention::open(&database_path(home))?;
+    let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+    let done = app.hub.delete_eval_run(found.id, &app.engine, &retention).await;
+    app.shutdown().await;
+    let done = done?;
+    if printer.json {
+        print_json(&json!({"run": found.id, "removed": true, "runs": done}))?;
+    } else {
+        eprintln!("The evaluation run was deleted, with {} run(s) of its cases.", done.deleted.len());
     }
     Ok(Exit::Done)
 }

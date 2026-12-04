@@ -19,8 +19,9 @@ use parking_lot::Mutex;
 use rusqlite::{Connection as Db, OptionalExtension, params};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AgentId, AppSettings, Clock, ConversationId, EraseReport, Error, Execution, ExecutionId, KeepReason, KeptRun,
-    Result, RetentionMode, RetentionReport, SettingsCell, TenantId, Timestamp, exchange_key, operation_key,
+    AgentId, AppSettings, Clock, ConversationId, EVAL_LABEL, EraseReport, Error, EvalRunId, Execution, ExecutionId,
+    KeepReason, KeptRun, Result, RetentionMode, RetentionReport, SettingsCell, TenantId, Timestamp, exchange_key,
+    operation_key,
 };
 
 /// How many runs one transaction handles.
@@ -154,6 +155,47 @@ impl SqliteRetention {
                  AND (?2 IS NULL OR conversation = ?2) AND (?3 IS NULL OR agent = ?3) ORDER BY created_at, id",
                 params![tenant.as_str(), conversation, agent],
             )
+        })
+        .await
+        .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
+    }
+
+    /// How many conversations an agent has, and how many of their runs are still going.
+    pub async fn conversation_counts(&self, tenant: &TenantId, agent: AgentId) -> Result<(u32, u32)> {
+        let (conn, tenant, agent) = (self.conn.clone(), tenant.clone(), agent.to_string());
+        tokio::task::spawn_blocking(move || {
+            conn.lock()
+                .query_row(
+                    "SELECT COUNT(DISTINCT conversation),
+                            COALESCE(SUM(state NOT IN ('completed', 'failed', 'cancelled')), 0)
+                     FROM executions WHERE tenant = ?1 AND agent = ?2 AND parent IS NULL AND erased = 0 AND conversation IS NOT NULL",
+                    params![tenant.as_str(), agent],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .map_err(storage)
+        })
+        .await
+        .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
+    }
+
+    /// The runs an evaluation's cases made and that are still there, oldest first, and how many of them are still going.
+    pub async fn eval_roots(&self, tenant: &TenantId, run: EvalRunId) -> Result<(Vec<ExecutionId>, u32)> {
+        let (conn, tenant, run) = (self.conn.clone(), tenant.clone(), run.to_string());
+        tokio::task::spawn_blocking(move || {
+            let db = conn.lock();
+            let made = "FROM executions WHERE tenant = ?1 AND parent IS NULL AND erased = 0
+                        AND json_extract(doc, ?2) = ?3";
+            let label = format!("$.request.metadata.\"{EVAL_LABEL}\"");
+            let values = params![tenant.as_str(), label, run];
+            let ids = ids_where(&db, &format!("SELECT id {made} ORDER BY created_at, id"), values)?;
+            let going = db
+                .query_row(
+                    &format!("SELECT COUNT(*) {made} AND state NOT IN ('completed', 'failed', 'cancelled', 'paused')"),
+                    params![tenant.as_str(), label, run],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            Ok((ids, going))
         })
         .await
         .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
@@ -469,12 +511,41 @@ fn erase(db: &mut Db, tenant: &TenantId, ids: &[ExecutionId], options: EraseOpti
         }
     }
     if !report.deleted.is_empty() {
-        // Merge the text indexes, so no deleted word stays in an old segment, then let the log forget what secure_delete overwrote.
-        db.execute("INSERT INTO operations_fts (operations_fts) VALUES ('optimize')", []).map_err(storage)?;
-        db.execute("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')", []).map_err(storage)?;
-        let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        settle(db)?;
     }
     Ok(report)
+}
+
+/// Delete the content of these runs, each with everything it started, inside the caller's transaction. A run that is gone
+/// already is skipped; the first one that cannot go says why, and the caller rolls everything back.
+pub(crate) fn erase_runs(
+    tx: &Db,
+    tenant: &TenantId,
+    ids: &[ExecutionId],
+) -> Result<std::result::Result<u64, KeepReason>> {
+    let mut erased = 0;
+    for id in ids {
+        match tree_of(tx, tenant, &id.to_string())? {
+            Err(KeepReason::Missing | KeepReason::SubRun) => {}
+            Err(why) => return Ok(Err(why)),
+            Ok(tree) => {
+                for run in &tree {
+                    erase_one(tx, tenant, run)?;
+                }
+                erased += tree.len() as u64;
+            }
+        }
+    }
+    Ok(Ok(erased))
+}
+
+/// After a deletion was committed: merge the text indexes, so no deleted word stays in an old segment, then let the log forget
+/// what `secure_delete` overwrote.
+pub(crate) fn settle(db: &Db) -> Result<()> {
+    db.execute("INSERT INTO operations_fts (operations_fts) VALUES ('optimize')", []).map_err(storage)?;
+    db.execute("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')", []).map_err(storage)?;
+    let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+    Ok(())
 }
 
 /// Remove one finished run's content, inside the transaction of its tree.

@@ -4,8 +4,9 @@
   import { ago, json, shortId } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, CodeBlock, Icon, KeyValue, Markdown, TriggerChip, WorkflowCanvas } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Card, CodeBlock, Icon, IconButton, KeyValue, Markdown, TriggerChip, WorkflowCanvas } from "../../ui/index.ts";
   import { NODE_TEXT, NODE_TINT, RUN_STATE_LABEL, chipKind, kindInfo, kindLine, ms, nodeState } from "../../workflow.ts";
+  import DeleteWorkflowRun from "./DeleteWorkflowRun.svelte";
   import WorkflowWaitCard from "./WorkflowWaitCard.svelte";
 
   let { runId }: { runId: string } = $props();
@@ -15,6 +16,7 @@
   let selected = $state<string | null>(null);
   let picked = false;
   let busy = $state(false);
+  let deleting = $state(false);
 
   async function load() {
     try {
@@ -115,6 +117,7 @@
       <div class="ml-auto flex items-center gap-2">
         <Button variant="ghost" icon="edit" onclick={() => store.showWorkflows("editor", run.workflow)}>{t("workflows.workflowRunView.openInEditor")}</Button>
         {#if !finished}<Button icon="stop" disabled={busy} onclick={() => void cancel()}>{t("workflows.workflowRunView.cancelRun")}</Button>{/if}
+        <IconButton icon="trash" label={t("workflows.workflowRunView.deleteRun")} onclick={() => (deleting = true)} />
       </div>
     </header>
 
@@ -195,4 +198,5 @@
       </aside>
     </div>
   </div>
+  <DeleteWorkflowRun bind:open={deleting} {run} ondone={() => store.showWorkflows("editor", detail?.run.workflow, null, "runs")} />
 {/if}

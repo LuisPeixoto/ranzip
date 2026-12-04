@@ -3,7 +3,9 @@
   import { dueLabel, progressOf, todayOf } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { AvatarStack, Badge, Button, Callout, Chip, EmptyState, Icon, PageHeader, Sparkbar } from "../../ui/index.ts";
+  import { AvatarStack, Badge, Button, Callout, Chip, ConfirmDelete, EmptyState, Icon, IconButton, PageHeader, Sparkbar } from "../../ui/index.ts";
+  import { errorText, projectRemove } from "../../api.ts";
+  import { toast } from "../../stores/toast.svelte.ts";
   import ImportProjectModal from "./ImportProjectModal.svelte";
   import NewProjectModal from "./NewProjectModal.svelte";
   import WhoAvatar from "./WhoAvatar.svelte";
@@ -21,6 +23,25 @@
     const timer = setInterval(() => void projects.refreshList(), 3000);
     return () => clearInterval(timer);
   });
+
+  // Deleting from the card.
+  let doomed = $state({ key: "", name: "" });
+  let confirming = $state(false);
+  let removing = $state(false);
+
+  async function remove() {
+    removing = true;
+    try {
+      await projectRemove(doomed.key);
+      toast.ok(t("projects.newProjectModal.wasDeleted", { name: doomed.name }));
+      confirming = false;
+      await projects.refreshList();
+    } catch (e) {
+      toast.err(errorText(e));
+    } finally {
+      removing = false;
+    }
+  }
 
   function show(archived: boolean) {
     projects.showArchived = archived;
@@ -65,13 +86,13 @@
             {@const progress = progressOf(card.counts)}
             {@const due = dueLabel(p.due, today)}
             {@const managerFace = p.manager ? projects.face({ type: "agent", slug: p.manager }) : null}
-            <li>
+            <li class="relative">
               <button
                 type="button"
                 onclick={() => store.showProjects(p.key)}
                 class="flex w-full flex-col gap-3 rounded-2xl border border-line bg-panel p-4 text-left shadow-card transition duration-150 ease-out outline-none hover:-translate-y-px hover:border-line-strong hover:shadow-2 focus-visible:ring-2 focus-visible:ring-accent/60"
               >
-                <span class="flex min-h-5.5 items-center justify-between">
+                <span class="flex min-h-5.5 items-center justify-between pr-8">
                   <span class="mono text-xs font-medium text-faint">{p.key}</span>
                   {#if card.needs_you > 0}<Badge tone="warn">{t("projects.projectsPage.needYou", { needs_you: card.needs_you })}</Badge>{/if}
                 </span>
@@ -102,6 +123,7 @@
                   </span>
                 </span>
               </button>
+              <IconButton size="sm" icon="trash" class="absolute top-3 right-3" label={t("deletion.project.delete", { name: p.name })} onclick={() => { doomed = { key: p.key, name: p.name }; confirming = true; }} />
             </li>
           {/each}
         </ul>
@@ -112,3 +134,5 @@
 
 <NewProjectModal bind:open={creating} />
 <ImportProjectModal bind:open={importing} />
+
+<ConfirmDelete bind:open={confirming} title={t("deletion.project.title", { key: doomed.key })} confirmLabel={t("deletion.project.confirm")} gone={[t("deletion.project.gone")]} kept={[t("deletion.project.kept")]} busy={removing} onconfirm={remove} />

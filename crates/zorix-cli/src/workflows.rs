@@ -20,7 +20,7 @@ use zorix_workflows::{
 
 use crate::agents::open_hub;
 use crate::app::{CliError, load_config, open_engine, secrets};
-use crate::cli::{ModelArgs, WorkflowCommand};
+use crate::cli::{ModelArgs, WorkflowCommand, WorkflowRemoveArgs, WorkflowRunDeleteArgs};
 use crate::follow::{Exit, Printer};
 use crate::render::shorten;
 
@@ -83,6 +83,8 @@ pub async fn workflow(
         WorkflowCommand::Run(args) => return run(home, tenant, printer, args).await,
         WorkflowCommand::Answer(args) => return answer(home, tenant, printer, args).await,
         WorkflowCommand::Cancel(args) => return cancel(home, tenant, printer, &args.run).await,
+        WorkflowCommand::Remove(args) => return remove(home, tenant, printer, args).await,
+        WorkflowCommand::RunDelete(args) => return delete_run(home, tenant, printer, args).await,
         _ => {}
     }
     let service = service(home, &tenant)?;
@@ -103,14 +105,17 @@ pub async fn workflow(
         }
         WorkflowCommand::Enable(arg) => switch(&service, printer, &arg.workflow, true).await,
         WorkflowCommand::Disable(arg) => switch(&service, printer, &arg.workflow, false).await,
-        WorkflowCommand::Remove(arg) => remove(&service, printer, &arg.workflow).await,
         WorkflowCommand::Runs(args) => runs(&service, printer, args.workflow.as_deref(), args.limit).await,
         WorkflowCommand::RunShow(arg) => run_show(&service, printer, &arg.run).await,
         WorkflowCommand::Waits => waits(&service, printer).await,
         WorkflowCommand::Webhook(args) => webhook(home, &service, printer, args).await,
         WorkflowCommand::Templates => templates(printer),
         WorkflowCommand::Add(arg) => add(&service, printer, &arg.template).await,
-        WorkflowCommand::Run(_) | WorkflowCommand::Answer(_) | WorkflowCommand::Cancel(_) => {
+        WorkflowCommand::Run(_)
+        | WorkflowCommand::Answer(_)
+        | WorkflowCommand::Cancel(_)
+        | WorkflowCommand::Remove(_)
+        | WorkflowCommand::RunDelete(_) => {
             unreachable!("handled above")
         }
     }
@@ -436,13 +441,71 @@ async fn switch(service: &WorkflowService, printer: Printer, key: &str, on: bool
     Ok(Exit::Done)
 }
 
-async fn remove(service: &WorkflowService, printer: Printer, key: &str) -> Result<Exit, CliError> {
-    let workflow = service.find(key).await?;
-    service.remove(workflow.id).await?;
+/// Cancel what is still going before it is deleted: one run, or every run of a workflow.
+async fn stop_first(
+    home: &Path,
+    tenant: &TenantId,
+    workflow: Option<zorix_core::WorkflowId>,
+    run: Option<WorkflowRunId>,
+) -> Result<(), CliError> {
+    let (app, workflows) = open(home, tenant, &ModelArgs::default_demo()).await?;
+    let by = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_else(|_| "cli".into());
+    let result = match (workflow, run) {
+        (Some(workflow), _) => workflows.engine.cancel_all(workflow, &by).await,
+        (None, Some(run)) => workflows.engine.cancel(run, &by).await.map(drop),
+        (None, None) => Ok(()),
+    };
+    app.shutdown().await;
+    Ok(result?)
+}
+
+async fn remove(home: &Path, tenant: TenantId, printer: Printer, args: WorkflowRemoveArgs) -> Result<Exit, CliError> {
+    let service = service(home, &tenant)?;
+    let workflow = service.find(&args.workflow).await?;
+    let slug = &workflow.slug;
+    if !args.yes {
+        return Err(CliError(format!(
+            "This deletes {slug} with its versions and runs, and what those runs said; what they cost stays counted. It cannot be undone. Add --yes to do it (or `zorix workflow disable {slug}` to only turn it off)."
+        )));
+    }
+    if args.stop {
+        stop_first(home, &tenant, Some(workflow.id), None).await?;
+    }
+    let report = service.remove(workflow.id).await?;
+    if let Some(why) = report.kept {
+        return Err(CliError(format!("Nothing of {slug} was deleted: {}.", crate::commands::kept_because(why))));
+    }
     if printer.json {
-        print_json(&json!({"removed": workflow.slug}))?;
+        print_json(&json!({"removed": slug, "runs": report.runs, "executions": report.executions}))?;
     } else {
-        println!("Removed {}. Its runs are kept.", workflow.slug);
+        println!("Deleted {slug} with {} run(s) of it.", report.runs);
+    }
+    Ok(Exit::Done)
+}
+
+async fn delete_run(
+    home: &Path,
+    tenant: TenantId,
+    printer: Printer,
+    args: WorkflowRunDeleteArgs,
+) -> Result<Exit, CliError> {
+    let id: WorkflowRunId = args.run.parse().map_err(|_| CliError(format!("“{}” is not a run id.", args.run)))?;
+    if !args.yes {
+        return Err(CliError(
+            "This deletes the run and what it ran; what it cost stays counted. It cannot be undone. Add --yes to do it.".into(),
+        ));
+    }
+    if args.stop {
+        stop_first(home, &tenant, None, Some(id)).await?;
+    }
+    let report = service(home, &tenant)?.delete_run(id).await?;
+    if let Some(why) = report.kept {
+        return Err(CliError(format!("The run was not deleted: {}.", crate::commands::kept_because(why))));
+    }
+    if printer.json {
+        print_json(&json!({"deleted": id, "runs": report.runs, "executions": report.executions}))?;
+    } else {
+        println!("Deleted the run.");
     }
     Ok(Exit::Done)
 }

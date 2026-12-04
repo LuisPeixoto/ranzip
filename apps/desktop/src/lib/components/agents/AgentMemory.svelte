@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
-  import { type AgentDetail, type MemoryRow, addMemory, errorText, forgetMemory, listMemory } from "../../api.ts";
+  import { type AgentDetail, type MemoryRow, addMemory, errorText, listMemory } from "../../api.ts";
   import { ago } from "../../format.ts";
+  import ForgetMemories from "../ForgetMemories.svelte";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Card, EmptyState, Field, IconButton, Input, Segmented } from "../../ui/index.ts";
@@ -42,15 +43,8 @@
     }
   }
 
-  async function forget(id: string) {
-    try {
-      await forgetMemory(id);
-      toast.ok(t("agents.agentMemory.forgotten"));
-      await load();
-    } catch (e) {
-      toast.err(errorText(e));
-    }
-  }
+  let doomed = $state<MemoryRow[]>([]);
+  let forgetting = $state(false);
 </script>
 
 <div class="h-full overflow-y-auto">
@@ -86,7 +80,7 @@
                 <p class="selectable text-base">{m.content}</p>
                 <p class="mt-1 flex items-center gap-2 text-xs text-faint"><Badge tone="muted">{m.kind}</Badge> <span>{t("agents.agentMemory.addedBy", { by: m.by })}</span> <span aria-hidden="true">·</span> <time>{ago(m.created_at, store.now)}</time> {#if m.use_count}<span aria-hidden="true">·</span> <span>{t("agents.agentMemory.used", { count: m.use_count })}</span>{/if}</p>
               </div>
-              <IconButton icon="trash" label={t("agents.agentMemory.forgetThis")} onclick={() => forget(m.id)} />
+              <IconButton icon="trash" label={t("agents.agentMemory.forgetThis")} onclick={() => { doomed = [m]; forgetting = true; }} />
             </li>
           {/each}
         </ul>
@@ -94,3 +88,5 @@
     </section>
   </div>
 </div>
+
+<ForgetMemories bind:open={forgetting} items={doomed} ondone={load} />

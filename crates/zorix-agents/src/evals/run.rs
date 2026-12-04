@@ -135,6 +135,8 @@ impl Evaluator {
             batches: Vec::new(),
         };
         self.store.save_eval_run(&agent.tenant, &record).await?;
+        // Deleted while it runs: the rest of this run stops, and nothing writes it back.
+        let cancel = cancel.child_token();
 
         let gate = Arc::new(Semaphore::new(options.concurrency.clamp(1, 8)));
         let mut tasks: JoinSet<(usize, EvalResult, Option<String>)> = JoinSet::new();
@@ -172,7 +174,9 @@ impl Evaluator {
             }
             finished[index] = Some(result);
             record.results = finished.iter().flatten().cloned().collect();
-            self.store.save_eval_run(&agent.tenant, &record).await?;
+            if !self.store.update_eval_run(&agent.tenant, &record).await? {
+                cancel.cancel();
+            }
         }
         record.results = chosen
             .iter()
@@ -192,7 +196,7 @@ impl Evaluator {
         }
         .into();
         record.finished_at = (!waiting).then(|| SystemClock.now());
-        self.store.save_eval_run(&agent.tenant, &record).await?;
+        self.store.update_eval_run(&agent.tenant, &record).await?;
         Ok(record)
     }
 
@@ -287,7 +291,9 @@ impl Evaluator {
             record.status = "finished".into();
             record.finished_at = Some(SystemClock.now());
         }
-        self.store.save_eval_run(tenant, &record).await?;
+        if !self.store.update_eval_run(tenant, &record).await? {
+            return Err(RunnerError::Refused("That evaluation run was deleted.".into()));
+        }
         Ok(record)
     }
 

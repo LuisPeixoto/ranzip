@@ -12,7 +12,6 @@
     workflowExport,
     workflowHost,
     workflowPublish,
-    workflowRemove,
     workflowSave,
     workflowSetEnabled,
     workflowStart,
@@ -40,6 +39,7 @@
     triggerLabel,
     undo,
   } from "../../workflow.ts";
+  import DeleteWorkflow from "./DeleteWorkflow.svelte";
   import RunsDrawer from "./RunsDrawer.svelte";
   import StepInspector from "./StepInspector.svelte";
   import VersionsDrawer from "./VersionsDrawer.svelte";
@@ -229,20 +229,6 @@
     } catch (e) {
       toast.err(errorText(e));
       detail = await workflowDetail(id);
-    }
-  }
-
-  async function remove() {
-    busy = true;
-    try {
-      await workflowRemove(id);
-      removing = false;
-      toast.ok(tr("workflows.workflowEditor.workflowRemovedItsRuns"));
-      store.showWorkflows();
-    } catch (e) {
-      toast.err(errorText(e));
-    } finally {
-      busy = false;
     }
   }
 
@@ -469,11 +455,5 @@
     </div>
   </Modal>
 
-  <Modal bind:open={removing} title={tr("workflows.workflowEditor.removeThisWorkflow")} icon="trash" size="sm">
-    <p class="text-base text-muted">{tr("workflows.workflowEditor.itsVersionsAreDeleted")}</p>
-    <div class="mt-5 flex justify-end gap-2">
-      <Button onclick={() => (removing = false)}>{tr("common.keepIt")}</Button>
-      <Button variant="danger" icon="trash" disabled={busy} onclick={() => void remove()}>{tr("common.remove")}</Button>
-    </div>
-  </Modal>
+  <DeleteWorkflow bind:open={removing} {id} name={detail?.workflow.draft.name ?? ""} ondone={() => store.showWorkflows()} />
 {/if}

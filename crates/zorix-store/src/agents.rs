@@ -619,6 +619,30 @@ impl AgentStore for SqliteAgentStore {
         })
     }
 
+    async fn update_eval_run(&self, tenant: &TenantId, run: &EvalRun) -> Result<bool> {
+        self.with(|db| {
+            let changed = db
+                .execute(
+                    "UPDATE eval_runs SET status = ?1, doc = ?2 WHERE id = ?3 AND tenant = ?4",
+                    params![run.status, encode(run)?, run.id.to_string(), tenant.as_str()],
+                )
+                .map_err(storage)?;
+            Ok(changed > 0)
+        })
+    }
+
+    async fn remove_eval_run(&self, tenant: &TenantId, id: EvalRunId) -> Result<bool> {
+        self.with(|db| {
+            let removed = db
+                .execute(
+                    "DELETE FROM eval_runs WHERE id = ?1 AND tenant = ?2",
+                    params![id.to_string(), tenant.as_str()],
+                )
+                .map_err(storage)?;
+            Ok(removed > 0)
+        })
+    }
+
     async fn eval_run(&self, tenant: &TenantId, id: EvalRunId) -> Result<Option<EvalRun>> {
         self.with(|db| {
             db.query_row(

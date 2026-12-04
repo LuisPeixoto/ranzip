@@ -81,11 +81,11 @@ pub async fn workflow_settings_set(
 
 use serde::Deserialize;
 use zorix_core::{
-    Confirm, Timestamp, WaitId, Workflow, WorkflowId, WorkflowRun, WorkflowRunId, WorkflowSlug, WorkflowSpec,
-    WorkflowStore, WorkflowWait,
+    Confirm, Timestamp, WaitId, Workflow, WorkflowErase, WorkflowId, WorkflowRun, WorkflowRunId, WorkflowSlug,
+    WorkflowSpec, WorkflowStore, WorkflowWait,
 };
 use zorix_workflows::{
-    Card, Decision, DiffLine, Figures, Imported, Missing, StartRequest, StepHistory, Template, Verdict,
+    Card, Decision, DiffLine, Figures, Imported, Missing, StartRequest, StepHistory, Template, Verdict, WorkflowUses,
 };
 
 fn text(error: impl IntoUi) -> UiError {
@@ -261,10 +261,36 @@ pub async fn workflow_set_enabled(state: State<'_, AppState>, id: String, enable
 }
 
 #[tauri::command]
-pub async fn workflow_remove(state: State<'_, AppState>, id: String) -> Result<bool, UiError> {
-    let removed = state.services()?.workflows.service.remove(id_of(&id)?).await.map_err(text)?;
+pub async fn workflow_uses(state: State<'_, AppState>, id: String) -> Result<WorkflowUses, UiError> {
+    state.services()?.workflows.service.uses(id_of(&id)?).await.map_err(text)
+}
+
+/// Delete a workflow with its runs. With `stop`, those still going are cancelled first.
+#[tauri::command]
+pub async fn workflow_remove(state: State<'_, AppState>, id: String, stop: bool) -> Result<WorkflowErase, UiError> {
+    let id = id_of(&id)?;
+    let services = state.services()?;
+    if stop {
+        services.workflows.engine.cancel_all(id, "desktop").await.map_err(text)?;
+    }
+    let report = services.workflows.service.remove(id).await.map_err(text)?;
     refresh(&state).await;
-    Ok(removed)
+    Ok(report)
+}
+
+/// Delete one run of a workflow with what it ran. With `stop`, it is cancelled first.
+#[tauri::command]
+pub async fn workflow_run_delete(
+    state: State<'_, AppState>,
+    run: String,
+    stop: bool,
+) -> Result<WorkflowErase, UiError> {
+    let id = run_id_of(&run)?;
+    let services = state.services()?;
+    if stop {
+        services.workflows.engine.cancel(id, "desktop").await.map_err(text)?;
+    }
+    services.workflows.service.delete_run(id).await.map_err(text)
 }
 
 #[tauri::command]

@@ -494,7 +494,7 @@ async fn cancel(home: &Path, tenant: TenantId, printer: Printer, args: CancelArg
 }
 
 /// Why a run was left, in words.
-fn kept_because(why: KeepReason) -> &'static str {
+pub(crate) fn kept_because(why: KeepReason) -> &'static str {
     match why {
         KeepReason::Missing => "there is no such run",
         KeepReason::SubRun => "it is part of another run; delete the one at the top",

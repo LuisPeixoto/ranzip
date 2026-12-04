@@ -351,6 +351,13 @@ fn a_template_runs_through_its_skills_and_an_evaluation_run_is_kept_and_compared
     assert!(home.fails(&["eval", "show", "not-an-id"]).contains("not an evaluation run id"));
     home.ok(&["eval", "remove", "calc", "impossible"]);
     assert!(home.fails(&["eval", "remove", "calc", "impossible"]).contains("no case called"));
+    // An evaluation run is deleted only after a yes, with the runs its cases made.
+    assert!(home.fails(&["eval", "run-delete", older]).contains("Add --yes"));
+    assert_eq!(home.json(&["eval", "runs", "calc"]).as_array().unwrap().len(), 2);
+    let (_, err) = home.ok(&["eval", "run-delete", older, "--yes"]);
+    assert!(err.contains("deleted, with 1 run(s)"), "the run of the one smoke case: {err}");
+    assert!(home.fails(&["eval", "show", older]).contains("no evaluation run"));
+    assert!(home.fails(&["eval", "run-delete", older, "--yes"]).contains("no evaluation run"));
     assert_eq!(home.zorix(&["eval", "run", "calc", "--offline"]).status.code(), Some(0));
 }
 
@@ -453,4 +460,24 @@ fn a_suite_runs_several_agents_on_a_scripted_model_and_a_baseline_catches_what_g
     let why = home.fails(&["eval", "suite", &suite, "--model", &model, "--concurrency", "1", "--baseline", &baseline]);
     assert!(why.contains("two/says-yes passed before and fails now"), "{why}");
     assert!(home.fails(&["eval", "suite", &write(&home, "bad.yaml", "agents: []\n")]).contains("suite"));
+}
+
+#[test]
+fn removing_an_agent_says_what_it_holds_and_takes_conversations_and_memory_only_when_asked() {
+    let home = Home::new();
+    home.ok(CALC);
+    home.ok(&["memory", "add", "Always give units.", "--scope", "agent:calc"]);
+    home.ok(&["run", "--agent", "calc", "What is 2+2?", "--conversation", "sums"]);
+
+    let asked = home.fails(&["agent", "remove", "calc"]);
+    assert!(asked.contains("1 conversation(s) stay unless you add --conversations"), "{asked}");
+    assert!(asked.contains("1 thing(s) it remembers stay unless you add --memory"), "{asked}");
+    home.ok(&["agent", "show", "calc"]);
+
+    let gone = home.json(&["agent", "remove", "calc", "--yes", "--conversations", "--memory"]);
+    assert_eq!(gone["forgotten"], 1, "{gone}");
+    assert_eq!(gone["runs"]["deleted"].as_array().map(Vec::len), Some(1), "{gone}");
+    assert!(home.fails(&["agent", "show", "calc"]).contains("no agent called calc"));
+    assert!(!home.ok(&["list"]).0.contains("What is 2+2?"));
+    assert!(!home.ok(&["memory", "list"]).0.contains("Always give units."));
 }

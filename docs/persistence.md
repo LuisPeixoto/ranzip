@@ -150,6 +150,13 @@ related, `memory_changes` when each was learned, reinforced or corrected and by 
 learning pass did and what it cost. Opening a schema-22 database upgrades it in one transaction; a 0.15 program refuses a
 schema-23 database.
 
+### Deleted workflow runs (schema 24)
+
+`workflow_runs` gains `erased` (0 or 1): a run of a workflow a person deleted keeps a row with its times, its state, what each
+step cost and the identity of the event that started it, and none of what it held. The budget of a period still counts it, and
+its trigger does not start it a second time; lists leave it out. Opening a schema-23 database upgrades it; a program older than
+0.16 refuses the database.
+
 ### Records an older program cannot read (schema 21)
 
 No table changes. Projects may now have their own lanes, tasks the run that made them, and workflows period budgets and steps that make
@@ -192,8 +199,8 @@ schema-7 database. Deleting a project removes its tasks and history.
 | `workflow_triggers` | When each schedule fires next, when it last fired, and the fires missed while nothing was running |
 | `workflow_meta` | Small values the host keeps, such as how far it has read the events |
 
-Opening a schema-5 database upgrades it in one transaction; a 0.6 program refuses a schema-6 database instead of guessing. Deleting a workflow removes its versions and
-trigger state and keeps its runs and waits, which carry their own copy of the definition.
+Opening a schema-5 database upgrades it in one transaction; a 0.6 program refuses a schema-6 database instead of guessing. Deleting a workflow removes its versions,
+triggers and runs; what the runs cost stays ([deleted workflow runs](#deleted-workflow-runs-schema-24)).
 
 Each search index is its own FTS5 table, kept in step by triggers. Opening a 0.2 database upgrades it in one transaction. Deleting a
 memory or a folder removes its rows, search entries and vectors, scrubs the snapshots and overwrites the freed pages

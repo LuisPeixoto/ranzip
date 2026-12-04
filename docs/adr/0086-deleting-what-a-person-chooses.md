@@ -29,6 +29,40 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 - **A deleted run cannot be replayed**, and the recorder of past work and the recall snapshot do nothing for it, so a job that was
   queued cannot bring its text back.
 
+## Deleting workflows and their runs
+
+- **A run of a workflow** goes with what it ran (its agent and team runs, deleted as above), its waits and the runs its steps
+  started in other workflows. Its row stays without content (schema 24), for the budget of its period and so that the event
+  that started it does not start it again.
+- **A workflow** goes with its versions, runs, waits, trigger state and webhook deliveries. The agent runs it made keep their
+  cost rows, so spend does not move. Its own budgets go with it, since there is nothing left to spend them.
+- **All or nothing.** A run that is still going, a child another running workflow waits for, or an agent run that something
+  still needs keeps everything, with the reason. *Stop and delete* cancels the workflow's runs first.
+- **Other workflows that name a deleted one** (a *Run a workflow* step, an *After a workflow* trigger) are not edited; the
+  person is told which they are.
+
+## Deleting an agent
+
+- **The question says where it is used** (teams, workflows, agents that may ask it, its place in the organisation) and what it
+  holds (conversations, memories of its own).
+- **Its conversations and memory go only when asked**, as ADR-0026 said: two choices, off by default. Memories of other scopes
+  stay, whichever run they came from.
+- **A worker is let go first**, with the organisation's own rules: while others answer to it, or it leads a department, nothing is
+  deleted.
+- **References are not edited.** A team, a workflow or an agent that names it keeps the name and says it is missing, so that
+  nothing quietly gains or loses access.
+
+## Deleting an evaluation run
+
+- **The runs its cases made go with it**, like any other run; what they cost stays. The comparison and the figures that read
+  past evaluations no longer see it.
+- **One whose cases are still going is refused**: it is cancelled first. A record left `running` by a closed app has nothing
+  going and can be deleted.
+- **A late write does not bring it back.** After it is first saved an evaluation only updates its record, and one that finds
+  it gone starts no more of its work.
+- **A run waiting for a provider's batch can be deleted.** Its verdicts are then never collected, and the provider may still
+  bill the batch; both are said before.
+
 ## Removing a provider
 
 - **Everything kept for it goes:** accounts and their secrets, the key under its name, command approvals and listed models, then its
@@ -58,4 +92,4 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 
 - Spend, budgets and the numbers of a worker are the same before and after.
 - An erased row is small, and stays until retention in *delete* mode removes it, if a person turned that on.
-- A program older than 0.16 cannot open the database (schema 23).
+- A program older than 0.16 cannot open the database (schemas 23 and 24).

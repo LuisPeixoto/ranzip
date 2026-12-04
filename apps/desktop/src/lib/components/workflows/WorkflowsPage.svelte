@@ -4,7 +4,8 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { workflows } from "../../stores/workflows.svelte.ts";
-  import { Badge, Button, Callout, Drawer, EmptyState, Field, Icon, Input, Modal, PageHeader, Stat, Switch, TriggerChip } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Drawer, EmptyState, Field, Icon, IconButton, Input, Modal, PageHeader, Stat, Switch, TriggerChip } from "../../ui/index.ts";
+  import DeleteWorkflow from "./DeleteWorkflow.svelte";
   import { barHeights, barTone, chipKind, ms, savedText, slugify } from "../../workflow.ts";
 
   const overview = $derived(workflows.overview);
@@ -90,6 +91,10 @@
   }
 
   const open = (card: WfCard) => store.showWorkflows("editor", card.workflow.id);
+
+  // Deleting from the row.
+  let doomed = $state({ id: "", name: "" });
+  let deleting = $state(false);
 </script>
 
 <div class="h-full overflow-y-auto">
@@ -153,7 +158,7 @@
                 <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.version")}</th>
                 <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.state")}</th>
                 <th scope="col" class="px-3 py-2.5 font-semibold">{tr("common.on")}</th>
-                <th scope="col" class="w-10 px-3 py-2.5"><span class="sr-only">{tr("common.open")}</span></th>
+                <th scope="col" class="w-20 px-3 py-2.5"><span class="sr-only">{tr("common.open")}</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-line-soft">
@@ -201,10 +206,11 @@
                       onchange={(e) => void toggle(card, e.currentTarget.checked)}
                     />
                   </td>
-                  <td class="px-3 py-3 text-right">
-                    <button type="button" class="grid size-7 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/40" aria-label={tr("workflows.workflowsPage.open2", { name: card.workflow.draft.name })} onclick={() => open(card)}>
-                      <Icon name="chevron-right" size={15} />
-                    </button>
+                  <td class="px-3 py-3">
+                    <div class="flex justify-end gap-1">
+                      <IconButton size="sm" icon="trash" label={tr("workflows.workflowsPage.delete", { name: card.workflow.draft.name })} onclick={() => { doomed = { id: card.workflow.id, name: card.workflow.draft.name }; deleting = true; }} />
+                      <IconButton size="sm" icon="chevron-right" label={tr("workflows.workflowsPage.open2", { name: card.workflow.draft.name })} onclick={() => open(card)} />
+                    </div>
                   </td>
                 </tr>
               {:else}
@@ -221,6 +227,8 @@
     {/if}
   </div>
 </div>
+
+<DeleteWorkflow bind:open={deleting} id={doomed.id} name={doomed.name} ondone={() => workflows.refresh()} />
 
 <Drawer bind:open={drawer} title={tr("workflows.workflowsPage.templates")} subtitle={tr("workflows.workflowsPage.eachOneIsAdded")} icon="store" width="lg">
   <ul class="space-y-3 p-1">

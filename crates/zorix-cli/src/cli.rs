@@ -1052,6 +1052,12 @@ pub struct AgentRemoveArgs {
     /// Say yes without being asked: this cannot be undone.
     #[arg(long)]
     pub yes: bool,
+    /// Also delete its conversations, cancelling those still going.
+    #[arg(long)]
+    pub conversations: bool,
+    /// Also forget what it remembers.
+    #[arg(long)]
+    pub memory: bool,
 }
 
 /// Options for `agent add`.
@@ -1281,6 +1287,8 @@ pub enum EvalCommand {
     Runs(AgentSlugArg),
     /// Show one evaluation run.
     Show(EvalRunArg),
+    /// Delete an evaluation run and the runs its cases made. What they cost stays.
+    RunDelete(EvalRunDeleteArgs),
     /// Compare two runs case by case.
     Compare(EvalCompareArgs),
     /// Fetch the verdicts of a run whose judging waits in a batch.
@@ -1383,6 +1391,16 @@ pub struct EvalRunArg {
     pub run: String,
 }
 
+/// Options for `eval run-delete`.
+#[derive(Debug, Args)]
+pub struct EvalRunDeleteArgs {
+    /// The evaluation run's id.
+    pub run: String,
+    /// Do it. Without this the command only says what would go.
+    #[arg(long)]
+    pub yes: bool,
+}
+
 /// Options for `eval compare`.
 #[derive(Debug, Args)]
 pub struct EvalCompareArgs {
@@ -1438,8 +1456,10 @@ pub enum MemoryCommand {
     Edit(MemoryEditArgs),
     /// Say that a memory is still true.
     Confirm(MemoryIdArg),
-    /// Delete a memory everywhere ZORIX keeps it.
+    /// Delete memories everywhere ZORIX keeps them.
     Forget(MemoryForgetArgs),
+    /// Delete the record of past work a run left, so later runs no longer recall it. The run itself stays.
+    ForgetWork(MemoryForgetWorkArgs),
     /// Search memory, documents or past work.
     Search(MemorySearchArgs),
     /// Write every memory to a JSON file (or standard output).
@@ -1517,9 +1537,20 @@ pub struct MemoryIdArg {
 /// Options for `memory forget`.
 #[derive(Debug, Args)]
 pub struct MemoryForgetArgs {
-    /// The memory id (m:… or the bare id).
-    pub id: String,
+    /// The memory ids (m:… or the bare ids).
+    #[arg(required = true, value_name = "ID")]
+    pub ids: Vec<String>,
     /// Do not ask.
+    #[arg(long)]
+    pub yes: bool,
+}
+
+/// Options for `memory forget-work`.
+#[derive(Debug, Args)]
+pub struct MemoryForgetWorkArgs {
+    /// The run's id.
+    pub run: String,
+    /// Do it. Without this the command only says what would go.
     #[arg(long)]
     pub yes: bool,
 }
@@ -2260,8 +2291,8 @@ pub enum WorkflowCommand {
     Enable(WorkflowNameArg),
     /// Turn a workflow's triggers off.
     Disable(WorkflowNameArg),
-    /// Delete a workflow. Its runs stay.
-    Remove(WorkflowNameArg),
+    /// Delete a workflow with its runs. What they cost stays counted.
+    Remove(WorkflowRemoveArgs),
     /// Start a run now and follow it until it ends or needs a person.
     Run(WorkflowRunArgs),
     /// List runs, newest first.
@@ -2270,6 +2301,8 @@ pub enum WorkflowCommand {
     RunShow(WorkflowRunIdArg),
     /// Cancel a run.
     Cancel(WorkflowRunIdArg),
+    /// Delete one run with what it ran. What it cost stays counted.
+    RunDelete(WorkflowRunDeleteArgs),
     /// List what is waiting for a person: approvals, questions and actions.
     Waits,
     /// Answer a wait: approve, refuse, or write the answer to a question.
@@ -2287,6 +2320,32 @@ pub enum WorkflowCommand {
 pub struct WorkflowNameArg {
     /// The workflow's short name.
     pub workflow: String,
+}
+
+/// Options for `workflow remove`.
+#[derive(Debug, Args)]
+pub struct WorkflowRemoveArgs {
+    /// The workflow's short name.
+    pub workflow: String,
+    /// Say yes without being asked: this cannot be undone.
+    #[arg(long)]
+    pub yes: bool,
+    /// Cancel runs that are still going first.
+    #[arg(long)]
+    pub stop: bool,
+}
+
+/// Options for `workflow run-delete`.
+#[derive(Debug, Args)]
+pub struct WorkflowRunDeleteArgs {
+    /// The run's id.
+    pub run: String,
+    /// Say yes without being asked: this cannot be undone.
+    #[arg(long)]
+    pub yes: bool,
+    /// Cancel it first when it is still going.
+    #[arg(long)]
+    pub stop: bool,
 }
 
 /// Options for `workflow show`.

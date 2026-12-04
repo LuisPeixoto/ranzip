@@ -356,3 +356,32 @@ async fn turning_a_workflow_on_again_forgets_where_its_task_trigger_was() {
     rig.service.set_enabled(workflow.id, true).await.unwrap();
     assert_eq!(rig.store.meta(&rig.tenant, &key).await.unwrap().as_deref(), Some(""));
 }
+
+#[tokio::test]
+async fn deleting_a_workflow_says_what_goes_and_who_names_it_and_waits_for_its_runs() {
+    let rig = rig();
+    let mut asking = simple("Base");
+    asking.steps.push(step(
+        "ok",
+        StepKind::Approval { message: "Go?".into(), show: vec![], timeout_ms: None, then: Then::Refuse, remind: None },
+    ));
+    asking.edges.push(Edge { from: "a".into(), to: "ok".into(), label: None });
+    let base = publish(&rig, "base", asking).await;
+    publish(&rig, "middle", calling("Middle", "base")).await;
+    let waiting = run_once(&rig, base.id).await;
+    assert_eq!(waiting.state, RunState::Waiting);
+
+    let uses = rig.service.uses(base.id).await.unwrap();
+    assert_eq!((uses.runs, uses.active, uses.used_by), (1, 1, vec!["middle".to_string()]));
+    assert_eq!(rig.service.remove(base.id).await.unwrap().kept, Some(zorix_core::KeepReason::Active));
+    assert_eq!(rig.service.delete_run(waiting.id).await.unwrap().kept, Some(zorix_core::KeepReason::Active));
+
+    rig.engine.cancel_all(base.id, "t").await.unwrap();
+    assert!(rig.store.pending_waits(&rig.tenant).await.unwrap().is_empty());
+    let removed = rig.service.remove(base.id).await.unwrap();
+    assert_eq!((removed.runs, removed.kept), (1, None));
+    assert!(rig.store.run(&rig.tenant, waiting.id).await.unwrap().is_none());
+    // The workflow that named it is left as it was, and says what it lacks.
+    let middle = rig.service.find("middle").await.unwrap();
+    assert_eq!(rig.service.missing(&middle.draft).await.unwrap()[0].name, "base");
+}

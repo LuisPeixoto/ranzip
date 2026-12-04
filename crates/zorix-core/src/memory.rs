@@ -678,6 +678,8 @@ pub trait MemoryStore: Send + Sync {
     ) -> Result<MemoryItem>;
     /// Delete an item everywhere it is kept. Returns whether there was one.
     async fn forget(&self, tenant: &TenantId, id: MemoryId) -> Result<bool>;
+    /// Every item that applies in `scope`, replaced and expired ones included.
+    async fn scope_memories(&self, tenant: &TenantId, scope: &Scope) -> Result<Vec<MemoryId>>;
     /// Note that items went into a context.
     async fn mark_used(&self, tenant: &TenantId, ids: &[MemoryId], now: Timestamp) -> Result<()>;
 

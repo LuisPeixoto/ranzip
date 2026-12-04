@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 use zorix_core::{
     AgentSlug, AgentStore, Clock, Confirm, ConnectionKind, Error, IntegrationStore, PeriodBudget, Result, RunState,
-    Service, StepKind, TaskOn, TenantId, Timestamp, WaitKind, Workflow, WorkflowId, WorkflowRun, WorkflowSlug,
-    WorkflowSpec, WorkflowStore, WorkflowVersion,
+    Service, StepKind, TaskOn, TenantId, Timestamp, WaitKind, Workflow, WorkflowErase, WorkflowId, WorkflowRun,
+    WorkflowRunId, WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowVersion,
 };
 use zorix_hub::Hub;
 
@@ -438,9 +438,44 @@ impl WorkflowService {
         Ok(())
     }
 
-    /// Delete a workflow.
-    pub async fn remove(&self, id: WorkflowId) -> Result<bool> {
+    /// What deleting a workflow would take and who names it.
+    pub async fn uses(&self, id: WorkflowId) -> Result<WorkflowUses> {
+        let found =
+            self.store.workflow(&self.tenant, id).await?.ok_or_else(|| Error::Missing(format!("workflow {id}")))?;
+        let runs = self.store.runs(&self.tenant, Some(id), 1000).await?;
+        let names = |spec: &WorkflowSpec| {
+            spec.steps.iter().any(|s| match &s.kind {
+                StepKind::Workflow { workflow, .. } | StepKind::AfterWorkflow { workflow, .. } => {
+                    *workflow == found.slug
+                }
+                _ => false,
+            })
+        };
+        let mut used_by = Vec::new();
+        for other in self.store.workflows(&self.tenant).await?.into_iter().filter(|w| w.id != id) {
+            let live = match other.live_version {
+                Some(v) => self.store.version(&self.tenant, other.id, v).await?,
+                None => None,
+            };
+            if names(&other.draft) || live.is_some_and(|v| names(&v.spec)) {
+                used_by.push(other.slug.to_string());
+            }
+        }
+        Ok(WorkflowUses {
+            runs: runs.len() as u32,
+            active: runs.iter().filter(|r| !r.state.is_final()).count() as u32,
+            used_by,
+        })
+    }
+
+    /// Delete a workflow with its runs. Nothing goes while one of them is still going.
+    pub async fn remove(&self, id: WorkflowId) -> Result<WorkflowErase> {
         self.store.remove_workflow(&self.tenant, id).await
+    }
+
+    /// Delete one finished run, keeping what its budget is made of.
+    pub async fn delete_run(&self, id: WorkflowRunId) -> Result<WorkflowErase> {
+        self.store.erase_run(&self.tenant, id).await
     }
 
     /// The unattended steps a person is asked to confirm before the draft is published, minus the ones already confirmed.
@@ -682,6 +717,17 @@ impl WorkflowService {
         let median_wait_ms = (!waits.is_empty()).then(|| waits[waits.len() / 2]);
         Ok(StepHistory { outcomes, median_wait_ms })
     }
+}
+
+/// What a workflow holds and who names it, for the question that confirms deleting it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct WorkflowUses {
+    /// Its runs.
+    pub runs: u32,
+    /// Those still going.
+    pub active: u32,
+    /// Other workflows that run it or start after it, by name.
+    pub used_by: Vec<String>,
 }
 
 /// The last runs of one step.

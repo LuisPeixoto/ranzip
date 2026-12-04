@@ -183,21 +183,24 @@ Shows the aliases and routes from `providers.toml`.
 ### `zorix memory …`
 
 `list [--scope global|project:<folder>|conversation:<id>] [--all]`, `add <TEXT> [--kind fact|preference] [--scope …] [--subject S] [--until YYYY-MM-DD]`,
-`edit <ID> [--text T] [--subject S] [--until D | --no-until] [--scope …]`, `confirm <ID>`, `forget <ID> [--yes]`,
+`edit <ID> [--text T] [--subject S] [--until D | --no-until] [--scope …]`, `confirm <ID>`, `forget <ID>… [--yes]`,
+`forget-work <RUN> --yes` (the record of past work a run left; the run stays),
 `search <QUERY> [--in memory|knowledge|history] [--project <folder>]` and `export [--out FILE]`. Ids look like `m:<id>`; the bare id works too.
-Text that looks like a credential is refused. `forget` asks unless `--yes` is given, and refuses to run without a terminal. See [memory](memory.md).
+Text that looks like a credential is refused. `forget` asks unless `--yes` is given, and refuses to run without a terminal; with
+several ids, one that does not exist means nothing is deleted. See [memory](memory.md).
 
 ### `zorix agent …`, `zorix skill …`, `zorix eval …`
 
 Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `create NAME [--from-file F | --instructions T …]`, `edit NAME`
 (opens `$VISUAL` or `$EDITOR`; a saved change is a new version), `import FILE [--as NAME] [--skills DIR] [--accept-wider] [--note T]`,
 `export NAME [--version N] [-o FILE] [--with-skills DIR]`, `versions NAME`, `diff NAME A B`, `rollback NAME N`, `archive NAME [--undo]`,
-`remove NAME --yes`, `add --template researcher|code-reviewer|data-analyst|writer [--as NAME]` and `templates`.
+`remove NAME --yes [--conversations] [--memory]` (says where the agent is used before it asks for `--yes`), `add --template researcher|code-reviewer|data-analyst|writer [--as NAME]` and `templates`.
 Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `lock <folder>` (pins its packages), `approve NAME [--yes]`,
 `remove NAME`, `gc`.
 Evaluations ([evals](evals.md)): `eval add AGENT FILE.json`, `list AGENT`, `remove AGENT CASE`, `run AGENT [--version N] [--model M]… [--tag T]… [--offline] [--concurrency N]`
-(exit code 1 when a case fails), `runs AGENT`, `show RUN` and `compare A B` (exit code 1 when something broke).
-These take the data-folder lock only for `eval run`; the rest work while the desktop app is open.
+(exit code 1 when a case fails), `runs AGENT`, `show RUN`, `compare A B` (exit code 1 when something broke) and
+`run-delete RUN --yes` (the evaluation run and the runs its cases made; what they cost stays).
+These take the data-folder lock only for `eval run` and `eval run-delete`; the rest work while the desktop app is open.
 
 ### `zorix knowledge …`
 
@@ -224,7 +227,9 @@ Say what the run would probably cost and how long it would take, without startin
 
 ### `zorix workflow …`, `zorix serve`
 
-Workflows: list, show, create, edit, import, export, versions, diff, publish, rollback, enable, disable, remove, run, runs, run-show, cancel, waits, answer, webhook, templates and add.
+Workflows: list, show, create, edit, import, export, versions, diff, publish, rollback, enable, disable, remove, run, runs, run-show, cancel, run-delete, waits, answer, webhook, templates and add.
+
+`workflow remove NAME --yes [--stop]` deletes a workflow with its versions and runs and what they ran; `workflow run-delete RUN --yes [--stop]` deletes one run. What they cost stays counted. Nothing goes while a run is still going unless `--stop` cancels it first.
 `serve` runs schedules, events and (with `--webhooks` or `--bind`) webhooks until Ctrl-C. See [workflows](workflows.md#the-command-line).
 
 ### `zorix project …`, `zorix task …`

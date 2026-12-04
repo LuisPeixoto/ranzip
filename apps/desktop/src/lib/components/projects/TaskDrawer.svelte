@@ -33,7 +33,7 @@
   import { projects } from "../../stores/projects.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Chip, Drawer, Field, Icon, IconButton, Input, Markdown, Modal, Segmented, Select, Stepper, Textarea } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Chip, Drawer, Field, Icon, IconButton, Input, Markdown, Segmented, Select, Stepper, Textarea, ConfirmDelete } from "../../ui/index.ts";
   import RepeatSection from "./RepeatSection.svelte";
   import WhoAvatar from "./WhoAvatar.svelte";
 
@@ -440,10 +440,4 @@
   {/snippet}
 </Drawer>
 
-<Modal bind:open={confirmDelete} title={tr("projects.taskDrawer.delete", { taskKey })} icon="trash" size="sm">
-  <p class="text-base text-muted">{tr("projects.taskDrawer.itsDeliverablesAndHistory")}</p>
-  {#snippet footer()}
-    <Button onclick={() => (confirmDelete = false)}>{tr("common.keepIt")}</Button>
-    <Button variant="danger" icon="trash" disabled={busy} onclick={() => { confirmDelete = false; void remove(); }}>{tr("projects.taskDrawer.deleteTask")}</Button>
-  {/snippet}
-</Modal>
+<ConfirmDelete bind:open={confirmDelete} title={tr("deletion.task.title", { key: taskKey })} confirmLabel={tr("deletion.task.confirm")} warning={tr("deletion.task.warning")} gone={[tr("deletion.task.gone")]} kept={[tr("deletion.task.kept")]} {busy} onconfirm={() => { confirmDelete = false; void remove(); }} />

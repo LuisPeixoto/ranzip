@@ -262,12 +262,4 @@
 {/if}
 <CatalogueUpdate bind:open={updating} />
 
-<Modal bind:open={confirmOpen} title={t("providers.removeTheKey")} icon="key" size="sm">
-  <p class="text-base text-muted">
-    {t("providers.theKeyFor")} <strong class="text-fg">{removing}</strong> {t("providers.isDeletedFromThe")}
-  </p>
-  {#snippet footer()}
-    <Button onclick={() => (confirmOpen = false)}>{t("common.cancel")}</Button>
-    <Button variant="danger" icon="trash" onclick={remove}>{t("providers.removeKey")}</Button>
-  {/snippet}
-</Modal>
+<ConfirmDelete bind:open={confirmOpen} title={t("deletion.key.title", { name: removing })} confirmLabel={t("providers.removeKey")} warning={t("deletion.key.warning")} gone={[t("deletion.key.gone")]} kept={[t("deletion.key.kept")]} onconfirm={remove} />

@@ -594,6 +594,36 @@ fn memory_can_be_added_listed_changed_confirmed_and_forgotten() {
     assert_eq!(code(&z.env_run(&["memory", "forget", &new_id, "--yes"])), 0);
     assert!(!text(&z.env_run(&["memory", "list"]).stdout).contains("Spanish"));
     assert_eq!(code(&z.env_run(&["memory", "forget", &new_id, "--yes"])), 1, "already gone");
+    // Several at once, all or none: one id that is not there deletes nothing.
+    for text in ["Reviews go to Ana.", "Releases are on Tuesdays."] {
+        assert_eq!(code(&z.env_run(&["memory", "add", text])), 0);
+    }
+    let json: Value = serde_json::from_slice(&z.env_run(&["--json", "memory", "list"]).stdout).unwrap();
+    let ids: Vec<&str> = json.as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
+    assert_eq!(ids.len(), 2);
+    assert_eq!(code(&z.env_run(&["memory", "forget", ids[0], &new_id, "--yes"])), 1);
+    let listed = text(&z.env_run(&["memory", "list"]).stdout);
+    assert!(listed.contains("Reviews go to Ana.") && listed.contains("Tuesdays"), "{listed}");
+    assert_eq!(code(&z.env_run(&["memory", "forget", ids[0], ids[1], "--yes"])), 0);
+    assert!(!text(&z.env_run(&["memory", "list"]).stdout).contains("Tuesdays"));
+}
+
+#[test]
+fn the_record_of_past_work_a_run_left_is_forgotten_and_the_run_stays() {
+    let z = Zorix::new();
+    let done = z.run(&["--json", "run", "What is 17*23?", "--allow", "math.evaluate", "--approve", "never"]);
+    assert_eq!(code(&done), 0, "{}", text(&done.stderr));
+    let runs: Value = serde_json::from_slice(&z.run(&["--json", "list"]).stdout).unwrap();
+    let run = runs[0]["id"].as_str().unwrap().to_string();
+    let found = || text(&z.run(&["memory", "search", "17*23", "--in", "history"]).stdout);
+    assert!(found().contains("17*23"), "{}", found());
+    let refused = z.run(&["memory", "forget-work", &run]);
+    assert!(text(&refused.stderr).contains("--yes"), "{}", text(&refused.stderr));
+    assert!(found().contains("17*23"));
+    assert_eq!(code(&z.run(&["memory", "forget-work", &run, "--yes"])), 0);
+    assert!(!found().contains("17*23"), "{}", found());
+    assert!(text(&z.run(&["show", &run]).stdout).contains("17*23"), "the run itself stays");
+    assert!(text(&z.run(&["memory", "forget-work", &run, "--yes"]).stderr).contains("no record of past work"));
 }
 
 #[test]
@@ -1375,4 +1405,32 @@ fn a_provider_is_removed_only_after_a_yes_and_a_built_in_one_can_come_back() {
     assert!(text(&again.stderr).contains("There is no provider called"), "{}", text(&again.stderr));
     assert_eq!(code(&z.run_env(&["provider", "enable", "gemini"], "", &vars)), 0);
     assert!(names().contains(&"gemini".to_string()));
+}
+
+#[test]
+fn a_workflow_and_its_runs_are_deleted_only_after_a_yes() {
+    let z = Zorix::new();
+    assert_eq!(code(&z.run_env(&["workflow", "create", "tidy"], "", &[])), 0);
+    let ran = z.run_env(&["workflow", "run", "tidy", "--test"], "", &[]);
+    assert_eq!(code(&ran), 0, "{}", text(&ran.stderr));
+    let listed = || -> Vec<serde_json::Value> {
+        serde_json::from_slice(&z.run_env(&["--json", "workflow", "runs", "tidy"], "", &[]).stdout).unwrap()
+    };
+    let id = listed()[0]["id"].as_str().unwrap().to_string();
+
+    let unasked = z.run_env(&["workflow", "run-delete", &id], "", &[]);
+    assert_eq!(code(&unasked), 1);
+    assert!(text(&unasked.stderr).contains("--yes"));
+    assert_eq!(listed().len(), 1);
+    assert_eq!(code(&z.run_env(&["workflow", "run-delete", &id, "--yes"], "", &[])), 0);
+    assert!(listed().is_empty());
+    let again = z.run_env(&["workflow", "run-delete", &id, "--yes"], "", &[]);
+    assert!(text(&again.stderr).contains("there is no such run"), "{}", text(&again.stderr));
+
+    let unasked = z.run_env(&["workflow", "remove", "tidy"], "", &[]);
+    assert_eq!(code(&unasked), 1);
+    assert!(text(&unasked.stderr).contains("--yes"));
+    assert_eq!(code(&z.run_env(&["workflow", "show", "tidy"], "", &[])), 0);
+    assert_eq!(code(&z.run_env(&["workflow", "remove", "tidy", "--yes"], "", &[])), 0);
+    assert_eq!(code(&z.run_env(&["workflow", "show", "tidy"], "", &[])), 1);
 }

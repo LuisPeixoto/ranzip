@@ -7,7 +7,7 @@
   import { workforce } from "../../stores/workforce.svelte.ts";
   import { usdToMicros } from "../../project.ts";
   import { usd } from "../../shell.ts";
-  import { Avatar, AutonomyDial, Badge, Button, Callout, Chip, EmptyState, Icon, Input, LogStream, Markdown, MetricTile, ToggleRow } from "../../ui/index.ts";
+  import { Avatar, AutonomyDial, Badge, Button, Callout, Chip, EmptyState, Icon, Input, LogStream, Markdown, MetricTile, ToggleRow, ConfirmDelete } from "../../ui/index.ts";
   import { STATUS_TEXT, evalText, levelsUnder, limitsSentence, money, onTimeText, spendDelta } from "../../workforce.ts";
   import AssignTaskModal from "./AssignTaskModal.svelte";
   import HireWorkerModal from "./HireWorkerModal.svelte";
@@ -197,13 +197,8 @@
               <span class="text-xs text-faint">{tr("workforce.workerPage.accessPatternsLikeThe")}</span>
             </div>
             <div class="flex items-center justify-between gap-2 border-t border-line-soft pt-3">
-              {#if confirmFire}
-                <span class="text-sm text-err">{tr("workforce.workerPage.letGo", { name: view.name })}</span>
-                <span class="flex gap-2"><Button disabled={busy} onclick={() => (confirmFire = false)}>{tr("workforce.workerPage.keep")}</Button><Button variant="danger" icon="trash" disabled={busy} onclick={() => void fire()}>{tr("workforce.workerPage.letGo2")}</Button></span>
-              {:else}
-                <Button variant="ghost" icon="trash" onclick={() => (confirmFire = true)}>{tr("workforce.workerPage.letGo2")}</Button>
-                <Button variant="primary" icon="check" disabled={!dirty || capError !== null || timeError !== null || busy} onclick={() => void save()}>{tr("common.save")}</Button>
-              {/if}
+              <Button variant="ghost" icon="trash" onclick={() => (confirmFire = true)}>{tr("workforce.workerPage.letGo2")}</Button>
+              <Button variant="primary" icon="check" disabled={!dirty || capError !== null || timeError !== null || busy} onclick={() => void save()}>{tr("common.save")}</Button>
             </div>
           </section>
 
@@ -280,3 +275,5 @@
   <HireWorkerModal bind:open={editing} worker={view} />
   <AssignTaskModal bind:open={assigning} agent={view.worker.agent} kind={view.worker.kind} name={view.name} />
 {/if}
+
+<ConfirmDelete bind:open={confirmFire} title={tr("deletion.worker.title", { name: view?.name ?? "" })} confirmLabel={tr("deletion.worker.confirm")} gone={[tr("deletion.worker.gone")]} kept={[tr("deletion.worker.kept")]} {busy} onconfirm={fire} />

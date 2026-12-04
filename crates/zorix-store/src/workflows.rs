@@ -5,13 +5,15 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::errors::storage;
+use crate::retention::{erase_runs, settle};
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use rusqlite::{Connection as Db, OptionalExtension, params};
 use zorix_core::workflow::{MAX_WORKFLOW_VERSIONS, MAX_WORKFLOWS};
 use zorix_core::{
-    Confirm, Confirmation, Error, Result, TenantId, Timestamp, TriggerState, WaitDecision, WaitId, Workflow,
-    WorkflowId, WorkflowRun, WorkflowRunId, WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowVersion, WorkflowWait,
+    Confirm, Confirmation, Error, ExecutionId, KeepReason, Result, TenantId, Timestamp, TriggerState, WaitDecision,
+    WaitId, Workflow, WorkflowErase, WorkflowId, WorkflowRun, WorkflowRunId, WorkflowSlug, WorkflowSpec, WorkflowStore,
+    WorkflowVersion, WorkflowWait,
 };
 
 /// Stores workflows in the same SQLite file as everything else.
@@ -220,6 +222,46 @@ fn build_run((doc, revision): (String, i64)) -> Result<WorkflowRun> {
     Ok(run)
 }
 
+/// A run that was not deleted.
+fn live_run(db: &Db, tenant: &TenantId, id: WorkflowRunId) -> Result<Option<WorkflowRun>> {
+    db.query_row(
+        "SELECT doc, revision FROM workflow_runs WHERE id = ?1 AND tenant = ?2 AND erased = 0",
+        params![id.to_string(), tenant.as_str()],
+        run_from,
+    )
+    .optional()
+    .map_err(storage)?
+    .map(build_run)
+    .transpose()
+}
+
+/// Delete what these runs ran, unless one of them is still going or something still going waits for one of them.
+fn erase_what_ran(db: &Db, tenant: &TenantId, runs: &[WorkflowRun]) -> Result<std::result::Result<u64, KeepReason>> {
+    for run in runs {
+        if !run.state.is_final() {
+            return Ok(Err(KeepReason::Active));
+        }
+        let waited_for: Option<i64> = db
+            .query_row(
+                "SELECT 1 FROM workflow_runs r, json_each(r.doc, '$.steps') s
+                 WHERE r.tenant = ?1 AND r.state IN ('running', 'waiting') AND json_extract(s.value, '$.child') = ?2 LIMIT 1",
+                params![tenant.as_str(), run.id.to_string()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(storage)?;
+        if waited_for.is_some() {
+            return Ok(Err(KeepReason::Workflow));
+        }
+    }
+    let executions: Vec<ExecutionId> = runs
+        .iter()
+        .flat_map(|r| r.steps.values())
+        .flat_map(|s| s.execution.into_iter().chain(s.executions.clone()))
+        .collect();
+    erase_runs(db, tenant, &executions)
+}
+
 fn wait_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<String> {
     row.get(0)
 }
@@ -414,21 +456,89 @@ impl WorkflowStore for SqliteWorkflowStore {
         })
     }
 
-    async fn remove_workflow(&self, tenant: &TenantId, id: WorkflowId) -> Result<bool> {
+    async fn remove_workflow(&self, tenant: &TenantId, id: WorkflowId) -> Result<WorkflowErase> {
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             if load_workflow(&tx, tenant, id)?.is_none() {
-                return Ok(false);
+                return Ok(WorkflowErase { kept: Some(KeepReason::Missing), ..WorkflowErase::default() });
             }
+            let key = id.to_string();
+            let runs: Vec<WorkflowRun> = {
+                let mut statement = tx
+                    .prepare("SELECT doc, revision FROM workflow_runs WHERE tenant = ?1 AND workflow_id = ?2 AND erased = 0")
+                    .map_err(storage)?;
+                let rows = statement.query_map(params![tenant.as_str(), key], run_from).map_err(storage)?;
+                rows.map(|r| build_run(r.map_err(storage)?)).collect::<Result<_>>()?
+            };
+            let executions = match erase_what_ran(&tx, tenant, &runs)? {
+                Ok(executions) => executions,
+                Err(why) => return Ok(WorkflowErase { kept: Some(why), ..WorkflowErase::default() }),
+            };
             for sql in [
-                "DELETE FROM workflow_versions WHERE workflow_id = ?1",
-                "DELETE FROM workflow_triggers WHERE workflow_id = ?1",
-                "DELETE FROM workflows WHERE id = ?1",
+                "DELETE FROM workflow_waits WHERE tenant = ?1 AND run_id IN (SELECT id FROM workflow_runs WHERE workflow_id = ?2)",
+                "DELETE FROM workflow_runs WHERE tenant = ?1 AND workflow_id = ?2",
+                "DELETE FROM workflow_deliveries WHERE tenant = ?1 AND workflow_id = ?2",
+                "DELETE FROM workflow_triggers WHERE tenant = ?1 AND workflow_id = ?2",
+                // Where its triggers kept their place.
+                "DELETE FROM workflow_meta WHERE tenant = ?1 AND instr(key, ?2) > 0",
+                "DELETE FROM workflows WHERE tenant = ?1 AND id = ?2",
             ] {
-                tx.execute(sql, params![id.to_string()]).map_err(storage)?;
+                tx.execute(sql, params![tenant.as_str(), key]).map_err(storage)?;
+            }
+            tx.execute("DELETE FROM workflow_versions WHERE workflow_id = ?1", params![key]).map_err(storage)?;
+            tx.commit().map_err(storage)?;
+            settle(db)?;
+            Ok(WorkflowErase { runs: runs.len() as u64, executions, kept: None })
+        })
+    }
+
+    async fn erase_run(&self, tenant: &TenantId, id: WorkflowRunId) -> Result<WorkflowErase> {
+        let refused = |why| Ok(WorkflowErase { kept: Some(why), ..WorkflowErase::default() });
+        self.with(|db| {
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
+            let Some(run) = live_run(&tx, tenant, id)? else { return refused(KeepReason::Missing) };
+            // A run another run's step started is part of that one, as long as that one is there.
+            if let (Some(parent), Some(_)) = (run.from_run, run.from_step.as_ref())
+                && live_run(&tx, tenant, parent)?.is_some()
+            {
+                return refused(KeepReason::SubRun);
+            }
+            let mut family = vec![run];
+            let mut next = 0;
+            while next < family.len() {
+                let children: Vec<WorkflowRunId> = family[next].steps.values().filter_map(|s| s.child).collect();
+                for child in children {
+                    if family.iter().all(|r| r.id != child)
+                        && let Some(found) = live_run(&tx, tenant, child)?
+                    {
+                        family.push(found);
+                    }
+                }
+                next += 1;
+            }
+            let executions = match erase_what_ran(&tx, tenant, &family)? {
+                Ok(executions) => executions,
+                Err(why) => return refused(why),
+            };
+            let runs = family.len() as u64;
+            for mut run in family {
+                let id = run.id.to_string();
+                run.erase();
+                run.revision += 1;
+                tx.execute(
+                    "DELETE FROM workflow_waits WHERE tenant = ?1 AND run_id = ?2",
+                    params![tenant.as_str(), id],
+                )
+                .map_err(storage)?;
+                tx.execute(
+                    "UPDATE workflow_runs SET erased = 1, revision = ?2, doc = ?3 WHERE id = ?1",
+                    params![id, run.revision as i64, encode(&run)?],
+                )
+                .map_err(storage)?;
             }
             tx.commit().map_err(storage)?;
-            Ok(true)
+            settle(db)?;
+            Ok(WorkflowErase { runs, executions, kept: None })
         })
     }
 
@@ -475,7 +585,7 @@ impl WorkflowStore for SqliteWorkflowStore {
     async fn run(&self, tenant: &TenantId, id: WorkflowRunId) -> Result<Option<WorkflowRun>> {
         self.with(|db| {
             db.query_row(
-                "SELECT doc, revision FROM workflow_runs WHERE id = ?1 AND tenant = ?2",
+                "SELECT doc, revision FROM workflow_runs WHERE id = ?1 AND tenant = ?2 AND erased = 0",
                 params![id.to_string(), tenant.as_str()],
                 run_from,
             )
@@ -508,7 +618,7 @@ impl WorkflowStore for SqliteWorkflowStore {
                 Some(id) => {
                     let mut statement = db
                         .prepare(
-                            "SELECT doc, revision FROM workflow_runs WHERE tenant = ?1 AND workflow_id = ?2
+                            "SELECT doc, revision FROM workflow_runs WHERE tenant = ?1 AND workflow_id = ?2 AND erased = 0
                              ORDER BY started_at DESC, id DESC LIMIT ?3",
                         )
                         .map_err(storage)?;
@@ -522,7 +632,7 @@ impl WorkflowStore for SqliteWorkflowStore {
                 None => {
                     let mut statement = db
                         .prepare(
-                            "SELECT doc, revision FROM workflow_runs WHERE tenant = ?1
+                            "SELECT doc, revision FROM workflow_runs WHERE tenant = ?1 AND erased = 0
                              ORDER BY started_at DESC, id DESC LIMIT ?2",
                         )
                         .map_err(storage)?;
@@ -533,6 +643,21 @@ impl WorkflowStore for SqliteWorkflowStore {
                 }
             }
             Ok(found)
+        })
+    }
+
+    async fn fired_before(&self, tenant: &TenantId, workflow: WorkflowId, key: &str, value: &str) -> Result<bool> {
+        self.with(|db| {
+            let found: Option<i64> = db
+                .query_row(
+                    "SELECT 1 FROM workflow_runs WHERE tenant = ?1 AND workflow_id = ?2
+                     AND json_extract(doc, '$.fired.payload.' || ?3) = ?4 LIMIT 1",
+                    params![tenant.as_str(), workflow.to_string(), key, value],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(storage)?;
+            Ok(found.is_some())
         })
     }
 

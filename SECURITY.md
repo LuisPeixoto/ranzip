@@ -46,6 +46,10 @@ These notes grow with each feature that handles data, files, network or permissi
 - **Deleting a run empties it** ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)): its text is removed from every table, the
   search indexes, the database file and its log, and a row with its date and cost stays. Only a person can ask for it; no tool, agent
   or server can. It cannot reach backups, what a provider or an outside service already received, or exported files.
+- **Deleting agents, workflows, evaluations and memories is the person's alone** ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)):
+  no tool, agent or server can ask for it, every screen and command says first what goes and what stays, and references to a
+  deleted agent are never rewritten, so nothing gains or loses access without anyone saying so. Deleted workflow runs keep their
+  cost and what their trigger had handled, so a budget cannot be reset and an event cannot start a second run.
 - **The model is untrusted.** Its output cannot change grants, policy or approvals. Tool results are added to the
   context labelled as untrusted data, wrapped so they cannot close their own wrapper.
 - **Approvals are bound to one call.** An approval names the runtime-issued id and the hash of the tool and its exact

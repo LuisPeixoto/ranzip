@@ -4,9 +4,9 @@
 
 use serde_json::json;
 use zorix_core::{
-    AgentSlug, Ask, Confirm, Edge, Fired, RunState, Service, Step, StepKind, StepRun, TenantId, Then, Timestamp,
-    TriggerState, WaitDecision, WaitId, WaitKind, WaitStatus, WorkflowId, WorkflowRun, WorkflowRunId, WorkflowSlug,
-    WorkflowSpec, WorkflowStore, WorkflowWait,
+    AgentSlug, Ask, Confirm, Edge, Fired, KeepReason, RunState, Service, Step, StepKind, StepRun, TenantId, Then,
+    Timestamp, TriggerState, WaitDecision, WaitId, WaitKind, WaitStatus, WorkflowId, WorkflowRun, WorkflowRunId,
+    WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowWait,
 };
 use zorix_store::SqliteWorkflowStore;
 
@@ -221,7 +221,7 @@ async fn rollback_writes_a_new_version_and_resets_the_draft() {
 }
 
 #[tokio::test]
-async fn only_a_published_workflow_can_be_turned_on_and_removing_it_keeps_its_runs() {
+async fn only_a_published_workflow_can_be_turned_on_and_removing_it_takes_its_runs() {
     let store = SqliteWorkflowStore::open_in_memory().unwrap();
     let a = tenant("a");
     let workflow = store.create_workflow(&a, slug("daily"), spec(), NOW).await.unwrap();
@@ -233,10 +233,11 @@ async fn only_a_published_workflow_can_be_turned_on_and_removing_it_keeps_its_ru
 
     let run = run_of(&workflow, RunState::Completed, 5);
     assert!(store.put_run(&a, &run, None).await.unwrap());
-    assert!(!store.remove_workflow(&tenant("b"), workflow.id).await.unwrap());
-    assert!(store.remove_workflow(&a, workflow.id).await.unwrap());
+    assert_eq!(store.remove_workflow(&tenant("b"), workflow.id).await.unwrap().kept, Some(KeepReason::Missing));
+    let removed = store.remove_workflow(&a, workflow.id).await.unwrap();
+    assert_eq!((removed.runs, removed.kept), (1, None));
     assert!(store.workflow(&a, workflow.id).await.unwrap().is_none());
-    assert!(store.run(&a, run.id).await.unwrap().is_some());
+    assert!(store.run(&a, run.id).await.unwrap().is_none());
 }
 
 #[tokio::test]

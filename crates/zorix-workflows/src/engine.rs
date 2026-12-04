@@ -562,6 +562,14 @@ impl WorkflowEngine {
         Ok(run)
     }
 
+    /// Cancel every run of a workflow that is still going, so that it can be deleted.
+    pub async fn cancel_all(&self, workflow: WorkflowId, by: &str) -> Result<()> {
+        for run in self.store.active_runs(&self.tenant).await?.into_iter().filter(|r| r.workflow == workflow) {
+            self.cancel(run.id, by).await?;
+        }
+        Ok(())
+    }
+
     // -----------------------------------------------------------------------------------------------------------------
     // Polling what steps wait for
 

@@ -16,6 +16,7 @@
     kept = [],
     warning,
     busy = false,
+    disabled = false,
     onconfirm,
     children,
   }: {
@@ -29,6 +30,8 @@
     /** Where the thing is used, or what happens first. */
     warning?: string | null;
     busy?: boolean;
+    /** It cannot be deleted yet, or what would go is not known yet. */
+    disabled?: boolean;
     onconfirm: () => void | Promise<void>;
     /** Choices that go with the deletion. */
     children?: Snippet;
@@ -50,12 +53,12 @@
   <div class="flex flex-col gap-3.5">
     <p class="text-sm text-muted">{t("ui.confirmDelete.cannotBeUndone")}</p>
     {#if warning}<Callout tone="warn">{warning}</Callout>{/if}
-    {@render lines(t("ui.confirmDelete.deletedForGood"), gone, "x")}
+    {#if gone.length}{@render lines(t("ui.confirmDelete.deletedForGood"), gone, "x")}{/if}
     {#if kept.length}{@render lines(t("ui.confirmDelete.kept"), kept, "check")}{/if}
     {@render children?.()}
   </div>
   {#snippet footer()}
     <Button onclick={() => (open = false)}>{t("common.cancel")}</Button>
-    <Button variant="danger" icon="trash" loading={busy} onclick={() => void onconfirm()}>{confirmLabel}</Button>
+    <Button variant="danger" icon="trash" loading={busy} {disabled} onclick={() => void onconfirm()}>{confirmLabel}</Button>
   {/snippet}
 </Modal>

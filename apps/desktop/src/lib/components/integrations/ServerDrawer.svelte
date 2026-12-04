@@ -3,9 +3,7 @@
   import type { McpToolRow } from "../../api.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
   import SandboxSection from "./SandboxSection.svelte";
-  import {
-    Badge, BrandLogo, Button, Callout, CodeBlock, DiffView, Drawer, KeyValue, Modal, StatusPill, Switch, Tabs, ToggleRow, cn,
-  } from "../../ui/index.ts";
+  import { Badge, BrandLogo, Button, Callout, CodeBlock, DiffView, Drawer, KeyValue, StatusPill, Switch, Tabs, ToggleRow, cn, ConfirmDelete } from "../../ui/index.ts";
 
   let open = $state(true);
   const detail = $derived(integrations.detail);
@@ -195,10 +193,4 @@
   {/if}
 </Drawer>
 
-<Modal bind:open={confirmRemove} title={tr("integrations.serverDrawer.remove2", { name: detail?.name })} icon="trash" size="sm">
-  <p class="text-base text-muted">{tr("integrations.serverDrawer.theServerWhatZorix")}</p>
-  {#snippet footer()}
-    <Button onclick={() => (confirmRemove = false)}>{tr("common.cancel")}</Button>
-    <Button variant="danger" icon="trash" onclick={() => { confirmRemove = false; if (detail) void integrations.remove(detail.name); }}>{tr("common.remove")}</Button>
-  {/snippet}
-</Modal>
+<ConfirmDelete bind:open={confirmRemove} title={tr("deletion.server.title", { name: detail?.name ?? "" })} confirmLabel={tr("deletion.server.confirm")} warning={tr("deletion.server.warning")} gone={[tr("deletion.server.gone")]} kept={[tr("deletion.server.kept")]} onconfirm={() => { confirmRemove = false; if (detail) void integrations.remove(detail.name); }} />
