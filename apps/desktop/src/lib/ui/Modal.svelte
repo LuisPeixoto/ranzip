@@ -38,7 +38,7 @@
 <svelte:window onkeydown={(e) => open && e.key === "Escape" && close()} />
 
 {#if open}
-  <div transition:fade={{ duration: 120 }} class="fixed inset-0 z-50 grid place-items-center bg-black/45 p-8 backdrop-blur-[2px]">
+  <div transition:fade={{ duration: 120 }} class="fixed inset-0 z-50 m-0! grid place-items-center bg-black/45 p-8 backdrop-blur-[2px]">
     <button type="button" class="absolute inset-0 cursor-default" aria-label={t("common.close")} tabindex="-1" onclick={close}></button>
     <div
       role="dialog"
