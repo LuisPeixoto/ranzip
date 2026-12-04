@@ -86,7 +86,7 @@ impl SqliteMemoryStore {
     fn prepare(mut conn: Connection, file: bool, index_dir: Option<std::path::PathBuf>) -> Result<Self> {
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(storage)?;
         if file {
-            conn.pragma_update(None, "journal_mode", "WAL").map_err(storage)?;
+            crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
         // Deleted text is overwritten, not just unlinked: forgetting must mean forgetting.

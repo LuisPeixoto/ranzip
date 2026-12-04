@@ -97,7 +97,7 @@ impl SqliteAccountStore {
     fn prepare(mut conn: Db, file: bool) -> Result<Self> {
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(storage)?;
         if file {
-            conn.pragma_update(None, "journal_mode", "WAL").map_err(storage)?;
+            crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
         conn.pragma_update(None, "secure_delete", "ON").map_err(storage)?;
@@ -173,7 +173,7 @@ impl SqliteAccountStore {
             let raw = ConnectionId::new().to_string().replace('-', "");
             let id = format!("acct-{}", &raw[raw.len() - 12..]);
             let active = activate || count == 0;
-            let tx = conn.transaction().map_err(storage)?;
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             if active {
                 tx.execute("UPDATE provider_accounts SET active = 0 WHERE provider = ?1", params![provider]).map_err(storage)?;
             }
@@ -200,7 +200,7 @@ impl SqliteAccountStore {
     pub fn activate(&self, id: &str) -> Result<Account> {
         self.with(|conn| {
             let account = one(conn, "id", id)?.ok_or_else(|| refused("account.not_found", [("id", id.to_string())]))?;
-            let tx = conn.transaction().map_err(storage)?;
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             tx.execute("UPDATE provider_accounts SET active = 0 WHERE provider = ?1", params![account.provider])
                 .map_err(storage)?;
             tx.execute("UPDATE provider_accounts SET active = 1 WHERE id = ?1", params![id]).map_err(storage)?;
@@ -251,7 +251,7 @@ impl SqliteAccountStore {
     pub fn remove(&self, id: &str) -> Result<Account> {
         self.with(|conn| {
             let account = one(conn, "id", id)?.ok_or_else(|| refused("account.not_found", [("id", id.to_string())]))?;
-            let tx = conn.transaction().map_err(storage)?;
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             tx.execute("DELETE FROM provider_accounts WHERE id = ?1", params![id]).map_err(storage)?;
             if account.active {
                 tx.execute(

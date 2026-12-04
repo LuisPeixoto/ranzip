@@ -1,6 +1,8 @@
 //! The database schema, as numbered migrations. `PRAGMA user_version` holds the number applied so far.
 
-use rusqlite::Connection;
+use std::time::{Duration, Instant};
+
+use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 
 /// Migrations in order. Never edit one that has shipped: add a new one.
 const MIGRATIONS: &[&str] = &[
@@ -683,6 +685,20 @@ const MIGRATIONS: &[&str] = &[
 /// The newest schema version this build knows.
 pub const LATEST: u32 = MIGRATIONS.len() as u32;
 
+/// Switch a database file to WAL. SQLite refuses at once while another program holds the file, whatever the busy timeout says,
+/// which happens when two programs open it for the first time together; so it is asked again for a while.
+pub(crate) fn use_wal(conn: &Connection) -> rusqlite::Result<()> {
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        match conn.pragma_update(None, "journal_mode", "WAL") {
+            Err(error) if error.sqlite_error_code() == Some(ErrorCode::DatabaseBusy) && Instant::now() < until => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// Bring the database up to date. Refuses a database made by a newer ZORIX, because it could damage it.
 pub fn migrate(conn: &mut Connection) -> Result<(), String> {
     let current: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0)).map_err(|e| e.to_string())?;
@@ -692,7 +708,12 @@ pub fn migrate(conn: &mut Connection) -> Result<(), String> {
         ));
     }
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(|e| e.to_string())?;
+        // Another program may have taken this step while this one waited for the lock.
+        let done: u32 = tx.pragma_query_value(None, "user_version", |row| row.get(0)).map_err(|e| e.to_string())?;
+        if done > index as u32 {
+            continue;
+        }
         tx.execute_batch(sql).map_err(|e| format!("migration {} failed: {e}", index + 1))?;
         tx.pragma_update(None, "user_version", index as u32 + 1).map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())?;

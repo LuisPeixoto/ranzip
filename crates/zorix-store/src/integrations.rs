@@ -52,7 +52,7 @@ impl SqliteIntegrationStore {
     fn prepare(mut conn: Db, file: bool) -> Result<Self> {
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(storage)?;
         if file {
-            conn.pragma_update(None, "journal_mode", "WAL").map_err(storage)?;
+            crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
         conn.pragma_update(None, "secure_delete", "ON").map_err(storage)?;
@@ -374,7 +374,7 @@ impl IntegrationStore for SqliteIntegrationStore {
 
     async fn remove_mcp_server(&self, tenant: &TenantId, id: McpServerId) -> Result<bool> {
         self.with(|conn| {
-            let tx = conn.transaction().map_err(storage)?;
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let removed = tx
                 .execute(
                     "DELETE FROM mcp_servers WHERE id = ?1 AND tenant = ?2",
@@ -413,7 +413,7 @@ impl IntegrationStore for SqliteIntegrationStore {
         }
         self.with(|conn| {
             owns(conn, tenant, server)?;
-            let tx = conn.transaction().map_err(storage)?;
+            let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let id = server.to_string();
             tx.execute("UPDATE mcp_tool_pins SET listed = 0 WHERE server_id = ?1", params![id]).map_err(storage)?;
             for tool in &observed {
