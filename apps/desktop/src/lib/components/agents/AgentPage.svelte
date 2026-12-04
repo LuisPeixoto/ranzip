@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
-  import { agentArchive, agentExport, agentRemove, errorText } from "../../api.ts";
+  import { agentArchive, agentExport, errorText } from "../../api.ts";
   import { AGENT_TABS, type AgentTab, agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Avatar, Badge, Button, Callout, Icon, IconButton, Modal, Skeleton, Tabs } from "../../ui/index.ts";
@@ -10,10 +10,10 @@
   import AgentMemory from "./AgentMemory.svelte";
   import AgentSkills from "./AgentSkills.svelte";
   import AgentVersions from "./AgentVersions.svelte";
+  import DeleteAgent from "./DeleteAgent.svelte";
 
   const detail = $derived(agents.detail);
   const spec = $derived(detail?.version.spec);
-  let removing = $state(false);
   let confirmOpen = $state(false);
   let exported = $state<string | null>(null);
 
@@ -44,18 +44,14 @@
     }
   }
 
-  async function remove() {
+  async function restore() {
     if (!detail) return;
-    removing = true;
     try {
-      await agentRemove(detail.agent.slug);
-      toast.ok(t("agents.agentPage.wasDeleted", { slug: detail.agent.slug }));
-      confirmOpen = false;
-      await agents.open(null);
+      await agentArchive(detail.agent.slug, false);
+      toast.ok(t("agents.agentPage.restored", { slug: detail.agent.slug }));
+      await agents.reload();
     } catch (e) {
       toast.err(errorText(e));
-    } finally {
-      removing = false;
     }
   }
 
@@ -91,6 +87,7 @@
             <h1 class="text-3xl font-semibold tracking-tight">{spec.name}</h1>
             <Badge tone="accent">v{detail.agent.current_version}</Badge>
             <Badge tone="muted">{spec.models.default}</Badge>
+            {#if detail.agent.archived}<Badge tone="warn" dot>{t("agents.agentPage.archivedBadge")}</Badge>{/if}
           </div>
           <p class="mono mt-0.5 text-xs text-faint">{detail.agent.slug}</p>
           <p class="mt-1.5 max-w-3xl text-md text-muted">{spec.description || t("agents.agentPage.noDescriptionYetAdd")}</p>
@@ -99,7 +96,11 @@
           {#if agents.tab !== "evals"}<Button size="sm" icon="flask" onclick={() => (tab = "evals")}>{t("agents.agentPage.runEvals")}</Button>{/if}
           {#if agents.tab !== "chat"}<Button size="sm" variant="subtle" icon="message" onclick={() => (tab = "chat")}>{t("agents.agentPage.chat")}</Button>{/if}
           <Button size="sm" icon="file-text" onclick={showFile}>{t("agents.agentPage.agentFile")}</Button>
-          <IconButton icon="archive" label={t("agents.agentPage.archiveThisAgent")} onclick={archive} />
+          {#if detail.agent.archived}
+            <Button size="sm" variant="subtle" icon="archive" onclick={restore}>{t("agents.agentPage.restore")}</Button>
+          {:else}
+            <IconButton icon="archive" label={t("agents.agentPage.archiveThisAgent")} onclick={archive} />
+          {/if}
           <IconButton icon="trash" label={t("agents.agentPage.deleteThisAgent")} onclick={() => (confirmOpen = true)} />
         </div>
       </div>
@@ -135,12 +136,6 @@
   {/snippet}
 </Modal>
 
-<Modal bind:open={confirmOpen} title={t("agents.agentPage.deleteThisAgent2")} icon="trash" size="sm">
-  <p class="text-base text-muted">
-    <strong class="text-fg">{spec?.name}</strong> {t("agents.agentPage.isDeletedWithAll")}
-  </p>
-  {#snippet footer()}
-    <Button onclick={() => (confirmOpen = false)}>{t("common.cancel")}</Button>
-    <Button variant="danger" icon="trash" loading={removing} onclick={remove}>{t("common.delete")}</Button>
-  {/snippet}
-</Modal>
+{#if detail}
+  <DeleteAgent bind:open={confirmOpen} slug={detail.agent.slug} name={spec?.name ?? detail.agent.slug} ondone={() => agents.open(null)} />
+{/if}

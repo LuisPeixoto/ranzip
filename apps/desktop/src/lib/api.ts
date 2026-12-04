@@ -1047,7 +1047,21 @@ export const agentVersions = (slug: string) => invoke<AgentVersion[]>("agent_ver
 export const agentDiff = (slug: string, from: number, to: number) => invoke<DiffRow[]>("agent_diff", { slug, from, to });
 export const agentRollback = (slug: string, to: number) => invoke<AgentVersion>("agent_rollback", { slug, to });
 export const agentArchive = (slug: string, archived: boolean) => invoke<void>("agent_archive", { slug, archived });
-export const agentRemove = (slug: string) => invoke<void>("agent_remove", { slug });
+/** Where an agent is used and what it holds, for the question that confirms deleting it. */
+export interface AgentUses {
+  teams: string[];
+  workflows: string[];
+  delegators: string[];
+  worker: boolean;
+  reports: string[];
+  leads: string | null;
+  conversations: number;
+  running: number;
+  memories: number;
+}
+export const agentUses = (slug: string) => invoke<AgentUses>("agent_uses", { slug });
+export const agentRemove = (slug: string, conversations: boolean, memory: boolean) =>
+  invoke<{ runs: EraseReport; forgotten: number }>("agent_remove", { slug, conversations, memory });
 export const agentTemplates = () => invoke<Template[]>("agent_templates");
 export const agentAddTemplate = (id: string, rename?: string) => invoke<Saved>("agent_add_template", { id, rename });
 export const skillsList = () => invoke<SkillRecord[]>("skills_list");
@@ -1431,7 +1445,21 @@ export const workflowPublish = (id: string, note: string | null, confirm: boolea
 export const workflowRollback = (id: string, to: number, confirm: boolean) =>
   invoke<{ version: number; written: boolean }>("workflow_rollback", { id, to, confirm });
 export const workflowSetEnabled = (id: string, enabled: boolean) => invoke<void>("workflow_set_enabled", { id, enabled });
-export const workflowRemove = (id: string) => invoke<boolean>("workflow_remove", { id });
+/** What deleting a workflow would take, and the workflows that name it. */
+export interface WorkflowUses {
+  runs: number;
+  active: number;
+  used_by: string[];
+}
+/** What deleting a workflow or one of its runs did: everything goes, or `kept` says why nothing did. */
+export interface WorkflowErase {
+  runs: number;
+  executions: number;
+  kept: KeepReason | null;
+}
+export const workflowUses = (id: string) => invoke<WorkflowUses>("workflow_uses", { id });
+export const workflowRemove = (id: string, stop: boolean) => invoke<WorkflowErase>("workflow_remove", { id, stop });
+export const workflowRunDelete = (run: string, stop: boolean) => invoke<WorkflowErase>("workflow_run_delete", { run, stop });
 export const workflowExport = (id: string, version?: number) => invoke<string>("workflow_export", { id, version: version ?? null });
 export const workflowImport = (contents: string) => invoke<{ workflow: Workflow; created: boolean; changed: boolean }>("workflow_import", { contents });
 export const workflowTemplates = () => invoke<WfTemplate[]>("workflow_templates");

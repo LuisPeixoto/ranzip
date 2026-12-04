@@ -22,7 +22,10 @@ export const AGENT_TABS = ["chat", "definition", "skills", "versions", "evals", 
 export type AgentTab = (typeof AGENT_TABS)[number];
 
 class AgentsStore {
+  /** The agents in use. */
   cards = $state<AgentCard[]>([]);
+  /** The archived ones, shown by the gallery's filter. */
+  archived = $state<AgentCard[]>([]);
   templates = $state<Template[]>([]);
   teams = $state<TeamView[]>([]);
   teamTemplates = $state<TeamTemplate[]>([]);
@@ -44,12 +47,14 @@ class AgentsStore {
 
   async refresh(): Promise<void> {
     try {
-      [this.cards, this.templates, this.teams, this.teamTemplates] = await Promise.all([
-        agentsList(false),
+      const [cards, templates, teams, fromTemplates] = await Promise.all([
+        agentsList(true),
         agentTemplates(),
         teamsList(),
         teamTemplates(),
       ]);
+      [this.cards, this.archived] = [cards.filter((c) => !c.archived), cards.filter((c) => c.archived)];
+      [this.templates, this.teams, this.teamTemplates] = [templates, teams, fromTemplates];
       this.error = null;
     } catch (e) {
       this.error = errorText(e);

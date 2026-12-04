@@ -1,10 +1,13 @@
 <script lang="ts">
   import { t as tr } from "../../i18n/index.ts";
+  import { agentArchive, errorText } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
+  import { toast } from "../../stores/toast.svelte.ts";
   import { ago } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, Modal, PageHeader, Segmented, Skeleton, Field, Input, Textarea } from "../../ui/index.ts";
+  import { Avatar, Badge, Button, Callout, Card, Chip, EmptyState, Icon, Modal, PageHeader, Skeleton, Field, Input, Textarea } from "../../ui/index.ts";
   import AgentPage from "./AgentPage.svelte";
+  import DeleteAgent from "./DeleteAgent.svelte";
   import TeamPage from "./TeamPage.svelte";
   import TeamsGallery from "./TeamsGallery.svelte";
 
@@ -13,6 +16,28 @@
   let show = $state("all");
   const inTeams = $derived(new Set(agents.teams.flatMap((t) => [t.team.lead, ...t.team.members])));
   const listed = $derived(show === "teams" ? agents.cards.filter((c) => inTeams.has(c.slug)) : agents.cards);
+  // Deleting an archived agent from the gallery.
+  let doomed = $state({ slug: "", name: "" });
+  let deleting = $state(false);
+  // The filter that no longer has anything to show gives way to the whole list.
+  $effect(() => {
+    if ((show === "archived" && agents.loaded && !agents.archived.length) || (show === "teams" && !agents.teams.length)) show = "all";
+  });
+  const filters = $derived([
+    { value: "all", label: tr("agents.agents.all", { count: agents.cards.length }) },
+    ...(agents.teams.length ? [{ value: "teams", label: tr("agents.agents.inTeams", { count: agents.cards.filter((c) => inTeams.has(c.slug)).length }) }] : []),
+    ...(agents.archived.length ? [{ value: "archived", label: tr("agents.agents.archived", { count: agents.archived.length }) }] : []),
+  ]);
+
+  async function restore(slug: string) {
+    try {
+      await agentArchive(slug, false);
+      toast.ok(tr("agents.agentPage.restored", { slug }));
+      await agents.refresh();
+    } catch (e) {
+      toast.err(errorText(e));
+    }
+  }
   let importOpen = $state(false);
   let file = $state("");
   let rename = $state("");
@@ -74,21 +99,37 @@
       {:else if !agents.loaded}
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{#each [0, 1, 2] as i (i)}<Skeleton class="h-40 rounded-2xl" />{/each}</div>
       {:else}
-        {#if agents.cards.length === 0}
+        {#if filters.length > 1}
+          <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label={tr("common.show")}>
+            {#each filters as f (f.value)}
+              <Chip selected={show === f.value} onclick={() => (show = f.value)}>{f.label}</Chip>
+            {/each}
+          </div>
+        {/if}
+        {#if show === "archived"}
+          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={tr("agents.agents.yourAgents")}>
+            {#each agents.archived as card (card.slug)}
+              <li class="shadow-card flex flex-col rounded-2xl border border-line bg-panel">
+                <button type="button" onclick={() => agents.open(card.slug)} class="flex flex-1 flex-col rounded-t-2xl p-4 text-left transition hover:bg-hover">
+                  <span class="flex items-start gap-3">
+                    <Avatar emoji={card.emoji} color={card.color} size="lg" />
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-lg font-semibold">{card.name}</span>
+                      <span class="mono block truncate text-xs text-faint">{card.slug}</span>
+                    </span>
+                  </span>
+                  <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{card.description || tr("common.noDescriptionYet")}</span>
+                </button>
+                <div class="flex justify-end gap-1.5 border-t border-line px-4 py-3">
+                  <Button size="sm" icon="archive" onclick={() => restore(card.slug)}>{tr("agents.agentPage.restore")}</Button>
+                  <Button size="sm" variant="danger" icon="trash" onclick={() => { doomed = { slug: card.slug, name: card.name }; deleting = true; }}>{tr("common.delete")}</Button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {:else if agents.cards.length === 0}
           <EmptyState icon="bot" title={tr("agents.agents.noAgentsYet")} text={tr("agents.agents.startFromAReady")} />
         {:else}
-          {#if agents.teams.length}
-            <div class="mb-4 flex">
-              <Segmented
-                label={tr("common.show")}
-                bind:value={show}
-                options={[
-                  { value: "all", label: `All ${agents.cards.length}` },
-                  { value: "teams", label: `In teams ${agents.cards.filter((c) => inTeams.has(c.slug)).length}` },
-                ]}
-              />
-            </div>
-          {/if}
           <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={tr("agents.agents.yourAgents")}>
             {#each listed as card (card.slug)}
               <li>
@@ -149,6 +190,8 @@
       {/if}
     </div>
   </div>
+
+  <DeleteAgent bind:open={deleting} slug={doomed.slug} name={doomed.name} ondone={() => agents.refresh()} />
 
   <Modal bind:open={importOpen} title={tr("agents.agents.importAnAgentFile")} icon="download" size="md">
     <div class="space-y-4">
