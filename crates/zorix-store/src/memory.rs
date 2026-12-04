@@ -8,6 +8,8 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
+mod learning;
+
 use crate::errors::storage;
 use crate::vindex::KnowledgeIndex;
 use async_trait::async_trait;
@@ -17,10 +19,10 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehav
 use serde_json::Value;
 use zorix_core::{
     AgentId, ChunkView, ConversationId, Corpus, DocState, DocStatus, DocumentWrite, Error, ExecutionId, KnowledgeRoot,
-    KnowledgeRootId, MemoryFilter, MemoryId, MemoryItem, MemoryKind, MemoryPatch, MemorySettings, MemoryStatus,
-    MemoryStore, NewMemory, NewRoot, OCR_KIND, OperationRecord, RecallSnapshot, Remembered, Result, SCAN_NOTE,
-    SCAN_UNREAD_NOTE, ScanCounts, Scope, TenantId, TextHit, Timestamp, VectorHit, Visibility, chunk_key, memory_key,
-    operation_key, text_hash,
+    KnowledgeRootId, LearningPass, LearningRun, MemoryFilter, MemoryId, MemoryItem, MemoryKind, MemoryPatch,
+    MemorySettings, MemoryStatus, MemoryStore, NewMemory, NewRoot, OCR_KIND, OperationRecord, RecallSnapshot,
+    Remembered, Result, SCAN_NOTE, SCAN_UNREAD_NOTE, ScanCounts, Scope, TenantId, TextHit, Timestamp, VectorHit,
+    Visibility, chunk_key, memory_key, operation_key, text_hash,
 };
 
 /// Most active long-term items per tenant.
@@ -245,6 +247,18 @@ impl SqliteMemoryStore {
     }
 }
 
+/// Drop what only the deleted texts needed and make the file forget them.
+fn forgotten(tx: &Connection) -> Result<()> {
+    // The vector of a text nobody else has goes with it.
+    tx.execute(
+        "DELETE FROM vectors WHERE text_hash NOT IN (SELECT content_hash FROM memory_items UNION SELECT text_hash FROM knowledge_chunks UNION SELECT text_hash FROM operations)",
+        [],
+    )
+    .map_err(storage)?;
+    tx.execute("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')", []).map_err(storage)?;
+    Ok(())
+}
+
 fn immediate(conn: &mut Connection) -> Result<Transaction<'_>> {
     conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)
 }
@@ -355,7 +369,11 @@ fn item_from(row: &Row<'_>) -> rusqlite::Result<MemoryItem> {
         kind: MemoryKind::parse(&kind).ok_or_else(|| bad("kind"))?,
         subject: row.get(5)?,
         content: row.get(6)?,
-        status: if status == "active" { MemoryStatus::Active } else { MemoryStatus::Superseded },
+        status: match status.as_str() {
+            "active" => MemoryStatus::Active,
+            "waiting" => MemoryStatus::Waiting,
+            _ => MemoryStatus::Superseded,
+        },
         superseded_by: superseded_by.map(|s| s.parse()).transpose().map_err(|_| bad("superseded_by"))?,
         origin: serde_json::from_str(&origin).map_err(|_| bad("origin"))?,
         created_at: Timestamp(row.get(10)?),
@@ -746,7 +764,7 @@ impl MemoryStore for SqliteMemoryStore {
         self.run(move |conn| {
             let tx = immediate(conn)?;
             let mut item = load_item(&tx, &tenant, id)?.ok_or_else(|| Error::Missing("There is no such memory.".into()))?;
-            if item.status != MemoryStatus::Active {
+            if item.status == MemoryStatus::Superseded {
                 return Err(invalid("A replaced memory is kept for the record and cannot be edited."));
             }
             if let Some(content) = &patch.content {
@@ -817,13 +835,7 @@ impl MemoryStore for SqliteMemoryStore {
             if !remove_item(&tx, &tenant, &id.to_string())? {
                 return Ok(false);
             }
-            // The vector of a text nobody else has goes with it.
-            tx.execute(
-                "DELETE FROM vectors WHERE text_hash NOT IN (SELECT content_hash FROM memory_items UNION SELECT text_hash FROM knowledge_chunks UNION SELECT text_hash FROM operations)",
-                [],
-            )
-            .map_err(storage)?;
-            tx.execute("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')", []).map_err(storage)?;
+            forgotten(&tx)?;
             tx.commit().map_err(storage)?;
             checkpoint(conn);
             Ok(true)
@@ -843,6 +855,109 @@ impl MemoryStore for SqliteMemoryStore {
                 .map_err(storage)?;
             }
             tx.commit().map_err(storage)
+        })
+        .await
+    }
+
+    // ---- learning ----
+
+    async fn record_learning(
+        &self,
+        tenant: &TenantId,
+        pass: LearningPass,
+        now: Timestamp,
+    ) -> Result<Option<LearningRun>> {
+        let tenant = tenant.clone();
+        self.run(move |conn| {
+            let tx = immediate(conn)?;
+            let run = learning::record(&tx, &tenant, &pass, now)?;
+            tx.commit().map_err(storage)?;
+            Ok(run)
+        })
+        .await
+    }
+
+    async fn learning_run(&self, tenant: &TenantId, execution: ExecutionId) -> Result<Option<LearningRun>> {
+        let tenant = tenant.clone();
+        self.run(move |conn| learning::run_of(conn, &tenant, execution)).await
+    }
+
+    async fn learning_runs(
+        &self,
+        tenant: &TenantId,
+        agent: Option<AgentId>,
+        since: Timestamp,
+    ) -> Result<Vec<LearningRun>> {
+        let tenant = tenant.clone();
+        self.run(move |conn| learning::runs_since(conn, &tenant, agent, since)).await
+    }
+
+    async fn waiting_memory(&self, tenant: &TenantId) -> Result<Vec<MemoryItem>> {
+        let tenant = tenant.clone();
+        self.run(move |conn| learning::waiting(conn, &tenant)).await
+    }
+
+    async fn review_memory(
+        &self,
+        tenant: &TenantId,
+        id: MemoryId,
+        approve: bool,
+        who: &str,
+        now: Timestamp,
+    ) -> Result<Option<MemoryItem>> {
+        let (tenant, who) = (tenant.clone(), who.to_string());
+        self.run(move |conn| {
+            let tx = immediate(conn)?;
+            let Some(item) = load_item(&tx, &tenant, id)?.filter(|i| i.status == MemoryStatus::Waiting) else {
+                return Ok(None);
+            };
+            if !approve {
+                remove_item(&tx, &tenant, &id.to_string())?;
+                forgotten(&tx)?;
+                tx.commit().map_err(storage)?;
+                checkpoint(conn);
+                return Ok(Some(item));
+            }
+            let item = learning::approve(&tx, &tenant, item, &who, now)?;
+            tx.commit().map_err(storage)?;
+            Ok(Some(item))
+        })
+        .await
+    }
+
+    async fn undo_learned(&self, tenant: &TenantId, id: MemoryId, now: Timestamp) -> Result<bool> {
+        let tenant = tenant.clone();
+        self.run(move |conn| {
+            let tx = immediate(conn)?;
+            if !learning::undo(&tx, &tenant, id, now)? {
+                return Ok(false);
+            }
+            forgotten(&tx)?;
+            tx.commit().map_err(storage)?;
+            checkpoint(conn);
+            Ok(true)
+        })
+        .await
+    }
+
+    async fn forget_learned_since(
+        &self,
+        tenant: &TenantId,
+        agent: AgentId,
+        since: Timestamp,
+        now: Timestamp,
+    ) -> Result<u64> {
+        let tenant = tenant.clone();
+        self.run(move |conn| {
+            let tx = immediate(conn)?;
+            let mut removed = 0;
+            for id in learning::learned_since(&tx, &tenant, agent, since)? {
+                removed += u64::from(learning::undo(&tx, &tenant, id, now)?);
+            }
+            forgotten(&tx)?;
+            tx.commit().map_err(storage)?;
+            checkpoint(conn);
+            Ok(removed)
         })
         .await
     }
