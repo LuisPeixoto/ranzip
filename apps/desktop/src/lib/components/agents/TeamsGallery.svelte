@@ -1,9 +1,9 @@
 <script lang="ts">
   import { t as tr } from "../../i18n/index.ts";
-  import { errorCode, errorText, teamImport } from "../../api.ts";
+  import { errorCode, errorText, teamImport, teamRemove } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Avatar, Badge, Button, Callout, Card, EmptyState, Field, Icon, Modal, Skeleton, Textarea } from "../../ui/index.ts";
+  import { Avatar, Badge, Button, Callout, Card, ConfirmDelete, EmptyState, Field, Icon, IconButton, Modal, Skeleton, Textarea } from "../../ui/index.ts";
   import TeamEditor from "./TeamEditor.svelte";
 
   let adding = $state<string | null>(null);
@@ -18,6 +18,25 @@
 
   const free = $derived(agents.teamTemplates.filter((t) => !t.installed));
   const look = (slug: string) => agents.card(slug);
+
+  // Deleting from the card.
+  let doomed = $state({ slug: "", name: "" });
+  let confirming = $state(false);
+  let removing = $state(false);
+
+  async function remove() {
+    removing = true;
+    try {
+      await teamRemove(doomed.slug);
+      toast.ok(tr("agents.teamPage.theTeamWasDeleted", { slug: doomed.slug }));
+      confirming = false;
+      await agents.refresh();
+    } catch (e) {
+      toast.err(errorText(e));
+    } finally {
+      removing = false;
+    }
+  }
 
   let importOpen = $state(false);
   let file = $state("");
@@ -74,15 +93,14 @@
   {:else}
     <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={tr("agents.teamsGallery.yourTeams")}>
       {#each agents.teams as t (t.team.slug)}
-        <li>
+        <li class="relative">
           <button type="button" onclick={() => agents.openTeams(t.team.slug)} class="group shadow-card flex h-full w-full flex-col rounded-2xl border border-line bg-panel p-4 text-left transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3">
             <span class="flex items-start gap-3">
               <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} size="lg" />
-              <span class="min-w-0 flex-1">
+              <span class="min-w-0 flex-1 pr-8">
                 <span class="block truncate text-lg font-semibold">{t.team.name}</span>
                 <span class="mono block truncate text-xs text-faint">{t.team.slug}</span>
               </span>
-              <Icon name="chevron-right" size={16} class="mt-1 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent" />
             </span>
             <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{t.team.description || tr("common.noDescriptionYet")}</span>
             <span class="mt-4 flex items-center gap-2">
@@ -94,6 +112,7 @@
               {#if t.missing.length}<Badge tone="warn">{tr("agents.teamsGallery.needsAttention")}</Badge>{/if}
             </span>
           </button>
+          <IconButton size="sm" icon="trash" class="absolute top-3 right-3" label={tr("deletion.team.delete", { name: t.team.name })} onclick={() => { doomed = { slug: t.team.slug, name: t.team.name }; confirming = true; }} />
         </li>
       {/each}
     </ul>
@@ -124,3 +143,5 @@
 {/if}
 
 <TeamEditor bind:open={editorOpen} editing={null} />
+
+<ConfirmDelete bind:open={confirming} title={tr("deletion.team.title", { name: doomed.name })} confirmLabel={tr("deletion.team.confirm")} gone={[tr("deletion.team.gone")]} kept={[tr("deletion.team.kept")]} busy={removing} onconfirm={remove} />

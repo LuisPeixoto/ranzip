@@ -60,6 +60,15 @@
   const python = $derived(integrations.sandbox?.python ?? false);
   const pct = $derived(integrations.installing ? Math.min(100, Math.round((integrations.installing.done / Math.max(1, integrations.installing.total)) * 100)) : 0);
 
+  // Removing a server from its card asks first.
+  let doomedServer = $state("");
+  let confirmingServer = $state(false);
+
+  async function removeServer() {
+    confirmingServer = false;
+    await integrations.remove(doomedServer);
+  }
+
   // Removing a connection asks first.
   let doomed = $state("");
   let confirming = $state(false);
@@ -114,7 +123,7 @@
         {:else}
           <div class="grid gap-4 md:grid-cols-2">
             {#each listed as server (server.name)}
-              <ServerCard {server} onopen={() => integrations.open(server.name)} />
+              <ServerCard {server} onopen={() => integrations.open(server.name)} onremove={() => { doomedServer = server.name; confirmingServer = true; }} />
             {/each}
           </div>
         {/if}
@@ -228,3 +237,5 @@
 <ImportModal bind:open={importOpen} />
 
 <ConfirmDelete bind:open={confirming} title={t("deletion.connection.title", { name: doomed })} confirmLabel={t("deletion.connection.confirm")} warning={t("deletion.connection.warning")} gone={[t("deletion.connection.gone")]} kept={[t("deletion.connection.kept")]} onconfirm={removeConnection} />
+
+<ConfirmDelete bind:open={confirmingServer} title={t("deletion.server.title", { name: doomedServer })} confirmLabel={t("deletion.server.confirm")} warning={t("deletion.server.warning")} gone={[t("deletion.server.gone")]} kept={[t("deletion.server.kept")]} onconfirm={removeServer} />
