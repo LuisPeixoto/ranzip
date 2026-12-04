@@ -128,11 +128,7 @@ async fn it_is_offered_only_where_it_would_stop_the_asking() {
     // A run that is no agent's has nowhere to remember it.
     assert!(!offered(harness(turns()).engine, request("do it", &["files.write"])).await);
 
-    let permissions = |ask: &str| {
-        let mut permissions = AgentPermissions::default();
-        permissions.always_ask = vec![ask.to_string()];
-        permissions
-    };
+    let permissions = |ask: &str| AgentPermissions { always_ask: vec![ask.to_string()], ..AgentPermissions::default() };
     // A tool the agent asks about by name: the person looking changes their mind. A pattern over it stays.
     let named = binding(|b| b.permissions = Some(permissions("files.write")));
     assert!(offered(harness(turns()).engine, as_agent("files.write", named)).await);
