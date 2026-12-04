@@ -2906,6 +2906,7 @@ export const en = {
   "reason.case.needs_check": "A case needs at least one check or a judge.",
   "reason.case.too_much": "A case has 32 checks, 16 tags and 16 approvals at most.",
   "reason.case.judge": "A judge needs a rubric, a pass score from 1 to 5, at most 8 criteria named once with weights from 1 to 10, and a reference of at most 8000 characters.",
+  "reason.agent.learning_model": "The model that learns is named as `provider/model`, a route or an alias.",
   "reason.agent.archived": "{slug} is archived, so it cannot run. Bring it back first.",
   "reason.agent.name_taken": "There is already an agent called {slug}. Choose another short name.",
   "reason.draft.empty": "Describe what the agent is for.",

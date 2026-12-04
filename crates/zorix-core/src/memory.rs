@@ -12,6 +12,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::Result;
 use crate::ids::{AgentId, ApprovalId, ConversationId, ExecutionId, KnowledgeRootId, MemoryId, TenantId, ToolCallId};
+use crate::learning::{LearningPass, LearningRun};
 use crate::time::Timestamp;
 
 /// SHA-256 of a text, in lowercase hex. It keys vectors, so the same text is never embedded twice, and it detects
@@ -141,6 +142,8 @@ pub enum MemoryKind {
     Fact,
     /// How a person wants things done ("answer in Portuguese").
     Preference,
+    /// Something found out by doing the work ("the report is made from the finance folder").
+    Learning,
 }
 
 impl MemoryKind {
@@ -149,6 +152,7 @@ impl MemoryKind {
         match self {
             MemoryKind::Fact => "fact",
             MemoryKind::Preference => "preference",
+            MemoryKind::Learning => "learning",
         }
     }
 
@@ -157,6 +161,7 @@ impl MemoryKind {
         match text {
             "fact" => Some(MemoryKind::Fact),
             "preference" => Some(MemoryKind::Preference),
+            "learning" => Some(MemoryKind::Learning),
             _ => None,
         }
     }
@@ -170,6 +175,8 @@ pub enum MemoryStatus {
     Active,
     /// Replaced by a newer item (kept for the record).
     Superseded,
+    /// Learned from a run and not used until a person approves it (ADR-0085).
+    Waiting,
 }
 
 /// Who created an item.
@@ -191,6 +198,22 @@ pub enum MemoryOrigin {
         approval_id: Option<ApprovalId>,
         /// Who approved.
         approved_by: String,
+    },
+    /// The agent learned it from a run, on its own (ADR-0085).
+    Learned {
+        /// The run it learned from.
+        execution_id: ExecutionId,
+        /// The model that learned.
+        model: String,
+        /// The words of the person's message it comes from, when they are there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quote: Option<String>,
+        /// What it replaces, or will once approved.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        replaces: Vec<MemoryId>,
+        /// Who approved it, when it waited.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        approved_by: Option<String>,
     },
 }
 
@@ -682,6 +705,47 @@ pub trait MemoryStore: Send + Sync {
     async fn scope_memories(&self, tenant: &TenantId, scope: &Scope) -> Result<Vec<MemoryId>>;
     /// Note that items went into a context.
     async fn mark_used(&self, tenant: &TenantId, ids: &[MemoryId], now: Timestamp) -> Result<()>;
+
+    // ---- learning (ADR-0085) ----
+
+    /// Apply what a pass found to the agent's own memory and keep the record of it, in one step. The limits of
+    /// [`crate::learning`] hold here. `None` when the run was already learned from, or a person deleted it meanwhile.
+    async fn record_learning(
+        &self,
+        tenant: &TenantId,
+        pass: LearningPass,
+        now: Timestamp,
+    ) -> Result<Option<LearningRun>>;
+    /// The pass over one run, when there was one.
+    async fn learning_run(&self, tenant: &TenantId, execution: ExecutionId) -> Result<Option<LearningRun>>;
+    /// The passes since `since`, newest first, of one agent or of all.
+    async fn learning_runs(
+        &self,
+        tenant: &TenantId,
+        agent: Option<AgentId>,
+        since: Timestamp,
+    ) -> Result<Vec<LearningRun>>;
+    /// What waits for a person, oldest first.
+    async fn waiting_memory(&self, tenant: &TenantId) -> Result<Vec<MemoryItem>>;
+    /// A person approves or refuses something that waits. Refusing removes it. `None` when nothing of that id waits.
+    async fn review_memory(
+        &self,
+        tenant: &TenantId,
+        id: MemoryId,
+        approve: bool,
+        who: &str,
+        now: Timestamp,
+    ) -> Result<Option<MemoryItem>>;
+    /// Take back something learned: it is removed and what it replaced is in force again. `false` when it was not learned.
+    async fn undo_learned(&self, tenant: &TenantId, id: MemoryId, now: Timestamp) -> Result<bool>;
+    /// Take back everything an agent learned since `since`. Says how many memories went.
+    async fn forget_learned_since(
+        &self,
+        tenant: &TenantId,
+        agent: AgentId,
+        since: Timestamp,
+        now: Timestamp,
+    ) -> Result<u64>;
 
     // ---- search ----
 

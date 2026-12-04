@@ -156,6 +156,10 @@
     "Choose the model the agent uses by default."
   ],
   [
+    "agent.learning_model",
+    "The model that learns is named as `provider/model`, a route or an alias."
+  ],
+  [
     "agent.model_patterns_max",
     "An agent allows 32 model patterns at most."
   ],

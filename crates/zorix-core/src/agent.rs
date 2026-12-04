@@ -240,6 +240,9 @@ pub struct AgentSpec {
     /// What it may do without asking (ADR-0083). An agent without them is careful, and its versions keep their hashes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub permissions: Option<AgentPermissions>,
+    /// Whether it learns from its runs (ADR-0085). Off when absent, so the versions it had keep their hashes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learning: Option<crate::learning::Learning>,
     /// The models it may use.
     pub models: AgentModels,
     /// Its limits.
@@ -283,6 +286,7 @@ impl AgentSpec {
             tools: Vec::new(),
             access: Vec::new(),
             permissions: None,
+            learning: None,
             models: AgentModels { default: default_model.into(), allowed: Vec::new() },
             limits: Limits::default(),
             memory: MemoryOptions::default(),
@@ -352,6 +356,11 @@ impl AgentSpec {
         }
         if self.models.default.trim().is_empty() {
             return Err(refused("agent.model_missing", []));
+        }
+        if let Some(model) = self.learning.as_ref().and_then(|l| l.model.as_deref())
+            && (model.trim().is_empty() || model.len() > 200 || model.chars().any(char::is_control))
+        {
+            return Err(refused("agent.learning_model", []));
         }
         if self.models.allowed.len() > 32 {
             return Err(refused("agent.model_patterns_max", []));
@@ -536,6 +545,9 @@ pub struct AgentBinding {
     /// evaluation asks for. `None` is a run that had no level of its own. The strictest answer of them all wins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bounds: Vec<Option<AgentPermissions>>,
+    /// Whether this run teaches the agent something when it ends (ADR-0085).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learning: Option<crate::learning::Learning>,
     /// Tools a person approved during this run and asked not to be asked about again. Kept apart from the version's
     /// permissions, so a replay starts with what the version said.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -561,6 +573,7 @@ impl AgentBinding {
             team_version: None,
             autonomy: None,
             permissions: version.spec.permissions.clone(),
+            learning: version.spec.learning.clone().filter(|_| version.spec.agent_memory),
             bounds: Vec::new(),
             remembered: Vec::new(),
         }
