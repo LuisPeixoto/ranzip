@@ -3,6 +3,7 @@
 //! It owns the integration store, the keychain, the tool registry, the MCP manager and the sandbox, and offers what a person
 //! does with them: add and sign in to MCP servers, add and test connections, and turn flags into grants.
 
+pub mod access;
 pub mod agents;
 pub mod connections;
 pub mod estimate;
