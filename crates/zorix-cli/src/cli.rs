@@ -1287,6 +1287,8 @@ pub enum EvalCommand {
     Runs(AgentSlugArg),
     /// Show one evaluation run.
     Show(EvalRunArg),
+    /// Delete an evaluation run and the runs its cases made. What they cost stays.
+    RunDelete(EvalRunDeleteArgs),
     /// Compare two runs case by case.
     Compare(EvalCompareArgs),
     /// Fetch the verdicts of a run whose judging waits in a batch.
@@ -1387,6 +1389,16 @@ pub struct EvalRunArgs {
 pub struct EvalRunArg {
     /// The run's id.
     pub run: String,
+}
+
+/// Options for `eval run-delete`.
+#[derive(Debug, Args)]
+pub struct EvalRunDeleteArgs {
+    /// The evaluation run's id.
+    pub run: String,
+    /// Do it. Without this the command only says what would go.
+    #[arg(long)]
+    pub yes: bool,
 }
 
 /// Options for `eval compare`.

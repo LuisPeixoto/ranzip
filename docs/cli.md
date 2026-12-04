@@ -196,8 +196,9 @@ Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `
 Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `lock <folder>` (pins its packages), `approve NAME [--yes]`,
 `remove NAME`, `gc`.
 Evaluations ([evals](evals.md)): `eval add AGENT FILE.json`, `list AGENT`, `remove AGENT CASE`, `run AGENT [--version N] [--model M]… [--tag T]… [--offline] [--concurrency N]`
-(exit code 1 when a case fails), `runs AGENT`, `show RUN` and `compare A B` (exit code 1 when something broke).
-These take the data-folder lock only for `eval run`; the rest work while the desktop app is open.
+(exit code 1 when a case fails), `runs AGENT`, `show RUN`, `compare A B` (exit code 1 when something broke) and
+`run-delete RUN --yes` (the evaluation run and the runs its cases made; what they cost stays).
+These take the data-folder lock only for `eval run` and `eval run-delete`; the rest work while the desktop app is open.
 
 ### `zorix knowledge …`
 

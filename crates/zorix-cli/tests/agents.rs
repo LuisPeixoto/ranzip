@@ -351,6 +351,13 @@ fn a_template_runs_through_its_skills_and_an_evaluation_run_is_kept_and_compared
     assert!(home.fails(&["eval", "show", "not-an-id"]).contains("not an evaluation run id"));
     home.ok(&["eval", "remove", "calc", "impossible"]);
     assert!(home.fails(&["eval", "remove", "calc", "impossible"]).contains("no case called"));
+    // An evaluation run is deleted only after a yes, with the runs its cases made.
+    assert!(home.fails(&["eval", "run-delete", older]).contains("Add --yes"));
+    assert_eq!(home.json(&["eval", "runs", "calc"]).as_array().unwrap().len(), 2);
+    let (_, err) = home.ok(&["eval", "run-delete", older, "--yes"]);
+    assert!(err.contains("deleted, with 1 run(s)"), "the run of the one smoke case: {err}");
+    assert!(home.fails(&["eval", "show", older]).contains("no evaluation run"));
+    assert!(home.fails(&["eval", "run-delete", older, "--yes"]).contains("no evaluation run"));
     assert_eq!(home.zorix(&["eval", "run", "calc", "--offline"]).status.code(), Some(0));
 }
 

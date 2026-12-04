@@ -23,8 +23,9 @@ use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
 use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
     AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs,
-    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalSuiteArgs, ModelArgs, SkillApproveArgs,
-    SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalRunDeleteArgs, EvalSuiteArgs, ModelArgs,
+    SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand,
+    TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::integrations::ask_yes;
@@ -651,6 +652,9 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
     if let EvalCommand::Suite(args) = command {
         return eval_suite(home, tenant, printer, args).await;
     }
+    if let EvalCommand::RunDelete(args) = command {
+        return eval_run_delete(home, tenant, printer, args).await;
+    }
     let hub = open_hub(home, tenant)?;
     match command {
         EvalCommand::Add(args) => eval_add(&hub, printer, args).await,
@@ -659,7 +663,9 @@ pub async fn eval(home: &Path, tenant: &TenantId, printer: Printer, command: Eva
         EvalCommand::Runs(arg) => eval_runs(&hub, printer, arg).await,
         EvalCommand::Show(arg) => eval_show(&hub, printer, arg).await,
         EvalCommand::Compare(args) => eval_compare(&hub, printer, args).await,
-        EvalCommand::Run(_) | EvalCommand::Suite(_) | EvalCommand::Collect(_) => unreachable!("handled above"),
+        EvalCommand::Run(_) | EvalCommand::Suite(_) | EvalCommand::Collect(_) | EvalCommand::RunDelete(_) => {
+            unreachable!("handled above")
+        }
     }
 }
 
@@ -1037,6 +1043,38 @@ async fn eval_runs(hub: &Hub, printer: Printer, arg: AgentSlugArg) -> Result<Exi
                 r.status
             );
         }
+    }
+    Ok(Exit::Done)
+}
+
+async fn eval_run_delete(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: EvalRunDeleteArgs,
+) -> Result<Exit, CliError> {
+    let found = find_run(&open_hub(home, tenant)?, &args.run).await?;
+    if !args.yes {
+        let batch = if found.status == "pending_batch" {
+            " It still waits for a batch: its verdicts are then never collected, and the provider may still bill it."
+        } else {
+            ""
+        };
+        return Err(CliError(format!(
+            "This deletes the evaluation run {} with the runs its {} case(s) made, and cannot be undone. What they cost stays.{batch} Add --yes to do it.",
+            found.id,
+            found.results.len()
+        )));
+    }
+    let retention = SqliteRetention::open(&database_path(home))?;
+    let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+    let done = app.hub.delete_eval_run(found.id, &app.engine, &retention).await;
+    app.shutdown().await;
+    let done = done?;
+    if printer.json {
+        print_json(&json!({"run": found.id, "removed": true, "runs": done}))?;
+    } else {
+        eprintln!("The evaluation run was deleted, with {} run(s) of its cases.", done.deleted.len());
     }
     Ok(Exit::Done)
 }
