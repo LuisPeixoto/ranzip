@@ -7,9 +7,9 @@ use std::time::Instant;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AgentStore, Clock, Corpus, EmbedPurpose, EmbeddingRequest, KnowledgeRoot, MemoryFilter, MemoryId, MemoryItem,
-    MemoryKind, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStore, ModelGateway, NewMemory, Remembered, Scope,
-    SystemClock, TenantId, Timestamp, Visibility, redact_text,
+    AgentStore, Clock, Corpus, EmbedPurpose, EmbeddingRequest, ExecutionId, KnowledgeRoot, MemoryFilter, MemoryId,
+    MemoryItem, MemoryKind, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStore, ModelGateway, NewMemory,
+    Remembered, Scope, SystemClock, TenantId, Timestamp, Visibility, redact_text,
 };
 use zorix_memory::MemoryStack;
 use zorix_memory::index::{Phase, Progress};
@@ -25,8 +25,8 @@ use crate::app::{CliError, open_router};
 use crate::cli::{
     CorpusArg, EmbeddingsCommand, EmbeddingsSetArgs, KnowledgeAddArgs, KnowledgeCommand, KnowledgeFilesArgs,
     KnowledgeRootArg, KnowledgeSearchArgs, KnowledgeSyncArgs, KnowledgeWatchArgs, MemoryAddArgs, MemoryCommand,
-    MemoryEditArgs, MemoryExportArgs, MemoryForgetArgs, MemoryIdArg, MemoryListArgs, MemorySearchArgs, ModelArgs,
-    ScopeArg, ScopeSpec,
+    MemoryEditArgs, MemoryExportArgs, MemoryForgetArgs, MemoryForgetWorkArgs, MemoryIdArg, MemoryListArgs,
+    MemorySearchArgs, ModelArgs, ScopeArg, ScopeSpec,
 };
 use crate::follow::{Exit, Printer, ask, decider};
 
@@ -176,6 +176,7 @@ pub async fn memory(
             Ok(Exit::Done)
         }
         MemoryCommand::Forget(args) => forget(home, tenant, printer, args).await,
+        MemoryCommand::ForgetWork(args) => forget_work(home, tenant, printer, args).await,
         MemoryCommand::Search(args) => search(home, tenant, printer, args).await,
         MemoryCommand::Export(args) => export(home, tenant, args).await,
     }
@@ -260,29 +261,67 @@ async fn edit(home: &Path, tenant: &TenantId, printer: Printer, args: MemoryEdit
 
 async fn forget(home: &Path, tenant: &TenantId, printer: Printer, args: MemoryForgetArgs) -> Result<Exit, CliError> {
     let ctx = open(home, true)?;
-    let id = parse_id(&args.id)?;
-    let item = ctx.store.memory(tenant, id).await?.ok_or_else(|| CliError(format!("There is no memory m:{id}.")))?;
-    let used = ctx.store.snapshots_using(tenant, &zorix_core::memory_key(id)).await?;
+    // Every id is read before anything goes, so a mistyped one deletes nothing.
+    let mut doomed = Vec::new();
+    for text in &args.ids {
+        let id = parse_id(text)?;
+        let item =
+            ctx.store.memory(tenant, id).await?.ok_or_else(|| CliError(format!("There is no memory m:{id}.")))?;
+        let used = ctx.store.snapshots_using(tenant, &zorix_core::memory_key(id)).await?;
+        doomed.push((item, used.len()));
+    }
     if !args.yes {
         if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
             return Err(CliError("Deleting needs a yes: add --yes.".into()));
         }
-        eprintln!("{}", describe(&item, now(), &AgentNames::default()));
-        if !used.is_empty() {
-            eprintln!("It was used in {} run(s); the copy in each run's record is removed too.", used.len());
+        for (item, used) in &doomed {
+            eprintln!("{}", describe(item, now(), &AgentNames::default()));
+            if *used > 0 {
+                eprintln!("It was used in {used} run(s); the copy in each run's record is removed too.");
+            }
         }
-        if !ask("  Delete it everywhere ZORIX keeps it?".to_string()).await {
+        let them = if doomed.len() == 1 { "it" } else { "them" };
+        if !ask(format!("  Delete {them} everywhere ZORIX keeps {them}?")).await {
             eprintln!("Kept.");
             return Ok(Exit::Done);
         }
     }
-    ctx.store.forget(tenant, id).await?;
+    for (item, used) in doomed {
+        let id = item.id;
+        ctx.store.forget(tenant, id).await?;
+        if printer.json {
+            println!("{}", json!({"forgotten": format!("m:{id}"), "used_in": used}));
+        } else {
+            eprintln!(
+                "Forgotten m:{id}. (Text that already reached a run's transcript or a provider cannot be taken back.)"
+            );
+        }
+    }
+    Ok(Exit::Done)
+}
+
+async fn forget_work(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: MemoryForgetWorkArgs,
+) -> Result<Exit, CliError> {
+    let ctx = open(home, true)?;
+    let run: ExecutionId = args.run.trim().parse().map_err(|_| CliError(format!("“{}” is not a run id.", args.run)))?;
+    let missing = || CliError(format!("The run {run} left no record of past work."));
+    ctx.store.operation(tenant, run).await?.ok_or_else(missing)?;
+    if !args.yes {
+        return Err(CliError(format!(
+            "This deletes the record of past work of the run {run}, so later runs no longer recall it. The run itself stays. Add --yes to do it."
+        )));
+    }
+    if !ctx.store.forget_operation(tenant, run).await? {
+        return Err(missing());
+    }
     if printer.json {
-        println!("{}", json!({"forgotten": format!("m:{id}"), "used_in": used.len()}));
+        println!("{}", json!({"forgotten_work": run}));
     } else {
-        eprintln!(
-            "Forgotten m:{id}. (Text that already reached a run's transcript or a provider cannot be taken back.)"
-        );
+        eprintln!("The record of past work of {run} was deleted. The run stays.");
     }
     Ok(Exit::Done)
 }

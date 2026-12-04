@@ -183,9 +183,11 @@ Shows the aliases and routes from `providers.toml`.
 ### `zorix memory …`
 
 `list [--scope global|project:<folder>|conversation:<id>] [--all]`, `add <TEXT> [--kind fact|preference] [--scope …] [--subject S] [--until YYYY-MM-DD]`,
-`edit <ID> [--text T] [--subject S] [--until D | --no-until] [--scope …]`, `confirm <ID>`, `forget <ID> [--yes]`,
+`edit <ID> [--text T] [--subject S] [--until D | --no-until] [--scope …]`, `confirm <ID>`, `forget <ID>… [--yes]`,
+`forget-work <RUN> --yes` (the record of past work a run left; the run stays),
 `search <QUERY> [--in memory|knowledge|history] [--project <folder>]` and `export [--out FILE]`. Ids look like `m:<id>`; the bare id works too.
-Text that looks like a credential is refused. `forget` asks unless `--yes` is given, and refuses to run without a terminal. See [memory](memory.md).
+Text that looks like a credential is refused. `forget` asks unless `--yes` is given, and refuses to run without a terminal; with
+several ids, one that does not exist means nothing is deleted. See [memory](memory.md).
 
 ### `zorix agent …`, `zorix skill …`, `zorix eval …`
 

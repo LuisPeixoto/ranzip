@@ -1456,8 +1456,10 @@ pub enum MemoryCommand {
     Edit(MemoryEditArgs),
     /// Say that a memory is still true.
     Confirm(MemoryIdArg),
-    /// Delete a memory everywhere ZORIX keeps it.
+    /// Delete memories everywhere ZORIX keeps them.
     Forget(MemoryForgetArgs),
+    /// Delete the record of past work a run left, so later runs no longer recall it. The run itself stays.
+    ForgetWork(MemoryForgetWorkArgs),
     /// Search memory, documents or past work.
     Search(MemorySearchArgs),
     /// Write every memory to a JSON file (or standard output).
@@ -1535,9 +1537,20 @@ pub struct MemoryIdArg {
 /// Options for `memory forget`.
 #[derive(Debug, Args)]
 pub struct MemoryForgetArgs {
-    /// The memory id (m:… or the bare id).
-    pub id: String,
+    /// The memory ids (m:… or the bare ids).
+    #[arg(required = true, value_name = "ID")]
+    pub ids: Vec<String>,
     /// Do not ask.
+    #[arg(long)]
+    pub yes: bool,
+}
+
+/// Options for `memory forget-work`.
+#[derive(Debug, Args)]
+pub struct MemoryForgetWorkArgs {
+    /// The run's id.
+    pub run: String,
+    /// Do it. Without this the command only says what would go.
     #[arg(long)]
     pub yes: bool,
 }
