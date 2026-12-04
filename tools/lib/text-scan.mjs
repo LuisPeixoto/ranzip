@@ -7,6 +7,7 @@
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DOM_QUERIES, isCode } from "./code-text.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(join(root, "apps/desktop/package.json"));
@@ -25,7 +26,7 @@ const LETTERS = /\p{L}{2,}/u;
 /** Does this string read as something a person reads? */
 export function isProse(text) {
   const t = text.trim();
-  if (!LETTERS.test(t)) return false;
+  if (!LETTERS.test(t) || isCode(t)) return false;
   if (/^(https?:|\/|\.\/|#|--|[a-z]+:\/\/)/.test(t)) return false; // an address, a path, a token
   if (/^[\w.\-:/@%$#{}()[\]<>=+*,;|&^!~?'"` ]*$/.test(t) && !/\s/.test(t) && !/^[A-Z]/.test(t)) return false; // one lower-case word: an identifier
   if (!/\s/.test(t) && /^[a-z0-9_.\-/:]+$/i.test(t) && !/^[A-Z][a-z]/.test(t)) return false; // snake, kebab, dotted, upper-case constants
@@ -83,6 +84,7 @@ function proseInExpression(expression, offset = 0) {
     const inComparison = parent?.type === "BinaryExpression" && ["===", "!==", "==", "!=", "in"].includes(parent.operator);
     const isKey = parent?.type === "Property" && parent.key === node && !parent.computed;
     const isTest = parent?.type === "SwitchCase" && parent.test === node;
+    if (parents.some((p) => p.type === "CallExpression" && DOM_QUERIES.has(p.callee?.property?.name ?? p.callee?.name))) return;
     if (node.type === "Literal" && typeof node.value === "string" && !inComparison && !isKey && !isTest && isProse(node.value)) {
       found.push({ start: node.start + offset, end: node.end + offset, text: node.value });
     }
@@ -149,6 +151,14 @@ export function scanTs(source, { strict = true } = {}) {
   const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.ES2022, true);
   const out = [];
   const push = (node, text) => out.push({ line: file.getLineAndCharacterOfPosition(node.getStart()).line + 1, kind: "string", text: text.replace(/\s+/g, " ").trim() });
+  const inDomQuery = (node) => {
+    for (let at = node.parent; at; at = at.parent) {
+      if (!ts.isCallExpression(at)) continue;
+      const callee = ts.isPropertyAccessExpression(at.expression) ? at.expression.name.getText() : at.expression.getText();
+      if (DOM_QUERIES.has(callee)) return true;
+    }
+    return false;
+  };
   const visit = (node) => {
     const parent = node.parent;
     const skip =
@@ -163,7 +173,8 @@ export function scanTs(source, { strict = true } = {}) {
       ts.isImportTypeNode(parent) ||
       ts.isModuleDeclaration(parent) ||
       (ts.isBinaryExpression(parent) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken].includes(parent.operatorToken.kind)) ||
-      (ts.isCallExpression(parent) && ts.isPropertyAccessExpression(parent.expression) && parent.expression.expression.getText() === "console");
+      (ts.isCallExpression(parent) && ts.isPropertyAccessExpression(parent.expression) && parent.expression.expression.getText() === "console") ||
+      inDomQuery(node);
     if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && !skip) {
       if (isProse(node.text)) push(node, node.text);
     } else if (ts.isTemplateExpression(node) && !skip) {
