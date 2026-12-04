@@ -12,6 +12,8 @@ events) holds for a run made by an agent. The design is in ADRs [0024](adr/0024-
 
 In the app, **New agent** on the Agents screen asks how to start.
 
+![Starting a new agent](screenshots-0.16.0/new-agent-light.png)
+
 - **From scratch.** The creation page is the [definition form](#choosing-what-it-may-do-in-the-app) with an empty agent: nothing
   written, nothing given, and [reading freely](#what-it-may-do-without-asking). The **short name** is suggested from the name as
   you type; it never changes afterwards. Nothing is saved until **Create agent**.
@@ -182,6 +184,8 @@ On the *Definition* tab you give an agent what it needs without writing any of t
 - **Advanced:** the same lists as text, one entry per line.
 
 Opening a definition and saving it without a change makes no new version.
+
+![How freely an agent works and what it can do](screenshots-0.16.0/agent-access-light.png)
 
 ## Versions
 

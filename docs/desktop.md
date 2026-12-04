@@ -9,7 +9,7 @@ nothing: it asks the engine and shows what comes back. Permissions, approvals an
 
 | Area | What you can do |
 |---|---|
-| **Runs list** | Every execution, newest first, with its state and age. Updates on its own |
+| **Runs list** | Every execution, newest first, with its state and age. Updates on its own. [Delete](persistence.md#deleting-runs) one, several or every finished one |
 | **New run** | Describe the activity, choose the tools it may use, optionally a workspace folder with read and write patterns, set a **budget**, a **time** and the most **steps** (an agent's limits can only be narrowed), and see what it will **probably cost and how long it will take** before you start |
 | **Run view** | State, steps, tool calls, tokens and work time; the result or the failure; the timeline of events live |
 | **Approval card** | The tool, the exact arguments, why you are asked, and a fingerprint of the call. Approve or refuse, with an optional note |
@@ -17,7 +17,7 @@ nothing: it asks the engine and shows what comes back. Permissions, approvals an
 | **Providers & keys** | Which providers exist and their accounts, whether each has a key, save or remove a key (straight to the system keychain), test a provider. **Add provider** connects to a service from the catalogue (a key, a variable, a command, or a cloud's own sign-in); each provider lists its accounts, the models with their prices and variants (each can be turned off), the local servers found on this computer, and **Update catalogue**. A change is used from the next call on, without starting again |
 | **Model picker** | In New run: the default, a route, an alias or a model, with a note when the conversation will be sent to the cloud |
 | **Models used** | In the run view: the provider and model of every step, and any switch |
-| **Memory** | Facts and preferences (search, add, edit, *still true*, forget with the runs that used it listed); **Documents** (folders, sync with progress and Stop, files that failed, try a question); **Past work** (search, open the run) |
+| **Memory** | What agents [learned](memory.md#memory-that-learns) and waits for you; [the graph](memory.md#the-memory-graph); facts and preferences (search, add, edit, *still true*, forget with the runs that used it listed); **Documents** (folders, sync with progress and Stop, files that failed, try a question); **Past work** (search, open the run) |
 | **Context** | In the run view: the facts, earlier exchanges and document pieces the run was given, which search found each, and what each part of the request cost |
 | **Continue** | On a finished run: start another run in the same conversation |
 | **Embeddings** | In Providers & keys: choose the model, test it, see how much is embedded, embed everything, turn off. A cloud model needs a checkbox: your text is sent to it |
@@ -116,11 +116,11 @@ page with six tabs:
 | Tab | What it is for |
 |---|---|
 | **Chat** | Conversations on the left, the thread on the right: your messages, the agent's answers as Markdown, each tool call as a card, an approval right where it is asked, text that appears as it is written, and a composer (Enter sends, Shift+Enter starts a line) |
-| **Definition** | The whole agent as a form: face, name, instructions, models, [what it may do](agents.md#choosing-what-it-may-do-in-the-app) (chosen, not typed), limits and memory. *Save* writes a new version, with an optional note |
+| **Definition** | The whole agent as a form: face or [picture](agents.md#its-picture), name, instructions, models, [what it may do](agents.md#choosing-what-it-may-do-in-the-app) (chosen, not typed), limits and memory. *Save* writes a new version, with an optional note |
 | **Skills** | The skills it has (open any file), the library, import a folder, attach, detach, use a newer version |
 | **Versions** | A timeline, what changed in each version, and *Roll back* |
 | **Evals** | A cases-by-runs matrix (Pass or Fail in words), the checks and the grader's reasons for a cell, run and stop, and how many cases the last run fixed or broke |
-| **Memory** | The facts only this agent sees: add one, forget one |
+| **Memory** | What only this agent sees, how it [learns](memory.md#memory-that-learns), what waits for you and its [graph](memory.md#the-memory-graph) |
 
 ![An agent's definition](screenshots-0.5.0/agents-definition-light.png)
 
@@ -172,6 +172,22 @@ Memory, Documents) and **Operate** (Settings), and shows only what has shipped. 
 
 For reviews, `ZORIX_START_VIEW` also accepts `inbox`, `runs`, `new`, `documents` and `settings`, and `memory:approve`. Where the app differs from the design system's screens, and why, is
 listed in [design system](design-system.md#known-differences).
+
+## Agents under your control (version 0.16)
+
+**New agent** starts one [from scratch, from a description or from a template](agents.md#make-one). Runs, conversations, agents,
+providers and workflows can be [deleted](persistence.md#deleting-runs); the dialog says what goes for good and what is kept.
+
+![Starting a new agent](screenshots-0.16.0/new-agent-light.png)
+
+![Deleting runs](screenshots-0.16.0/delete-runs-dark.png)
+
+An agent's definition says [how freely it works](agents.md#what-it-may-do-without-asking), and the Memory screen draws
+[the graph](memory.md#the-memory-graph) of what was learned.
+
+![What an agent can do](screenshots-0.16.0/agent-access-light.png)
+
+![The memory graph](screenshots-0.16.0/memory-graph-dark.png)
 
 ## Text and languages
 
