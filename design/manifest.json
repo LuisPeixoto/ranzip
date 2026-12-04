@@ -34,6 +34,8 @@
     "components/ListingCard/README.md",
     "components/LogStream/README.md",
     "components/Markdown/README.md",
+    "components/MemoryGraph/README.md",
+    "components/MemoryGraph/preview.html",
     "components/MetricTile/README.md",
     "components/Modal/README.md",
     "components/OrgChart/README.md",
@@ -56,6 +58,8 @@
     "components/ScreenIntegrations/README.md",
     "components/ScreenLearning/README.md",
     "components/ScreenLearning/preview.html",
+    "components/ScreenMemoryGraph/README.md",
+    "components/ScreenMemoryGraph/preview.html",
     "components/ScreenLogs/README.md",
     "components/ScreenMarketplace/README.md",
     "components/ScreenMemory/README.md",
@@ -406,6 +410,12 @@
       "page": true
     },
     {
+      "name": "ScreenMemoryGraph",
+      "group": "Screens",
+      "summary": "What agents remember as a graph: owners, subjects, memories and the conversations they came from, with a timeline.",
+      "page": true
+    },
+    {
       "name": "ScreenLogs",
       "group": "Screens",
       "summary": "The live log with filters, the trace of one workflow run as a waterfall of spans, and the details of the selected line.",
@@ -623,6 +633,11 @@
       "name": "WorkerCard",
       "group": "Workforce",
       "summary": "A virtual employee: face, name, role, status and three figures that matter for the role."
+    },
+    {
+      "name": "MemoryGraph",
+      "group": "Memory",
+      "summary": "What is remembered as shapes joined by lines: owners, subjects, memories and the conversations they came from."
     },
     {
       "name": "WorkflowCanvas",

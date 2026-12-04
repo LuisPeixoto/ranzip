@@ -41,7 +41,8 @@ everything. It is not tied to one model or provider, and the core does not know 
 - **Memory you control.** Facts and preferences that a person approves (during a run a model can only propose), what an agent
   you let [learn](docs/memory.md#memory-that-learns) takes from your own words, the earlier runs of a
   conversation, folders of documents that runs cite (kept up to date as they change, scanned PDFs read on your computer), and a record of
-  past work, found by keyword and, if you choose a model, by meaning. Give a run a file with `@`, the Attach button or by dropping it.
+  past work, found by keyword and, if you choose a model, by meaning. A [graph](docs/memory.md#the-memory-graph) shows how
+  it all hangs together and how it grew. Give a run a file with `@`, the Attach button or by dropping it.
   What a run was given is recorded and shown. See [memory](docs/memory.md) and [knowledge](docs/knowledge.md).
 - **Connects to the outside, under your rules.** An [MCP client](docs/mcp.md) (stdio and HTTP, OAuth) whose tools are pinned and
   reviewed by you, local servers [sandboxed](docs/mcp.md#the-sandbox-of-a-local-server) and anything they ask put to you,

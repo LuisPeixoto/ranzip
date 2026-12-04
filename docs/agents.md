@@ -211,7 +211,8 @@ through a team that lists it.
 ## Memory of its own
 
 An agent has an **agent scope**: facts only that agent sees (`zorix memory add "…" --scope agent:calc`, or the *Memory* tab). It
-still sees global, project and conversation memory. A run proposes a fact for itself with `memory.remember` and
+still sees global, project and conversation memory. *See it as a graph*, on that tab, draws it
+([the memory graph](memory.md#the-memory-graph)). A run proposes a fact for itself with `memory.remember` and
 `scope: "agent"`; a person approves every such proposal ([memory](memory.md)). Other agents and plain runs never see it.
 
 ### Learning from runs

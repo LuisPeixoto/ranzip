@@ -12,6 +12,7 @@ use zorix_core::{
     Remembered, Scope, SystemClock, TenantId, Timestamp, Visibility, redact_text,
 };
 use zorix_memory::MemoryStack;
+use zorix_memory::graph::{EdgeKind, Graph, NodeKind, gather};
 use zorix_memory::index::{Phase, Progress};
 use zorix_memory::retrieve::hybrid_search;
 use zorix_memory::tools::end_of_day;
@@ -25,14 +26,15 @@ use crate::app::{CliError, open_router};
 use crate::cli::{
     CorpusArg, EmbeddingsCommand, EmbeddingsSetArgs, KnowledgeAddArgs, KnowledgeCommand, KnowledgeFilesArgs,
     KnowledgeRootArg, KnowledgeSearchArgs, KnowledgeSyncArgs, KnowledgeWatchArgs, MemoryAddArgs, MemoryCommand,
-    MemoryEditArgs, MemoryExportArgs, MemoryForgetArgs, MemoryForgetLearnedArgs, MemoryForgetWorkArgs, MemoryIdArg,
-    MemoryListArgs, MemoryReviewArgs, MemorySearchArgs, ModelArgs, ScopeArg, ScopeSpec,
+    MemoryEditArgs, MemoryExportArgs, MemoryForgetArgs, MemoryForgetLearnedArgs, MemoryForgetWorkArgs, MemoryGraphArgs,
+    MemoryIdArg, MemoryListArgs, MemoryReviewArgs, MemorySearchArgs, ModelArgs, ScopeArg, ScopeSpec,
 };
 use crate::follow::{Exit, Printer, ask, decider};
 
 /// What a memory command works with. Commands that change things hold the data-folder lock.
 struct Ctx {
     agents: SqliteAgentStore,
+    repository: Arc<SqliteRepository>,
     store: Arc<SqliteMemoryStore>,
     stack: Arc<MemoryStack>,
     router: Arc<Router>,
@@ -46,9 +48,9 @@ fn open(home: &Path, write: bool) -> Result<Ctx, CliError> {
     let store = Arc::new(SqliteMemoryStore::open(&database)?);
     let router = open_router(home, &ModelArgs::default_demo())?;
     let gateway: Arc<dyn ModelGateway> = router.clone();
-    let stack = Arc::new(MemoryStack::new(store.clone(), repository, Some(gateway)));
+    let stack = Arc::new(MemoryStack::new(store.clone(), repository.clone(), Some(gateway)));
     let agents = SqliteAgentStore::open(&database)?;
-    Ok(Ctx { agents, store, stack, router, _lock: lock })
+    Ok(Ctx { agents, repository, store, stack, router, _lock: lock })
 }
 
 /// Read scanned PDFs when the setting is on and the models are on this computer. When they are not, scans are left out with the reason and
@@ -183,6 +185,7 @@ pub async fn memory(
         MemoryCommand::Refuse(args) => review(home, tenant, printer, args, false).await,
         MemoryCommand::Undo(args) => undo(home, tenant, printer, args).await,
         MemoryCommand::ForgetLearned(args) => forget_learned(home, tenant, printer, args).await,
+        MemoryCommand::Graph(args) => graph(home, tenant, printer, args).await,
         MemoryCommand::Search(args) => search(home, tenant, printer, args).await,
         MemoryCommand::Export(args) => export(home, tenant, args).await,
     }
@@ -329,6 +332,69 @@ async fn waiting(home: &Path, tenant: &TenantId, printer: Printer) -> Result<Exi
         }
     }
     Ok(Exit::Done)
+}
+
+async fn graph(home: &Path, tenant: &TenantId, printer: Printer, args: MemoryGraphArgs) -> Result<Exit, CliError> {
+    let ctx = open(home, false)?;
+    let names = AgentNames::load(&ctx, tenant).await?;
+    let only = match args.agent {
+        Some(slug) => match names.resolve(&ScopeArg(ScopeSpec::Agent(slug)))? {
+            Scope::Agent(id) => Some(id),
+            _ => None,
+        },
+        None => None,
+    };
+    let graph = gather(&*ctx.store, &*ctx.repository, &ctx.agents, tenant, only, Default::default(), now()).await?;
+    if printer.json {
+        println!("{}", serde_json::to_string(&graph)?);
+    } else if graph.memories == 0 {
+        eprintln!("Nothing is remembered.");
+    } else {
+        print!("{}", outline(&graph));
+    }
+    Ok(Exit::Done)
+}
+
+/// The graph as an outline: each owner, then what it holds by subject.
+fn outline(graph: &Graph) -> String {
+    use std::fmt::Write as _;
+    let joins = |kind| graph.edges.iter().filter(|e| e.kind == kind).count();
+    let mut out = format!(
+        "Memories: {} · replaced: {} · related: {} · alike in meaning: {}\n",
+        graph.memories,
+        graph.nodes.iter().filter(|n| n.memory.as_ref().is_some_and(|m| m.status == "replaced")).count(),
+        joins(EdgeKind::Related),
+        joins(EdgeKind::Similar)
+    );
+    for owner in graph.nodes.iter().filter(|n| matches!(n.kind, NodeKind::Agent | NodeKind::Scope)) {
+        let kind = if owner.kind == NodeKind::Agent { "agent " } else { "" };
+        let _ = writeln!(out, "\n{kind}{}", owner.label);
+        for subject in graph.nodes.iter().filter(|n| n.kind == NodeKind::Subject && n.owner == owner.id) {
+            if graph.grouped {
+                let _ = writeln!(out, "  [{}] {}", subject.label, subject.count);
+            }
+        }
+        let mut held: Vec<_> = graph.nodes.iter().filter(|n| n.owner == owner.id && n.memory.is_some()).collect();
+        held.sort_by_key(|n| n.memory.as_ref().and_then(|m| m.subject.as_ref()).map(|s| s.to_lowercase()));
+        for node in held {
+            let Some(memory) = &node.memory else { continue };
+            let subject = memory.subject.as_ref().map(|s| format!(" [{s}]")).unwrap_or_default();
+            let state = if memory.status == "active" { String::new() } else { format!("  ({})", memory.status) };
+            let learned = if memory.learned { "  learned" } else { "" };
+            let _ = writeln!(out, "  {:<10}{subject}  {}{learned}{state}", memory.kind, node.label);
+        }
+    }
+    if !graph.weeks.is_empty() {
+        out.push_str("\nWeek of      learned  confirmed  corrected\n");
+        for week in &graph.weeks {
+            let day = &Timestamp(week.start).to_rfc3339()[..10];
+            let _ = writeln!(out, "{day}   {:>7}  {:>9}  {:>9}", week.learned, week.reinforced, week.corrected);
+        }
+    }
+    if graph.grouped {
+        out.push_str("\nThere are too many to show one by one; they are counted by subject.\n");
+    }
+    out
 }
 
 async fn review(

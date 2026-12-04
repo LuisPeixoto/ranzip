@@ -1582,6 +1582,8 @@ pub enum MemoryCommand {
     Undo(MemoryIdArg),
     /// Take back everything an agent learned since a day.
     ForgetLearned(MemoryForgetLearnedArgs),
+    /// Show how memories hang together: who holds them, what they are about and where they were learned.
+    Graph(MemoryGraphArgs),
     /// Search memory, documents or past work.
     Search(MemorySearchArgs),
     /// Write every memory to a JSON file (or standard output).
@@ -1619,6 +1621,14 @@ pub struct MemoryReviewArgs {
     /// Everything that waits.
     #[arg(long, conflicts_with = "ids")]
     pub all: bool,
+}
+
+/// Options for `memory graph`.
+#[derive(Debug, Args)]
+pub struct MemoryGraphArgs {
+    /// Only what this agent remembers for itself.
+    #[arg(value_parser = parse_slug)]
+    pub agent: Option<String>,
 }
 
 /// Options for `memory forget-learned`.

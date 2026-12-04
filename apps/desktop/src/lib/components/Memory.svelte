@@ -4,6 +4,7 @@
 
   import ForgetMemories from "./ForgetMemories.svelte";
   import History from "./History.svelte";
+  import MemoryGraphView from "./MemoryGraphView.svelte";
   import MemoryProposals from "./MemoryProposals.svelte";
 
   import type { MemoryKind, MemoryRow } from "../api.ts";
@@ -133,7 +134,7 @@
   };
 </script>
 
-<div class="mx-auto flex h-full max-w-4xl flex-col gap-5 overflow-y-auto p-8 [&>*]:shrink-0">
+<div class="mx-auto flex h-full flex-col gap-5 overflow-y-auto p-8 [&>*]:shrink-0 {tab === 'graph' ? 'w-full max-w-6xl' : 'max-w-4xl'}">
   <PageHeader
     title={t("common.memory")}
     subtitle={t("memory.whatZorixRemembersBetween")}
@@ -150,6 +151,7 @@
       { value: "approve", label: "To approve", count: proposals + learning.waiting.length },
       { value: "facts", label: "Facts and preferences", count: activeCount },
       { value: "history", label: "Past work" },
+      { value: "graph", label: t("memory.graph.tab") },
     ]}
     bind:value={tab}
     label={t("common.memory")}
@@ -161,6 +163,8 @@
     <MemoryProposals />
   {:else if tab === "history"}
     <History />
+  {:else if tab === "graph"}
+    <MemoryGraphView />
   {:else}
     <div class="flex flex-wrap items-center gap-3">
       <Input class="min-w-56 flex-1" bind:value={query} placeholder={t("memory.searchWhatIsRemembered")} aria-label={t("memory.searchWhatIsRemembered")} />

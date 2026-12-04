@@ -9,6 +9,7 @@ use zorix_core::{
     MemoryOrigin, MemoryPatch, MemoryStatus, MemoryStore, NewMemory, Remembered, Scope, SystemClock, Timestamp,
     memory_key, redact_text,
 };
+use zorix_memory::graph::{Graph, gather};
 use zorix_memory::tools::end_of_day;
 
 use crate::state::AppState;
@@ -264,6 +265,22 @@ pub struct WaitingMemory {
     agent_name: Option<String>,
     /// The words of what it would replace.
     replaced: Vec<String>,
+}
+
+/// How memories hang together: everything that is remembered, or what one agent remembers for itself.
+#[tauri::command]
+pub async fn memory_graph(state: State<'_, AppState>, agent: Option<String>) -> Result<Graph, UiError> {
+    let services = state.services()?;
+    let only = agent.map(|id| id.parse::<AgentId>().map_err(ui)).transpose()?;
+    let cards = services.hub.agent_cards(true).await.map_err(|e| UiError::message(e.to_string()))?;
+    let agents = services.hub.agents.agents(&services.tenant, true).await.map_err(ui)?;
+    let names = agents
+        .iter()
+        .filter_map(|a| cards.iter().find(|c| c.slug == a.slug.to_string()).map(|c| (a.id, c.name.clone())))
+        .collect();
+    gather(&*services.memory_store, &*services.runs, &*services.hub.agents, &services.tenant, only, names, now())
+        .await
+        .map_err(ui)
 }
 
 #[tauri::command]

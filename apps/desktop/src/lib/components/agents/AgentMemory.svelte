@@ -5,6 +5,7 @@
   import { ago, shortId } from "../../format.ts";
   import ForgetMemories from "../ForgetMemories.svelte";
   import LearnedWaiting from "../LearnedWaiting.svelte";
+  import MemoryGraphView from "../MemoryGraphView.svelte";
   import ForgetSince from "./ForgetSince.svelte";
   import LearningCard from "./LearningCard.svelte";
   import { learning } from "../../stores/learning.svelte.ts";
@@ -16,6 +17,7 @@
   const scope = $derived(`agent:${detail.agent.id}`);
 
   let rows = $state<MemoryRow[]>([]);
+  let shape = $state("list");
   let content = $state("");
   let kind = $state<"fact" | "preference">("fact");
   let saving = $state(false);
@@ -90,7 +92,12 @@
 </script>
 
 <div class="h-full overflow-y-auto">
-  <div class="mx-auto flex max-w-3xl flex-col gap-5 p-8">
+  <div class="mx-auto flex flex-col gap-5 p-8 {shape === 'graph' ? 'max-w-6xl' : 'max-w-3xl'}">
+    {#if shape === "graph"}
+      <Button size="sm" variant="ghost" icon="chevron-left" class="self-start" onclick={() => (shape = "list")}>{t("memory.graph.back")}</Button>
+      <MemoryGraphView agent={detail.agent.id} />
+    {:else}
+    <Button size="sm" icon="layers" class="self-end" onclick={() => (shape = "graph")}>{t("memory.graph.open")}</Button>
     {#if error}<Callout tone="err" title={t("agents.agentMemory.memoryCouldNotBe")}>{error}</Callout>{/if}
     {#if !detail.version.spec.agent_memory}
       <Callout tone="warn" title={t("agents.agentMemory.thisAgentHasNo")}>{t("agents.agentMemory.itDoesNotSee")}</Callout>
@@ -146,6 +153,7 @@
         </ul>
       {/if}
     </section>
+    {/if}
   </div>
 </div>
 

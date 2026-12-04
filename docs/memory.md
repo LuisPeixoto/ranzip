@@ -103,6 +103,34 @@ zorix memory undo m:<id>
 zorix memory forget-learned release-notes --since 2026-12-01 --yes
 ```
 
+## The memory graph
+
+*Graph*, a tab of the **Memory** screen (everything) and a button on an agent's *Memory* tab (that agent), draws what is
+remembered: who holds each memory, what it is about, the conversation it was learned in, what it replaced, which memories are
+about each other and, when you chose an embeddings model, which are alike in meaning.
+
+- **Shapes** tell the kinds apart: a disc is a fact, a diamond a preference, a triangle a learning, a ring a subject, a square a
+  conversation, a large disc whoever holds the memories. A dashed outline waits for you; a faded shape was replaced (turn on
+  *Replaced* to see those).
+- Point at a shape to keep only its neighbours. Drag a shape or the view, scroll to zoom, *Fit* brings everything back. Search
+  and the filters narrow it down.
+- Pick a memory to read it beside the graph, with your words it came from, and to **open the run**, **edit**, **undo**,
+  **forget**, or keep or refuse it while it waits.
+- **Over time** shows the memory as it stood on any day, with what was learned, confirmed again and corrected in that week.
+  Something forgotten is gone from the past too.
+- **By keyboard**: the arrows move between shapes, Enter picks one, Escape lets go, `+` and `−` zoom, `0` fits. *List* shows the
+  same content as a list, for a screen reader. With *reduce motion* on, the graph is drawn already at rest.
+
+```bash
+zorix memory graph                  # an outline: who holds what, and the weeks
+zorix memory graph release-notes    # one agent
+zorix --json memory graph           # every node and edge
+```
+
+Limits: above 1,500 memories they are gathered by subject and counted; a graph reads at most 10,000 memories; the newest 1,000
+are compared by meaning, each joined to at most 3 others (a cosine of 0.80 or more); a conversation is named by its title or the
+first line of the prompt, with anything that looks like a credential hidden.
+
 ## How a run finds memory
 
 1. **Once per run**, ZORIX builds a query from the prompt (with the previous prompt of the conversation when it is very short),
@@ -150,7 +178,7 @@ weight. Runs on the demo model are ignored, and so are tiny requests.
 
 ## Managing memory
 
-Desktop: **Memory** in the sidebar (facts, documents, past work). Command line:
+Desktop: **Memory** in the sidebar (what waits, facts, past work and [the graph](#the-memory-graph)). Command line:
 
 ```bash
 zorix memory add "Deploys go to staging first." --subject deploys

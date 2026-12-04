@@ -219,3 +219,34 @@ async fn everything_learned_since_a_moment_can_be_taken_back() {
     assert_eq!(w.seen().await, ["Learned early.", "Written by hand."]);
     assert_eq!(w.store.learning_runs(&w.tenant, Some(w.agent), Timestamp(0)).await.unwrap().len(), 4, "the costs stay");
 }
+
+#[tokio::test]
+async fn the_graph_reads_links_changes_and_vectors_of_its_tenant_only() {
+    let w = world();
+    w.pass(vec![add("The build takes five minutes."), add("The build runs on Fridays.")], NOW).await;
+    let first = w.find("The build takes five minutes.").await;
+    let second = w.find("The build runs on Fridays.").await;
+    let later = Timestamp(NOW.0 + 5);
+    w.pass(
+        vec![LearnChange::Link { from: first.id, to: second.id }, LearnChange::Reinforce { target: first.id }],
+        later,
+    )
+    .await;
+    assert_eq!(w.store.memory_links(&w.tenant).await.unwrap(), [(first.id, second.id)]);
+    let changes = w.store.memory_changes(&w.tenant).await.unwrap();
+    let kinds: Vec<&str> = changes.iter().map(|c| c.kind.as_str()).collect();
+    assert_eq!(kinds, ["added", "added", "reinforced"]);
+    assert_eq!((changes[2].item, changes[2].at), (first.id, later));
+    assert!(changes.iter().all(|c| c.execution_id.is_some()));
+
+    let hash = zorix_core::text_hash(&first.content);
+    w.store.put_vectors("test/embed", vec![(hash, vec![0.6, 0.8])]).await.unwrap();
+    let both = [first.id, second.id];
+    assert_eq!(w.store.memory_vectors(&w.tenant, "test/embed", &both).await.unwrap(), [(first.id, vec![0.6, 0.8])]);
+    assert!(w.store.memory_vectors(&w.tenant, "test/other", &both).await.unwrap().is_empty());
+
+    let other = TenantId::new("other").unwrap();
+    assert!(w.store.memory_links(&other).await.unwrap().is_empty());
+    assert!(w.store.memory_changes(&other).await.unwrap().is_empty());
+    assert!(w.store.memory_vectors(&other, "test/embed", &both).await.unwrap().is_empty());
+}
