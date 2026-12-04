@@ -132,6 +132,10 @@ export function describeEvent(event: ExecEvent): EventView {
       return { title: t("format.finished", { tool }), detail: [duration(Number(p.duration_ms ?? 0)), asked(p)].filter(Boolean).join(" · "), tone: "ok" };
     case "execution.tool.failed":
       return { title: t("format.toolFailed", { tool }), detail: [shorten(String(p.error ?? p.reason ?? ""), 160), asked(p)].filter(Boolean).join(" · "), tone: "err" };
+    case "execution.tool.unattended":
+      return { title: t("format.ranWithoutAsking", { tool }), detail: shorten(String(p.reason ?? ""), 160), tone: "info" };
+    case "execution.tool.suggested":
+      return { title: t("format.wasProposed", { tool }), detail: shorten(String(p.reason ?? ""), 160), tone: "warn" };
     case "execution.tool.denied":
       return { title: t("format.wasRefused", { tool }), detail: shorten(t("format.reasonBy", { reason: String(p.reason ?? ""), by: String(p.by) }), 160), tone: "warn" };
     case "execution.waiting_children": {
