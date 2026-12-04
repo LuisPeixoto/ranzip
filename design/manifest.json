@@ -39,6 +39,8 @@
     "components/Primitives/README.md",
     "components/ReasoningBlock/README.md",
     "components/ScoreMatrix/README.md",
+    "components/ScreenAgentAccess/README.md",
+    "components/ScreenAgentAccess/preview.html",
     "components/ScreenAgentChat/README.md",
     "components/ScreenAgentVersions/README.md",
     "components/ScreenAgents/README.md",
@@ -329,6 +331,12 @@
       "name": "ScoreMatrix",
       "group": "Data",
       "summary": "Evaluation results: cases by version or model, each cell a score with its tone."
+    },
+    {
+      "name": "ScreenAgentAccess",
+      "group": "Screens",
+      "summary": "What an agent may do, chosen rather than typed: how freely it works, its MCP servers and tools, connections, and every entry that will not work.",
+      "page": true
     },
     {
       "name": "ScreenAgentChat",
