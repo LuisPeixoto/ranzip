@@ -2786,6 +2786,7 @@ export const en = {
   "reason.case.too_much": "A case has 32 checks, 16 tags and 16 approvals at most.",
   "reason.case.judge": "A judge needs a rubric, a pass score from 1 to 5, at most 8 criteria named once with weights from 1 to 10, and a reference of at most 8000 characters.",
   "reason.agent.archived": "{slug} is archived, so it cannot run. Bring it back first.",
+  "reason.agent.name_taken": "There is already an agent called {slug}. Choose another short name.",
   "reason.agent.widens_access": "This file would let {slug} do more than it does now: {items}.",
   "reason.mcp.server_exists": "There is already an MCP server called {name}.",
   "reason.mcp.too_many_tools": "The server lists {count} tools; ZORIX keeps at most {max} per server.",

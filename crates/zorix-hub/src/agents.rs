@@ -9,9 +9,10 @@ use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 
 use serde::Serialize;
 use zorix_core::{
-    Agent, AgentId, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalDecision, ApprovalId, Clock, EraseReport,
-    EvalCase, EvalRunId, Execution, ExecutionEngine, ExecutionId, MemoryStore, NewExecution, OrgStore, Scope,
-    SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock, WorkflowSpec, WorkflowStore,
+    Agent, AgentId, AgentPermissions, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalDecision, ApprovalId,
+    Clock, EraseReport, EvalCase, EvalRunId, Execution, ExecutionEngine, ExecutionId, MemoryStore, NewExecution,
+    OrgStore, PermissionLevel, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock, WorkflowSpec,
+    WorkflowStore,
 };
 use zorix_sandbox::container::{PYTHON_IMAGE, container_runtime, ensure_image};
 use zorix_store::SqliteRetention;
@@ -299,6 +300,43 @@ impl Hub {
                 Ok(Imported { agent, version, created: false, changed })
             }
         }
+    }
+
+    /// A new agent as it starts: nothing written, nothing given, and reading freely (ADR-0083).
+    pub fn blank_agent(&self) -> Result<AgentSpec, HubError> {
+        let slug = AgentSlug::new("new-agent").map_err(HubError::new)?;
+        let mut spec = AgentSpec::new(slug, "", "default");
+        spec.permissions = Some(AgentPermissions::new(PermissionLevel::ReadFreely));
+        Ok(spec)
+    }
+
+    /// Make a new agent. A name that is taken, by an archived agent too, is refused: saving over it would change another agent
+    /// without a word.
+    pub async fn create_agent(&self, spec: AgentSpec, note: Option<String>) -> Result<Imported, HubError> {
+        spec.validate().map_err(|e| HubError::new(e.to_string()))?;
+        if self.agents.agent_by_slug(&self.tenant, &spec.slug).await?.is_some() {
+            return Err(HubError::coded("agent.name_taken", [("slug", spec.slug.to_string())]));
+        }
+        let (agent, version) = self.agents.create_agent(&self.tenant, spec, note, SystemClock.now()).await?;
+        Ok(Imported { agent, version, created: true, changed: true })
+    }
+
+    /// A copy of an agent's newest version under another short name, with its evaluation cases. Conversations and memory stay
+    /// with the original.
+    pub async fn duplicate_agent(&self, slug: &str, new_slug: &str, name: Option<&str>) -> Result<Imported, HubError> {
+        let (agent, version) = self.agent(slug).await?;
+        let mut spec = version.spec.clone();
+        spec.slug = AgentSlug::new(new_slug).map_err(HubError::new)?;
+        spec.name = match name.map(str::trim).filter(|n| !n.is_empty()) {
+            Some(name) => name.to_string(),
+            None => spec.name.chars().take(73).collect::<String>() + " (copy)",
+        };
+        let cases = self.agents.eval_cases(&self.tenant, agent.id).await?;
+        let copy = self.create_agent(spec, Some(format!("A copy of {slug} v{}.", version.version))).await?;
+        for stored in cases {
+            self.agents.put_eval_case(&self.tenant, copy.agent.id, stored.case, SystemClock.now()).await?;
+        }
+        Ok(copy)
     }
 
     /// Hide an agent from lists and pickers, or show it again. Its history and memory stay.
