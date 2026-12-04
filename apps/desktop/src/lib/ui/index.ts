@@ -16,6 +16,7 @@ export { default as HealthGrid } from "./HealthGrid.svelte";
 export { type HealthBar, type HealthItem } from "./health.ts";
 export { default as Markdown } from "./Markdown.svelte";
 export { default as LogStream, type LogLine } from "./LogStream.svelte";
+export { default as MemoryGraph } from "./MemoryGraph.svelte";
 export { default as MetricTile } from "./MetricTile.svelte";
 export { default as OrgChart } from "./OrgChart.svelte";
 export { default as KeyValue } from "./KeyValue.svelte";
