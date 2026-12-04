@@ -74,6 +74,7 @@ async fn an_approval_applies_to_the_call_it_names_and_cannot_be_forged_or_repeat
         note: None,
         call_hash: hash.map(str::to_string),
         automatic: false,
+        remember: false,
     };
 
     // The answer was given for a different call than the one waiting.
@@ -105,8 +106,14 @@ async fn an_approval_applies_to_the_call_it_names_and_cannot_be_forged_or_repeat
 async fn deciding_on_an_execution_that_is_not_waiting_is_refused() {
     let h = harness(vec![]);
     let created = h.engine.create(request("x", &[])).await.unwrap();
-    let decision =
-        ApprovalDecision { approve: true, decided_by: "tester".into(), note: None, call_hash: None, automatic: false };
+    let decision = ApprovalDecision {
+        approve: true,
+        decided_by: "tester".into(),
+        note: None,
+        call_hash: None,
+        automatic: false,
+        remember: false,
+    };
     let result = h.engine.decide(&local(), created.id, ApprovalId::new(), decision).await;
     assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
 }
@@ -183,6 +190,7 @@ async fn a_tool_that_needs_a_person_is_never_approved_by_an_automatic_mode() {
         note: None,
         call_hash: Some(approval.call_hash.clone()),
         automatic,
+        remember: false,
     };
     let refused = engine.decide(&local(), waiting.id, approval.id, decision(true, true)).await;
     assert!(matches!(&refused, Err(Error::InvalidInput(m)) if m.contains("approved by a person")), "{refused:?}");
@@ -198,6 +206,7 @@ async fn a_tool_that_needs_a_person_is_never_approved_by_an_automatic_mode() {
         note: None,
         call_hash: Some(approval2.call_hash.clone()),
         automatic: true,
+        remember: false,
     };
     engine.decide(&local(), other.id, approval2.id, no).await.unwrap();
     engine.decide(&local(), waiting.id, approval.id, decision(true, false)).await.unwrap();

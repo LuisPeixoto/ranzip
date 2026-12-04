@@ -528,6 +528,10 @@ pub struct AgentBinding {
     /// evaluation asks for. `None` is a run that had no level of its own. The strictest answer of them all wins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bounds: Vec<Option<AgentPermissions>>,
+    /// Tools a person approved during this run and asked not to be asked about again. Kept apart from the version's
+    /// permissions, so a replay starts with what the version said.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub remembered: Vec<String>,
 }
 
 impl AgentBinding {
@@ -550,7 +554,20 @@ impl AgentBinding {
             autonomy: None,
             permissions: version.spec.permissions.clone(),
             bounds: Vec::new(),
+            remembered: Vec::new(),
         }
+    }
+
+    /// The run's own permissions as they stand: the version's, with what a person asked not to be asked about again.
+    pub fn effective_permissions(&self) -> Option<AgentPermissions> {
+        if self.remembered.is_empty() {
+            return self.permissions.clone();
+        }
+        let mut permissions = self.permissions.clone().unwrap_or_default();
+        for tool in &self.remembered {
+            permissions.remember(tool);
+        }
+        Some(permissions)
     }
 
     /// Whether the tool is turned off for this run, by its own permissions or by those that bound it.
@@ -561,8 +578,9 @@ impl AgentBinding {
     /// What bounds a run this one asks for: everything that bounds this one, and its own permissions.
     pub fn bounds_below(&self) -> Vec<Option<AgentPermissions>> {
         let mut bounds = self.bounds.clone();
-        if !bounds.contains(&self.permissions) {
-            bounds.push(self.permissions.clone());
+        let own = self.effective_permissions();
+        if !bounds.contains(&own) {
+            bounds.push(own);
         }
         bounds
     }

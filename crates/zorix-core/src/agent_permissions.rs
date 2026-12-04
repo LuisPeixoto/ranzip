@@ -95,6 +95,15 @@ impl AgentPermissions {
         lists_tool(&self.never, tool)
     }
 
+    /// A person approved a call to this tool and asked not to be asked again. A tool the agent always asks about by name stops
+    /// being one; a pattern that covers it is left as it was, and so is a tool that is turned off.
+    pub fn remember(&mut self, tool: &str) {
+        self.always_ask.retain(|listed| listed != tool);
+        if !self.always_allow.iter().any(|listed| listed == tool) {
+            self.always_allow.push(tool.to_string());
+        }
+    }
+
     /// Check what a person typed.
     pub fn validate(&self) -> Result<(), String> {
         for list in [&self.always_ask, &self.always_allow, &self.never] {

@@ -473,6 +473,7 @@ async fn decide(
         note: args.note.clone(),
         call_hash: Some(approval.call_hash.clone()),
         automatic: false,
+        remember: false,
     };
     engine.decide(&tenant, target, approval.id, decision).await?;
     let exit = follow(engine, &tenant, args.id, stream, args.then, printer).await;

@@ -359,6 +359,7 @@ pub async fn decide_run(
         note: note.filter(|n| !n.trim().is_empty()),
         call_hash,
         automatic: false,
+        remember: false,
     };
     services.engine.decide(&services.tenant, id_of(&id)?, approval, decision).await.map_err(ui)
 }

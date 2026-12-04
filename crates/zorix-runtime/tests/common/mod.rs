@@ -211,6 +211,7 @@ pub async fn answer(engine: &Engine, id: ExecutionId, approve: bool, note: Optio
         note: note.map(str::to_string),
         call_hash: Some(approval.call_hash.clone()),
         automatic: false,
+        remember: false,
     };
     engine.decide(&local(), id, approval.id, decision).await.expect("decide")
 }

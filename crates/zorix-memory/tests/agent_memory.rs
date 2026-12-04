@@ -86,6 +86,7 @@ async fn approve(engine: &Engine, id: ExecutionId, automatic: bool) -> Result<Ex
         note: None,
         call_hash: Some(approval.call_hash),
         automatic,
+        remember: false,
     };
     engine.decide(&TenantId::local(), id, approval.id, decision).await
 }

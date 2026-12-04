@@ -174,7 +174,7 @@ pub async fn follow(
                             decided_by: if mode == ApproveMode::Ask { decider() } else { "cli:auto".into() },
                             note: None,
                             call_hash: payload["call_hash"].as_str().map(str::to_string),
-                            automatic: mode != ApproveMode::Ask,
+                            automatic: mode != ApproveMode::Ask, remember: false
                         };
                         engine.decide(tenant, at, approval, decision).await?;
                     }
