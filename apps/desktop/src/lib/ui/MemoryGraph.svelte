@@ -257,8 +257,15 @@
         c.lineWidth = 2;
         c.stroke();
       }
-      const named = node.kind === "agent" || node.kind === "scope" || (node.kind === "subject" && view.k > 0.45) || (node.kind === "conversation" && view.k > 0.75);
+      const named = (node.kind === "subject" && view.k > 0.45) || (node.kind === "conversation" && view.k > 0.75);
       if (named && node.id !== hovered && node.id !== cursor) caption(c, node, p.x, p.y + r * 1.3 + 5, false);
+    }
+    // Owners are named after every shape, so that a crowd around one does not hide its name.
+    for (const node of nodes) {
+      const p = node.kind === "agent" || node.kind === "scope" ? at(node.id) : null;
+      if (!p || node.id === hovered || node.id === cursor) continue;
+      c.globalAlpha = bright(node.id) ? 1 : 0.18;
+      caption(c, node, p.x, p.y + radius(node) * k * 1.3 + 5, false);
     }
     // What is pointed at is named last, so nothing is drawn over its words.
     const pointed = nodes.find((n) => n.id === (hovered ?? cursor));
