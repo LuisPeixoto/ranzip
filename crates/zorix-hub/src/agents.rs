@@ -121,6 +121,8 @@ pub struct Imported {
 pub struct TemplateInfo {
     /// What to type after `--template`.
     pub id: String,
+    /// The kind of work it does.
+    pub category: starters::Category,
     /// The agent's name.
     pub name: String,
     /// What it does.
@@ -158,6 +160,7 @@ impl Hub {
             let installed = self.agents.agent_by_slug(&self.tenant, &slug).await?.is_some();
             out.push(TemplateInfo {
                 id: starter.id.to_string(),
+                category: starter.category,
                 name: parsed.spec.name.clone(),
                 description: parsed.spec.description.clone(),
                 emoji: parsed.spec.avatar.emoji.clone(),
