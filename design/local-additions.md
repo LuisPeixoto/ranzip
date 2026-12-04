@@ -26,3 +26,4 @@ lists it so the artifact can be brought in line. **Port every entry below back i
 | 2026-12-03 | `components/ScreenDelete/` (README, preview), `screens/delete.png`, `manifest.json`, `surfaces.md` | Phase 16: **deleting** what a person chooses: runs selected in the list with *Delete all finished*, and the one confirmation dialog that says what goes and what stays |
 | 2026-12-03 | `components/ScreenAgentChat/` (README, preview), `screens/agent-chat.png` | Phase 16: **conversations can be renamed and deleted**, one or all of them |
 | 2026-12-03 | `components/ScreenProviders/`, `ScreenConnectProvider/` (README, preview), `screens/providers-and-keys.png`, `connect-provider.png` | Phase 16: any provider can be **removed**, built-in ones included, and a removed built-in one is **brought back** from Add provider |
+| 2026-12-03 | `components/ScoreMatrix/` (README, preview) | Phase 16: an **evaluation run can be deleted** from its column |
