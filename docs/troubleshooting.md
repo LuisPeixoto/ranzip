@@ -17,6 +17,9 @@ The drive that holds the data folder has no room, so a write was refused. Nothin
 tests), and a run that was interrupted is not marked as failed: free some space and run `zorix recover` (the desktop app recovers when it starts). The run
 continues from where it stopped. If the disk is not full, the file may have reached a size limit set by the system or by a quota.
 
+On the first start of 0.16 on an older data folder the database is rewritten once, which needs free room of about its size.
+Without it ZORIX works as before and tries again at a later start.
+
 ## `zorix recover` says an execution is waiting for a decision
 
 A tool that cannot safely be repeated was running when the program stopped. ZORIX does not know whether it finished, so a
@@ -41,6 +44,20 @@ backslashes and Windows reserved names are refused on every operating system, by
 
 The execution is waiting for your approval. That is not an error. Answer with `zorix approve <id>` or `zorix deny <id>`,
 or run with `--approve ask` to be asked on the terminal.
+
+## An agent still asks before simple things
+
+New agents read freely; **the agents you already had stay *careful***, which asks before every tool that asks on each call, reads
+of an MCP server included. Open the agent, *Definition*, *What it may do*, and pick a level or let single tools run
+(`zorix agent permissions NAME --level read_freely`). Reads of a server run unasked only when the server says the tool only
+reads. `git.push`, `memory.remember`, `tasks.move` and a rule of the policy ask at every level, and a hired worker is held to
+the stricter of its level and the agent's ([permissions of an agent](agents.md#what-it-may-do-without-asking)).
+
+## A run or a conversation cannot be deleted
+
+A run that is still going is stopped first (*Stop and delete*, or `--stop`). A sub-run goes with the run at the top of its tree,
+and a run that a running workflow, a task's run in progress or a report being written still needs is left, with the reason. A
+deleted run keeps its date and cost, so spend does not go down ([deleting runs](persistence.md#deleting-runs)).
 
 ## "This database was made by a newer version of ZORIX"
 
