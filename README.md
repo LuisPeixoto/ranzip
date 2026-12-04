@@ -73,6 +73,13 @@ everything. It is not tied to one model or provider, and the core does not know 
 
 | | |
 |---|---|
+| ![The memory graph: who remembers what, the subjects, the conversations it was learned in and what waits for a person](docs/screenshots-0.16.0/memory-graph-dark.png) | ![How freely an agent works, and a summary of what it can do](docs/screenshots-0.16.0/agent-access-light.png) |
+| The memory graph: what each agent learned, where, and what still waits for you, with the weeks below. | What an agent may do is chosen, not typed: how freely it works, and a summary from the same policy that decides during a run. |
+| ![Starting a new agent from scratch, from a description or from a template](docs/screenshots-0.16.0/new-agent-light.png) | ![Deleting three runs, with what goes for good and what is kept](docs/screenshots-0.16.0/delete-runs-dark.png) |
+| A new agent from scratch, from a description or from one of the ready-made ones. | Deleting says what goes for good and what stays: the cost, so spend and budgets do not change. |
+
+| | |
+|---|---|
 | ![A project board with its own lanes](docs/screenshots-0.14.0/board-lanes-light.png) | ![A workflow that starts when a task is done, runs another workflow and makes a task, within a weekly budget](docs/screenshots-0.14.0/workflow-budget-dark.png) |
 | A board with lanes of your own, each counting as one of four states. | A workflow that starts when a task is shipped, runs another and plans the follow-up, within a weekly budget. |
 | ![Workers grouped by department, one of them a team](docs/screenshots-0.14.0/departments-light.png) | ![The packages a skill needs, waiting for approval](docs/screenshots-0.14.0/skill-packages-light.png) |
