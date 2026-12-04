@@ -24,6 +24,13 @@ approval's reason) in English.
   text that matches nothing (what a library, the operating system, a server or a model wrote) is shown as it is.
 - **A test fills every sentence in and recognises it again**, so a looser sentence can never shadow a stricter one.
 
+## The catalogues the program ships
+
+The MCP server catalogue, the ready-made agents, teams and workflows carry names, summaries and help in English data files. The same
+tool puts those words in the table, and the interface localizes them as it reads them (`lib/localized.ts`). Something made from a
+template in another language is named and described in it (`TemplateWords`); its instructions stay as the template writes them, since
+its evaluation cases were written against those words and a model reads them in any language.
+
 ## Security review
 
 - Translation changes only what is drawn. What an approval is bound to (the tool, the exact arguments and their hash), what is stored
