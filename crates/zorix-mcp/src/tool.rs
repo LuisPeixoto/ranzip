@@ -73,33 +73,38 @@ pub struct McpTool {
 impl McpTool {
     /// Build the tool for a definition a person approved.
     pub fn new(server: &str, definition: &McpToolDef, trust: ToolTrust, caller: Arc<dyn McpCaller>) -> McpTool {
-        let read_only = hint(&definition.annotations, "readOnlyHint") == Some(true);
-        let annotations = ToolAnnotations {
-            read_only,
-            // MCP's defaults assume the worst: destructive and open-world unless the server says otherwise.
-            destructive: !read_only && hint(&definition.annotations, "destructiveHint") != Some(false),
-            idempotent: hint(&definition.annotations, "idempotentHint") == Some(true) || read_only,
-            open_world: hint(&definition.annotations, "openWorldHint") != Some(false),
-        };
-        let description = if definition.description.trim().is_empty() {
-            format!("{} {}", label(server), definition.title.clone().unwrap_or_else(|| definition.name.clone()))
-        } else {
-            format!("{} {}", label(server), cut_description(definition.description.trim()))
-        };
-        let mut spec = ToolSpec::new(
-            tool_id(server, &definition.name),
-            definition.title.clone().unwrap_or_else(|| definition.name.clone()),
-            description,
-            definition.input_schema.clone(),
-        );
-        // The runtime checks results against an output schema; ours wrap the server's result, so the server's schema is not used.
-        spec.output_schema = None;
-        spec.annotations = annotations;
-        spec.requires_approval = !trust.skips_asking();
-        spec.timeout_ms = CALL_TIMEOUT.as_millis() as u64 + 5_000;
-        spec.source = ToolSource::Mcp { server: server.to_string() };
-        McpTool { spec, remote_name: definition.name.clone(), caller }
+        McpTool { spec: spec_for(server, definition, trust), remote_name: definition.name.clone(), caller }
     }
+}
+
+/// What ZORIX makes of a server's definition: the same for the tool a run calls and for a screen that says what it would do.
+pub fn spec_for(server: &str, definition: &McpToolDef, trust: ToolTrust) -> ToolSpec {
+    let read_only = hint(&definition.annotations, "readOnlyHint") == Some(true);
+    let annotations = ToolAnnotations {
+        read_only,
+        // MCP's defaults assume the worst: destructive and open-world unless the server says otherwise.
+        destructive: !read_only && hint(&definition.annotations, "destructiveHint") != Some(false),
+        idempotent: hint(&definition.annotations, "idempotentHint") == Some(true) || read_only,
+        open_world: hint(&definition.annotations, "openWorldHint") != Some(false),
+    };
+    let description = if definition.description.trim().is_empty() {
+        format!("{} {}", label(server), definition.title.clone().unwrap_or_else(|| definition.name.clone()))
+    } else {
+        format!("{} {}", label(server), cut_description(definition.description.trim()))
+    };
+    let mut spec = ToolSpec::new(
+        tool_id(server, &definition.name),
+        definition.title.clone().unwrap_or_else(|| definition.name.clone()),
+        description,
+        definition.input_schema.clone(),
+    );
+    // The runtime checks results against an output schema; ours wrap the server's result, so the server's schema is not used.
+    spec.output_schema = None;
+    spec.annotations = annotations;
+    spec.requires_approval = !trust.skips_asking();
+    spec.timeout_ms = CALL_TIMEOUT.as_millis() as u64 + 5_000;
+    spec.source = ToolSource::Mcp { server: server.to_string() };
+    spec
 }
 
 /// At most [`MAX_DESCRIPTION`] characters, saying so when it is cut.

@@ -14,7 +14,7 @@ use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
     CallHost, Clock, EnvValue, IntegrationStore, McpServer, McpServerId, McpToolPin, McpTransport, ObservedTool,
-    PinAction, PinStatus, Result as CoreResult, SystemClock, TenantId, ToolRegistry, ToolTrust,
+    PinAction, PinStatus, Result as CoreResult, SystemClock, TenantId, ToolRegistry, ToolSpec, ToolTrust,
 };
 use zorix_providers::{SecretStore, get_async};
 
@@ -330,6 +330,16 @@ fn counts(pins: &[McpToolPin]) -> (usize, usize, usize) {
 }
 
 /// Rebuild a definition from what was stored when the server listed it.
+/// The tool a run would be offered for a stored pin, without the server running: `None` while a person has not approved it or
+/// the server no longer lists it.
+pub fn pinned_spec(server: &str, pin: &McpToolPin) -> Option<ToolSpec> {
+    if !pin.usable() {
+        return None;
+    }
+    let definition = definition_from(pin.approved.as_ref().unwrap_or(&pin.seen))?;
+    Some(crate::tool::spec_for(server, &definition, pin.trust))
+}
+
 fn definition_from(stored: &Value) -> Option<McpToolDef> {
     let name = stored.get("name")?.as_str()?.to_string();
     Some(McpToolDef {
