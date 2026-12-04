@@ -30,16 +30,7 @@ fn schema() -> Value {
 }
 
 fn object_in(text: &str) -> Result<Value, String> {
-    let text = text.trim();
-    serde_json::from_str(text)
-        .or_else(|_| {
-            let (s, e) = (text.find('{'), text.rfind('}'));
-            match (s, e) {
-                (Some(s), Some(e)) if s < e => serde_json::from_str(&text[s..=e]),
-                _ => serde_json::from_str(text),
-            }
-        })
-        .map_err(|_| "The judge did not answer with JSON.".to_string())
+    crate::reply::object_in(text).ok_or_else(|| "The judge did not answer with JSON.".to_string())
 }
 
 fn read(text: &str) -> Result<(u8, String), String> {
