@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
+  import { shortPicture } from "../../agentFile.ts";
   import { agentArchive, agentExport, errorText } from "../../api.ts";
   import { AGENT_TABS, type AgentTab, agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -83,7 +84,7 @@
     </button>
     {#if spec && detail}
       <div class="flex items-start gap-4">
-        <Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} size="xl" label={spec.name} />
+        <Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} image={spec.avatar.image} size="xl" label={spec.name} />
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2.5">
             <h1 class="text-3xl font-semibold tracking-tight">{spec.name}</h1>
@@ -131,7 +132,7 @@
 <Modal open={exported !== null} onclose={() => (exported = null)} title={t("agents.agentPage.agentFile")} icon="file-text" size="lg">
   {#if exported !== null}
     <p class="mb-3 text-sm text-muted">{t("agents.agentPage.thisIsTheWhole")} <span class="mono">{t("agents.agentPage.zorixAgentImport")}</span>.</p>
-    <pre class="mono selectable max-h-[55vh] overflow-auto rounded-xl border border-line bg-panel-2 p-3 text-sm whitespace-pre-wrap">{exported}</pre>
+    <pre class="mono selectable max-h-[55vh] overflow-auto rounded-xl border border-line bg-panel-2 p-3 text-sm whitespace-pre-wrap">{shortPicture(exported)}</pre>
   {/if}
   {#snippet footer()}
     <Button onclick={() => (exported = null)}>{t("common.close")}</Button>

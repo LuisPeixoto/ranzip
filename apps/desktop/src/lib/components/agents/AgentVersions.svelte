@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
+  import { shortPicture } from "../../agentFile.ts";
   import { type AgentDetail, type AgentVersion, agentExport, agentRollback, agentVersions, errorText } from "../../api.ts";
   import { ago } from "../../format.ts";
   import { agents } from "../../stores/agents.svelte.ts";
@@ -94,7 +95,7 @@
       </h2>
       {#if pickedVersion}
         {#if older}
-          <DiffView {before} {after} beforeLabel={`v${older.version}`} afterLabel={`v${pickedVersion.version}`} />
+          <DiffView before={shortPicture(before)} after={shortPicture(after)} beforeLabel={`v${older.version}`} afterLabel={`v${pickedVersion.version}`} />
         {:else}
           <Callout tone="muted" title={t("agents.agentVersions.theFirstVersion")}>{t("agents.agentVersions.everythingInItIs")}</Callout>
         {/if}

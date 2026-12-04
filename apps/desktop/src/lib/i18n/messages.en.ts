@@ -110,6 +110,7 @@ export const en = {
   "access.tool.proposes": "Proposes",
   "access.tool.reads": "reads",
   "access.tool.runs": "Runs",
+  "agentFile.shortPicture": "…{mark} ({size} KB)",
   "agents.agentChat.aboutThisAgent": "About this agent",
   "agents.agentChat.aboutThisChat": "About this chat",
   "agents.agentChat.aboutThisTeam": "About this team",
