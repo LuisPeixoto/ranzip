@@ -39,7 +39,7 @@ pub enum Command {
     /// Show the events of an execution, optionally following it live.
     Events(EventsArgs),
     /// Approve the tool call an execution is waiting for, then follow it.
-    Approve(DecideArgs),
+    Approve(ApproveArgs),
     /// Refuse the tool call an execution is waiting for, then follow it.
     Deny(DecideArgs),
     /// Cancel an execution.
@@ -2003,6 +2003,17 @@ pub struct EventsArgs {
     /// Only events after this sequence number.
     #[arg(long, default_value_t = 0, value_name = "SEQ")]
     pub after: u64,
+}
+
+/// Options for `approve`.
+#[derive(Debug, Args)]
+pub struct ApproveArgs {
+    #[command(flatten)]
+    pub decide: DecideArgs,
+
+    /// Do not ask about this tool again: not in this run, and not for the agent, which gets a new version.
+    #[arg(long)]
+    pub remember: bool,
 }
 
 /// Options for `approve` and `deny`.

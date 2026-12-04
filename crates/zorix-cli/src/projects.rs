@@ -468,7 +468,7 @@ async fn ask(home: &Path, tenant: TenantId, printer: Printer, args: ProjectAskAr
         // The run is followed like any other: what it asks for waits for you.
         use zorix_core::ExecutionEngine as _;
         let stream = app.engine.subscribe(&tenant, execution, 0).await?;
-        crate::follow::follow(&app.engine, &tenant, execution, stream, crate::follow::default_mode(), printer).await
+        crate::follow::follow(&app, &tenant, execution, stream, crate::follow::default_mode(), printer).await
     }
     .await;
     app.shutdown().await;
