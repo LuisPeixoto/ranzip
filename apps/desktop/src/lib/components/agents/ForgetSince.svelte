@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type MemoryRow, errorText, forgetLearned } from "../../api.ts";
+  import { type MemoryRow, errorText, forgetLearned, listMemory } from "../../api.ts";
   import { t } from "../../i18n/index.ts";
   import { learnedSince, startOf } from "../../learning.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -7,7 +7,7 @@
   import { Callout, ConfirmDelete, Field, Input } from "../../ui/index.ts";
 
   /** Confirms taking back everything an agent learned since a day. */
-  let { open = $bindable(false), agent, rows, ondone }: { open?: boolean; agent: string; rows: MemoryRow[]; ondone: () => void | Promise<void> } = $props();
+  let { open = $bindable(false), agent, ondone }: { open?: boolean; agent: string; ondone: () => void | Promise<void> } = $props();
 
   const today = () => {
     const now = new Date();
@@ -17,6 +17,8 @@
   let day = $state("");
   let busy = $state(false);
   let error = $state<string | null>(null);
+  /** Everything remembered, what waits and what was replaced included: all of it that was learned in the time goes. */
+  let rows = $state<MemoryRow[]>([]);
   const since = $derived(startOf(day));
   const doomed = $derived(since === null ? [] : learnedSince(rows, `agent:${agent}`, since));
 
@@ -25,6 +27,11 @@
     () => {
       day = today();
       error = null;
+      rows = [];
+      listMemory(true).then(
+        (found) => (rows = found),
+        (e) => (error = errorText(e)),
+      );
     },
   );
 

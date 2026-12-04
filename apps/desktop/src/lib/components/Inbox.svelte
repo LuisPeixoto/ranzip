@@ -46,7 +46,7 @@
       <EmptyState icon="shield-check" title={t("inbox.nothingIsWaitingFor")} text={t("inbox.whenARunWants")} />
     {:else}
       {#if items.length === 0}
-        <p class="mb-4 text-sm text-muted">{t("inbox.nothingIsWaitingFor2")}</p>
+        {#if learning.waiting.length === 0}<p class="mb-4 text-sm text-muted">{t("inbox.nothingIsWaitingFor2")}</p>{/if}
       {:else}
       <section aria-label={t("common.waitingForYou")} class="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
         <header class="flex items-center gap-2 border-b border-line-soft bg-panel-2 px-4 py-3">

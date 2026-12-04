@@ -117,7 +117,7 @@
     <section aria-labelledby="own-title">
       <div class="mb-3 flex items-center gap-2">
         <h2 id="own-title" class="flex-1 text-lg font-semibold">{t("agents.agentMemory.whatItRemembers")} <span class="text-sm font-normal text-faint">{own.length}</span></h2>
-        {#if own.some((m) => m.learned)}<Button size="sm" variant="ghost" icon="trash" onclick={() => (forgettingSince = true)}>{t("learning.since.button")}</Button>{/if}
+        {#if waiting.length > 0 || own.some((m) => m.learned)}<Button size="sm" variant="ghost" icon="trash" onclick={() => (forgettingSince = true)}>{t("learning.since.button")}</Button>{/if}
       </div>
       {#if own.length === 0}
         <EmptyState icon="book" title={t("agents.agentMemory.nothingYet")} text={t("agents.agentMemory.factsThatOnlyThis")} />
@@ -150,7 +150,7 @@
 </div>
 
 <ForgetMemories bind:open={forgetting} items={doomed} ondone={load} />
-<ForgetSince bind:open={forgettingSince} agent={detail.agent.id} rows={own} ondone={load} />
+<ForgetSince bind:open={forgettingSince} agent={detail.agent.id} ondone={load} />
 
 <Modal bind:open={editOpen} title={t("learning.edit.title")} icon="edit">
   <div class="space-y-3">
