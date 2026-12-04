@@ -68,9 +68,9 @@
 {/snippet}
 
 {#snippet buttons(yes: string)}
-  {#if approval.rememberable}<Button variant="ghost" disabled={store.busy} onclick={() => decide(true, true)}>{t("approvalCard.approveAndDontAsk")}</Button>{/if}
   <Button variant="primary" icon="check" disabled={store.busy} onclick={() => decide(true)}>{yes}</Button>
   <Button icon="x" disabled={store.busy} onclick={() => decide(false)}>{t("common.refuse")}</Button>
+  {#if approval.rememberable}<Button variant="ghost" disabled={store.busy} onclick={() => decide(true, true)}>{t("approvalCard.approveAndDontAsk")}</Button>{/if}
 {/snippet}
 
 {#if variant === "remember"}
