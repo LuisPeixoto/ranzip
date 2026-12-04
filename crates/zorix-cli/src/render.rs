@@ -86,9 +86,11 @@ pub fn event_line(event: &ExecutionEvent) -> String {
         EventKind::ToolDenied => {
             format!("{}: {} (by {})", text(p, "tool"), shorten(&text(p, "reason"), 120), text(p, "by"))
         }
-        EventKind::ToolUnattended => {
+        // A worker's run says the level; an agent's own permissions say why in the reason.
+        EventKind::ToolUnattended if p["level"].is_string() => {
             format!("{} ran without asking ({})", text(p, "tool"), text(p, "level"))
         }
+        EventKind::ToolUnattended => shorten(&text(p, "reason"), 140),
         EventKind::ToolSuggested => format!("{} proposed, not run", text(p, "tool")),
         EventKind::WaitingApproval => format!("{}: {}", text(p, "tool"), text(p, "reason")),
         EventKind::ApprovalGranted | EventKind::ApprovalDenied => {
