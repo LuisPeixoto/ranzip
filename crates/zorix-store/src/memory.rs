@@ -450,6 +450,29 @@ pub(crate) fn forget_from(tx: &Connection, tenant: &TenantId, execution: &str) -
     Ok(removed)
 }
 
+/// What a deleted run leaves of what was learned from it (ADR-0085, ADR-0086): a proposal nobody approved goes with the run,
+/// and a memory that stays loses the words it quoted from the person's message.
+pub(crate) fn withdraw_learned(tx: &Connection, tenant: &TenantId, execution: &str) -> Result<()> {
+    let waiting: Vec<String> = {
+        let mut stmt = tx
+            .prepare(
+                "SELECT id FROM memory_items WHERE tenant = ?1 AND status = 'waiting' AND json_extract(origin, '$.execution_id') = ?2",
+            )
+            .map_err(storage)?;
+        let rows = stmt.query_map(params![tenant.as_str(), execution], |r| r.get(0)).map_err(storage)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(storage)?
+    };
+    for id in waiting {
+        remove_item(tx, tenant, &id)?;
+    }
+    tx.execute(
+        "UPDATE memory_items SET origin = json_remove(origin, '$.quote') WHERE tenant = ?1 AND json_extract(origin, '$.by') = 'learned' AND json_extract(origin, '$.execution_id') = ?2",
+        params![tenant.as_str(), execution],
+    )
+    .map_err(storage)?;
+    Ok(())
+}
+
 /// Remove one memory from every place it is in. Says whether there was one.
 pub(crate) fn remove_item(tx: &Connection, tenant: &TenantId, id: &str) -> Result<bool> {
     let removed = tx

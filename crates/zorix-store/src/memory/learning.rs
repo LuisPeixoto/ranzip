@@ -203,9 +203,11 @@ pub(super) fn record(
     pass: &LearningPass,
     now: Timestamp,
 ) -> Result<Option<LearningRun>> {
-    if erased(tx, pass.execution_id)? || run_of(tx, tenant, pass.execution_id)?.is_some() {
+    if run_of(tx, tenant, pass.execution_id)?.is_some() {
         return Ok(None);
     }
+    // The run was deleted while the model was answering: the call was paid for, so its cost stays, and nothing else does.
+    let gone = erased(tx, pass.execution_id)?;
     let scope = Scope::Agent(pass.agent);
     let (_, key) = scope.parts();
     let today = count(
@@ -225,10 +227,10 @@ pub(super) fn record(
         reinforced: 0,
         corrected: 0,
         waiting: 0,
-        error: pass.error.as_ref().map(|e| e.chars().take(MAX_ERROR).collect()),
+        error: pass.error.as_ref().filter(|_| !gone).map(|e| e.chars().take(MAX_ERROR).collect()),
     };
     let mut confirmed: Vec<MemoryId> = Vec::new();
-    for change in &pass.changes {
+    for change in pass.changes.iter().filter(|_| !gone) {
         match change {
             LearnChange::Reinforce { target } => {
                 if !confirmed.contains(target) && own_active(tx, tenant, &scope, *target)?.is_some() {
@@ -322,7 +324,7 @@ pub(super) fn record(
         ],
     )
     .map_err(storage)?;
-    Ok(Some(run))
+    Ok((!gone).then_some(run))
 }
 
 pub(super) fn waiting(conn: &Connection, tenant: &TenantId) -> Result<Vec<MemoryItem>> {
