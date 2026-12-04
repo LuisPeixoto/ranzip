@@ -91,7 +91,7 @@ impl SqliteRepository {
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(storage)?;
         if file {
             // WAL lets readers (the CLI looking around) work while the engine writes; NORMAL is safe with WAL.
-            conn.pragma_update(None, "journal_mode", "WAL").map_err(storage)?;
+            crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
         schema::migrate(&mut conn).map_err(Error::Storage)?;

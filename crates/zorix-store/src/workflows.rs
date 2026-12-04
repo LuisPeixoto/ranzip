@@ -52,7 +52,7 @@ impl SqliteWorkflowStore {
     fn prepare(mut conn: Db, file: bool) -> Result<Self> {
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(storage)?;
         if file {
-            conn.pragma_update(None, "journal_mode", "WAL").map_err(storage)?;
+            crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
         conn.pragma_update(None, "secure_delete", "ON").map_err(storage)?;
@@ -305,7 +305,7 @@ impl WorkflowStore for SqliteWorkflowStore {
     ) -> Result<Workflow> {
         draft.validate()?;
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let count: i64 = tx
                 .query_row("SELECT COUNT(*) FROM workflows WHERE tenant = ?1", params![tenant.as_str()], |r| r.get(0))
                 .map_err(storage)?;
@@ -353,7 +353,7 @@ impl WorkflowStore for SqliteWorkflowStore {
     ) -> Result<Workflow> {
         draft.validate()?;
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let mut workflow = require_workflow(&tx, tenant, id)?;
             tx.execute(
                 "UPDATE workflows SET doc = ?2, updated_at = ?3 WHERE id = ?1",
@@ -376,7 +376,7 @@ impl WorkflowStore for SqliteWorkflowStore {
         now: Timestamp,
     ) -> Result<(WorkflowVersion, bool)> {
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let workflow = require_workflow(&tx, tenant, id)?;
             let carry = match workflow.live_version {
                 Some(v) => load_version(&tx, id, v)?.map(|v| v.confirmations).unwrap_or_default(),
@@ -419,7 +419,7 @@ impl WorkflowStore for SqliteWorkflowStore {
         now: Timestamp,
     ) -> Result<WorkflowVersion> {
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let mut workflow = require_workflow(&tx, tenant, id)?;
             let old =
                 load_version(&tx, id, to)?.ok_or_else(|| Error::Missing(format!("version {to} of workflow {id}")))?;
@@ -738,7 +738,7 @@ impl WorkflowStore for SqliteWorkflowStore {
         now: Timestamp,
     ) -> Result<Option<WorkflowWait>> {
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let doc: Option<String> = tx
                 .query_row(
                     "SELECT doc FROM workflow_waits WHERE id = ?1 AND tenant = ?2 AND status = 'pending'",

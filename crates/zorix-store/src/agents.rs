@@ -51,7 +51,7 @@ impl SqliteAgentStore {
     fn prepare(mut conn: Db, file: bool) -> Result<Self> {
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(storage)?;
         if file {
-            conn.pragma_update(None, "journal_mode", "WAL").map_err(storage)?;
+            crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
         conn.pragma_update(None, "secure_delete", "ON").map_err(storage)?;
@@ -197,7 +197,7 @@ impl AgentStore for SqliteAgentStore {
     ) -> Result<(Agent, AgentVersion)> {
         spec.validate()?;
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let count: i64 = tx
                 .query_row("SELECT COUNT(*) FROM agents WHERE tenant = ?1", params![tenant.as_str()], |r| r.get(0))
                 .map_err(storage)?;
@@ -245,7 +245,7 @@ impl AgentStore for SqliteAgentStore {
     ) -> Result<(AgentVersion, bool)> {
         spec.validate()?;
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let agent = require_agent(&tx, tenant, id)?;
             if spec.slug != agent.slug {
                 return Err(invalid("The name of an agent does not change."));
@@ -313,7 +313,7 @@ impl AgentStore for SqliteAgentStore {
             if load_agent(db, tenant, id)?.is_none() {
                 return Ok(false);
             }
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let key = id.to_string();
             for table in ["agent_versions", "eval_cases", "eval_runs"] {
                 tx.execute(&format!("DELETE FROM {table} WHERE agent_id = ?1"), params![key]).map_err(storage)?;
@@ -449,7 +449,7 @@ impl AgentStore for SqliteAgentStore {
             return Err(invalid(format!("“{}” is not a skill name.", record.name)));
         }
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             tx.execute(
                 "INSERT OR REPLACE INTO skill_versions (tenant, name, hash, imported_at, doc) VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![tenant.as_str(), record.name, record.hash, record.imported_at.millis(), encode(&record)?],
@@ -468,7 +468,7 @@ impl AgentStore for SqliteAgentStore {
 
     async fn remove_skill(&self, tenant: &TenantId, name: &str) -> Result<bool> {
         self.with(|db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             tx.execute("DELETE FROM skill_versions WHERE tenant = ?1 AND name = ?2", params![tenant.as_str(), name])
                 .map_err(storage)?;
             let removed = tx
