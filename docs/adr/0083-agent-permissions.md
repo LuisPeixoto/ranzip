@@ -35,6 +35,13 @@ the run, again and again, and the only control over it was in the server's setti
 - **A file that loosens permissions is wider** than the agent it replaces, and needs `--accept-wider` (or the box in the app): a
   higher level, a new `always_allow`, or an `always_ask` or `never` taken away.
 
+- **A person may approve and ask not to be asked again.** The engine keeps what was freed on the run's binding, apart from
+  the version's permissions, so a replay starts with what the version said; the hub saves a new version of the agent with the
+  tool under `always_allow` (and no longer under `always_ask` by that name). The engine offers it, and accepts it, only when the
+  policy, asked again with the tool freed, would let that very call through: never past a rule, a worker's level, a bound, a
+  covering `always_ask` pattern or a tool only a person approves, and never for a call that may already have run. An automatic
+  answer cannot ask for it, and the MCP server's way of answering does not offer it.
+
 ## Security review
 
 - *A server says a tool only reads.* At *reads freely* and *trusted*, that claim decides whether a person is asked. It is part of
@@ -43,6 +50,9 @@ the run, again and again, and the only control over it was in the server's setti
   or an `always_ask` for the server (`mcp.SERVER.*`), does not.
 - *Untrusted input reaching a free agent.* A trusted agent run by a webhook or a ticket trigger acts on text somebody else wrote,
   with no question. Its access is the limit. The guide says so, and a new agent is never trusted.
+- *One click that widens for good.* "Do not ask again" frees one named tool, not a pattern, whatever its arguments: the next
+  call of `http.request` or of a server's write goes without a look. The text under the button says that the agent keeps it,
+  the version history shows it with the run, and a rollback takes it back.
 - *A model widening itself.* Permissions are read from the frozen binding; nothing a model, a tool or a server returns changes
   them. Only a person saves a version.
 

@@ -89,10 +89,12 @@ Model, steps, tool calls with timings, usage, pending approvals, failure or resu
 The recorded events. `--follow` keeps printing until the execution finishes, waits for approval or pauses. It only reads
 the store, so it works while another ZORIX program is running.
 
-### `zorix approve <ID> [APPROVAL] [--note TEXT]` and `zorix deny …`
+### `zorix approve <ID> [APPROVAL] [--note TEXT] [--remember]` and `zorix deny …`
 
 Answer the pending approval (the id is optional when there is exactly one), then follow the execution. They show what is
 being decided. `--then ask|never|yes|no` says what to do if the run asks for something else afterwards (default `never`).
+`--remember` (`approve` only) also [stops asking about that tool](permissions.md#approve-and-do-not-ask-again) and saves it to
+the agent; when a run asks on the terminal, answering `a` does the same. It is refused where it would change nothing.
 
 ### `zorix cancel <ID> [--reason TEXT]`
 
