@@ -1,0 +1,17 @@
+{
+  "name": "writes-an-aggregate-query",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Table orders(id, customer_id, total, created_at). Write the SQL for revenue per month.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)group\\s+by"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)sum\\s*\\(\\s*total\\s*\\)"
+    }
+  ]
+}

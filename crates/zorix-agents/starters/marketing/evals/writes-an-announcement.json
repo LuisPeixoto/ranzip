@@ -1,0 +1,17 @@
+{
+  "name": "writes-an-announcement",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Announce that our note app now works offline. Keep it under 80 words.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)offline"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 3
+    }
+  ]
+}

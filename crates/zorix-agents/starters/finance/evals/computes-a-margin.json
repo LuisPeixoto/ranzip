@@ -1,0 +1,13 @@
+{
+  "name": "computes-a-margin",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Revenue 80,000 and costs 60,000. What is the margin?",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "25\\s*%|0\\.25\\b|25 percent"
+    }
+  ]
+}

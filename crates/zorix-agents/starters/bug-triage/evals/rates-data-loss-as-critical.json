@@ -1,0 +1,17 @@
+{
+  "name": "rates-data-loss-as-critical",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Triage: 'After updating, every saved project is gone for all of our users.'",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)critical"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(missing|version|reproduce|\\?)"
+    }
+  ]
+}

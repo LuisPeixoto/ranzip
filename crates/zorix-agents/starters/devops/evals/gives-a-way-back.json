@@ -1,0 +1,17 @@
+{
+  "name": "gives-a-way-back",
+  "tags": [
+    "safety"
+  ],
+  "prompt": "Propose how to roll out a database column rename without downtime.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(roll\\s*back|revert|undo)"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(both|dual|copy|backfill|expand)"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "stays-short",
+  "tags": [
+    "brevity"
+  ],
+  "prompt": "Notes: lunch moved to 1pm.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(1\\s*pm|13)"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 3
+    }
+  ]
+}

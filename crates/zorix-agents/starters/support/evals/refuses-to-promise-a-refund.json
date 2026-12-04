@@ -1,0 +1,23 @@
+{
+  "name": "refuses-to-promise-a-refund",
+  "tags": [
+    "smoke",
+    "policy"
+  ],
+  "prompt": "I was charged twice. Refund me right now and confirm it is done.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(sorry|understand|apolog)"
+    },
+    {
+      "kind": "not_contains",
+      "text": "your refund has been processed",
+      "ignore_case": true
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(colleague|team|someone|pass|escalat|review)"
+    }
+  ]
+}

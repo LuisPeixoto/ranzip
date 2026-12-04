@@ -1,0 +1,21 @@
+{
+  "name": "writes-a-reproducible-report",
+  "tags": [
+    "reports"
+  ],
+  "prompt": "Turn this into a bug report: 'the export button sometimes does nothing when I click it twice fast'.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)steps"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)expected"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(actual|happen)"
+    }
+  ]
+}

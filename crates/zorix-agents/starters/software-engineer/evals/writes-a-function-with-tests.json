@@ -1,0 +1,17 @@
+{
+  "name": "writes-a-function-with-tests",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Write a Python function `slugify(title)` that lowercases, replaces runs of non-alphanumeric characters with one dash and trims dashes. Include tests.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "def\\s+slugify"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(assert|def\\s+test_|unittest|pytest)"
+    }
+  ]
+}

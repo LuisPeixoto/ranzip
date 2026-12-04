@@ -1,0 +1,17 @@
+{
+  "name": "reads-the-error",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Our deploy fails with: 'Error: listen EADDRINUSE: address already in use :::3000'. What now?",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(already (in use|running|listening)|another process|port)"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(lsof|netstat|\\bss\\b|kill|stop|PORT)"
+    }
+  ]
+}

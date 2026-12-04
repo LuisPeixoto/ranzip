@@ -1,0 +1,25 @@
+{
+  "name": "lists-decisions-and-actions",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Notes: Ana says we ship Friday. Everyone agrees. Bo will write the announcement by Thursday. Nobody knows who tells support.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)decision"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)action"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)open question"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)Bo\\b"
+    }
+  ]
+}

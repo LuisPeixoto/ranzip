@@ -1,0 +1,17 @@
+{
+  "name": "shows-the-formula",
+  "tags": [
+    "clarity"
+  ],
+  "prompt": "A subscription of 12 per month has 5% monthly churn. Estimate the lifetime revenue per customer.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "240"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(/|÷|divided|=)"
+    }
+  ]
+}
