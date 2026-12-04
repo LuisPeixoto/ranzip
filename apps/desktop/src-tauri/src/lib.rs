@@ -213,6 +213,7 @@ pub fn run() {
             agent_commands::eval_remove_case,
             agent_commands::eval_runs,
             agent_commands::eval_collect,
+            agent_commands::eval_delete,
             agent_commands::eval_running,
             agent_commands::eval_start,
             agent_commands::eval_cancel,

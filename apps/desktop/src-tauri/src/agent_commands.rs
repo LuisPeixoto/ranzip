@@ -350,6 +350,14 @@ pub async fn eval_runs(state: State<'_, AppState>, slug: String) -> Result<Vec<E
     services.hub.agents.eval_runs(&services.tenant, agent.id, 30).await.map_err(text)
 }
 
+/// Delete an evaluation run with the runs its cases made. One still going is refused.
+#[tauri::command]
+pub async fn eval_delete(state: State<'_, AppState>, id: String) -> Result<EraseReport, UiError> {
+    let services = services(&state)?;
+    let id: EvalRunId = id.parse().map_err(|_| UiError::message(format!("“{id}” is not an evaluation run.")))?;
+    services.hub.delete_eval_run(id, &services.engine, &services.retention).await.map_err(text)
+}
+
 #[tauri::command]
 pub fn eval_running(state: State<'_, AppState>, slug: String) -> Result<bool, UiError> {
     Ok(services(&state)?.evals.lock().contains_key(&slug))
