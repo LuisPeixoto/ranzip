@@ -33,7 +33,8 @@ const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 
  * The words of the catalogues the program ships (the MCP servers, the ready-made agents, teams and workflows): the same words in
  * every language, so they are translated like the backend's sentences. Their instructions are not: a model reads those.
  */
-export function catalogueTexts() {
+export function catalogueTexts({ named = false } = {}) {
+  const names = []; // what names or describes something made from a template, which is limited in length
   const read = (path) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "\n");
   const out = [];
   for (const entry of JSON.parse(read("crates/zorix-mcp/catalog.json")).entries) {
@@ -43,17 +44,27 @@ export function catalogueTexts() {
   for (const file of readdirSync(join(root, "crates/zorix-workflows/starters")).sort()) {
     const { workflow } = JSON.parse(read(`crates/zorix-workflows/starters/${file}`));
     out.push(workflow.name, workflow.description, workflow.group);
+    names.push({ field: "name", text: workflow.name }, { field: "description", text: workflow.description });
   }
   for (const id of readdirSync(join(root, "crates/zorix-agents/starters")).sort()) {
     const header = read(`crates/zorix-agents/starters/${id}/agent.md`).split("\n---")[0];
     for (const field of ["name", "description"]) {
       const found = new RegExp(`^${field}: "((?:[^"\\\\]|\\\\.)*)"$`, "m").exec(header);
-      if (found) out.push(JSON.parse(`"${found[1]}"`));
+      if (found) {
+        out.push(JSON.parse(`"${found[1]}"`));
+        names.push({ field, text: JSON.parse(`"${found[1]}"`) });
+      }
     }
   }
   const starters = literals(read("crates/zorix-agents/src/starters.rs"));
-  for (const literal of starters.slice()) if (/\b(?:name|description):\s*$/.test(literal.before)) out.push(literal.text);
-  return out.filter((text) => typeof text === "string" && /\p{L}{2}/u.test(text));
+  for (const literal of starters) {
+    const field = /\b(name|description):\s*$/.exec(literal.before)?.[1];
+    if (field) {
+      out.push(literal.text);
+      names.push({ field, text: literal.text });
+    }
+  }
+  return named ? names : out.filter((text) => typeof text === "string" && /\p{L}{2}/u.test(text));
 }
 
 /** A key that reads like the sentence it stands for, with a hash so two sentences that start alike stay apart. */
