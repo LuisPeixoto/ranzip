@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { type CatalogEntry, type ConnectionKind } from "../../api.ts";
   import { ago } from "../../format.ts";
@@ -220,7 +220,7 @@
           {:else if integrations.installing}
             <div class="flex min-w-48 flex-1 items-center gap-3" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("integrations.integrations.downloadingPython")}>
               <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent transition-[width] duration-200" style:width="{pct}%"></div></div>
-              <span class="tnum text-xs text-muted">{pct}%</span>
+              <span class="tnum text-xs text-muted">{fmt.percent(pct / 100)}</span>
             </div>
           {:else}
             <Button size="sm" icon="download" onclick={() => integrations.installPython()}>{t("integrations.integrations.installPythonAboutMb", { megabytes: integrations.sandbox?.python_megabytes ?? 26 })}</Button>

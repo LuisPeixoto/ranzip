@@ -3,6 +3,7 @@
 import type { Counts, Day, NeedsYou, ProjectEvent, ProjectLane, RepeatSpec, TaskPriority, TaskState, TaskView, Who } from "./api.ts";
 import type { UiTone } from "./ui/tone.ts";
 import { fmt, t } from "./i18n/index.ts";
+import { parseNumber, numberField } from "./numbers.ts";
 
 const WEEKDAYS: Day[] = ["mon", "tue", "wed", "thu", "fri"];
 
@@ -465,9 +466,9 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
     case "run_cancelled":
       return t("project.theRunOnWas", { task });
     case "blocked":
-      return t("project.waitsFor", { task, others: k.by.join(", ") });
+      return t("project.waitsFor", { task, others: fmt.series(k.by) });
     case "progress":
-      return t("project.reportedOn", { who, percent: k.percent, task });
+      return t("project.reportedOn", { who, percent: fmt.percent(k.percent / 100), task });
     case "deliverable":
       return t("project.addedADeliverableTo", { who, task, title: k.title });
     case "comment":
@@ -519,14 +520,14 @@ export const isProjectKey = (key: string): boolean => /^[A-Z][A-Z0-9]{1,4}$/.tes
 
 /** Dollars typed by a person to millionths, or null for nothing; NaN-safe: a bad number gives undefined. */
 export function usdToMicros(text: string): number | null | undefined {
-  const clean = text.trim().replace(/^\$/, "");
-  if (clean === "") return null;
-  const value = Number(clean);
+  const clean = text.trim().replace(/^(US\s?)?\$/i, "");
+  const value = parseNumber(clean);
+  if (value === null) return null;
   if (!Number.isFinite(value) || value <= 0 || value > 100_000) return undefined;
   return Math.round(value * 1_000_000);
 }
 
-export const microsToUsd = (micros: number | null): string => (micros === null ? "" : String(micros / 1_000_000));
+export const microsToUsd = (micros: number | null): string => (micros === null ? "" : numberField(micros / 1_000_000));
 
 export type SortBy = "key" | "priority" | "state" | "progress" | "due";
 

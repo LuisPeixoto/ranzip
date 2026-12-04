@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import type { UiTone } from "./tone.ts";
   import type { WfRun, WorkflowSpec } from "../api.ts";
   import Icon from "./Icon.svelte";
@@ -341,7 +341,7 @@
 
   <ol class="sr-only" aria-label={t("ui.workflowCanvas.steps")}>
     {#each outline as row (row.id)}
-      <li>{row.text}{row.to.length ? t("ui.workflowCanvas.leadsTo", { steps: row.to.join(", ") }) : "."}</li>
+      <li>{row.text}{row.to.length ? t("ui.workflowCanvas.leadsTo", { steps: fmt.series(row.to) }) : "."}</li>
     {/each}
   </ol>
 
@@ -367,7 +367,7 @@
     <IconButton icon="zoom-out" label={t("ui.workflowCanvas.zoomOut")} size="sm" onclick={() => zoomBy(1 / 1.1)} />
     <IconButton icon="maximize" label={t("ui.workflowCanvas.fitEverything")} size="sm" onclick={refit} />
     {#if !readonly}<IconButton icon="undo" label={t("ui.workflowCanvas.undo")} size="sm" disabled={!canUndo} onclick={() => onundo?.()} />{/if}
-    <span class="tnum px-2 text-xs text-faint" aria-live="polite">{percent}%</span>
+    <span class="tnum px-2 text-xs text-faint" aria-live="polite">{fmt.percent(percent / 100)}</span>
   </div>
 
   <div data-chrome class="glass pointer-events-none absolute right-4 bottom-4 rounded-xl border border-glass-line p-0 shadow-raised" style:width="150px" style:height="96px" aria-hidden="true">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import { memoryKind, scopeWords } from "../words.ts";
   import { untrack } from "svelte";
 
@@ -9,7 +9,7 @@
   import MemoryProposals from "./MemoryProposals.svelte";
 
   import type { MemoryKind, MemoryRow } from "../api.ts";
-  import { ago } from "../format.ts";
+  import { ago, calendarDay } from "../format.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
   import { learning } from "../stores/learning.svelte.ts";
@@ -69,7 +69,7 @@
     where = m.scope.startsWith("project:") ? "project" : m.scope.startsWith("conversation:") ? m.scope : "global";
     projectPath = m.scope.startsWith("project:") ? m.scope.slice(8) : "";
     subject = m.subject ?? "";
-    until = m.valid_until ? new Date(m.valid_until).toISOString().slice(0, 10) : "";
+    until = m.valid_until ? calendarDay(m.valid_until) : "";
     formError = null;
     dialog = true;
   }
@@ -89,7 +89,7 @@
           content: content !== editing.content ? content : undefined,
           subject: subject.trim() && subject.trim() !== (editing.subject ?? "") ? subject.trim() : undefined,
           clear_subject: !subject.trim() && !!editing.subject,
-          valid_until: until && until !== (editing.valid_until ? new Date(editing.valid_until).toISOString().slice(0, 10) : "") ? until : undefined,
+          valid_until: until && until !== (editing.valid_until ? calendarDay(editing.valid_until) : "") ? until : undefined,
           clear_valid_until: !until && !!editing.valid_until,
           scope: chosenScope !== editing.scope ? chosenScope : undefined,
         },
@@ -125,7 +125,6 @@
     await store.refreshMemory(true);
   }
 
-  const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   const scopeTone = (s: string) => (s === "global" ? "accent" : s.startsWith("project:") ? "info" : s.startsWith("agent:") ? "ok" : "muted");
   // An agent's memory shows the agent's name, not its id.
   const scopeName = (m: MemoryRow) => {
@@ -219,10 +218,10 @@
                 {#if m.status === "expired"}<Badge tone="warn" dot>{t("memory.expired")}</Badge>{/if}
                 {#if m.status === "waiting"}<Badge tone="warn" dot>{t("learning.waiting.title")}</Badge>{/if}
                 {#if m.stale_days}<Badge tone="warn" dot>{t("memory.notConfirmedForDays", { stale_days: m.stale_days })}</Badge>{/if}
-                {#if m.valid_until && m.status === "active"}<Badge tone="muted">{t("memory.until", { date: date(m.valid_until) })}</Badge>{/if}
+                {#if m.valid_until && m.status === "active"}<Badge tone="muted">{t("memory.until", { date: fmt.date(m.valid_until, true) })}</Badge>{/if}
               </div>
               <p class="mt-2 text-xs text-faint">
-                {t("memory.addedConfirmedUsedIn", { by: m.by, added: ago(m.created_at, store.now), confirmed: date(m.confirmed_at), count: m.use_count })}
+                {t("memory.addedConfirmedUsedIn", { by: m.by, added: ago(m.created_at, store.now), confirmed: fmt.date(m.confirmed_at), count: m.use_count })}
                 <span class="mono">{m.id}</span>
               </p>
             </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { WORKFORCE_TABS, type WorkforceTab, workforce } from "../../stores/workforce.svelte.ts";
   import { Button, Callout, EmptyState, Icon, LogStream, OrgChart, PageHeader, Segmented, Stat } from "../../ui/index.ts";
@@ -72,7 +72,7 @@
           <Stat icon="users" label={t("workforce.workforcePage.workers")} value={overview.workers.length} detail="{departments} {departments === 1 ? 'department' : 'departments'}" />
           <Stat icon="kanban" label={t("workforce.workforcePage.openTasks")} value={overview.open_tasks} detail={dueDetail} />
           <Stat icon="shield" label={t("workforce.workforcePage.waitingForPeople")} value={overview.waiting_approvals + overview.waiting_reviews} detail={waitDetail} />
-          <Stat icon="dollar" label={t("workforce.workforcePage.spendThisWeek")} value={usd(overview.week_micros).replace(/\.00$/, "")} detail={overview.budget_micros !== null ? t("workforce.workforcePage.ofBudget", { budget: usd(overview.budget_micros).replace(/\.00$/, "") }) : t("workforce.workforcePage.noBudgetSet")} />
+          <Stat icon="dollar" label={t("workforce.workforcePage.spendThisWeek")} value={fmt.dollars(overview.week_micros / 1_000_000)} detail={overview.budget_micros !== null ? t("workforce.workforcePage.ofBudget", { budget: fmt.dollars(overview.budget_micros / 1_000_000) }) : t("workforce.workforcePage.noBudgetSet")} />
         </div>
 
         {#if empty}

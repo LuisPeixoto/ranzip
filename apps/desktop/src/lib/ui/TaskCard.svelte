@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import type { Snippet } from "svelte";
 
   import Badge from "./Badge.svelte";
@@ -65,7 +65,7 @@
   {#if progress !== null && progress > 0 && progress < 100}
     <span class="flex items-center gap-2">
       <Sparkbar value={progress} max={100} label={t("common.progress")} class="w-full flex-1" />
-      <span class="tnum text-xs text-muted">{progress}%</span>
+      <span class="tnum text-xs text-muted">{fmt.percent(progress / 100)}</span>
     </span>
   {/if}
   <span class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs whitespace-nowrap text-muted">

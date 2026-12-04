@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
+  import { numberField } from "../../numbers.ts";
   import { type AutonomyLevel, type Day, errorText, workforceSettingsSave } from "../../api.ts";
   import { usdToMicros } from "../../project.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -30,7 +31,7 @@
     () => open,
     () => {
       const s = workforce.overview?.settings;
-      budget = s?.weekly_budget_micros ? String(s.weekly_budget_micros / 1_000_000) : "";
+      budget = s?.weekly_budget_micros ? numberField(s.weekly_budget_micros / 1_000_000) : "";
       level = s?.default_level ?? "ask";
       weekStart = s?.week_start ?? "mon";
       departments = (s?.departments ?? []).map((d) => ({ ...d, lead: d.lead ?? "" }));

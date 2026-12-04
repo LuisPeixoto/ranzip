@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
   import { onDestroy, onMount } from "svelte";
 
@@ -106,7 +106,7 @@
     <div class="mt-4 flex flex-wrap items-center gap-2">
       <Badge tone="accent" dot>{info.model}</Badge>
       {#if info.dimensions}<Badge tone="muted">{t("embeddings.dimensions", { count: info.dimensions })}</Badge>{/if}
-      <Badge tone={percent === 100 ? "ok" : "warn"} dot>{t("embeddings.ofTextsEmbedded", { embedded: info.embedded, texts: info.texts, percent })}</Badge>
+      <Badge tone={percent === 100 ? "ok" : "warn"} dot>{t("embeddings.ofTextsEmbedded", { embedded: info.embedded, texts: info.texts, percent: fmt.percent(percent / 100) })}</Badge>
       {#if info.allow_cloud}<Badge tone="warn" dot>{t("embeddings.cloudAllowed")}</Badge>{/if}
     </div>
   {:else}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
   import { type ProjectImportPreview, errorText, projectImport, projectImportPreview } from "../../api.ts";
   import { isProjectKey } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
@@ -80,7 +80,7 @@
     <KeyValue
       items={[
         { key: tr("projects.import.project"), value: `${preview.key} · ${preview.name}` },
-        { key: tr("projects.import.lanes"), value: preview.lanes.join(", ") },
+        { key: tr("projects.import.lanes"), value: fmt.series(preview.lanes) },
         { key: tr("projects.import.tasks"), value: tr("projects.import.tasksRepeat", { count: preview.tasks, repeating: preview.repeating }) },
         { key: tr("projects.import.links"), value: preview.links },
       ]}
@@ -93,7 +93,7 @@
       </div>
     {/if}
     {#if preview.missing.length > 0}
-      <div class="mt-4"><Callout tone="warn" title={tr("projects.import.notHere", { count: preview.missing.length })}>{tr("projects.import.becomeYours", { names: preview.missing.join(", ") })}</Callout></div>
+      <div class="mt-4"><Callout tone="warn" title={tr("projects.import.notHere", { count: preview.missing.length })}>{tr("projects.import.becomeYours", { names: fmt.series(preview.missing) })}</Callout></div>
     {/if}
   {/if}
   {#snippet footer()}

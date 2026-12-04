@@ -95,7 +95,7 @@
     {#if error}<Callout tone="err" title={t("agents.agentSkills.thatDidNotWork")}>{error}</Callout>{/if}
     {#if missing.length}
       <Callout tone="warn" title={t("agents.agentSkills.someFilesAreMissing")}>
-        {t("agents.agentSkills.arePinnedByThis", { skills: missing.map((m) => m.name).join(", ") })}
+        {t("agents.agentSkills.arePinnedByThis", { skills: fmt.series(missing.map((m) => m.name)) })}
       </Callout>
     {/if}
 

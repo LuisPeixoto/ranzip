@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t as tr } from "../i18n/index.ts";
+  import { parseNumber } from "../numbers.ts";
   import Rich from "../i18n/Rich.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy, onMount, untrack } from "svelte";
@@ -85,7 +86,7 @@
   let budget = $state("");
   let minutes = $state("");
   let steps = $state("");
-  const num = (text: string) => (text.trim() === "" ? null : Number(text));
+  const num = (text: string) => parseNumber(text);
   const budgetOk = $derived(num(budget) === null || (Number.isFinite(num(budget)!) && num(budget)! > 0));
   const minutesOk = $derived(num(minutes) === null || (Number.isInteger(num(minutes)!) && num(minutes)! >= 1 && num(minutes)! <= 1440));
   const stepsOk = $derived(num(steps) === null || (Number.isInteger(num(steps)!) && num(steps)! >= 1 && num(steps)! <= 1000));

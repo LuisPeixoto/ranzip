@@ -1,4 +1,5 @@
 // What a person typed into a server's form, as the values the server gets. The backend checks them again.
+import { parseNumber } from "./numbers.ts";
 import type { AskField } from "./api.ts";
 
 export type Typed = Record<string, string | boolean>;
@@ -23,7 +24,7 @@ export function formValues(fields: readonly AskField[], typed: Typed): { values:
       continue;
     }
     if (field.kind.type === "number" || field.kind.type === "integer") {
-      const number = Number(text.trim());
+      const number = parseNumber(text) ?? Number.NaN;
       if (!Number.isFinite(number) || (field.kind.type === "integer" && !Number.isInteger(number))) return { values, problem: field };
       values[field.name] = number;
     } else if (field.kind.type === "choice") {

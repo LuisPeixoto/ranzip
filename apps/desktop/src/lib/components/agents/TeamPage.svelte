@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { ago } from "../../format.ts";
   import { type Execution, teamRemove, teamRuns, errorText } from "../../api.ts";
@@ -76,7 +76,7 @@
       </header>
 
       {#if view.missing.length}
-        <Callout tone="warn" title={t("agents.teamPage.someAgentsAreGone")} class="mt-5">{t("agents.teamPage.areNotAnAgent", { names: view.missing.join(", ") })}</Callout>
+        <Callout tone="warn" title={t("agents.teamPage.someAgentsAreGone")} class="mt-5">{t("agents.teamPage.areNotAnAgent", { names: fmt.series(view.missing) })}</Callout>
       {/if}
 
       <section class="mt-8" aria-labelledby="lead-title">

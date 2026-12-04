@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { agentArchive, errorText } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
@@ -183,7 +183,7 @@
                       <h4 class="text-md font-semibold">{t.name}</h4>
                       <p class="mt-0.5 text-sm text-muted">{t.description}</p>
                       <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint">
-                        {#if t.skills.length}<Icon name="file-text" size={12} /> {t.skills.join(", ")} <span aria-hidden="true">·</span>{/if} <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
+                        {#if t.skills.length}<Icon name="file-text" size={12} /> {fmt.series(t.skills)} <span aria-hidden="true">·</span>{/if} <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
                       </p>
                     </div>
                     <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>

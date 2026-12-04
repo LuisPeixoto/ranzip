@@ -1,7 +1,7 @@
 <script lang="ts">
   import { agentDraft, errorText } from "../../api.ts";
   import { draftModels } from "../../draft.ts";
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { Avatar, Button, Callout, Icon, Modal } from "../../ui/index.ts";
@@ -102,7 +102,7 @@
               <div class="min-w-0 flex-1">
                 <p class="text-base font-semibold">{template.name}</p>
                 <p class="text-sm text-muted">{template.description}</p>
-                <p class="mt-0.5 text-xs text-faint">{#if template.skills.length}{template.skills.join(", ")} <span aria-hidden="true">·</span>{/if} {t("agents.agents.checkCount", { count: template.cases })}</p>
+                <p class="mt-0.5 text-xs text-faint">{#if template.skills.length}{fmt.series(template.skills)} <span aria-hidden="true">·</span>{/if} {t("agents.agents.checkCount", { count: template.cases })}</p>
               </div>
               <Button size="sm" variant="subtle" icon="plus" loading={adding === template.id} disabled={adding !== null} onclick={() => add(template.id)} aria-label={t("common.addNamed", { name: template.name })}>{t("common.add")}</Button>
             </div>

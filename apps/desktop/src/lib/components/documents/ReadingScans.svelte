@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
 
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import { type OcrStatus, errorText, ocrSet, ocrStatus, onOcrProgress } from "../../api.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Callout, Card, Icon, ToggleRow } from "../../ui/index.ts";
@@ -66,9 +66,9 @@
       <Badge tone="ok"><Icon name="check" size={12} />{t("knowledge.modelsReady")}</Badge>
       <span class="text-xs text-faint">{t("knowledge.looksForEnglishAnd")}</span>
     {:else if status?.state === "installing"}
-      <div class="w-full" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} aria-label={t("knowledge.downloadingTheModels", { percent })}>
+      <div class="w-full" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} aria-label={t("knowledge.downloadingTheModels", { percent: fmt.percent(percent / 100) })}>
         <div class="h-1.5 overflow-hidden rounded-full bg-hover"><div class="brand-gradient h-full rounded-full transition-all duration-200" style:width="{percent}%"></div></div>
-        <p class="mt-1.5 text-xs text-muted">{t("knowledge.downloadingTheModels", { percent })}</p>
+        <p class="mt-1.5 text-xs text-muted">{t("knowledge.downloadingTheModels", { percent: fmt.percent(percent / 100) })}</p>
       </div>
     {:else if status?.state === "missing"}
       <Badge tone="warn" dot>{t("knowledge.modelsMissing")}</Badge>

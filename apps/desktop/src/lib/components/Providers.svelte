@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import { keyLabel, keyTone } from "../format.ts";
   import Embeddings from "./Embeddings.svelte";
   import { store } from "../stores/runs.svelte.ts";
@@ -106,7 +106,7 @@
       await setModelEnabled(provider, m.id, !m.enabled);
       m.enabled = !m.enabled;
     });
-  const price = (p: number | null) => (p === null ? "—" : `$${p.toFixed(2)}`);
+  const price = (p: number | null) => (p === null ? "—" : fmt.price(p));
   const usedBy = (reference: string) => agents.cards.filter((c) => c.default_model === reference).length;
   const contextText = (tokens: number) => (tokens >= 1_000_000 ? `${tokens / 1_000_000}M` : `${Math.round(tokens / 1000)}k`);
 </script>

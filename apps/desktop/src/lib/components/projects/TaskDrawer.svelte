@@ -279,7 +279,7 @@
           </Field>
         </div>
         <RepeatSection bind:value={fields!.repeat} stored={task.repeat ?? null} />
-        <Field label={tr("projects.taskDrawer.progress", { progress: fields.progress })} hint={agentRuns ? tr("projects.taskDrawer.anAgentReportsThis") : undefined}>
+        <Field label={tr("projects.taskDrawer.progress", { progress: fmt.percent(fields.progress / 100) })} hint={agentRuns ? tr("projects.taskDrawer.anAgentReportsThis") : undefined}>
           {#snippet children(f)}
             <input id={f.id} type="range" min="0" max="100" step="5" bind:value={fields!.progress} class="w-full accent-accent" aria-label={tr("common.progress")} />
           {/snippet}
