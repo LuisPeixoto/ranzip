@@ -11,10 +11,12 @@
   import AgentSkills from "./AgentSkills.svelte";
   import AgentVersions from "./AgentVersions.svelte";
   import DeleteAgent from "./DeleteAgent.svelte";
+  import DuplicateAgent from "./DuplicateAgent.svelte";
 
   const detail = $derived(agents.detail);
   const spec = $derived(detail?.version.spec);
   let confirmOpen = $state(false);
+  let duplicating = $state(false);
   let exported = $state<string | null>(null);
 
   const labels: Record<AgentTab, string> = { chat: t("agents.agentPage.chat"), definition: t("agents.agentPage.definition"), skills: t("agents.agentPage.skills"), versions: t("common.versions"), evals: t("agents.agentPage.evals"), memory: t("common.memory") };
@@ -96,6 +98,7 @@
           {#if agents.tab !== "evals"}<Button size="sm" icon="flask" onclick={() => (tab = "evals")}>{t("agents.agentPage.runEvals")}</Button>{/if}
           {#if agents.tab !== "chat"}<Button size="sm" variant="subtle" icon="message" onclick={() => (tab = "chat")}>{t("agents.agentPage.chat")}</Button>{/if}
           <Button size="sm" icon="file-text" onclick={showFile}>{t("agents.agentPage.agentFile")}</Button>
+          <IconButton icon="copy" label={t("agents.agentPage.duplicateThisAgent")} onclick={() => (duplicating = true)} />
           {#if detail.agent.archived}
             <Button size="sm" variant="subtle" icon="archive" onclick={restore}>{t("agents.agentPage.restore")}</Button>
           {:else}
@@ -137,5 +140,6 @@
 </Modal>
 
 {#if detail}
+  <DuplicateAgent bind:open={duplicating} slug={detail.agent.slug} name={spec?.name ?? detail.agent.slug} />
   <DeleteAgent bind:open={confirmOpen} slug={detail.agent.slug} name={spec?.name ?? detail.agent.slug} ondone={() => agents.open(null)} />
 {/if}

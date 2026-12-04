@@ -6,8 +6,10 @@
   import { ago } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { Avatar, Badge, Button, Callout, Card, Chip, EmptyState, Icon, Modal, PageHeader, Skeleton, Field, Input, Textarea } from "../../ui/index.ts";
+  import AgentCreate from "./AgentCreate.svelte";
   import AgentPage from "./AgentPage.svelte";
   import DeleteAgent from "./DeleteAgent.svelte";
+  import NewAgent from "./NewAgent.svelte";
   import TeamPage from "./TeamPage.svelte";
   import TeamsGallery from "./TeamsGallery.svelte";
 
@@ -38,6 +40,7 @@
       toast.err(errorText(e));
     }
   }
+  let starting = $state(false);
   let importOpen = $state(false);
   let file = $state("");
   let rename = $state("");
@@ -75,6 +78,8 @@
 
 {#if agents.slug}
   <AgentPage />
+{:else if agents.creating}
+  <AgentCreate start={agents.creating} />
 {:else if agents.section === "teams" && agents.teamSlug}
   <TeamPage slug={agents.teamSlug} />
 {:else}
@@ -88,7 +93,10 @@
         glow
       >
         {#snippet actions()}
-          {#if agents.section === "agents"}<Button icon="download" onclick={() => (importOpen = true)}>{tr("agents.agents.importAFile")}</Button>{/if}
+          {#if agents.section === "agents"}
+            <Button icon="download" onclick={() => (importOpen = true)}>{tr("agents.agents.importAFile")}</Button>
+            <Button variant="primary" icon="plus" onclick={() => (starting = true)}>{tr("agents.newAgent.title")}</Button>
+          {/if}
         {/snippet}
       </PageHeader>
 
@@ -190,6 +198,8 @@
       {/if}
     </div>
   </div>
+
+  <NewAgent bind:open={starting} />
 
   <DeleteAgent bind:open={deleting} slug={doomed.slug} name={doomed.name} ondone={() => agents.refresh()} />
 

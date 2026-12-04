@@ -396,4 +396,21 @@ export const scenarios = [
       await s.waitFor(containingText("*", "Budget per period"), { label: "the period budget" });
     },
   },
+  {
+    name: "an agent is made from scratch and then duplicated",
+    async run(s) {
+      const field = (label) => `//label[starts-with(normalize-space(.), ${JSON.stringify(label)})]/following::input[1]`;
+      await s.clickOn(nav("Agents"));
+      await s.clickOn(button("New agent"));
+      await s.clickOn(`//div[@role="dialog"]//button[contains(normalize-space(.), "From scratch")]`, { label: "from scratch" });
+      const name = await s.waitFor(field("Name"), { label: "the name field" });
+      await s.type(name, "Contract reviewer");
+      await s.clickOn(button("Create agent"));
+      await s.waitFor(title("Contract reviewer"), { label: "the new agent's page" });
+      await s.waitFor(containingText("*", "contract-reviewer"), { label: "the suggested short name" });
+      await s.clickOn(`//button[@aria-label="Duplicate this agent"]`, { label: "duplicate" });
+      await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Duplicate"]`, { label: "the confirmation" });
+      await s.waitFor(title("Contract reviewer (copy)"), { label: "the copy's page" });
+    },
+  },
 ];

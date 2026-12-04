@@ -109,7 +109,8 @@ Svelte (src/)  ──invoke / Channel──►  Tauri commands (src-tauri/src/co
 
 ## Agents (version 0.5)
 
-The **Agents** screen is a gallery of cards (face, name, what it does, version, model, skills) with **Add from templates** and **Import a file**. An agent has a
+The **Agents** screen is a gallery of cards (face, name, what it does, version, model, skills) with **New agent** ([from scratch or
+from a template](agents.md#make-one)), **Import a file** and **Add from templates** below. An agent has **Duplicate** in its header and a
 page with six tabs:
 
 | Tab | What it is for |

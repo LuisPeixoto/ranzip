@@ -10,15 +10,25 @@ events) holds for a run made by an agent. The design is in ADRs [0024](adr/0024-
 
 ## Make one
 
-- **From a template.** `zorix agent add --template researcher` (or *Add from templates* in the app) installs a ready-made agent
-  with a skill and a few evaluation cases. The four templates are `researcher`, `code-reviewer`, `data-analyst` and `writer`.
-  Once added they are ordinary agents.
+In the app, **New agent** on the Agents screen asks how to start.
+
+- **From scratch.** The creation page is the [definition form](#choosing-what-it-may-do-in-the-app) with an empty agent: nothing
+  written, nothing given, and [reading freely](#what-it-may-do-without-asking). The **short name** is suggested from the name as
+  you type; it never changes afterwards. Nothing is saved until **Create agent**.
+- **From a template.** *From a template* in the same dialog (or *Add from templates* under the gallery, or
+  `zorix agent add --template researcher`) installs a ready-made agent with a skill and a few evaluation cases. The four templates
+  are `researcher`, `code-reviewer`, `data-analyst` and `writer`. Once added they are ordinary agents.
+- **From another agent.** **Duplicate** on an agent's page, or `zorix agent duplicate writer writer-two`, copies its newest
+  version and its evaluation cases under another name. Conversations and memory stay with the original.
 - **From options.** `zorix agent create calc --name Calculator --model demo --tool math.evaluate --instructions "You calculate carefully."`
+  (also `zorix agent new`). A short name that is taken, by an archived agent too, is refused everywhere: making an agent never
+  changes one you have.
 - **From a file.** `zorix agent import agent.md`, or paste a file in the app (*Import a file*). A file over an agent you already have is not
   allowed to give it more without a word: new tools or access, more models, new skill content or higher limits are listed, and nothing is
   saved until you accept them (`--accept-wider`, or *Accept and import*). A file over 512 KB is refused.
-- **In the app.** The *Definition* tab is the whole agent as a form, and [what it may do](#choosing-what-it-may-do-in-the-app) is
-  chosen there, not typed.
+
+Afterwards the *Definition* tab is the whole agent as a form, and [what it may do](#choosing-what-it-may-do-in-the-app) is chosen
+there, not typed.
 
 ## What an agent is made of
 
@@ -195,7 +205,8 @@ may ask) is the shortcut for that. A child run gets only what both it and its pa
 ## From the command line
 
 ```
-zorix agent list [--all] | show NAME [--version N] | create NAME … | edit NAME | import FILE [--as NAME] [--skills DIR] [--accept-wider]
+zorix agent list [--all] | show NAME [--version N] | create NAME … | duplicate NAME NEW [--name T] | edit NAME
+zorix agent import FILE [--as NAME] [--skills DIR] [--accept-wider]
 zorix agent export NAME [-o FILE] [--with-skills DIR] | versions NAME | diff NAME A B | rollback NAME N
 zorix agent archive NAME [--undo] | remove NAME --yes [--conversations] [--memory] | add --template NAME [--as NAME] | templates
 zorix agent permissions NAME [--level L] [--always-ask T]… [--always-allow T]… [--never T]… [--forget T]… [--reset]

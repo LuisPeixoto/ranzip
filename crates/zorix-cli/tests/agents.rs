@@ -549,3 +549,17 @@ fn approving_and_remembering_saves_the_choice_and_the_next_run_does_not_ask() {
     assert_eq!(refused.status.code(), Some(1));
     assert!(text(&refused.stderr).contains("would ask again"), "{}", text(&refused.stderr));
 }
+
+#[test]
+fn an_agent_is_duplicated_under_a_free_name_and_the_original_is_left_alone() {
+    let home = Home::new();
+    home.ok(&["agent", "new", "helper", "--model", "demo", "--instructions", "Help.", "--tool", "clock.now"]);
+    let (_, said) = home.ok(&["agent", "duplicate", "helper", "helper-two", "--name", "Second helper"]);
+    assert!(said.contains("Copied as helper-two (v1)"), "{said}");
+    let (file, _) = home.ok(&["agent", "export", "helper-two"]);
+    assert!(file.contains("Second helper") && file.contains("clock.now") && file.contains("Help."), "{file}");
+    let taken = home.fails(&["agent", "duplicate", "helper", "helper-two"]);
+    assert!(taken.contains("already an agent called helper-two"), "{taken}");
+    let again = home.fails(&["agent", "create", "helper", "--instructions", "Other."]);
+    assert!(again.contains("already an agent called helper"), "{again}");
+}

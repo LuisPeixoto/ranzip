@@ -1096,6 +1096,11 @@ export interface AccessReview {
 export const agentAccessOptions = () => invoke<AccessOptions>("agent_access_options");
 export const agentAccessReview = (spec: AgentSpec) => invoke<AccessReview>("agent_access_review", { spec });
 export const agentAccessCheck = (entry: string) => invoke<string | null>("agent_access_check", { entry });
+/** A new agent as it starts: nothing written, nothing given. */
+export const agentBlank = () => invoke<AgentSpec>("agent_blank");
+/** Make a new agent; a short name that is taken is refused. */
+export const agentCreate = (spec: AgentSpec) => invoke<Saved>("agent_create", { spec });
+export const agentDuplicate = (slug: string, newSlug: string, name: string) => invoke<Saved>("agent_duplicate", { slug, newSlug, name });
 export const agentImport = (file: string, rename?: string, acceptWider?: boolean) => invoke<Saved>("agent_import", { file, rename, acceptWider });
 export const agentExport = (slug: string, version?: number) => invoke<string>("agent_export", { slug, version });
 export const agentVersions = (slug: string) => invoke<AgentVersion[]>("agent_versions", { slug });

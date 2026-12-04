@@ -204,6 +204,10 @@
     "This file would let {slug} do more than it does now: {items}."
   ],
   [
+    "agent.name_taken",
+    "There is already an agent called {slug}. Choose another short name."
+  ],
+  [
     "mcp.server_name_invalid",
     "“{name}” is not a valid server name: use 1 to 32 lowercase letters, digits, '-' or '_', starting with a letter or digit."
   ],

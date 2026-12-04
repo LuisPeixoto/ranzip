@@ -825,7 +825,10 @@ pub enum AgentCommand {
     /// Show an agent's definition.
     Show(AgentShowArgs),
     /// Make an agent from a file or from a few options.
+    #[command(visible_alias = "new")]
     Create(AgentCreateArgs),
+    /// Copy an agent under another name, with its evaluation cases. Conversations and memory stay with the original.
+    Duplicate(AgentDuplicateArgs),
     /// Edit an agent as a Markdown file in $VISUAL or $EDITOR; saving makes a new version.
     Edit(AgentSlugArg),
     /// Read an agent file (Markdown with a header). A new name makes an agent; an existing one gets a new version.
@@ -942,6 +945,18 @@ pub struct AgentShowArgs {
     /// A version other than the newest.
     #[arg(long, value_name = "N")]
     pub version: Option<u32>,
+}
+
+/// Which agent to copy, and what to call the copy.
+#[derive(Debug, Args)]
+pub struct AgentDuplicateArgs {
+    /// The agent to copy.
+    pub agent: String,
+    /// The copy's short name: lowercase letters, digits and dashes. It must not be taken.
+    pub new: String,
+    /// The copy's display name. Without it, the original's with "(copy)".
+    #[arg(long)]
+    pub name: Option<String>,
 }
 
 /// Options for `agent create`.

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use zorix_agents::{AgentAsk, ModelResolver};
-use zorix_core::{AgentStore, SkillFile, SkillRecord, TenantId, Timestamp};
+use zorix_core::{AgentSlug, AgentStore, PermissionLevel, SkillFile, SkillRecord, TenantId, Timestamp};
 use zorix_hub::Hub;
 use zorix_providers::MemoryStore;
 use zorix_runtime::InMemoryToolRegistry;
@@ -381,4 +381,49 @@ async fn packages_are_approved_for_the_version_a_person_looked_at() {
     hub.clean_skills().await.unwrap();
     assert!(_dir.path().join("packages").join(&sha).is_file());
     assert!(!_dir.path().join("packages").join("unused").exists());
+}
+
+#[tokio::test]
+async fn a_new_agent_starts_empty_and_never_writes_over_another() {
+    let (hub, _dir) = hub();
+    let mut spec = hub.blank_agent().unwrap();
+    assert_eq!(spec.permissions.as_ref().map(|p| p.level), Some(PermissionLevel::ReadFreely));
+    assert!(spec.tools.is_empty() && spec.access.is_empty(), "nothing is given");
+    spec.slug = AgentSlug::new("helper").unwrap();
+    assert!(hub.create_agent(spec.clone(), None).await.is_err(), "it needs a name");
+    spec.name = "Helper".into();
+    let made = hub.create_agent(spec.clone(), Some("created".into())).await.unwrap();
+    assert!(made.created && made.version.version == 1);
+
+    spec.instructions = "Take over.".into();
+    let taken = hub.create_agent(spec.clone(), None).await.unwrap_err();
+    assert!(taken.to_string().contains("already an agent called helper"), "{taken}");
+    hub.archive_agent("helper", true).await.unwrap();
+    assert!(hub.create_agent(spec, None).await.is_err(), "an archived agent keeps its name");
+    let (_, version) = hub.agent("helper").await.unwrap();
+    assert_eq!((version.version, version.spec.instructions.as_str()), (1, ""), "untouched");
+}
+
+#[tokio::test]
+async fn a_duplicate_has_the_definition_and_the_checks_of_the_original() {
+    let (hub, _dir) = hub();
+    let original = hub.import_agent(FILE, None, None, false).await.unwrap();
+    let case = serde_json::from_value(serde_json::json!({
+        "name": "greets", "prompt": "Say hello", "checks": [{"kind": "contains", "text": "hello"}]
+    }))
+    .unwrap();
+    hub.agents.put_eval_case(&TenantId::local(), original.agent.id, case, Timestamp(1)).await.unwrap();
+
+    let copy = hub.duplicate_agent("writer", "writer-copy", None).await.unwrap();
+    assert_eq!((copy.agent.slug.as_str(), copy.version.spec.name.as_str()), ("writer-copy", "Writer (copy)"));
+    assert_eq!(copy.version.spec.instructions, original.version.spec.instructions);
+    assert_eq!(copy.version.spec.tools, ["clock.now"]);
+    let cases = hub.agents.eval_cases(&TenantId::local(), copy.agent.id).await.unwrap();
+    assert_eq!(cases.iter().map(|c| c.case.name.as_str()).collect::<Vec<_>>(), ["greets"]);
+
+    let named = hub.duplicate_agent("writer", "second", Some("  Second  ")).await.unwrap();
+    assert_eq!(named.version.spec.name, "Second");
+    for (from, to) in [("writer", "second"), ("writer", "Not A Name"), ("nobody", "third")] {
+        assert!(hub.duplicate_agent(from, to, None).await.is_err(), "{from} -> {to}");
+    }
 }

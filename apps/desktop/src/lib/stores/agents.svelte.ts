@@ -2,8 +2,10 @@
 import {
   type AgentCard,
   type AgentDetail,
+  type AgentSpec,
   type Template,
   agentAddTemplate,
+  agentBlank,
   agentGet,
   agentImport,
   agentTemplates,
@@ -36,6 +38,8 @@ class AgentsStore {
   chatTeam = $state<string | null>(null);
   loaded = $state(false);
   error = $state<string | null>(null);
+  /** The definition of an agent that is being made, or null. Nothing of it is saved until it is created. */
+  creating = $state<AgentSpec | null>(null);
   /** The agent that is open, or null for the gallery. */
   slug = $state<string | null>(null);
   tab = $state<AgentTab>("chat");
@@ -66,6 +70,7 @@ class AgentsStore {
   /** Open an agent, or the gallery when `slug` is null. */
   async open(slug: string | null, tab: AgentTab = "chat", conversation: string | null = null, team: string | null = null): Promise<void> {
     this.section = "agents";
+    this.creating = null;
     this.teamSlug = null;
     this.chatTeam = team;
     this.slug = slug;
@@ -87,6 +92,22 @@ class AgentsStore {
       this.error = errorText(e);
     }
     await this.refresh();
+  }
+
+  /** Every short name there is, archived agents' included. */
+  taken(): string[] {
+    return [...this.cards, ...this.archived].map((c) => c.slug);
+  }
+
+  /** Start a new agent from nothing. */
+  async startNew(): Promise<void> {
+    try {
+      const blank = await agentBlank();
+      await this.open(null);
+      this.creating = blank;
+    } catch (e) {
+      toast.err(errorText(e));
+    }
   }
 
   async addTemplate(id: string): Promise<string | null> {
@@ -118,6 +139,7 @@ class AgentsStore {
   /** Open the Teams gallery, or one team. */
   async openTeams(team: string | null = null): Promise<void> {
     this.section = "teams";
+    this.creating = null;
     this.slug = null;
     this.detail = null;
     this.teamSlug = team;

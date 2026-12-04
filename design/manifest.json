@@ -53,6 +53,8 @@
     "components/ScreenLogs/README.md",
     "components/ScreenMarketplace/README.md",
     "components/ScreenMemory/README.md",
+    "components/ScreenNewAgent/README.md",
+    "components/ScreenNewAgent/preview.html",
     "components/ScreenNewProject/README.md",
     "components/ScreenNewProject/preview.html",
     "components/ScreenNewRun/README.md",
@@ -396,6 +398,12 @@
       "name": "ScreenMemory",
       "group": "Screens",
       "summary": "What ZORIX remembers: facts agents propose and people approve, folders of documents with their indexing state, and a place to try a question.",
+      "page": true
+    },
+    {
+      "name": "ScreenNewAgent",
+      "group": "Screens",
+      "summary": "Starting an agent: from scratch, by describing it or from a template.",
       "page": true
     },
     {

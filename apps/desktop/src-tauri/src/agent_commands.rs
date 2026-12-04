@@ -90,6 +90,28 @@ pub async fn agent_save(state: State<'_, AppState>, spec: AgentSpec, note: Optio
     services.hub.save_spec(spec, note.filter(|n| !n.trim().is_empty())).await.map(Into::into).map_err(text)
 }
 
+/// A new agent as it starts, for the creation page.
+#[tauri::command]
+pub async fn agent_blank(state: State<'_, AppState>) -> Result<AgentSpec, UiError> {
+    services(&state)?.hub.blank_agent().map_err(text)
+}
+
+/// Make a new agent. A short name that is taken is refused, so nothing is written over.
+#[tauri::command]
+pub async fn agent_create(state: State<'_, AppState>, spec: AgentSpec) -> Result<Saved, UiError> {
+    services(&state)?.hub.create_agent(spec, Some("created".into())).await.map(Into::into).map_err(text)
+}
+
+#[tauri::command]
+pub async fn agent_duplicate(
+    state: State<'_, AppState>,
+    slug: String,
+    new_slug: String,
+    name: Option<String>,
+) -> Result<Saved, UiError> {
+    services(&state)?.hub.duplicate_agent(&slug, &new_slug, name.as_deref()).await.map(Into::into).map_err(text)
+}
+
 /// A thing with a name that the access editor offers.
 #[derive(Serialize)]
 pub struct Choice {
