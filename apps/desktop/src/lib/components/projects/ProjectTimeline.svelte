@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import type { TaskView } from "../../api.ts";
   import { type Scale, buildTimeline } from "../../project.ts";
   import { Chip, Icon, Timeline } from "../../ui/index.ts";
@@ -20,7 +20,7 @@
 {#if hasArrows}
   <ul class="sr-only" aria-label={t("projects.projectTimeline.whatWaitsForWhat")}>
     {#each timeline.bars.filter((b) => b.view.task.depends_on.length > 0) as bar (bar.view.task.key)}
-      <li>{bar.view.task.key} {t("projects.projectTimeline.waitsFor")} {bar.view.task.depends_on.join(" and ")}{timeline.bars.some((o) => bar.view.task.depends_on.includes(o.view.task.key) && o.end >= bar.start) ? t("projects.projectTimeline.andStartsBeforeOne") : ""}.</li>
+      <li>{t(timeline.bars.some((o) => bar.view.task.depends_on.includes(o.view.task.key) && o.end >= bar.start) ? "projects.projectTimeline.waitsForEarly" : "projects.projectTimeline.waitsFor", { task: bar.view.task.key, others: fmt.list(bar.view.task.depends_on) })}</li>
     {/each}
   </ul>
 {/if}
@@ -36,5 +36,5 @@
 {/if}
 <p class="mt-3 flex items-center gap-1.5 text-sm text-muted">
   <Icon name="alert" size={13} class="shrink-0" />
-  <span>{t("projects.projectTimeline.barsFillWithProgress")}{hasArrows ? t("projects.projectTimeline.anArrowJoinsA") : ""}</span>
+  <span>{[t("projects.projectTimeline.barsFillWithProgress"), hasArrows ? t("projects.projectTimeline.anArrowJoinsA") : null].filter(Boolean).join(" ")}</span>
 </p>

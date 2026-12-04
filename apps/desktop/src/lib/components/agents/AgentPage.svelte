@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { shortPicture } from "../../agentFile.ts";
   import { agentArchive, agentExport, errorText } from "../../api.ts";
   import { AGENT_TABS, type AgentTab, agents } from "../../stores/agents.svelte.ts";
@@ -131,7 +132,7 @@
 
 <Modal open={exported !== null} onclose={() => (exported = null)} title={t("agents.agentPage.agentFile")} icon="file-text" size="lg">
   {#if exported !== null}
-    <p class="mb-3 text-sm text-muted">{t("agents.agentPage.thisIsTheWhole")} <span class="mono">{t("agents.agentPage.zorixAgentImport")}</span>.</p>
+    <p class="mb-3 text-sm text-muted"><Rich id="agents.agentPage.thisIsTheWhole">{#snippet command()}<code class="mono">zorix agent import</code>{/snippet}</Rich></p>
     <pre class="mono selectable max-h-[55vh] overflow-auto rounded-xl border border-line bg-panel-2 p-3 text-sm whitespace-pre-wrap">{shortPicture(exported)}</pre>
   {/if}
   {#snippet footer()}

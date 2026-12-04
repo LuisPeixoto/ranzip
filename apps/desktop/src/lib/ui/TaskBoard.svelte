@@ -165,7 +165,7 @@
       const target = spot;
       picked = null;
       spot = null;
-      announcement = t("ui.taskBoard.droppedInPlace", { label: item.label, value: laneName(target.lane), value2: target.index + 1 });
+      announcement = t("ui.taskBoard.droppedInPlace", { label: item.label, lane: laneName(target.lane), place: target.index + 1 });
       refocus = item.id;
       onmove(item, target.lane, target.index);
       return;
@@ -174,7 +174,7 @@
       event.preventDefault();
       const next = nextSpot(lanes.map((l) => l.id), others, spot, event.key);
       spot = next;
-      announcement = t("ui.taskBoard.placeOf", { value: laneName(next.lane), value2: next.index + 1, value3: (others[next.lane] ?? 0) + 1 });
+      announcement = t("ui.taskBoard.placeOf", { lane: laneName(next.lane), place: next.index + 1, total: (others[next.lane] ?? 0) + 1 });
     }
   }
 

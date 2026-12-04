@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fill, pseudo, pseudoCatalogue, render } from "./core.ts";
+import { fill, pseudo, pseudoCatalogue, render, segments } from "./core.ts";
 import { formatsFor } from "./format.ts";
 import { fmt, t, useLocale } from "./index.ts";
 
@@ -72,4 +72,12 @@ test("money, numbers, lists, dates and times are formatted for the locale", () =
 
 test("the shared formatters follow the active locale", () => {
   assert.equal(fmt.usd(2_000_000), "$2.00");
+});
+
+test("a sentence is cut at the parts the screen draws, and a value never makes a part", () => {
+  assert.deepEqual(segments("Run {command} first, {name}.", { name: "Ana" }), [{ text: "Run " }, { slot: "command" }, { text: " first, Ana." }]);
+  assert.deepEqual(segments("{who} asked", {}), [{ slot: "who" }, { text: " asked" }]);
+  assert.deepEqual(segments("Just words", undefined), [{ text: "Just words" }]);
+  assert.deepEqual(segments("About {subject}", { subject: "{command}" }), [{ text: "About {command}" }]);
+  assert.deepEqual(segments("{a}{b}", { a: "x" }), [{ text: "x" }, { slot: "b" }]);
 });

@@ -96,7 +96,7 @@
               <option value="">{t("workforce.orgSettingsModal.noLead")}</option>
               {#each workers.filter((w) => w.worker.department === d.slug) as w (w.worker.agent)}<option value={w.worker.agent}>{w.name}</option>{/each}
             </Select>
-            <span class="tnum w-16 text-right text-xs text-muted">{used(d.slug)} {used(d.slug) === 1 ? "worker" : "workers"}</span>
+            <span class="tnum w-16 text-right text-xs text-muted">{t("workforce.orgSettingsModal.workers", { count: used(d.slug) })}</span>
             <IconButton icon="trash" label={t("workforce.orgSettingsModal.remove", { name: d.name })} disabled={used(d.slug) > 0} title={used(d.slug) > 0 ? t("workforce.orgSettingsModal.itHasWorkers") : undefined} onclick={() => (departments = departments.filter((_, k) => k !== i))} />
           </li>
         {/each}

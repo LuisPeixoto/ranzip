@@ -107,7 +107,7 @@ export const dayName = (day: Day): string => DAY_NAMES[day][0];
 /** "Weekdays 08:00", "Fridays 16:00", "Every 15 minutes": the same words the Rust side writes. */
 export function describeWhen(when: When): string {
   if (when.type === "every") {
-    if (when.minutes >= 60 && when.minutes % 60 === 0) return when.minutes === 60 ? tr("workflow.everyHour") : tr("workflow.everyHours", { value: when.minutes / 60 });
+    if (when.minutes >= 60 && when.minutes % 60 === 0) return when.minutes === 60 ? tr("workflow.everyHour") : tr("workflow.everyHours", { count: when.minutes / 60 });
     return tr("workflow.everyMinutes", { minutes: when.minutes });
   }
   if (when.type === "cron") return tr("workflow.cron", { expr: when.expr });
@@ -190,7 +190,7 @@ export function kindLine(step: WfStep): string {
     case "task":
       return `${tr("workflow.makeATask")} · ${k.project}`;
     case "approval":
-      return k.timeout_ms ? `${word} · ${ms(k.timeout_ms)} timeout` : word;
+      return k.timeout_ms ? `${word} · ${tr("workflow.timeout", { time: ms(k.timeout_ms) })}` : word;
     case "send":
       return `${word} · ${k.service === "slack" ? tr("common.slack") : tr("common.discord")}`;
     case "http":
@@ -597,6 +597,24 @@ export function barTone(bar: Pick<WfBar, "state" | "waited">): BarTone {
 export function barHeights(bars: readonly Pick<WfBar, "ms">[]): number[] {
   const longest = Math.max(1, ...bars.map((b) => b.ms));
   return bars.map((b) => Math.round(40 + 60 * Math.sqrt(b.ms / longest)));
+}
+
+/** What a workflow needs and does not find here, in words: `a slack connection`, `the agent triage`. */
+export function missingWords(m: { kind: string; name: string }): string {
+  switch (m.kind) {
+    case "connection":
+      return tr("workflows.missing.connection", { name: m.name });
+    case "agent":
+      return tr("workflows.missing.agent", { name: m.name });
+    case "team":
+      return tr("workflows.missing.team", { name: m.name });
+    case "project":
+      return tr("workflows.missing.project", { name: m.name });
+    case "workflow":
+      return tr("workflows.missing.workflow", { name: m.name });
+    default:
+      return `${m.kind} ${m.name}`;
+  }
 }
 
 export const RUN_STATE_LABEL: Record<RunStateName, string> = {

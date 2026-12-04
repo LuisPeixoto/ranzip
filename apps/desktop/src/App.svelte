@@ -160,7 +160,7 @@
       label: tr("app.team", { name: t.team.name }),
       group: tr("common.teams"),
       icon: "users",
-      hint: `${t.team.members.length + 1} agents`,
+      hint: tr("app.agentCount", { count: t.team.members.length + 1 }),
       keywords: `${t.team.slug} ${t.team.lead}`,
       run: () => store.showTeams(t.team.slug),
     })),

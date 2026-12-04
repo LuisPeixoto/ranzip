@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import type { McpToolRow } from "../../api.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
   import SandboxSection from "./SandboxSection.svelte";
@@ -70,7 +71,7 @@
       {/if}
       {#if toReview.length > 0 && detail.enabled}
         <Callout tone="accent" icon="shield-check" title={tr("integrations.serverDrawer.toolsToReview", { count: toReview.length })}>
-          {tr("integrations.serverDrawer.toolsAreNotOffered")} {#if toReview.some((t) => t.status === "changed")}<strong class="text-fg">{tr("integrations.serverDrawer.someChangedSinceYou")}</strong>{tr("integrations.serverDrawer.readWhatIsDifferent")}{/if}
+          {tr("integrations.serverDrawer.toolsAreNotOffered")} {#if toReview.some((t) => t.status === "changed")}<Rich id="integrations.serverDrawer.readWhatIsDifferent">{#snippet changed()}<strong class="text-fg">{tr("integrations.serverDrawer.someChangedSinceYou")}</strong>{/snippet}</Rich>{/if}
           {#snippet actions()}<Button size="sm" variant="primary" icon="check" onclick={() => integrations.approveAll(detail.name, toReview.map((t) => [t.name, t.hash]))}>{tr("integrations.serverDrawer.approveAll", { length: toReview.length })}</Button>{/snippet}
         </Callout>
       {/if}
@@ -114,12 +115,12 @@
                   {#if tool.approved_description !== null && tool.approved_description !== tool.description}
                     <DiffView before={tool.approved_description} after={tool.description} />
                   {/if}
-                  <p class="text-xs text-muted">{tr("integrations.serverDrawer.changed")} {tool.changed_fields.join(", ") || tr("integrations.serverDrawer.itsDefinition")}.</p>
+                  <p class="text-xs text-muted">{tr("integrations.serverDrawer.changed", { fields: tool.changed_fields.length ? fmt.list(tool.changed_fields) : tr("integrations.serverDrawer.itsDefinition") })}</p>
                 </div>
               {/if}
               {#if expanded === tool.name}
                 <div class="space-y-2 px-5 pb-3">
-                  {#if tool.inputs.length}<p class="text-xs text-muted">{tr("integrations.serverDrawer.takes")} <span class="mono">{tool.inputs.join(", ")}</span></p>{/if}
+                  {#if tool.inputs.length}<p class="text-xs text-muted"><Rich id="integrations.serverDrawer.takes">{#snippet inputs()}<span class="mono">{fmt.list(tool.inputs)}</span>{/snippet}</Rich></p>{/if}
                   <CodeBlock code={JSON.stringify(tool.schema, null, 2)} language="json" maxHeight={200} label={tr("integrations.serverDrawer.argumentsOf", { name: tool.name })} />
                 </div>
               {/if}
@@ -151,12 +152,12 @@
       <div class="space-y-5 p-5">
         <KeyValue
           items={[
-            { key: "Kind", value: detail.kind === "stdio" ? "A program on this computer" : "A remote server" },
-            { key: "Command", value: detail.command ? `${detail.command} ${detail.args.join(" ")}`.trim() : null, mono: true },
-            { key: "Address", value: detail.url, mono: true },
-            { key: "Folder", value: detail.cwd, mono: true },
-            { key: "Protocol", value: detail.era ? (detail.era === "modern" ? "2026-07-28 (stateless)" : "Earlier (with a handshake)") : "Not seen yet" },
-            { key: "Sign-in", value: detail.auth === "oauth" ? (detail.signed_in ? "Signed in with the browser" : "Not signed in") : detail.auth === "bearer" ? (detail.signed_in ? "A token is kept" : "No token") : detail.auth === "none" ? "None" : null },
+            { key: tr("integrations.facts.kind"), value: detail.kind === "stdio" ? tr("integrations.facts.onThisComputer") : tr("integrations.facts.remote") },
+            { key: tr("integrations.facts.command"), value: detail.command ? `${detail.command} ${detail.args.join(" ")}`.trim() : null, mono: true },
+            { key: tr("integrations.facts.address"), value: detail.url, mono: true },
+            { key: tr("integrations.facts.folder"), value: detail.cwd, mono: true },
+            { key: tr("integrations.facts.protocol"), value: detail.era ? (detail.era === "modern" ? tr("integrations.facts.modern") : tr("integrations.facts.earlier")) : tr("integrations.facts.notSeen") },
+            { key: tr("integrations.facts.signIn"), value: detail.auth === "oauth" ? (detail.signed_in ? tr("integrations.facts.signedInBrowser") : tr("integrations.facts.notSignedIn")) : detail.auth === "bearer" ? (detail.signed_in ? tr("integrations.facts.tokenKept") : tr("integrations.facts.noToken")) : detail.auth === "none" ? tr("integrations.facts.none") : null },
           ]}
         />
         {#if detail.env.length}

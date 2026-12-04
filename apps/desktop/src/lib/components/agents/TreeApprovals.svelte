@@ -24,7 +24,7 @@
 </script>
 
 {#each items as item (item.approval.id)}
-  <section class="overflow-hidden rounded-2xl border border-warn/50 bg-panel" aria-label={t("agents.treeApprovals.approvalAskedBy", { value: item.agent ?? t("agents.treeApprovals.aSubRun") })}>
+  <section class="overflow-hidden rounded-2xl border border-warn/50 bg-panel" aria-label={t("agents.treeApprovals.approvalAskedBy", { agent: item.agent ?? t("agents.treeApprovals.aSubRun") })}>
     <header class="flex items-center gap-2.5 border-b border-line-soft bg-warn/8 px-4 py-2.5">
       <Icon name="shield" size={16} class="text-warn" />
       <p class="min-w-0 flex-1 text-md font-semibold"><span class="mono">{item.approval.tool}</span> <span class="font-normal text-muted">{t("agents.treeApprovals.needsYourApproval")}</span></p>

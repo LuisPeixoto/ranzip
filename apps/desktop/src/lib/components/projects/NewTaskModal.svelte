@@ -64,7 +64,7 @@
         due: due || null,
         depends_on: after,
       });
-      toast.ok(`${made.key} added${target.counts_as === "in_progress" && runs ? tr("projects.newTaskModal.itsRunIsStarting") : "."}`);
+      toast.ok(tr(target.counts_as === "in_progress" && runs ? "projects.newTaskModal.addedAndRunning" : "projects.newTaskModal.added", { key: made.key }));
       open = false;
       onadded(made.key);
     } catch (e) {
@@ -76,7 +76,7 @@
 </script>
 
 <Modal bind:open title={tr("projects.newTaskModal.newTask")} icon="plus" size="md">
-  <p class="mb-4 text-sm text-muted">{tr("projects.newTaskModal.itStartsIn")} {target.name}.{runs && target.counts_as === "in_progress" ? tr("projects.newTaskModal.itsAgentStartsWorking") : ""}</p>
+  <p class="mb-4 text-sm text-muted">{tr(runs && target.counts_as === "in_progress" ? "projects.newTaskModal.itStartsInAndWorks" : "projects.newTaskModal.itStartsIn", { lane: target.name })}</p>
   <div class="flex flex-col gap-4">
     <Field label={tr("common.title")} required>
       {#snippet children(f)}<Input id={f.id} bind:value={title} maxlength={200} placeholder={tr("projects.newTaskModal.triageTheIncidentBacklog")} />{/snippet}

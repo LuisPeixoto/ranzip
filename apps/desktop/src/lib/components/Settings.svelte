@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
+  import Rich from "../i18n/Rich.svelte";
   import { type Mode, MODE_LABEL } from "../theme.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { theme } from "../stores/theme.svelte.ts";
@@ -52,9 +53,9 @@
 
   <Tabs
     tabs={[
-      { value: "general", label: "General" },
-      { value: "appearance", label: "Appearance" },
-      { value: "about", label: "About" },
+      { value: "general", label: t("settings.tab.general") },
+      { value: "appearance", label: t("settings.tab.appearance") },
+      { value: "about", label: t("settings.tab.about") },
     ]}
     bind:value={tab}
     label={t("common.settings")}
@@ -64,8 +65,8 @@
     <Card title={t("settings.data")} icon="database">
       <KeyValue
         items={[
-          { key: "Data folder", value: store.info?.data_dir, mono: true },
-          { key: "Version", value: store.info?.version, mono: true },
+          { key: t("settings.dataFolder"), value: store.info?.data_dir, mono: true },
+          { key: t("settings.versionLabel"), value: store.info?.version, mono: true },
         ]}
       />
       <p class="mt-3 text-sm text-muted">{t("settings.runsMemoryAgentsAnd")}</p>
@@ -75,7 +76,7 @@
     <Telemetry />
     <OtherTools />
     <Card title={t("settings.webhooks")} icon="webhook">
-      <p class="mb-3 text-base text-muted">{t("settings.aWorkflowCanStart")} <span class="mono">{t("settings.zorixServe")}</span>.</p>
+      <p class="mb-3 text-base text-muted"><Rich id="settings.aWorkflowCanStart">{#snippet command()}<code class="mono">zorix serve</code>{/snippet}</Rich></p>
       <ToggleRow label={t("settings.receiveWebhooks")} description={webhooks ? t("settings.zorixListensForRequests") : t("settings.nothingListens")} bind:checked={webhooks} />
       {#if webhooks}
         <div class="mt-3 max-w-sm">
@@ -109,7 +110,7 @@
         <BrandMark size="lg" />
         <p class="text-2xl font-semibold tracking-tight">ZORIX</p>
         <p class="max-w-[46ch] text-base text-muted">{t("settings.aHarnessForAi")}</p>
-        <p class="mono text-sm text-muted">{t("settings.version", { value: store.info?.version ?? "" })}</p>
+        <p class="mono text-sm text-muted">{t("settings.version", { version: store.info?.version ?? "" })}</p>
         <p class="text-xs text-muted">{t("settings.mitLicenceFontsAnd")}</p>
       </div>
     </Card>

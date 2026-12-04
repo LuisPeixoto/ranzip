@@ -66,7 +66,7 @@
           <Chip selected={!projects.showArchived} onclick={() => show(false)}>{t("projects.projectsPage.active")}</Chip>
           <Chip selected={projects.showArchived} onclick={() => show(true)}>{t("projects.projectsPage.archived")}</Chip>
         </div>
-        <span class="text-sm text-muted">{cards.length} {cards.length === 1 ? "project" : "projects"}{needing > 0 ? ` · ${needing} ${needing === 1 ? t("projects.projectsPage.taskNeeds") : t("projects.projectsPage.tasksNeed")} you` : ""}</span>
+        <span class="text-sm text-muted">{[t("projects.projectsPage.projects", { count: cards.length }), needing > 0 ? t("projects.projectsPage.tasksNeedYou", { count: needing }) : null].filter(Boolean).join(" · ")}</span>
       </div>
 
       {#if cards.length === 0}

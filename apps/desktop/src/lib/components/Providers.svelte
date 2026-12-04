@@ -150,7 +150,7 @@
         <div class="min-w-0 space-y-5">
           <Card title={providerName(p.name)} icon={p.local ? "laptop" : "cloud"}>
             {#snippet actions()}
-              <Badge tone={p.local ? "accent" : "muted"}>{p.local ? "local" : "cloud"}</Badge>
+              <Badge tone={p.local ? "accent" : "muted"}>{p.local ? t("providers.local") : t("providers.cloud")}</Badge>
               <Switch checked={p.enabled} aria-label={t("connect.providerIsOn", { name: p.name })} onchange={(e) => change(() => setProviderEnabled(p.name, (e.currentTarget as HTMLInputElement).checked))}>{p.enabled ? t("connect.on") : t("connect.off")}</Switch>
               <Button size="sm" icon="refresh" disabled={store.busy} onclick={() => store.check(p.name)}>{t("common.test")}</Button>
               <Button size="sm" variant="danger" icon="trash" disabled={store.busy} onclick={() => askLeave(p.name)}>{t("providers.removeProvider")}</Button>
@@ -187,11 +187,11 @@
 
           <Card title={t("providers.models")} icon="cpu" padding="none">
             {#if providerModels.length === 0}
-              <p class="px-4 py-6 text-center text-base text-muted">{t("providers.noModelsAreListed", { value: providerName(p.name) })}</p>
+              <p class="px-4 py-6 text-center text-base text-muted">{t("providers.noModelsAreListed", { provider: providerName(p.name) })}</p>
             {:else}
               <div class="overflow-x-auto">
                 <table class="w-full text-left text-base">
-                  <caption class="sr-only">{t("providers.modelsOf", { value: providerName(p.name) })}</caption>
+                  <caption class="sr-only">{t("providers.modelsOf", { provider: providerName(p.name) })}</caption>
                   <thead>
                     <tr class="border-b border-line-soft bg-panel-2 text-2xs font-semibold tracking-wider text-faint uppercase">
                       <th scope="col" class="px-4 py-2">{t("common.model")}</th>
@@ -226,7 +226,7 @@
               <p class="text-sm text-muted">{t("providers.noRoutesOrAliases")}</p>
             {:else}
               <div class="flex flex-wrap gap-2">
-                {#each store.models?.routes ?? [] as r (r)}<Chip><Icon name="route" size={12} /><span class="mono">route:{r}</span></Chip>{/each}
+                {#each store.models?.routes ?? [] as r (r)}<Chip><Icon name="route" size={12} /><code class="mono">route:{r}</code></Chip>{/each}
                 {#each store.models?.aliases ?? [] as a (a)}<Chip><span class="mono">{a}</span></Chip>{/each}
               </div>
             {/if}

@@ -59,8 +59,8 @@
     const cap = boss?.worker.weekly_budget_micros ?? null;
     if (micros === undefined) return tr("workforce.workerPage.writeAnAmountIn");
     if (cap === null) return null;
-    if (micros === null) return tr("workforce.workerPage.hasAWeeklyBudget", { name: boss?.name, value: money(cap) });
-    return micros > cap ? tr("workforce.workerPage.upToTheBudget", { value: money(cap), name: boss?.name }) : null;
+    if (micros === null) return tr("workforce.workerPage.hasAWeeklyBudget", { name: boss?.name, budget: money(cap) });
+    return micros > cap ? tr("workforce.workerPage.upToTheBudget", { budget: money(cap), name: boss?.name }) : null;
   });
   const timeError = $derived(!Number.isFinite(time) || time < 1 || time > 1440 ? tr("workforce.workerPage.between1And1440") : null);
   const dirty = $derived(
@@ -150,7 +150,7 @@
             {view.name}
             {#if view.status}<Badge tone={view.status === "ok" ? "ok" : view.status === "warn" ? "warn" : "err"} dot live={view.status === "ok"}>{STATUS_TEXT[view.status]}</Badge>{/if}
           </h1>
-          <p class="mt-1 text-base text-muted">{w.manager ? tr("workforce.workerPage.virtualManager") : w.role} · {dept} {tr("workforce.workerPage.reportsTo")} {boss ? boss.name : "you"}{view.description ? `. ${view.description}` : ""}</p>
+          <p class="mt-1 text-base text-muted">{[tr("workforce.workerPage.headline", { role: w.manager ? tr("workforce.workerPage.virtualManager") : w.role, department: dept, boss: boss ? boss.name : tr("workforce.you") }), view.description].filter(Boolean).join(". ")}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <Button icon="edit" onclick={() => (editing = true)}>{tr("workforce.workerPage.edit")}</Button>
@@ -160,10 +160,10 @@
       </header>
 
       <div class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile icon="kanban" label={tr("common.tasks")} value={String(view.figures.tasks)} detail="{view.own.tasks} {view.own.tasks === 1 ? 'is' : 'are'} its own" color={1} />
-        <MetricTile icon="clock" label={tr("common.onTime")} value={onTimeText(view.figures.on_time_done, view.figures.on_time_all).replace("%", "")} unit={view.figures.on_time_all > 0 ? "%" : undefined} detail={view.figures.on_time_all > 0 ? `last 30 days · ${view.figures.on_time_done} of ${view.figures.on_time_all}` : "no task with a due date finished in 30 days"} color={2} />
-        <MetricTile icon="flask" label={tr("workforce.workerPage.evalScore")} value={evalText(view.own.eval)} detail={view.own.eval === null ? `no evaluation has run for ${view.name}` : "latest finished evaluation"} color={3} />
-        <MetricTile icon="dollar" label={tr("workforce.workerPage.spendThisWeek")} value={usd(view.own.week_micros).replace(/\.00$/, "")} {delta} detail={w.weekly_budget_micros !== null ? `of ${money(w.weekly_budget_micros)} budget · resets Monday` : "no weekly budget · resets Monday"} series={detail?.spend_days} seriesLabel="Spend each of the last 7 days, in micro-dollars" color={4} />
+        <MetricTile icon="kanban" label={tr("common.tasks")} value={String(view.figures.tasks)} detail={tr("workforce.workerPage.itsOwn", { count: view.own.tasks })} color={1} />
+        <MetricTile icon="clock" label={tr("common.onTime")} value={onTimeText(view.figures.on_time_done, view.figures.on_time_all).replace("%", "")} unit={view.figures.on_time_all > 0 ? "%" : undefined} detail={view.figures.on_time_all > 0 ? tr("workforce.workerPage.lastThirtyDays", { done: view.figures.on_time_done, all: view.figures.on_time_all }) : tr("workforce.workerPage.noDueTask")} color={2} />
+        <MetricTile icon="flask" label={tr("workforce.workerPage.evalScore")} value={evalText(view.own.eval)} detail={view.own.eval === null ? tr("workforce.workerPage.noEvaluation", { name: view.name }) : tr("workforce.workerPage.latestEvaluation")} color={3} />
+        <MetricTile icon="dollar" label={tr("workforce.workerPage.spendThisWeek")} value={usd(view.own.week_micros).replace(/\.00$/, "")} {delta} detail={w.weekly_budget_micros !== null ? tr("workforce.workerPage.ofBudget", { budget: money(w.weekly_budget_micros) }) : tr("workforce.workerPage.noBudget")} series={detail?.spend_days} seriesLabel={tr("workforce.workerPage.spendSeries")} color={4} />
       </div>
 
       <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -174,7 +174,7 @@
               <span class="text-xs text-muted">{boss ? tr("workforce.workerPage.itCanOnlyBe", { name: boss.name }) : tr("workforce.workerPage.itAnswersToYou")}</span>
             </div>
             <AutonomyDial bind:level max={top} label={tr("workforce.workerPage.autonomyFor", { name: view.name })} />
-            <p class="text-sm text-muted">{tr("workforce.workerPage.callsThatAskOnly", { value: limitsSentence({ autonomy: level, weekly_budget_micros: micros ?? null, task_time_ms: Math.round(time) * 60_000 || w.task_time_ms, still_ask: patterns }) })}</p>
+            <p class="text-sm text-muted">{tr("workforce.workerPage.callsThatAskOnly", { limits: limitsSentence({ autonomy: level, weekly_budget_micros: micros ?? null, task_time_ms: Math.round(time) * 60_000 || w.task_time_ms, still_ask: patterns }) })}</p>
             <div class="grid grid-cols-2 gap-3">
               <label class="flex flex-col gap-1 text-sm font-medium">{tr("common.budgetPerWeek")}
                 <Input bind:value={budget} icon="dollar" inputmode="decimal" placeholder={tr("workforce.workerPage.noLimit")} invalid={capError !== null} />
@@ -241,7 +241,7 @@
 
           {#if view.reports.length > 0}
             <section class="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.reportsTo2", { name: view.name })}>
-              <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.reportsTo2", { name: view.name })}</h2><span class="text-xs text-muted">{view.reports.length} {view.reports.length === 1 ? "worker" : "workers"}</span></div>
+              <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.reportsTo2", { name: view.name })}</h2><span class="text-xs text-muted">{tr("workforce.orgSettingsModal.workers", { count: view.reports.length })}</span></div>
               {#each view.reports as slug (slug)}
                 {@const r = overview?.workers.find((o) => o.worker.agent === slug)}
                 {#if r}
@@ -257,7 +257,7 @@
 
           {#if w.manager}
             <section class="flex flex-col gap-1.5 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.latestReport")}>
-              <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.latest", { value: latest?.kind === "plan" ? "plan" : "report" })}</h2>{#if latest}<span class="text-xs text-muted">{tr("workforce.workerPage.weekOf", { value: dayName(latest.week) })}</span>{/if}</div>
+              <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{latest?.kind === "plan" ? tr("workforce.workerPage.latestPlanTitle") : tr("workforce.workerPage.latestReport")}</h2>{#if latest}<span class="text-xs text-muted">{tr("workforce.workerPage.weekOf", { week: dayName(latest.week) })}</span>{/if}</div>
               {#if latest}
                 <div class="selectable max-h-72 overflow-y-auto text-sm"><Markdown text={latest.body.trim()} /></div>
               {:else}

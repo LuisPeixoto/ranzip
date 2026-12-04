@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
+  import { fileStatus, scopeWords } from "../words.ts";
   import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy, onMount } from "svelte";
 
@@ -39,7 +40,7 @@
         delete progress[d.root];
         if (d.error) toast.err(d.error);
         else if (d.report?.cancelled) toast.ok(t("knowledge.stoppedWhatWasDone"));
-        else toast.ok(t("knowledge.indexedChangedUnchanged", { value: d.report?.indexed ?? 0, value2: d.report?.unchanged ?? 0 }));
+        else toast.ok(t("knowledge.indexedChangedUnchanged", { changed: d.report?.indexed ?? 0, unchanged: d.report?.unchanged ?? 0 }));
         void load();
       },
     });
@@ -160,7 +161,7 @@
     p.phase === "scanning" ? t("knowledge.lookingAtTheFolder") : p.phase === "indexing" ? t("knowledge.readingFilesOf", { done: p.done, total: p.total }) : p.phase === "embedding" ? t("knowledge.makingVectorsOf", { done: p.done, total: p.total }) : t("knowledge.finishing");
   const percent = (p: SyncProgress["progress"]) => (p.total ? Math.min(100, Math.round((p.done / p.total) * 100)) : 4);
   const rank = (h: { keyword_rank: number | null; vector_rank: number | null; cosine: number | null }) =>
-    [h.keyword_rank ? t("knowledge.keyword", { keyword_rank: h.keyword_rank }) : "", h.vector_rank ? t("knowledge.vector", { vector_rank: h.vector_rank, value: h.cosine ? ` (${h.cosine.toFixed(2)})` : "" }) : ""].filter(Boolean).join(" · ");
+    [h.keyword_rank ? t("knowledge.keyword", { keyword_rank: h.keyword_rank }) : "", h.vector_rank ? (h.cosine ? t("knowledge.vectorSimilar", { vector_rank: h.vector_rank, cosine: fmt.number(h.cosine, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) : t("knowledge.vector", { vector_rank: h.vector_rank })) : ""].filter(Boolean).join(" · ");
 </script>
 
 <div class="space-y-5">
@@ -186,10 +187,10 @@
         <div class="min-w-0 flex-1">
           <p class="selectable mono truncate text-md font-medium" title={root.path}>{root.path}</p>
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Badge tone="accent">{root.scope}</Badge>
-            <Badge tone="ok" dot>{root.indexed} indexed</Badge>
+            <Badge tone="accent">{scopeWords(root.scope)}</Badge>
+            <Badge tone="ok" dot>{t("knowledge.indexed", { count: root.indexed })}</Badge>
             {#if root.skipped}<Badge tone="muted">{t("knowledge.leftOut", { skipped: root.skipped })}</Badge>{/if}
-            {#if root.failed}<Badge tone="err" dot>{root.failed} failed</Badge>{/if}
+            {#if root.failed}<Badge tone="err" dot>{t("knowledge.failedCount", { count: root.failed })}</Badge>{/if}
             {#if root.ocr_read}<Badge tone="accent">{t("knowledge.viaOcr", { count: root.ocr_read })}</Badge>{/if}
             {#if root.scans_unread}<Badge tone="warn" dot>{t("knowledge.scansNotRead", { count: root.scans_unread })}</Badge>{/if}
             {#if root.auto_sync}<Badge tone="muted">{t("knowledge.checkedAtStart")}</Badge>{/if}
@@ -198,9 +199,9 @@
             {:else}<Badge tone="muted">{t("knowledge.notWatching")}</Badge>{/if}
           </div>
           <p class="mt-1.5 text-xs text-faint">
-            {root.last_sync_at ? t("knowledge.lastChecked", { value: ago(root.last_sync_at, now) }) : t("knowledge.notIndexedYet")}{root.last_sync ? t("knowledge.lastPassReadVectors", { indexed: root.last_sync.indexed, embedded: root.last_sync.embedded }) : ""}
+            {[root.last_sync_at ? t("knowledge.lastChecked", { time: ago(root.last_sync_at, now) }) : t("knowledge.notIndexedYet"), root.last_sync ? t("knowledge.lastPassReadVectors", { indexed: root.last_sync.indexed, embedded: root.last_sync.embedded }) : null].filter(Boolean).join(" · ")}
           </p>
-          {#if root.watching === "polling" && root.watch_note}<p class="mt-1 text-xs text-muted">{t("knowledge.theSystemCannotWatch")} {root.watch_note}</p>{/if}
+          {#if root.watching === "polling" && root.watch_note}<p class="mt-1 text-xs text-muted">{t("knowledge.theSystemCannotWatch", { note: root.watch_note })}</p>{/if}
           {#if root.last_sync?.degraded}<p class="mt-1 text-xs text-warn">{root.last_sync.degraded}</p>{/if}
           {#if root.last_sync?.too_many_files}<p class="mt-1 text-xs text-warn">{t("knowledge.theFolderHasMore")}</p>{/if}
           {#if root.scans_unread && !ocrOn}
@@ -221,7 +222,7 @@
       {#if p}
         <div class="mt-4" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent(p)} aria-label={t("knowledge.indexingProgress")}>
           <div class="h-1.5 overflow-hidden rounded-full bg-hover"><div class="brand-gradient h-full rounded-full transition-all duration-200" style:width="{percent(p)}%"></div></div>
-          <p class="mt-1.5 truncate text-xs text-muted">{phaseText(p)}{p.file ? ` · ${p.file}` : ""}{p.errors ? ` · ${p.errors} failed` : ""}</p>
+          <p class="mt-1.5 truncate text-xs text-muted">{phaseText(p)}{p.file ? ` · ${p.file}` : ""}{p.errors ? ` · ${t("knowledge.failedCount", { count: p.errors })}` : ""}</p>
         </div>
       {/if}
     </Card>
@@ -292,7 +293,7 @@
   <ul class="max-h-96 space-y-1 overflow-y-auto">
     {#each files as f}
       <li class="flex items-start gap-2 text-sm">
-        <Badge tone={f.status === "indexed" ? "ok" : f.status === "failed" ? "err" : "muted"}>{f.status}</Badge>
+        <Badge tone={f.status === "indexed" ? "ok" : f.status === "failed" ? "err" : "muted"}>{fileStatus(f.status)}</Badge>
         <span class="selectable mono min-w-0 flex-1 break-all">{f.file}</span>
         {#if f.reason}<span class="max-w-[45%] text-xs text-muted">{f.reason}</span>{/if}
       </li>

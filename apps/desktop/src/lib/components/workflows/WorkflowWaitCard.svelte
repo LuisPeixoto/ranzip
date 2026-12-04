@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { type WfWait, type WorkflowSpec, errorText, workflowDecide } from "../../api.ts";
   import { json } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
@@ -60,7 +61,7 @@
     <span class="grid size-8.5 shrink-0 place-items-center rounded-xl bg-warn/15 text-warn"><Icon name={wait.kind === "question" ? "message" : wait.kind === "action" ? "send" : "shield-check"} size={17} /></span>
     <div class="min-w-0 flex-1">
       <p class="text-md font-semibold">{wait.message}</p>
-      <p class="mt-0.5 text-sm text-muted">{t("workflows.workflowWaitCard.theStep", { value: ASKS[wait.kind] })} <b class="font-medium text-fg">{wait.title}</b>.</p>
+      <p class="mt-0.5 text-sm text-muted">{t("workflows.workflowWaitCard.theStep", { asks: ASKS[wait.kind] })} <b class="font-medium text-fg">{wait.title}</b>.</p>
     </div>
   </div>
 
@@ -101,7 +102,11 @@
   </div>
 
   {#if left !== null}
-    <p class="px-4 pt-2.5 text-xs text-muted">{t("workflows.workflowWaitCard.timesOutIn")} <span class="tnum">{ms(Math.max(left, 60_000))}</span>{t("workflows.workflowWaitCard.then")} {wait.then === "continue" ? t("workflows.workflowWaitCard.goesOn") : "refuses"}.</p>
+    <p class="px-4 pt-2.5 text-xs text-muted">
+      <Rich id={wait.then === "continue" ? "workflows.workflowWaitCard.timesOutGoesOn" : "workflows.workflowWaitCard.timesOutRefuses"}>
+        {#snippet time()}<span class="tnum">{ms(Math.max(left ?? 0, 60_000))}</span>{/snippet}
+      </Rich>
+    </p>
   {/if}
 
   <div class="flex flex-wrap items-center gap-2 px-4 pt-3 pb-3.5">

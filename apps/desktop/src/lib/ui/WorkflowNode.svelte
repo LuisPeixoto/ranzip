@@ -42,7 +42,7 @@
     connecting?: boolean;
   } = $props();
 
-  const STATE_WORD: Record<NodeState, string> = { idle: "", running: "running", waiting: t("ui.workflowNode.waitingForAPerson"), done: "done", failed: "failed", skipped: "skipped" };
+  const STATE_WORD: Record<NodeState, string> = { idle: "", running: t("ui.workflowNode.running"), waiting: t("ui.workflowNode.waitingForAPerson"), done: t("ui.workflowNode.done"), failed: t("words.ended.failed"), skipped: t("words.file.skipped") };
 </script>
 
 <div

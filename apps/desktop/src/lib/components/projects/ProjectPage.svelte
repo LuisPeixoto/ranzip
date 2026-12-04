@@ -110,7 +110,7 @@
           </nav>
           <h1 class="text-3xl font-semibold tracking-tight">{project.name}</h1>
           <p class="mt-1 text-base text-muted">
-            {#if project.description}{project.description}{" "}{/if}{tr("projects.projectPage.ownerYou")}{manager ? tr("projects.projectPage.manager", { managerName }) : ""}{project.due ? tr("projects.projectPage.due", { due: due && !due.late ? due.text : due ? `${due.text} (${project.due})` : project.due }) : ""}.
+            {#if project.description}{project.description}{" "}{/if}{[tr("projects.projectPage.ownerYou"), manager ? tr("projects.projectPage.manager", { managerName }) : null, project.due ? tr("projects.projectPage.due", { due: due && !due.late ? due.text : due ? `${due.text} (${project.due})` : project.due }) : null].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div class="relative flex w-55 flex-col gap-1.5" aria-label={tr("common.progress")}>
@@ -141,7 +141,7 @@
             {#each FILTERS as f (f.id)}<Chip selected={filter === f.id} onclick={() => (filter = f.id)}>{f.label}</Chip>{/each}
           </div>
         {:else if tab === "timeline"}
-          <Segmented bind:value={scale} label={tr("projects.projectPage.scale")} options={[{ value: "days", label: "Days" }, { value: "weeks", label: "Weeks" }, { value: "months", label: "Months" }]} class="w-60" />
+          <Segmented bind:value={scale} label={tr("projects.projectPage.scale")} options={[{ value: "days", label: tr("projects.projectPage.days") }, { value: "weeks", label: tr("projects.projectPage.weeks") }, { value: "months", label: tr("projects.projectPage.months") }]} class="w-60" />
         {/if}
       </div>
 

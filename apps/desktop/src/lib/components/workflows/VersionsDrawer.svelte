@@ -72,8 +72,8 @@
 <Drawer bind:open title={t("common.versions")} subtitle={t("workflows.versionsDrawer.everyPublishIsA")} icon="history" width="lg">
   {#if detail.unpublished_changes && live !== null}
     <section class="mb-5">
-      <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold">{t("workflows.versionsDrawer.unpublishedChanges")} <Badge tone="muted">draft</Badge></h3>
-      <DiffView before={draftBefore} after={draftAfter} beforeLabel="v{live} live" afterLabel="Draft" />
+      <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold">{t("workflows.versionsDrawer.unpublishedChanges")} <Badge tone="muted">{t("workflows.draftWord")}</Badge></h3>
+      <DiffView before={draftBefore} after={draftAfter} beforeLabel={t("workflows.versionsDrawer.liveVersion", { version: live })} afterLabel={t("workflows.workflowEditor.draft")} />
     </section>
   {/if}
   {#if items.length === 0}
@@ -86,8 +86,8 @@
     </VersionTimeline>
     {#if selected}
       <section class="mt-5">
-        <h3 class="mb-2 text-sm font-semibold">{t("workflows.versionsDrawer.whatV")}{selected.version} changed{selected.confirmed ? t("workflows.versionsDrawer.unattendedStepsConfirmed", { count: selected.confirmed }) : ""}</h3>
-        <DiffView {before} {after} beforeLabel={detail.versions.some((v) => v.version === selected.version - 1) ? `v${selected.version - 1}` : "Nothing"} afterLabel="v{selected.version}" />
+        <h3 class="mb-2 text-sm font-semibold">{[t("workflows.versionsDrawer.whatChanged", { version: selected.version }), selected.confirmed ? t("workflows.versionsDrawer.unattendedStepsConfirmed", { count: selected.confirmed }) : null].filter(Boolean).join(" · ")}</h3>
+        <DiffView {before} {after} beforeLabel={detail.versions.some((v) => v.version === selected.version - 1) ? `v${selected.version - 1}` : t("workflows.versionsDrawer.nothing")} afterLabel="v{selected.version}" />
       </section>
     {/if}
   {/if}

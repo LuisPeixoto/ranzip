@@ -20,13 +20,46 @@ export function fill(text: string, args?: Args): string {
   });
 }
 
+/** The form of a message these arguments call for, not yet filled in. */
+export function pick(message: Message, locale: string, args?: Args): string {
+  if (typeof message === "string") return message;
+  const count = Number(args?.count);
+  if (!Number.isFinite(count)) return message.other;
+  const category = new Intl.PluralRules(locale).select(count);
+  return message[category as keyof typeof message] ?? message.other;
+}
+
 /** The sentence of a message for these arguments, in this locale's plural rules. */
 export function render(message: Message, locale: string, args?: Args): string {
-  if (typeof message === "string") return fill(message, args);
-  const count = Number(args?.count);
-  if (!Number.isFinite(count)) return fill(message.other, args);
-  const category = new Intl.PluralRules(locale).select(count);
-  return fill(message[category as keyof typeof message] ?? message.other, args);
+  return fill(pick(message, locale, args), args);
+}
+
+/** One piece of a sentence: words, or a part the screen draws itself (a link, a name in bold), named by its placeholder. */
+export type Part = { text: string } | { slot: string };
+
+/**
+ * A sentence cut at the placeholders that have no value, so the screen can draw those parts and a translation can put them anywhere.
+ * It cuts the sentence as it is written, before filling it, so a value that happens to contain `{word}` is never taken for a part.
+ */
+export function segments(template: string, args?: Args): Part[] {
+  const out: Part[] = [];
+  let text = "";
+  let at = 0;
+  for (const match of template.matchAll(PLACEHOLDER)) {
+    const value = args?.[match[1]];
+    text += template.slice(at, match.index);
+    at = match.index + match[0].length;
+    if (value !== undefined && value !== null) {
+      text += String(value);
+      continue;
+    }
+    if (text) out.push({ text });
+    text = "";
+    out.push({ slot: match[1] });
+  }
+  text += template.slice(at);
+  if (text) out.push({ text });
+  return out;
 }
 
 /**

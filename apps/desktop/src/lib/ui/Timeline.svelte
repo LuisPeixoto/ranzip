@@ -80,7 +80,7 @@
           <button
             type="button"
             onclick={() => onopen(task.key)}
-            aria-label={t("ui.timeline.doneFromTo", { key: task.key, title: task.title, progress: task.progress, value: dayLabel(dayText(bar.start)), value2: dayLabel(dayText(bar.end)) })}
+            aria-label={t("ui.timeline.doneFromTo", { key: task.key, title: task.title, progress: task.progress, from: dayLabel(dayText(bar.start)), to: dayLabel(dayText(bar.end)) })}
             class={cn("absolute top-2 z-0 flex h-6.5 items-center gap-1.5 overflow-hidden rounded-lg border px-2 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-accent/60", BAR[bar.tone].box)}
             style:left="{bar.left * 100}%"
             style:width="max({bar.width * 100}%, 4.5rem)"

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../i18n/index.ts";
+  import Rich from "../i18n/Rich.svelte";
   import { ago, duration, isFinished, isLive, shortId, tokens } from "../format.ts";
   import { providerCount, runSteps } from "../steps.ts";
   import { usd } from "../shell.ts";
@@ -85,7 +86,7 @@
   };
 
   const context = $derived(store.context);
-  const kindLabel: Record<string, string> = { fact: "remembered", exchange: t("runView.earlierInThisConversation"), chunk: "document", past_work: t("runView.pastWork") };
+  const kindLabel: Record<string, string> = { fact: t("runView.remembered"), exchange: t("runView.earlierInThisConversation"), chunk: t("runView.document"), past_work: t("runView.pastWork") };
   const used = $derived(context?.recall?.items ?? []);
 
   async function copyId(id: string) {
@@ -139,7 +140,7 @@
           <StatusBadge state={run.state} />
           {#if run.parent}
             <button type="button" class="inline-flex h-5 items-center gap-1.5 rounded-full bg-hover px-2 text-xs font-medium text-muted transition hover:text-fg" title={t("runView.openTheRunThat")} onclick={() => void store.select(run.root ?? run.parent!)}>
-              <Icon name="branch" size={12} /> {t("runView.subRunLevel", { value: run.depth ?? 1 })}
+              <Icon name="branch" size={12} /> {t("runView.subRunLevel", { level: run.depth ?? 1 })}
             </button>
           {/if}
           {#if run.agent}
@@ -152,17 +153,20 @@
           <div class="min-w-0 flex-1">
             <h1 class="selectable text-3xl leading-tight font-semibold tracking-tight break-words text-balance">{run.request.prompt}</h1>
             <p class="mt-1.5 text-base text-muted">
-              {t("runView.started", { value: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{team ?? run.agent?.slug ?? t("runView.thisRun")} {t("runView.askedAgents", { count: helpers })}{/if}
+              {t("runView.started", { time: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{t("runView.askedAgents", { who: team ?? run.agent?.slug ?? t("runView.thisRun"), count: helpers })}{/if}
               {#if run.request.metadata?.task}
-                {t("runView.fromTask", { value: " · " })}
-                <button type="button" class="mono rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "", "board", run.request.metadata?.task ?? null)}>{run.request.metadata.task}</button>
+                {" · "}<Rich id="runView.fromTask">
+                  {#snippet task()}<button type="button" class="mono rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "", "board", run.request.metadata?.task ?? null)}>{run.request.metadata?.task}</button>{/snippet}
+                </Rich>
               {:else if run.request.metadata?.project_manager}
-                {t("runView.planning", { value: " · " })}
-                <button type="button" class="mono rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "")}>{run.request.metadata.project}</button>
+                {" · "}<Rich id="runView.planning">
+                  {#snippet project()}<button type="button" class="mono rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "")}>{run.request.metadata?.project}</button>{/snippet}
+                </Rich>
               {/if}
               {#if run.request.metadata?.workflow_run}
-                {t("runView.fromWorkflow", { value: " · " })}
-                <button type="button" class="rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showWorkflows("run", null, run.request.metadata?.workflow_run ?? null)}>{run.request.metadata.workflow ?? t("runView.aWorkflow")}</button>
+                {" · "}<Rich id="runView.fromWorkflow">
+                  {#snippet workflow()}<button type="button" class="rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showWorkflows("run", null, run.request.metadata?.workflow_run ?? null)}>{run.request.metadata?.workflow ?? t("runView.aWorkflow")}</button>{/snippet}
+                </Rich>
               {/if}
             </p>
           </div>
@@ -182,10 +186,10 @@
       </header>
 
       <div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon="cpu" label={t("runView.modelSteps")} value={detail.summary.model_calls} detail="{providerCount(detail.summary.steps)} {providerCount(detail.summary.steps) === 1 ? 'provider' : 'providers'}" />
-        <Stat icon="wrench" label={t("runView.toolCalls")} value={run.usage.tool_calls} detail="{approvedByYou} approved by you" />
-        <Stat icon="sparkles" label={t("runView.tokens")} value={fmt.number(tokens(run.usage))} detail="{run.usage.input_tokens.toLocaleString('fr-FR')} in · {run.usage.output_tokens.toLocaleString('fr-FR')} out" />
-        <Stat icon="clock" label={t("runView.workTime")} value={duration(run.active_ms)} detail="{usd(run.usage.cost_micros)} · waiting for you is not counted" />
+        <Stat icon="cpu" label={t("runView.modelSteps")} value={detail.summary.model_calls} detail={t("runView.providers", { count: providerCount(detail.summary.steps) })} />
+        <Stat icon="wrench" label={t("runView.toolCalls")} value={run.usage.tool_calls} detail={t("runView.approvedByYou", { count: approvedByYou })} />
+        <Stat icon="sparkles" label={t("runView.tokens")} value={fmt.number(tokens(run.usage))} detail={t("runView.tokensInOut", { input: fmt.number(run.usage.input_tokens), output: fmt.number(run.usage.output_tokens) })} />
+        <Stat icon="clock" label={t("runView.workTime")} value={duration(run.active_ms)} detail={t("runView.costWithoutWaiting", { cost: usd(run.usage.cost_micros) })} />
       </div>
 
       <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -228,11 +232,23 @@
           {#if tab === "tree" && tree && sums}
             <div class="space-y-3">
               <TreeView root={tree} selected={run.id} {look} now={store.now} onselect={(id) => id !== run.id && void store.select(id)} />
-              <p class="text-xs text-muted tabular-nums">{sums.runs} {t("runView.runs2")} {t("runView.done", { count: sums.done })}{sums.working ? t("runView.working", { count: sums.working }) : ""}{sums.waiting ? t("runView.waitingForYou", { waiting: sums.waiting }) : ""}{sums.failed ? t("runView.failedCount", { count: sums.failed }) : ""}{t("runView.theCostAndTokens")}</p>
+              <p class="text-xs text-muted tabular-nums">
+                {t("runView.theCostAndTokens", {
+                  totals: [
+                    t("runView.runCount", { count: sums.runs }),
+                    t("runView.done", { count: sums.done }),
+                    sums.working ? t("runView.working", { count: sums.working }) : null,
+                    sums.waiting ? t("runView.waitingForYou", { waiting: sums.waiting }) : null,
+                    sums.failed ? t("runView.failedCount", { count: sums.failed }) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                })}
+              </p>
             </div>
           {:else if tab === "steps"}
             <section aria-label={t("runView.steps")} class="space-y-2.5">
-              <h2 class="flex items-center gap-2 text-base font-semibold"><Icon name="list" size={14} class="text-muted" />{t("runView.stepsOf")} {team ?? run.agent?.slug ?? t("runView.thisRun")}</h2>
+              <h2 class="flex items-center gap-2 text-base font-semibold"><Icon name="list" size={14} class="text-muted" />{t("runView.stepsOf", { who: team ?? run.agent?.slug ?? t("runView.thisRun") })}</h2>
               {#each steps as item, i (i)}
                 {#if item.kind === "tool" && item.call}
                   <ToolCallCard tool={item.title} status={item.call.status === "delegated" ? "started" : item.call.status} args={item.call.arguments} result={resultText(item.call.result)} error={item.call.error} />
@@ -248,7 +264,7 @@
               {/each}
               <p class="flex items-center gap-1.5 pt-1 text-xs {detail.summary.fallbacks > 0 ? 'text-warn' : 'text-muted'}">
                 <Icon name={detail.summary.fallbacks > 0 ? "route" : "check"} size={13} />
-                {detail.summary.fallbacks > 0 ? t("runView.switchedModelTimeS", { fallbacks: detail.summary.fallbacks }) : t("runView.noFallbackWasNeeded")}
+                {detail.summary.fallbacks > 0 ? t("runView.switchedModelTimeS", { count: detail.summary.fallbacks }) : t("runView.noFallbackWasNeeded")}
               </p>
             </section>
           {:else if tab === "events"}
@@ -276,9 +292,9 @@
                   <p class="text-sm text-muted">{t("runView.memoryAddedNothingTo")}</p>
                 {/if}
                 {#if context.segments?.length}
-                  <p class="mt-4 mb-1.5 text-xs font-medium text-muted">{t("runView.whatTheFirstRequest")}{context.token_factor && context.token_factor !== 1 ? t("runView.tokensLearnedFromThis", { value: context.token_factor.toFixed(2) }) : ""}</p>
+                  <p class="mt-4 mb-1.5 text-xs font-medium text-muted">{context.token_factor && context.token_factor !== 1 ? t("runView.whatTheFirstRequestScaled", { factor: fmt.number(context.token_factor, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) : t("runView.whatTheFirstRequest")}</p>
                   <div class="flex flex-wrap gap-1.5">
-                    {#each context.segments as segment, i (i)}<Badge tone={segment.kept ? "muted" : "warn"}>{segment.origin} · {segment.tokens}{segment.kept ? "" : t("runView.leftOut")}</Badge>{/each}
+                    {#each context.segments as segment, i (i)}<Badge tone={segment.kept ? "muted" : "warn"}>{[segment.origin, fmt.number(segment.tokens), segment.kept ? null : t("runView.leftOut")].filter(Boolean).join(" · ")}</Badge>{/each}
                   </div>
                 {/if}
               </Card>

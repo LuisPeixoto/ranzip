@@ -32,7 +32,7 @@
     {/if}
     {#if server.reason}<span class="min-w-0 flex-1 truncate text-xs text-muted" title={server.reason}>{server.reason}</span>{/if}
     <span class="ml-auto flex gap-1.5">
-      <Badge tone="muted">{server.kind === "stdio" ? t("integrations.serverCard.runsHere") : "remote"}</Badge>
+      <Badge tone="muted">{server.kind === "stdio" ? t("integrations.serverCard.runsHere") : t("integrations.facts.remoteBadge")}</Badge>
     </span>
   </div>
 </button>

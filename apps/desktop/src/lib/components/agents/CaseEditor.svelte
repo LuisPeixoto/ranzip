@@ -130,7 +130,7 @@
         <Field label={tr("agents.caseEditor.whatAGoodAnswer")} hint={tr("agents.caseEditor.theGraderSeesYour")}>{#snippet children(f)}<Textarea id={f.id} rows={3} bind:value={rubric} placeholder={tr("agents.caseEditor.theAnswerIsCorrect")} />{/snippet}</Field>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field label={tr("agents.caseEditor.graderModel")}>{#snippet children(f)}<Input id={f.id} bind:value={judgeModel} mono />{/snippet}</Field>
-          <Field label={tr("agents.caseEditor.passesFrom")}>{#snippet children(f)}<Select id={f.id} bind:value={passScore}>{#each [1, 2, 3, 4, 5] as n (n)}<option value={String(n)}>{tr("agents.caseEditor.outOf5", { n })}</option>{/each}</Select>{/snippet}</Field>
+          <Field label={tr("agents.caseEditor.passesFrom")}>{#snippet children(f)}<Select id={f.id} bind:value={passScore}>{#each [1, 2, 3, 4, 5] as n (n)}<option value={String(n)}>{tr("agents.caseEditor.outOf5", { score: n })}</option>{/each}</Select>{/snippet}</Field>
         </div>
       {/if}
     </div>

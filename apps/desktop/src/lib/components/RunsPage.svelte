@@ -45,9 +45,9 @@
       </EmptyState>
     {:else}
       <div class="mb-5 grid gap-4 sm:grid-cols-3">
-        <Stat icon="play" label={t("runsPage.runningNow")} value={runningCount(store.runs)} detail="{store.runs.length} runs listed" />
-        <Stat icon="shield" label={t("common.waitingForYou")} value={waiting} detail={waiting === 1 ? "one run needs a decision" : "runs that need a decision"} />
-        <Stat icon="dollar" label={t("runsPage.costOfTheseRuns")} value={usd(spent)} detail="including what agents started" />
+        <Stat icon="play" label={t("runsPage.runningNow")} value={runningCount(store.runs)} detail={t("runsPage.listed", { count: store.runs.length })} />
+        <Stat icon="shield" label={t("common.waitingForYou")} value={waiting} detail={t("runsPage.needDecision", { count: waiting })} />
+        <Stat icon="dollar" label={t("runsPage.costOfTheseRuns")} value={usd(spent)} detail={t("runsPage.withWhatAgentsStarted")} />
       </div>
 
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">

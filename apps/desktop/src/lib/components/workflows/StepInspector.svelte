@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LANES } from "../../project.ts";
   import { t as tr } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { type Day, type HostInfo, type StepKind, type WfStepHistory, type Who, type WorkflowSpec, errorText, workflowStepHistory, workflowWebhook } from "../../api.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Callout, Chip, Field, Icon, IconButton, Input, Segmented, Select, Switch, Textarea, ToggleRow } from "../../ui/index.ts";
@@ -165,16 +166,16 @@
   const optionsOf = (list: string[], current: string) => (current && !list.includes(current) ? [current, ...list] : list);
 </script>
 
-{#snippet duration(label: string, value: number | null | undefined, onset: (ms: number | null) => void, empty = "No time-out", id = "")}
+{#snippet duration(label: string, value: number | null | undefined, onset: (ms: number | null) => void, empty = tr("workflows.stepInspector.noTimeOut"), id = "")}
   {@const parts = value ? toUnit(value) : null}
   <Field label={label}>
     {#snippet children(f)}
       <div class="flex gap-2">
         <Input id={f.id} type="number" min="1" value={parts ? String(parts.amount) : ""} placeholder={empty} class="min-w-0 flex-1" oninput={(e) => onset(e.currentTarget.value ? fromUnit(Number(e.currentTarget.value), parts?.unit ?? "h") : null)} />
-        <Select value={parts?.unit ?? "h"} class="w-20" aria-label="{label} unit{id}" onchange={(e) => onset(parts ? fromUnit(parts.amount, e.currentTarget.value as Unit) : fromUnit(1, e.currentTarget.value as Unit))}>
-          <option value="min">min</option>
-          <option value="h">h</option>
-          <option value="d">d</option>
+        <Select value={parts?.unit ?? "h"} class="w-20" aria-label="{tr("workflows.stepInspector.unitOf", { label })}{id}" onchange={(e) => onset(parts ? fromUnit(parts.amount, e.currentTarget.value as Unit) : fromUnit(1, e.currentTarget.value as Unit))}>
+          <option value="min">{tr("format.unit.min")}</option>
+          <option value="h">{tr("format.unit.h")}</option>
+          <option value="d">{tr("format.unit.d")}</option>
         </Select>
       </div>
     {/snippet}
@@ -184,7 +185,7 @@
 {#snippet askRow(ask: "always" | "never" | undefined)}
   <div>
     <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.whenItRuns")}</p>
-    <Segmented label={tr("workflows.stepInspector.askFirstOrNot")} bind:value={() => ask ?? "always", (v) => set({ ask: v })} options={[{ value: "always", label: "A person approves" }, { value: "never", label: "Runs without asking" }]} />
+    <Segmented label={tr("workflows.stepInspector.askFirstOrNot")} bind:value={() => ask ?? "always", (v) => set({ ask: v })} options={[{ value: "always", label: tr("workflows.stepInspector.personApproves") }, { value: "never", label: tr("workflows.stepInspector.runsWithoutAsking") }]} />
     {#if (ask ?? "always") === "never"}
       <p class="mt-1.5 text-xs text-warn">{tr("workflows.stepInspector.aPersonConfirmsThis")}</p>
     {:else}
@@ -211,7 +212,7 @@
     {#if kind.type === "schedule"}
       <div>
         <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.repeats")}</p>
-        <Segmented label={tr("workflows.stepInspector.kindOfSchedule")} bind:value={() => whenMode, setWhenMode} options={[{ value: "daily", label: "Daily" }, { value: "every", label: "Every" }, { value: "cron", label: "Cron" }]} />
+        <Segmented label={tr("workflows.stepInspector.kindOfSchedule")} bind:value={() => whenMode, setWhenMode} options={[{ value: "daily", label: tr("workflows.stepInspector.daily") }, { value: "every", label: tr("workflows.stepInspector.every") }, { value: "cron", label: tr("workflows.stepInspector.cron") }]} />
       </div>
       {#if kind.when.type === "daily"}
         <Field label={tr("workflows.stepInspector.at")} hint={tr("workflows.stepInspector.24HourTimesSeparated")}>
@@ -231,8 +232,8 @@
             <div class="flex gap-2">
               <Input id={f.id} type="number" min="1" value={String(minutes % 60 === 0 && minutes >= 60 ? minutes / 60 : minutes)} class="min-w-0 flex-1" oninput={(e) => set({ when: { type: "every", minutes: Number(e.currentTarget.value) * (minutes % 60 === 0 && minutes >= 60 ? 60 : 1) } })} />
               <Select value={minutes % 60 === 0 && minutes >= 60 ? "h" : "min"} class="w-20" aria-label={tr("workflows.stepInspector.unit")} onchange={(e) => set({ when: { type: "every", minutes: e.currentTarget.value === "h" ? Math.max(1, Math.round(minutes / 60)) * 60 : Math.max(5, minutes) } })}>
-                <option value="min">min</option>
-                <option value="h">h</option>
+                <option value="min">{tr("format.unit.min")}</option>
+                <option value="h">{tr("format.unit.h")}</option>
               </Select>
             </div>
           {/snippet}
@@ -260,7 +261,7 @@
         <p class="mb-1.5 text-sm font-medium">{tr("common.address")}</p>
         {#if host && !host.webhooks}
           <Callout tone="warn" title={tr("workflows.stepInspector.webhooksAreOff")}>
-            {tr("workflows.stepInspector.nothingListensYetTurn")} <button type="button" class="text-accent underline" onclick={() => store.showSettings()}>{tr("common.settings")}</button>.
+            <Rich id="workflows.stepInspector.nothingListensYetTurn">{#snippet settings()}<button type="button" class="text-accent underline" onclick={() => store.showSettings()}>{tr("common.settings")}</button>{/snippet}</Rich>
           </Callout>
         {/if}
         {#if address}
@@ -269,7 +270,7 @@
             <IconButton icon={reveal ? "eye" : "lock"} label={reveal ? tr("workflows.stepInspector.hideTheAddress") : tr("workflows.stepInspector.showTheAddress")} size="sm" onclick={() => (reveal = !reveal)} />
             <IconButton icon="copy" label={tr("workflows.stepInspector.copyTheAddress")} size="sm" onclick={() => void copy(address?.url ?? "", tr("workflows.stepInspector.copiedAddress"))} />
           </div>
-          <p class="mt-1.5 text-xs text-muted">{tr("workflows.stepInspector.anyoneWhoHasThis")} <button type="button" class="text-accent underline" onclick={() => void newAddress()}>{tr("workflows.stepInspector.makeANewOne")}</button> {tr("workflows.stepInspector.ifItLeaks")}</p>
+          <p class="mt-1.5 text-xs text-muted"><Rich id="workflows.stepInspector.anyoneWhoHasThis">{#snippet make()}<button type="button" class="text-accent underline" onclick={() => void newAddress()}>{tr("workflows.stepInspector.makeANewOne")}</button>{/snippet}</Rich></p>
           {#if address.signing_secret}
             <div class="mt-2 flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 py-1 pr-1 pl-2.5">
               <span class="min-w-0 flex-1 truncate text-xs text-muted">{tr("workflows.stepInspector.signingSecret")}</span>
@@ -281,7 +282,7 @@
     {:else if kind.type === "new_ticket"}
       <div>
         <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.where")}</p>
-        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.source, (v) => set({ source: v })} options={[{ value: "github", label: "GitHub" }, { value: "gitlab", label: "GitLab" }, { value: "jira", label: "Jira" }]} />
+        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.source, (v) => set({ source: v })} options={[{ value: "github", label: tr("common.github") }, { value: "gitlab", label: tr("approvalCard.gitlab") }, { value: "jira", label: tr("approvalCard.jira") }]} />
       </div>
       <Field label={kind.source === "jira" ? tr("workflows.stepInspector.projectKey") : tr("workflows.stepInspector.repository")}>
         {#snippet children(f)}<Input id={f.id} mono value={kind.project} oninput={(e) => set({ project: e.currentTarget.value })} />{/snippet}
@@ -298,7 +299,7 @@
     {:else if kind.type === "event" || kind.type === "after_workflow"}
       <div>
         <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.startsWhen")}</p>
-        <Segmented label={tr("workflows.stepInspector.whatEnds")} bind:value={() => eventMode, setEventMode} options={[{ value: "agent", label: "A run ends" }, { value: "workflow", label: "A workflow ends" }]} />
+        <Segmented label={tr("workflows.stepInspector.whatEnds")} bind:value={() => eventMode, setEventMode} options={[{ value: "agent", label: tr("workflows.stepInspector.aRunEnds") }, { value: "workflow", label: tr("workflows.stepInspector.aWorkflowEnds") }]} />
       </div>
       {#if kind.type === "event"}
         <Field label={tr("workflows.stepInspector.whichRun")}>
@@ -339,9 +340,9 @@
         {/snippet}
       </Field>
       {#if (isAgent ? known.agents : known.teams).length > 0 && !(isAgent ? known.agents : known.teams).includes(kind.type === "agent" ? kind.agent : kind.team)}
-        <p class="-mt-2 text-xs text-warn">{tr("workflows.stepInspector.thereIsNoCalled", { value: isAgent ? "agent" : "team", team: kind.type === "agent" ? kind.agent : kind.team })}</p>
+        <p class="-mt-2 text-xs text-warn">{tr(isAgent ? "workflows.stepInspector.noSuchAgent" : "workflows.stepInspector.noSuchTeam", { name: kind.type === "agent" ? kind.agent : kind.team })}</p>
       {/if}
-      <Field label={tr("common.whatToAsk")} hint={tr("workflows.stepInspector.useTriggerPayloadTitle", { value: '{{', value2: '}}' })}>
+      <Field label={tr("common.whatToAsk")} hint={tr("workflows.stepInspector.useTriggerPayloadTitle", { title: "{{trigger.payload.title}}", output: "{{steps.<id>.output.text}}" })}>
         {#snippet children(f)}<Textarea id={f.id} rows={5} value={kind.prompt} oninput={(e) => set({ prompt: e.currentTarget.value })} />{/snippet}
       </Field>
       <div class="grid grid-cols-2 gap-3">
@@ -381,7 +382,7 @@
           </Field>
         {/if}
       {:else}
-        <Field label={tr("workflows.stepInspector.taskTitle")} hint={tr("workflows.stepInspector.useTriggerPayloadTitle", { value: '{{', value2: '}}' })}>
+        <Field label={tr("workflows.stepInspector.taskTitle")} hint={tr("workflows.stepInspector.useTriggerPayloadTitle", { title: "{{trigger.payload.title}}", output: "{{steps.<id>.output.text}}" })}>
           {#snippet children(f)}<Input id={f.id} value={kind.title} oninput={(e) => set({ title: e.currentTarget.value })} />{/snippet}
         </Field>
         <Field label={tr("common.whatToAsk")}>
@@ -418,7 +419,7 @@
           </Select>
         {/snippet}
       </Field>
-      <Field label={tr("workflows.stepInspector.input")} hint={tr("workflows.stepInspector.whatItsTriggerReceives", { value: '{{', value2: '}}' })}>
+      <Field label={tr("workflows.stepInspector.input")} hint={tr("workflows.stepInspector.whatItsTriggerReceives", { example: "{{trigger.payload}}" })}>
         {#snippet children(f)}<Textarea id={f.id} mono rows={3} value={kind.input ?? ""} oninput={(e) => set({ input: e.currentTarget.value })} />{/snippet}
       </Field>
       <Field label={tr("workflows.stepInspector.costLimit")} hint={tr("workflows.stepInspector.emptyTheWorkflowS")}>
@@ -428,7 +429,16 @@
       <Field label={tr("workflows.stepInspector.isThisTrue")} hint={tr("workflows.stepInspector.yesGoesOneWay")}>
         {#snippet children(f)}<Textarea id={f.id} mono rows={3} value={kind.expr} oninput={(e) => set({ expr: e.currentTarget.value })} />{/snippet}
       </Field>
-      <p class="text-xs text-muted">{tr("workflows.stepInspector.compareWith")} <span class="mono">== != &lt; &lt;= &gt; &gt;=</span> and <span class="mono">contains</span>{tr("workflows.stepInspector.joinWith")} <span class="mono">and</span>, <span class="mono">or</span>, <span class="mono">not</span>{tr("workflows.stepInspector.example")} <span class="mono">{tr("workflows.stepInspector.severity3")}</span>.</p>
+      <p class="text-xs text-muted">
+        <Rich id="workflows.stepInspector.compareWith">
+          {#snippet operators()}<code class="mono">== != &lt; &lt;= &gt; &gt;=</code>{/snippet}
+          {#snippet contains()}<code class="mono">contains</code>{/snippet}
+          {#snippet and()}<code class="mono">and</code>{/snippet}
+          {#snippet or()}<code class="mono">or</code>{/snippet}
+          {#snippet not()}<code class="mono">not</code>{/snippet}
+          {#snippet example()}<code class="mono">severity &gt;= 3</code>{/snippet}
+        </Rich>
+      </p>
     {:else if kind.type === "loop"}
       <Field label={tr("workflows.stepInspector.forEachItemOf")} hint={tr("workflows.stepInspector.aListFromAn")}>
         {#snippet children(f)}<Input id={f.id} mono value={kind.over} oninput={(e) => set({ over: e.currentTarget.value })} />{/snippet}
@@ -440,7 +450,7 @@
           </Select>
         {/snippet}
       </Field>
-      <Field label={tr("workflows.stepInspector.whatToAskFor")} hint={tr("workflows.stepInspector.itemIsTheItem", { value: '{{', value2: '}}' })}>
+      <Field label={tr("workflows.stepInspector.whatToAskFor")} hint={tr("workflows.stepInspector.itemIsTheItem", { item: "{{item}}", index: "{{index}}" })}>
         {#snippet children(f)}<Textarea id={f.id} rows={4} value={kind.prompt} oninput={(e) => set({ prompt: e.currentTarget.value })} />{/snippet}
       </Field>
     {:else if kind.type === "wait"}
@@ -481,7 +491,7 @@
       </div>
       <ToggleRow
         label={tr("workflows.stepInspector.remindInSlack")}
-        description={kind.remind ? tr("workflows.stepInspector.afterIn", { value: ms(kind.remind.after_ms), channel: kind.remind.channel }) : tr("workflows.stepInspector.aMessageToA")}
+        description={kind.remind ? tr("workflows.stepInspector.afterIn", { time: ms(kind.remind.after_ms), channel: kind.remind.channel }) : tr("workflows.stepInspector.aMessageToA")}
         checked={Boolean(kind.remind)}
         onchange={(on) => set({ remind: on ? { after_ms: 30 * 60_000, connection: "slack", channel: "#on-call" } : null })}
       />
@@ -519,7 +529,7 @@
     {:else if kind.type === "send"}
       <div>
         <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.where")}</p>
-        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.service, (v) => set({ service: v })} options={[{ value: "slack", label: "Slack" }, { value: "discord", label: "Discord" }]} />
+        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.service, (v) => set({ service: v })} options={[{ value: "slack", label: tr("common.slack") }, { value: "discord", label: tr("common.discord") }]} />
       </div>
       <Field label={tr("workflows.stepInspector.connection")} hint={tr("workflows.stepInspector.emptyTheOnlyOne")}>
         {#snippet children(f)}<Input id={f.id} value={kind.connection ?? ""} oninput={(e) => set({ connection: orNull(e.currentTarget.value) })} />{/snippet}
@@ -527,14 +537,14 @@
       <Field label={tr("workflows.stepInspector.channel")}>
         {#snippet children(f)}<Input id={f.id} value={kind.channel} oninput={(e) => set({ channel: e.currentTarget.value })} />{/snippet}
       </Field>
-      <Field label={tr("workflows.stepInspector.message")} hint={tr("workflows.stepInspector.useStepsIdOutput", { value: '{{', value2: '}}' })}>
+      <Field label={tr("workflows.stepInspector.message")} hint={tr("workflows.stepInspector.useStepsIdOutput", { output: "{{steps.<id>.output.text}}" })}>
         {#snippet children(f)}<Textarea id={f.id} rows={4} value={kind.text} oninput={(e) => set({ text: e.currentTarget.value })} />{/snippet}
       </Field>
       {@render askRow(kind.ask)}
     {:else if kind.type === "pull_request"}
       <div>
         <p class="mb-1.5 text-sm font-medium">{tr("workflows.stepInspector.where")}</p>
-        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.host, (v) => set({ host: v })} options={[{ value: "github", label: "GitHub" }, { value: "gitlab", label: "GitLab" }]} />
+        <Segmented label={tr("workflows.stepInspector.service")} bind:value={() => kind.host, (v) => set({ host: v })} options={[{ value: "github", label: tr("common.github") }, { value: "gitlab", label: tr("approvalCard.gitlab") }]} />
       </div>
       <Field label={tr("workflows.stepInspector.connection")} hint={tr("workflows.stepInspector.emptyTheOnlyOne")}>
         {#snippet children(f)}<Input id={f.id} value={kind.connection ?? ""} oninput={(e) => set({ connection: orNull(e.currentTarget.value) })} />{/snippet}
@@ -553,7 +563,7 @@
       <Field label={tr("workflows.stepInspector.titleOfThePull")}>
         {#snippet children(f)}<Input id={f.id} value={kind.title} oninput={(e) => set({ title: e.currentTarget.value })} />{/snippet}
       </Field>
-      <Field label={tr("workflows.stepInspector.description")} hint={tr("workflows.stepInspector.useStepsIdOutput", { value: '{{', value2: '}}' })}>
+      <Field label={tr("workflows.stepInspector.description")} hint={tr("workflows.stepInspector.useStepsIdOutput", { output: "{{steps.<id>.output.text}}" })}>
         {#snippet children(f)}<Textarea id={f.id} rows={3} value={kind.body ?? ""} oninput={(e) => set({ body: orNull(e.currentTarget.value) })} />{/snippet}
       </Field>
       <ToggleRow label={tr("workflows.stepInspector.asADraft")} bind:checked={() => kind.draft ?? false, (v) => set({ draft: v })} class="px-0" />
@@ -586,10 +596,10 @@
           {#each outgoing as edge (edge.to)}
             <li class="flex items-center gap-2 rounded-lg border border-line bg-panel-2 py-1 pr-1 pl-2.5">
               {#if kind.type === "condition" && edge.label}
-                <Segmented label={tr("workflows.stepInspector.branchTo", { value: titleOf(edge.to) })} bind:value={() => edge.label ?? "yes", (v) => onchange(relabel(spec, step.id, edge.to, v as "yes" | "no"))} options={[{ value: "yes", label: "yes" }, { value: "no", label: "no" }]} />
+                <Segmented label={tr("workflows.stepInspector.branchTo", { step: titleOf(edge.to) })} bind:value={() => edge.label ?? "yes", (v) => onchange(relabel(spec, step.id, edge.to, v as "yes" | "no"))} options={[{ value: "yes", label: "yes" }, { value: "no", label: "no" }]} />
               {/if}
               <span class="min-w-0 flex-1 truncate text-sm">{titleOf(edge.to)}</span>
-              <IconButton icon="x" label={tr("workflows.stepInspector.removeTheArrowTo", { value: titleOf(edge.to) })} size="sm" onclick={() => onchange(disconnect(spec, step.id, edge.to))} />
+              <IconButton icon="x" label={tr("workflows.stepInspector.removeTheArrowTo", { step: titleOf(edge.to) })} size="sm" onclick={() => onchange(disconnect(spec, step.id, edge.to))} />
             </li>
           {/each}
         </ul>
@@ -610,10 +620,10 @@
         <p class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workflows.stepInspector.last5RunsOf")}</p>
         {#if history && history.outcomes.length > 0}
           <div class="mt-2 flex items-center justify-between gap-3">
-            <span class="flex h-5.5 items-end gap-0.5" role="img" aria-label={tr("workflows.stepInspector.lastRunsOfThis", { length: history.outcomes.length, value: history.outcomes.join(', ') })}>
+            <span class="flex h-5.5 items-end gap-0.5" role="img" aria-label={tr("workflows.stepInspector.lastRunsOfThis", { length: history.outcomes.length, outcomes: history.outcomes.join(', ') })}>
               {#each history.outcomes as outcome, i (i)}<i class="block h-full w-1.5 rounded-xs {OUTCOME_BAR[outcome] ?? 'bg-faint'}"></i>{/each}
             </span>
-            <span class="text-xs text-muted">{history.median_wait_ms === null ? tr("workflows.stepInspector.noOneWaited") : tr("workflows.stepInspector.medianWait", { value: ms(Math.max(history.median_wait_ms, 60_000)) })}</span>
+            <span class="text-xs text-muted">{history.median_wait_ms === null ? tr("workflows.stepInspector.noOneWaited") : tr("workflows.stepInspector.medianWait", { time: ms(Math.max(history.median_wait_ms, 60_000)) })}</span>
           </div>
         {:else}
           <p class="mt-1.5 text-xs text-muted">{tr("workflows.stepInspector.thisStepHasNot")}</p>

@@ -222,7 +222,7 @@
   }
 </script>
 
-<Drawer bind:open title={task?.title ?? taskKey} subtitle={task ? `${task.key} · ${PRIORITY[task.priority].label} priority` : tr("projects.taskDrawer.loading")} icon="kanban" onclose={close}>
+<Drawer bind:open title={task?.title ?? taskKey} subtitle={task ? `${task.key} · ${tr("projects.taskDrawer.priorityOf", { priority: PRIORITY[task.priority].label })}` : tr("projects.taskDrawer.loading")} icon="kanban" onclose={close}>
   {#if loadError && !task}
     <div class="p-5"><Callout tone="err" title={tr("projects.taskDrawer.thisTaskCouldNot")}>{loadError}</Callout></div>
   {:else if task && view && fields}
@@ -241,7 +241,7 @@
           {#if lastRun && !lastRunGone}<div class="mt-2"><Button size="sm" icon="play" onclick={() => void store.select(lastRun.execution)}>{tr("common.openTheRun")}</Button></div>{/if}
         </Callout>
       {:else if view.blocked_by.length > 0 && task.state === "in_progress"}
-        <Callout tone="info" title={tr("projects.taskDrawer.waitingFor", { value: view.blocked_by.join(', ') })}>{tr("projects.taskDrawer.itsRunStartsBy")}</Callout>
+        <Callout tone="info" title={tr("projects.taskDrawer.waitingFor", { tasks: view.blocked_by.join(', ') })}>{tr("projects.taskDrawer.itsRunStartsBy")}</Callout>
       {/if}
 
       <Stepper steps={lanes.map((l) => ({ label: l.name }))} current={lanes.findIndex((l) => l.id === laneOf(lanes, task).id)} />
@@ -339,8 +339,8 @@
           <div class="flex items-center gap-3 rounded-xl border border-line bg-panel p-3">
             <span class="grid size-7.5 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-muted"><Icon name="play" size={14} /></span>
             <div class="min-w-0 flex-1">
-              <p class="truncate font-semibold">{who || tr("common.run")} {tr("projects.taskDrawer.run2")} {runs.length}</p>
-              <p class="text-xs text-muted">{lastRun.ended_at ? `${OUTCOME[lastRun.outcome][1]} in ${duration(lastRun.started_at, lastRun.ended_at)}` : tr("projects.taskDrawer.started", { value: when(lastRun.started_at) })} · <span class="mono">{usd(lastRun.cost_micros)}</span>{lastRun.note ? tr("projects.taskDrawer.askedTo", { note: lastRun.note }) : ""}</p>
+              <p class="truncate font-semibold">{tr("projects.taskDrawer.runNumber", { who: who || tr("common.run"), number: runs.length })}</p>
+              <p class="text-xs text-muted">{lastRun.ended_at ? `${OUTCOME[lastRun.outcome][1]} in ${duration(lastRun.started_at, lastRun.ended_at)}` : tr("projects.taskDrawer.started", { time: when(lastRun.started_at) })} · <span class="mono">{usd(lastRun.cost_micros)}</span>{lastRun.note ? tr("projects.taskDrawer.askedTo", { note: lastRun.note }) : ""}</p>
             </div>
             <Badge tone={outcome[0]} live={lastRun.outcome === "running"}>{outcome[1]}</Badge>
             {#if lastRunGone}
@@ -349,7 +349,7 @@
               <Button variant="ghost" size="sm" iconRight="arrow-right" onclick={() => void store.select(lastRun.execution)}>{tr("projects.taskDrawer.openRun")}</Button>
             {/if}
           </div>
-          {#if runs.length > 1}<p class="text-xs text-muted">{tr("projects.taskDrawer.earlierInAll", { value: runs.length - 1, value2: runs.length === 2 ? "run" : "runs", value3: usd(task.runs.reduce((sum, r) => sum + r.cost_micros, 0)) })}</p>{/if}
+          {#if runs.length > 1}<p class="text-xs text-muted">{tr("projects.taskDrawer.earlierInAll", { count: runs.length - 1, cost: usd(task.runs.reduce((sum, r) => sum + r.cost_micros, 0)) })}</p>{/if}
         {:else}
           <p class="text-sm text-muted">{agentRuns ? (task.state === "in_progress" ? tr("projects.taskDrawer.itsRunIsAbout") : tr("projects.taskDrawer.movingTheTaskTo")) : tr("projects.taskDrawer.nobodyRunsThisTask")}</p>
         {/if}
@@ -362,7 +362,7 @@
         </div>
         {#if adding}
           <div class="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3">
-            <Segmented bind:value={deliverable.kind} label={tr("common.kind")} options={[{ value: "answer", label: "Text", icon: "file-text" }, { value: "link", label: "Link", icon: "link" }]} />
+            <Segmented bind:value={deliverable.kind} label={tr("common.kind")} options={[{ value: "answer", label: tr("projects.taskDrawer.asText"), icon: "file-text" }, { value: "link", label: tr("projects.taskDrawer.asLink"), icon: "link" }]} />
             <Input bind:value={deliverable.title} placeholder={tr("projects.taskDrawer.aShortName")} aria-label={tr("common.title")} />
             {#if deliverable.kind === "answer"}
               <Textarea rows={3} bind:value={deliverable.body} placeholder={tr("projects.taskDrawer.theText")} aria-label={tr("projects.taskDrawer.text")} />
@@ -423,7 +423,7 @@
   {#snippet footer()}
     {#if task}
       {#if project.manager}
-        <Button variant="ghost" icon="gauge" class="mr-auto" disabled={busy} onclick={onask}>{tr("projects.taskDrawer.ask", { value: projects.agentName(project.manager) })}</Button>
+        <Button variant="ghost" icon="gauge" class="mr-auto" disabled={busy} onclick={onask}>{tr("projects.taskDrawer.ask", { agent: projects.agentName(project.manager) })}</Button>
       {/if}
       {#if task.state === "backlog"}
         <Button variant="primary" icon="play" disabled={busy} onclick={() => void move("in_progress")}>{tr("common.start")}</Button>

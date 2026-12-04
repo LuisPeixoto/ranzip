@@ -341,7 +341,7 @@
 
   <ol class="sr-only" aria-label={t("ui.workflowCanvas.steps")}>
     {#each outline as row (row.id)}
-      <li>{row.text}{row.to.length ? t("ui.workflowCanvas.leadsTo", { value: row.to.join(", ") }) : "."}</li>
+      <li>{row.text}{row.to.length ? t("ui.workflowCanvas.leadsTo", { steps: row.to.join(", ") }) : "."}</li>
     {/each}
   </ol>
 

@@ -2,6 +2,7 @@
   import type { WaitingMemory } from "../api.ts";
   import { shortId, shorten } from "../format.ts";
   import { t } from "../i18n/index.ts";
+  import { memoryKind } from "../words.ts";
   import { whyItWaits } from "../learning.ts";
   import { learning } from "../stores/learning.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
@@ -14,7 +15,7 @@
 
   function why(item: WaitingMemory): string {
     const reason = whyItWaits(item);
-    if (reason === "replaces") return t("learning.waiting.whyReplaces", { text: shorten(item.replaced[0], 90) });
+    if (reason === "replaces") return t("learning.waiting.whyReplaces", { old: shorten(item.replaced[0], 90) });
     return reason === "words" ? t("learning.waiting.whyWords") : t("learning.waiting.whyOutside");
   }
 </script>
@@ -32,7 +33,7 @@
           {#if named}<p class="mb-1 text-xs font-semibold">{item.agent_name ?? item.agent}</p>{/if}
           <p class="selectable text-base break-words">{item.content}</p>
           <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-            <Badge tone="muted">{item.kind}</Badge>
+            <Badge tone="muted">{memoryKind(item.kind)}</Badge>
             <span class="min-w-0 break-words">{why(item)}</span>
             {#if item.proposed_in}
               <span aria-hidden="true">·</span>

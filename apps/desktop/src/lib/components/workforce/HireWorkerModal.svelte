@@ -50,7 +50,7 @@
   const cap = $derived(boss?.worker.weekly_budget_micros ?? null);
   const money_ = $derived(usdToMicros(budget));
   const budgetError = $derived(
-    money_ === undefined ? t("workforce.hireWorkerModal.writeAnAmountIn") : cap !== null && money_ === null ? t("workforce.hireWorkerModal.hasAWeeklyBudget", { name: boss?.name, value: money(cap) }) : cap !== null && money_ !== null && money_ > cap ? t("workforce.hireWorkerModal.upToTheBudget", { value: money(cap), name: boss?.name }) : null,
+    money_ === undefined ? t("workforce.hireWorkerModal.writeAnAmountIn") : cap !== null && money_ === null ? t("workforce.hireWorkerModal.hasAWeeklyBudget", { name: boss?.name, budget: money(cap) }) : cap !== null && money_ !== null && money_ > cap ? t("workforce.hireWorkerModal.upToTheBudget", { budget: money(cap), name: boss?.name }) : null,
   );
   const time = $derived(Number(hours));
   const timeError = $derived(!Number.isFinite(time) || time < 1 / 60 || time > 24 ? t("workforce.hireWorkerModal.between1MinuteAnd") : null);
@@ -163,7 +163,7 @@
       {#snippet children()}<AutonomyDial bind:level max={top} label={t("common.autonomy")} />{/snippet}
     </Field>
     <div class="grid grid-cols-2 gap-3">
-      <Field label={t("common.budgetPerWeek")} hint={cap !== null ? t("workforce.hireWorkerModal.upToS", { value: money(cap), name: boss?.name }) : t("workforce.hireWorkerModal.emptyMeansNoLimit")} error={budgetError}>
+      <Field label={t("common.budgetPerWeek")} hint={cap !== null ? t("workforce.hireWorkerModal.upToS", { budget: money(cap), name: boss?.name }) : t("workforce.hireWorkerModal.emptyMeansNoLimit")} error={budgetError}>
         {#snippet children(f)}<Input id={f.id} bind:value={budget} icon="dollar" inputmode="decimal" placeholder="25" invalid={f.invalid} />{/snippet}
       </Field>
       <Field label={t("workforce.hireWorkerModal.timePerTask")} hint={t("workforce.hireWorkerModal.hoursOfWorkNot")} error={timeError}>

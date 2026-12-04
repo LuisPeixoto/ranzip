@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
+  import Rich from "../i18n/Rich.svelte";
   import { decideRun, errorText } from "../api.ts";
-  import { ago, shortId } from "../format.ts";
+  import { elapsed, shortId } from "../format.ts";
+  import { scopeWords } from "../words.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
   import { learning } from "../stores/learning.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
@@ -14,6 +16,9 @@
   let busy = $state<string | null>(null);
 
   const text = (value: unknown) => (typeof value === "string" ? value : "");
+  // One sentence for each kind of memory, since the article before it differs from language to language.
+  const proposal = (kind: string, scope: string) =>
+    t(kind === "preference" ? "memoryProposals.proposesPreference" : kind === "learning" ? "memoryProposals.proposesLearning" : "memoryProposals.proposesFact", { scope: scopeWords(scope) });
 
   async function answer(item: (typeof items)[number], approve: boolean) {
     if (item.kind !== "approval") return;
@@ -43,12 +48,17 @@
         <li class="overflow-hidden rounded-2xl border border-warn/40 bg-panel shadow-card">
           <div class="flex items-center gap-2 border-b border-line-soft bg-warn/8 px-4 py-2.5">
             <Icon name="book" size={15} class="text-warn" />
-            <p class="min-w-0 flex-1 truncate text-base"><span class="font-semibold">{item.agent ?? t("memoryProposals.aRun")}</span> <span class="text-muted">{t("memoryProposals.proposesA", { value: text(args.kind) || "fact", value2: text(args.scope) || "global" })}</span></p>
+            <p class="min-w-0 flex-1 truncate text-base"><span class="font-semibold">{item.agent ?? t("memoryProposals.aRun")}</span> <span class="text-muted">{proposal(text(args.kind) || "fact", text(args.scope) || "global")}</span></p>
             <Badge tone="warn">{t("memoryProposals.toApprove")}</Badge>
           </div>
           <div class="px-4 py-3">
             <p class="selectable text-md leading-relaxed">{text(args.content)}</p>
-            <p class="mt-1.5 text-xs text-muted">{t("memoryProposals.fromRun")} <button type="button" class="mono underline decoration-line-strong underline-offset-2 hover:text-fg" onclick={() => void store.select(item.root)}>{shortId(item.root)}</button> {t("memoryProposals.waiting")} <span class="tnum">{ago(item.at, store.now).replace(" ago", "")}</span></p>
+            <p class="mt-1.5 text-xs text-muted">
+              <Rich id="memoryProposals.fromRunWaiting">
+                {#snippet run()}<button type="button" class="mono underline decoration-line-strong underline-offset-2 hover:text-fg" onclick={() => void store.select(item.root)}>{shortId(item.root)}</button>{/snippet}
+                {#snippet time()}<span class="tnum">{elapsed(item.at, store.now)}</span>{/snippet}
+              </Rich>
+            </p>
           </div>
           <div class="flex gap-2 border-t border-line-soft bg-panel-2 px-4 py-2.5">
             <Button size="sm" variant="primary" icon="check" loading={busy === item.id} onclick={() => answer(item, true)}>{t("common.approve")}</Button>

@@ -5,6 +5,9 @@
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, Callout, Checkbox, Modal, Segmented } from "../../ui/index.ts";
 
+  // The names of the programs whose settings can be read: names, which no language translates.
+  const SOURCE = { claude: "Claude Desktop", vscode: "VS Code", cursor: "Cursor" } as const;
+
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
   let source = $state("claude");
@@ -61,7 +64,7 @@
     <Segmented
       label={t("integrations.importModal.importFrom")}
       bind:value={source}
-      options={[{ value: "claude", label: "Claude Desktop" }, { value: "vscode", label: "VS Code" }, { value: "cursor", label: "Cursor" }]}
+      options={[{ value: "claude", label: SOURCE.claude }, { value: "vscode", label: SOURCE.vscode }, { value: "cursor", label: SOURCE.cursor }]}
     />
     {#if error}<Callout tone="err">{error}</Callout>{/if}
     {#if looked && previews.length === 0 && !error}
@@ -74,7 +77,7 @@
           {#each preview.rows as row (row.name)}
             <li class="flex items-start gap-3 px-3 py-2.5">
               {#if row.skipped}
-                <Badge tone="muted">skipped</Badge>
+                <Badge tone="muted">{t("integrations.importModal.skipped")}</Badge>
               {:else}
                 <Checkbox checked={chosen[`${preview.path}\n${row.name}`]} onchange={(e) => (chosen[`${preview.path}\n${row.name}`] = e.currentTarget.checked)} aria-label={t("integrations.importModal.import", { name: row.name })} />
               {/if}
@@ -93,6 +96,6 @@
   </div>
   {#snippet footer()}
     <Button onclick={() => (open = false)}>{t("common.cancel")}</Button>
-    <Button variant="primary" icon="download" loading={busy} disabled={count === 0} onclick={apply}>{t("integrations.importModal.import2", { value: count || "" })}</Button>
+    <Button variant="primary" icon="download" loading={busy} disabled={count === 0} onclick={apply}>{count ? t("integrations.importModal.importCount", { count }) : t("integrations.importModal.importNone")}</Button>
   {/snippet}
 </Modal>

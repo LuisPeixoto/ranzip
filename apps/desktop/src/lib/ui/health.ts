@@ -39,9 +39,9 @@ export function lastDay(history: readonly HealthBar[]): HealthBar[] {
 export function describeDay(history: readonly HealthBar[]): string {
   const bars = lastDay(history);
   const count = (kind: HealthBar) => bars.filter((b) => b === kind).length;
-  const parts = [`${count("ok")} fine`];
-  if (count("warn")) parts.push(`${count("warn")} degraded`);
-  if (count("err")) parts.push(`${count("err")} failing`);
-  if (count("none")) parts.push(t("ui.health.withoutData", { value: count("none") }));
-  return t("ui.health.last24Hours", { value: parts.join(", ") });
+  const parts = [t("ui.health.fine", { count: count("ok") })];
+  if (count("warn")) parts.push(t("ui.health.degraded", { count: count("warn") }));
+  if (count("err")) parts.push(t("ui.health.failing", { count: count("err") }));
+  if (count("none")) parts.push(t("ui.health.withoutData", { count: count("none") }));
+  return t("ui.health.last24Hours", { summary: parts.join(", ") });
 }

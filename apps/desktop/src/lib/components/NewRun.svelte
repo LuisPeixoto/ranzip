@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t as tr } from "../i18n/index.ts";
+  import Rich from "../i18n/Rich.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy, onMount, untrack } from "svelte";
   import { type AgentDetail, type RunEstimate, agentGet, estimateRun, workflowCreate, workflowSave, workflowStart } from "../api.ts";
@@ -182,7 +183,10 @@
   const recent = $derived(
     store.runs.filter((r) => (team ? r.agent?.team === team.team.slug : agentSlug ? r.agent?.slug === agentSlug : false)).slice(0, 3),
   );
-  const memoryOn = $derived([useConversation && "conversation", useMemory && "memory", useKnowledge && "documents"].filter(Boolean).join(", ") || "none");
+  const memoryOn = $derived.by(() => {
+    const on = [useConversation ? tr("newRun.memoryOn.conversation") : null, useMemory ? tr("newRun.memoryOn.memory") : null, useKnowledge ? tr("newRun.memoryOn.documents") : null].filter((v) => v !== null);
+    return on.length ? fmt.list(on) : tr("newRun.memoryOn.none");
+  });
   const shortcut = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent) ? "⌘↵" : tr("newRun.ctrl");
   function onkey(event: KeyboardEvent) {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && prompt.trim() && !store.busy) submit(event);
@@ -284,10 +288,10 @@
                 label={tr("newRun.runAs")}
                 bind:value={() => mode, setMode}
                 options={[
-                  { value: "plain", label: "Plain run", icon: "terminal" },
-                  ...(agents.cards.length ? [{ value: "agent", label: "Agent", icon: "bot" }] : []),
-                  ...(agents.teams.length ? [{ value: "team", label: "Team", icon: "users" }] : []),
-                  ...(workflowChoices.length ? [{ value: "workflow", label: "Workflow", icon: "workflow" }] : []),
+                  { value: "plain", label: tr("newRun.mode.plain"), icon: "terminal" },
+                  ...(agents.cards.length ? [{ value: "agent", label: tr("common.agent"), icon: "bot" }] : []),
+                  ...(agents.teams.length ? [{ value: "team", label: tr("newRun.mode.team"), icon: "users" }] : []),
+                  ...(workflowChoices.length ? [{ value: "workflow", label: tr("newRun.mode.workflow"), icon: "workflow" }] : []),
                 ]}
               />
             </div>
@@ -298,7 +302,7 @@
                   <li>
                     <button type="button" aria-pressed={on} onclick={() => (choice = `team:${t.team.slug}`)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
                       <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} image={t.team.avatar.image} size="md" />
-                      <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{t.team.name}</span><span class="block truncate text-xs text-muted">{tr("newRun.leadAgents", { value: t.team.members.length + 1 })}</span></span>
+                      <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{t.team.name}</span><span class="block truncate text-xs text-muted">{tr("newRun.leadAgents", { count: t.team.members.length + 1 })}</span></span>
                       {#if on}<Icon name="check" size={15} class="text-accent" />{/if}
                     </button>
                   </li>
@@ -311,13 +315,13 @@
                   <li>
                     <button type="button" aria-pressed={on} onclick={() => (choice = `workflow:${c.workflow.id}`)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
                       <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-node-trigger/14 text-node-trigger"><Icon name="workflow" size={16} /></span>
-                      <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{c.workflow.draft.name}</span><span class="block truncate text-xs text-muted">v{c.workflow.live_version} · {c.workflow.draft.steps.length} steps</span></span>
+                      <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{c.workflow.draft.name}</span><span class="block truncate text-xs text-muted">{tr("newRun.workflowSteps", { version: c.workflow.live_version ?? 0, count: c.workflow.draft.steps.length })}</span></span>
                       {#if on}<Icon name="check" size={15} class="text-accent" />{/if}
                     </button>
                   </li>
                 {/each}
               </ul>
-              <p class="text-sm text-muted">{tr("newRun.whatYouWriteBelow")} <span class="mono">trigger.payload.prompt</span>{tr("newRun.itsOwnStepsDecide")}</p>
+              <p class="text-sm text-muted"><Rich id="newRun.whatYouWriteBelow">{#snippet payload()}<code class="mono">trigger.payload.prompt</code>{/snippet}</Rich></p>
             {:else if mode === "agent"}
               <ul class="grid gap-2.5 sm:grid-cols-2" aria-label={tr("common.agents")}>
                 {#each agents.cards as c (c.slug)}
@@ -380,11 +384,11 @@
 
         {#if !agentSlug}
           <Card title={tr("newRun.whatItMayUse")} icon="wrench">
-            <p class="mb-3 text-sm text-muted">{tr("newRun.anythingMarked")} <span class="font-semibold text-fg">asks</span> {tr("newRun.waitsForYouBefore")}</p>
+            <p class="mb-3 text-sm text-muted"><Rich id="newRun.anythingMarked">{#snippet mark()}<span class="font-semibold text-fg">{tr("newRun.asksMark")}</span>{/snippet}</Rich></p>
             <div class="flex flex-wrap gap-2">
               {#each builtinTools as tool (tool.id)}
                 <Chip selected={isOn(tool.id)} onclick={() => (overrides[tool.id] = !isOn(tool.id))}>
-                  <span class="mono">{tool.id}</span>{#if tool.requires_approval}<span class="ml-1.5 font-semibold text-muted">asks</span>{/if}
+                  <span class="mono">{tool.id}</span>{#if tool.requires_approval}<span class="ml-1.5 font-semibold text-muted">{tr("newRun.asksMark")}</span>{/if}
                 </Chip>
               {/each}
             </div>
@@ -392,7 +396,11 @@
 
           <Card title={tr("newRun.serversAndServices")} icon="plug">
             {#if !reach}
-              <p class="text-sm text-muted">{tr("newRun.nothingIsConnectedYet")} <button type="button" class="text-accent underline" onclick={() => store.showIntegrations("catalogue")}>{tr("newRun.connectAServerOr")}</button> {tr("newRun.toLetARun")}</p>
+              <p class="text-sm text-muted">
+                <Rich id="newRun.nothingIsConnectedYet">
+                  {#snippet connect()}<button type="button" class="text-accent underline" onclick={() => store.showIntegrations("catalogue")}>{tr("newRun.connectAServerOr")}</button>{/snippet}
+                </Rich>
+              </p>
             {:else}
               <p class="mb-3 text-sm text-muted">{tr("newRun.aRunReachesOnly")}</p>
               {#if readyServers.length}
@@ -429,7 +437,7 @@
               <div class="mb-4 flex flex-wrap gap-2">
                 <Chip selected={!!pickedCode.javascript} onclick={() => (pickedCode.javascript = !pickedCode.javascript)}>{tr("newRun.runJavascript")}</Chip>
                 <Chip selected={!!pickedCode.python} onclick={() => (integrations.sandbox?.python ? (pickedCode.python = !pickedCode.python) : store.showIntegrations("connections"))}>
-                  {tr("newRun.runPython")}{integrations.sandbox?.python ? "" : tr("newRun.installItFirst")}
+                  {integrations.sandbox?.python ? tr("newRun.runPython") : tr("newRun.runPythonInstallFirst")}
                 </Chip>
               </div>
               <div class="grid gap-3 sm:grid-cols-2">
@@ -481,19 +489,19 @@
               <Select id={f.id} bind:value={model}>
                 <option value="">{agentDetail ? tr("newRun.agentDefault") : tr("newRun.default")} ({agentDetail ? agentDetail.version.spec.models.default : defaultName})</option>
                 <option value="demo">{tr("newRun.demoBuiltInNo")}</option>
-                {#each store.models?.routes ?? [] as r}<option value={"route:" + r}>route: {r}</option>{/each}
-                {#each store.models?.aliases ?? [] as a}<option value={a}>alias: {a}</option>{/each}
+                {#each store.models?.routes ?? [] as r}<option value={"route:" + r}>{tr("newRun.routeOption", { name: r })}</option>{/each}
+                {#each store.models?.aliases ?? [] as a}<option value={a}>{tr("newRun.aliasOption", { name: a })}</option>{/each}
                 {#each store.models?.models ?? [] as m (m.reference)}
-                  <option value={m.reference}>{m.reference}{m.local ? tr("newRun.onThisComputer") : ""}</option>
+                  <option value={m.reference}>{[m.reference, m.local ? tr("newRun.onThisComputer") : null].filter(Boolean).join(" · ")}</option>
                 {/each}
               </Select>
             {/snippet}
           </Field>
           <div class="mt-3">
             {#if where.kind === "cloud"}
-              <Callout tone="info" icon="cloud">{tr("newRun.receivesTheConversationOf", { value: providerName(where.provider) })}</Callout>
+              <Callout tone="info" icon="cloud">{tr("newRun.receivesTheConversationOf", { provider: providerName(where.provider) })}</Callout>
             {:else if where.kind === "routed"}
-              <Callout tone="info" icon="route">{tr("newRun.theRoute")} <span class="mono">{where.name}</span> {tr("newRun.decidesWhichProviderReceives")}</Callout>
+              <Callout tone="info" icon="route"><Rich id="newRun.theRoute">{#snippet name()}<span class="mono">{where.kind === "routed" ? where.name : ""}</span>{/snippet}</Rich></Callout>
             {:else if where.kind === "local"}
               <Badge tone="ok" dot>{tr("newRun.staysOnThisComputer")}</Badge>
             {:else}
@@ -532,11 +540,11 @@
         <Card title={tr("newRun.beforeYouStart")} icon="shield">
           <KeyValue
             items={[
-              { key: team ? "Lead" : agentSlug ? "Agent" : "Run as", value: team ? (team.lead?.name ?? team.team.lead) : agentDetail ? `${agentDetail.version.spec.name} v${agentDetail.agent.current_version}` : "Plain run" },
-              { key: "May ask", value: team ? team.members.map((m) => m.name).join(", ") : null },
-              { key: "Tools", value: `${grants.granted} granted${grants.asks ? `, ${grants.asks} ask first` : ""}` },
-              { key: "Model", value: where.kind === "demo" ? "demo" : model || (agentDetail ? agentDetail.version.spec.models.default : defaultName), mono: true },
-              { key: "Memory", value: memoryOn },
+              { key: team ? tr("newRun.key.lead") : agentSlug ? tr("common.agent") : tr("newRun.runAs"), value: team ? (team.lead?.name ?? team.team.lead) : agentDetail ? `${agentDetail.version.spec.name} v${agentDetail.agent.current_version}` : tr("newRun.mode.plain") },
+              { key: tr("newRun.key.mayAsk"), value: team ? fmt.list(team.members.map((m) => m.name)) : null },
+              { key: tr("newRun.key.tools"), value: grants.asks ? tr("newRun.grantedWithAsks", { granted: grants.granted, asks: grants.asks }) : tr("newRun.granted", { granted: grants.granted }) },
+              { key: tr("newRun.key.model"), value: where.kind === "demo" ? "demo" : model || (agentDetail ? agentDetail.version.spec.models.default : defaultName), mono: true },
+              { key: tr("newRun.key.memory"), value: memoryOn },
               { key: tr("newRun.attached"), value: attached.files.length ? tr("newRun.countFilesSize", { count: attached.files.length, size: fmt.bytes(attached.bytes) }) : null },
               { key: tr("newRun.expected"), value: expected },
               { key: tr("newRun.budget"), value: limits.max_cost_micros ? fmt.usd2(limits.max_cost_micros) : null },
@@ -565,7 +573,7 @@
 </form>
 
 <Modal bind:open={savingAs} title={tr("newRun.saveAsWorkflow")} icon="workflow" size="sm">
-  <p class="text-base text-muted">{tr("newRun.thisMakesADraft")} {team ? tr("newRun.theTeam") : tr("newRun.theAgent")} {tr("newRun.whatYouWroteYou")}</p>
+  <p class="text-base text-muted">{team ? tr("newRun.draftAsksTeam") : tr("newRun.draftAsksAgent")}</p>
   <form
     class="mt-4"
     onsubmit={(e) => {
@@ -573,7 +581,7 @@
       void saveAsWorkflow();
     }}
   >
-    <Field label={tr("common.name")} hint={slugify(workflowName) ? tr("newRun.shortName", { value: slugify(workflowName) }) : tr("newRun.useSomeLettersOr")}>
+    <Field label={tr("common.name")} hint={slugify(workflowName) ? tr("newRun.shortName", { slug: slugify(workflowName) }) : tr("newRun.useSomeLettersOr")}>
       {#snippet children(f)}<Input id={f.id} bind:value={workflowName} maxlength={80} />{/snippet}
     </Field>
     <div class="mt-4 flex justify-end gap-2">

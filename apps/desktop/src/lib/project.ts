@@ -197,7 +197,8 @@ export interface CardStatus {
 export function cardStatus(view: TaskView, manager: string | null, agentName: (slug: string) => string): CardStatus | null {
   if (view.needs_you) return { text: NEEDS_TEXT[view.needs_you].label, tone: NEEDS_TEXT[view.needs_you].tone, live: false };
   if (view.blocked_by.length > 0 && view.task.state === "in_progress") {
-    return { text: t("project.waitingFor", { value: view.blocked_by[0], value2: view.blocked_by.length > 1 ? ` and ${view.blocked_by.length - 1} more` : "" }), tone: "muted", live: false };
+    const [first, ...others] = view.blocked_by;
+    return { text: others.length ? t("project.waitingForAndMore", { first, count: others.length }) : t("project.waitingFor", { first }), tone: "muted", live: false };
   }
   const who = view.task.assignee;
   if (view.working && who && who.type !== "you") {
@@ -245,9 +246,9 @@ export function dropIndex(middles: number[], y: number): number {
 /** What a link says about itself: a pull request shows its number. */
 export function linkLabel(url: string, title: string | null): { kind: "pr" | "link"; text: string } {
   const github = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/.exec(url);
-  if (github) return { kind: "pr", text: t("project.pr", { value: github[1] }) };
+  if (github) return { kind: "pr", text: t("project.pr", { number: github[1] }) };
   const gitlab = /^https?:\/\/[^/]*gitlab[^/]*\/.+\/-\/merge_requests\/(\d+)/.exec(url);
-  if (gitlab) return { kind: "pr", text: t("project.mr", { value: gitlab[1] }) };
+  if (gitlab) return { kind: "pr", text: t("project.mr", { number: gitlab[1] }) };
   if (title) return { kind: "link", text: title };
   try {
     const parsed = new URL(url);
@@ -440,7 +441,7 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
     case "project_edited":
       return t("project.changedTheProject", { who });
     case "project_archived":
-      return t("project.theProject2", { who, value: k.archived ? "archived" : t("project.broughtBack") });
+      return t(k.archived ? "project.archivedTheProject" : "project.broughtTheProjectBack", { who });
     case "task_created":
       return `${who} added ${task}: ${k.title}`;
     case "task_edited":
@@ -464,13 +465,13 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
     case "run_cancelled":
       return t("project.theRunOnWas", { task });
     case "blocked":
-      return t("project.waitsFor", { task, value: k.by.join(", ") });
+      return t("project.waitsFor", { task, others: k.by.join(", ") });
     case "progress":
       return t("project.reportedOn", { who, percent: k.percent, task });
     case "deliverable":
       return t("project.addedADeliverableTo", { who, task, title: k.title });
     case "comment":
-      return t("project.commentedOn", { who, task, text: k.text });
+      return t("project.commentedOn", { who, task, comment: k.text });
     case "linked":
       return `${who} linked ${k.url} to ${task}`;
     case "manager_asked":

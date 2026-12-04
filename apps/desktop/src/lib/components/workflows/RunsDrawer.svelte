@@ -41,7 +41,7 @@
           <button type="button" class="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left" onclick={() => store.showWorkflows("run", run.workflow, run.id)}>
             <span class="min-w-0 flex-1">
               <span class="block truncate text-base font-medium">{run.fired.label}{run.test ? t("workflows.runsDrawer.test") : ""}</span>
-              <span class="mt-0.5 block text-xs text-muted">{run.version ? `v${run.version}` : "draft"} · {ago(run.started_at, store.now)} · {run.finished_at ? ms(Math.max(run.finished_at - run.started_at, 60_000)) : "going"} · <span class="mono">{usd(run.cost_micros)}</span></span>
+              <span class="mt-0.5 block text-xs text-muted">{run.version ? `v${run.version}` : t("workflows.draftWord")} · {ago(run.started_at, store.now)} · {run.finished_at ? ms(Math.max(run.finished_at - run.started_at, 60_000)) : t("workflows.runsDrawer.going")} · <span class="mono">{usd(run.cost_micros)}</span></span>
             </span>
             <Badge tone={TONE[run.state]} dot={run.state === "running" || run.state === "waiting"} live={run.state === "running" || run.state === "waiting"}>{RUN_STATE_LABEL[run.state]}</Badge>
           </button>
