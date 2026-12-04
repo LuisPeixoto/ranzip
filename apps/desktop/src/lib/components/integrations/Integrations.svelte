@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../../i18n/index.ts";
+  import { fmt, t, said } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { type CatalogEntry, type ConnectionKind } from "../../api.ts";
   import { ago } from "../../format.ts";
@@ -106,7 +106,7 @@
         {#each failed as server (server.name)}
           <Callout tone="err" title="{server.name} failed" class="mb-4">
             {#snippet actions()}<Button size="sm" onclick={() => integrations.open(server.name)}>{t("integrations.integrations.open", { name: server.name })}</Button>{/snippet}
-            <span class="selectable">{server.reason ?? t("integrations.integrations.theServerStoppedAnswering")}</span> {t("integrations.integrations.fixItOrSwitch")}
+            <span class="selectable">{server.reason ? said(server.reason) : t("integrations.integrations.theServerStoppedAnswering")}</span> {t("integrations.integrations.fixItOrSwitch")}
           </Callout>
         {/each}
         <div class="mb-4 flex">
@@ -191,7 +191,7 @@
                 <span class="min-w-0 flex-1">
                   <span class="block text-md font-medium">{c.name} <span class="ml-1 text-xs font-normal text-muted">{spec.title}</span></span>
                   <span class="block truncate text-xs text-muted">
-                    {#if c.last_test}{c.last_test.ok ? t("integrations.integrations.worked") : t("common.failed")} {ago(c.last_test.at, store.now)} · {c.last_test.note}{:else}{t("integrations.integrations.notTestedYet")}{/if}
+                    {#if c.last_test}{c.last_test.ok ? t("integrations.integrations.worked") : t("common.failed")} {ago(c.last_test.at, store.now)} · {said(c.last_test.note)}{:else}{t("integrations.integrations.notTestedYet")}{/if}
                   </span>
                 </span>
                 {#if c.last_test}<Badge tone={c.last_test.ok ? "ok" : "err"} dot>{c.last_test.ok ? t("integrations.integrations.ok") : t("words.ended.failed")}</Badge>{/if}

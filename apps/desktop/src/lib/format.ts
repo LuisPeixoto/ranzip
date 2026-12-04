@@ -1,6 +1,6 @@
 // Turning engine data into words and short strings. Pure functions, tested in format.test.ts.
 import type { ExecEvent, ExecutionState } from "./api.ts";
-import { fmt, t } from "./i18n/index.ts";
+import { fmt, t, said } from "./i18n/index.ts";
 
 export type Tone = "ok" | "warn" | "err" | "info" | "muted";
 
@@ -129,9 +129,9 @@ export function describeEvent(event: ExecEvent): EventView {
       return { title: t("format.modelAnswered"), detail: what + who, tone: "info" };
     }
     case "execution.model.retrying":
-      return { title: t("format.modelFailedTryingAgain"), detail: `${p.error} (in ${p.delay_ms} ms)`, tone: "warn" };
+      return { title: t("format.modelFailedTryingAgain"), detail: t("format.retryIn", { error: said(String(p.error)), delay: fmt.number(Number(p.delay_ms)) }), tone: "warn" };
     case "execution.model.fallback":
-      return { title: t("format.switchedModel"), detail: `${p.from} → ${p.to} (${p.reason})`, tone: "warn" };
+      return { title: t("format.switchedModel"), detail: `${p.from} → ${p.to} (${said(String(p.reason))})`, tone: "warn" };
     case "execution.context.summarised":
       return {
         title: t("format.summarisedEarlierTurns"),
@@ -145,13 +145,13 @@ export function describeEvent(event: ExecEvent): EventView {
     case "execution.tool.completed":
       return { title: t("format.finished", { tool }), detail: [duration(Number(p.duration_ms ?? 0)), asked(p)].filter(Boolean).join(" · "), tone: "ok" };
     case "execution.tool.failed":
-      return { title: t("format.toolFailed", { tool }), detail: [shorten(String(p.error ?? p.reason ?? ""), 160), asked(p)].filter(Boolean).join(" · "), tone: "err" };
+      return { title: t("format.toolFailed", { tool }), detail: [shorten(said(String(p.error ?? p.reason ?? "")), 160), asked(p)].filter(Boolean).join(" · "), tone: "err" };
     case "execution.tool.unattended":
-      return { title: t("format.ranWithoutAsking", { tool }), detail: shorten(String(p.reason ?? ""), 160), tone: "info" };
+      return { title: t("format.ranWithoutAsking", { tool }), detail: shorten(said(String(p.reason ?? "")), 160), tone: "info" };
     case "execution.tool.suggested":
-      return { title: t("format.wasProposed", { tool }), detail: shorten(String(p.reason ?? ""), 160), tone: "warn" };
+      return { title: t("format.wasProposed", { tool }), detail: shorten(said(String(p.reason ?? "")), 160), tone: "warn" };
     case "execution.tool.denied":
-      return { title: t("format.wasRefused", { tool }), detail: shorten(t("format.reasonBy", { reason: String(p.reason ?? ""), by: String(p.by) }), 160), tone: "warn" };
+      return { title: t("format.wasRefused", { tool }), detail: shorten(t("format.reasonBy", { reason: said(String(p.reason ?? "")), by: String(p.by) }), 160), tone: "warn" };
     case "execution.waiting_children": {
       const n = Array.isArray(p.children) ? p.children.length : Number(p.tasks ?? 0);
       return { title: t("format.askedOtherAgents"), detail: t("format.tasksAtTheSame", { count: n }), tone: "info" };
@@ -169,19 +169,19 @@ export function describeEvent(event: ExecEvent): EventView {
     case "execution.budget.extended":
       return { title: t("format.budgetExtended"), detail: t("format.tookFromSiblings"), tone: "info" };
     case "execution.waiting_approval":
-      return { title: t("format.waitingForApproval", { tool }), detail: String(p.reason ?? ""), tone: "warn" };
+      return { title: t("format.waitingForApproval", { tool }), detail: said(String(p.reason ?? "")), tone: "warn" };
     case "execution.approval.granted":
       return { title: p.remembered === true ? t("format.approvedAndRemembered") : t("format.approved"), detail: t("format.decidedBy", { by: String(p.decided_by) }) + (p.note ? ` – ${p.note}` : ""), tone: "ok" };
     case "execution.approval.denied":
       return { title: t("format.refused"), detail: t("format.decidedBy", { by: String(p.decided_by) }) + (p.note ? ` – ${p.note}` : ""), tone: "warn" };
     case "execution.result.rejected":
-      return { title: t("format.answerRejected"), detail: String(p.reason ?? ""), tone: "warn" };
+      return { title: t("format.answerRejected"), detail: said(String(p.reason ?? "")), tone: "warn" };
     case "execution.completed":
       return { title: t("format.completed"), detail: t("format.stepCount", { count: Number(p.iterations) }), tone: "ok" };
     case "execution.failed":
       return { title: t("common.failed"), detail: String(p.message ?? ""), tone: "err" };
     case "execution.cancelled":
-      return { title: t("common.cancelled"), detail: String(p.reason ?? ""), tone: "muted" };
+      return { title: t("common.cancelled"), detail: said(String(p.reason ?? "")), tone: "muted" };
     default:
       return { title: event.kind.replace("execution.", ""), detail: "", tone: "muted" };
   }

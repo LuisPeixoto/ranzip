@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { t, said } from "../../i18n/index.ts";
   import type { ActivityLine, Overview } from "../../api.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { workforce } from "../../stores/workforce.svelte.ts";
@@ -81,7 +81,7 @@
             {#each mine as line (line.id)}
               <li class="flex items-center gap-2 text-sm">
                 <Icon name={ICON[line.kind]} size={14} class="shrink-0 text-muted" />
-                <span class="min-w-0 flex-1 truncate" title={line.text}>{shorten(line.text, 60)}</span>
+                <span class="min-w-0 flex-1 truncate" title={said(line.text)}>{shorten(said(line.text), 60)}</span>
                 {#if line.kind === "waiting"}<Badge tone="warn" class="h-4.5">{t("workforce.you")}</Badge>{:else}<span class="tnum shrink-0 text-xs text-faint">{lineTime(line.at, store.now)}</span>{/if}
               </li>
             {/each}

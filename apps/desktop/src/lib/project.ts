@@ -2,7 +2,7 @@
 // anything (moves, runs, approvals) live in Rust. Tested in project.test.ts.
 import type { Counts, Day, NeedsYou, ProjectEvent, ProjectLane, RepeatSpec, TaskPriority, TaskState, TaskView, Who } from "./api.ts";
 import type { UiTone } from "./ui/tone.ts";
-import { fmt, t } from "./i18n/index.ts";
+import { fmt, t, said } from "./i18n/index.ts";
 import { parseNumber, numberField } from "./numbers.ts";
 
 const WEEKDAYS: Day[] = ["mon", "tue", "wed", "thu", "fri"];
@@ -460,9 +460,9 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
     case "run_finished":
       return t("project.theRunOnFinished", { task });
     case "run_failed":
-      return t("project.theRunOnFailed", { task, reason: k.reason });
+      return t("project.theRunOnFailed", { task, reason: said(k.reason) });
     case "start_failed":
-      return t("project.aRunCouldNot", { task, reason: k.reason });
+      return t("project.aRunCouldNot", { task, reason: said(k.reason) });
     case "run_cancelled":
       return t("project.theRunOnWas", { task });
     case "blocked":

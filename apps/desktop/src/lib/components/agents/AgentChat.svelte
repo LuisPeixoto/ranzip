@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { t as tr, said } from "../../i18n/index.ts";
   import { onDestroy, onMount, tick, untrack } from "svelte";
 
   import {
@@ -299,7 +299,7 @@
             <div class="pl-12">
               {#if item.approval?.status === "pending"}
                 <ToolCallCard tool={item.call.tool} status="awaiting_approval" args={item.call.arguments} error={item.call.error} open>
-                  <p class="mb-2 flex items-center gap-1.5 text-sm font-medium text-warn"><Icon name="shield" size={14} /> {item.approval.reason || tr("agents.agentChat.thisStepAsksFor")}</p>
+                  <p class="mb-2 flex items-center gap-1.5 text-sm font-medium text-warn"><Icon name="shield" size={14} /> {said(item.approval.reason) || tr("agents.agentChat.thisStepAsksFor")}</p>
                   <div class="flex flex-wrap gap-2">
                     <Button size="sm" variant="primary" icon="check" onclick={() => decide(item.runId, item.approval!.id, item.approval!.call_hash, true)}>{tr("common.approve")}</Button>
                     <Button size="sm" icon="x" onclick={() => decide(item.runId, item.approval!.id, item.approval!.call_hash, false)}>{tr("common.refuse")}</Button>

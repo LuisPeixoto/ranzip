@@ -1,7 +1,7 @@
 <script lang="ts">
   import { type ConnectInput, type ServiceRow, connectProvider, errorText, removedProviders, restoreProvider, searchServices } from "../../api.ts";
   import { methodText } from "../../connectMethods.ts";
-  import { t } from "../../i18n/index.ts";
+  import { t, said } from "../../i18n/index.ts";
   import { providerName } from "../../newRun.ts";
   import { providerAccounts } from "../../stores/providers.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -308,14 +308,14 @@
             {/each}
           </ul>
           {#if found}<p class="text-xs text-muted">{t("connect.catalogueOf", { date: found.as_of })}</p>{/if}
-          {#if found?.note}<p class="text-xs text-warn">{found.note}</p>{/if}
+          {#if found?.note}<p class="text-xs text-warn">{said(found.note)}</p>{/if}
         </div>
 
         <div class="min-w-0 space-y-4">
           {#if !picked}
             <p class="text-base text-muted">{t("connect.chooseAService")}</p>
           {:else if !picked.supported}
-            <Callout tone="muted" title={t("connect.notInThisVersion", { name: picked.name })}>{picked.reason}</Callout>
+            <Callout tone="muted" title={t("connect.notInThisVersion", { name: picked.name })}>{said(picked.reason ?? "")}</Callout>
           {/if}
           {@render detail()}
         </div>

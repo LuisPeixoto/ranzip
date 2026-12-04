@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { t } from "../../i18n/index.ts";
+  import { t, said } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { open as pickFile } from "@tauri-apps/plugin-dialog";
 
@@ -231,7 +231,7 @@
             <Icon name={result.ok ? "check" : "x"} size={24} stroke={2.2} />
           </span>
           <p class="text-xl font-semibold">{result.ok ? t("integrations.connectModal.itWorks") : t("integrations.connectModal.itDidNotWork")}</p>
-          <p class="selectable max-w-md text-base text-muted">{result.note}</p>
+          <p class="selectable max-w-md text-base text-muted">{said(result.note)}</p>
           {#if !result.ok}<p class="text-sm text-muted">{t("integrations.connectModal.theConnectionWasKept")}</p>{/if}
         {/if}
       </div>

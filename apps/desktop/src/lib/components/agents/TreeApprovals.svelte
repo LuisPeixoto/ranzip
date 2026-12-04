@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { t, said } from "../../i18n/index.ts";
   import { type TreeApproval, decideRun, errorText } from "../../api.ts";
   import { json } from "../../format.ts";
   import { announceRemembered } from "../../stores/remember.ts";
@@ -31,7 +31,7 @@
       <Badge tone="warn">{item.agent ? t("agents.treeApprovals.askedBy", { agent: item.agent }) : t("agents.treeApprovals.subRun")}{item.depth > 1 ? t("agents.treeApprovals.level", { depth: item.depth }) : ""}</Badge>
     </header>
     <div class="space-y-3 p-4">
-      <p class="text-sm text-muted">{item.approval.reason}</p>
+      <p class="text-sm text-muted">{said(item.approval.reason)}</p>
       {#if !compact}<CodeBlock code={json(item.approval.arguments)} language="json" maxHeight={180} label={t("common.arguments")} />{/if}
       <div class="flex flex-wrap gap-2">
         <Button variant="primary" icon="check" loading={busy === item.approval.id} onclick={() => answer(item, true)}>{t("common.approve")}</Button>

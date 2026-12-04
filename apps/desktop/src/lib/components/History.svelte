@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { t, said } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
   import { endedWord } from "../words.ts";
   import { type Found, errorText, forgetWork, tryQuery } from "../api.ts";
@@ -65,7 +65,7 @@
   </form>
 
   {#if found}
-    {#if found.degraded}<p class="text-xs text-warn">{t("history.showingKeywordResults", { degraded: found.degraded })}</p>{/if}
+    {#if found.degraded}<p class="text-xs text-warn">{t("history.showingKeywordResults", { degraded: said(found.degraded) })}</p>{/if}
     {#each found.hits as hit}
       <Card interactive>
         <div class="flex items-start justify-between gap-3">

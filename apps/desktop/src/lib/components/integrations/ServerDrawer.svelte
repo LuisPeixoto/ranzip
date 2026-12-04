@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr, said } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import type { McpToolRow } from "../../api.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
@@ -53,7 +53,7 @@
     <div class="space-y-3 px-5 pt-4">
       {#if detail.state === "needs_login"}
         <Callout tone="warn" title={tr("integrations.serverDrawer.signInToUse", { name: detail.name })} icon="log-in">
-          {detail.reason ?? tr("integrations.serverDrawer.thisServerAsksFor")}
+          {detail.reason ? said(detail.reason) : tr("integrations.serverDrawer.thisServerAsksFor")}
           {#snippet actions()}
             {#if signingIn}
               <Button size="sm" onclick={() => integrations.cancelLogin(detail.name)}>{tr("common.cancel")}</Button>
@@ -65,7 +65,7 @@
         </Callout>
       {:else if detail.state === "failed"}
         <Callout tone="err" title={tr("integrations.serverDrawer.couldNotStart", { name: detail.name })}>
-          <span class="selectable">{detail.reason}</span>
+          <span class="selectable">{said(detail.reason ?? "")}</span>
           {#snippet actions()}<Button size="sm" icon="refresh" onclick={() => integrations.restart(detail.name)}>{tr("integrations.serverDrawer.tryAgain")}</Button>{/snippet}
         </Callout>
       {/if}

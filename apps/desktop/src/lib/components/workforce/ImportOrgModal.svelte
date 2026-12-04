@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr, said } from "../../i18n/index.ts";
   import { type AutonomyLevel, type OrgPreview, type OrgPreviewRow, type OrgRowChange, errorText, orgExport, orgImport, orgImportPreview } from "../../api.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { levelLabel, money } from "../../workforce.ts";
@@ -130,7 +130,7 @@
               <td class="px-3.5 py-2.5 text-muted">{row.reports_to || tr("workforce.import.you")}</td>
               <td class="px-3.5 py-2.5">
                 <Badge tone={ACTIONS[row.action].tone}>{ACTIONS[row.action].label}</Badge>
-                {#if row.problem}<p class="mt-1 text-xs text-err">{row.problem}</p>{/if}
+                {#if row.problem}<p class="mt-1 text-xs text-err">{said(row.problem)}</p>{/if}
                 {#each row.changes as change (change.field)}<p class="mt-1 text-xs text-muted">{changeText(change)}</p>{/each}
               </td>
             </tr>

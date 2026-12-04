@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { t as tr, said } from "../../i18n/index.ts";
   import { onDestroy } from "svelte";
 
   import {
@@ -68,7 +68,7 @@
   const cell = (caseName: string, runId: string) => {
     const result = runs.find((r) => r.id === runId)?.results.find((x) => x.case === caseName);
     if (!result) return { state: "none" as const };
-    return { state: result.passed ? ("pass" as const) : ("fail" as const), note: result.error ?? result.checks.filter((c) => !c.passed).map((c) => c.check).join("; ") };
+    return { state: result.passed ? ("pass" as const) : ("fail" as const), note: (result.error ? said(result.error) : null) ?? result.checks.filter((c) => !c.passed).map((c) => c.check).join("; ") };
   };
   const result = $derived(selected ? runs.find((r) => r.id === selected!.runId)?.results.find((x) => x.case === selected!.caseName) : undefined);
   const counts = $derived({
@@ -218,7 +218,7 @@
               tools: tr("agents.agentEvals.toolCalls", { count: result.tool_calls }),
               state: result.state.replaceAll("_", " "),
             })}</p>
-            {#if result.error}<p class="mb-2 text-sm text-err" role="alert">{result.error}</p>{/if}
+            {#if result.error}<p class="mb-2 text-sm text-err" role="alert">{said(result.error)}</p>{/if}
             <ul class="space-y-1.5">
               {#each result.checks as c (c.check)}
                 <li class="flex items-start gap-2 text-sm"><Icon name={c.passed ? "check" : "x"} size={14} stroke={2.4} class="mt-0.5 shrink-0 {c.passed ? 'text-ok' : 'text-err'}" /><span><span class="font-medium">{c.check}</span>{#if !c.passed}<span class="text-muted"> — {shorten(c.detail, 200)}</span>{/if}</span></li>

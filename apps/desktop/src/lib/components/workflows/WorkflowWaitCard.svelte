@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../../i18n/index.ts";
+  import { fmt, t, said } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { type WfWait, type WorkflowSpec, errorText, workflowDecide } from "../../api.ts";
   import { json } from "../../format.ts";
@@ -60,7 +60,7 @@
   <div class="flex items-start gap-3 px-4 pt-4 pb-2.5">
     <span class="grid size-8.5 shrink-0 place-items-center rounded-xl bg-warn/15 text-warn"><Icon name={wait.kind === "question" ? "message" : wait.kind === "action" ? "send" : "shield-check"} size={17} /></span>
     <div class="min-w-0 flex-1">
-      <p class="text-md font-semibold">{wait.message}</p>
+      <p class="text-md font-semibold">{said(wait.message)}</p>
       <p class="mt-0.5 text-sm text-muted">{t("workflows.workflowWaitCard.theStep", { asks: ASKS[wait.kind] })} <b class="font-medium text-fg">{wait.title}</b>.</p>
     </div>
   </div>

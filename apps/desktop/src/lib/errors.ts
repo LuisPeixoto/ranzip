@@ -1,5 +1,8 @@
 // What a failed command tells the interface (ADR-0040). Pure: the node tests read it, and `api.ts` re-exports it.
-import { knows, t } from "./i18n/index.ts";
+import { knows, said, t } from "./i18n/index.ts";
+
+/** The values of a coded error that are sentences of their own (what went wrong, why), rather than names or numbers. */
+const SENTENCES = new Set(["detail", "why", "message", "error"]);
 
 /** What a command rejects with: a stable code, the values for its sentence, and the English sentence the command line would print. */
 export interface UiError {
@@ -20,7 +23,8 @@ export function errorCode(error: unknown): string | null {
 export function errorText(error: unknown): string {
   if (isUiError(error)) {
     const key = `reason.${error.code}`;
-    return knows(key) ? t(key, error.args) : error.message;
+    if (!knows(key)) return said(error.message);
+    return t(key, Object.fromEntries(Object.entries(error.args).map(([name, value]) => [name, SENTENCES.has(name) ? said(value) : value])));
   }
-  return typeof error === "string" ? error : error instanceof Error ? error.message : JSON.stringify(error);
+  return typeof error === "string" ? said(error) : error instanceof Error ? error.message : JSON.stringify(error);
 }
