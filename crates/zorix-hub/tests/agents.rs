@@ -427,3 +427,66 @@ async fn a_duplicate_has_the_definition_and_the_checks_of_the_original() {
         assert!(hub.duplicate_agent(from, to, None).await.is_err(), "{from} -> {to}");
     }
 }
+
+/// A small whole PNG.
+fn png() -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    for (name, data) in
+        [(&b"IHDR"[..], &[0u8, 0, 0, 8, 0, 0, 0, 8, 8, 6, 0, 0, 0][..]), (b"IDAT", &[9; 32]), (b"IEND", &[])]
+    {
+        bytes.extend((data.len() as u32).to_be_bytes());
+        bytes.extend(name);
+        bytes.extend(data);
+        bytes.extend([0; 4]);
+    }
+    bytes
+}
+
+#[tokio::test]
+async fn an_agents_picture_is_checked_travels_with_its_file_and_must_be_here_to_be_shown() {
+    let (home, _dir) = hub();
+    assert!(home.put_picture(b"<svg/>".to_vec()).await.unwrap_err().to_string().contains("PNG, JPEG or WebP"));
+    let face = home.put_picture(png()).await.unwrap();
+    assert_eq!(home.picture(&face).await.unwrap().unwrap().bytes(), png());
+    assert!(home.picture("../x").await.unwrap().is_none());
+
+    let mut spec = home.blank_agent().unwrap();
+    spec.name = "Faced".into();
+    spec.avatar.image = Some("0".repeat(64));
+    let missing = home.create_agent(spec.clone(), None).await.unwrap_err().to_string();
+    assert!(missing.contains("picture this names is not here"), "{missing}");
+    spec.avatar.image = Some(face.clone());
+    home.create_agent(spec, None).await.unwrap();
+    assert_eq!(home.agent_cards(false).await.unwrap()[0].image.as_ref(), Some(&face));
+
+    // The exported file carries the picture, so another computer has it too.
+    let file = home.export_agent("new-agent", None).await.unwrap();
+    assert!(file.contains("data:image/png;base64,"));
+    let (away, _other) = hub();
+    let named = zorix_agents::format::parse(&file).unwrap();
+    let only_named = zorix_agents::format::render(&named.spec, None);
+    assert!(away.import_agent(&only_named, None, None, false).await.is_err(), "a name alone is not the picture");
+    let imported = away.import_agent(&file, None, None, false).await.unwrap();
+    assert_eq!(imported.version.spec.avatar.image, Some(face.clone()));
+    assert_eq!(away.export_agent("new-agent", None).await.unwrap(), file);
+
+    // A team's too.
+    let mut team = zorix_core::Team {
+        tenant: TenantId::local(),
+        slug: AgentSlug::new("desk").unwrap(),
+        name: "Desk".into(),
+        description: String::new(),
+        avatar: Default::default(),
+        lead: AgentSlug::new("new-agent").unwrap(),
+        members: Vec::new(),
+        updated_at: Timestamp(0),
+        version: 1,
+    };
+    team.avatar.image = Some("1".repeat(64));
+    assert!(away.save_team(team.clone()).await.is_err());
+    team.avatar.image = Some(face);
+    away.save_team(team).await.unwrap();
+    let file = away.export_team("desk", None).await.unwrap();
+    away.remove_team("desk").await.unwrap();
+    assert!(away.import_team(&file, None, None, false).await.unwrap().team.avatar.image.is_some());
+}

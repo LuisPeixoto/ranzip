@@ -10,9 +10,9 @@ use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 use serde::Serialize;
 use zorix_core::{
     Agent, AgentId, AgentPermissions, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalDecision, ApprovalId,
-    Clock, EraseReport, EvalCase, EvalRunId, Execution, ExecutionEngine, ExecutionId, MemoryStore, NewExecution,
-    OrgStore, PermissionLevel, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock, WorkflowSpec,
-    WorkflowStore,
+    Avatar, Clock, EraseReport, EvalCase, EvalRunId, Execution, ExecutionEngine, ExecutionId, MemoryStore,
+    NewExecution, OrgStore, PermissionLevel, Picture, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind,
+    SystemClock, WorkflowSpec, WorkflowStore, is_picture_hash,
 };
 use zorix_sandbox::container::{PYTHON_IMAGE, container_runtime, ensure_image};
 use zorix_store::SqliteRetention;
@@ -249,7 +249,8 @@ impl Hub {
         note: Option<String>,
         accept_wider: bool,
     ) -> Result<Imported, HubError> {
-        let parsed = format::parse(file).map_err(HubError::new)?;
+        let mut parsed = format::parse(file).map_err(HubError::new)?;
+        let picture = parsed.picture.take();
         let mut current: HashMap<String, String> = HashMap::new();
         for skill in parsed.skills.iter().filter(|s| s.hash.is_none()) {
             if let Some(record) = self.agents.skill(&self.tenant, &skill.name).await? {
@@ -283,11 +284,15 @@ impl Hub {
                 }
             }
         }
+        if let Some(picture) = picture {
+            self.agents.put_picture(&self.tenant, picture, SystemClock.now()).await?;
+        }
         self.save_spec(spec, note).await
     }
 
     /// Create the agent of a spec, or add a version to the one with its slug.
     pub async fn save_spec(&self, spec: AgentSpec, note: Option<String>) -> Result<Imported, HubError> {
+        self.require_picture(&spec.avatar).await?;
         let now = SystemClock.now();
         match self.agents.agent_by_slug(&self.tenant, &spec.slug).await? {
             None => {
@@ -314,6 +319,7 @@ impl Hub {
     /// without a word.
     pub async fn create_agent(&self, spec: AgentSpec, note: Option<String>) -> Result<Imported, HubError> {
         spec.validate().map_err(|e| HubError::new(e.to_string()))?;
+        self.require_picture(&spec.avatar).await?;
         if self.agents.agent_by_slug(&self.tenant, &spec.slug).await?.is_some() {
             return Err(HubError::coded("agent.name_taken", [("slug", spec.slug.to_string())]));
         }
@@ -337,6 +343,28 @@ impl Hub {
             self.agents.put_eval_case(&self.tenant, copy.agent.id, stored.case, SystemClock.now()).await?;
         }
         Ok(copy)
+    }
+
+    /// Check and keep a picture somebody chose; the answer is its name, to put in an avatar.
+    pub async fn put_picture(&self, bytes: Vec<u8>) -> Result<String, HubError> {
+        let picture = Picture::read(bytes)?;
+        Ok(self.agents.put_picture(&self.tenant, picture, SystemClock.now()).await?)
+    }
+
+    /// A picture by its hash, when it is here.
+    pub async fn picture(&self, hash: &str) -> Result<Option<Picture>, HubError> {
+        if !is_picture_hash(hash) {
+            return Ok(None);
+        }
+        Ok(self.agents.picture(&self.tenant, hash).await?)
+    }
+
+    /// An avatar that shows a picture shows one that is here.
+    pub(crate) async fn require_picture(&self, avatar: &Avatar) -> Result<(), HubError> {
+        match &avatar.image {
+            Some(hash) if self.picture(hash).await?.is_none() => Err(HubError::coded("agent.picture_missing", [])),
+            _ => Ok(()),
+        }
     }
 
     /// Hide an agent from lists and pickers, or show it again. Its history and memory stay.
@@ -523,10 +551,23 @@ impl Hub {
         Ok(written)
     }
 
+    /// An agent's file as it reads here: a picture is named by its hash. This is the text to edit on this computer.
+    pub async fn agent_text(&self, slug: &str, version: Option<u32>) -> Result<String, HubError> {
+        let (_, found) = self.agent_version(slug, version).await?;
+        Ok(format::render(&found.spec, Some(found.version)))
+    }
+
     /// An agent version as a Markdown file.
     pub async fn export_agent(&self, slug: &str, version: Option<u32>) -> Result<String, HubError> {
         let (_, found) = self.agent_version(slug, version).await?;
-        Ok(format::render(&found.spec, Some(found.version)))
+        let file = format::render(&found.spec, Some(found.version));
+        match &found.spec.avatar.image {
+            Some(hash) => Ok(match self.picture(hash).await? {
+                Some(picture) => format::embed_picture(&file, &picture),
+                None => file,
+            }),
+            None => Ok(file),
+        }
     }
 
     /// What changed between two versions of an agent.
