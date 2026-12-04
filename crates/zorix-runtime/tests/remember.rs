@@ -107,6 +107,7 @@ async fn offered(engine: Engine, new: NewExecution) -> bool {
     assert_eq!(waiting.state, S::WaitingForApproval);
     let offered = asked(&engine, &waiting).await["rememberable"].as_bool().unwrap();
     let approval = pending_approval(&engine, waiting.id).await;
+    assert_eq!(approval.rememberable, offered);
     if !offered {
         let decision = answer(true, false, true, approval.call_hash.clone());
         let refused = engine.decide(&local(), waiting.id, approval.id, decision).await;
@@ -176,9 +177,7 @@ async fn a_tool_only_a_person_approves_is_never_offered() {
     let tools = Arc::new(InMemoryToolRegistry::new());
     tools.register(Arc::new(PersonOnly(spec))).unwrap();
     let model = ScriptedModel::new([Turn::call("memory.remember", json!({})), Turn::Say("done".into())]);
-    let engine = Engine::builder(Arc::new(MemoryRepository::new()), Arc::new(model))
-        .tools(tools)
-        .config(fast_config())
-        .build();
+    let engine =
+        Engine::builder(Arc::new(MemoryRepository::new()), Arc::new(model)).tools(tools).config(fast_config()).build();
     assert!(!offered(engine, as_agent("memory.remember", binding(|_| {}))).await);
 }

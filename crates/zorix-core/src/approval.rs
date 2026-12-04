@@ -72,6 +72,9 @@ pub struct Approval {
     pub decided_by: Option<String>,
     /// The answer's note.
     pub note: Option<String>,
+    /// Whether "approve, and do not ask again" would change anything for this call, as the policy saw it when it asked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rememberable: bool,
 }
 
 /// The hash that identifies a call: SHA-256 of the tool id and the arguments in canonical JSON (sorted keys, no spaces).

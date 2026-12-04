@@ -885,7 +885,9 @@ impl ExecutionEngine for Engine {
                 ));
             }
             let tool = self.inner.tools.get(&pending.tool);
-            if !tool.is_some_and(|t| self.would_stop_asking(&current, t.spec(), &pending.arguments)) {
+            if !pending.rememberable
+                || !tool.is_some_and(|t| self.would_stop_asking(&current, t.spec(), &pending.arguments))
+            {
                 return Err(Error::InvalidInput(format!(
                     "{} would ask again whatever you answer here, so approve this call alone.",
                     pending.tool
@@ -1108,6 +1110,8 @@ impl Engine {
             decided_at: None,
             decided_by: None,
             note: None,
+            // Running something again that may have finished is asked each time.
+            rememberable: false,
         };
         record.status = ToolCallStatus::AwaitingApproval;
         self.update(id, |execution, now| {

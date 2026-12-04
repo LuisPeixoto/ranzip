@@ -1097,6 +1097,7 @@ impl Run {
                     decided_at: None,
                     decided_by: None,
                     note: None,
+                    rememberable: self.engine.would_stop_asking(&self.exec, &spec, &call.arguments),
                 };
                 self.wait_for(approval, true).await
             }
@@ -1122,9 +1123,7 @@ impl Run {
                 "call_hash": approval.call_hash,
                 "reason": approval.reason,
                 "person_only": self.engine.inner.tools.get(&approval.tool).is_some_and(|t| t.spec().approval_by_person_only),
-                "rememberable": self.engine.inner.tools.get(&approval.tool).is_some_and(|t| {
-                    self.engine.would_stop_asking(&self.exec, t.spec(), &approval.arguments)
-                }),
+                "rememberable": approval.rememberable,
                 "source": self.engine.inner.tools.get(&approval.tool).map(|t| t.spec().source.label()),
                 "definition_hash": self.exec.tool_pins.iter().flatten().find(|p| p.spec.id == approval.tool).map(|p| p.hash.clone()),
                 "summary": self.engine.inner.tools.get(&approval.tool).and_then(|t| t.describe_call(&approval.arguments)),

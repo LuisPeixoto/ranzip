@@ -226,6 +226,7 @@ pub async fn records_are_replaced_by_id<R: ExecutionRepository>(repo: &R) {
         decided_at: None,
         decided_by: None,
         note: None,
+        rememberable: false,
     };
 
     let mut first = Commit::new(execution.clone(), 1);

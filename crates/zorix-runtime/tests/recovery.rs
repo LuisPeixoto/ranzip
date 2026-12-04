@@ -122,6 +122,7 @@ async fn a_crash_during_a_tool_that_may_not_be_repeated_asks_a_person_before_run
     assert_eq!(again.count(), 0, "not run again without a decision");
     let approval = pending_approval(&second, started.id).await;
     assert!(approval.reason.contains("not known whether it finished"), "{}", approval.reason);
+    assert!(!approval.rememberable, "running something again is asked each time");
     let events = second.events(&local(), started.id, 0).await.unwrap();
     assert!(events.iter().any(|e| e.payload["outcome_unknown"] == json!(true)));
 
