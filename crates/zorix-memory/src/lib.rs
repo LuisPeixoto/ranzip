@@ -8,6 +8,7 @@ pub mod attach;
 pub mod doc;
 pub mod embedder;
 pub mod fusion;
+pub mod graph;
 pub mod index;
 pub mod learn;
 pub mod ops;
