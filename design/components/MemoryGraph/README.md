@@ -10,6 +10,7 @@ by its own small physics.
   *replaced*, accent for *related*, thin dashed accent for *alike in meaning*.
 - The selected node has an accent ring, the one the keyboard is on a ring in `fg`. Pointing at a node keeps its neighbours and
   fades the rest, and names it in full; its words are drawn last, over everything.
-- Owners are always named, subjects and conversations only when there is room.
+- Owners are always named, over every shape; subjects and conversations only when there is room.
 - It is a focusable region: arrows move, Enter selects, Escape clears, + and − zoom, 0 fits. What the arrows reach is
-  announced. With reduced motion the layout is settled before the first frame.
+  announced. With reduced motion the graph is drawn only once the layout has come to rest, worked out in short slices so
+  the screen stays awake.
