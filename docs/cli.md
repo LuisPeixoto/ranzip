@@ -30,7 +30,7 @@ Starts an activity and follows it until it finishes, needs you, or you press Ctr
 | `--allow <TOOL>` | Let the run use a tool (an id, or a prefix ending in `*`). Repeat for more |
 | `--allow-all-tools` | Let the run use every built-in tool. Tools that change things still ask first |
 | `--allow 'mcp.<server>.*'` | Let the run use the tools of an MCP server (each tool still asks first; see [MCP](mcp.md)) |
-| `--allow-http HOST`, `--allow-repo REPO[:write]`, `--allow-jira KEY[:write]`, `--allow-chat CHANNEL[:write]`, `--allow-db NAME[:write]`, `--allow-code LANGUAGE` | What the run may reach beyond its own tools: each gives the permission on the resource **and** the right to use the tools that reach it ([integrations](integrations.md)). Writes always ask |
+| `--allow-http HOST`, `--allow-repo REPO[:write]`, `--allow-jira KEY[:write]`, `--allow-chat CHANNEL[:write]`, `--allow-db NAME[:write]`, `--allow-code LANGUAGE` | What the run may reach beyond its own tools: each gives the permission on the resource **and** the right to use the tools that reach it ([integrations](integrations.md)). Writes ask, unless the agent's permissions let them run |
 | `--workspace <DIR>` | The folder file tools are confined to |
 | `--allow-git BRANCH[:write]`, `--allow-git-push REMOTE/BRANCH` | The [git tools](tools.md#git) on the workspace's repository. Every push asks |
 | `--allow-read <PATTERN>`, `--allow-write <PATTERN>` | Paths file tools may read or write, relative to the workspace (`*`, `docs/*`) |
