@@ -179,9 +179,15 @@ export function step(layout: Layout, nodes: GraphNode[], edges: GraphEdge[], hea
 export const COOLING = 0.985;
 export const COLD = 0.02;
 
-/** Run the simulation to rest at once, for those who asked for less motion. */
-export function settle(layout: Layout, nodes: GraphNode[], edges: GraphEdge[]): void {
-  for (let heat = 1; heat > COLD; heat *= COOLING) step(layout, nodes, edges, heat);
+/** Run the simulation without drawing it until it rests or `more` says to stop for now. Returns the heat that is left. */
+export function advance(layout: Layout, nodes: GraphNode[], edges: GraphEdge[], heat: number, more: () => boolean = () => true): number {
+  let left = heat;
+  while (left > COLD) {
+    step(layout, nodes, edges, left);
+    left *= COOLING;
+    if (!more()) break;
+  }
+  return left;
 }
 
 /** The view that shows every node inside `width` × `height`. */

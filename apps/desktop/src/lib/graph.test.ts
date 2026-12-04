@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GraphEdge, GraphNode, MemoryGraphData } from "./api.ts";
-import { COLD, firstDay, firstFilters, fit, hit, matches, neighbours, place, settle, shown, step, toward, weekOf, WEEK, zoomAt, type Layout } from "./graph.ts";
+import { COLD, advance, firstDay, firstFilters, fit, hit, matches, neighbours, place, shown, step, toward, weekOf, WEEK, zoomAt, type Layout } from "./graph.ts";
 
 const node = (id: string, kind: GraphNode["kind"], over: Partial<GraphNode> = {}): GraphNode => ({ id, kind, label: id, at: 0, owner: "", memory: null, run: null, count: 0, ...over });
 const memory = (id: string, at: number, over: Partial<NonNullable<GraphNode["memory"]>> = {}) =>
@@ -50,11 +50,22 @@ test("searching, neighbours, weeks and the first day", () => {
 test("the layout comes to the same rest every time, with nothing on top of anything", () => {
   const run = () => {
     const layout = place(new Map(), graph.nodes, graph.edges);
-    settle(layout, graph.nodes, graph.edges);
+    advance(layout, graph.nodes, graph.edges, 1);
     return layout;
   };
   const a = run();
   assert.deepEqual(a, run());
+  // In slices, as the screen does it for those who asked for less motion, it ends in the same place.
+  const sliced = place(new Map(), graph.nodes, graph.edges);
+  let heat = 1;
+  let slices = 0;
+  while (heat > COLD) {
+    let steps = 7;
+    heat = advance(sliced, graph.nodes, graph.edges, heat, () => (steps -= 1) > 0);
+    slices += 1;
+  }
+  assert.ok(slices > 1);
+  assert.deepEqual(sliced, a);
   const bodies = [...a.values()];
   for (const [i, p] of bodies.entries()) {
     assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && Math.hypot(p.vx, p.vy) < 1);
