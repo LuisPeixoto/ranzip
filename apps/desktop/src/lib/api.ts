@@ -166,7 +166,7 @@ export interface MemoryRow {
   scope_label: string;
   subject: string | null;
   content: string;
-  status: "active" | "replaced" | "expired";
+  status: "active" | "waiting" | "replaced" | "expired";
   replaced_by: string | null;
   by: string;
   proposed_in: string | null;

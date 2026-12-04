@@ -120,6 +120,7 @@ fn until(text: &str) -> Result<Timestamp, CliError> {
 
 fn describe(item: &MemoryItem, now: Timestamp, names: &AgentNames) -> String {
     let status = match (item.status, item.superseded_by, item.valid_until) {
+        (zorix_core::MemoryStatus::Waiting, _, _) => "  (waiting for you)".to_string(),
         (zorix_core::MemoryStatus::Superseded, Some(by), _) => format!("  (replaced by m:{by})"),
         (zorix_core::MemoryStatus::Superseded, None, _) => "  (replaced)".to_string(),
         (_, _, Some(until)) if until.millis() <= now.millis() => "  (expired)".to_string(),
@@ -208,7 +209,11 @@ async fn add(home: &Path, tenant: &TenantId, printer: Printer, args: MemoryAddAr
     let names = AgentNames::load(&ctx, tenant).await?;
     let new = NewMemory {
         scope: names.resolve(&args.scope)?,
-        kind: if args.kind == crate::cli::KindArg::Fact { MemoryKind::Fact } else { MemoryKind::Preference },
+        kind: match args.kind {
+            crate::cli::KindArg::Fact => MemoryKind::Fact,
+            crate::cli::KindArg::Preference => MemoryKind::Preference,
+            crate::cli::KindArg::Learning => MemoryKind::Learning,
+        },
         subject: args.subject,
         content: text,
         valid_until: args.until.as_deref().map(until).transpose()?,

@@ -1563,6 +1563,8 @@ pub enum KindArg {
     Fact,
     /// How you want things done.
     Preference,
+    /// Something found out by doing the work.
+    Learning,
 }
 
 /// Options for `memory add`.

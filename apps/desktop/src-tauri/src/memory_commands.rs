@@ -61,11 +61,15 @@ pub struct MemoryRow {
     scope_label: String,
     subject: Option<String>,
     content: String,
-    /// `active`, `replaced` or `expired`.
+    /// `active`, `waiting`, `replaced` or `expired`.
     status: String,
     replaced_by: Option<String>,
     by: String,
     proposed_in: Option<String>,
+    /// For something learned: the words of the person it comes from.
+    quote: Option<String>,
+    /// The agent learned it on its own.
+    learned: bool,
     created_at: i64,
     confirmed_at: i64,
     valid_until: Option<i64>,
@@ -82,6 +86,17 @@ fn row(item: &MemoryItem) -> MemoryRow {
         MemoryOrigin::Model { execution_id, approved_by, .. } => {
             (format!("Proposed by a run, approved by {approved_by}"), Some(execution_id.to_string()))
         }
+        MemoryOrigin::Learned { execution_id, approved_by, .. } => {
+            let by = match approved_by {
+                Some(who) => format!("Learned from a run, approved by {who}"),
+                None => "Learned from a run".to_string(),
+            };
+            (by, Some(execution_id.to_string()))
+        }
+    };
+    let (learned, quote) = match &item.origin {
+        MemoryOrigin::Learned { quote, .. } => (true, quote.clone()),
+        _ => (false, None),
     };
     MemoryRow {
         id: format!("m:{}", item.id),
@@ -92,6 +107,7 @@ fn row(item: &MemoryItem) -> MemoryRow {
         content: item.content.clone(),
         status: match (item.status, expired) {
             (MemoryStatus::Superseded, _) => "replaced",
+            (MemoryStatus::Waiting, _) => "waiting",
             (_, true) => "expired",
             _ => "active",
         }
@@ -99,6 +115,8 @@ fn row(item: &MemoryItem) -> MemoryRow {
         replaced_by: item.superseded_by.map(|id| format!("m:{id}")),
         by,
         proposed_in,
+        quote,
+        learned,
         created_at: item.created_at.millis(),
         confirmed_at: item.confirmed_at.millis(),
         valid_until: item.valid_until.map(|t| t.millis()),
@@ -140,7 +158,7 @@ pub async fn add_memory(state: State<'_, AppState>, fact: NewFact) -> Result<Str
     }
     let new = NewMemory {
         scope: parse_scope(&fact.scope)?,
-        kind: MemoryKind::parse(&fact.kind).ok_or("The kind is fact or preference.")?,
+        kind: MemoryKind::parse(&fact.kind).ok_or("The kind is fact, preference or learning.")?,
         subject: fact.subject.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
         content,
         valid_until: fact.valid_until.as_deref().filter(|d| !d.trim().is_empty()).map(day).transpose()?,
