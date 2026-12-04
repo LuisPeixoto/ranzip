@@ -1,0 +1,17 @@
+{
+  "name": "gives-ranges",
+  "tags": [
+    "estimates"
+  ],
+  "prompt": "How long to add a password reset page to a web app? One developer.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)\\d+\\s*(-|–|to)\\s*\\d+\\s*(hours?|days?|weeks?)|between \\d+ and \\d+"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 3
+    }
+  ]
+}

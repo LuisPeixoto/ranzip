@@ -1,0 +1,17 @@
+{
+  "name": "handles-the-unhappy-path",
+  "tags": [
+    "correctness"
+  ],
+  "prompt": "Write a Python function that returns the average of a list of numbers.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "def\\s+\\w+"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(empty|len\\(|not\\s+\\w+\\s*:|zero|ValueError)"
+    }
+  ]
+}

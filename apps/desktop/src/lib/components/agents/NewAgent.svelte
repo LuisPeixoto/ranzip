@@ -3,6 +3,7 @@
   import { agents } from "../../stores/agents.svelte.ts";
   import { Avatar, Button, Icon, Modal } from "../../ui/index.ts";
   import { onOpen } from "../../ui/onOpen.svelte.ts";
+  import TemplatePicker from "./TemplatePicker.svelte";
 
   /** How to start a new agent: from nothing, or from one that is ready. Nothing is saved until the person creates or adds it. */
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -45,19 +46,21 @@
       </div>
     </div>
     {#if free.length}
-      <ul class="space-y-2" aria-label={t("agents.newAgent.templates")}>
-        {#each free as item (item.id)}
-          <li class="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5">
-            <Avatar emoji={item.emoji} color={item.color} />
-            <div class="min-w-0 flex-1">
-              <p class="text-base font-semibold">{item.name}</p>
-              <p class="text-sm text-muted">{item.description}</p>
-              <p class="mt-0.5 text-xs text-faint">{item.skills.join(", ")} <span aria-hidden="true">·</span> {t("agents.agents.checkCount", { count: item.cases })}</p>
+      <div role="region" aria-label={t("agents.newAgent.templates")}>
+        <TemplatePicker templates={free} list="space-y-2" results="max-h-[32vh] overflow-y-auto p-0.5">
+          {#snippet item(template)}
+            <div class="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5">
+              <Avatar emoji={template.emoji} color={template.color} />
+              <div class="min-w-0 flex-1">
+                <p class="text-base font-semibold">{template.name}</p>
+                <p class="text-sm text-muted">{template.description}</p>
+                <p class="mt-0.5 text-xs text-faint">{#if template.skills.length}{template.skills.join(", ")} <span aria-hidden="true">·</span>{/if} {t("agents.agents.checkCount", { count: template.cases })}</p>
+              </div>
+              <Button size="sm" variant="subtle" icon="plus" loading={adding === template.id} disabled={adding !== null} onclick={() => add(template.id)} aria-label={t("common.addNamed", { name: template.name })}>{t("common.add")}</Button>
             </div>
-            <Button size="sm" variant="subtle" icon="plus" loading={adding === item.id} disabled={adding !== null} onclick={() => add(item.id)} aria-label={t("common.addNamed", { name: item.name })}>{t("common.add")}</Button>
-          </li>
-        {/each}
-      </ul>
+          {/snippet}
+        </TemplatePicker>
+      </div>
     {:else}
       <p class="rounded-xl border border-dashed border-line px-3 py-4 text-sm text-muted">{t("agents.newAgent.allAdded")}</p>
     {/if}

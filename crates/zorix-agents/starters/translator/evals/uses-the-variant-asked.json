@@ -1,0 +1,17 @@
+{
+  "name": "uses-the-variant-asked",
+  "tags": [
+    "variants"
+  ],
+  "prompt": "Translate into Brazilian Portuguese: 'Save the file on your phone.'",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)celular"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)arquivo"
+    }
+  ]
+}

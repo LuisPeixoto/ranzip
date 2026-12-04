@@ -1,0 +1,17 @@
+{
+  "name": "offers-choices",
+  "tags": [
+    "craft"
+  ],
+  "prompt": "Give me headlines for a page about a backup tool.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?im)^\\s*(\\d[.)]|[-*•])\\s+.+(.|\\n)*^\\s*(\\d[.)]|[-*•])\\s+.+"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)back"
+    }
+  ]
+}

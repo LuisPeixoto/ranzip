@@ -572,11 +572,10 @@ async fn add(hub: &Hub, printer: Printer, args: AgentAddArgs) -> Result<Exit, Cl
     } else {
         report(printer, "Added", &done.imported)?;
         let names: Vec<&str> = done.skills.iter().map(|s| s.name.as_str()).collect();
+        let skills = if names.is_empty() { String::new() } else { format!("Skills: {}. ", names.join(", ")) };
         eprintln!(
-            "Skills: {}. Evaluation cases: {}. Try it: zorix run --agent {} \"…\"",
-            names.join(", "),
-            done.cases,
-            done.imported.agent.slug
+            "{skills}Evaluation cases: {}. Try it: zorix run --agent {} \"…\"",
+            done.cases, done.imported.agent.slug
         );
     }
     Ok(Exit::Done)
@@ -587,13 +586,18 @@ async fn templates(hub: &Hub, printer: Printer) -> Result<Exit, CliError> {
     if printer.json {
         let rows: Vec<_> = all
             .iter()
-            .map(|t| json!({"template": t.id, "name": t.name, "description": t.description, "skills": t.skills, "cases": t.cases, "installed": t.installed}))
+            .map(|t| json!({"template": t.id, "category": t.category.id(), "name": t.name, "description": t.description, "skills": t.skills, "cases": t.cases, "installed": t.installed}))
             .collect();
         print_json(&rows)?;
     } else {
+        let mut under = None;
         for t in &all {
+            if under != Some(t.category) {
+                println!("{}{}", if under.is_some() { "\n" } else { "" }, t.category.name());
+                under = Some(t.category);
+            }
             println!(
-                "{:<14} {} {:<14} {}{}",
+                "  {:<17} {} {:<18} {}{}",
                 t.id,
                 t.emoji,
                 t.name,

@@ -1,0 +1,21 @@
+{
+  "name": "writes-testable-criteria",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "We want users to be able to export their reports as PDF. Write the brief.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)acceptance"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)out of scope|not in scope|non-goals"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)\\bgiven\\b|\\bwhen\\b"
+    }
+  ]
+}

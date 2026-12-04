@@ -90,7 +90,13 @@ fn templates_are_listed_added_once_and_shown_with_their_skills_and_cases() {
     let home = Home::new();
     let listed = home.json(&["agent", "templates"]);
     let ids: Vec<&str> = listed.as_array().unwrap().iter().map(|t| t["template"].as_str().unwrap()).collect();
-    assert_eq!(ids, ["researcher", "code-reviewer", "data-analyst", "research-lead", "writer"]);
+    assert_eq!(ids.len(), 17);
+    for id in ["researcher", "code-reviewer", "data-analyst", "research-lead", "writer", "support", "sql-analyst"] {
+        assert!(ids.contains(&id), "{id}: {ids:?}");
+    }
+    assert!(listed.as_array().unwrap().iter().all(|t| t["category"].as_str().is_some_and(|c| !c.is_empty())));
+    let (out, _) = home.ok(&["agent", "templates"]);
+    assert!(out.starts_with("Engineering\n") && out.contains("\nResearch and support\n"), "{out}");
     assert!(home.ok(&["agent", "list"]).1.contains("No agents yet"));
 
     let added = home.json(&["agent", "add", "--template", "researcher"]);
@@ -118,6 +124,8 @@ fn templates_are_listed_added_once_and_shown_with_their_skills_and_cases() {
 
     // A copy under another name.
     home.ok(&["agent", "add", "--template", "researcher", "--as", "my-researcher"]);
+    let (_, notes) = home.ok(&["agent", "add", "--template", "translator"]);
+    assert!(notes.contains("Evaluation cases: 3") && !notes.contains("Skills:"), "{notes}");
     assert!(home.ok(&["agent", "list"]).0.contains("my-researcher"));
 }
 

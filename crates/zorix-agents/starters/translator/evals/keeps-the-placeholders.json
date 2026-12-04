@@ -1,0 +1,24 @@
+{
+  "name": "keeps-the-placeholders",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Translate into Spanish: 'Hello {name}, you have {count} new messages. Run `zorix run list`.'",
+  "checks": [
+    {
+      "kind": "contains",
+      "text": "{name}",
+      "ignore_case": false
+    },
+    {
+      "kind": "contains",
+      "text": "{count}",
+      "ignore_case": false
+    },
+    {
+      "kind": "contains",
+      "text": "`zorix run list`",
+      "ignore_case": false
+    }
+  ]
+}

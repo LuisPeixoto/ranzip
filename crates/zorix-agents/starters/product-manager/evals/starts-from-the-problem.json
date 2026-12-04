@@ -1,0 +1,21 @@
+{
+  "name": "starts-from-the-problem",
+  "tags": [
+    "discovery"
+  ],
+  "prompt": "Add AI to our product.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(problem|who|users?)"
+    },
+    {
+      "kind": "regex",
+      "pattern": "\\?"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 3
+    }
+  ]
+}

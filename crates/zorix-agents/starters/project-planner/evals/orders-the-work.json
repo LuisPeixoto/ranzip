@@ -1,0 +1,17 @@
+{
+  "name": "orders-the-work",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Plan the launch of a company newsletter.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(depend|after|before|first|then)"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)risk"
+    }
+  ]
+}

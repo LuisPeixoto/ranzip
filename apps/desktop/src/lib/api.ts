@@ -946,8 +946,12 @@ export interface Saved {
   changed: boolean;
 }
 
+/** The kind of work a ready-made agent does. */
+export type TemplateCategory = "engineering" | "product" | "data" | "writing" | "research";
+
 export interface Template {
   id: string;
+  category: TemplateCategory;
   name: string;
   description: string;
   emoji: string;

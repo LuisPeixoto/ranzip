@@ -4,17 +4,32 @@
 use std::collections::HashSet;
 
 use zorix_agents::skills::frontmatter::parse_skill_md;
-use zorix_agents::starters::{all, get};
+use zorix_agents::starters::{Category, all, get};
 use zorix_agents::{SkillLibrary, format};
 use zorix_core::access::compile_access;
 use zorix_core::{AgentPermissions, EvalCase, PermissionLevel, Timestamp};
 
 #[test]
-fn there_are_five_starters_with_distinct_ids() {
+fn there_are_seventeen_starters_with_distinct_ids_grouped_by_kind_of_work() {
     let ids: Vec<&str> = all().iter().map(|s| s.id).collect();
-    assert_eq!(ids, ["researcher", "code-reviewer", "data-analyst", "research-lead", "writer"]);
-    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 5);
+    assert_eq!(ids.len(), 17);
+    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 17);
     assert!(get("writer").is_some() && get("nope").is_none());
+    // Grouped: the categories appear in their order, each in one block, and none is empty.
+    let mut blocks: Vec<Category> = all().iter().map(|s| s.category).collect();
+    blocks.dedup();
+    assert_eq!(blocks, Category::ALL);
+}
+
+#[test]
+fn no_two_starters_share_a_name_and_every_description_fits_a_card() {
+    let mut names = HashSet::new();
+    for starter in all() {
+        let spec = format::parse(starter.agent).unwrap().spec;
+        assert!(names.insert(spec.name.clone()), "{}", spec.name);
+        assert!((20..=130).contains(&spec.description.chars().count()), "{}: {}", starter.id, spec.description);
+        assert!(spec.instructions.chars().count() > 300, "{} has real instructions", starter.id);
+    }
 }
 
 #[test]

@@ -1,0 +1,21 @@
+{
+  "name": "plans-the-edge-cases",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Plan the tests for a sign-up form with an email field and a password of at least 8 characters.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(empty|blank|missing)"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)(7|seven|short|boundary|limit|too long|maximum)"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)expected"
+    }
+  ]
+}

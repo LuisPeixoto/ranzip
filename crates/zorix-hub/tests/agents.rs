@@ -1,6 +1,7 @@
 //! The hub's agent operations: a file in, a version out; the same file again changes nothing; a run is built from a version.
 
 use std::sync::Arc;
+use zorix_agents::starters;
 
 use zorix_agents::{AgentAsk, ModelResolver};
 use zorix_core::{AgentSlug, AgentStore, PermissionLevel, SkillFile, SkillRecord, TenantId, Timestamp};
@@ -175,9 +176,12 @@ async fn the_templates_are_listed_and_installing_one_brings_its_skills_cases_and
     let before = hub.templates().await.unwrap();
     assert_eq!(
         before.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
-        ["researcher", "code-reviewer", "data-analyst", "research-lead", "writer"]
+        starters::all().iter().map(|s| s.id).collect::<Vec<_>>()
     );
-    assert!(before.iter().all(|t| !t.installed && t.cases >= 3 && !t.skills.is_empty() && !t.description.is_empty()));
+    assert!(before.iter().all(|t| !t.installed && t.cases >= 3 && !t.description.is_empty()));
+    for id in ["researcher", "code-reviewer", "data-analyst", "research-lead", "writer"] {
+        assert!(before.iter().any(|t| t.id == id && !t.skills.is_empty()), "{id} comes with its skill");
+    }
 
     let done = hub.add_template("data-analyst", None).await.unwrap();
     assert!(done.imported.created);
@@ -222,9 +226,11 @@ async fn every_template_installs_and_makes_a_run_that_carries_its_skill_tools() 
             .unwrap_or_else(|e| panic!("{}: {e}", info.id));
         let binding = new.agent.as_ref().unwrap();
         assert_eq!((binding.slug.as_str(), binding.version), (info.id.as_str(), 1));
-        assert_eq!(binding.skills.len(), 1);
-        assert!(new.request.instructions.as_deref().unwrap_or("").contains("<available_skills>"), "{}", info.id);
-        assert!(new.grants.allows(&zorix_core::Permission::use_tool("skill.load")), "{}", info.id);
+        assert_eq!(binding.skills.len(), info.skills.len());
+        let carries = !info.skills.is_empty();
+        let instructions = new.request.instructions.as_deref().unwrap_or("");
+        assert_eq!(instructions.contains("<available_skills>"), carries, "{}", info.id);
+        assert_eq!(new.grants.allows(&zorix_core::Permission::use_tool("skill.load")), carries, "{}", info.id);
     }
 }
 
