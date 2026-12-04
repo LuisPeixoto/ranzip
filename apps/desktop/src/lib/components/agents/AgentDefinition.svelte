@@ -2,11 +2,14 @@
   import { t } from "../../i18n/index.ts";
   import { untrack } from "svelte";
 
+  import { settle } from "../../access.ts";
   import { type AgentDetail, type AgentSpec, agentSave, errorText } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Avatar, Button, Callout, Card, Chip, Field, Input, Select, Switch, Textarea } from "../../ui/index.ts";
+  import AccessEditor from "./access/AccessEditor.svelte";
+  import ModelAllowList from "./access/ModelAllowList.svelte";
 
   let { detail }: { detail: AgentDetail } = $props();
 
@@ -16,16 +19,9 @@
   let saving = $state(false);
   let error = $state<string | null>(null);
 
-  // One entry per line in the text boxes; the spec keeps lists.
-  const toLines = (list: string[]) => list.join("\n");
-  const fromLines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
-  let toolsText = $state(untrack(() => toLines(detail.version.spec.tools)));
-  let accessText = $state(untrack(() => toLines(detail.version.spec.access)));
-  let allowedText = $state(untrack(() => toLines(detail.version.spec.models.allowed)));
-
   const current = $derived(clone(detail.version.spec));
-  const draft = $derived<AgentSpec>({ ...spec, tools: fromLines(toolsText), access: fromLines(accessText), models: { ...spec.models, allowed: fromLines(allowedText) } });
-  const dirty = $derived(JSON.stringify(draft) !== JSON.stringify(current));
+  const dirty = $derived(JSON.stringify(spec) !== JSON.stringify(current));
+  const apply = (next: AgentSpec) => (spec = settle(next, current));
 
   const emojis = ["🤖", "🔎", "🧐", "📊", "✍️", "🛠️", "📚", "🧪", "🧭", "💡", "🔒", "🚀"];
   const colors = ["accent", "info", "ok", "warn", "err", "muted"];
@@ -34,7 +30,7 @@
     saving = true;
     error = null;
     try {
-      const saved = await agentSave(draft, note);
+      const saved = await agentSave(spec, note);
       toast.ok(saved.changed ? t("agents.agentDefinition.savedAsV", { version: saved.version }) : t("agents.agentDefinition.nothingChanged"));
       note = "";
       await agents.reload();
@@ -47,9 +43,6 @@
 
   function reset() {
     spec = clone(detail.version.spec);
-    toolsText = toLines(spec.tools);
-    accessText = toLines(spec.access);
-    allowedText = toLines(spec.models.allowed);
     error = null;
   }
   const num = (e: Event) => Number((e.target as HTMLInputElement).value);
@@ -62,7 +55,7 @@
     <Card title={t("agents.agentDefinition.whoItIs")} icon="user">
       <div class="space-y-4">
         <div class="flex items-center gap-4">
-          <Avatar emoji={draft.avatar.emoji} color={draft.avatar.color} size="xl" />
+          <Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} size="xl" />
           <div class="min-w-0 flex-1 space-y-2">
             <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("agents.agentDefinition.face")}>
               {#each emojis as e (e)}
@@ -102,22 +95,11 @@
             </Select>
           {/snippet}
         </Field>
-        <Field label={t("agents.agentDefinition.modelsItMayUse")} hint={t("agents.agentDefinition.onePerLineProvider")}>
-          {#snippet children(f)}<Textarea id={f.id} rows={3} mono bind:value={allowedText} placeholder={t("agents.agentDefinition.anthropicOllama")} />{/snippet}
-        </Field>
+        <ModelAllowList allowed={spec.models.allowed} onchange={(allowed) => apply({ ...spec, models: { ...spec.models, allowed } })} />
       </div>
     </Card>
 
-    <Card title={t("agents.agentDefinition.whatItMayDo")} icon="shield">
-      <div class="space-y-4">
-        <Field label={t("agents.agentDefinition.tools")} hint={t("agents.agentDefinition.onePerLineA")}>
-          {#snippet children(f)}<Textarea id={f.id} rows={3} mono bind:value={toolsText} placeholder={t("agents.agentDefinition.memorySearchMath")} />{/snippet}
-        </Field>
-        <Field label={t("agents.agentDefinition.access")} hint={t("agents.agentDefinition.onePerLineHttp")}>
-          {#snippet children(f)}<Textarea id={f.id} rows={4} mono bind:value={accessText} placeholder={"http:en.wikipedia.org\ncode:python"} />{/snippet}
-        </Field>
-      </div>
-    </Card>
+    <AccessEditor {spec} onchange={apply} />
 
     <Card title={t("agents.agentDefinition.limitsAndMemory")} icon="sliders">
       <div class="grid gap-4 sm:grid-cols-2">
