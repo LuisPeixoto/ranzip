@@ -1,6 +1,7 @@
 //! The commands behind the Agents screens: agents and their versions, skills, evaluations, conversations and live text.
 //! Like every command they return plain text errors and decide nothing the hub, the store or the engine does not decide.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 use zorix_agents::diff::Change as Line;
 use zorix_agents::evals::{EvalOptions, Evaluator, compare};
 use zorix_agents::{AgentAsk, AgentCard};
+use zorix_core::TemplateWords;
 use zorix_core::{
     Agent, AgentConversation, AgentSlug, AgentSpec, AgentStore, AgentVersion, Approval, ConversationId, EraseReport,
     EvalCase, EvalRun, EvalRunId, Execution, ExecutionEngine, ExecutionId, ListFilter, LiveEvent, SkillRecord,
@@ -346,9 +348,11 @@ pub async fn agent_add_template(
     state: State<'_, AppState>,
     id: String,
     rename: Option<String>,
+    words: Option<TemplateWords>,
 ) -> Result<Saved, UiError> {
     let rename = rename.filter(|r| !r.trim().is_empty());
-    services(&state)?.hub.add_template(&id, rename.as_deref()).await.map(|d| d.imported.into()).map_err(text)
+    let words = words.unwrap_or_default();
+    services(&state)?.hub.add_template_as(&id, rename.as_deref(), &words).await.map(|d| d.imported.into()).map_err(text)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1014,8 +1018,15 @@ pub async fn team_templates(state: State<'_, AppState>) -> Result<Vec<TeamTempla
 }
 
 #[tauri::command]
-pub async fn team_add_template(state: State<'_, AppState>, id: String) -> Result<String, UiError> {
-    services(&state)?.hub.add_team_template(&id).await.map(|done| done.team.slug.to_string()).map_err(text)
+pub async fn team_add_template(
+    state: State<'_, AppState>,
+    id: String,
+    words: Option<TemplateWords>,
+    agents: Option<BTreeMap<String, TemplateWords>>,
+) -> Result<String, UiError> {
+    let (words, agents) = (words.unwrap_or_default(), agents.unwrap_or_default());
+    let hub = &services(&state)?.hub;
+    hub.add_team_template_as(&id, &words, &agents).await.map(|done| done.team.slug.to_string()).map_err(text)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

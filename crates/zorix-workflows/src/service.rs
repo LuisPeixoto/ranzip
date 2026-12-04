@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 use zorix_core::{
     AgentSlug, AgentStore, Clock, Confirm, ConnectionKind, Error, IntegrationStore, PeriodBudget, Result, RunState,
-    Service, StepKind, TaskOn, TenantId, Timestamp, WaitKind, Workflow, WorkflowErase, WorkflowId, WorkflowRun,
-    WorkflowRunId, WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowVersion,
+    Service, StepKind, TaskOn, TemplateWords, TenantId, Timestamp, WaitKind, Workflow, WorkflowErase, WorkflowId,
+    WorkflowRun, WorkflowRunId, WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowVersion,
 };
 use zorix_hub::Hub;
 
@@ -580,10 +580,16 @@ impl WorkflowService {
 
     /// Make a workflow from a starter: a draft that is off, for the person to read and publish.
     pub async fn add_template(&self, id: &str) -> Result<Workflow> {
+        self.add_template_as(id, &TemplateWords::default()).await
+    }
+
+    /// [`add_template`](Self::add_template), calling the workflow what the person's language calls it.
+    pub async fn add_template_as(&self, id: &str, words: &TemplateWords) -> Result<Workflow> {
         let (_, text) = TEMPLATES.iter().find(|(name, _)| *name == id).ok_or_else(|| {
             Error::Missing(format!("There is no starter called {id}. `zorix workflow templates` lists them."))
         })?;
-        let file = WorkflowFile::parse(text)?;
+        let mut file = WorkflowFile::parse(text)?;
+        words.apply(&mut file.workflow.name, &mut file.workflow.description);
         self.create(file.slug, file.workflow).await
     }
 

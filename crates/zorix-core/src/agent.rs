@@ -99,6 +99,32 @@ impl From<AgentSlug> for String {
     }
 }
 
+/// What a person's language calls something made from a ready-made template (ADR-0088). Only the words a person reads in lists:
+/// the instructions stay as the template writes them, which is what its evaluation cases were written against.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TemplateWords {
+    /// The name, when it differs from the template's.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The description, when it differs from the template's.
+    #[serde(default)]
+    pub description: Option<String>,
+}
+
+impl TemplateWords {
+    /// Put these words over a template's own. Blank words change nothing; lengths are checked with the rest of what is made.
+    pub fn apply(&self, name: &mut String, description: &mut String) {
+        let given =
+            |word: &Option<String>| word.as_deref().map(str::trim).filter(|w| !w.is_empty()).map(str::to_string);
+        if let Some(word) = given(&self.name) {
+            *name = word;
+        }
+        if let Some(word) = given(&self.description) {
+            *description = word;
+        }
+    }
+}
+
 /// How an agent looks: an emoji and one of the design system's colour names.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Avatar {

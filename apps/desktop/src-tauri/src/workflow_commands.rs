@@ -80,6 +80,7 @@ pub async fn workflow_settings_set(
 // The workflows screens
 
 use serde::Deserialize;
+use zorix_core::TemplateWords;
 use zorix_core::{
     Confirm, Timestamp, WaitId, Workflow, WorkflowErase, WorkflowId, WorkflowRun, WorkflowRunId, WorkflowSlug,
     WorkflowSpec, WorkflowStore, WorkflowWait,
@@ -318,9 +319,13 @@ pub struct Added {
 }
 
 #[tauri::command]
-pub async fn workflow_add_template(state: State<'_, AppState>, template: String) -> Result<Added, UiError> {
+pub async fn workflow_add_template(
+    state: State<'_, AppState>,
+    template: String,
+    words: Option<TemplateWords>,
+) -> Result<Added, UiError> {
     let service = &state.services()?.workflows.service;
-    let workflow = service.add_template(&template).await.map_err(text)?;
+    let workflow = service.add_template_as(&template, &words.unwrap_or_default()).await.map_err(text)?;
     let missing = service.missing(&workflow.draft).await.map_err(text)?;
     Ok(Added { workflow, missing })
 }
