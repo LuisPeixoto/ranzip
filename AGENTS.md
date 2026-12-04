@@ -19,7 +19,8 @@ apply are met. Say plainly what was not verified; never claim a test ran when it
 
 ## Repository conventions
 
-- Code, comments, docs, commit messages and issues are in **English**.
+- Code, comments, docs, commit messages and issues are in **English**. The only exceptions are the translated catalogues
+  (`messages.<code>.ts`, `backend.<code>.ts`), their glossaries and the translated READMEs ([translating](docs/translating.md)).
 - [Conventional Commits](https://www.conventionalcommits.org): `type(scope): imperative summary`. One purpose per commit.
   Add files by explicit path, never `git add -A`.
 - One branch per piece of work (`feat/…`, `fix/…`, `docs/…`, `test/…`, `ci/…`, `chore/…`), cut from `main`. A fix found on
@@ -37,7 +38,7 @@ CARGO_INCREMENTAL=0 cargo fmt --all --check && cargo clippy --workspace --all-ta
 ```
 
 For interface work, in `apps/desktop`: `npm run check && npm test && npm run build`. From the root:
-`node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node tools/check-docs.mjs`.
+`node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node --experimental-strip-types --no-warnings tools/check-translations.mjs && node tools/check-docs.mjs`.
 Interface text goes in the catalogue, never in a component (see [Text and languages](docs/desktop.md#text-and-languages)).
 
 The crates and the app must build and test on macOS, Windows and Linux. CI runs all three; wait for it before a release.
