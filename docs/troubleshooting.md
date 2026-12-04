@@ -214,6 +214,12 @@ access to write), the site address (Jira Cloud: `https://<name>.atlassian.net`),
 
 `zorix agent list --all` shows every agent, archived ones included; an archived agent still runs by name. Names are lowercase letters, digits and dashes.
 
+## "… did not answer with a draft"
+
+The model answered, but not with the fields of an agent. Try again, or pick a stronger model; a small local model may not keep to a
+shape. The simulated `demo` model cannot draft. A website you expected is missing when its host name is not written in the
+description, and a server when it is off or has no approved tool: both are listed with the draft.
+
 ## "The skill … is not in the library"
 
 An agent file pins skills by hash, and the files are not here. Import the folder (`zorix skill import FOLDER`), or give the folder that came with the file:
