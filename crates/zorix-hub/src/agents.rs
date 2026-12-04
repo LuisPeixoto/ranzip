@@ -9,9 +9,9 @@ use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 
 use serde::Serialize;
 use zorix_core::{
-    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EraseReport, EvalCase, ExecutionEngine, MemoryStore,
-    NewExecution, OrgStore, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock, WorkflowSpec,
-    WorkflowStore,
+    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EraseReport, EvalCase, EvalRunId, ExecutionEngine,
+    MemoryStore, NewExecution, OrgStore, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock,
+    WorkflowSpec, WorkflowStore,
 };
 use zorix_sandbox::container::{PYTHON_IMAGE, container_runtime, ensure_image};
 use zorix_store::SqliteRetention;
@@ -367,6 +367,28 @@ impl Hub {
         }
         self.agents.remove_agent(&self.tenant, agent.id).await?;
         Ok(done)
+    }
+
+    /// Delete an evaluation run with the runs its cases made; only what they cost stays. One whose cases are still going is
+    /// refused: it is cancelled first.
+    pub async fn delete_eval_run(
+        &self,
+        id: EvalRunId,
+        engine: &dyn ExecutionEngine,
+        retention: &SqliteRetention,
+    ) -> Result<EraseReport, HubError> {
+        let gone = || HubError::new("There is no such evaluation run.");
+        let found = self.agents.eval_run(&self.tenant, id).await?.ok_or_else(gone)?;
+        let (ids, going) = retention.eval_roots(&self.tenant, id).await?;
+        if found.status == "running" && going > 0 {
+            return Err(HubError::new("This evaluation is still running. Cancel it first."));
+        }
+        // The record goes first, so an evaluation that is between two cases finds it gone and stops.
+        if !self.agents.remove_eval_run(&self.tenant, id).await? {
+            return Err(gone());
+        }
+        crate::runs::stop_runs(engine, &self.tenant, &ids).await;
+        Ok(retention.erase(&self.tenant, &ids).await?)
     }
 
     /// Delete an agent with its versions and evaluation cases. What it remembered stays until a person forgets it.
