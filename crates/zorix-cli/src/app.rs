@@ -214,6 +214,12 @@ impl App {
         self.hub.manager.shutdown().await;
         self.engine.shutdown().await;
         let _ = self.stack.backfill_operations().await;
+        if let Some(learner) = self.stack.learner()
+            && learner.busy()
+        {
+            eprintln!("zorix: learning from what just ran…");
+            learner.finished().await;
+        }
         // What is queued for the collector is sent before the program ends.
         if let Some(switch) = zorix_hub::telemetry::switch() {
             switch.stop().await;
