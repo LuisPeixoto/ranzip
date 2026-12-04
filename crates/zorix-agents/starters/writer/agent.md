@@ -11,6 +11,8 @@ models:
   allowed: []
 tools: []
 access: []
+permissions:
+  level: read_freely
 skills:
   - "plain-style"
 limits:

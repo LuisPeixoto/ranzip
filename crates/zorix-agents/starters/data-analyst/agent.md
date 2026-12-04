@@ -13,6 +13,8 @@ tools: []
 access:
   - "read:*"
   - "code:python"
+permissions:
+  level: read_freely
 skills:
   - "csv-profiling"
 limits:
