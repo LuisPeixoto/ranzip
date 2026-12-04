@@ -40,7 +40,7 @@
   const TONE = { OK: "ok", INFO: "info", WAIT: "warn", WARN: "warn", ERR: "err" } as const;
 
   const ROW =
-    t("ui.logStream.gridWFullGrid");
+    "grid w-full grid-cols-[5.75rem_2.5rem_6.5rem_minmax(0,1fr)] gap-2.5 px-3 whitespace-nowrap outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-1 focus-visible:ring-accent/60 focus-visible:ring-inset";
 
   function toggle() {
     if (!paused) frozen = lines;

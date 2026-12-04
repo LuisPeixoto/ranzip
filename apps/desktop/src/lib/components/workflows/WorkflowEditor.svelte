@@ -145,7 +145,7 @@
   function onkeydown(event: KeyboardEvent) {
     if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
     const target = event.target as HTMLElement;
-    if (target.matches(tr("workflows.workflowEditor.inputTextareaSelect"))) return;
+    if (target.matches("input, textarea, select")) return;
     event.preventDefault();
     step(event.shiftKey ? "redo" : "undo");
   }

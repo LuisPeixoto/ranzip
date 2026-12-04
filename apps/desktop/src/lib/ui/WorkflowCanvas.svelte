@@ -213,7 +213,7 @@
     } else if ((key === "Delete" || key === "Backspace") && !readonly) {
       event.preventDefault();
       remove();
-    } else if (key.startsWith(t("ui.workflowCanvas.arrow")) && selected && !readonly) {
+    } else if (key.startsWith("Arrow") && selected && !readonly) {
       event.preventDefault();
       const step = spec.steps.find((s) => s.id === selected);
       if (!step) return;

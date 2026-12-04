@@ -1,4 +1,3 @@
-import { t } from "../i18n/index.ts";
 // The one place that maps a tone to Tailwind classes. Class names are written out in full so Tailwind can see them.
 
 export type UiTone = "ok" | "warn" | "err" | "info" | "muted" | "accent";
@@ -8,50 +7,50 @@ const MAP: Record<UiTone, Record<ToneKind, string>> = {
   ok: {
     text: "text-ok",
     dot: "bg-ok",
-    soft: t("ui.tone.bgOk12Text"),
+    soft: "bg-ok/12 text-ok",
     border: "border-ok/40",
-    solid: t("ui.tone.bgOkTextBg"),
-    callout: t("ui.tone.borderOk35Bg"),
+    solid: "bg-ok text-bg",
+    callout: "border-ok/35 bg-ok/8",
   },
   warn: {
     text: "text-warn",
     dot: "bg-warn",
-    soft: t("ui.tone.bgWarn14Text"),
+    soft: "bg-warn/14 text-warn",
     border: "border-warn/45",
-    solid: t("ui.tone.bgWarnTextBg"),
-    callout: t("ui.tone.borderWarn40Bg"),
+    solid: "bg-warn text-bg",
+    callout: "border-warn/40 bg-warn/8",
   },
   err: {
     text: "text-err",
     dot: "bg-err",
-    soft: t("ui.tone.bgErr12Text"),
+    soft: "bg-err/12 text-err",
     border: "border-err/40",
-    solid: t("ui.tone.bgErrTextBg"),
-    callout: t("ui.tone.borderErr35Bg"),
+    solid: "bg-err text-bg",
+    callout: "border-err/35 bg-err/8",
   },
   info: {
     text: "text-info",
     dot: "bg-info",
-    soft: t("ui.tone.bgInfo12Text"),
+    soft: "bg-info/12 text-info",
     border: "border-info/40",
-    solid: t("ui.tone.bgInfoTextBg"),
-    callout: t("ui.tone.borderInfo35Bg"),
+    solid: "bg-info text-bg",
+    callout: "border-info/35 bg-info/8",
   },
   muted: {
     text: "text-muted",
     dot: "bg-faint",
-    soft: t("ui.tone.bgHoverTextMuted"),
+    soft: "bg-hover text-muted",
     border: "border-line",
-    solid: t("ui.tone.bgMutedTextBg"),
-    callout: t("ui.tone.borderLineBgPanel"),
+    solid: "bg-muted text-bg",
+    callout: "border-line bg-panel-2",
   },
   accent: {
     text: "text-accent",
     dot: "bg-accent",
-    soft: t("ui.tone.bgAccentSoftText"),
+    soft: "bg-accent-soft text-accent",
     border: "border-accent/40",
-    solid: t("ui.tone.bgAccentTextAccent"),
-    callout: t("ui.tone.borderAccent35Bg"),
+    solid: "bg-accent text-accent-fg",
+    callout: "border-accent/35 bg-accent-soft",
   },
 };
 

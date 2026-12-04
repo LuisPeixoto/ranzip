@@ -40,11 +40,11 @@
   const tone = $derived((human ? "muted" : ["accent", "ok", "warn", "err", "info", "muted"].includes(color) ? color : "accent") as UiTone);
   // The box is a scale step and the radius a token; the emoji is half the box, as in the design system's 32 px avatar with a 16 px face.
   const sizes = {
-    xs: { box: t("ui.avatar.size5RoundedMd"), px: 20 },
-    sm: { box: t("ui.avatar.size7RoundedLg"), px: 28 },
-    md: { box: t("ui.avatar.size9RoundedXl"), px: 36 },
-    lg: { box: t("ui.avatar.size12Rounded2xl"), px: 48 },
-    xl: { box: t("ui.avatar.size16Rounded2xl"), px: 64 },
+    xs: { box: "size-5 rounded-md", px: 20 },
+    sm: { box: "size-7 rounded-lg", px: 28 },
+    md: { box: "size-9 rounded-xl", px: 36 },
+    lg: { box: "size-12 rounded-2xl", px: 48 },
+    xl: { box: "size-16 rounded-2xl", px: 64 },
   };
 </script>
 
