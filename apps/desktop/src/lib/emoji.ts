@@ -52,6 +52,12 @@ export const FACES: [face: string, words: Key][] = [
   ["🦜", "emoji.parrot"],
 ];
 
+/** The face in what was typed or pasted: its first sign as a person sees it, if it fits in a definition (eight characters). */
+export function typedFace(typed: string): string | null {
+  const first = new Intl.Segmenter().segment(typed.trim())[Symbol.iterator]().next().value?.segment;
+  return first && [...first].length <= 8 ? first : null;
+}
+
 /** The faces whose words start with what was typed; all of them when nothing was. `words` gives a face's words. */
 export function searchFaces(query: string, words: (key: Key) => string): string[] {
   const typed = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { errorText, type Face, picturePut } from "../../api.ts";
   import { payload } from "../../crop.ts";
-  import { searchFaces } from "../../emoji.ts";
+  import { searchFaces, typedFace } from "../../emoji.ts";
   import { t } from "../../i18n/index.ts";
   import { Avatar, Button, Callout, Input } from "../../ui/index.ts";
   import { pictures } from "../../ui/pictures.svelte.ts";
@@ -84,7 +84,7 @@
   {#if error}<Callout tone="err" title={t("agents.avatarPicker.couldNot")}>{error}</Callout>{/if}
   <div class="flex gap-2">
     <Input class="min-w-0 flex-1" icon="search" bind:value={query} placeholder={t("agents.avatarPicker.search")} aria-label={t("agents.avatarPicker.search")} />
-    <Input class="w-32" value="" maxlength={8} placeholder={t("agents.avatarPicker.orType")} aria-label={t("agents.avatarPicker.anyEmoji")} onchange={(e) => { const input = e.target as HTMLInputElement; const typed = input.value.trim(); if (typed) change({ emoji: typed }); input.value = ""; }} />
+    <Input class="w-32" value="" maxlength={64} placeholder={t("agents.avatarPicker.orType")} aria-label={t("agents.avatarPicker.anyEmoji")} onchange={(e) => { const input = e.target as HTMLInputElement; const typed = typedFace(input.value); if (typed) change({ emoji: typed }); input.value = ""; }} />
   </div>
   <div class="flex max-h-28 flex-wrap gap-1 overflow-y-auto" role="group" aria-label={t("agents.avatarPicker.emoji")}>
     {#each shown as e (e)}
