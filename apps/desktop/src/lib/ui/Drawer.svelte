@@ -45,7 +45,7 @@
 <svelte:window onkeydown={(e) => open && e.key === "Escape" && close()} />
 
 {#if open}
-  <div class="fixed inset-0 z-40" transition:fade={{ duration: 140 }}>
+  <div class="fixed inset-0 z-40 m-0!" transition:fade={{ duration: 140 }}>
     <button type="button" class="absolute inset-0 cursor-default bg-black/35" aria-label={t("common.close")} tabindex="-1" onclick={close}></button>
   </div>
   <div
@@ -54,7 +54,7 @@
     aria-labelledby="{uid}-title"
     use:trapFocus
     transition:fly={{ x: 40, duration: 200, opacity: 0.4 }}
-    class={cn("fixed inset-y-0 right-0 z-50 flex max-w-full flex-col border-l border-line bg-elevated shadow-3", widths[width])}
+    class={cn("fixed inset-y-0 right-0 z-50 m-0! flex max-w-full flex-col border-l border-line bg-elevated shadow-3", widths[width])}
   >
     <header class="flex items-start gap-3 border-b border-line px-5 py-4">
       {#if leading}{@render leading()}{:else if icon}<Icon name={icon} size={18} class="mt-0.5 text-accent" />{/if}
