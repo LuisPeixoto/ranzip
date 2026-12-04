@@ -7,10 +7,17 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- Delete everything you make: **agents** (also archived ones, from a new *Archived* filter; the question says where the agent is used and offers deleting its conversations and memory), **workflows** and single **workflow runs**, **evaluation runs**, **records of past work**, and several **memories** at once. Teams, projects, workers and MCP servers can be deleted from their lists too. Command line: `zorix agent remove --conversations --memory`, `workflow run-delete`, `eval run-delete`, `memory forget-work` and `memory forget` with several ids ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
 - Rename and delete agent conversations, one or all of them, from the chat or with `zorix conversation`, with a choice to forget what was remembered from them.
 - Providers, keys, accounts, turned-off models, *local only* and a new catalogue are used from the next call on: the desktop app no longer asks to be restarted ([#139](https://github.com/LuisPeixoto/zorix/issues/139)).
 - Remove any provider, built-in ones included, with its accounts and keys, from **Providers** or with `zorix provider remove`. It says first what goes, which routes and aliases change and which agents use it; **Add provider** brings a built-in one back ([connections](docs/connections.md#removing-a-provider)). ZORIX 0.15 cannot read a `providers.toml` with a removed built-in provider.
 - Delete runs: one from its page or the list, several selected, or every finished one (`zorix delete`). What they asked, read and answered is removed for good, including from the database file; when they were and what they cost stay, so spend and budgets do not change. A run that is still going is stopped first, and one a workflow or a task still needs is left with the reason ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
+
+### Changed
+
+- Every removal now asks the same way, saying what is deleted for good and what is kept. Connections and skills, which went without asking, ask now.
+- `zorix workflow remove` needs `--yes`, and `--stop` when a run is still going.
+- The database moves to schema 24. ZORIX 0.15 cannot open it once 0.16 has.
 
 ### Fixed
 

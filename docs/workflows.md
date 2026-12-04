@@ -145,9 +145,9 @@ request from such a sender captured on the way can be sent again until the signi
 ```
 zorix workflow list | show NAME | create NAME | edit NAME | import FILE | export NAME [--version N] [-o FILE]
 zorix workflow versions NAME | diff NAME FROM TO | publish NAME [--note TEXT] [--confirm-unattended] | rollback NAME N
-zorix workflow enable NAME | disable NAME | remove NAME | templates | add TEMPLATE | webhook NAME [--reset]
+zorix workflow enable NAME | disable NAME | remove NAME --yes [--stop] | templates | add TEMPLATE | webhook NAME [--reset]
 zorix workflow run NAME [--input JSON] [--test] [--trigger STEP]     follows the run; exit 3 when it waits for a person
-zorix workflow runs [NAME] | run-show RUN | cancel RUN | waits | answer WAIT --approve | --refuse | --text "…"
+zorix workflow runs [NAME] | run-show RUN | cancel RUN | run-delete RUN --yes [--stop] | waits | answer WAIT --approve | --refuse | --text "…"
 zorix serve [--webhooks] [--bind ADDRESS]
 ```
 
@@ -162,6 +162,15 @@ failed), its version and state, and an On switch. The **editor** has a palette (
 them, drag the background to pan, Ctrl/⌘ and scroll to zoom, Delete, arrow keys and undo; the steps are also listed as text for screen readers), an inspector per kind, *Versions*,
 *Runs*, *Test run* and *Publish*. The **run view** is the same canvas read-only with the state of every step, and an approval, a question or an action card for the step that waits.
 The design system's *Workflow run* screen was specified for this phase in `design/` ([what was added](../design/local-additions.md)); [known differences](design-system.md#known-differences) are listed.
+
+## Deleting
+
+A **run** is deleted from the list of a workflow's runs or from its own page (`workflow run-delete RUN --yes`): what it received
+and produced, its steps, approvals and answers, and what its agents did are removed. A **workflow** is deleted from its row in the
+list or from the editor (`workflow remove NAME --yes`), with its versions, triggers and runs; the question first names the
+workflows that run it or start after it. What the runs cost stays, so the budget of a period cannot be won back by deleting, and a
+trigger does not start a second run for something it already handled. Nothing goes while a run is still going, unless you let it be
+stopped first (`--stop`) ([ADR-0086](adr/0086-deleting-what-a-person-chooses.md#deleting-workflows-and-their-runs)).
 
 ## Limits
 
