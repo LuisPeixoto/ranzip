@@ -189,6 +189,7 @@ Shows the aliases and routes from `providers.toml`.
 `forget-work <RUN> --yes` (the record of past work a run left; the run stays),
 `waiting` (what agents [learned](memory.md#memory-that-learns) that waits for you), `approve <ID>… | --all`, `refuse <ID>… | --all`,
 `undo <ID>` (takes back something learned; what it had replaced returns), `forget-learned <AGENT> --since YYYY-MM-DD [--yes]`,
+`graph [AGENT]` (the [memory graph](memory.md#the-memory-graph) as an outline, or every node and edge with `--json`),
 `search <QUERY> [--in memory|knowledge|history] [--project <folder>]` and `export [--out FILE]`. Ids look like `m:<id>`; the bare id works too.
 Text that looks like a credential is refused. `forget` asks unless `--yes` is given, and refuses to run without a terminal; with
 several ids, one that does not exist means nothing is deleted. See [memory](memory.md).
