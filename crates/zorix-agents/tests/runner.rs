@@ -222,3 +222,23 @@ async fn attached_files_travel_with_the_request_and_change_neither_the_grants_no
     assert_eq!(new.request.instructions, plain.request.instructions, "and it is not part of the agent's instructions");
     assert_eq!(new.limits, plain.limits);
 }
+
+#[tokio::test]
+async fn only_the_one_who_asks_can_say_a_person_asked() {
+    let store = SqliteAgentStore::open_in_memory().unwrap();
+    let mut s = spec();
+    s.metadata.insert(zorix_core::PERSON_LABEL.into(), "true".into());
+    let (agent, version) = made(&store, s).await;
+    let mut request = ask("x");
+    request.metadata.insert(zorix_core::PERSON_LABEL.into(), "true".into());
+    let new = prepare(&agent, &version, request, &store, &Names).await.unwrap();
+    assert!(
+        !new.request.metadata.contains_key(zorix_core::PERSON_LABEL),
+        "a label of an agent or a client says nothing"
+    );
+    let new = prepare(&agent, &version, AgentAsk { from_person: true, ..ask("x") }, &store, &Names).await.unwrap();
+    assert!(new.request.metadata.contains_key(zorix_core::PERSON_LABEL));
+    let below = AgentAsk { from_person: true, parent: Some(zorix_core::ExecutionId::new()), depth: 1, ..ask("x") };
+    let new = prepare(&agent, &version, below, &store, &Names).await.unwrap();
+    assert!(!new.request.metadata.contains_key(zorix_core::PERSON_LABEL), "delegated work is not a person asking");
+}

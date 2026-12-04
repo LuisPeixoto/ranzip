@@ -1,15 +1,16 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
 
   import ForgetMemories from "./ForgetMemories.svelte";
   import History from "./History.svelte";
   import MemoryProposals from "./MemoryProposals.svelte";
 
-  import type { MemoryRow } from "../api.ts";
+  import type { MemoryKind, MemoryRow } from "../api.ts";
   import { ago } from "../format.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
+  import { learning } from "../stores/learning.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Tabs, Textarea } from "../ui/index.ts";
   import { SvelteSet } from "svelte/reactivity";
@@ -30,13 +31,17 @@
   const proposals = $derived(inbox.approvals.filter((i) => i.kind === "approval" && i.tool === "memory.remember").length);
   const activeCount = $derived(store.memory.filter((m) => m.status === "active").length);
 
-  onMount(() => void store.refreshMemory(true));
+  // Read again when something learned is kept or refused.
+  $effect(() => {
+    void learning.waiting.length;
+    untrack(() => void store.refreshMemory(true));
+  });
 
   // Add and edit share one dialog.
   let editing = $state<MemoryRow | null>(null);
   let dialog = $state(false);
   let content = $state("");
-  let kind = $state<"fact" | "preference">("fact");
+  let kind = $state<MemoryKind>("fact");
   let where = $state("global");
   let subject = $state("");
   let until = $state("");
@@ -142,7 +147,7 @@
 
   <Tabs
     tabs={[
-      { value: "approve", label: "To approve", count: proposals },
+      { value: "approve", label: "To approve", count: proposals + learning.waiting.length },
       { value: "facts", label: "Facts and preferences", count: activeCount },
       { value: "history", label: "Past work" },
     ]}
@@ -201,11 +206,13 @@
             <div class="min-w-0 flex-1">
               <p class="selectable text-md leading-relaxed break-words">{m.content}</p>
               <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {#if m.learned}<Badge tone="accent">{t("learning.item.badge")}</Badge>{/if}
                 <Badge tone="muted">{m.kind}</Badge>
                 <Badge tone={scopeTone(m.scope)}>{scopeName(m)}</Badge>
                 {#if m.subject}<Badge tone="muted">about: {m.subject}</Badge>{/if}
                 {#if m.status === "replaced"}<Badge tone="warn" dot>replaced{m.replaced_by ? ` by ${m.replaced_by}` : ""}</Badge>{/if}
                 {#if m.status === "expired"}<Badge tone="warn" dot>expired</Badge>{/if}
+                {#if m.status === "waiting"}<Badge tone="warn" dot>{t("learning.waiting.title")}</Badge>{/if}
                 {#if m.stale_days}<Badge tone="warn" dot>{t("memory.notConfirmedForDays", { stale_days: m.stale_days })}</Badge>{/if}
                 {#if m.valid_until && m.status === "active"}<Badge tone="muted">until {date(m.valid_until)}</Badge>{/if}
               </div>
@@ -242,6 +249,7 @@
             <Select id={f.id} bind:value={kind}>
               <option value="fact">{t("memory.factSomethingTrue")}</option>
               <option value="preference">{t("memory.preferenceHowYouWant")}</option>
+              <option value="learning">{t("memory.learningFoundByDoing")}</option>
             </Select>
           {/snippet}
         </Field>

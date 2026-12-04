@@ -1,7 +1,7 @@
 //! ZORIX memory: what is remembered between executions, and how it reaches the context (ADR-0013 to ADR-0017).
 //!
 //! Four kinds feed the context as sources: the **conversation** (earlier executions of the same conversation),
-//! **long-term** facts a person approved, **knowledge** from indexed documents and **operational** records of past work.
+//! **long-term** facts a person approved or an agent learned, **knowledge** from indexed documents and **operational** records of past work.
 //! They are retrieved once per execution and frozen (ADR-0015), so every turn and every resume sends the same bytes.
 
 pub mod attach;
@@ -9,6 +9,7 @@ pub mod doc;
 pub mod embedder;
 pub mod fusion;
 pub mod index;
+pub mod learn;
 pub mod ops;
 pub mod recall;
 pub mod retrieve;
@@ -33,6 +34,7 @@ pub type Result<T, E = MemoryError> = std::result::Result<T, E>;
 
 pub use doc::{ItemKind, RecallDoc, RecallItem};
 pub use embedder::Embedder;
+pub use learn::{Learner, Teacher};
 pub use ops::OperationRecorder;
 pub use recall::Recall;
 pub use sources::{ConversationSource, KnowledgeSource, LongTermSource, OperationsSource};

@@ -19,6 +19,9 @@ pub struct MemoryStack {
     recall: Arc<Recall>,
     embedder: Option<Arc<Embedder>>,
     recorder: parking_lot::Mutex<Option<Arc<crate::ops::OperationRecorder>>>,
+    /// The gateway the models are reached through, for the agents that learn.
+    models: Option<Arc<dyn ModelGateway>>,
+    learner: parking_lot::Mutex<Option<Arc<crate::learn::Learner>>>,
     /// What reads scanned PDFs, when reading scans is on.
     ocr: parking_lot::Mutex<Option<Arc<dyn crate::index::PageReader>>>,
 }
@@ -42,6 +45,7 @@ impl MemoryStack {
         clock: Arc<dyn Clock>,
         shares: Shares,
     ) -> Self {
+        let models = embeddings.clone();
         let embedder = embeddings.map(|gateway| Arc::new(Embedder::new(gateway)));
         let retriever =
             Retriever::new(store.clone(), repository.clone(), embedder.clone(), clock.clone()).with_shares(shares);
@@ -53,6 +57,8 @@ impl MemoryStack {
             recall,
             embedder,
             recorder: parking_lot::Mutex::new(None),
+            models,
+            learner: parking_lot::Mutex::new(None),
             ocr: parking_lot::Mutex::new(None),
         }
     }
@@ -183,13 +189,32 @@ impl MemoryStack {
         *self.ocr.lock() = reader;
     }
 
-    /// Put memory into an engine: its context builder, and the recorder that keeps a record of every execution that ends.
-    /// Call it inside a Tokio runtime (the recorder starts a background task).
+    /// Put memory into an engine: its context builder, the recorder that keeps a record of every execution that ends and,
+    /// when there is a gateway to the models, the learner of the agents that learn (ADR-0085). Call it inside a Tokio
+    /// runtime (both start a background task).
     pub fn install(&self, builder: EngineBuilder) -> EngineBuilder {
         let recorder =
             crate::ops::OperationRecorder::start(self.store.clone(), self.repository.clone(), self.embedder.clone());
         *self.recorder.lock() = Some(recorder.clone());
-        builder.context(Arc::new(self.context_builder())).publisher(recorder)
+        let mut builder = builder.context(Arc::new(self.context_builder())).publisher(recorder);
+        if let Some(models) = &self.models {
+            let teacher = crate::learn::Teacher::new(
+                self.store.clone(),
+                self.repository.clone(),
+                models.clone(),
+                self.embedder.clone(),
+                self.clock.clone(),
+            );
+            let learner = crate::learn::Learner::start(teacher);
+            *self.learner.lock() = Some(learner.clone());
+            builder = builder.publisher(learner);
+        }
+        builder
+    }
+
+    /// The learner of the engine this stack was put into.
+    pub fn learner(&self) -> Option<Arc<crate::learn::Learner>> {
+        self.learner.lock().clone()
     }
 
     /// Write the records of finished executions that have none. Returns how many were written.

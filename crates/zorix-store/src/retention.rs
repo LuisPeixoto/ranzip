@@ -573,6 +573,7 @@ fn erase_one(tx: &Db, tenant: &TenantId, id: &str) -> Result<()> {
     tx.execute("UPDATE memory_changes SET execution_id = NULL WHERE execution_id = ?1", params![id])
         .map_err(storage)?;
     tx.execute("UPDATE learning_runs SET error = NULL WHERE execution_id = ?1", params![id]).map_err(storage)?;
+    crate::memory::withdraw_learned(tx, tenant, id)?;
     execution.erase();
     execution.version += 1;
     let doc = serde_json::to_string(&execution).map_err(storage)?;

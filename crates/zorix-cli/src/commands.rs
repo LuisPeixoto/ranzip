@@ -181,6 +181,8 @@ async fn run(home: &Path, tenant: TenantId, printer: Printer, args: RunArgs) -> 
             limited = true;
         }
         let ask = zorix_agents::AgentAsk {
+            // A script or a pipeline may build the prompt out of anything, so only a person at a terminal counts as one.
+            from_person: std::io::IsTerminal::is_terminal(&std::io::stdin()),
             prompt: args.prompt.clone(),
             input: args.input.clone(),
             attachments,

@@ -158,15 +158,25 @@ export interface StartRun {
   integrations?: Partial<Record<"mcp" | "http" | "repo" | "jira" | "chat" | "db" | "code" | "git" | "git_push", string[]>>;
 }
 
+export type MemoryKind = "fact" | "preference" | "learning";
+
 export interface MemoryRow {
   id: string;
-  kind: "fact" | "preference";
+  kind: MemoryKind;
   /** `global`, `project:<folder>` or `conversation:<id>`. */
   scope: string;
   scope_label: string;
   subject: string | null;
   content: string;
-  status: "active" | "replaced" | "expired";
+  status: "active" | "waiting" | "replaced" | "expired";
+  /** For something learned: the words of yours it came from. */
+  quote: string | null;
+  /** The agent learned it on its own. */
+  learned: boolean;
+  /** A person approved it after it waited. */
+  approved: boolean;
+  /** What it replaced, or will once approved. */
+  replaces: string[];
   replaced_by: string | null;
   by: string;
   proposed_in: string | null;
@@ -179,7 +189,7 @@ export interface MemoryRow {
 
 export interface NewFact {
   content: string;
-  kind: "fact" | "preference";
+  kind: MemoryKind;
   scope: string;
   subject?: string;
   valid_until?: string;
@@ -330,6 +340,32 @@ export interface CatalogueDiff {
 }
 
 export const listMemory = (includeInactive: boolean) => invoke<MemoryRow[]>("list_memory", { includeInactive });
+
+/** Something learned that waits for a person. */
+export interface WaitingMemory extends MemoryRow {
+  agent: string | null;
+  agent_name: string | null;
+  /** The words of what it would replace. */
+  replaced: string[];
+}
+
+/** What an agent's learning did and cost since a moment. */
+export interface LearningSummary {
+  runs: number;
+  added: number;
+  corrected: number;
+  reinforced: number;
+  waiting: number;
+  cost_micros: number;
+  problem: string | null;
+}
+
+export const waitingMemory = () => invoke<WaitingMemory[]>("waiting_memory");
+/** Keep or refuse what waits; says how many were answered. */
+export const reviewMemory = (ids: string[], approve: boolean) => invoke<number>("review_memory", { ids, approve });
+export const undoLearned = (id: string) => invoke<boolean>("undo_learned", { id });
+export const forgetLearned = (agent: string, since: number) => invoke<number>("forget_learned", { agent, since });
+export const learningSummary = (agent: string, since: number) => invoke<LearningSummary>("learning_summary", { agent, since });
 export const addMemory = (fact: NewFact) => invoke<string>("add_memory", { fact });
 export const updateMemory = (change: MemoryChange) => invoke<MemoryRow>("update_memory", { change });
 export const memoryUsage = (id: string) => invoke<string[]>("memory_usage", { id });
@@ -877,6 +913,8 @@ export interface AgentSpec {
   tools: string[];
   access: string[];
   permissions?: AgentPermissions;
+  /** Whether it learns from its runs; absent when it does not. */
+  learning?: { mode: "suggest" | "automatic"; model?: string };
   models: { default: string; allowed: string[] };
   limits: Limits;
   memory: { conversation: boolean; long_term: boolean; knowledge: "off" | "auto"; operations: "off" | "auto" };

@@ -431,6 +431,7 @@ fn binding(slug: &str) -> AgentBinding {
         team_version: None,
         autonomy: None,
         permissions: None,
+        learning: None,
         bounds: Vec::new(),
         remembered: Vec::new(),
     }

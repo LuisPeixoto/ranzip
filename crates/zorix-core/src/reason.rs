@@ -81,6 +81,7 @@ pub const CODES: &[(&str, &str)] = &[
     ("agent.skill_twice", "The skill {name} is named twice."),
     ("agent.access_max", "An agent has 64 tool patterns and 64 access entries at most."),
     ("agent.model_missing", "Choose the model the agent uses by default."),
+    ("agent.learning_model", "The model that learns is named as `provider/model`, a route or an alias."),
     ("agent.model_patterns_max", "An agent allows 32 model patterns at most."),
     ("agent.metadata_max", "Metadata has 32 entries at most, with short keys and values."),
     ("agent.schema_large", "The expected output schema is larger than 64 KB."),

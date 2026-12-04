@@ -17,6 +17,7 @@ use zorix_core::{
     AgentPermissions, AgentSlug, AgentSpec, AgentStore, EvalCase, EvalRun, EvalRunId, ExecutionEngine, ModelGateway,
     PermissionLevel, TenantId, Timestamp,
 };
+use zorix_core::{Clock, Learning, LearningMode, LearningRun, MemoryStore, SystemClock};
 use zorix_hub::Hub;
 use zorix_hub::agents::{AgentPlaces, AgentUses, DeleteAgent, Imported};
 use zorix_store::{SqliteMemoryStore, SqliteOrgStore, SqliteRetention, SqliteWorkflowStore, database_path};
@@ -24,10 +25,11 @@ use zorix_store::{SqliteMemoryStore, SqliteOrgStore, SqliteRetention, SqliteWork
 use crate::app::{CliError, builtin_registry, load_config, open_engine, open_router, secrets};
 use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentAvatarArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentDraftArgs,
-    AgentExportArgs, AgentImportArgs, AgentListArgs, AgentPermissionsArgs, AgentRemoveArgs, AgentRollbackArgs,
-    AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs, EvalCommand, EvalCompareArgs, EvalRemoveArgs,
-    EvalRunArg, EvalRunArgs, EvalRunDeleteArgs, EvalSuiteArgs, ModelArgs, SkillApproveArgs, SkillCommand,
-    SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    AgentExportArgs, AgentImportArgs, AgentLearningArgs, AgentListArgs, AgentPermissionsArgs, AgentRemoveArgs,
+    AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs, EvalCommand, EvalCompareArgs,
+    EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalRunDeleteArgs, EvalSuiteArgs, LearningArg, ModelArgs,
+    SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand,
+    TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::integrations::ask_yes;
@@ -84,6 +86,7 @@ pub async fn agent(home: &Path, tenant: &TenantId, printer: Printer, command: Ag
         AgentCommand::Archive(args) => archive(&hub, printer, args).await,
         AgentCommand::Remove(_) => unreachable!("handled above"),
         AgentCommand::Permissions(args) => permissions(&hub, printer, args).await,
+        AgentCommand::Learning(args) => learning(home, tenant, &hub, printer, args).await,
         AgentCommand::Avatar(args) => avatar(&hub, printer, args).await,
         AgentCommand::Add(args) => add(&hub, printer, args).await,
         AgentCommand::Templates => templates(&hub, printer).await,
@@ -195,6 +198,85 @@ async fn permissions(hub: &Hub, printer: Printer, args: AgentPermissionsArgs) ->
     Ok(Exit::Done)
 }
 
+const LEARNING_DAYS: i64 = 30;
+
+fn learning_line(spec: &AgentSpec) -> String {
+    match (&spec.learning, spec.agent_memory) {
+        (_, false) => "off: it has no memory of its own".to_string(),
+        (None, _) => "off".to_string(),
+        (Some(learning), _) => {
+            let model = learning.model.as_deref().unwrap_or("the model of each run");
+            format!("{}, with {model}", learning.mode.as_str())
+        }
+    }
+}
+
+async fn learning(
+    home: &Path,
+    tenant: &TenantId,
+    hub: &Hub,
+    printer: Printer,
+    args: AgentLearningArgs,
+) -> Result<Exit, CliError> {
+    let (agent, version) = hub.agent(&args.agent).await?;
+    let mut spec = version.spec;
+    if args.mode.is_none() && args.model.is_none() && !args.run_model {
+        let store = SqliteMemoryStore::open(&database_path(home))?;
+        let since = Timestamp(SystemClock.now().millis() - LEARNING_DAYS * 86_400_000);
+        let runs = store.learning_runs(tenant, Some(agent.id), since).await?;
+        let total = |pick: fn(&LearningRun) -> u32| runs.iter().map(|r| u64::from(pick(r))).sum::<u64>();
+        let cost: u64 = runs.iter().map(|r| r.cost_micros).sum();
+        if printer.json {
+            print_json(&json!({"agent": args.agent, "learning": spec.learning, "agent_memory": spec.agent_memory,
+                "runs": runs}))?;
+        } else {
+            println!("Learning     {}", learning_line(&spec));
+            println!(
+                "Last {LEARNING_DAYS} days {} run(s): {} added, {} corrected, {} confirmed again, {} held for you, {}",
+                runs.len(),
+                total(|r| r.added),
+                total(|r| r.corrected),
+                total(|r| r.reinforced),
+                total(|r| r.waiting),
+                money(cost)
+            );
+            if let Some(failed) = runs.iter().find(|r| r.error.is_some()) {
+                println!("Last problem {}", failed.error.as_deref().unwrap_or_default());
+            }
+        }
+        return Ok(Exit::Done);
+    }
+    match args.mode {
+        Some(LearningArg::Off) => {
+            if args.model.is_some() {
+                return Err(CliError("An agent that learns nothing needs no model for it.".into()));
+            }
+            spec.learning = None;
+        }
+        Some(mode) => {
+            let mode = if mode == LearningArg::Suggest { LearningMode::Suggest } else { LearningMode::Automatic };
+            let model = spec.learning.take().and_then(|l| l.model);
+            spec.learning = Some(Learning { mode, model });
+        }
+        None => {}
+    }
+    if args.model.is_some() || args.run_model {
+        let Some(learning) = spec.learning.as_mut() else {
+            return Err(CliError(format!("{} does not learn. Add --mode automatic or --mode suggest.", args.agent)));
+        };
+        learning.model = args.model;
+    }
+    if spec.learning.is_some() && !spec.agent_memory {
+        return Err(CliError(format!(
+            "{} has no memory of its own, so it cannot learn. Turn `agent_memory` on with `zorix agent edit {}`.",
+            args.agent, args.agent
+        )));
+    }
+    let saved = hub.save_spec(spec, Some("learning".into())).await?;
+    report(printer, "Made", &saved)?;
+    Ok(Exit::Done)
+}
+
 async fn show(hub: &Hub, printer: Printer, args: AgentShowArgs) -> Result<Exit, CliError> {
     let (agent, version) = hub.agent_version(&args.agent, args.version).await?;
     if printer.json {
@@ -247,6 +329,11 @@ async fn create(hub: &Hub, printer: Printer, args: AgentCreateArgs) -> Result<Ex
         spec.tools = args.tools.clone();
         spec.access = args.access.clone();
         spec.permissions = Some(AgentPermissions::new(args.level.unwrap_or(PermissionLevel::ReadFreely)));
+        spec.learning = match args.learning {
+            Some(LearningArg::Off) => None,
+            Some(LearningArg::Suggest) => Some(Learning { mode: LearningMode::Suggest, model: None }),
+            Some(LearningArg::Automatic) | None => Some(Learning::automatic()),
+        };
         for name in &args.skills {
             let record = hub.skill(name).await?;
             spec.skills.push(zorix_core::SkillPin { name: record.name, hash: record.hash });

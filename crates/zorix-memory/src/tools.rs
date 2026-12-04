@@ -271,8 +271,9 @@ fn search_spec() -> ToolSpec {
     let mut spec = ToolSpec::new(
         "memory.search",
         "Search memory",
-        "Search what is remembered (facts and preferences approved by the user): global ones, this project's and this \\
-         conversation's. Returns ids, scope and when each was last confirmed. With no query, lists what is remembered.",
+        "Search what is remembered: global facts and preferences, this project's and this conversation's, approved by the \
+         user, and what this agent learned. Returns ids, scope, whether a person reviewed each and when it was last \
+         confirmed. With no query, lists what is remembered.",
         json!({
             "type": "object",
             "properties": {
@@ -327,6 +328,7 @@ impl Tool for Search {
                 json!({
                     "id": format!("m:{}", i.id),
                     "kind": i.kind.as_str(),
+                    "reviewed": !i.origin.unreviewed(),
                     "scope": i.scope.label(),
                     "subject": i.subject,
                     "content": cut(&i.content, 500),

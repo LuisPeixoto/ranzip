@@ -26,6 +26,7 @@ use zorix_core::{
     AgentModels, AgentPermissions, AgentSlug, AgentSpec, Avatar, Limits, MAX_PICTURE_BYTES, MemoryOptions,
     PermissionLevel, Picture, SkillPin, is_picture_hash,
 };
+use zorix_core::{Learning, LearningMode};
 
 use crate::yaml;
 
@@ -42,6 +43,7 @@ const KEYS: &[&str] = &[
     "tools",
     "access",
     "permissions",
+    "learning",
     "skills",
     "limits",
     "memory",
@@ -254,6 +256,12 @@ pub fn render(spec: &AgentSpec, version: Option<u32>) -> String {
             }
         }
     }
+    if let Some(learning) = &spec.learning {
+        out.push_str(&format!("learning:\n  mode: {}\n", learning.mode.as_str()));
+        if let Some(model) = &learning.model {
+            out.push_str(&format!("  model: {}\n", quote(model)));
+        }
+    }
     let skills: Vec<String> = spec.skills.iter().map(|pin| format!("{}@sha256:{}", pin.name, pin.hash)).collect();
     list(&mut out, "skills", &skills);
     map(
@@ -423,6 +431,21 @@ pub fn parse(file: &str) -> Result<ParsedAgent, String> {
             })
         }
     };
+    let learning = match top.get("learning") {
+        None | Some(Value::Null) => None,
+        Some(v) => {
+            let m = object(v, "learning")?;
+            only(m, &["mode", "model"], "learning")?;
+            let mode = text(m.get("mode").ok_or("learning needs a `mode`.")?, "learning.mode")?;
+            Some(Learning {
+                mode: LearningMode::parse(&mode).ok_or("learning.mode is `suggest` or `automatic`.")?,
+                model: match m.get("model") {
+                    None | Some(Value::Null) => None,
+                    Some(v) => Some(text(v, "learning.model")?),
+                },
+            })
+        }
+    };
     let skills = strings(top.get("skills"), "skills")?
         .into_iter()
         .map(|entry| match entry.split_once("@sha256:") {
@@ -466,6 +489,7 @@ pub fn parse(file: &str) -> Result<ParsedAgent, String> {
         tools: strings(top.get("tools"), "tools")?,
         access: strings(top.get("access"), "access")?,
         permissions,
+        learning,
         models,
         limits,
         memory,
@@ -535,6 +559,25 @@ mod tests {
             ("permissions:\n  never:\n    - git.push\n", "needs a `level`"),
             ("permissions:\n  level: careful\n  allways_ask: []\n", "not known"),
             ("permissions: trusted\n", "group of settings"),
+        ] {
+            let error = parse(&file(block)).unwrap_err();
+            assert!(error.contains(why), "{block}: {error}");
+        }
+    }
+
+    #[test]
+    fn learning_travels_in_the_file_and_is_read_strictly() {
+        let mut spec = AgentSpec::new(AgentSlug::new("a").unwrap(), "A", "demo");
+        assert!(!render(&spec, None).contains("\nlearning:"));
+        spec.learning = Some(Learning { mode: LearningMode::Suggest, model: Some("acme/small".into()) });
+        assert_eq!(round(&spec).learning, spec.learning);
+        let file = |block: &str| {
+            format!("---\nzorix: agent/1\nslug: a\nname: A\nmodels:\n  default: demo\n{block}---\n\nHi\n")
+        };
+        for (block, why) in [
+            ("learning:\n  mode: always\n", "`suggest` or `automatic`"),
+            ("learning:\n  model: demo\n", "needs a `mode`"),
+            ("learning:\n  mode: suggest\n  silently: true\n", "not known"),
         ] {
             let error = parse(&file(block)).unwrap_err();
             assert!(error.contains(why), "{block}: {error}");

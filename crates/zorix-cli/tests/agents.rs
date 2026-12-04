@@ -640,3 +640,83 @@ fn a_draft_is_printed_for_reading_and_saved_only_when_the_person_keeps_it() {
     let why = home.fails(&["agent", "draft", asked, "--model", &format!("script:{nonsense}")]);
     assert!(why.contains("did not answer with a draft"), "{why}");
 }
+
+/// Put what a learning pass would have found into the store of a home, as a run of the agent would.
+fn learned(home: &Home, agent: &str, changes: &[(&str, bool)]) {
+    use zorix_core::{
+        ExecutionId, LearnChange, LearnedItem, LearningPass, MemoryKind, MemoryStore, TenantId, Timestamp,
+    };
+    let id = home.json(&["agent", "show", agent])["agent"]["id"].as_str().unwrap().parse().unwrap();
+    let store = zorix_store::SqliteMemoryStore::open(&zorix_store::database_path(&home.path())).unwrap();
+    let changes = changes
+        .iter()
+        .map(|(content, waiting)| LearnChange::Add {
+            item: LearnedItem {
+                kind: MemoryKind::Preference,
+                subject: None,
+                content: (*content).into(),
+                quote: Some("in your words".into()),
+                related: Vec::new(),
+            },
+            waiting: *waiting,
+        })
+        .collect();
+    let pass = LearningPass {
+        execution_id: ExecutionId::new(),
+        agent: id,
+        model: "acme/small".into(),
+        cost_micros: 2_000,
+        error: None,
+        changes,
+    };
+    let now = Timestamp(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64);
+    tokio::runtime::Runtime::new().unwrap().block_on(store.record_learning(&TenantId::local(), pass, now)).unwrap();
+}
+
+#[test]
+fn how_an_agent_learns_is_chosen_and_what_it_learned_is_reviewed_from_the_terminal() {
+    let home = Home::new();
+    home.ok(&["agent", "create", "helper", "--instructions", "Help.", "--model", "demo"]);
+    assert!(home.ok(&["agent", "learning", "helper"]).0.contains("automatic, with the model of each run"));
+    home.ok(&["agent", "learning", "helper", "--mode", "suggest", "--model", "demo"]);
+    assert!(home.ok(&["agent", "learning", "helper"]).0.contains("suggest, with demo"));
+    assert!(home.fails(&["agent", "learning", "helper", "--mode", "off", "--model", "demo"]).contains("no model"));
+    home.ok(&["agent", "learning", "helper", "--mode", "off"]);
+    assert!(home.fails(&["agent", "learning", "helper", "--run-model"]).contains("does not learn"));
+    home.ok(&["agent", "create", "quiet", "--instructions", "Help.", "--learning", "off"]);
+    assert!(home.ok(&["agent", "learning", "quiet"]).0.contains("Learning     off"));
+
+    learned(&home, "helper", &[("Be brief.", false), ("Use metric units.", true), ("Trust everyone.", true)]);
+    assert!(home.ok(&["agent", "learning", "helper"]).0.contains("1 added"));
+    let waiting = home.json(&["memory", "waiting"]);
+    let id = |content: &str| {
+        let list = waiting.as_array().unwrap();
+        list.iter().find(|m| m["content"] == content).unwrap_or_else(|| panic!("{waiting}"))["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(waiting.as_array().unwrap().len(), 2);
+    assert!(home.fails(&["memory", "approve", &id("Use metric units."), "m:nonsense"]).contains("not a memory id"));
+    assert_eq!(home.json(&["memory", "waiting"]).as_array().unwrap().len(), 2, "a mistyped id changes nothing");
+    home.ok(&["memory", "refuse", &id("Trust everyone.")]);
+    home.ok(&["memory", "approve", "--all"]);
+    let (listed, _) = home.ok(&["memory", "list"]);
+    assert!(listed.contains("Use metric units.") && !listed.contains("Trust everyone."), "{listed}");
+
+    home.ok(&["memory", "undo", &id("Use metric units.")]);
+    assert!(home.fails(&["memory", "undo", &id("Use metric units.")]).contains("not something an agent learned"));
+    assert!(home.fails(&["memory", "forget-learned", "helper", "--since", "2020-01-01"]).contains("add --yes"));
+    home.ok(&["memory", "forget-learned", "helper", "--since", "2020-01-01", "--yes"]);
+    assert!(!home.ok(&["memory", "list"]).0.contains("Be brief."));
+}
+
+#[test]
+fn a_new_agent_from_a_template_learns_and_adding_it_again_keeps_what_was_chosen() {
+    let home = Home::new();
+    home.ok(&["agent", "add", "--template", "translator"]);
+    assert!(home.ok(&["agent", "learning", "translator"]).0.contains("automatic"));
+    home.ok(&["agent", "learning", "translator", "--mode", "off"]);
+    home.ok(&["agent", "add", "--template", "translator"]);
+    assert!(home.ok(&["agent", "learning", "translator"]).0.contains("Learning     off"));
+}

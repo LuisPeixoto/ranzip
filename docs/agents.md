@@ -212,7 +212,16 @@ through a team that lists it.
 
 An agent has an **agent scope**: facts only that agent sees (`zorix memory add "…" --scope agent:calc`, or the *Memory* tab). It
 still sees global, project and conversation memory. A run proposes a fact for itself with `memory.remember` and
-`scope: "agent"`; as always, **a person approves every memory** ([memory](memory.md)). Other agents and plain runs never see it.
+`scope: "agent"`; a person approves every such proposal ([memory](memory.md)). Other agents and plain runs never see it.
+
+### Learning from runs
+
+*Learning from runs*, under *Limits and memory* on the *Definition* tab, chooses whether the agent also learns after its runs:
+**Off**, **Suggests** (everything waits for you) or **On its own** (your own words are saved, what may come from outside waits),
+and which model does it. New agents, drafts and templates learn on their own; an agent you already had stays as it was. In an
+agent file it is `"learning": {"mode": "automatic", "model": "provider/model"}`, and importing a file that turns it on or
+changes its model asks for `--accept-wider`. How it is protected, what it costs and how to take it back:
+[memory that learns](memory.md#memory-that-learns).
 
 ## Chat
 

@@ -331,12 +331,16 @@ impl Retriever {
                 continue;
             }
             left -= size;
+            let mut meta = fact_meta(item.kind.as_str(), item.confirmed_at, stale_days);
+            if item.origin.unreviewed() {
+                meta["learned"] = true.into();
+            }
             out.push(RecallItem {
                 id: fact_id(item.id),
                 kind: ItemKind::Fact,
                 text: zorix_core::redact_text(&item.content),
                 label: item.scope.label(),
-                meta: fact_meta(item.kind.as_str(), item.confirmed_at, stale_days),
+                meta,
                 score,
                 found_by,
                 tokens: size,

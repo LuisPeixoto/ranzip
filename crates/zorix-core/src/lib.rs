@@ -17,6 +17,7 @@ pub mod event;
 pub mod execution;
 pub mod ids;
 pub mod integrations;
+pub mod learning;
 pub mod memory;
 pub mod message;
 pub mod model;
@@ -77,6 +78,7 @@ pub use integrations::{
     McpServer, McpToolPin, McpTransport, NewConnection, NewMcpServer, ObservedTool, PinAction, PinStatus,
     SandboxFolder, SandboxMode, ServerSandbox, ToolTrust, valid_name,
 };
+pub use learning::{LearnChange, LearnedItem, Learning, LearningMode, LearningPass, LearningRun, PERSON_LABEL};
 pub use memory::{
     ChunkView, Corpus, DocState, DocStatus, DocumentWrite, KnowledgeRoot, MemoryFilter, MemoryItem, MemoryKind,
     MemoryOptions, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus, MemoryStore, NewChunk, NewMemory, NewRoot,

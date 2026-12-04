@@ -1,6 +1,6 @@
 # ADR-0013: Four kinds of memory, three scopes, and a person approves every write
 
-Status: accepted (Phase 3)
+Status: accepted (Phase 3). Amended by [ADR-0085](0085-memory-that-learns.md)
 
 ## Context
 

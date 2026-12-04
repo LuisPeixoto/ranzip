@@ -138,19 +138,26 @@ pub const CHUNK_PRIORITY: u8 = 30;
 /// Priority of past work.
 pub const WORK_PRIORITY: u8 = 20;
 
-/// The facts, as one system message the model can trust (a person approved them) but should not over-trust.
+/// The facts, as one system message. A person approved them, except those an agent learned on its own (ADR-0085), which say so.
 pub fn render_facts(items: &[&RecallItem]) -> Option<ContextSegment> {
     if items.is_empty() {
         return None;
     }
-    let mut text = String::from("Remembered (approved by the user; may be out of date; the current message wins):");
+    let own = |item: &RecallItem| item.meta["learned"].as_bool() == Some(true);
+    let approved = if items.iter().any(|i| own(i)) {
+        "approved by the user unless marked as learned"
+    } else {
+        "approved by the user"
+    };
+    let mut text = format!("Remembered ({approved}; may be out of date; the current message wins):");
     for item in items {
         let kind = item.meta["kind"].as_str().unwrap_or("fact");
         let stale =
             item.meta["stale_days"].as_u64().map(|d| format!(" (not confirmed for {d} days)")).unwrap_or_default();
         let confirmed = item.meta["confirmed_at"].as_i64().map(|ms| date(Timestamp(ms))).unwrap_or_default();
+        let learned = if own(item) { " · learned by the assistant, not reviewed" } else { "" };
         text.push_str(&format!(
-            "\n- [{}] {kind} · {} · confirmed {confirmed}{stale}: {}",
+            "\n- [{}] {kind} · {}{learned} · confirmed {confirmed}{stale}: {}",
             item.id,
             item.label,
             item.text.replace('\n', " ")
@@ -237,6 +244,21 @@ mod tests {
         assert!(text.contains("- [m:1] preference · global · confirmed 1970-01-01: Answer in Portuguese."));
         assert!(text.contains("(not confirmed for 200 days)") && text.contains("project /work/a"));
         assert!(render_facts(&[]).is_none());
+        let mut c = item(
+            ItemKind::Fact,
+            "m:3",
+            "Releases go out on Fridays.",
+            "agent",
+            fact_meta("learning", Timestamp(0), None),
+        );
+        c.meta["learned"] = true.into();
+        let text = render_facts(&[&a, &c]).unwrap().messages[0].content.clone();
+        assert!(text.starts_with("Remembered (approved by the user unless marked as learned; may be out of date"));
+        assert!(text.contains("- [m:1] preference · global · confirmed"), "{text}");
+        assert!(
+            text.contains("- [m:3] learning · agent · learned by the assistant, not reviewed · confirmed"),
+            "{text}"
+        );
     }
 
     #[test]

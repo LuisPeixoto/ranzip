@@ -5,6 +5,7 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use tauri::ipc::Channel;
+use zorix_core::MemoryStore;
 use zorix_core::{
     Action, Approval, ApprovalDecision, ApprovalId, EraseReport, Execution, ExecutionDetail, ExecutionEngine,
     ExecutionEvent, ExecutionId, Grants, Limits, ListFilter, NewExecution, TaskRequest, Timestamp, ToolCallRecord,
@@ -69,14 +70,16 @@ pub async fn list_runs(state: State<'_, AppState>, limit: Option<u32>) -> Result
     services.engine.list(&services.tenant, &filter).await.map_err(ui)
 }
 
-/// What the trees started since `since` have cost, however many there are: the sidebar's spend today. A root holds what its
-/// sub-runs cost, so each tree counts once.
+/// What the trees started since `since` have cost, however many there are, with what learning from them cost: the sidebar's
+/// spend today. A root holds what its sub-runs cost, so each tree counts once.
 #[tauri::command]
 pub async fn spend_since(state: State<'_, AppState>, since: i64) -> Result<u64, UiError> {
     let services = services(&state)?;
     let filter = ListFilter { roots_only: true, ..ListFilter::all_since(Timestamp(since)) };
     let runs = services.engine.list(&services.tenant, &filter).await.map_err(ui)?;
-    Ok(runs.iter().map(|run| run.usage.cost_micros).sum())
+    let learned = services.memory_store.learning_runs(&services.tenant, None, Timestamp(since)).await.map_err(ui)?;
+    let ran: u64 = runs.iter().map(|run| run.usage.cost_micros).sum();
+    Ok(ran + learned.iter().map(|run| run.cost_micros).sum::<u64>())
 }
 
 /// The latest runs asked of a team, newest first, among the last 500 runs somebody asked for.

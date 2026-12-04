@@ -3,6 +3,8 @@
   import { ago, shorten } from "../format.ts";
   import { integrations } from "../stores/integrations.svelte.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
+  import { learning } from "../stores/learning.svelte.ts";
+  import LearnedWaiting from "./LearnedWaiting.svelte";
   import { store } from "../stores/runs.svelte.ts";
   import { workforce } from "../stores/workforce.svelte.ts";
   import { NOTICE_ICON } from "../workforce.ts";
@@ -40,11 +42,11 @@
   <div class="mx-auto max-w-[1100px] p-6">
     <PageHeader title={t("common.inbox")} subtitle={t("inbox.everythingThatIsWaiting")} glow />
 
-    {#if items.length === 0 && notices.length === 0}
+    {#if items.length === 0 && notices.length === 0 && learning.waiting.length === 0}
       <EmptyState icon="shield-check" title={t("inbox.nothingIsWaitingFor")} text={t("inbox.whenARunWants")} />
     {:else}
       {#if items.length === 0}
-        <p class="mb-4 text-sm text-muted">{t("inbox.nothingIsWaitingFor2")}</p>
+        {#if learning.waiting.length === 0}<p class="mb-4 text-sm text-muted">{t("inbox.nothingIsWaitingFor2")}</p>{/if}
       {:else}
       <section aria-label={t("common.waitingForYou")} class="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
         <header class="flex items-center gap-2 border-b border-line-soft bg-panel-2 px-4 py-3">
@@ -97,6 +99,10 @@
         </ul>
         <footer class="border-t border-line-soft bg-panel-2 px-4 py-2.5 text-xs text-muted">{t("inbox.oldestAsksFirstAnswers")}</footer>
       </section>
+      {/if}
+
+      {#if learning.waiting.length > 0}
+        <div class="mt-6"><LearnedWaiting items={learning.waiting} title={t("learning.waiting.section")} named /></div>
       {/if}
 
       {#if notices.length > 0}

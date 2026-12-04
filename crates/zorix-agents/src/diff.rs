@@ -2,7 +2,7 @@
 
 use similar::{ChangeTag, TextDiff};
 use zorix_core::access::compile_access;
-use zorix_core::{AgentPermissions, AgentSpec, Grants, Limits, lists_tool, shared_models, tool_grant};
+use zorix_core::{AgentPermissions, AgentSpec, Grants, LearningMode, Limits, lists_tool, shared_models, tool_grant};
 
 use crate::format;
 
@@ -88,7 +88,22 @@ pub fn widened(old: &AgentSpec, new: &AgentSpec) -> Vec<String> {
     }
     wider.extend(raised_limits(&old.limits, &new.limits));
     wider.extend(loosened(old.permissions.as_ref(), new.permissions.as_ref()));
+    wider.extend(learns_more(old, new));
     wider
+}
+
+/// Learning keeps things for later runs and sends what was said to a model, so more of it is said before it is saved.
+fn learns_more(old: &AgentSpec, new: &AgentSpec) -> Option<String> {
+    let learning = new.learning.as_ref().filter(|_| new.agent_memory)?;
+    let before = old.learning.as_ref().filter(|_| old.agent_memory);
+    match (before.map(|l| l.mode), learning.mode) {
+        (None | Some(LearningMode::Suggest), LearningMode::Automatic) => Some("learning on its own".into()),
+        (None, LearningMode::Suggest) => Some("proposing things to remember".into()),
+        _ => {
+            let model = learning.model.as_deref()?;
+            (before.and_then(|l| l.model.as_deref()) != Some(model)).then(|| format!("learning with the model {model}"))
+        }
+    }
 }
 
 /// What the newer permissions let run that the older held back. An agent without permissions is careful.
@@ -155,7 +170,7 @@ mod tests {
     }
 
     use super::*;
-    use zorix_core::{AgentSlug, PermissionLevel};
+    use zorix_core::{AgentSlug, Learning, PermissionLevel};
 
     #[test]
     fn a_looser_level_or_exception_is_widening_and_a_stricter_one_is_not() {
@@ -195,6 +210,27 @@ mod tests {
         let mut none = stricter.clone();
         none.permissions = None;
         assert!(widened(&stricter, &none).iter().any(|w| w.contains("Careful")));
+    }
+
+    #[test]
+    fn learning_more_than_before_is_widening() {
+        let off = spec("x");
+        let mut suggests = off.clone();
+        suggests.learning = Some(Learning { mode: LearningMode::Suggest, model: None });
+        let mut automatic = off.clone();
+        automatic.learning = Some(Learning::automatic());
+        assert_eq!(widened(&off, &suggests), ["proposing things to remember"]);
+        assert_eq!(widened(&suggests, &automatic), ["learning on its own"]);
+        assert_eq!(widened(&off, &automatic), ["learning on its own"]);
+        assert!(widened(&automatic, &suggests).is_empty() && widened(&automatic, &off).is_empty());
+        let mut elsewhere = automatic.clone();
+        elsewhere.learning.as_mut().unwrap().model = Some("other/model".into());
+        assert_eq!(widened(&automatic, &elsewhere), ["learning with the model other/model"]);
+        // Without a memory of its own an agent learns nothing, whatever the file says.
+        let mut forgetful = automatic.clone();
+        forgetful.agent_memory = false;
+        assert!(widened(&off, &forgetful).is_empty());
+        assert_eq!(widened(&forgetful, &automatic), ["learning on its own"]);
     }
 
     fn spec(instructions: &str) -> AgentSpec {

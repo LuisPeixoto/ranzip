@@ -674,6 +674,7 @@ pub async fn agent_ask(state: State<'_, AppState>, request: AskAgent) -> Result<
         attachments,
         model: request.model.map(|m| m.trim().to_string()).filter(|m| !m.is_empty()),
         conversation: Some(conversation),
+        from_person: true,
         memory: request.memory.map(|m| zorix_core::MemoryOptions {
             conversation: m.conversation,
             long_term: m.long_term,

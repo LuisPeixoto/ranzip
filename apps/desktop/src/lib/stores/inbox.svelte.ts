@@ -3,6 +3,7 @@ import type { Execution, TaskNeed, TreeApproval, WfWait } from "../api.ts";
 import { type InboxItem, approvalItems, askItems, oldestFirst, serverItems, taskItems, workflowItems } from "../inbox.ts";
 import { asks } from "./asks.svelte.ts";
 import { integrations } from "./integrations.svelte.ts";
+import { learning } from "./learning.svelte.ts";
 import { workflows } from "./workflows.svelte.ts";
 
 class InboxStore {
@@ -18,7 +19,7 @@ class InboxStore {
   }
 
   get count(): number {
-    return this.approvals.length + asks.list.length + this.waits.length + this.tasks.length + serverItems(integrations.servers).length;
+    return this.approvals.length + asks.list.length + this.waits.length + this.tasks.length + serverItems(integrations.servers).length + learning.waiting.length;
   }
 
   setWaits(waits: readonly WfWait[]): void {
