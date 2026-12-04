@@ -112,6 +112,26 @@
     "The avatar is one emoji and one of the colours accent, ok, warn, err, info or muted."
   ],
   [
+    "agent.picture_missing",
+    "The picture this names is not here. Choose it again, or import a file that carries it."
+  ],
+  [
+    "picture.broken",
+    "This picture is not whole, or is animated. Save it again as a PNG, JPEG or WebP."
+  ],
+  [
+    "picture.kind",
+    "A picture is a PNG, JPEG or WebP file."
+  ],
+  [
+    "picture.size",
+    "A picture is at most {max} pixels on each side."
+  ],
+  [
+    "picture.too_large",
+    "A picture is at most {max} KB."
+  ],
+  [
     "agent.skills_max",
     "An agent names {max} skills at most."
   ],
