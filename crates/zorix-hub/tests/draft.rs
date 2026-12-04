@@ -37,8 +37,8 @@ impl ModelGateway for Scripted {
         self.sent.lock().unwrap().push(request);
         match &self.reply {
             Ok(text) => Ok(ModelResponse {
-                model: "test/drafter".into(),
-                provider: None,
+                model: "drafter".into(),
+                provider: Some("acme".into()),
                 account: None,
                 route: Default::default(),
                 text: text.clone(),
@@ -95,7 +95,7 @@ async fn a_draft_uses_what_there_is_and_saves_nothing() {
     assert_eq!(made.spec.slug.as_str(), "ticket-helper");
     assert_eq!(made.spec.access, ["mcp:tickets"], "a server that is off is not offered");
     assert_eq!(made.dropped, [zorix_agents::draft::Dropped::Server("quiet".into())]);
-    assert_eq!((made.model.as_str(), made.cost_micros), ("test/drafter", 1_200));
+    assert_eq!((made.model.as_str(), made.cost_micros), ("acme/drafter", 1_200));
     assert_eq!(made.needs, ["Sending e-mail."]);
     assert!(
         model.asked().contains("tickets: mcp.tickets.get") && !model.asked().contains("quiet"),

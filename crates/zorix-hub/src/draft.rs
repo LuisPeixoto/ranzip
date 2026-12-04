@@ -28,6 +28,14 @@ pub struct DraftedAgent {
     pub cost_micros: u64,
 }
 
+/// The model as a person names it: `provider/model`.
+fn named(provider: Option<&str>, model: String) -> String {
+    match provider {
+        Some(provider) if !model.starts_with(&format!("{provider}/")) => format!("{provider}/{model}"),
+        _ => model,
+    }
+}
+
 impl Hub {
     /// Draft an agent from `asked` with one call to `model`. The description is stripped of what looks like a credential
     /// before it leaves, and nothing is written anywhere.
@@ -68,7 +76,7 @@ impl Hub {
             spec: draft.spec,
             dropped: draft.dropped,
             needs: draft.needs,
-            model: response.model,
+            model: named(response.provider.as_deref(), response.model),
             cost_micros: response.usage.cost_micros,
         })
     }
