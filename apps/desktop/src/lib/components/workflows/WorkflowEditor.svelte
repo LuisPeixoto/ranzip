@@ -337,7 +337,7 @@
               <Callout tone="warn" title={tr("workflows.workflowEditor.notSetUpHere")}>
                 <ul class="mt-1 space-y-0.5 text-sm">
                   {#each detail.missing as m (m.step + m.name)}
-                    <li>{m.kind === "connection" ? tr("workflows.workflowEditor.aConnection", { name: m.name }) : tr("workflows.workflowEditor.the", { kind: m.kind, name: m.name })} <span class="text-muted">{tr("workflows.workflowEditor.for", { step: titleOf(m.step) })}</span></li>
+                    <li>{missingWords(m)} <span class="text-muted">{tr("workflows.workflowEditor.for", { step: titleOf(m.step) })}</span></li>
                   {/each}
                 </ul>
               </Callout>

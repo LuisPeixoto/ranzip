@@ -130,8 +130,9 @@ export function triggerLabel(kind: StepKind): string | null {
     case "webhook":
       return `${kind.source} · ${kind.label || "webhook"}`;
     case "event": {
-      const what = kind.on === "finished" ? "finishes" : kind.on === "failed" ? "fails" : "ends";
-      return kind.agent ? tr("workflow.when", { agent: kind.agent, what }) : tr("workflow.whenARun", { what });
+      const { on, agent } = kind;
+      if (agent) return on === "finished" ? tr("workflow.whenAgentFinishes", { agent }) : on === "failed" ? tr("workflow.whenAgentFails", { agent }) : tr("workflow.whenAgentEnds", { agent });
+      return on === "finished" ? tr("workflow.whenRunFinishes") : on === "failed" ? tr("workflow.whenRunFails") : tr("workflow.whenRunEnds");
     }
     case "after_workflow":
       return tr("workflow.after", { workflow: kind.workflow });
