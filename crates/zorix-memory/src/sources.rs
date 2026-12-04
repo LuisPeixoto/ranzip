@@ -8,7 +8,7 @@ use zorix_core::{ContextSegment, ContextSource, ExecutionView, Result};
 use crate::doc::{ItemKind, render_chunk, render_exchange, render_facts, render_work};
 use crate::recall::Recall;
 
-/// Long-term facts and preferences a person approved.
+/// Long-term facts and preferences: what a person approved and what an agent learned.
 pub struct LongTermSource(pub Arc<Recall>);
 
 #[async_trait]
