@@ -5,8 +5,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::State;
 use zorix_core::{
-    Clock, ConversationId, ExecutionId, MemoryFilter, MemoryId, MemoryItem, MemoryKind, MemoryOrigin, MemoryPatch,
-    MemoryStatus, MemoryStore, NewMemory, Remembered, Scope, SystemClock, Timestamp, memory_key, redact_text,
+    AgentId, AgentStore, Clock, ConversationId, ExecutionId, MemoryFilter, MemoryId, MemoryItem, MemoryKind,
+    MemoryOrigin, MemoryPatch, MemoryStatus, MemoryStore, NewMemory, Remembered, Scope, SystemClock, Timestamp,
+    memory_key, redact_text,
 };
 use zorix_memory::tools::end_of_day;
 
@@ -70,6 +71,10 @@ pub struct MemoryRow {
     quote: Option<String>,
     /// The agent learned it on its own.
     learned: bool,
+    /// A person approved it after it waited.
+    approved: bool,
+    /// What it replaced, or will once approved.
+    replaces: Vec<String>,
     created_at: i64,
     confirmed_at: i64,
     valid_until: Option<i64>,
@@ -94,9 +99,14 @@ fn row(item: &MemoryItem) -> MemoryRow {
             (by, Some(execution_id.to_string()))
         }
     };
-    let (learned, quote) = match &item.origin {
-        MemoryOrigin::Learned { quote, .. } => (true, quote.clone()),
-        _ => (false, None),
+    let (learned, quote, approved, replaces) = match &item.origin {
+        MemoryOrigin::Learned { quote, approved_by, replaces, .. } => (
+            true,
+            quote.clone(),
+            approved_by.is_some(),
+            replaces.iter().map(|id| format!("m:{id}")).collect::<Vec<_>>(),
+        ),
+        _ => (false, None, false, Vec::new()),
     };
     MemoryRow {
         id: format!("m:{}", item.id),
@@ -117,6 +127,8 @@ fn row(item: &MemoryItem) -> MemoryRow {
         proposed_in,
         quote,
         learned,
+        approved,
+        replaces,
         created_at: item.created_at.millis(),
         confirmed_at: item.confirmed_at.millis(),
         valid_until: item.valid_until.map(|t| t.millis()),
@@ -241,6 +253,128 @@ pub async fn forget_work(state: State<'_, AppState>, execution: String) -> Resul
     let removed = services.memory_store.forget_operation(&services.tenant, id).await.map_err(ui)?;
     services.memory.recall().invalidate_all();
     Ok(removed)
+}
+
+/// Something learned that waits for a person, with whose it is.
+#[derive(Serialize)]
+pub struct WaitingMemory {
+    #[serde(flatten)]
+    row: MemoryRow,
+    agent: Option<String>,
+    agent_name: Option<String>,
+    /// The words of what it would replace.
+    replaced: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn waiting_memory(state: State<'_, AppState>) -> Result<Vec<WaitingMemory>, UiError> {
+    let services = state.services()?;
+    let waiting = services.memory_store.waiting_memory(&services.tenant).await.map_err(ui)?;
+    if waiting.is_empty() {
+        return Ok(Vec::new());
+    }
+    let cards = services.hub.agent_cards(true).await.map_err(|e| UiError::message(e.to_string()))?;
+    let agents = services.hub.agents.agents(&services.tenant, true).await.map_err(ui)?;
+    let mut out = Vec::new();
+    for item in waiting {
+        let slug = match &item.scope {
+            Scope::Agent(id) => agents.iter().find(|a| a.id == *id).map(|a| a.slug.to_string()),
+            _ => None,
+        };
+        let agent_name = cards.iter().find(|c| Some(&c.slug) == slug.as_ref()).map(|c| c.name.clone());
+        let mut replaced = Vec::new();
+        if let MemoryOrigin::Learned { replaces, .. } = &item.origin {
+            for id in replaces {
+                if let Some(old) = services.memory_store.memory(&services.tenant, *id).await.map_err(ui)? {
+                    replaced.push(old.content);
+                }
+            }
+        }
+        out.push(WaitingMemory { row: row(&item), agent: slug, agent_name, replaced });
+    }
+    Ok(out)
+}
+
+/// Keep or refuse what waits. Says how many were answered; what no longer waits is passed over.
+#[tauri::command]
+pub async fn review_memory(state: State<'_, AppState>, ids: Vec<String>, approve: bool) -> Result<u32, UiError> {
+    let services = state.services()?;
+    let ids = ids.iter().map(|id| parse_id(id)).collect::<Result<Vec<_>, _>>()?;
+    let mut count = 0;
+    for id in ids {
+        let done =
+            services.memory_store.review_memory(&services.tenant, id, approve, "desktop", now()).await.map_err(ui)?;
+        count += u32::from(done.is_some());
+    }
+    services.memory.recall().invalidate_all();
+    if approve {
+        let _ = services.memory.embed_missing(&services.tenant, &tokio_util::sync::CancellationToken::new()).await;
+    }
+    Ok(count)
+}
+
+#[tauri::command]
+pub async fn undo_learned(state: State<'_, AppState>, id: String) -> Result<bool, UiError> {
+    let services = state.services()?;
+    let done = services.memory_store.undo_learned(&services.tenant, parse_id(&id)?, now()).await.map_err(ui)?;
+    services.memory.recall().invalidate_all();
+    Ok(done)
+}
+
+fn agent_id(text: &str) -> Result<AgentId, UiError> {
+    text.parse().map_err(|e: zorix_core::IdError| UiError::message(e.to_string()))
+}
+
+/// Take back everything an agent learned since a moment.
+#[tauri::command]
+pub async fn forget_learned(state: State<'_, AppState>, agent: String, since: i64) -> Result<u64, UiError> {
+    let services = state.services()?;
+    let agent = agent_id(&agent)?;
+    let gone = services
+        .memory_store
+        .forget_learned_since(&services.tenant, agent, Timestamp(since), now())
+        .await
+        .map_err(ui)?;
+    services.memory.recall().invalidate_all();
+    Ok(gone)
+}
+
+/// What an agent's learning did and cost since a moment.
+#[derive(Serialize, Default)]
+pub struct LearningSummary {
+    runs: u64,
+    added: u64,
+    corrected: u64,
+    reinforced: u64,
+    waiting: u64,
+    cost_micros: u64,
+    /// Why the newest pass that failed did.
+    problem: Option<String>,
+}
+
+#[tauri::command]
+pub async fn learning_summary(
+    state: State<'_, AppState>,
+    agent: String,
+    since: i64,
+) -> Result<LearningSummary, UiError> {
+    let services = state.services()?;
+    let runs = services
+        .memory_store
+        .learning_runs(&services.tenant, Some(agent_id(&agent)?), Timestamp(since))
+        .await
+        .map_err(ui)?;
+    // Newest first: a problem is worth showing only while nothing worked after it.
+    let mut summary = LearningSummary { problem: runs.first().and_then(|r| r.error.clone()), ..Default::default() };
+    for run in runs {
+        summary.runs += 1;
+        summary.added += u64::from(run.added);
+        summary.corrected += u64::from(run.corrected);
+        summary.reinforced += u64::from(run.reinforced);
+        summary.waiting += u64::from(run.waiting);
+        summary.cost_micros += run.cost_micros;
+    }
+    Ok(summary)
 }
 
 /// What memory put into a run's context: the frozen recall and what each part cost.
