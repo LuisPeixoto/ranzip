@@ -28,8 +28,9 @@ mix: every query carries the tenant.
 
 An [agent](agents.md) has a fifth scope: **agent**, facts only that agent sees (`--scope agent:<name>` on the command line, the *Memory* tab of the
 agent, and the *Agent* filter of the Memory screen). Its runs see global, project, conversation **and** their own agent memory; no other run, agent or
-client does. `memory.remember` accepts `scope: "agent"` only inside an agent run that has memory of its own, and, as for every memory,
-**only a person approves it**. An agent that is deleted leaves its memory in place until you forget it; evaluation runs never use or write it.
+client does. `memory.remember` accepts `scope: "agent"` only inside an agent run that has memory of its own, and, as for every proposal,
+**only a person approves it**; an agent that [learns](#memory-that-learns) also writes here after a run. A deleted agent's memory
+stays until you forget it, and deleting the agent offers to forget it; evaluation runs never use or write it.
 
 The agent's **past work** is part of that memory: the record of a run of an agent that has memory of its own is kept for that agent, so another agent and a
 plain run in the same project never recall it. The agent itself sees its own past work and, as for every scope, what nobody owns. An agent whose memory is off keeps

@@ -17,7 +17,8 @@ approvals, limits, checkpoints and events apply whichever model answers.
 | `gemini` | `gemini` | Generative Language API | yes |
 | `ollama` | `ollama` | the local server, `http://127.0.0.1:11434` | no |
 
-They exist without any configuration. **Many more are one command away**: `zorix provider connect <service>` adds any of about
+They exist without any configuration, and any of them can be [removed](connections.md#removing-a-provider), with its keys, and
+added back. **Many more are one command away**: `zorix provider connect <service>` adds any of about
 three hundred services by name, the large clouds (Azure, Amazon Bedrock, Google Vertex AI), the servers on this computer (Ollama,
 LM Studio, vLLM) and the Claude Code you installed. See [Connecting to model providers](connections.md). The kinds a provider can
 be, in `providers.toml`:

@@ -21,9 +21,13 @@ card of the New run form) give both:
 | `--allow-http HOST` | `http.get`, `http.request`, `webhook.send` to this host over HTTPS (a `*` is allowed alone, or at the end after a `.` or `:`, as in `docs.*` or `localhost:*`; `api.example.com*` is refused, because it would also cover `api.example.com.evil.net`) |
 | `--allow-repo [github:\|gitlab:]OWNER/REPO[:write]` | A repository, or `OWNER/*`. Without `:write`, read only |
 | `--allow-jira KEY[:write]` | A Jira project |
-| `--allow-chat slack:#channel[:write]`, `slack:dm[:write]` or `discord:<channel id>[:write]` | A channel, or (`slack:dm`) every direct message between two people. Sending needs `:write` and still asks |
-| `--allow-db NAME[:write]` | A database connection. `db.execute` needs `:write` and always asks |
+| `--allow-chat slack:#channel[:write]`, `slack:dm[:write]` or `discord:<channel id>[:write]` | A channel, or (`slack:dm`) every direct message between two people. Sending needs `:write` and asks |
+| `--allow-db NAME[:write]` | A database connection. `db.execute` needs `:write` and asks |
 | `--allow-code javascript\|python` | Run code in the sandbox |
+
+Where this page says a tool **asks**, that is what happens by default. [An agent's permissions](agents.md#what-it-may-do-without-asking)
+or [a worker's level](workforce.md#autonomy) can let it run without asking; a rule of the policy still asks, and so does a tool
+only a person approves.
 
 ## Connections
 
@@ -92,7 +96,7 @@ only what the model may reach.
 verified TLS by default (`verify-full`; `sslmode disable` is accepted only for a database on this computer, and a server
 that does not offer TLS is refused rather than used unencrypted), and every `db.query` runs in a `READ ONLY`
 transaction, so a data-modifying CTE or `set_config` cannot write. `db.execute` runs one statement in one transaction, shows
-highlighted SQL on the approval card, and always asks. Limits: 1,000 rows, 5 MB, 15 s per statement, one statement per call.
+highlighted SQL on the approval card, and asks. Limits: 1,000 rows, 5 MB, 15 s per statement, one statement per call.
 
 ## Other limits
 

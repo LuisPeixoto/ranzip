@@ -238,7 +238,7 @@ Many more ways to reach a model, so a person connects the service they already u
 **What is left, each tracked:** Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo (their own protocols) · a bridge that gives ZORIX's tools to Claude Code · a profile that runs a program or assumes a role ·
 real accounts were tried only where a key existed.
 
-## Phase 16 — Agents under your control · v0.16.0
+## ✅ Phase 16 — Agents under your control · v0.16.0
 
 What using the product every day asked for: a person decides what an agent may do, what it knows and what stays.
 
@@ -249,6 +249,12 @@ What using the product every day asked for: a person decides what an agent may d
 - **Memory that learns:** after a conversation an agent keeps what it learned about you and about the work, with the protection that what did not come from your own words waits for your review; every memory says where it came from.
 - **A graph of what it knows**, with a timeline that shows how it grew.
 - Providers take effect at once ([#139](https://github.com/LuisPeixoto/zorix/issues/139)), and forms keep what you type.
+
+Decisions: [ADR-0083](adr/0083-agent-permissions.md) permissions, [ADR-0084](adr/0084-pictures-of-agents-and-teams.md) pictures, [ADR-0085](adr/0085-memory-that-learns.md) learning, [ADR-0086](adr/0086-deleting-what-a-person-chooses.md) deleting and [ADR-0087](adr/0087-drafting-an-agent.md) drafting; schemas 23 to 25.
+Found on the way and fixed: deleted text could stay readable in the free space of the database file, and a change could fail with *database is locked*.
+
+**What is left, each tracked:** learning, drafting and the new templates were never run against a real model ([#144](https://github.com/LuisPeixoto/zorix/issues/144)) ·
+parts of the new screens were not exercised by hand ([#145](https://github.com/LuisPeixoto/zorix/issues/145)).
 
 ## Phase 17 — Interface and languages · v0.17.0
 

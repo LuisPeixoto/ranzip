@@ -22,6 +22,8 @@ release notes unless you prefer to stay anonymous.
   required approval
 - An approval that can be forged, replayed, or applied to a different tool call than the one shown to the user
 - A built-in tool reaching files outside its workspace root
+- Something a file, a website or a server said being saved as a memory without a person's review
+- The text of something a person deleted still readable in the database file
 - Secrets (API keys, tokens) appearing in logs, events, traces, the database, `providers.toml` or the interface
 - A provider call that sends a key or a conversation somewhere other than the configured host, or ignores `--local-only`
 - Data from one tenant or execution becoming visible to another
@@ -97,7 +99,9 @@ These notes grow with each feature that handles data, files, network or permissi
   confines processes and memory only; [ADR-0050](docs/adr/0050-sandbox-of-local-mcp-servers.md)). A server added before sandboxes keeps
   running as you until you choose. Its
   tools are pinned: nothing is offered until you approve what it says, a changed description withdraws the tool until you
-  review it, and a run keeps the definitions it started with. Every MCP tool asks first; the server's own hints never grant.
+  review it, and a run keeps the definitions it started with. An MCP tool asks first unless you chose otherwise for it, or an
+  agent's permissions let it run (at *reads freely*, the server's word that a tool only reads decides whether you are asked);
+  the server's own hints never grant access.
   What a server returns is data. During a tool call a server may ask to use your model or ask you something; every such request
   waits for your answer, bound to exactly what you saw, is refused when nobody is watching, and a model call has no tools and is
   charged to the run ([ADR-0051](docs/adr/0051-sampling-and-elicitation.md)). Roots are refused. OAuth uses PKCE, a state value, the resource
@@ -127,8 +131,9 @@ These notes grow with each feature that handles data, files, network or permissi
   `providers.toml` is refused if it holds anything key-shaped. Provider error text is redacted before it reaches an event.
   Base URLs must be `https://` unless they are loopback; redirects are not followed, so a key cannot be bounced to
   another host. Response bodies and streams have size and idle limits.
-- **Memory is written only with a person's approval.** A model can propose a fact with `memory.remember`; the approval cannot be
-  automatic (the engine refuses it), shows the exact text, and credential-shaped text is refused. Approved facts are labelled to the
+- **A run cannot write memory by itself.** A model can only propose a fact with `memory.remember`; the approval cannot be
+  automatic (the engine refuses it), shows the exact text, and credential-shaped text is refused. What an agent you let learn
+  keeps after a run is a second way in, with its own checks (the note on learning). Approved facts are labelled to the
   model as possibly out of date. Memory is scoped per tenant, and a project's memory is visible only to runs in that folder.
 - **Text from triggers and tasks is untrusted data too.** A webhook body, a step's output, a request's input and the text of a task
   reach a model wrapped in `<data … untrusted="true">`, with ZORIX's own tags defused in any case and spacing. (Before 0.10.0

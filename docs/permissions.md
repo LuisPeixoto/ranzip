@@ -37,8 +37,10 @@ Tools that are not granted are not even shown to the model, and if the model ask
 | `read` / `write` `git:<branch>`, `write git-push:<remote>/<branch>` | The [git tools](tools.md#git) on the workspace's repository |
 | `execute code:javascript` / `code:python` | The [sandbox](sandbox.md); `read workspace:*` also lets it see the workspace, read-only |
 
-Writes, sends and statements that change data **always ask a person**, `--approve yes` is for tests and demos. See
-[integrations](integrations.md) for what each tool guards, and [MCP](mcp.md) for pinning and review.
+Writes, sends and statements that change data **ask a person**, unless [the agent's permissions](agents.md#what-it-may-do-without-asking)
+or [a worker's level](workforce.md#autonomy) let them run; `--approve yes` is for tests and demos. `git.push`,
+`memory.remember` and `tasks.move` always ask. See [integrations](integrations.md) for what each tool guards, and
+[MCP](mcp.md) for pinning and review.
 
 ### Grants of agents
 
@@ -145,7 +147,7 @@ The arguments of a call are stored as they are in the tool call record, because 
 
 ## Projects
 
-A manager gets `project:KEY[:write]` and reads and plans only that project. Every write asks, and `tasks.move` asks a person who is looking (no automatic approval can give it), so a move to Done
+A manager gets `project:KEY[:write]` and reads and plans only that project. Every write asks unless the manager's permissions or level let it run, and `tasks.move` asks a person who is looking (no automatic approval can give it), so a move to Done
 under a manager is an ordinary approval. A run a task started gets `task:KEY` and can only report progress, add a deliverable and leave a note on that task. See [projects](projects.md#the-manager).
 
 ## Workforce
