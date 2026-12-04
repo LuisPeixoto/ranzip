@@ -535,7 +535,12 @@ pub async fn delete_runs(
         println!("{}", serde_json::to_string(&report)?);
     } else {
         let s = if report.deleted.len() == 1 { "" } else { "s" };
-        eprintln!("Deleted {} run{s} ({} with their sub-runs).", report.deleted.len(), report.records);
+        let asked = report.deleted.len();
+        if report.records > asked as u64 {
+            eprintln!("Deleted {asked} run{s}, {} in all with their sub-runs.", report.records);
+        } else {
+            eprintln!("Deleted {asked} run{s}.");
+        }
         if options.forget_learned {
             let items = if report.forgotten == 1 { "memory" } else { "memories" };
             eprintln!("Forgot {} {items} remembered from them.", report.forgotten);

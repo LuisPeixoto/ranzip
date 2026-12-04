@@ -1323,7 +1323,8 @@ fn a_deleted_run_leaves_the_list_and_says_so_when_it_cannot_go() {
 
     let out = z.run(&["delete", &id]);
     assert_eq!(code(&out), 0, "{}", text(&out.stderr));
-    assert!(text(&out.stderr).contains("Deleted 1 run"), "{}", text(&out.stderr));
+    // A run with no sub-runs is not told about sub-runs.
+    assert!(text(&out.stderr).contains("Deleted 1 run."), "{}", text(&out.stderr));
     let list: Value = serde_json::from_slice(&z.run(&["list", "--json"]).stdout).unwrap();
     assert_eq!(list.as_array().map(Vec::len), Some(0));
 
