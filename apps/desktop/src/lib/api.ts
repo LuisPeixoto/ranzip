@@ -1,4 +1,5 @@
 // The only file that talks to the Rust side. Types mirror what the engine sends (serde JSON).
+import type { AgentPermissions, ListName } from "./access.ts";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CheckedFile } from "./attach.ts";
 import { type UnlistenFn, listen } from "@tauri-apps/api/event";
@@ -867,6 +868,7 @@ export interface AgentSpec {
   skills: { name: string; hash: string }[];
   tools: string[];
   access: string[];
+  permissions?: AgentPermissions;
   models: { default: string; allowed: string[] };
   limits: Limits;
   memory: { conversation: boolean; long_term: boolean; knowledge: "off" | "auto"; operations: "off" | "auto" };
@@ -1051,6 +1053,49 @@ export interface AskAgent {
 export const agentsList = (includeArchived = false) => invoke<AgentCard[]>("agents_list", { includeArchived });
 export const agentGet = (slug: string, version?: number) => invoke<AgentDetail>("agent_get", { slug, version });
 export const agentSave = (spec: AgentSpec, note?: string) => invoke<Saved>("agent_save", { spec, note });
+
+/** A tool as the access editor offers it. */
+export interface CatalogTool {
+  id: string;
+  title: string;
+  description: string;
+  read_only: boolean;
+  destructive: boolean;
+  open_world: boolean;
+  asks: boolean;
+  person_only: boolean;
+}
+export interface CatalogServer {
+  name: string;
+  enabled: boolean;
+  tools: CatalogTool[];
+  waiting_review: number;
+}
+export interface Choice {
+  name: string;
+  label: string;
+}
+export interface AccessOptions {
+  catalog: { servers: CatalogServer[]; tools: CatalogTool[] };
+  connections: { name: string; kind: string }[];
+  agents: Choice[];
+  projects: Choice[];
+}
+export type Outcome = "runs" | "asks" | "proposes" | "off" | "blocked";
+export type AccessProblemKind = "invalid" | "missing_server" | "server_off" | "missing_agent" | "missing_project" | "missing_connection" | "unreviewed" | "unknown_tool";
+export interface AccessProblem {
+  list: ListName;
+  entry: string;
+  kind: AccessProblemKind;
+  detail: string;
+}
+export interface AccessReview {
+  tools: { id: string; outcome: Outcome; why: string | null }[];
+  problems: AccessProblem[];
+}
+export const agentAccessOptions = () => invoke<AccessOptions>("agent_access_options");
+export const agentAccessReview = (spec: AgentSpec) => invoke<AccessReview>("agent_access_review", { spec });
+export const agentAccessCheck = (entry: string) => invoke<string | null>("agent_access_check", { entry });
 export const agentImport = (file: string, rename?: string, acceptWider?: boolean) => invoke<Saved>("agent_import", { file, rename, acceptWider });
 export const agentExport = (slug: string, version?: number) => invoke<string>("agent_export", { slug, version });
 export const agentVersions = (slug: string) => invoke<AgentVersion[]>("agent_versions", { slug });

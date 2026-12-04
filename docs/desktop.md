@@ -115,7 +115,7 @@ page with six tabs:
 | Tab | What it is for |
 |---|---|
 | **Chat** | Conversations on the left, the thread on the right: your messages, the agent's answers as Markdown, each tool call as a card, an approval right where it is asked, text that appears as it is written, and a composer (Enter sends, Shift+Enter starts a line) |
-| **Definition** | The whole agent as a form: face, name, instructions, models, tools, access, limits and memory. *Save* writes a new version, with an optional note |
+| **Definition** | The whole agent as a form: face, name, instructions, models, [what it may do](agents.md#choosing-what-it-may-do-in-the-app) (chosen, not typed), limits and memory. *Save* writes a new version, with an optional note |
 | **Skills** | The skills it has (open any file), the library, import a folder, attach, detach, use a newer version |
 | **Versions** | A timeline, what changed in each version, and *Roll back* |
 | **Evals** | A cases-by-runs matrix (Pass or Fail in words), the checks and the grader's reasons for a cell, run and stop, and how many cases the last run fixed or broke |

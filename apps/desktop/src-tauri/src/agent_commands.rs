@@ -17,6 +17,7 @@ use zorix_core::{
     EvalCase, EvalRun, EvalRunId, Execution, ExecutionEngine, ExecutionId, ListFilter, LiveEvent, SkillRecord,
     StoredCase, ToolCallRecord, conversation_title,
 };
+use zorix_hub::access::{AccessCatalog, AccessReview};
 use zorix_hub::agents::{AgentDeleted, AgentPlaces, AgentUses, DeleteAgent};
 use zorix_store::EraseOptions;
 
@@ -87,6 +88,61 @@ pub async fn agent_save(state: State<'_, AppState>, spec: AgentSpec, note: Optio
     let services = services(&state)?;
     spec.validate().map_err(text)?;
     services.hub.save_spec(spec, note.filter(|n| !n.trim().is_empty())).await.map(Into::into).map_err(text)
+}
+
+/// A thing with a name that the access editor offers.
+#[derive(Serialize)]
+pub struct Choice {
+    name: String,
+    label: String,
+}
+
+/// A connection and what it connects to.
+#[derive(Serialize)]
+pub struct ConnectionChoice {
+    name: String,
+    kind: zorix_core::ConnectionKind,
+}
+
+/// Everything the access editor offers to choose from.
+#[derive(Serialize)]
+pub struct AccessOptions {
+    catalog: AccessCatalog,
+    connections: Vec<ConnectionChoice>,
+    agents: Vec<Choice>,
+    projects: Vec<Choice>,
+}
+
+#[tauri::command]
+pub async fn agent_access_options(state: State<'_, AppState>) -> Result<AccessOptions, UiError> {
+    let services = services(&state)?;
+    let catalog = services.hub.access_catalog().await.map_err(text)?;
+    let connections = services.hub.connections().await.map_err(text)?;
+    let connections = connections.into_iter().map(|c| ConnectionChoice { name: c.name, kind: c.kind }).collect();
+    let agents = services.hub.agent_cards(false).await.map_err(text)?;
+    let agents = agents.into_iter().map(|a| Choice { name: a.slug.to_string(), label: a.name }).collect();
+    let projects = services.projects.projects(false).await.map_err(text)?;
+    let projects =
+        projects.into_iter().map(|c| Choice { name: c.project.key.to_string(), label: c.project.name }).collect();
+    Ok(AccessOptions { catalog, connections, agents, projects })
+}
+
+/// What a definition that is not saved yet amounts to: what happens with each tool it reaches, and what is wrong in it.
+#[tauri::command]
+pub async fn agent_access_review(state: State<'_, AppState>, spec: AgentSpec) -> Result<AccessReview, UiError> {
+    let services = services(&state)?;
+    let mut keys = Vec::new();
+    for archived in [false, true] {
+        let cards = services.projects.projects(archived).await.map_err(text)?;
+        keys.extend(cards.into_iter().map(|c| c.project.key.to_string()));
+    }
+    services.hub.review_access(&spec, &keys, &services.engine).await.map_err(text)
+}
+
+/// How to write an access entry that cannot be read, or nothing when it can.
+#[tauri::command]
+pub fn agent_access_check(entry: String) -> Option<String> {
+    zorix_core::access::compile_entry(&entry).err()
 }
 
 #[tauri::command]

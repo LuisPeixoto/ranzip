@@ -319,6 +319,11 @@ impl Engine {
         &self.inner.asks
     }
 
+    /// What the policy this engine runs with answers about a call, for a screen that says what an agent would be allowed to do.
+    pub fn evaluate(&self, request: &PolicyRequest<'_>) -> PolicyDecision {
+        self.inner.policy.evaluate_tool_call(request)
+    }
+
     /// The tool registry.
     pub fn tools(&self) -> &Arc<dyn ToolRegistry> {
         &self.inner.tools
