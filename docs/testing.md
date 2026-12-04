@@ -266,6 +266,13 @@ sandbox. It uses no account of yours.
 them in the sandbox (installing and compiling Python first), checks that a changed package file is refused and, when Docker or
 Podman runs, runs a wheel with native code in a container with no network. It needs `sqlite3`.
 
+`tools/live-tests.sh phase16` runs the real command line on a throwaway data folder against a small model on this computer that
+answers as it is told to. It checks that an agent saves what a person typed and keeps waiting what a script said or what came
+after reading a file, never keeps a credential, gives the next run only what is in force, and that learning can be refused and
+undone; the memory graph; the permission levels against ZORIX's own MCP server, and that a file raising them needs
+`--accept-wider`; that a deleted run leaves no trace in the database or its journal; conversations; removing a provider and
+bringing it back; and copying, picturing and removing agents. It sends nothing off the machine. It needs `python3`.
+
 `tools/live-tests.sh phase11` runs the real command line on a throwaway data folder and checks, by section: **ocr** (downloads the real OCR models from their real address, checks their hashes, turns reading scans on, reads a PDF that is a picture of text, finds its words with the page cited, and shows that a model file changed on disk is refused); **watch** (a watched folder reads a new file by itself); **attach** (a file given to a run is kept with it with a secret removed, a private name is refused, and, only when Ollama already runs, a real local model answers from the file); and **telemetry** (a run's spans reach a collector on this computer and the prompt is not in them). It never starts Ollama and uses the demo model for everything else. The opt-in Rust tests that need the models (`the_real_engine_reads_a_scanned_page`, `the_real_models_still_hash_to_the_pinned_values`) run with `--ignored`; see [reading scans](knowledge.md#reading-scans).
 
 `tools/live-tests.sh orchestration` runs the real command line on a throwaway data folder and always checks, with a scripted model: the research desk installs; a lead asks two members at once and
