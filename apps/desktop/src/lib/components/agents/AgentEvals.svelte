@@ -12,6 +12,7 @@
     evalCancel,
     evalCases,
     evalCompare,
+    evalDelete,
     evalPutCase,
     evalRemoveCase,
     evalRunning,
@@ -20,10 +21,11 @@
     errorCode,
     evalCollect,
   } from "../../api.ts";
+  import { eraseSummary } from "../../deletion.ts";
   import { ago, shorten } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Input, ScoreMatrix, Skeleton, Switch } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Card, ConfirmDelete, EmptyState, Icon, IconButton, Input, ScoreMatrix, Skeleton, Switch } from "../../ui/index.ts";
   import CaseEditor from "./CaseEditor.svelte";
 
   let { detail }: { detail: AgentDetail } = $props();
@@ -127,12 +129,41 @@
     }
   }
 
-  async function removeCase(name: string) {
+  // What is about to be deleted: a case by name, or an evaluation run.
+  let doomedCase = $state("");
+  let caseOpen = $state(false);
+  let doomedRun = $state<EvalRun | null>(null);
+  let runOpen = $state(false);
+  let deleting = $state(false);
+
+  async function removeCase() {
+    deleting = true;
     try {
-      await evalRemoveCase(slug, name);
+      await evalRemoveCase(slug, doomedCase);
+      caseOpen = false;
       await load();
     } catch (e) {
       toast.err(errorText(e));
+    } finally {
+      deleting = false;
+    }
+  }
+
+  async function removeRun() {
+    if (!doomedRun) return;
+    deleting = true;
+    try {
+      const done = await evalDelete(doomedRun.id);
+      if (selected?.runId === doomedRun.id) selected = null;
+      runOpen = false;
+      toast.ok(tr("deletion.eval.deleted"));
+      const { left } = eraseSummary(done);
+      if (left) toast.info(left);
+      await load();
+    } catch (e) {
+      toast.err(errorText(e));
+    } finally {
+      deleting = false;
     }
   }
 
@@ -178,7 +209,7 @@
       {:else if shown.length === 0}
         <EmptyState icon="flask" title={tr("agents.agentEvals.notRunYet")} text={tr("agents.agentEvals.runTheEvaluationTo")} />
       {:else}
-        <ScoreMatrix cases={names} runs={matrixRuns} {cell} {selected} onselect={(caseName, runId) => (selected = { caseName, runId })} />
+        <ScoreMatrix cases={names} runs={matrixRuns} {cell} {selected} onselect={(caseName, runId) => (selected = { caseName, runId })} onremove={(column) => { doomedRun = runs.find((r) => r.id === column.id) ?? null; runOpen = true; }} />
         {#if result && selected}
           <Card class="mt-4" title={selected.caseName} icon={result.passed ? "check-circle" : "x-circle"}>
             {#snippet actions()}{#if result.execution}<Button size="sm" icon="external" onclick={() => openRun(result.execution!)}>{tr("common.openTheRun")}</Button>{/if}{/snippet}
@@ -215,7 +246,7 @@
               <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-faint">{tr("agents.agentEvals.checkCount", { count: c.case.checks.length })}{#if c.case.judge}<Badge tone="accent">{tr("agents.agentEvals.graded")}</Badge>{/if}{#each c.case.tags as t (t)}<Badge tone="muted">{t}</Badge>{/each}</p>
             </div>
             <IconButton icon="edit" label={tr("agents.agentEvals.edit", { name: c.case.name })} onclick={() => { editing = c.case; editorOpen = true; }} />
-            <IconButton icon="trash" label={tr("agents.agentEvals.delete", { name: c.case.name })} onclick={() => removeCase(c.case.name)} />
+            <IconButton icon="trash" label={tr("agents.agentEvals.delete", { name: c.case.name })} onclick={() => { doomedCase = c.case.name; caseOpen = true; }} />
           </div>
         {/each}
       </div>
@@ -224,3 +255,16 @@
 </div>
 
 <CaseEditor bind:open={editorOpen} initial={editing} onsave={saveCase} />
+
+<ConfirmDelete bind:open={caseOpen} title={tr("deletion.eval.caseTitle", { name: doomedCase })} confirmLabel={tr("deletion.eval.caseConfirm")} gone={[tr("deletion.eval.caseGone")]} kept={[tr("deletion.eval.caseKept")]} busy={deleting} onconfirm={removeCase} />
+
+<ConfirmDelete
+  bind:open={runOpen}
+  title={tr("deletion.eval.runTitle")}
+  confirmLabel={tr("deletion.eval.runConfirm")}
+  warning={doomedRun?.status === "pending_batch" ? tr("deletion.eval.batch") : null}
+  gone={[tr("deletion.eval.runGone", { count: doomedRun?.results.length ?? 0 })]}
+  kept={[tr("deletion.eval.runKept")]}
+  busy={deleting}
+  onconfirm={removeRun}
+/>

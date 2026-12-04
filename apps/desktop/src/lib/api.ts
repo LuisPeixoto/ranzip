@@ -1074,6 +1074,7 @@ export const evalCases = (slug: string) => invoke<StoredCase[]>("eval_cases", { 
 export const evalPutCase = (slug: string, evalCase: EvalCase) => invoke<StoredCase>("eval_put_case", { slug, case: evalCase });
 export const evalRemoveCase = (slug: string, name: string) => invoke<void>("eval_remove_case", { slug, name });
 export const evalRuns = (slug: string) => invoke<EvalRun[]>("eval_runs", { slug });
+export const evalDelete = (id: string) => invoke<EraseReport>("eval_delete", { id });
 export const evalRunning = (slug: string) => invoke<boolean>("eval_running", { slug });
 export const evalCollect = (id: string) => invoke<EvalRun>("eval_collect", { id });
 export const evalStart = (request: { slug: string; version?: number; models?: string[]; tags?: string[]; offline?: boolean; batch?: boolean }) =>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
   import Icon from "./Icon.svelte";
+  import IconButton from "./IconButton.svelte";
   import { cn } from "./cn.ts";
 
   export type Cell = { state: "pass" | "fail" | "none"; note?: string };
@@ -12,6 +13,7 @@
     runs,
     cell,
     onselect,
+    onremove,
     selected,
     class: klass = "",
   }: {
@@ -19,6 +21,8 @@
     runs: MatrixRun[];
     cell: (caseName: string, runId: string) => Cell;
     onselect?: (caseName: string, runId: string) => void;
+    /** Delete one run (the caller confirms). */
+    onremove?: (run: MatrixRun) => void;
     selected?: { caseName: string; runId: string } | null;
     class?: string;
   } = $props();
@@ -34,7 +38,10 @@
         <th scope="col" class="sticky left-0 z-10 min-w-48 bg-panel-2 px-3 py-2 text-left text-xs font-semibold text-muted">{t("ui.scoreMatrix.case")}</th>
         {#each runs as run (run.id)}
           <th scope="col" class="min-w-28 px-3 py-2 text-left align-bottom">
-            <span class="block text-xs font-semibold">{run.label}</span>
+            <span class="flex items-center gap-1">
+              <span class="block text-xs font-semibold">{run.label}</span>
+              {#if onremove}<IconButton size="sm" icon="trash" label={t("ui.scoreMatrix.delete", { run: run.label })} onclick={() => onremove(run)} />{/if}
+            </span>
             {#if run.sub}<span class="block text-2xs font-normal text-faint">{run.sub}</span>{/if}
           </th>
         {/each}
