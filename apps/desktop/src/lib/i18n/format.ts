@@ -14,6 +14,10 @@ export interface Formats {
   usd4(micros: number): string;
   /** An amount in US dollars in whole dollars when it is one (`$25`), else with cents (`$25.50`). */
   dollars(value: number): string;
+  /** A price in US dollars, always with cents (`$3.00`): what a model costs per million tokens. */
+  price(dollars: number): string;
+  /** A date with its year (`Dec 12, 2026`). A date a person chose, not a moment, is read in UTC (`utc`). */
+  date(at: number | Date, utc?: boolean): string;
   /** A calendar day: `Dec 12`. */
   day(at: number | Date, options?: Intl.DateTimeFormatOptions): string;
   /** A time of day, 24-hour: `14:05`, or `14:05:09` with seconds. */
@@ -24,6 +28,8 @@ export interface Formats {
   weekday(at: number | Date, style?: "short" | "long"): string;
   /** A list in words: `a, b and c`. */
   list(items: string[], type?: "conjunction" | "disjunction"): string;
+  /** A list of values side by side, with no "and": `a, b, c`. */
+  series(items: string[]): string;
   /** A size in bytes: `2 KB`. */
   bytes(value: number): string;
 }
@@ -55,11 +61,14 @@ export function formatsFor(locale: string): Formats {
         minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
         maximumFractionDigits: 2,
       }).format(value),
+    price: (dollars) => new Intl.NumberFormat(intl, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(dollars),
+    date: (at, utc = false) => new Intl.DateTimeFormat(intl, { dateStyle: "medium", ...(utc ? { timeZone: "UTC" } : {}) }).format(asDate(at)),
     day: (at, options) => new Intl.DateTimeFormat(intl, options ?? { month: "short", day: "numeric" }).format(asDate(at)),
     clock: (at, seconds = false) =>
       new Intl.DateTimeFormat(intl, { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), hourCycle: "h23" }).format(asDate(at)),
     stamp: (at) => new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }).format(asDate(at)),
     weekday: (at, style = "short") => new Intl.DateTimeFormat(intl, { weekday: style }).format(asDate(at)),
+    series: (items) => items.join(intl.startsWith("zh") ? "、" : ", "),
     list: (items, type = "conjunction") => new Intl.ListFormat(listLocale(intl), { style: "long", type }).format(items),
     bytes: (value) => {
       if (value < 1024) return `${new Intl.NumberFormat(intl).format(value)} B`;
