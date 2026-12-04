@@ -12,7 +12,7 @@ const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return name === "node_modules" ? [] : walk(path);
-    return /\.(svelte|ts)$/.test(name) && !/\.test\.ts$/.test(name) && !path.endsWith("messages.en.ts") && !path.endsWith("backend.en.ts") ? [path] : [];
+    return /\.(svelte|ts)$/.test(name) && !/\.test\.ts$/.test(name) && !/(?:messages|backend)\.[A-Za-z-]+\.ts$/.test(path) ? [path] : [];
   });
 const files = walk(src).map((path) => ({ path, text: readFileSync(path, "utf8") }));
 const sources = files.map((file) => file.text).join("\n");
