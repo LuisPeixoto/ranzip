@@ -44,8 +44,8 @@ pub use agent::{
     Agent, AgentBinding, AgentConversation, AgentModels, AgentSlug, AgentSpec, AgentStore, AgentVersion, Avatar,
     CheckOutcome, EVAL_LABEL, Ecosystem, EvalBatch, EvalCase, EvalCheck, EvalCriterion, EvalJudge, EvalResult, EvalRun,
     JudgeOutcome, MAX_AGENTS, MAX_CONVERSATION_TITLE, MAX_TEAMS, MAX_VERSIONS, PendingJudgement, SkillApproval,
-    SkillFile, SkillPackage, SkillPin, SkillRecord, StoredCase, Team, TeamVersion, conversation_title, model_allowed,
-    shared_models, valid_skill_name, validate_model_pattern,
+    SkillFile, SkillPackage, SkillPin, SkillRecord, StoredCase, Team, TeamVersion, TemplateWords, conversation_title,
+    model_allowed, shared_models, valid_skill_name, validate_model_pattern,
 };
 pub use agent_permissions::{AgentPermissions, MAX_PERMISSION_PATTERNS, PermissionLevel, lists_tool};
 pub use approval::{Approval, ApprovalDecision, ApprovalStatus, call_hash, canonical_hash};

@@ -3,8 +3,9 @@
 use std::sync::Arc;
 use zorix_agents::starters;
 
+use std::collections::BTreeMap;
 use zorix_agents::{AgentAsk, ModelResolver};
-use zorix_core::{AgentSlug, AgentStore, PermissionLevel, SkillFile, SkillRecord, TenantId, Timestamp};
+use zorix_core::{AgentSlug, AgentStore, PermissionLevel, SkillFile, SkillRecord, TemplateWords, TenantId, Timestamp};
 use zorix_hub::Hub;
 use zorix_providers::MemoryStore;
 use zorix_runtime::InMemoryToolRegistry;
@@ -495,4 +496,41 @@ async fn an_agents_picture_is_checked_travels_with_its_file_and_must_be_here_to_
     let file = away.export_team("desk", None).await.unwrap();
     away.remove_team("desk").await.unwrap();
     assert!(away.import_team(&file, None, None, false).await.unwrap().team.avatar.image.is_some());
+}
+
+#[tokio::test]
+async fn a_template_can_be_added_under_the_words_of_the_persons_language() {
+    let (hub, _dir) = hub();
+    let words = TemplateWords { name: Some("Escritor".into()), description: Some("  Escreve e edita.  ".into()) };
+    let done = hub.add_template_as("writer", None, &words).await.unwrap();
+    assert!(done.imported.created);
+    let (_, version) = hub.agent("writer").await.unwrap();
+    assert_eq!((version.spec.name.as_str(), version.spec.description.as_str()), ("Escritor", "Escreve e edita."));
+    let english = hub.templates().await.unwrap().into_iter().find(|t| t.id == "writer").unwrap();
+    assert_eq!(english.name, "Writer", "the template itself is untouched");
+
+    // Adding it again with the same words writes nothing new; blank words leave the template's own.
+    assert!(!hub.add_template_as("writer", None, &words).await.unwrap().imported.changed);
+    let blank = TemplateWords { name: Some("   ".into()), description: None };
+    hub.add_template_as("researcher", None, &blank).await.unwrap();
+    assert_eq!(hub.agent("researcher").await.unwrap().1.spec.name, "Researcher");
+
+    // Words too long for an agent are refused like any other name.
+    let long = TemplateWords { name: Some("x".repeat(81)), description: None };
+    assert!(hub.add_template_as("translator", None, &long).await.is_err());
+    assert!(hub.agent("translator").await.is_err(), "and nothing is made");
+}
+
+#[tokio::test]
+async fn a_team_template_names_the_team_and_the_agents_it_adds() {
+    let (hub, _dir) = hub();
+    let template = hub.team_templates().await.unwrap().remove(0);
+    let words = TemplateWords { name: Some("Equipe".into()), description: Some("Trabalha junta.".into()) };
+    let lead = BTreeMap::from([(
+        template.lead.clone(),
+        TemplateWords { name: Some("Quem conduz".into()), description: None },
+    )]);
+    hub.add_team_template_as(&template.id, &words, &lead).await.unwrap();
+    assert_eq!(hub.team(&template.id).await.unwrap().team.name, "Equipe");
+    assert_eq!(hub.agent(&template.lead).await.unwrap().1.spec.name, "Quem conduz");
 }

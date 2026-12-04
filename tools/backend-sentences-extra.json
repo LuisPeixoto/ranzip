@@ -10,5 +10,18 @@
   { "file": "crates/zorix-providers/src/router.rs", "template": "No model could answer. Tried: {a1}.{detail}" },
   { "file": "crates/zorix-providers/src/ollama.rs", "template": "{message} Is Ollama running? Start it with `ollama serve`." },
   { "file": "apps/desktop/src-tauri/src/provider_commands.rs", "template": "Claude Code (on this computer)" },
-  { "file": "crates/zorix-workflows/src/check.rs", "template": "condition" }
+  { "file": "crates/zorix-workflows/src/check.rs", "template": "condition" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Manual" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Daily {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Weekdays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Mondays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Tuesdays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Wednesdays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Thursdays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Fridays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Saturdays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "Sundays {at}" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "finishes" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "fails" },
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "ends" }
 ]

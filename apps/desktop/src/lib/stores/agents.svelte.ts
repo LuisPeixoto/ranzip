@@ -122,7 +122,8 @@ class AgentsStore {
 
   async addTemplate(id: string): Promise<string | null> {
     try {
-      const saved = await agentAddTemplate(id);
+      const template = (await agentTemplates()).find((t) => t.id === id);
+      const saved = await agentAddTemplate(id, undefined, template && { name: template.name, description: template.description });
       toast.ok(saved.created ? tr("stores.agents.added", { slug: saved.slug }) : tr("stores.agents.isAlreadyHere", { slug: saved.slug }));
       await this.refresh();
       return saved.slug;
@@ -159,7 +160,11 @@ class AgentsStore {
 
   async addTeamTemplate(id: string): Promise<string | null> {
     try {
-      const slug = await teamAddTemplate(id);
+      const [teams, agents] = await Promise.all([teamTemplates(), agentTemplates()]);
+      const team = teams.find((t) => t.id === id);
+      const members = team ? [team.lead, ...team.members] : [];
+      const called = Object.fromEntries(agents.filter((t) => members.includes(t.id)).map((t) => [t.id, { name: t.name, description: t.description }]));
+      const slug = await teamAddTemplate(id, team && { name: team.name, description: team.description }, called);
       toast.ok(tr("stores.agents.addedTheTeam", { slug }));
       await this.refresh();
       return slug;

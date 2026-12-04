@@ -13,7 +13,7 @@ use zorix_core::{
     Agent, AgentId, AgentPermissions, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalDecision, ApprovalId,
     Avatar, Clock, EraseReport, EvalCase, EvalRunId, Execution, ExecutionEngine, ExecutionId, MemoryStore,
     NewExecution, OrgStore, PermissionLevel, Picture, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind,
-    SystemClock, WorkflowSpec, WorkflowStore, is_picture_hash,
+    SystemClock, TemplateWords, WorkflowSpec, WorkflowStore, is_picture_hash,
 };
 use zorix_sandbox::container::{PYTHON_IMAGE, container_runtime, ensure_image};
 use zorix_store::SqliteRetention;
@@ -177,6 +177,16 @@ impl Hub {
     /// Install a starter: its skills go in the library, the agent is created (or gets a new version when one with its slug
     /// exists and differs), and its evaluation cases are added. `rename` installs it under another slug.
     pub async fn add_template(&self, id: &str, rename: Option<&str>) -> Result<TemplateInstalled, HubError> {
+        self.add_template_as(id, rename, &TemplateWords::default()).await
+    }
+
+    /// [`add_template`](Self::add_template), calling the agent what the person's language calls it.
+    pub async fn add_template_as(
+        &self,
+        id: &str,
+        rename: Option<&str>,
+        words: &TemplateWords,
+    ) -> Result<TemplateInstalled, HubError> {
         let starter = starters::get(id).ok_or_else(|| {
             let known: Vec<&str> = starters::all().iter().map(|s| s.id).collect();
             HubError::new(format!("There is no template called {id}. The templates are: {}.", known.join(", ")))
@@ -206,8 +216,12 @@ impl Hub {
             None => parsed.spec.agent_memory.then(Learning::automatic),
         };
         let note = Some(format!("From the {id} template."));
-        let imported =
-            self.import_agent_with(starter.agent, rename, note, false, |spec| spec.learning = learning).await?;
+        let imported = self
+            .import_agent_with(starter.agent, rename, note, false, |spec| {
+                spec.learning = learning;
+                words.apply(&mut spec.name, &mut spec.description);
+            })
+            .await?;
         let mut cases = 0;
         for text in starter.cases {
             let case: EvalCase = serde_json::from_str(text).map_err(|e| HubError::new(e.to_string()))?;

@@ -1,8 +1,10 @@
 //! Teams: a lead and the colleagues it may ask (ADR-0031). A team is a record; running one runs its lead with the members added to
 //! what it may ask.
 
+use std::collections::BTreeMap;
 use zorix_agents::{AgentAsk, AgentCard, ModelResolver, starters};
-use zorix_core::{AgentSlug, AgentStore, Avatar, Clock, NewExecution, SystemClock, Team, TeamVersion};
+
+use zorix_core::{AgentSlug, AgentStore, Avatar, Clock, NewExecution, SystemClock, Team, TeamVersion, TemplateWords};
 
 use crate::agents::TemplateInstalled;
 use crate::{Hub, HubError};
@@ -237,6 +239,17 @@ impl Hub {
     /// Install a starter team: the agents it names that are not here yet (with their skills and cases), then the team itself. An
     /// agent that already exists is left as it is, so nothing a person changed is overwritten.
     pub async fn add_team_template(&self, id: &str) -> Result<TeamInstalled, HubError> {
+        self.add_team_template_as(id, &TemplateWords::default(), &BTreeMap::new()).await
+    }
+
+    /// [`add_team_template`](Self::add_team_template), calling the team, and each agent it adds (by its template's id), what the
+    /// person's language calls them.
+    pub async fn add_team_template_as(
+        &self,
+        id: &str,
+        words: &TemplateWords,
+        agents: &BTreeMap<String, TemplateWords>,
+    ) -> Result<TeamInstalled, HubError> {
         let template = starters::team(id).ok_or_else(|| {
             let known: Vec<&str> = starters::teams().iter().map(|t| t.id).collect();
             HubError::new(format!(
@@ -248,14 +261,17 @@ impl Hub {
         for agent in std::iter::once(&template.lead).chain(template.members.iter()) {
             let slug = AgentSlug::new(*agent).map_err(HubError::new)?;
             if self.agents.agent_by_slug(&self.tenant, &slug).await?.is_none() {
-                added.push(self.add_template(agent, None).await?);
+                let called = agents.get(*agent).cloned().unwrap_or_default();
+                added.push(self.add_template_as(agent, None, &called).await?);
             }
         }
+        let (mut name, mut description) = (template.name.to_string(), template.description.to_string());
+        words.apply(&mut name, &mut description);
         let team = Team {
             tenant: self.tenant.clone(),
             slug: AgentSlug::new(template.id).map_err(HubError::new)?,
-            name: template.name.into(),
-            description: template.description.into(),
+            name,
+            description,
             avatar: Avatar { emoji: template.emoji.into(), color: template.color.into(), image: None },
             lead: AgentSlug::new(template.lead).map_err(HubError::new)?,
             members: template

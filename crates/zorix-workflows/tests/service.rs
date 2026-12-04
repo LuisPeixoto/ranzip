@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use zorix_core::{
     AgentSlug, AgentSpec, AgentStore, Ask, Clock, Confirm, Edge, ExecutionId, ManualClock, RunState, Service, Step,
-    StepKind, TenantId, Then, Timestamp, WaitStatus, WorkflowSlug, WorkflowSpec, WorkflowStore,
+    StepKind, TemplateWords, TenantId, Then, Timestamp, WaitStatus, WorkflowSlug, WorkflowSpec, WorkflowStore,
 };
 use zorix_hub::Hub;
 use zorix_providers::MemoryStore;
@@ -212,6 +212,9 @@ async fn files_round_trip_and_an_import_only_touches_the_draft() {
 #[tokio::test]
 async fn a_starter_is_added_as_a_draft_that_is_off_and_only_once() {
     let rig = rig();
+    let words = TemplateWords { name: Some("Resumo diário".into()), description: None };
+    let named = rig.service.add_template_as("daily-digest", &words).await.unwrap();
+    assert_eq!(named.draft.name, "Resumo diário");
     let made = rig.service.add_template("incident-triage").await.unwrap();
     assert!(!made.enabled && made.live_version.is_none());
     assert_eq!(made.draft.name, "Incident triage");

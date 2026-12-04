@@ -48,7 +48,7 @@
   async function addTemplate(template: WfTemplate) {
     busy = true;
     try {
-      const added = await workflowAddTemplate(template.id);
+      const added = await workflowAddTemplate(template.id, { name: template.name, description: template.description });
       drawer = false;
       toast.ok(tr("workflows.workflowsPage.addedAsADraft", { name: added.workflow.draft.name }));
       await workflows.refresh();
