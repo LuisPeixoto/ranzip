@@ -3,7 +3,7 @@
 
   import type { GraphEdge, GraphNode } from "../api.ts";
   import { shorten } from "../format.ts";
-  import { COLD, COOLING, type Direction, type Layout, type View, advance, fit, hit, neighbours, place, radius, step, toward, zoomAt } from "../graph.ts";
+  import { COLD, COOLING, type Direction, type Layout, type View, advance, fit, hit, neighbours, place, radius, step, toward, zoomAt, placeCaptions } from "../graph.ts";
   import { cn } from "./cn.ts";
 
   /**
@@ -164,10 +164,16 @@
     } else c.arc(x, y, r, 0, Math.PI * 2);
   }
 
+  const isOwner = (node: GraphNode) => node.kind === "agent" || node.kind === "scope";
+
+  function captionText(c: CanvasRenderingContext2D, node: GraphNode, focused: boolean): string {
+    c.font = `${isOwner(node) ? 600 : 400} ${isOwner(node) ? 12.5 : 11}px ${font}`;
+    return shorten(node.count ? `${node.label} · ${node.count}` : node.label, focused ? 70 : 24);
+  }
+
   function caption(c: CanvasRenderingContext2D, node: GraphNode, x: number, y: number, focused: boolean) {
-    const strong = node.kind === "agent" || node.kind === "scope";
-    c.font = `${strong ? 600 : 400} ${strong ? 12.5 : 11}px ${font}`;
-    const text = shorten(node.count ? `${node.label} · ${node.count}` : node.label, focused ? 70 : 24);
+    const strong = isOwner(node);
+    const text = captionText(c, node, focused);
     c.setLineDash([]);
     c.lineWidth = 3;
     c.strokeStyle = colors.panel;
@@ -257,22 +263,30 @@
         c.lineWidth = 2;
         c.stroke();
       }
-      const named = (node.kind === "subject" && view.k > 0.45) || (node.kind === "conversation" && view.k > 0.75);
-      if (named && node.id !== hovered && node.id !== cursor) caption(c, node, p.x, p.y + r * 1.3 + 5, false);
     }
-    // Owners are named after every shape, so that a crowd around one does not hide its name.
-    for (const node of nodes) {
-      const p = node.kind === "agent" || node.kind === "scope" ? at(node.id) : null;
-      if (!p || node.id === hovered || node.id === cursor) continue;
-      c.globalAlpha = bright(node.id) ? 1 : 0.18;
-      caption(c, node, p.x, p.y + radius(node) * k * 1.3 + 5, false);
-    }
-    // What is pointed at is named last, so nothing is drawn over its words.
-    const pointed = nodes.find((n) => n.id === (hovered ?? cursor));
-    const p = pointed ? at(pointed.id) : null;
-    if (pointed && p) {
-      c.globalAlpha = 1;
-      caption(c, pointed, p.x, p.y + radius(pointed) * k * 1.3 + 5, true);
+    // Names go on after every shape, and only where there is room for them (placeCaptions).
+    const wanted = nodes.flatMap((node) => {
+      const p = at(node.id);
+      if (!p || p.x < -80 || p.y < -80 || p.x > size.width + 80 || p.y > size.height + 80) return [];
+      const pointedAt = node.id === (hovered ?? cursor);
+      const named = pointedAt || isOwner(node) || (node.kind === "subject" && view.k > 0.45) || (node.kind === "conversation" && view.k > 0.75);
+      if (!named) return [];
+      const text = captionText(c, node, pointedAt); // sets the font the width is measured in
+      const width = c.measureText(text).width + 6;
+      const top = p.y + radius(node) * k * 1.3 + 5;
+      const rank = pointedAt ? 0 : isOwner(node) ? 1 : node.kind === "subject" ? 2 : 3;
+      return [{ node, x: p.x, y: top, pointedAt, box: { id: node.id, left: p.x - width / 2, top, width, height: 15, rank } }];
+    });
+    const circles = nodes.flatMap((node) => {
+      const p = at(node.id);
+      return p ? [{ id: node.id, x: p.x, y: p.y, r: radius(node) * k }] : [];
+    });
+    const drawn = placeCaptions(wanted.map((w) => w.box), circles);
+    // The pointed one last, so nothing is drawn over its words.
+    for (const w of [...wanted].sort((a, b) => Number(a.pointedAt) - Number(b.pointedAt))) {
+      if (!drawn.has(w.node.id)) continue;
+      c.globalAlpha = w.pointedAt || bright(w.node.id) ? 1 : 0.18;
+      caption(c, w.node, w.x, w.y, w.pointedAt);
     }
     c.globalAlpha = 1;
   }

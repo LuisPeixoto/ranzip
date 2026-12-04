@@ -263,3 +263,35 @@ export function firstDay(graph: MemoryGraphData, now: number): number {
 export function momentLabel(ms: number, span: number, formats: Pick<Formats, "day" | "stamp">): string {
   return span < 2 * 86_400_000 ? formats.stamp(ms) : formats.day(ms, { year: "numeric", month: "short", day: "numeric" });
 }
+
+/** A name that wants to be drawn under its shape: the box it would take, and how much it matters (lower first). */
+export interface Caption {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  rank: number;
+}
+
+/** Names of this rank or lower are always drawn: what is pointed at, and the owners the graph is read around. */
+export const ALWAYS_NAMED = 1;
+
+/**
+ * Which names to draw, so they do not cover each other or other shapes: the ones that always show first, then the rest in order of
+ * rank, each only where there is room. A name left out comes back when the graph is zoomed or the shape is pointed at.
+ */
+export function placeCaptions(captions: Caption[], shapes: { id: string; x: number; y: number; r: number }[]): Set<string> {
+  const placed: Caption[] = [];
+  const overlaps = (a: Caption, b: Caption) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+  const covers = (a: Caption, s: { x: number; y: number; r: number }) => {
+    const dx = s.x - Math.max(a.left, Math.min(s.x, a.left + a.width));
+    const dy = s.y - Math.max(a.top, Math.min(s.y, a.top + a.height));
+    return dx * dx + dy * dy < s.r * s.r;
+  };
+  for (const caption of [...captions].sort((a, b) => a.rank - b.rank || a.top - b.top || a.left - b.left)) {
+    if (caption.rank > ALWAYS_NAMED && (placed.some((other) => overlaps(caption, other)) || shapes.some((s) => s.id !== caption.id && covers(caption, s)))) continue;
+    placed.push(caption);
+  }
+  return new Set(placed.map((c) => c.id));
+}

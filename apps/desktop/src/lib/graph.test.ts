@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GraphEdge, GraphNode, MemoryGraphData } from "./api.ts";
-import { COLD, advance, firstDay, firstFilters, fit, hit, matches, neighbours, place, shown, step, toward, weekOf, WEEK, zoomAt, momentLabel, type Layout } from "./graph.ts";
+import { COLD, advance, firstDay, firstFilters, fit, hit, matches, neighbours, place, shown, step, toward, weekOf, WEEK, zoomAt, momentLabel, type Layout, placeCaptions } from "./graph.ts";
 import { formatsFor } from "./i18n/format.ts";
 
 const node = (id: string, kind: GraphNode["kind"], over: Partial<GraphNode> = {}): GraphNode => ({ id, kind, label: id, at: 0, owner: "", memory: null, run: null, count: 0, ...over });
@@ -133,4 +133,17 @@ test("the timeline speaks the person's own time", () => {
     if (zone === undefined) delete process.env.TZ;
     else process.env.TZ = zone;
   }
+});
+
+test("names do not cover each other or other shapes, and owners and what is pointed at are always named", () => {
+  const box = (id: string, left: number, top: number, rank: number) => ({ id, left, top, width: 100, height: 14, rank });
+  const shapes = [{ id: "d", x: 400, y: 107, r: 10 }];
+  const shownNames = placeCaptions(
+    [box("owner", 0, 0, 1), box("pointed", 40, 0, 0), box("a", 60, 6, 2), box("b", 200, 0, 2), box("c", 360, 100, 3), box("d", 600, 0, 3)],
+    shapes,
+  );
+  assert.ok(shownNames.has("owner") && shownNames.has("pointed"), "owners and the pointed one stay");
+  assert.ok(!shownNames.has("a"), "a subject under another name is left out");
+  assert.ok(shownNames.has("b") && shownNames.has("d"));
+  assert.ok(!shownNames.has("c"), "a conversation name over another shape is left out");
 });
