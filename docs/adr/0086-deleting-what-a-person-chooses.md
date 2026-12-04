@@ -52,6 +52,17 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 - **References are not edited.** A team, a workflow or an agent that names it keeps the name and says it is missing, so that
   nothing quietly gains or loses access.
 
+## Deleting an evaluation run
+
+- **The runs its cases made go with it**, like any other run; what they cost stays. The comparison and the figures that read
+  past evaluations no longer see it.
+- **One whose cases are still going is refused**: it is cancelled first. A record left `running` by a closed app has nothing
+  going and can be deleted.
+- **A late write does not bring it back.** After it is first saved an evaluation only updates its record, and one that finds
+  it gone starts no more of its work.
+- **A run waiting for a provider's batch can be deleted.** Its verdicts are then never collected, and the provider may still
+  bill the batch; both are said before.
+
 ## Removing a provider
 
 - **Everything kept for it goes:** accounts and their secrets, the key under its name, command approvals and listed models, then its

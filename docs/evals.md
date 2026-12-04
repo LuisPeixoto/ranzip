@@ -66,6 +66,10 @@ zorix eval compare RUN_A RUN_B                  # FIXED / BROKE / same, with the
 cases against the last five runs (each cell says Pass or Fail in words), a click opens the checks, the judge's reasons and the run, and
 a line says how many cases the newest run fixed or broke compared with the one before.
 
+An evaluation run can be deleted (the bin on its column in the app, `zorix eval run-delete RUN --yes`). The runs its cases made
+go with it and only what they cost stays. One whose cases are still going is cancelled first. One that waits for a batch can be
+deleted too: its verdicts are then never collected, and the provider may still bill the batch.
+
 ## Making a good suite
 
 Start small: three to five cases that would embarrass you if they failed, tagged `smoke`. Add a case when you find a mistake. Keep
