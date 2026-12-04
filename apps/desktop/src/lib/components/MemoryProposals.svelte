@@ -3,9 +3,11 @@
   import { decideRun, errorText } from "../api.ts";
   import { ago, shortId } from "../format.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
+  import { learning } from "../stores/learning.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
   import { Badge, Button, EmptyState, Icon } from "../ui/index.ts";
+  import LearnedWaiting from "./LearnedWaiting.svelte";
 
   /** What runs proposed to remember and are waiting on you. A proposal is an approval of `memory.remember`; deciding it here is the same as on the run. */
   const items = $derived(inbox.approvals.filter((i) => i.kind === "approval" && i.tool === "memory.remember"));
@@ -29,7 +31,9 @@
   }
 </script>
 
-{#if items.length === 0}
+<LearnedWaiting items={learning.waiting} title={t("learning.waiting.learned")} named />
+
+{#if items.length === 0 && learning.waiting.length === 0}
   <EmptyState icon="shield-check" title={t("memoryProposals.nothingToApprove")} text={t("memoryProposals.whenARunProposes")} />
 {:else}
   <ul class="space-y-3" aria-label={t("memoryProposals.proposalsToApprove")}>

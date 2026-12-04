@@ -50,6 +50,7 @@ import { startOfDay } from "../shell.ts";
 import { announceRemembered } from "./remember.ts";
 import { type AgentTab, agents } from "./agents.svelte.ts";
 import { inbox } from "./inbox.svelte.ts";
+import { learning } from "./learning.svelte.ts";
 import { type ProjectTab, projects } from "./projects.svelte.ts";
 import { type WorkforceTab, workforce } from "./workforce.svelte.ts";
 import { type WorkflowSection, workflows } from "./workflows.svelte.ts";
@@ -273,6 +274,7 @@ class RunsStore {
       inbox.setWaits(await workflowWaits().catch(() => []));
       await projects.refreshNeeds();
       inbox.setTasks(projects.needs);
+      await learning.refresh();
     } catch (e) {
       this.error = errorText(e);
     }
