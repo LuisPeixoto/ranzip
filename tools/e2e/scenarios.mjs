@@ -2,6 +2,7 @@
 // English, the language the app is in. They use what a person sees (a button's text, a page's title) and nothing the code could rename.
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { layoutProblems } from "./layout.mjs";
 import { containingText, sleep, withText } from "./webdriver.mjs";
 
 // The command line and the test MCP server the job builds, for scenarios that need data already there.
@@ -411,6 +412,56 @@ export const scenarios = [
       await s.clickOn(`//button[@aria-label="Duplicate this agent"]`, { label: "duplicate" });
       await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Duplicate"]`, { label: "the confirmation" });
       await s.waitFor(title("Contract reviewer (copy)"), { label: "the copy's page" });
+    },
+  },
+  {
+    name: "every screen fits at the smallest, usual and wide windows, in every language",
+    setup(home) {
+      zorix(home, "agent", "add", "--template", "writer");
+      zorix(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
+      try {
+        // It stops for an approval, which the command line reports as not finished.
+        zorix(home, "run", "What is 17*23 and save it as result", "--model", "demo", "--allow-all-tools");
+      } catch {}
+      zorix(home, "project", "create", "OPS", "Operations");
+      zorix(home, "task", "add", "OPS", "Triage the incident backlog", "--priority", "high", "--due", "2027-01-15", "--start", "2027-01-04");
+      zorix(home, "memory", "add", "Reviews go to Ana.", "--subject", "reviews");
+      zorix(home, "worker", "hire", "writer", "--role", "Technical writer", "--dept", "operations");
+      zorix(home, "workflow", "import", resolve("crates/zorix-workflows/starters/incident-triage.workflow.json"));
+      zorix(home, "mcp", "add", "probe", "--command", "some-server");
+    },
+    async run(s) {
+      const found = [];
+      // What opens each screen: an entry of the sidebar by its place (the words change with the language), then something in it
+      // that is the person's own, which does not.
+      const screens = [
+        // The button above the sidebar opens New run.
+        { xpath: "(//aside//button)[1]", name: "New run" },
+        // The entries of a built app: Inbox to Documents, then Settings (the design system is a developer build's).
+        ...Array.from({ length: 12 }, (_, i) => ({ nav: i + 1 })),
+        { nav: 2, open: "Draft a note" },
+        { nav: 2, open: "What is 17*23 and save it as result" },
+        { nav: 3, open: "Incident triage" },
+        { nav: 4, open: "Operations" },
+        { nav: 5, open: "writer" },
+      ];
+      for (const language of ["en", "en-XA", "pt-BR", "es", "zh-CN"]) {
+        await s.execute(`localStorage.setItem("zorix.locale", ${JSON.stringify(language)}); location.reload();`);
+        await sleep(1500);
+        await s.waitFor("//nav//button", { label: `the sidebar in ${language}` });
+        for (const [width, height] of [[960, 600], [1280, 820], [1440, 900]]) {
+          await s.resize(width, height);
+          for (const screen of screens) {
+            await s.clickOn(screen.xpath ?? `(//nav//button)[${screen.nav}]`, { label: screen.name ?? `sidebar entry ${screen.nav}` });
+            if (screen.open) await s.clickOn(`(//main//*[normalize-space(text())=${JSON.stringify(screen.open)}])[1]`, { label: `“${screen.open}”` });
+            await sleep(600);
+            const problems = await s.execute(`return (${layoutProblems.toString()})();`);
+            const where = `${language} ${width}×${height} ${screen.name ?? `entry ${screen.nav}`}${screen.open ? ` ${screen.open}` : ""}`;
+            found.push(...problems.map((p) => `${where}: ${p}`));
+          }
+        }
+      }
+      if (found.length) throw new Error(`${found.length} layout problem(s):\n        ${found.slice(0, 40).join("\n        ")}`);
     },
   },
 ];
