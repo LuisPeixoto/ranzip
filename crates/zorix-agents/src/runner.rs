@@ -55,6 +55,9 @@ pub struct AgentAsk {
     pub idempotency_key: Option<String>,
     /// Labels for the client.
     pub metadata: BTreeMap<String, String>,
+    /// A person asked, in their own words: the chat, New run or the command line at a terminal. Only such a run lets an
+    /// agent that learns save something without a review (ADR-0085). No label of an agent or of a client can say this.
+    pub from_person: bool,
     /// The execution that asked, when an agent delegates (Phase 6).
     pub parent: Option<ExecutionId>,
     /// The top of the tree the run belongs to, when it is delegated work.
@@ -305,6 +308,10 @@ pub async fn prepare(
     // 5. Labels: the agent's, the request's, and which version made the run.
     let mut metadata = spec.metadata.clone();
     metadata.extend(ask.metadata);
+    metadata.remove(zorix_core::PERSON_LABEL);
+    if ask.from_person && ask.parent.is_none() {
+        metadata.insert(zorix_core::PERSON_LABEL.into(), "true".into());
+    }
     metadata.insert("agent".into(), agent.slug.to_string());
     metadata.insert("agent_version".into(), version.version.to_string());
 
