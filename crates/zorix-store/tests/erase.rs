@@ -7,14 +7,17 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 use zorix_core::{
-    AgentSlug, AgentStore, ConversationId, ExecutionEngine, ExecutionId, ExecutionRepository, ExecutionState as S,
-    Fired, Grants, KeepReason, ListFilter, NewExecution, Permission, RunState, StepKind, StepRun, StepState,
+    AgentId, AgentSlug, AgentStore, ConversationId, ExecutionEngine, ExecutionId, ExecutionRepository,
+    ExecutionState as S, Fired, Grants, KeepReason, LearnChange, LearnedItem, LearningPass, ListFilter, MemoryFilter,
+    MemoryKind, MemoryOrigin, MemoryStore, NewExecution, Permission, RunState, StepKind, StepRun, StepState,
     TaskRequest, TenantId, Then, Timestamp, WaitId, WaitKind, WaitStatus, Workflow, WorkflowRun, WorkflowRunId,
     WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowWait,
 };
 use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
 use zorix_sim::DemoModel;
-use zorix_store::{EraseOptions, SqliteAgentStore, SqliteRepository, SqliteRetention, SqliteWorkflowStore};
+use zorix_store::{
+    EraseOptions, SqliteAgentStore, SqliteMemoryStore, SqliteRepository, SqliteRetention, SqliteWorkflowStore,
+};
 use zorix_tools::{BuiltinConfig, register_builtin};
 
 struct World {
@@ -467,4 +470,53 @@ async fn no_old_copy_of_a_deleted_run_is_left_in_the_free_space_of_the_file() {
     let after = run(&w, request("What is 5+5?", None), false).await;
     w.retention.erase(&tenant(), &[done.id, after.id]).await.unwrap();
     assert!(!on_disk(w.dir.path(), marker), "the text is gone from the file and its log");
+}
+
+#[tokio::test]
+async fn deleting_a_run_takes_what_it_proposed_and_what_was_quoted_from_it() {
+    let w = world();
+    let memory = SqliteMemoryStore::open(&w.dir.path().join("zorix.sqlite")).unwrap();
+    let agent = AgentId::new();
+    let marker = "wombat-sixty-marker";
+    let done = run(&w, request(&format!("What is 4+4? {marker}"), None), false).await;
+    let late = run(&w, request("What is 5+5?", None), false).await;
+    let item = |content: &str, quote: Option<&str>| LearnedItem {
+        kind: MemoryKind::Fact,
+        subject: None,
+        content: content.into(),
+        quote: quote.map(str::to_string),
+        related: Vec::new(),
+    };
+    let pass = |execution_id, changes| LearningPass {
+        execution_id,
+        agent,
+        model: "test/learner".into(),
+        cost_micros: 7,
+        error: None,
+        changes,
+    };
+    let changes = vec![
+        LearnChange::Add { item: item("Sums are checked twice.", Some(marker)), waiting: false },
+        LearnChange::Add { item: item(&format!("Never approved: {marker}"), None), waiting: true },
+    ];
+    memory.record_learning(&tenant(), pass(done.id, changes), Timestamp(10)).await.unwrap().unwrap();
+    assert!(on_disk(w.dir.path(), marker));
+
+    w.retention.erase(&tenant(), &[done.id, late.id]).await.unwrap();
+
+    assert!(!on_disk(w.dir.path(), marker), "neither the quote nor the proposal is left in the file or its log");
+    let filter = MemoryFilter { include_inactive: true, ..MemoryFilter::default() };
+    let kept = memory.all_memory(&tenant(), &filter, Timestamp(20)).await.unwrap();
+    assert_eq!(kept.len(), 1, "what nobody approved went with the run");
+    assert_eq!(kept[0].content, "Sums are checked twice.");
+    assert!(matches!(&kept[0].origin, MemoryOrigin::Learned { quote: None, .. }));
+
+    // A pass that was still being answered when its run was deleted: paid for, and nothing else.
+    let mut slow = pass(late.id, vec![LearnChange::Add { item: item("Too late.", None), waiting: false }]);
+    slow.error = Some("the words of the run".into());
+    assert!(memory.record_learning(&tenant(), slow, Timestamp(30)).await.unwrap().is_none());
+    assert_eq!(memory.all_memory(&tenant(), &filter, Timestamp(40)).await.unwrap().len(), 1);
+    let runs = memory.learning_runs(&tenant(), Some(agent), Timestamp(0)).await.unwrap();
+    assert_eq!(runs.iter().map(|r| r.cost_micros).sum::<u64>(), 14);
+    assert!(runs.iter().all(|r| r.error.is_none()));
 }
