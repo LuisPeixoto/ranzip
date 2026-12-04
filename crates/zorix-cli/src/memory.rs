@@ -360,9 +360,9 @@ fn outline(graph: &Graph) -> String {
     use std::fmt::Write as _;
     let joins = |kind| graph.edges.iter().filter(|e| e.kind == kind).count();
     let mut out = format!(
-        "{} memories · replaced {} · related {} · alike in meaning {}\n",
+        "Memories: {} · replaced: {} · related: {} · alike in meaning: {}\n",
         graph.memories,
-        joins(EdgeKind::Replaced),
+        graph.nodes.iter().filter(|n| n.memory.as_ref().is_some_and(|m| m.status == "replaced")).count(),
         joins(EdgeKind::Related),
         joins(EdgeKind::Similar)
     );

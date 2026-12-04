@@ -731,7 +731,7 @@ fn the_memory_graph_is_drawn_from_the_terminal_for_everyone_or_for_one_agent() {
 
     let all = home.ok(&["memory", "graph"]).0;
     for part in [
-        "3 memories",
+        "Memories: 3",
         "agent helper",
         "global",
         "[company]  The company is Acme.",
