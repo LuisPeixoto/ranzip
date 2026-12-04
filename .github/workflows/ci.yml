@@ -180,6 +180,8 @@ jobs:
         run: node tools/check-text.mjs
       - name: Check that the backend's sentences can be translated
         run: node tools/backend-sentences.mjs --check
+      - name: Check the translations against English
+        run: node --experimental-strip-types --no-warnings tools/check-translations.mjs
       - name: Build the interface
         working-directory: apps/desktop
         run: npm run build
