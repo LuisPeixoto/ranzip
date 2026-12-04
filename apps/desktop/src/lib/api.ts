@@ -2200,3 +2200,6 @@ export const workforceNotices = () => invoke<Notice[]>("workforce_notices").then
 export const workforceMarkSeen = () => invoke<void>("workforce_mark_seen");
 export const workerPlan = (agent: string, prompt?: string) => invoke<OrgReport>("worker_plan", { agent, prompt: prompt ?? null });
 export const workerReport = (agent: string, prompt?: string) => invoke<OrgReport>("worker_report", { agent, prompt: prompt ?? null });
+
+/** On a macOS app, the language of what the system draws (file dialogs); nothing means follow the system. */
+export const appLanguageSet = (code: string | null) => invoke<void>("app_language_set", { code });

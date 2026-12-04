@@ -4,7 +4,7 @@
   import { type Mode, MODE_LABEL } from "../theme.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { theme } from "../stores/theme.svelte.ts";
-  import { type HostInfo, errorText, workflowHost, workflowSettingsSet } from "../api.ts";
+  import { type HostInfo, appLanguageSet, errorText, workflowHost, workflowSettingsSet } from "../api.ts";
   import { settingsStore } from "../stores/appSettings.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
   import KeepRuns from "./settings/KeepRuns.svelte";
@@ -49,10 +49,17 @@
 
   // A new language reloads the window: the engine runs in the program, so runs carry on.
   let language = $state<Preference>(preference());
-  function useLanguage(next: Preference) {
+  async function useLanguage(next: Preference) {
     language = next;
-    if (rememberPreference(next) !== locale()) location.reload();
+    const shown = rememberPreference(next);
+    try {
+      await appLanguageSet(next === "system" ? null : next);
+    } catch (e) {
+      toast.err(errorText(e));
+    }
+    if (shown !== locale()) location.reload();
   }
+  const onMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent);
 </script>
 
 <div class="mx-auto flex h-full max-w-4xl flex-col gap-5 overflow-y-auto p-6 [&>*]:shrink-0">
@@ -104,13 +111,14 @@
       <div class="max-w-sm">
         <Field label={t("settings.language")}>
           {#snippet children(f)}
-            <Select id={f.id} value={language} onchange={(e) => useLanguage(e.currentTarget.value as Preference)}>
+            <Select id={f.id} value={language} onchange={(e) => void useLanguage(e.currentTarget.value as Preference)}>
               <option value="system">{t("settings.languageSystem", { name: LANGUAGE_NAMES[systemLanguage()] })}</option>
               {#each available() as code (code)}<option value={code} lang={code}>{LANGUAGE_NAMES[code]}</option>{/each}
             </Select>
           {/snippet}
         </Field>
       </div>
+      {#if onMac}<p class="mt-2 text-xs text-muted">{t("settings.languageMacNote")}</p>{/if}
     </Card>
     <Card title={t("settings.theme")} icon="sun">
       <p class="mb-3 text-base text-muted">{t("settings.lightIsTheDefault")}</p>

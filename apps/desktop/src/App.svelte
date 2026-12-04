@@ -28,9 +28,11 @@
   import { type Command, CommandPalette, Toasts } from "./lib/ui/index.ts";
   import { shorten } from "./lib/format.ts";
   import { appReady, workflowRuns } from "./lib/api.ts";
+  import { nativeMenu } from "./lib/nativeMenu.ts";
   import { asks } from "./lib/stores/asks.svelte.ts";
 
   onMount(() => {
+    void nativeMenu().catch((error) => console.error(error));
     theme.init();
     void store.init().then(() => {
       void appReady().catch(() => undefined);
