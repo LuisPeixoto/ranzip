@@ -28,3 +28,4 @@ lists it so the artifact can be brought in line. **Port every entry below back i
 | 2026-12-03 | `components/ScreenProviders/`, `ScreenConnectProvider/` (README, preview), `screens/providers-and-keys.png`, `connect-provider.png` | Phase 16: any provider can be **removed**, built-in ones included, and a removed built-in one is **brought back** from Add provider |
 | 2026-12-03 | `components/ScoreMatrix/` (README, preview) | Phase 16: an **evaluation run can be deleted** from its column |
 | 2026-12-03 | `components/ScreenProjects/`, `ScreenIntegrations/`, `ScreenWorkforceList/` (README, preview), `ScreenAgents/` (README), `screens/projects.png`, `integrations.png`, `workforce-list.png` | Phase 16: a project, an MCP server, a worker and a team can be **deleted from the list** that shows them |
+| 2026-12-04 | `components/ApprovalCard/` (README, preview) | Phase 16: **approve and don't ask again**, the ghost action of an approval, with what it saves |
