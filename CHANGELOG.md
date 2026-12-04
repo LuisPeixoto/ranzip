@@ -5,6 +5,12 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-04
+
+Phase 16: agents under your control. Permission levels for every agent, memory that learns and can be seen as a graph, agents made from scratch, from a description or with a picture, and deleting what you no longer want.
+
+For an upgrade: **the database goes to schema 25 on first start and an older ZORIX will not open it again**; the file is rewritten once, which needs free room of about its size. The agents you already have stay *careful* and do not learn until you change that.
+
 ### Added
 
 - **The memory graph** ([the guide](docs/memory.md#the-memory-graph)): what is remembered drawn as a graph of who holds it, what it is about, where it was learned and what it replaced, with search, filters, the memory picked beside it, and a timeline that shows it growing. It works by keyboard and as a list. Command line: `zorix memory graph`.
