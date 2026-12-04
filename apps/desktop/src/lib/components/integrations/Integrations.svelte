@@ -4,9 +4,7 @@
   import { ago } from "../../format.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import {
-    Badge, BrandLogo, Button, Callout, Card, Chip, EmptyState, Icon, IconButton, Input, List, ListRow, PageHeader, Segmented, Tabs,
-  } from "../../ui/index.ts";
+  import { Badge, BrandLogo, Button, Callout, Card, Chip, EmptyState, Icon, IconButton, Input, List, ListRow, PageHeader, Segmented, Tabs, ConfirmDelete } from "../../ui/index.ts";
   import AddServerModal from "./AddServerModal.svelte";
   import ConnectModal from "./ConnectModal.svelte";
   import { KINDS } from "./kinds.ts";
@@ -61,6 +59,15 @@
   const kindKeys = Object.keys(KINDS) as ConnectionKind[];
   const python = $derived(integrations.sandbox?.python ?? false);
   const pct = $derived(integrations.installing ? Math.min(100, Math.round((integrations.installing.done / Math.max(1, integrations.installing.total)) * 100)) : 0);
+
+  // Removing a connection asks first.
+  let doomed = $state("");
+  let confirming = $state(false);
+
+  async function removeConnection() {
+    confirming = false;
+    await integrations.removeConnection(doomed);
+  }
 </script>
 
 <div class="flex h-full flex-col overflow-y-auto">
@@ -180,7 +187,7 @@
                 {#if c.last_test}<Badge tone={c.last_test.ok ? "ok" : "err"} dot>{c.last_test.ok ? "ok" : "failed"}</Badge>{/if}
                 {#if c.has_secret}<Badge tone="muted"><Icon name="lock" size={11} /> secret</Badge>{/if}
                 <Button size="sm" aria-label={t("integrations.integrations.test", { name: c.name })} onclick={() => integrations.testConnection(c.name)}>{t("common.test")}</Button>
-                <IconButton label={t("integrations.integrations.remove", { name: c.name })} icon="trash" variant="danger" size="sm" onclick={() => integrations.removeConnection(c.name)} />
+                <IconButton label={t("integrations.integrations.remove", { name: c.name })} icon="trash" variant="danger" size="sm" onclick={() => { doomed = c.name; confirming = true; }} />
               </ListRow>
             {/each}
           </List>
@@ -219,3 +226,5 @@
 <AddServerModal bind:open={addOpen} entry={addEntry} />
 <ConnectModal bind:open={connectOpen} kind={connectKind} />
 <ImportModal bind:open={importOpen} />
+
+<ConfirmDelete bind:open={confirming} title={t("deletion.connection.title", { name: doomed })} confirmLabel={t("deletion.connection.confirm")} warning={t("deletion.connection.warning")} gone={[t("deletion.connection.gone")]} kept={[t("deletion.connection.kept")]} onconfirm={removeConnection} />

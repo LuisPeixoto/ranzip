@@ -2,7 +2,7 @@
   import { methodText } from "../../connectMethods.ts";
   import { t } from "../../i18n/index.ts";
   import { providerAccounts } from "../../stores/providers.svelte.ts";
-  import { Badge, Button, Callout, Card, Icon, Input, Modal } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Card, Icon, Input, Modal, ConfirmDelete } from "../../ui/index.ts";
   import ConnectProvider from "./ConnectProvider.svelte";
 
   let { provider }: { provider: string } = $props();
@@ -73,10 +73,4 @@
   {/snippet}
 </Modal>
 
-<Modal bind:open={removeOpen} title={t("connect.removeTheAccount")} icon="user" size="sm">
-  <p class="text-base text-muted">{t("connect.removeTheAccountWhy", { name: removing?.label ?? "" })}</p>
-  {#snippet footer()}
-    <Button onclick={() => (removeOpen = false)}>{t("common.cancel")}</Button>
-    <Button variant="danger" icon="trash" onclick={remove}>{t("common.remove")}</Button>
-  {/snippet}
-</Modal>
+<ConfirmDelete bind:open={removeOpen} title={t("deletion.account.title", { name: removing?.label ?? "" })} confirmLabel={t("deletion.account.confirm")} gone={[t("deletion.account.gone")]} kept={[t("deletion.account.kept")]} onconfirm={remove} />

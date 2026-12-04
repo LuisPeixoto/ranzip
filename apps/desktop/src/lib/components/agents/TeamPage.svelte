@@ -5,7 +5,7 @@
   import { agents } from "../../stores/agents.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Modal, Skeleton } from "../../ui/index.ts";
+  import { Avatar, Badge, Button, Callout, Card, EmptyState, Icon, IconButton, Skeleton, ConfirmDelete } from "../../ui/index.ts";
   import StatusBadge from "../StatusBadge.svelte";
   import TeamEditor from "./TeamEditor.svelte";
   import TeamVersions from "./TeamVersions.svelte";
@@ -139,10 +139,4 @@
 
 <TeamEditor bind:open={editorOpen} editing={slug} />
 
-<Modal bind:open={confirmOpen} title={t("agents.teamPage.deleteThisTeam")} icon="trash" size="sm">
-  <p class="text-base text-muted"><strong class="text-fg">{team?.name}</strong> {t("agents.teamPage.isDeletedTheAgents")}</p>
-  {#snippet footer()}
-    <Button onclick={() => (confirmOpen = false)}>{t("common.cancel")}</Button>
-    <Button variant="danger" icon="trash" loading={removing} onclick={remove}>{t("common.delete")}</Button>
-  {/snippet}
-</Modal>
+<ConfirmDelete bind:open={confirmOpen} title={t("deletion.team.title", { name: team?.name ?? slug })} confirmLabel={t("deletion.team.confirm")} gone={[t("deletion.team.gone")]} kept={[t("deletion.team.kept")]} busy={removing} onconfirm={remove} />

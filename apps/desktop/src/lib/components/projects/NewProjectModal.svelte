@@ -5,7 +5,7 @@
   import { projects } from "../../stores/projects.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Button, Field, Input, Modal, Select, Textarea } from "../../ui/index.ts";
+  import { Button, Field, Input, Modal, Select, Textarea, ConfirmDelete } from "../../ui/index.ts";
   import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** Makes a project, or (with `project`) changes one: its name, dates, manager and the cost limit of each task run. */
@@ -161,22 +161,20 @@
   </div>
   {#snippet footer()}
     {#if project}
-      {#if confirmDelete}
-        <span class="mr-auto text-sm text-err">{t("projects.newProjectModal.deleteWithAllIts", { key: project.key })}</span>
-        <Button disabled={busy} onclick={() => (confirmDelete = false)}>{t("common.keepIt")}</Button>
-        <Button variant="danger" icon="trash" disabled={busy} onclick={() => void remove()}>{t("projects.newProjectModal.deleteProject")}</Button>
-      {:else}
-        <span class="mr-auto flex gap-1.5">
-          <Button variant="ghost" icon="archive" disabled={busy} onclick={() => void archive()}>{project.archived ? t("projects.newProjectModal.bringBack") : t("projects.newProjectModal.archive")}</Button>
-          <Button variant="ghost" icon="trash" disabled={busy} onclick={() => (confirmDelete = true)}>{t("common.delete")}</Button>
-          <Button variant="ghost" icon="copy" disabled={busy} onclick={() => void copyFile()}>{t("projects.import.copyFile")}</Button>
-        </span>
-        <Button disabled={busy} onclick={() => (open = false)}>{t("common.cancel")}</Button>
-        <Button variant="primary" icon="check" disabled={!valid || busy} onclick={() => void save()}>{t("common.save")}</Button>
-      {/if}
+      <span class="mr-auto flex gap-1.5">
+        <Button variant="ghost" icon="archive" disabled={busy} onclick={() => void archive()}>{project.archived ? t("projects.newProjectModal.bringBack") : t("projects.newProjectModal.archive")}</Button>
+        <Button variant="ghost" icon="trash" disabled={busy} onclick={() => (confirmDelete = true)}>{t("common.delete")}</Button>
+        <Button variant="ghost" icon="copy" disabled={busy} onclick={() => void copyFile()}>{t("projects.import.copyFile")}</Button>
+      </span>
+      <Button disabled={busy} onclick={() => (open = false)}>{t("common.cancel")}</Button>
+      <Button variant="primary" icon="check" disabled={!valid || busy} onclick={() => void save()}>{t("common.save")}</Button>
     {:else}
       <Button disabled={busy} onclick={() => (open = false)}>{t("common.cancel")}</Button>
       <Button variant="primary" icon="plus" disabled={!valid || busy} onclick={() => void save()}>{t("projects.newProjectModal.createProject")}</Button>
     {/if}
   {/snippet}
 </Modal>
+
+{#if project}
+  <ConfirmDelete bind:open={confirmDelete} title={t("deletion.project.title", { key: project.key })} confirmLabel={t("deletion.project.confirm")} gone={[t("deletion.project.gone")]} kept={[t("deletion.project.kept")]} {busy} onconfirm={remove} />
+{/if}

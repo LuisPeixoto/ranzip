@@ -6,7 +6,7 @@
   import { agents } from "../../stores/agents.svelte.ts";
   import SkillPackages from "./SkillPackages.svelte";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, CodeBlock, EmptyState, Icon, IconButton, Markdown } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Card, CodeBlock, EmptyState, Icon, IconButton, Markdown, ConfirmDelete } from "../../ui/index.ts";
 
   let { detail }: { detail: AgentDetail } = $props();
   const spec = $derived(detail.version.spec);
@@ -60,7 +60,12 @@
     }
   }
 
+  // Removing a skill from the library asks first.
+  let doomed = $state("");
+  let confirming = $state(false);
+
   async function forget(name: string) {
+    confirming = false;
     try {
       await skillRemove(name);
       toast.ok(t("agents.agentSkills.wasRemovedFromThe", { name }));
@@ -156,7 +161,7 @@
                 <p class="truncate text-sm text-muted">{s.description}</p>
               </div>
               <Button size="sm" variant="subtle" icon="plus" loading={busy === s.name} onclick={() => attach(s)}>{t("agents.agentSkills.attach")}</Button>
-              <IconButton icon="trash" label={t("agents.agentSkills.removeFromTheLibrary", { name: s.name })} onclick={() => forget(s.name)} />
+              <IconButton icon="trash" label={t("agents.agentSkills.removeFromTheLibrary", { name: s.name })} onclick={() => { doomed = s.name; confirming = true; }} />
             </div>
           {/each}
         </div>
@@ -164,3 +169,5 @@
     </section>
   </div>
 </div>
+
+<ConfirmDelete bind:open={confirming} title={t("deletion.skill.title", { name: doomed })} confirmLabel={t("deletion.skill.confirm")} gone={[t("deletion.skill.gone")]} kept={[t("deletion.skill.kept")]} onconfirm={() => forget(doomed)} />

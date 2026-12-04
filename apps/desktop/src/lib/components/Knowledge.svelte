@@ -6,7 +6,7 @@
   import { type FileRow, type Found, type RootRow, type SyncProgress, addRoot, cancelSync, errorText, listRoots, ocrStatus, onKnowledge, removeRoot, rootFiles, setRootWatch, syncRoot, tryQuery } from "../api.ts";
   import { ago } from "../format.ts";
   import { toast } from "../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, EmptyState, Field, Icon, Input, Modal, Switch } from "../ui/index.ts";
+  import { Badge, Button, Callout, Card, EmptyState, Field, Icon, Input, Modal, Switch, ConfirmDelete } from "../ui/index.ts";
   import ReadingScans from "./documents/ReadingScans.svelte";
 
   let roots = $state<RootRow[]>([]);
@@ -281,15 +281,9 @@
   {/snippet}
 </Modal>
 
-<Modal bind:open={confirm} title={t("knowledge.removeThisFolder")} icon="trash" size="sm">
-  <p class="text-base text-muted">
-    <strong class="text-fg">{doomed?.path}</strong> {t("knowledge.isRemovedFromThe")}
-  </p>
-  {#snippet footer()}
-    <Button onclick={() => (confirm = false)}>{t("common.cancel")}</Button>
-    <Button variant="danger" icon="trash" onclick={remove}>{t("common.remove")}</Button>
-  {/snippet}
-</Modal>
+<ConfirmDelete bind:open={confirm} title={t("deletion.folder.title")} confirmLabel={t("deletion.folder.confirm")} gone={[t("deletion.folder.gone")]} kept={[t("deletion.folder.kept")]} onconfirm={remove}>
+  <p class="mono selectable text-sm break-all">{doomed?.path}</p>
+</ConfirmDelete>
 
 <Modal bind:open={filesOpen} title={problemsOnly ? t("knowledge.filesThatWereNot") : t("knowledge.files")} icon="list" size="lg">
   <div class="mb-3 flex items-center gap-3">
