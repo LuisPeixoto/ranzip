@@ -62,7 +62,9 @@
 
   const first = $derived(graph ? firstDay(graph, read) : 0);
   const span = $derived(read - first);
-  const stride = $derived(Math.max(60_000, Math.round(span / 500)));
+  /** The timeline's positions, from the first day (0) to now. */
+  const STEPS = 500;
+  const position = $derived(moment === null ? STEPS : Math.round(((moment - first) / Math.max(1, span)) * STEPS));
   const date = (ms: number) => new Date(ms).toISOString().slice(0, span < 2 * 86_400_000 ? 16 : 10).replace("T", " ");
   const week = $derived(graph ? weekOf(graph.weeks, moment ?? read) : null);
 
@@ -285,11 +287,10 @@
           <input
             type="range"
             class="min-w-48 flex-1 accent-accent"
-            min={first}
-            max={read}
-            step={stride}
-            value={moment ?? read}
-            oninput={(e) => { const at = Number(e.currentTarget.value); moment = at > read - stride ? null : at; }}
+            min={0}
+            max={STEPS}
+            value={position}
+            oninput={(e) => { const at = Number(e.currentTarget.value); moment = at >= STEPS ? null : first + Math.round((span * at) / STEPS); }}
             aria-label={t("memory.graph.slider")}
             aria-valuetext={moment === null ? t("memory.graph.now") : date(moment)}
           />

@@ -3,7 +3,7 @@
 
   import type { GraphEdge, GraphNode } from "../api.ts";
   import { shorten } from "../format.ts";
-  import { COLD, COOLING, type Direction, type Layout, type View, fit, hit, neighbours, place, radius, settle, step, toward, zoomAt } from "../graph.ts";
+  import { COLD, COOLING, type Direction, type Layout, type View, advance, fit, hit, neighbours, place, radius, step, toward, zoomAt } from "../graph.ts";
   import { cn } from "./cn.ts";
 
   /**
@@ -44,6 +44,7 @@
   let view: View = { k: 1, x: 0, y: 0 };
   let size = { width: 0, height: 0 };
   let heat = 0;
+  let quiet = false;
   let frame = 0;
   /** The view follows the graph until the person moves it. */
   let following = true;
@@ -64,9 +65,19 @@
     if (!frame) frame = requestAnimationFrame(tick);
   }
 
+  /** Milliseconds of each frame spent bringing the graph to rest unseen, so that the screen stays awake. */
+  const SLICE = 12;
+
   function tick() {
     frame = 0;
-    if (heat > COLD) {
+    if (quiet && heat > COLD) {
+      const until = performance.now() + SLICE;
+      heat = advance(layout, nodes, edges, heat, () => performance.now() < until);
+      if (heat > COLD) {
+        schedule();
+        return;
+      }
+    } else if (heat > COLD) {
       step(layout, nodes, edges, heat);
       heat *= COOLING;
     }
@@ -80,10 +91,9 @@
     untrack(() => {
       const fresh = layout.size === 0;
       layout = place(layout, all, joins);
-      if (still()) {
-        settle(layout, all, joins);
-        heat = 0;
-      } else heat = fresh ? 1 : 0.4;
+      // With less motion asked for, the graph is only drawn once it has come to rest.
+      quiet = still();
+      heat = fresh ? 1 : 0.4;
       schedule();
     });
   });
@@ -247,8 +257,15 @@
         c.lineWidth = 2;
         c.stroke();
       }
-      const named = node.kind === "agent" || node.kind === "scope" || (node.kind === "subject" && view.k > 0.45) || (node.kind === "conversation" && view.k > 0.75);
+      const named = (node.kind === "subject" && view.k > 0.45) || (node.kind === "conversation" && view.k > 0.75);
       if (named && node.id !== hovered && node.id !== cursor) caption(c, node, p.x, p.y + r * 1.3 + 5, false);
+    }
+    // Owners are named after every shape, so that a crowd around one does not hide its name.
+    for (const node of nodes) {
+      const p = node.kind === "agent" || node.kind === "scope" ? at(node.id) : null;
+      if (!p || node.id === hovered || node.id === cursor) continue;
+      c.globalAlpha = bright(node.id) ? 1 : 0.18;
+      caption(c, node, p.x, p.y + radius(node) * k * 1.3 + 5, false);
     }
     // What is pointed at is named last, so nothing is drawn over its words.
     const pointed = nodes.find((n) => n.id === (hovered ?? cursor));
