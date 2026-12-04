@@ -210,6 +210,14 @@ The message says what the service answered, without secrets. Check the token's s
 access to write), the site address (Jira Cloud: `https://<name>.atlassian.net`), and for Postgres that the server offers TLS
 (`sslmode disable` is only accepted for a database on this computer).
 
+## An agent learns nothing, or everything waits
+
+`zorix agent learning NAME` (or the *Learning* card on its *Memory* tab) says how it learns, what the last 30 days did and why
+the last attempt failed. Nothing is learned when learning is off, the agent has no memory of its own, the run did not complete,
+or the run's model is `demo`. Everything waits when the agent *suggests*, when the run was not typed by you (a script, the API,
+a workflow, a pipe), or when it read a file, a website or a server and the memory is not in your own words
+([memory that learns](memory.md#memory-that-learns)).
+
 ## "There is no agent called …"
 
 `zorix agent list --all` shows every agent, archived ones included; an archived agent still runs by name. Names are lowercase letters, digits and dashes.

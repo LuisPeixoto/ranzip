@@ -184,9 +184,11 @@ Shows the aliases and routes from `providers.toml`.
 
 ### `zorix memory …`
 
-`list [--scope global|project:<folder>|conversation:<id>] [--all]`, `add <TEXT> [--kind fact|preference] [--scope …] [--subject S] [--until YYYY-MM-DD]`,
+`list [--scope global|project:<folder>|conversation:<id>] [--all]`, `add <TEXT> [--kind fact|preference|learning] [--scope …] [--subject S] [--until YYYY-MM-DD]`,
 `edit <ID> [--text T] [--subject S] [--until D | --no-until] [--scope …]`, `confirm <ID>`, `forget <ID>… [--yes]`,
 `forget-work <RUN> --yes` (the record of past work a run left; the run stays),
+`waiting` (what agents [learned](memory.md#memory-that-learns) that waits for you), `approve <ID>… | --all`, `refuse <ID>… | --all`,
+`undo <ID>` (takes back something learned; what it had replaced returns), `forget-learned <AGENT> --since YYYY-MM-DD [--yes]`,
 `search <QUERY> [--in memory|knowledge|history] [--project <folder>]` and `export [--out FILE]`. Ids look like `m:<id>`; the bare id works too.
 Text that looks like a credential is refused. `forget` asks unless `--yes` is given, and refuses to run without a terminal; with
 several ids, one that does not exist means nothing is deleted. See [memory](memory.md).
@@ -203,7 +205,9 @@ change is a new version),
 `export NAME [--version N] [-o FILE] [--with-skills DIR]`, `versions NAME`, `diff NAME A B`, `rollback NAME N`, `archive NAME [--undo]`,
 `remove NAME --yes [--conversations] [--memory]` (says where the agent is used before it asks for `--yes`),
 `permissions NAME [--level suggest|careful|read_freely|trusted] [--always-ask T]… [--always-allow T]… [--never T]… [--forget T]… [--reset]`
-(shows or changes [what it may do without asking](agents.md#what-it-may-do-without-asking); `create` takes `--level` too), `add --template NAME [--as NAME]` and `templates` (the [ready-made agents](agents.md#ready-made-agents), under their kinds of work).
+(shows or changes [what it may do without asking](agents.md#what-it-may-do-without-asking); `create` takes `--level` too),
+`learning NAME [--mode automatic|suggest|off] [--model M | --run-model]` (shows or changes [whether it learns](memory.md#memory-that-learns),
+with the last 30 days; `create` takes `--learning`, automatic by default), `add --template NAME [--as NAME]` and `templates` (the [ready-made agents](agents.md#ready-made-agents), under their kinds of work).
 Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `lock <folder>` (pins its packages), `approve NAME [--yes]`,
 `remove NAME`, `gc`.
 Evaluations ([evals](evals.md)): `eval add AGENT FILE.json`, `list AGENT`, `remove AGENT CASE`, `run AGENT [--version N] [--model M]… [--tag T]… [--offline] [--concurrency N]`

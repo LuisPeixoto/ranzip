@@ -11,7 +11,7 @@ runtime itself holds no memory logic.
 | Kind | What it is | Who writes it | What a run sees |
 |---|---|---|---|
 | **Conversation** | The earlier runs of the same conversation: each prompt and its final answer | Automatic (they are runs you made) | Up to 20 exchanges, 4,000 characters per answer; the newest has the highest priority and the oldest are dropped first, with a note |
-| **Facts and preferences** (long-term) | One short sentence: *"Deploys go to staging first"*, *"Answer in Portuguese"* | **You**, or a run proposing and **you approving** | A list marked as remembered, with its id, kind, scope and date |
+| **Facts and preferences** (long-term) | One short sentence: *"Deploys go to staging first"*, *"Answer in Portuguese"* | **You**, a run proposing and **you approving**, or an agent you let [learn](#memory-that-learns) | A list marked as remembered, with its id, kind, scope and date |
 | **Documents** (knowledge) | Pieces of files in folders you indexed ([knowledge](knowledge.md)) | The indexer | The pieces that match the task, each with its file and lines, as untrusted data |
 | **Past work** (operational) | A short record of every run that ended: request, tools, approvals, outcome | Automatic | The few records most like the task, as untrusted data |
 
@@ -37,7 +37,7 @@ no private past work, like a plain run. (Before 0.11 every run of a project reca
 
 ## Who may write memory
 
-A model can only **propose**. The tool `memory.remember` always asks, and, unlike other tools, **no automatic mode can
+While a run is going a model can only **propose**. The tool `memory.remember` always asks, and, unlike other tools, **no automatic mode can
 approve it**: `--approve yes` leaves the run waiting, and the engine refuses an approval marked automatic for it. The approval
 shows the sentence, its scope, and what it would replace, and applies to exactly that text. If you approve, the run is told it
 was saved; if you refuse, the model reads your note.
@@ -52,7 +52,56 @@ visible as *replaced* so nothing disappears silently. A memory can also expire (
 
 ![A run proposes a fact and waits for you](screenshots-0.3.0/approval-remember.png)
 
-What the model is told about the facts: *remembered, approved by you, possibly out of date, and the current message wins.*
+What the model is told about the facts: *remembered, approved by you, possibly out of date, and the current message wins.* What an
+agent learned on its own and nobody looked at is marked in that list as learned and not reviewed.
+
+## Memory that learns
+
+An agent with memory of its own can also learn from its runs ([ADR-0085](adr/0085-memory-that-learns.md)). Choose it on the
+agent's *Definition* tab, under *Limits and memory*, or with `zorix agent learning`:
+
+| How | What happens after a run completes |
+|---|---|
+| **Off** | Nothing. This is how agents made before 0.16 stay until you change them |
+| **Suggests** | Everything it would remember waits for you |
+| **On its own** | What comes from your own words is saved. When the run read a file, a website or a server, only what your words say is saved and the rest waits. New agents start here |
+
+One extra model call reads your message, the answer, what you allowed or refused, and what the agent already keeps. It is
+**never given what a tool returned**. It can add a *fact*, a *preference* or a *learning* (something found out by doing the work),
+confirm one again, correct one or link two. A model of your choice can do it, which may be a cheaper one; it must be one the
+agent may use. The `demo` model cannot learn.
+
+Whether something is saved at once is decided by the program, not by the model:
+
+- Only a run **you asked for** saves anything at once: the chat and *New run* in the app, or the command line typed in a
+  terminal. Runs from a script, the API, MCP, a workflow or a schedule leave everything waiting.
+- A run that attached a file, used a tool, recalled a document or past work, had a fenced or quoted block in your message, or
+  follows such a run in its conversation, **read outside content**. Then a memory is saved only when it quotes your message and
+  says no more than the quote does; every number, address and path in it must be yours.
+- What you typed or approved is never replaced without you.
+- Text you paste straight into a short message counts as your words. Put pasted text between ``` fences, or on lines that start
+  with `>`, and it does not.
+
+What **waits** is used by no run until you keep it. It shows in the Inbox under *To remember*, on the agent's *Memory* tab, on
+the Memory screen under *To approve*, and in `zorix memory waiting`.
+
+Each learned memory shows the words it came from and the run. **Edit** it, **Undo** it (what it had replaced is in force again),
+**Forget** it, or use **Forget since…** to take back everything learned from a day on. The *Learning* card of the agent counts
+the last 30 days and what learning cost; the cost is part of the day's spend.
+
+Runs that did not complete, evaluations, replays, sub-runs, runs with long-term memory switched off and runs of the workforce
+teach nothing. The desktop app does not go back for a run it closed on while learning.
+
+```bash
+zorix agent learning release-notes                      # how it learns, and the last 30 days
+zorix agent learning release-notes --mode suggest
+zorix agent learning release-notes --model local/small  # or --run-model
+zorix memory waiting
+zorix memory approve m:<id>        # or --all
+zorix memory refuse m:<id>
+zorix memory undo m:<id>
+zorix memory forget-learned release-notes --since 2026-12-01 --yes
+```
 
 ## How a run finds memory
 
@@ -123,7 +172,8 @@ run that used the fact, and whatever a cloud provider received. The app lists th
 
 Several memories can be ticked in the app and forgotten together. A record of **past work** can be deleted on its own, from the
 search under *Past work* or with `forget-work`: later runs no longer recall it, and the run it came from stays as it was.
-Deleting the run itself removes its record too.
+Deleting the run itself removes its record too, with anything learned from it that still waits and the words quoted from
+your message; what you kept stays, unless you ask to forget it when deleting a conversation.
 
 ## Limits
 
@@ -132,6 +182,10 @@ Deleting the run itself removes its record too.
 | A fact | 500 characters |
 | Active facts per tenant | 5,000 |
 | Proposals per run | 10 |
+| Learned from one run | 5 changes |
+| Learned by one agent in a day | 50 |
+| Active learned memories per agent | 300 (past that, new ones wait) |
+| Waiting for you per agent | 100 |
 | Query | 32 terms, 2,000 characters |
 | Search results given to a run | 10 per search |
 | Past-work record | 500 characters of prompt, 500 of outcome, 200 per tool digest |

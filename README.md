@@ -38,7 +38,8 @@ everything. It is not tied to one model or provider, and the core does not know 
   follow the OpenTelemetry GenAI names (and can go to your own collector, off by default); secrets redacted from events and logs.
 - **Model agnostic.** The loop talks to a small `ModelGateway` contract. [Anthropic, OpenAI, Gemini, compatible servers and
   Ollama](docs/providers.md) plug in behind it; keys stay in your system keychain; routes fall back when a provider fails.
-- **Memory you control.** Facts and preferences that a person approves (a model can only propose), the earlier runs of a
+- **Memory you control.** Facts and preferences that a person approves (during a run a model can only propose), what an agent
+  you let [learn](docs/memory.md#memory-that-learns) takes from your own words, the earlier runs of a
   conversation, folders of documents that runs cite (kept up to date as they change, scanned PDFs read on your computer), and a record of
   past work, found by keyword and, if you choose a model, by meaning. Give a run a file with `@`, the Attach button or by dropping it.
   What a run was given is recorded and shown. See [memory](docs/memory.md) and [knowledge](docs/knowledge.md).

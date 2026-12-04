@@ -148,6 +148,12 @@ These notes grow with each feature that handles data, files, network or permissi
 - **A file attached to a run is data the person chose, and nothing more.** It is checked before anything is read (a regular file, no private name even through a link, not under a folder of credentials, at most 1 MB of text or a 25 MB PDF, at most ten files),
   cleaned of secret-looking text, stored with the run, and given to the model after the task as an untrusted `<document>` that cannot close its wrapper or speak as the person ([ADR-0049](docs/adr/0049-files-attached-to-a-run.md)). It adds no permission.
   Compacting a run drops its text. A cloud model receives the text, like any other part of the conversation.
+- **What an agent learns is checked by the program** ([ADR-0085](docs/adr/0085-memory-that-learns.md)). Learning is chosen per agent.
+  The model that learns is never given what tools returned. Something is saved without a person only in a run a person asked for,
+  and, once the run read anything from outside, only when it says no more than words found in that person's message; the rest
+  waits and is used by no run. It writes only to the agent's own memory, never replaces what a person wrote or approved, drops
+  what looks like a credential, is counted against limits, and can be undone. Memories nobody reviewed are marked so to the
+  model. Text pasted into a short message without a fence or a quote mark counts as the person's words.
 - **A cloud embeddings model receives text.** The pieces of your documents, your facts and the questions of runs are sent to it,
   so it needs an explicit opt-in, is never used by a `--local-only` run, and never replaces another model silently.
 - **Deleting is real, with limits.** Forgetting a fact or a folder deletes its rows, search entries and vectors, scrubs saved
