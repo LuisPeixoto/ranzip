@@ -380,6 +380,11 @@ async fn remove(home: &Path, tenant: &TenantId, printer: Printer, args: AgentRem
             let by = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_else(|_| "cli".into());
             app.workforce.fire(&AgentSlug::new(agent).map_err(CliError)?, &by).await?;
         }
+        if args.conversations {
+            // Tasks and reports read what their runs answered before the answers go.
+            app.projects.reconcile().await?;
+            app.workforce.reconcile().await?;
+        }
         let options = DeleteAgent { conversations: args.conversations, memory: args.memory };
         Ok::<_, CliError>(app.hub.delete_agent(agent, options, &app.engine, &retention, &memory).await?)
     }
