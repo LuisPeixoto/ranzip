@@ -19,10 +19,10 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehav
 use serde_json::Value;
 use zorix_core::{
     AgentId, ChunkView, ConversationId, Corpus, DocState, DocStatus, DocumentWrite, Error, ExecutionId, KnowledgeRoot,
-    KnowledgeRootId, LearningPass, LearningRun, MemoryFilter, MemoryId, MemoryItem, MemoryKind, MemoryPatch,
-    MemorySettings, MemoryStatus, MemoryStore, NewMemory, NewRoot, OCR_KIND, OperationRecord, RecallSnapshot,
-    Remembered, Result, SCAN_NOTE, SCAN_UNREAD_NOTE, ScanCounts, Scope, TenantId, TextHit, Timestamp, VectorHit,
-    Visibility, chunk_key, memory_key, operation_key, text_hash,
+    KnowledgeRootId, LearningPass, LearningRun, MemoryChange, MemoryFilter, MemoryId, MemoryItem, MemoryKind,
+    MemoryPatch, MemorySettings, MemoryStatus, MemoryStore, NewMemory, NewRoot, OCR_KIND, OperationRecord,
+    RecallSnapshot, Remembered, Result, SCAN_NOTE, SCAN_UNREAD_NOTE, ScanCounts, Scope, TenantId, TextHit, Timestamp,
+    VectorHit, Visibility, chunk_key, memory_key, operation_key, text_hash,
 };
 
 /// Most active long-term items per tenant.
@@ -328,6 +328,10 @@ fn terms_in(text: &str, terms: &[String]) -> u32 {
 
 fn blob(vector: &[f32]) -> Vec<u8> {
     vector.iter().flat_map(|f| f.to_le_bytes()).collect()
+}
+
+fn floats(bytes: &[u8]) -> Vec<f32> {
+    bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect()
 }
 
 /// A score with a total order, so it can sit in a heap.
@@ -1087,6 +1091,52 @@ impl MemoryStore for SqliteMemoryStore {
                 }
             };
             collect_top(conn, &sql, args, &query, limit, corpus)
+        })
+        .await
+    }
+
+    // ---- the graph ----
+
+    async fn memory_links(&self, tenant: &TenantId) -> Result<Vec<(MemoryId, MemoryId)>> {
+        let tenant = tenant.clone();
+        self.run(move |conn| learning::links(conn, &tenant)).await
+    }
+
+    async fn memory_changes(&self, tenant: &TenantId) -> Result<Vec<MemoryChange>> {
+        let tenant = tenant.clone();
+        self.run(move |conn| learning::changes(conn, &tenant)).await
+    }
+
+    async fn memory_vectors(
+        &self,
+        tenant: &TenantId,
+        model: &str,
+        ids: &[MemoryId],
+    ) -> Result<Vec<(MemoryId, Vec<f32>)>> {
+        let (tenant, model, ids) = (tenant.clone(), model.to_string(), ids.to_vec());
+        self.run(move |conn| {
+            let mut found = Vec::new();
+            for batch in ids.chunks(400) {
+                let marks = vec!["?"; batch.len()].join(",");
+                let mut stmt = conn
+                    .prepare(&format!(
+                        "SELECT m.id, v.vector FROM memory_items m JOIN vectors v ON v.model = ?1 AND v.text_hash = m.content_hash
+                         WHERE m.tenant = ?2 AND m.id IN ({marks})"
+                    ))
+                    .map_err(storage)?;
+                let mut args: Vec<Sql> = vec![Sql::Text(model.clone()), Sql::Text(tenant.to_string())];
+                args.extend(batch.iter().map(|id| Sql::Text(id.to_string())));
+                let rows = stmt
+                    .query_map(params_from_iter(args), |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?)))
+                    .map_err(storage)?;
+                for row in rows {
+                    let (id, bytes) = row.map_err(storage)?;
+                    if let Ok(id) = id.parse() {
+                        found.push((id, floats(&bytes)));
+                    }
+                }
+            }
+            Ok(found)
         })
         .await
     }

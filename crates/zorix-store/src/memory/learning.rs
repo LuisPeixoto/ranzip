@@ -4,8 +4,8 @@
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use zorix_core::learning::{MAX_LEARNED, MAX_PER_DAY, MAX_PER_RUN, MAX_WAITING};
 use zorix_core::{
-    AgentId, Error, ExecutionId, LearnChange, LearnedItem, LearningPass, LearningRun, MemoryId, MemoryItem,
-    MemoryOrigin, MemoryStatus, NewMemory, Result, Scope, TenantId, Timestamp, text_hash,
+    AgentId, Error, ExecutionId, LearnChange, LearnedItem, LearningPass, LearningRun, MemoryChange, MemoryId,
+    MemoryItem, MemoryOrigin, MemoryStatus, NewMemory, Result, Scope, TenantId, Timestamp, text_hash,
 };
 
 use super::{ITEM_COLUMNS, encode, erased, invalid, item_from, load_item, remove_item};
@@ -325,6 +325,47 @@ pub(super) fn record(
     )
     .map_err(storage)?;
     Ok((!gone).then_some(run))
+}
+
+pub(super) fn links(conn: &Connection, tenant: &TenantId) -> Result<Vec<(MemoryId, MemoryId)>> {
+    let mut statement = conn
+        .prepare("SELECT from_id, to_id FROM memory_links WHERE tenant = ?1 ORDER BY created_at, from_id, to_id")
+        .map_err(storage)?;
+    let rows = statement
+        .query_map(params![tenant.as_str()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map_err(storage)?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (from, to) = row.map_err(storage)?;
+        if let (Ok(from), Ok(to)) = (from.parse(), to.parse()) {
+            out.push((from, to));
+        }
+    }
+    Ok(out)
+}
+
+pub(super) fn changes(conn: &Connection, tenant: &TenantId) -> Result<Vec<MemoryChange>> {
+    let mut statement = conn
+        .prepare("SELECT item, kind, execution_id, at FROM memory_changes WHERE tenant = ?1 ORDER BY at, seq")
+        .map_err(storage)?;
+    let rows = statement
+        .query_map(params![tenant.as_str()], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, i64>(3)?))
+        })
+        .map_err(storage)?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (item, kind, execution, at) = row.map_err(storage)?;
+        if let Ok(item) = item.parse() {
+            out.push(MemoryChange {
+                item,
+                kind,
+                execution_id: execution.and_then(|e| e.parse().ok()),
+                at: Timestamp(at),
+            });
+        }
+    }
+    Ok(out)
 }
 
 pub(super) fn waiting(conn: &Connection, tenant: &TenantId) -> Result<Vec<MemoryItem>> {
