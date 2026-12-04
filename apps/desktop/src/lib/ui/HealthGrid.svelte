@@ -13,7 +13,7 @@
   let { items, onopen, class: klass = "" }: { items: HealthItem[]; onopen?: (item: HealthItem) => void; class?: string } = $props();
 
   const cells = $derived(sortFailingFirst(items));
-  const cell = t("ui.healthGrid.flexWFullMin");
+  const cell = "flex w-full min-w-0 flex-col gap-2 rounded-xl border border-line bg-panel px-3 py-2.5 text-left";
   const bar = { ok: "bg-ok/70", warn: "bg-warn", err: "bg-err", none: "bg-hover" };
 </script>
 

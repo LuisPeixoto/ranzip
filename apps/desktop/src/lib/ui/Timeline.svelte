@@ -25,12 +25,12 @@
   const ROW = 44;
   // Written out in full so Tailwind can see them.
   const BAR: Record<UiTone, { box: string; fill: string }> = {
-    ok: { box: t("ui.timeline.borderOk45Bg"), fill: "bg-ok/22" },
-    warn: { box: t("ui.timeline.borderWarn45Bg"), fill: "bg-warn/22" },
-    err: { box: t("ui.timeline.borderErr45Bg"), fill: "bg-err/22" },
-    info: { box: t("ui.timeline.borderInfo45Bg"), fill: "bg-info/22" },
-    muted: { box: t("ui.timeline.borderMuted45Bg"), fill: "bg-muted/22" },
-    accent: { box: t("ui.timeline.borderAccent45Bg"), fill: "bg-accent/22" },
+    ok: { box: "border-ok/45 bg-ok/16", fill: "bg-ok/22" },
+    warn: { box: "border-warn/45 bg-warn/16", fill: "bg-warn/22" },
+    err: { box: "border-err/45 bg-err/16", fill: "bg-err/22" },
+    info: { box: "border-info/45 bg-info/16", fill: "bg-info/22" },
+    muted: { box: "border-muted/45 bg-muted/16", fill: "bg-muted/22" },
+    accent: { box: "border-accent/45 bg-accent/16", fill: "bg-accent/22" },
   };
 
   let laneWidth = $state(0);

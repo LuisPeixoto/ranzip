@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isCode } from "../../../../../tools/lib/code-text.mjs";
 import { pseudoCatalogue } from "./core.ts";
 import { en } from "./messages.en.ts";
 
@@ -64,4 +65,42 @@ test("the pseudo-locale touches every message, so a string that skips the catalo
     const texts = typeof message === "string" ? [message] : Object.values(message);
     for (const text of texts) assert.match(text, /^\[.*\]$/s, key);
   }
+});
+
+test("the catalogue holds text only: a class, a selector, a media query, a key name or path data breaks when translated", () => {
+  const code = Object.entries(en).flatMap(([key, message]) =>
+    (typeof message === "string" ? [message] : Object.values(message)).filter(isCode).map(() => key),
+  );
+  assert.deepEqual(code, []);
+});
+
+test("code is told from text, so the check above refuses the one and lets the other be", () => {
+  const code = [
+    "bg-accent-soft text-accent hover:bg-select",
+    "h-4 w-full",
+    "pointer-events-none fixed z-[70] rounded-md bg-fg px-2 py-1 text-xs font-medium",
+    "grid w-full grid-cols-[5.75rem_2.5rem_minmax(0,1fr)] gap-2.5 px-3 whitespace-nowrap outline-none",
+    'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    '[data-id="x"] button',
+    "input, textarea, select",
+    "(prefers-color-scheme: dark)",
+    "ArrowLeft",
+    "Arrow",
+    "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113",
+  ];
+  for (const text of code) assert.ok(isCode(text), `not seen as code: ${text}`);
+  const text = [
+    "Delete",
+    "Enter",
+    "Read-only sign-in",
+    "sub-run",
+    "text-only mode",
+    "owner/repository, with github: or gitlab: before it for only one of them",
+    "{value} s",
+    "Add a model…",
+    "e-mail sign-in",
+    "(optional)",
+    "Move {task} to {lane} (drag it, or use the arrow keys)",
+  ];
+  for (const sentence of text) assert.ok(!isCode(sentence), `taken for code: ${sentence}`);
 });

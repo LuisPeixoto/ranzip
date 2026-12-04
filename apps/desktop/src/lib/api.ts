@@ -3,7 +3,6 @@ import type { AgentPermissions, ListName } from "./access.ts";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CheckedFile } from "./attach.ts";
 import { type UnlistenFn, listen } from "@tauri-apps/api/event";
-import { t as tr } from "./i18n/index.ts";
 
 export type ExecutionState =
   | "created"
@@ -1876,7 +1875,7 @@ export interface TaskMove {
 }
 
 /** The words a failed move starts with when a run is going and would be stopped. */
-export const RUN_GOING = tr("api.runGoing");
+export const RUN_GOING = "run going:";
 
 // The store leaves out lists that are empty and fields that are not set; the screens always get all of them.
 const fillTask = (t: Partial<Task> & Pick<Task, "key">): Task =>

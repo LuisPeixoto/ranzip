@@ -170,7 +170,7 @@
       onmove(item, target.lane, target.index);
       return;
     }
-    if ([t("ui.taskBoard.arrowleft"), t("ui.taskBoard.arrowright"), t("ui.taskBoard.arrowup"), t("ui.taskBoard.arrowdown")].includes(event.key)) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
       event.preventDefault();
       const next = nextSpot(lanes.map((l) => l.id), others, spot, event.key);
       spot = next;
@@ -185,7 +185,7 @@
     if (!id) return;
     void tick().then(() => {
       for (const el of Object.values(laneEls)) {
-        const button = el?.querySelector<HTMLElement>(t("ui.taskBoard.dataIdButton", { value: CSS.escape(id) }));
+        const button = el?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] button`);
         if (button) {
           button.focus();
           refocus = null;

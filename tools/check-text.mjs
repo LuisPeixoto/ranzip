@@ -20,6 +20,11 @@ const src = join(root, "apps/desktop/src");
 const ALLOW = [
   { file: "lib/i18n/messages.en.ts", reason: "this is the catalogue: the sentences have to be somewhere" },
   { file: "lib/ui/icons.ts", reason: "SVG path data and icon names, not text" },
+  { file: "lib/ui/highlight.ts", text: "select from where", reason: "the keywords of a programming language, which no language translates" },
+  { file: "lib/ui/highlight.ts", text: "const let var", reason: "the keywords of a programming language, which no language translates" },
+  { file: "lib/ui/highlight.ts", text: "def return if elif", reason: "the keywords of a programming language, which no language translates" },
+  { file: "lib/api.ts", text: "run going:", reason: "a marker the backend puts in front of a message, which the interface looks for; it is never shown" },
+  { file: "lib/contrast.ts", reason: "errors of the colour test and of the design showcase, which no person using the app can reach" },
   { file: "lib/views/DesignSystem.svelte", reason: "the design system showcase (⌘⇧D) is a developer screen that documents the kit in English, not a screen of the product" },
 ];
 
