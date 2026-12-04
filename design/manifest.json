@@ -34,6 +34,8 @@
     "components/ListingCard/README.md",
     "components/LogStream/README.md",
     "components/Markdown/README.md",
+    "components/MemoryGraph/README.md",
+    "components/MemoryGraph/preview.html",
     "components/MetricTile/README.md",
     "components/Modal/README.md",
     "components/OrgChart/README.md",
@@ -631,6 +633,11 @@
       "name": "WorkerCard",
       "group": "Workforce",
       "summary": "A virtual employee: face, name, role, status and three figures that matter for the role."
+    },
+    {
+      "name": "MemoryGraph",
+      "group": "Memory",
+      "summary": "What is remembered as shapes joined by lines: owners, subjects, memories and the conversations they came from."
     },
     {
       "name": "WorkflowCanvas",
