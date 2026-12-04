@@ -370,7 +370,7 @@
     <span class="tnum px-2 text-xs text-faint" aria-live="polite">{fmt.percent(percent / 100)}</span>
   </div>
 
-  <div data-chrome class="glass pointer-events-none absolute right-4 bottom-4 rounded-xl border border-glass-line p-0 shadow-raised" style:width="150px" style:height="96px" aria-hidden="true">
+  <div data-chrome class="glass pointer-events-none absolute right-4 bottom-4 rounded-xl border border-glass-line p-0 shadow-raised max-lg:hidden" style:width="150px" style:height="96px" aria-hidden="true">
     {#each mini.nodes as node, i (i)}
       <i class="absolute h-2 rounded-sm bg-line-strong" style:left="{node.x}px" style:top="{node.y}px" style:width="{node.w}px"></i>
     {/each}

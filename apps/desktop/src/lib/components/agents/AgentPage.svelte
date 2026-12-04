@@ -79,8 +79,8 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col">
-  <header class="relative shrink-0 border-b border-line bg-panel/80 px-8 pt-5 backdrop-blur">
-    <button type="button" class="mb-3 inline-flex items-center gap-1 text-sm text-muted transition hover:text-fg" onclick={() => agents.open(null)}>
+  <header class="relative shrink-0 border-b border-line bg-panel/80 px-8 pt-5 backdrop-blur short:pt-3">
+    <button type="button" class="mb-3 short:mb-1.5 inline-flex items-center gap-1 text-sm text-muted transition hover:text-fg" onclick={() => agents.open(null)}>
       <Icon name="chevron-right" size={14} class="rotate-180" /> {t("agents.agentPage.allAgents")}
     </button>
     {#if spec && detail}
@@ -94,7 +94,7 @@
             {#if detail.agent.archived}<Badge tone="warn" dot>{t("agents.agentPage.archivedBadge")}</Badge>{/if}
           </div>
           <p class="mono mt-0.5 text-xs text-faint">{detail.agent.slug}</p>
-          <p class="mt-1.5 max-w-3xl text-md text-muted">{spec.description || t("agents.agentPage.noDescriptionYetAdd")}</p>
+          <p class="mt-1.5 max-w-3xl text-md text-muted short:mt-0.5 short:line-clamp-1">{spec.description || t("agents.agentPage.noDescriptionYetAdd")}</p>
         </div>
         <div class="flex shrink-0 items-center gap-1.5">
           {#if agents.tab !== "evals"}<Button size="sm" icon="flask" onclick={() => (tab = "evals")}>{t("agents.agentPage.runEvals")}</Button>{/if}
@@ -114,7 +114,7 @@
     {:else}
       <div class="flex gap-4"><Skeleton class="size-16 rounded-2xl" /><div class="flex-1 space-y-2"><Skeleton class="h-7 w-64" /><Skeleton class="h-4 w-96" /></div></div>
     {/if}
-    <Tabs {tabs} bind:value={tab} label={t("agents.agentPage.agentSections")} class="mt-4 -mb-px" />
+    <Tabs {tabs} bind:value={tab} label={t("agents.agentPage.agentSections")} class="mt-4 -mb-px short:mt-1.5" />
   </header>
 
   <div class="min-h-0 flex-1">

@@ -196,7 +196,7 @@
                     <tr class="border-b border-line-soft bg-panel-2 text-2xs font-semibold tracking-wider text-faint uppercase">
                       <th scope="col" class="px-4 py-2">{t("common.model")}</th>
                       <th scope="col" class="px-3 py-2">{t("providers.context")}</th>
-                      <th scope="col" class="px-3 py-2 text-right">{t("connect.inPerMillion")}</th>
+                      <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.inPerMillion")}</th>
                       <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.outPerMillion")}</th>
                       <th scope="col" class="px-3 py-2">{t("connect.variants")}</th>
                       <th scope="col" class="px-4 py-2 whitespace-nowrap">{t("providers.usedBy")}</th>
@@ -206,7 +206,7 @@
                   <tbody class="divide-y divide-line-soft">
                     {#each providerModels as m (m.id)}
                       <tr class={m.enabled ? "" : "opacity-60"}>
-                        <td class="mono px-4 py-2.5 text-sm font-medium">{m.id}</td>
+                        <td class="mono px-4 py-2.5 text-sm font-medium whitespace-nowrap">{m.id}</td>
                         <td class="mono tnum px-3 py-2.5 text-sm text-muted">{contextText(m.context_window)}</td>
                         <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.input_price)}</td>
                         <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.output_price)}</td>

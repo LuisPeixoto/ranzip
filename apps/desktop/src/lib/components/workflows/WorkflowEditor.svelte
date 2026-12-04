@@ -273,24 +273,25 @@
       <div class="border-b border-err/30 bg-err/8 px-5 py-2 text-sm text-err" role="alert">{tr("workflows.workflowEditor.notSavedYetYour", { saveError })}</div>
     {/if}
 
-    <div class="grid min-h-0 grid-cols-[200px_minmax(0,1fr)_320px]">
-      <aside class="min-h-0 overflow-y-auto border-r border-line bg-panel-2 p-3.5" aria-label={tr("workflows.workflowEditor.stepsYouCanAdd")}>
+    <!-- In a narrow window the palette keeps its icons (the names stay for tooltips and screen readers), so the canvas keeps room. -->
+    <div class="grid min-h-0 grid-cols-[200px_minmax(0,1fr)_320px] max-lg:grid-cols-[58px_minmax(0,1fr)_288px]">
+      <aside class="min-h-0 overflow-y-auto border-r border-line bg-panel-2 p-3.5 max-lg:p-2" aria-label={tr("workflows.workflowEditor.stepsYouCanAdd")}>
         {#each PALETTE_GROUPS as group (group)}
-          <p class="mt-1.5 mb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase first:mt-0">{groupLabel(group)}</p>
+          <p class="mt-1.5 mb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase first:mt-0 max-lg:sr-only">{groupLabel(group)}</p>
           <ul class="mb-3 space-y-1">
             {#each KINDS.filter((k) => k.group === group) as k (k.kind)}
               <li>
                 <button
                   type="button"
                   draggable="true"
-                  class="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-line bg-panel px-2 py-1.5 text-left text-sm font-medium shadow-sm transition duration-150 outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+                  class="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-line bg-panel px-2 py-1.5 text-left text-sm font-medium shadow-sm transition duration-150 outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50 max-lg:justify-center max-lg:px-0"
                   disabled={!canAdd(k.kind)}
-                  title={canAdd(k.kind) ? tr("workflows.workflowEditor.addToTheCanvas") : k.kind === "after_workflow" || k.kind === "workflow" ? tr("workflows.workflowEditor.thereIsNoOther") : tr("workflow.thereIsNoProject")}
+                  title={`${k.label} · ${canAdd(k.kind) ? tr("workflows.workflowEditor.addToTheCanvas") : k.kind === "after_workflow" || k.kind === "workflow" ? tr("workflows.workflowEditor.thereIsNoOther") : tr("workflow.thereIsNoProject")}`}
                   ondragstart={(e) => e.dataTransfer?.setData("application/x-zorix-step", k.kind)}
                   onclick={() => addFromPalette(k.kind)}
                 >
                   <span class="grid size-5.5 shrink-0 place-items-center rounded-md {NODE_TINT[k.cls]} {NODE_TEXT[k.cls]}"><Icon name={k.icon} size={13} /></span>
-                  {k.label}
+                  <span class="max-lg:sr-only">{k.label}</span>
                 </button>
               </li>
             {/each}

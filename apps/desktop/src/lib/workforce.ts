@@ -295,7 +295,7 @@ export function orgNodes(overview: Pick<Overview, "workers" | "you"> & { setting
       human: true,
       figures: [
         [String(you.to_review), t("workforce.toReview")],
-        [String(you.approvals), "approvals"],
+        [fmt.number(you.approvals), t("workforce.approvalsCaption", { count: you.approvals })],
         ["—", ""],
       ],
       label: t("workforce.youOwnerToReview", { to_review: you.to_review, approvals: you.approvals }),

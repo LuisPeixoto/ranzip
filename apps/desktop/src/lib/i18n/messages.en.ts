@@ -2652,6 +2652,7 @@ export const en = {
   "workforce.assignTaskModal.reviewTheOpenPull": "Review the open pull requests",
   "workforce.assignTaskModal.thereIsNoProject": "There is no project yet. Make one in Projects first.",
   "workforce.assignTaskModal.wasGivenTo": "{key} was given to {name}.",
+  "workforce.approvalsCaption": { one: "approval", other: "approvals" },
   "workforce.aTask": "{time} a task",
   "workforce.aWeek": "{budget} a week",
   "workforce.budgeted": "Budgeted",
