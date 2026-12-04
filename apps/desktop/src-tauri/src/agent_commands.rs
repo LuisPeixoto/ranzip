@@ -304,6 +304,7 @@ pub async fn agent_remove(
 #[derive(Serialize)]
 pub struct Template {
     id: String,
+    category: &'static str,
     name: String,
     description: String,
     emoji: String,
@@ -320,6 +321,7 @@ pub async fn agent_templates(state: State<'_, AppState>) -> Result<Vec<Template>
         .into_iter()
         .map(|t| Template {
             id: t.id,
+            category: t.category.id(),
             name: t.name,
             description: t.description,
             emoji: t.emoji,
