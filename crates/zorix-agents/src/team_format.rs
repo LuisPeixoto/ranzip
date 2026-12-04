@@ -1,8 +1,8 @@
 //! A team as one file, `zorix: team/1`: the same shape as an agent file, with nothing after the definition (ADR-0060).
 
-use zorix_core::{AgentSlug, Avatar, Team, TenantId, Timestamp};
+use zorix_core::{AgentSlug, Avatar, Picture, Team, TenantId, Timestamp};
 
-use crate::format::{MAX_AGENT_FILE, object, quote, split, text, too_large};
+use crate::format::{MAX_AGENT_FILE, avatar_lines, object, quote, read_avatar, split, take_picture, text, too_large};
 use crate::yaml;
 
 /// The format this build writes and reads.
@@ -16,7 +16,7 @@ pub fn render(team: &Team) -> String {
     out.push_str(&format!("slug: {}\n", team.slug));
     out.push_str(&format!("name: {}\n", quote(&team.name)));
     out.push_str(&format!("description: {}\n", quote(&team.description)));
-    out.push_str(&format!("avatar:\n  emoji: {}\n  color: {}\n", quote(&team.avatar.emoji), quote(&team.avatar.color)));
+    out.push_str(&avatar_lines(&team.avatar));
     out.push_str(&format!("lead: {}\n", team.lead));
     if team.members.is_empty() {
         out.push_str("members: []\n");
@@ -32,6 +32,11 @@ pub fn render(team: &Team) -> String {
 
 /// Read a team file. The tenant, time and version are the caller's to set.
 pub fn parse(file: &str) -> Result<Team, String> {
+    parse_with_picture(file).map(|(team, _)| team)
+}
+
+/// [`parse`], with the picture the file carries.
+pub fn parse_with_picture(file: &str) -> Result<(Team, Option<Picture>), String> {
     if file.len() > MAX_AGENT_FILE {
         return Err(too_large());
     }
@@ -39,6 +44,7 @@ pub fn parse(file: &str) -> Result<Team, String> {
     if !body.trim().is_empty() {
         return Err("A team file has nothing after its definition.".into());
     }
+    let (front, picture) = take_picture(&front)?;
     let value = yaml::parse(&front)?;
     let top = object(&value, "The definition")?;
     if let Some(unknown) = top.keys().find(|k| !KEYS.contains(&k.as_str())) {
@@ -50,16 +56,10 @@ pub fn parse(file: &str) -> Result<Team, String> {
     }
     let required = |key: &str| top.get(key).ok_or_else(|| format!("The definition needs `{key}`."));
     let slug = |value: &str| AgentSlug::new(value);
-    let mut avatar = Avatar::default();
-    if let Some(v) = top.get("avatar").filter(|v| !v.is_null()) {
-        let m = object(v, "avatar")?;
-        if let Some(emoji) = m.get("emoji") {
-            avatar.emoji = text(emoji, "avatar.emoji")?;
-        }
-        if let Some(color) = m.get("color") {
-            avatar.color = text(color, "avatar.color")?;
-        }
-    }
+    let avatar = match top.get("avatar").filter(|v| !v.is_null()) {
+        Some(v) => read_avatar(v)?,
+        None => Avatar::default(),
+    };
     let members = match top.get("members") {
         None | Some(serde_json::Value::Null) => Vec::new(),
         Some(serde_json::Value::Array(list)) => {
@@ -67,7 +67,7 @@ pub fn parse(file: &str) -> Result<Team, String> {
         }
         Some(_) => return Err("members is a list of agent names.".into()),
     };
-    Ok(Team {
+    let team = Team {
         tenant: TenantId::local(),
         slug: slug(&text(required("slug")?, "slug")?)?,
         name: text(required("name")?, "name")?,
@@ -77,7 +77,8 @@ pub fn parse(file: &str) -> Result<Team, String> {
         members,
         updated_at: Timestamp(0),
         version: 1,
-    })
+    };
+    Ok((team, picture))
 }
 
 #[cfg(test)]
@@ -107,6 +108,15 @@ mod tests {
         );
         assert!(parse("---\nzorix: agent/1\nslug: a\n---\n").unwrap_err().contains("not a team file"));
         assert!(parse(&format!("{}\nBody", render(&team))).unwrap_err().contains("nothing after"));
+        let mut faced = team.clone();
+        let picture = Picture::read(
+            b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x08\0\0\0\x08\x08\x06\0\0\0\0\0\0\0\0\0\0\x01IDAT\x07\0\0\0\0\0\0\0\0IEND\0\0\0\0".to_vec(),
+        )
+        .unwrap();
+        faced.avatar.image = Some(picture.hash());
+        let (read, carried) = parse_with_picture(&crate::format::embed_picture(&render(&faced), &picture)).unwrap();
+        assert!(read.same_content(&faced) && carried == Some(picture), "{read:?}");
+        assert_eq!(parse_with_picture(&render(&faced)).unwrap().1, None);
         assert!(parse(&"x".repeat(MAX_AGENT_FILE + 1)).unwrap_err().contains("too large"));
     }
 }
