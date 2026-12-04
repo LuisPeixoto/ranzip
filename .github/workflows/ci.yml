@@ -178,6 +178,8 @@ jobs:
         run: node tools/check-design.mjs
       - name: Check that every sentence is in the catalogue
         run: node tools/check-text.mjs
+      - name: Check that the backend's sentences can be translated
+        run: node tools/backend-sentences.mjs --check
       - name: Build the interface
         working-directory: apps/desktop
         run: npm run build
