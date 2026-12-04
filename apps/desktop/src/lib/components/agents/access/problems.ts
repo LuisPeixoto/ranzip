@@ -16,6 +16,9 @@ export function explain(p: AccessProblem): string {
     case "missing_project":
       return t("access.problem.missingProject", { detail });
     case "missing_connection":
+      if (detail === "database") return t("access.problem.noDatabase");
+      if (detail === "repository") return t("access.problem.noRepository");
+      if (p.entry.startsWith("db:")) return t("access.problem.missingDatabase", { detail });
       return t("access.problem.missingConnection", { detail });
     case "unreviewed":
       return t("access.problem.unreviewed", { detail });
