@@ -3,14 +3,17 @@
 //
 // The locale is read once, when the app starts, and changing it reloads the window: nothing here is reactive, so any module may call `t`
 // while it is being set up, and the node tests of the helpers run without a browser.
-import { type Args, type Catalogue, type Message, type Part, pick, pseudoCatalogue, render, segments } from "./core.ts";
+import { type Args, type Catalogue, type Message, type Part, detectLocale, pick, pseudoCatalogue, render, segments } from "./core.ts";
 import { type Formats, formatsFor } from "./format.ts";
 import { backend } from "./backend.en.ts";
+import { type Language, LANGUAGE_NAMES } from "./languages.ts";
 import { en } from "./messages.en.ts";
 import { recognize } from "./said.ts";
+import { TRANSLATIONS } from "./translations.ts";
 
 export type { Args, Catalogue, Message, Part } from "./core.ts";
 export type { Formats } from "./format.ts";
+export { type Language, LANGUAGE_NAMES } from "./languages.ts";
 
 /** The source catalogue: the interface's own messages, and the sentences of the backend (ADR-0088). */
 const source = { ...en, ...backend };
@@ -18,31 +21,60 @@ const source = { ...en, ...backend };
 /** Every key of the source catalogue. */
 export type Key = keyof typeof source;
 
-/** The locales the interface has: English, and the pseudo-locale that tests and screenshots use to find text that does not fit. */
-export const LOCALES = ["en", "en-XA"] as const;
-export type Locale = (typeof LOCALES)[number];
+/** Every locale: the languages, and the pseudo-locale that tests and screenshots use to find text that does not fit. */
+export type Locale = Language | "en-XA";
+
+/** What a person chose: a language, or the system's. */
+export type Preference = Language | "system";
 
 const STORAGE_KEY = "zorix.locale";
+
+/** The languages the program can be shown in. */
+export const available = (): Language[] => (Object.keys(LANGUAGE_NAMES) as Language[]).filter((code) => code === "en" || code in TRANSLATIONS);
+
+const isChoice = (value: string | null | undefined): value is Locale => value === "en-XA" || (available() as string[]).includes(value ?? "");
+
+/** The language the system asks for, among those the program has. Without a browser (the tests) it is English. */
+export function systemLanguage(): Language {
+  if (typeof document === "undefined") return "en";
+  return detectLocale(globalThis.navigator?.languages ?? [], available()) as Language;
+}
+
+/** What the person chose in Settings; the system's language until they choose. */
+export function preference(): Preference {
+  try {
+    const stored = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (isChoice(stored) && stored !== "en-XA") return stored as Language;
+  } catch {
+    // A browser with storage blocked: the system's language.
+  }
+  return "system";
+}
 
 function chosen(): Locale {
   // A build for screenshots can ask for a locale (`VITE_START_LOCALE=en-XA`); a person's choice is remembered in storage.
   const asked = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_START_LOCALE;
-  if ((LOCALES as readonly string[]).includes(asked ?? "")) return asked as Locale;
+  if (isChoice(asked)) return asked;
   try {
     const stored = globalThis.localStorage?.getItem(STORAGE_KEY);
-    if ((LOCALES as readonly string[]).includes(stored ?? "")) return stored as Locale;
+    if (isChoice(stored)) return stored;
   } catch {
-    // A browser with storage blocked: the default is fine.
+    // Storage blocked: the system's language.
   }
-  return "en";
+  return systemLanguage();
+}
+
+function catalogueOf(next: Locale): Catalogue {
+  if (next === "en-XA") return pseudoCatalogue(source);
+  return next === "en" ? source : (TRANSLATIONS[next] ?? source);
 }
 
 let current: Locale = chosen();
-let catalogue: Catalogue = current === "en-XA" ? pseudoCatalogue(source) : source;
+let catalogue: Catalogue = catalogueOf(current);
 let formats: Formats = formatsFor(current);
 announce();
 
-/** The page says which language it is in, for screen readers and the browser's own hyphenation. */
+/** The page says which language it is in, for screen readers, the browser's own hyphenation and the fonts of Chinese. */
 function announce(): void {
   try {
     if (typeof document !== "undefined") document.documentElement.lang = current === "en-XA" ? "en" : current;
@@ -54,21 +86,23 @@ function announce(): void {
 /** The active locale. */
 export const locale = (): Locale => current;
 
-/** Use a locale in this program (tests, and the start of the app). The app itself changes language by storing it and reloading. */
+/** Use a locale in this program (tests, and the start of the app). The app itself changes language by remembering it and reloading. */
 export function useLocale(next: Locale): void {
   current = next;
-  catalogue = next === "en-XA" ? pseudoCatalogue(source) : source;
+  catalogue = catalogueOf(next);
   formats = formatsFor(next);
   announce();
 }
 
-/** Remember a locale for the next start. */
-export function rememberLocale(next: Locale): void {
+/** Remember what the person chose, and say which language that means now. */
+export function rememberPreference(next: Preference): Language {
   try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, next);
+    if (next === "system") globalThis.localStorage?.removeItem(STORAGE_KEY);
+    else globalThis.localStorage?.setItem(STORAGE_KEY, next);
   } catch {
-    // Not remembered; the window still shows it until it reloads.
+    // Not remembered; the window still shows what it shows.
   }
+  return next === "system" ? systemLanguage() : next;
 }
 
 /** True when this is a key of the catalogue: for a code that a newer backend may send and this interface does not know yet. */

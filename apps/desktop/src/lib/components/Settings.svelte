@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { LANGUAGE_NAMES, type Preference, available, locale, preference, rememberPreference, systemLanguage, t } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
   import { type Mode, MODE_LABEL } from "../theme.ts";
   import { store } from "../stores/runs.svelte.ts";
@@ -11,7 +11,7 @@
   import Telemetry from "./settings/Telemetry.svelte";
   import OtherTools from "./settings/OtherTools.svelte";
   import LongConversations from "./settings/LongConversations.svelte";
-  import { BrandMark, Button, Callout, Card, Field, Input, KeyValue, PageHeader, Segmented, Tabs, ToggleRow } from "../ui/index.ts";
+  import { BrandMark, Button, Callout, Card, Field, Input, KeyValue, PageHeader, Segmented, Select, Tabs, ToggleRow } from "../ui/index.ts";
 
   let tab = $state("general");
   let mode = $state<Mode>(theme.mode);
@@ -46,6 +46,13 @@
   $effect(() => {
     if (mode !== theme.mode) theme.set(mode);
   });
+
+  // A new language reloads the window: the engine runs in the program, so runs carry on.
+  let language = $state<Preference>(preference());
+  function useLanguage(next: Preference) {
+    language = next;
+    if (rememberPreference(next) !== locale()) location.reload();
+  }
 </script>
 
 <div class="mx-auto flex h-full max-w-4xl flex-col gap-5 overflow-y-auto p-6 [&>*]:shrink-0">
@@ -92,6 +99,19 @@
       </div>
     </Card>
   {:else if tab === "appearance"}
+    <Card title={t("settings.language")} icon="globe">
+      <p class="mb-3 text-base text-muted">{t("settings.languageHint")}</p>
+      <div class="max-w-sm">
+        <Field label={t("settings.language")}>
+          {#snippet children(f)}
+            <Select id={f.id} value={language} onchange={(e) => useLanguage(e.currentTarget.value as Preference)}>
+              <option value="system">{t("settings.languageSystem", { name: LANGUAGE_NAMES[systemLanguage()] })}</option>
+              {#each available() as code (code)}<option value={code} lang={code}>{LANGUAGE_NAMES[code]}</option>{/each}
+            </Select>
+          {/snippet}
+        </Field>
+      </div>
+    </Card>
     <Card title={t("settings.theme")} icon="sun">
       <p class="mb-3 text-base text-muted">{t("settings.lightIsTheDefault")}</p>
       <Segmented

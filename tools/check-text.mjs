@@ -18,6 +18,7 @@ const src = join(root, "apps/desktop/src");
  * Keep this list short.
  */
 const ALLOW = [
+  { file: "lib/i18n/languages.ts", reason: "each language is named in itself, which is never translated" },
   { file: "lib/i18n/messages.en.ts", reason: "this is the catalogue: the sentences have to be somewhere" },
   { file: "lib/i18n/backend.en.ts", reason: "the generated table of the backend's sentences, a catalogue of its own (ADR-0088)" },
   { file: "lib/ui/icons.ts", reason: "SVG path data and icon names, not text" },
