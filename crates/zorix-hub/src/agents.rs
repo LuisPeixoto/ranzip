@@ -9,9 +9,9 @@ use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 
 use serde::Serialize;
 use zorix_core::{
-    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, EraseReport, EvalCase, EvalRunId, ExecutionEngine,
-    MemoryStore, NewExecution, OrgStore, Scope, SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock,
-    WorkflowSpec, WorkflowStore,
+    Agent, AgentId, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalDecision, ApprovalId, Clock, EraseReport,
+    EvalCase, EvalRunId, Execution, ExecutionEngine, ExecutionId, MemoryStore, NewExecution, OrgStore, Scope,
+    SkillApproval, SkillPackage, SkillRecord, StepKind, SystemClock, WorkflowSpec, WorkflowStore,
 };
 use zorix_sandbox::container::{PYTHON_IMAGE, container_runtime, ensure_image};
 use zorix_store::SqliteRetention;
@@ -27,6 +27,17 @@ pub struct SkillPackagesState {
     pub approval: Option<SkillApproval>,
     /// Whether every package file is here and unchanged.
     pub present: bool,
+}
+
+/// What answering an approval did.
+#[derive(Debug)]
+pub struct Answered {
+    /// The run, as the answer left it.
+    pub execution: Execution,
+    /// The agent's version that now holds the choice, when the person asked not to be asked again.
+    pub saved: Option<Imported>,
+    /// Why the choice could not be saved to the agent. The run was freed all the same.
+    pub not_saved: Option<HubError>,
 }
 
 /// What deleting an agent would take with it, and where it is used.
@@ -295,6 +306,47 @@ impl Hub {
         let (agent, _) = self.agent(slug).await?;
         self.agents.set_archived(&self.tenant, agent.id, archived).await?;
         Ok(Agent { archived, ..agent })
+    }
+
+    /// Answer an approval. With `remember`, the run stops asking about that tool and the agent gets a new version that always
+    /// allows it (ADR-0083). The engine decides whether that may be asked; nothing is saved unless it accepts the answer.
+    pub async fn answer_approval(
+        &self,
+        engine: &dyn ExecutionEngine,
+        id: ExecutionId,
+        approval: ApprovalId,
+        decision: ApprovalDecision,
+    ) -> Result<Answered, zorix_core::Error> {
+        let asked = if decision.remember {
+            engine.detail(&self.tenant, id).await?.approvals.into_iter().find(|a| a.id == approval)
+        } else {
+            None
+        };
+        let execution = engine.decide(&self.tenant, id, approval, decision).await?;
+        let (mut saved, mut not_saved) = (None, None);
+        if let (Some(asked), Some(binding)) = (asked, execution.agent.as_ref()) {
+            match self.allow_from_now(binding.agent, &asked.tool, id).await {
+                Ok(version) => saved = Some(version),
+                Err(error) => not_saved = Some(error),
+            }
+        }
+        Ok(Answered { execution, saved, not_saved })
+    }
+
+    /// A new version of the agent that runs this tool without asking, on top of whatever its newest version says.
+    async fn allow_from_now(&self, id: AgentId, tool: &str, run: ExecutionId) -> Result<Imported, HubError> {
+        let agent = self.agents.agent(&self.tenant, id).await?.ok_or_else(|| {
+            HubError::new("The agent of this run was deleted, so there is nowhere to save the choice.")
+        })?;
+        let (_, version) = self.agent(agent.slug.as_str()).await?;
+        let mut spec = version.spec;
+        let mut permissions = spec.permissions.unwrap_or_default();
+        if permissions.forbids(tool) {
+            return Err(HubError::new(format!("{tool} is turned off in the newest version of {}.", agent.slug)));
+        }
+        permissions.remember(tool);
+        spec.permissions = Some(permissions);
+        self.save_spec(spec, Some(format!("{tool} no longer asks: approved in run {run}"))).await
     }
 
     /// What deleting an agent would take with it, and where it is used.
