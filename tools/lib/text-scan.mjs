@@ -88,11 +88,26 @@ function walk(node, visit, parents = []) {
   }
 }
 
+/** `"task" : "tasks"`: a plural chosen by hand, which no other language makes this way. */
+const pluralPair = (a, b) => typeof a === "string" && typeof b === "string" && /^\p{Ll}{3,}$/u.test(a) && (b === `${a}s` || b === `${a}es`);
+
+/** A little word between two values (`${done} of ${total}`), which makes a sentence of them. */
+const JOINER = /^ (?:of|in|to|by|and|\p{Ll}{3,}) $/u;
+
+/** A word before a value (`today ${time}`), which a translation may need after it. */
+const LEADER = /^\p{Ll}{3,} $/u;
+
 /** String literals inside a JS expression (as acorn/estree nodes) that read as prose, skipping comparison operands. */
 function proseInExpression(expression, offset = 0) {
   const found = [];
   walk(expression, (node, parents) => {
     const parent = parents[parents.length - 1];
+    if (node.type === "ConditionalExpression" && pluralPair(node.consequent?.value, node.alternate?.value)) {
+      found.push({ start: node.start + offset, end: node.end + offset, text: `${node.consequent.value} / ${node.alternate.value}` });
+    }
+    if (node.type === "TemplateElement" && (JOINER.test(node.value.cooked ?? "") || (node.tail === false && parent?.quasis?.[0] === node && LEADER.test(node.value.cooked ?? "")))) {
+      found.push({ start: node.start + offset, end: node.end + offset, text: node.value.cooked });
+    }
     const inComparison = parent?.type === "BinaryExpression" && ["===", "!==", "==", "!=", "in"].includes(parent.operator);
     const isKey = parent?.type === "Property" && parent.key === node && !parent.computed;
     const isTest = parent?.type === "SwitchCase" && parent.test === node;
@@ -133,6 +148,10 @@ export function scanSvelte(source) {
           if (inner.type !== "Property" || !READ_PROPERTIES.has(inner.key?.name)) return;
           const v = inner.value;
           if (v?.type === "Literal" && typeof v.value === "string" && /^\p{Lu}\p{Ll}/u.test(v.value)) push(`property ${inner.key.name}`, v.start, v.value);
+          // A label built around a value (`All ${n}`) holds words too.
+          if (v?.type === "TemplateLiteral" && v.quasis.some((q) => /(^|\s)\p{L}{2,}($|\s|:)/u.test(q.value.cooked ?? ""))) {
+            push(`property ${inner.key.name}`, v.start, v.quasis.map((q) => q.value.cooked).join("{}"));
+          }
         });
       }
     }
@@ -205,6 +224,18 @@ export function scanTs(source) {
       (ts.isBinaryExpression(parent) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken].includes(parent.operatorToken.kind)) ||
       (ts.isCallExpression(parent) && ts.isPropertyAccessExpression(parent.expression) && parent.expression.expression.getText() === "console") ||
       inDomQuery(node);
+    if (ts.isConditionalExpression(node) && ts.isStringLiteral(node.whenTrue) && ts.isStringLiteral(node.whenFalse) && pluralPair(node.whenTrue.text, node.whenFalse.text)) {
+      push(node, `${node.whenTrue.text} / ${node.whenFalse.text}`);
+    }
+    if (ts.isTemplateExpression(node) && !inDomQuery(node) && (LEADER.test(node.head.text) || node.templateSpans.some((s) => JOINER.test(s.literal.text)))) {
+      push(node, [node.head.text, ...node.templateSpans.map((s) => s.literal.text)].join("{}"));
+    }
+    if (ts.isVariableDeclaration(node) && /label|word|wording/i.test(node.name.getText()) && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
+      for (const property of node.initializer.properties) {
+        const v = ts.isPropertyAssignment(property) ? property.initializer : null;
+        if (v && ts.isStringLiteral(v) && /^\p{Ll}{3,}$/u.test(v.text)) push(v, v.text);
+      }
+    }
     if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && !skip) {
       if (isProse(node.text)) push(node, node.text);
     } else if (ts.isTemplateExpression(node) && !skip) {

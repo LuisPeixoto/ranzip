@@ -162,7 +162,7 @@ export const countOf = (counts: Counts): number => counts.backlog + counts.in_pr
 /** "18 of 29 tasks" and how full the bar is. */
 export function progressOf(counts: Counts): { text: string; percent: number } {
   const total = countOf(counts);
-  return { text: `${counts.done} of ${total} ${total === 1 ? "task" : "tasks"}`, percent: total === 0 ? 0 : Math.round((counts.done / total) * 100) };
+  return { text: t("project.doneOfTasks", { done: counts.done, count: total }), percent: total === 0 ? 0 : Math.round((counts.done / total) * 100) };
 }
 
 export function countsOf(views: TaskView[]): Counts {
@@ -444,17 +444,20 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
     case "project_archived":
       return t(k.archived ? "project.archivedTheProject" : "project.broughtTheProjectBack", { who });
     case "task_created":
-      return `${who} added ${task}: ${k.title}`;
+      return t("project.added", { who, task, title: k.title });
     case "task_edited":
-      return `${who} changed ${task}`;
+      return t("project.changed", { who, task });
     case "repeated":
       return t("project.madeTheNextOne", { who, task, from: k.from });
     case "lane_changed":
       return t("project.movedFromTo", { who, task, from: k.from, to: k.to });
     case "moved":
-      return `${who} ${k.approved_by ? t("project.askedToMove") : "moved"} ${task} ${k.approved_by ? "to" : `from ${LANE_NAME[k.from]} to`} ${LANE_NAME[k.to]}${k.note ? `: “${k.note}”` : ""}`;
+    {
+      const moved = k.approved_by ? t("project.askedToMoveTo", { who, task, to: LANE_NAME[k.to] }) : t("project.movedLane", { who, task, from: LANE_NAME[k.from], to: LANE_NAME[k.to] });
+      return k.note ? t("project.withNote", { sentence: moved, note: k.note }) : moved;
+    }
     case "assigned":
-      return k.to ? `${who} gave ${task} to ${k.to.type === "you" ? "you" : name(k.to.slug)}` : t("project.tookOffWhoeverHad", { who, task });
+      return k.to ? t("project.gaveTo", { who, task, assignee: k.to.type === "you" ? t("workforce.you") : name(k.to.slug) }) : t("project.tookOffWhoeverHad", { who, task });
     case "run_started":
       return t("project.aRunStartedOn", { task });
     case "run_finished":
@@ -474,7 +477,7 @@ export function eventSentence(event: ProjectEvent, name: (slug: string) => strin
     case "comment":
       return t("project.commentedOn", { who, task, comment: k.text });
     case "linked":
-      return `${who} linked ${k.url} to ${task}`;
+      return t("project.linked", { who, task, url: k.url });
     case "manager_asked":
       return t("project.askedTheManagerTo", { who });
   }

@@ -211,7 +211,7 @@
     failed: ["err", tr("projects.taskDrawer.outcomeFailed")],
     cancelled: ["muted", tr("projects.taskDrawer.outcomeStopped")],
   } as const;
-  const when = (at: number) => (todayOf(at) === todayOf(store.now) ? `today ${clock(at)}` : dayLabel(todayOf(at)));
+  const when = (at: number) => (todayOf(at) === todayOf(store.now) ? tr("projects.taskDrawer.todayAt", { time: clock(at) }) : dayLabel(todayOf(at)));
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -340,7 +340,7 @@
             <span class="grid size-7.5 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-muted"><Icon name="play" size={14} /></span>
             <div class="min-w-0 flex-1">
               <p class="truncate font-semibold">{tr("projects.taskDrawer.runNumber", { who: who || tr("common.run"), number: runs.length })}</p>
-              <p class="text-xs text-muted">{lastRun.ended_at ? `${OUTCOME[lastRun.outcome][1]} in ${duration(lastRun.started_at, lastRun.ended_at)}` : tr("projects.taskDrawer.started", { time: when(lastRun.started_at) })} · <span class="mono">{usd(lastRun.cost_micros)}</span>{lastRun.note ? tr("projects.taskDrawer.askedTo", { note: lastRun.note }) : ""}</p>
+              <p class="text-xs text-muted">{lastRun.ended_at ? tr("projects.taskDrawer.outcomeIn", { outcome: OUTCOME[lastRun.outcome][1], time: duration(lastRun.started_at, lastRun.ended_at) }) : tr("projects.taskDrawer.started", { time: when(lastRun.started_at) })} · <span class="mono">{usd(lastRun.cost_micros)}</span>{lastRun.note ? tr("projects.taskDrawer.askedTo", { note: lastRun.note }) : ""}</p>
             </div>
             <Badge tone={outcome[0]} live={lastRun.outcome === "running"}>{outcome[1]}</Badge>
             {#if lastRunGone}
