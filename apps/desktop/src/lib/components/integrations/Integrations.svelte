@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t, said } from "../../i18n/index.ts";
+  import { ANY_CATEGORY, categoriesOf, filterCatalogue } from "../../catalogueFilter.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { type CatalogEntry, type ConnectionKind } from "../../api.ts";
   import { ago } from "../../format.ts";
@@ -27,7 +28,7 @@
   const attention = $derived(integrations.servers.filter(wants));
   const failed = $derived(integrations.servers.filter((s) => s.enabled && s.state === "failed"));
   const listed = $derived(show === "attention" ? attention : integrations.servers);
-  let category = $state(t("integrations.integrations.all"));
+  let category = $state(ANY_CATEGORY);
   let addOpen = $state(false);
   let addEntry = $state<CatalogEntry | null>(null);
   let connectOpen = $state(false);
@@ -39,14 +40,8 @@
     { value: "catalogue", label: t("integrations.integrations.catalogue"), count: integrations.catalog.length },
     { value: "connections", label: t("integrations.integrations.connections"), count: integrations.connections.length },
   ]);
-  const categories = $derived([t("integrations.integrations.all"), ...new Set(integrations.catalog.map((e) => e.category))]);
-  const shown = $derived(
-    integrations.catalog.filter(
-      (e) =>
-        (category === "All" || e.category === category) &&
-        (!query.trim() || `${e.name} ${e.summary} ${e.category}`.toLowerCase().includes(query.trim().toLowerCase())),
-    ),
-  );
+  const categories = $derived([ANY_CATEGORY, ...categoriesOf(integrations.catalog)]);
+  const shown = $derived(filterCatalogue(integrations.catalog, category, query));
   const added = (entry: CatalogEntry) => integrations.servers.some((s) => s.catalog === entry.id);
 
   function addFrom(entry: CatalogEntry | null) {
@@ -133,7 +128,7 @@
       <div class="mb-4 flex flex-wrap items-center gap-3">
         <Input class="w-72" icon="search" bind:value={query} placeholder={t("integrations.integrations.searchTheCatalogue")} aria-label={t("integrations.integrations.searchTheCatalogue")} />
         <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("integrations.integrations.category")}>
-          {#each categories as name (name)}<Chip selected={category === name} onclick={() => (category = name)}>{name}</Chip>{/each}
+          {#each categories as name (name)}<Chip selected={category === name} onclick={() => (category = name)}>{name === ANY_CATEGORY ? t("integrations.integrations.all") : name}</Chip>{/each}
         </div>
       </div>
       <div class="grid gap-4 md:grid-cols-2">
