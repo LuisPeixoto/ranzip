@@ -264,6 +264,13 @@ impl MemoryItem {
     }
 }
 
+impl MemoryOrigin {
+    /// Something an agent saved on its own that no person looked at (ADR-0085).
+    pub fn unreviewed(&self) -> bool {
+        matches!(self, Self::Learned { approved_by: None, .. })
+    }
+}
+
 /// What to remember.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NewMemory {
@@ -709,7 +716,8 @@ pub trait MemoryStore: Send + Sync {
     // ---- learning (ADR-0085) ----
 
     /// Apply what a pass found to the agent's own memory and keep the record of it, in one step. The limits of
-    /// [`crate::learning`] hold here. `None` when the run was already learned from, or a person deleted it meanwhile.
+    /// [`crate::learning`] hold here. `None` when the run was already learned from, or a person deleted it meanwhile; a
+    /// deleted run keeps only what the pass cost.
     async fn record_learning(
         &self,
         tenant: &TenantId,
