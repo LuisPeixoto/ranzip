@@ -110,6 +110,8 @@ zorix memory forget-learned release-notes --since 2026-12-01 --yes
 remembered: who holds each memory, what it is about, the conversation it was learned in, what it replaced, which memories are
 about each other and, when you chose an embeddings model, which are alike in meaning.
 
+![The memory graph](screenshots-0.16.0/memory-graph-dark.png)
+
 - **Shapes** tell the kinds apart: a disc is a fact, a diamond a preference, a triangle a learning, a ring a subject, a square a
   conversation, a large disc whoever holds the memories. A dashed outline waits for you; a faded shape was replaced (turn on
   *Replaced* to see those).
