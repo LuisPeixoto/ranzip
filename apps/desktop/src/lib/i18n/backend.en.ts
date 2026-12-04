@@ -330,6 +330,7 @@ export const backend = {
   "said.isNotAFolder_faab0d": "{a1} is not a folder.",
   "said.isNotAHostName_60408f": "“{text}” is not a host name or address (a `*` is only allowed at the end).",
   "said.isNotAKindOf_64c115": "“{a1}” is not a kind of connection.",
+  "said.isNotALanguageOf_e2679d": "“{other}” is not a language of ZORIX.",
   "said.isNotALevelSuggest_3775fd": "“{text}” is not a level: suggest, careful, read_freely or trusted.",
   "said.isNotALevelSuggest_b851ce": "“{text}” is not a level: suggest, ask, notify, budgeted or full.",
   "said.isNotALocalServer_c9950f": "“{other}” is not a local server ZORIX looks for.",
