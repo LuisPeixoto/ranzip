@@ -19,8 +19,9 @@ use parking_lot::Mutex;
 use rusqlite::{Connection as Db, OptionalExtension, params};
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    AgentId, AppSettings, Clock, ConversationId, EraseReport, Error, Execution, ExecutionId, KeepReason, KeptRun,
-    Result, RetentionMode, RetentionReport, SettingsCell, TenantId, Timestamp, exchange_key, operation_key,
+    AgentId, AppSettings, Clock, ConversationId, EVAL_LABEL, EraseReport, Error, EvalRunId, Execution, ExecutionId,
+    KeepReason, KeptRun, Result, RetentionMode, RetentionReport, SettingsCell, TenantId, Timestamp, exchange_key,
+    operation_key,
 };
 
 /// How many runs one transaction handles.
@@ -172,6 +173,29 @@ impl SqliteRetention {
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .map_err(storage)
+        })
+        .await
+        .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
+    }
+
+    /// The runs an evaluation's cases made and that are still there, oldest first, and how many of them are still going.
+    pub async fn eval_roots(&self, tenant: &TenantId, run: EvalRunId) -> Result<(Vec<ExecutionId>, u32)> {
+        let (conn, tenant, run) = (self.conn.clone(), tenant.clone(), run.to_string());
+        tokio::task::spawn_blocking(move || {
+            let db = conn.lock();
+            let made = "FROM executions WHERE tenant = ?1 AND parent IS NULL AND erased = 0
+                        AND json_extract(doc, ?2) = ?3";
+            let label = format!("$.request.metadata.\"{EVAL_LABEL}\"");
+            let values = params![tenant.as_str(), label, run];
+            let ids = ids_where(&db, &format!("SELECT id {made} ORDER BY created_at, id"), values)?;
+            let going = db
+                .query_row(
+                    &format!("SELECT COUNT(*) {made} AND state NOT IN ('completed', 'failed', 'cancelled', 'paused')"),
+                    params![tenant.as_str(), label, run],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            Ok((ids, going))
         })
         .await
         .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?

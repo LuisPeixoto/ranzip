@@ -1058,6 +1058,12 @@ pub trait AgentStore: Send + Sync {
     async fn remove_eval_case(&self, tenant: &TenantId, agent: AgentId, name: &str) -> Result<bool>;
     /// Keep an eval run (new or updated, with its results so far).
     async fn save_eval_run(&self, tenant: &TenantId, run: &EvalRun) -> Result<()>;
+
+    /// Write what a kept eval run has gathered since. `false` when a person deleted it meanwhile: it is not brought back.
+    async fn update_eval_run(&self, tenant: &TenantId, run: &EvalRun) -> Result<bool>;
+
+    /// Forget an eval run. The runs its cases made are deleted by the caller. `false` when there was none.
+    async fn remove_eval_run(&self, tenant: &TenantId, id: EvalRunId) -> Result<bool>;
     /// One eval run.
     async fn eval_run(&self, tenant: &TenantId, id: EvalRunId) -> Result<Option<EvalRun>>;
     /// The eval runs of an agent, newest first.
