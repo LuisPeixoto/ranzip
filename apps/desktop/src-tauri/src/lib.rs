@@ -7,6 +7,7 @@ mod attachment_commands;
 mod commands;
 mod integration_commands;
 mod knowledge_commands;
+mod language;
 mod memory_commands;
 mod ocr_commands;
 mod project_commands;
@@ -44,6 +45,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            language::app_language_set,
             ask_commands::server_asks,
             commands::git_preview,
             ask_commands::server_ask_answer,
