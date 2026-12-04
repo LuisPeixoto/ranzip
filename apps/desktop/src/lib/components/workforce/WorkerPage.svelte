@@ -144,7 +144,7 @@
         <Icon name="chevron-right" size={12} /><span aria-current="page" class="text-fg">{view.name}</span>
       </nav>
       <header class="mb-5 flex flex-wrap items-start gap-4">
-        <Avatar emoji={view.avatar.emoji} color={view.avatar.color} status={view.status} size="lg" label={view.name} />
+        <Avatar emoji={view.avatar.emoji} color={view.avatar.color} image={view.avatar.image} status={view.status} size="lg" label={view.name} />
         <div class="min-w-0 flex-1">
           <h1 class="flex flex-wrap items-center gap-2.5 text-3xl font-semibold tracking-tight">
             {view.name}
@@ -246,7 +246,7 @@
                 {@const r = overview?.workers.find((o) => o.worker.agent === slug)}
                 {#if r}
                   <button type="button" class="flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/60" onclick={() => workforce.openWorker(slug)}>
-                    <Avatar emoji={r.avatar.emoji} color={r.avatar.color} status={r.status} size="sm" />
+                    <Avatar emoji={r.avatar.emoji} color={r.avatar.color} image={r.avatar.image} status={r.status} size="sm" />
                     <span class="min-w-0 flex-1 text-sm"><b class="font-medium">{r.name}</b> <span class="text-muted">{r.worker.role}</span></span>
                     <Badge tone={r.worker.autonomy === "suggest" ? "muted" : r.worker.autonomy === "ask" ? "info" : "accent"}>{r.worker.autonomy[0].toUpperCase() + r.worker.autonomy.slice(1)}</Badge>
                   </button>

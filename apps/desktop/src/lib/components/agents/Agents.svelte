@@ -120,7 +120,7 @@
               <li class="shadow-card flex flex-col rounded-2xl border border-line bg-panel">
                 <button type="button" onclick={() => agents.open(card.slug)} class="flex flex-1 flex-col rounded-t-2xl p-4 text-left transition hover:bg-hover">
                   <span class="flex items-start gap-3">
-                    <Avatar emoji={card.emoji} color={card.color} size="lg" />
+                    <Avatar emoji={card.emoji} color={card.color} image={card.image} size="lg" />
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-lg font-semibold">{card.name}</span>
                       <span class="mono block truncate text-xs text-faint">{card.slug}</span>
@@ -147,7 +147,7 @@
                 class="group shadow-card flex h-full w-full flex-col rounded-2xl border border-line bg-panel p-4 text-left transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3"
               >
                 <span class="flex items-start gap-3">
-                  <Avatar emoji={card.emoji} color={card.color} size="lg" />
+                  <Avatar emoji={card.emoji} color={card.color} image={card.image} size="lg" />
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-lg font-semibold">{card.name}</span>
                     <span class="mono block truncate text-xs text-faint">{card.slug}</span>

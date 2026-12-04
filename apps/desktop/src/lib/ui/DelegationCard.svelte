@@ -15,6 +15,7 @@
     agent: string;
     name: string;
     emoji: string;
+    image?: string | null;
     color: string;
     task: string;
     state: "starting" | "working" | "waiting" | "completed" | "failed" | "cancelled";
@@ -71,7 +72,7 @@
         {@const look = LOOK[r.state]}
         <li class="px-3.5 py-2.5">
           <div class="flex items-center gap-3">
-            <Avatar emoji={r.emoji} color={r.color} size="sm" />
+            <Avatar emoji={r.emoji} color={r.color} image={r.image} size="sm" />
             <button type="button" class="min-w-0 flex-1 text-left" aria-expanded={isOpen(r)} onclick={() => (expanded[r.id] = !isOpen(r))}>
               <span class="flex items-baseline gap-2"><span class="text-md font-medium">{r.name}</span><span class="mono text-xs text-faint">{r.agent}</span></span>
               <span class="block truncate text-sm text-muted">{r.task}</span>

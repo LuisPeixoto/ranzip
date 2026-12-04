@@ -49,7 +49,7 @@
                   selected === n.id && "border-accent ring-2 ring-accent/30",
                 )}
               >
-                <Avatar emoji={n.emoji} color={n.color} status={n.status} size="xs" class="size-4.5 rounded-md" />
+                <Avatar emoji={n.emoji} color={n.color} image={n.image} status={n.status} size="xs" class="size-4.5 rounded-md" />
                 <span class="truncate">{n.name}</span>
               </button>
             {:else}
@@ -57,6 +57,7 @@
                 name={n.name}
                 role={n.role}
                 emoji={n.emoji}
+                image={n.image}
                 color={n.color}
                 status={n.status}
                 human={n.human}

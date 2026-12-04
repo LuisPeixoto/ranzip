@@ -8,4 +8,4 @@
   const face = $derived(projects.face(who));
 </script>
 
-<Avatar human={face.human} emoji={face.emoji} color={face.color} {size} label={face.label} />
+<Avatar human={face.human} emoji={face.emoji} color={face.color} image={face.image} {size} label={face.label} />

@@ -297,7 +297,7 @@
                   {@const on = choice === `team:${t.team.slug}`}
                   <li>
                     <button type="button" aria-pressed={on} onclick={() => (choice = `team:${t.team.slug}`)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
-                      <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} size="md" />
+                      <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} image={t.team.avatar.image} size="md" />
                       <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{t.team.name}</span><span class="block truncate text-xs text-muted">{tr("newRun.leadAgents", { value: t.team.members.length + 1 })}</span></span>
                       {#if on}<Icon name="check" size={15} class="text-accent" />{/if}
                     </button>
@@ -324,7 +324,7 @@
                   {@const on = choice === c.slug}
                   <li>
                     <button type="button" aria-pressed={on} onclick={() => (choice = c.slug)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
-                      <Avatar emoji={c.emoji} color={c.color} size="md" />
+                      <Avatar emoji={c.emoji} color={c.color} image={c.image} size="md" />
                       <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{c.name}</span><span class="mono block truncate text-xs text-muted">v{c.version} · {c.default_model}</span></span>
                       {#if on}<Icon name="check" size={15} class="text-accent" />{/if}
                     </button>

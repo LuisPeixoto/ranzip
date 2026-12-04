@@ -102,15 +102,15 @@ class ProjectsStore {
   agentName = (slug: string): string => this.agents.find((a) => a.slug === slug)?.name ?? this.teams.find((t) => t.team.slug === slug)?.team.name ?? slug;
 
   /** What a person sees of who has a task: an agent's face, a team's, or a round avatar for you. */
-  face(who: Who | null): { human: boolean; emoji: string; color: string; label: string } {
+  face(who: Who | null): { human: boolean; emoji: string; color: string; image?: string | null; label: string } {
     if (!who) return { human: false, emoji: "·", color: "muted", label: tr("common.nobody") };
     if (who.type === "you") return { human: true, emoji: "", color: "muted", label: tr("common.you") };
     if (who.type === "agent") {
       const agent = this.agents.find((a) => a.slug === who.slug);
-      return { human: false, emoji: agent?.emoji ?? "🤖", color: agent?.color ?? "accent", label: agent?.name ?? who.slug };
+      return { human: false, emoji: agent?.emoji ?? "🤖", color: agent?.color ?? "accent", image: agent?.image, label: agent?.name ?? who.slug };
     }
     const team = this.teams.find((t) => t.team.slug === who.slug);
-    return { human: false, emoji: team?.team.avatar.emoji ?? "👥", color: team?.team.avatar.color ?? "accent", label: team?.team.name ?? who.slug };
+    return { human: false, emoji: team?.team.avatar.emoji ?? "👥", color: team?.team.avatar.color ?? "accent", image: team?.team.avatar.image, label: team?.team.name ?? who.slug };
   }
 
   openList(): void {

@@ -96,7 +96,7 @@
         <li class="relative">
           <button type="button" onclick={() => agents.openTeams(t.team.slug)} class="group shadow-card flex h-full w-full flex-col rounded-2xl border border-line bg-panel p-4 text-left transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3">
             <span class="flex items-start gap-3">
-              <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} size="lg" />
+              <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} image={t.team.avatar.image} size="lg" />
               <span class="min-w-0 flex-1 pr-8">
                 <span class="block truncate text-lg font-semibold">{t.team.name}</span>
                 <span class="mono block truncate text-xs text-faint">{t.team.slug}</span>
@@ -105,8 +105,8 @@
             <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{t.team.description || tr("common.noDescriptionYet")}</span>
             <span class="mt-4 flex items-center gap-2">
               <span class="flex -space-x-2" aria-hidden="true">
-                {#if t.lead}<Avatar emoji={t.lead.emoji} color={t.lead.color} size="sm" class="ring-2 ring-panel" />{/if}
-                {#each t.members.slice(0, 4) as m (m.slug)}<Avatar emoji={m.emoji} color={m.color} size="sm" class="ring-2 ring-panel" />{/each}
+                {#if t.lead}<Avatar emoji={t.lead.emoji} color={t.lead.color} image={t.lead.image} size="sm" class="ring-2 ring-panel" />{/if}
+                {#each t.members.slice(0, 4) as m (m.slug)}<Avatar emoji={m.emoji} color={m.color} image={m.image} size="sm" class="ring-2 ring-panel" />{/each}
               </span>
               <span class="text-xs text-muted">{tr("agents.teamsGallery.ledByAsks", { lead: t.lead?.name ?? t.team.lead, length: t.team.members.length })}</span>
               {#if t.missing.length}<Badge tone="warn">{tr("agents.teamsGallery.needsAttention")}</Badge>{/if}
