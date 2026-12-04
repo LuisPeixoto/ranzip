@@ -3,8 +3,8 @@
 
   import { type GraphEdge, type GraphNode, type MemoryGraphData, type MemoryRow, errorText, listMemory, memoryGraph, undoLearned, updateMemory } from "../api.ts";
   import { ago, shorten } from "../format.ts";
-  import { type Filters, firstDay, firstFilters, matches, shown, weekOf } from "../graph.ts";
-  import { t } from "../i18n/index.ts";
+  import { type Filters, firstDay, firstFilters, matches, momentLabel, shown, weekOf } from "../graph.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import { learning } from "../stores/learning.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
@@ -65,7 +65,7 @@
   /** The timeline's positions, from the first day (0) to now. */
   const STEPS = 500;
   const position = $derived(moment === null ? STEPS : Math.round(((moment - first) / Math.max(1, span)) * STEPS));
-  const date = (ms: number) => new Date(ms).toISOString().slice(0, span < 2 * 86_400_000 ? 16 : 10).replace("T", " ");
+  const date = (ms: number) => momentLabel(ms, span, fmt);
   const week = $derived(graph ? weekOf(graph.weeks, moment ?? read) : null);
 
   const kindOf = (n: GraphNode) => {

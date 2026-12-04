@@ -1,6 +1,7 @@
 // The memory graph without a screen: what is shown at a moment, where everything sits, and how a pointer or a key finds it.
 // Nothing here is random, so the same memory always draws the same way.
 import type { GraphEdge, GraphEdgeKind, GraphNode, GraphWeek, MemoryGraphData } from "./api.ts";
+import type { Formats } from "./i18n/format.ts";
 
 export type Filters = { fact: boolean; preference: boolean; learning: boolean; waiting: boolean; replaced: boolean };
 export type Shown = { nodes: GraphNode[]; edges: GraphEdge[] };
@@ -256,4 +257,9 @@ export function weekOf(weeks: GraphWeek[], moment: number): GraphWeek {
 /** The first moment anything on the graph existed. */
 export function firstDay(graph: MemoryGraphData, now: number): number {
   return graph.nodes.reduce((first, n) => Math.min(first, n.at), now);
+}
+
+/** A moment on the timeline, in the person's own time zone: with the hour while the whole graph spans less than two days. */
+export function momentLabel(ms: number, span: number, formats: Pick<Formats, "day" | "stamp">): string {
+  return span < 2 * 86_400_000 ? formats.stamp(ms) : formats.day(ms, { year: "numeric", month: "short", day: "numeric" });
 }

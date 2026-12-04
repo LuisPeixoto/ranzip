@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GraphEdge, GraphNode, MemoryGraphData } from "./api.ts";
-import { COLD, advance, firstDay, firstFilters, fit, hit, matches, neighbours, place, shown, step, toward, weekOf, WEEK, zoomAt, type Layout } from "./graph.ts";
+import { COLD, advance, firstDay, firstFilters, fit, hit, matches, neighbours, place, shown, step, toward, weekOf, WEEK, zoomAt, momentLabel, type Layout } from "./graph.ts";
+import { formatsFor } from "./i18n/format.ts";
 
 const node = (id: string, kind: GraphNode["kind"], over: Partial<GraphNode> = {}): GraphNode => ({ id, kind, label: id, at: 0, owner: "", memory: null, run: null, count: 0, ...over });
 const memory = (id: string, at: number, over: Partial<NonNullable<GraphNode["memory"]>> = {}) =>
@@ -118,4 +119,18 @@ test("fitting, zooming, pointing and moving with the arrows", () => {
   assert.equal(toward(layout, nodes, "l", "left"), "l", "nothing that way");
   assert.equal(toward(layout, nodes, null, "up"), "l");
   assert.deepEqual(fit(new Map(), [], 100, 50), { k: 1, x: 50, y: 25 });
+});
+
+test("the timeline speaks the person's own time", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "America/Sao_Paulo";
+  try {
+    const formats = formatsFor("en");
+    const at = Date.UTC(2026, 11, 5, 1, 30); // 22:30 on the 4th there, three hours behind
+    assert.match(momentLabel(at, 60_000, formats), /^Dec 4, 2026\D+22:30$/);
+    assert.equal(momentLabel(at, 10 * 86_400_000, formats), "Dec 4, 2026");
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });
