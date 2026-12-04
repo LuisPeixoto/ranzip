@@ -8410,6 +8410,7 @@ dependencies = [
 name = "zorix-desktop"
 version = "0.15.5"
 dependencies = [
+ "base64 0.22.1",
  "futures-util",
  "parking_lot",
  "serde",

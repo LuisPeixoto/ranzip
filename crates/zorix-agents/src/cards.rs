@@ -18,6 +18,8 @@ pub struct AgentCard {
     pub emoji: String,
     /// Its avatar's colour name.
     pub color: String,
+    /// Its picture, by hash, when it has one.
+    pub image: Option<String>,
     /// The model it uses when none is asked for.
     pub default_model: String,
     /// Its newest version.
@@ -41,6 +43,7 @@ pub async fn cards(store: &dyn AgentStore, tenant: &TenantId, include_archived: 
             description: spec.description,
             emoji: spec.avatar.emoji,
             color: spec.avatar.color,
+            image: spec.avatar.image,
             default_model: spec.models.default,
             version: agent.current_version,
             skills: spec.skills.into_iter().map(|s| s.name).collect(),

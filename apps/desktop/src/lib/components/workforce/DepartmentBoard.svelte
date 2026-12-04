@@ -55,7 +55,7 @@
         onclick={open}
       >
         <span class="flex items-center gap-2.5">
-          <Avatar emoji={v.avatar.emoji} color={v.avatar.color} status={v.status} size="sm" />
+          <Avatar emoji={v.avatar.emoji} color={v.avatar.color} image={v.avatar.image} status={v.status} size="sm" />
           <span class="min-w-0">
             <span class="block truncate text-base font-semibold">{v.name}</span>
             <span class="block truncate text-xs text-muted">{v.worker.role}</span>

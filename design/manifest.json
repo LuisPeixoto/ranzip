@@ -7,6 +7,8 @@
     "components/ApprovalCard/README.md",
     "components/AutonomyDial/README.md",
     "components/Avatar/README.md",
+    "components/AvatarPicker/README.md",
+    "components/AvatarPicker/preview.html",
     "components/Badge/README.md",
     "components/BrandLogo/README.md",
     "components/BrandMark/README.md",
@@ -173,6 +175,11 @@
       "name": "Avatar",
       "group": "Agents",
       "summary": "The face of an agent, a virtual employee or a person."
+    },
+    {
+      "name": "AvatarPicker",
+      "group": "Agents",
+      "summary": "Choosing a picture, an emoji and a colour for an agent or a team."
     },
     {
       "name": "Badge",

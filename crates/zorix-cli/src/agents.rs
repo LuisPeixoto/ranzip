@@ -22,11 +22,11 @@ use zorix_store::{SqliteMemoryStore, SqliteOrgStore, SqliteRetention, SqliteWork
 
 use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
 use crate::cli::{
-    AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
-    AgentListArgs, AgentPermissionsArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs,
-    EvalCollectArgs, EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalRunDeleteArgs,
-    EvalSuiteArgs, ModelArgs, SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg,
-    TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    AgentAddArgs, AgentArchiveArgs, AgentAvatarArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs,
+    AgentImportArgs, AgentListArgs, AgentPermissionsArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs,
+    AgentSlugArg, EvalAddArgs, EvalCollectArgs, EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs,
+    EvalRunDeleteArgs, EvalSuiteArgs, ModelArgs, SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs,
+    SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::integrations::ask_yes;
@@ -82,6 +82,7 @@ pub async fn agent(home: &Path, tenant: &TenantId, printer: Printer, command: Ag
         AgentCommand::Archive(args) => archive(&hub, printer, args).await,
         AgentCommand::Remove(_) => unreachable!("handled above"),
         AgentCommand::Permissions(args) => permissions(&hub, printer, args).await,
+        AgentCommand::Avatar(args) => avatar(&hub, printer, args).await,
         AgentCommand::Add(args) => add(&hub, printer, args).await,
         AgentCommand::Templates => templates(&hub, printer).await,
     }
@@ -130,6 +131,9 @@ fn describe(spec: &AgentSpec, version: u32, hash: &str) {
     };
     list("Tools", &spec.tools);
     list("Access", &spec.access);
+    if let Some(hash) = &spec.avatar.image {
+        println!("Picture      {}", short(hash));
+    }
     describe_permissions(spec.permissions.as_ref());
     let skills: Vec<String> = spec.skills.iter().map(|s| format!("{}@{}", s.name, short(&s.hash))).collect();
     list("Skills", &skills);
@@ -261,7 +265,7 @@ fn editor_command() -> Result<String, CliError> {
 
 async fn edit(hub: &Hub, printer: Printer, arg: AgentSlugArg) -> Result<Exit, CliError> {
     let editor = editor_command()?;
-    let original = hub.export_agent(&arg.agent, None).await?;
+    let original = hub.agent_text(&arg.agent, None).await?;
     let dir = tempfile::tempdir().map_err(|e| CliError(e.to_string()))?;
     let path = dir.path().join(format!("{}.md", arg.agent));
     std::fs::write(&path, &original).map_err(|e| CliError(e.to_string()))?;
@@ -281,9 +285,64 @@ async fn edit(hub: &Hub, printer: Printer, arg: AgentSlugArg) -> Result<Exit, Cl
     Ok(Exit::Done)
 }
 
+async fn avatar(hub: &Hub, printer: Printer, args: AgentAvatarArgs) -> Result<Exit, CliError> {
+    let (_, version) = hub.agent(&args.agent).await?;
+    let mut spec = version.spec;
+    if args.image.is_none() && !args.no_image && args.emoji.is_none() && args.color.is_none() {
+        if printer.json {
+            print_json(&json!({"agent": args.agent, "avatar": spec.avatar}))?;
+        } else {
+            println!("Emoji        {}", spec.avatar.emoji);
+            println!("Colour       {}", spec.avatar.color);
+            match &spec.avatar.image {
+                Some(hash) => match hub.picture(hash).await? {
+                    Some(picture) => {
+                        let (width, height) = picture.size();
+                        println!(
+                            "Picture      {} {width}×{height}, {} KB ({})",
+                            picture.kind().mime(),
+                            picture.bytes().len().div_ceil(1024),
+                            short(hash)
+                        );
+                    }
+                    None => println!("Picture      missing ({})", short(hash)),
+                },
+                None => println!("Picture      none"),
+            }
+        }
+        return Ok(Exit::Done);
+    }
+    if let Some(path) = &args.image {
+        spec.avatar.image = Some(hub.put_picture(read_picture(path)?).await?);
+    }
+    if args.no_image {
+        spec.avatar.image = None;
+    }
+    if let Some(emoji) = args.emoji {
+        spec.avatar.emoji = emoji;
+    }
+    if let Some(color) = args.color {
+        spec.avatar.color = color;
+    }
+    let saved = hub.save_spec(spec, Some("new avatar".into())).await?;
+    report(printer, "Made", &saved)?;
+    Ok(Exit::Done)
+}
+
+/// A picture file, reading no more of it than a picture can be.
+fn read_picture(path: &std::path::Path) -> Result<Vec<u8>, CliError> {
+    let cannot = |e: std::io::Error| CliError(format!("{} cannot be read: {e}", path.display()));
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .map_err(cannot)?
+        .take(zorix_core::MAX_PICTURE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(cannot)?;
+    Ok(bytes)
+}
+
 /// An agent file's text, reading no more of it than an agent file can be.
 fn read_agent_file(path: &std::path::Path) -> Result<String, CliError> {
-    use std::io::Read;
     let cannot = |e: std::io::Error| CliError(format!("{} cannot be read: {e}", path.display()));
     let mut text = String::new();
     std::fs::File::open(path)

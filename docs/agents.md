@@ -25,7 +25,7 @@ In the app, **New agent** on the Agents screen asks how to start.
   changes one you have.
 - **From a file.** `zorix agent import agent.md`, or paste a file in the app (*Import a file*). A file over an agent you already have is not
   allowed to give it more without a word: new tools or access, more models, new skill content or higher limits are listed, and nothing is
-  saved until you accept them (`--accept-wider`, or *Accept and import*). A file over 512 KB is refused.
+  saved until you accept them (`--accept-wider`, or *Accept and import*). A file over 768 KB is refused.
 
 Afterwards the *Definition* tab is the whole agent as a form, and [what it may do](#choosing-what-it-may-do-in-the-app) is chosen
 there, not typed.
@@ -35,13 +35,29 @@ there, not typed.
 | Part | Meaning |
 |---|---|
 | `slug` | Its short name: lowercase letters, digits and dashes, up to 48. Never changes |
-| `name`, `description`, `avatar` | What people see. The description (280 characters) is also what MCP clients see |
+| `name`, `description`, `avatar` | What people see: an emoji and a colour, and [a picture](#its-picture) when you give one. The description (280 characters) is also what MCP clients see |
 | `instructions` | Markdown, up to 50,000 characters. What it is told |
 | `skills` | [Skills](skills.md) it can load, pinned by content hash |
 | `tools` | Tool patterns it may use (`memory.search`, `math.*`) |
 | `access` | Resources it may reach: `http:HOST`, `repo:OWNER/REPO[:write]`, `jira:KEY`, `chat:slack:#channel`, `db:NAME[:write]`, `code:python`, `mcp:SERVER`, `git:BRANCH[:write]`, `git-push:REMOTE/BRANCH`, `read:PATTERN`, `write:PATTERN`. The same words as the `--allow-…` flags |
 | `models` | `default` (a model, route, alias or `demo`) and `allowed` (`provider/model`, `provider/*`, `demo` or `*`; empty means any) |
 | `limits`, `memory`, `agent_memory`, `params`, `expected_output`, `metadata` | Run limits, what memory it uses, whether it has memory of its own, output size and effort, a JSON Schema for the answer, free labels |
+
+## Its picture
+
+On the *Definition* tab (or while making an agent, or in the team dialog), under **Who it is**:
+
+- **Choose a picture** takes a PNG, JPEG or WebP of up to 20 MB. You move and zoom it, and the app cuts a square and saves it
+  256 pixels wide. **Use the emoji** takes the picture away again.
+- Search the emoji by a word (*bug*, *money*, *write*), or paste any other into *Or type one*.
+- The colour is the background of the emoji.
+
+On the command line: `zorix agent avatar writer --image face.png`, `--no-image`, `--emoji 🦊`, `--color ok`. Here the file is kept
+as it is, so it must already be a PNG, JPEG or WebP of at most 256 KB and 1024 pixels on a side.
+
+SVG is not accepted. What is inside the file decides what it is, not its name. An exported file carries the picture with it, as
+`image: "data:image/png;base64,…"` under `avatar`; the app shortens that line on screen and copies it whole. Why it works this way,
+and the limits, are in [ADR-0084](adr/0084-pictures-of-agents-and-teams.md).
 
 ## The agent file
 

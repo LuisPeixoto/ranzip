@@ -2,6 +2,7 @@
   import { t } from "../i18n/index.ts";
   import Icon from "./Icon.svelte";
   import { cn } from "./cn.ts";
+  import { pictures } from "./pictures.svelte.ts";
   import { type UiTone, toneClass } from "./tone.ts";
 
   /**
@@ -11,6 +12,7 @@
   let {
     emoji = "🤖",
     color = "accent",
+    image = null,
     size = "md",
     label,
     human = false,
@@ -20,6 +22,7 @@
   }: {
     emoji?: string;
     color?: string;
+    image?: string | null;
     size?: "xs" | "sm" | "md" | "lg" | "xl";
     label?: string;
     human?: boolean;
@@ -28,6 +31,11 @@
     status?: "ok" | "warn" | "err" | null;
     class?: string;
   } = $props();
+
+  $effect(() => {
+    if (image && !human) pictures.want(image);
+  });
+  const picture = $derived(image && !human ? pictures.known[image] : null);
 
   const tone = $derived((human ? "muted" : ["accent", "ok", "warn", "err", "info", "muted"].includes(color) ? color : "accent") as UiTone);
   // The box is a scale step and the radius a token; the emoji is half the box, as in the design system's 32 px avatar with a 16 px face.
@@ -46,4 +54,4 @@
   role={label ? "img" : undefined}
   aria-label={label}
   aria-hidden={label ? undefined : "true"}
->{#if human}{#if initials}{initials}{:else}<Icon name="user" size={Math.round(sizes[size].px * 0.5)} />{/if}{:else}{emoji}{/if}{#if status}<span class="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel {status === 'ok' ? 'bg-ok' : status === 'warn' ? 'bg-warn' : 'bg-err'}" title={status === "ok" ? t("common.working") : status === "warn" ? t("common.waitingForYou") : t("common.stopped")}></span>{/if}</span>
+>{#if human}{#if initials}{initials}{:else}<Icon name="user" size={Math.round(sizes[size].px * 0.5)} />{/if}{:else if picture}<img src={picture} alt="" class="absolute inset-0 size-full object-cover" style:border-radius="inherit" draggable="false" />{:else}{emoji}{/if}{#if status}<span class="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-panel {status === 'ok' ? 'bg-ok' : status === 'warn' ? 'bg-warn' : 'bg-err'}" title={status === "ok" ? t("common.working") : status === "warn" ? t("common.waitingForYou") : t("common.stopped")}></span>{/if}</span>

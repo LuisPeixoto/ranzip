@@ -20,6 +20,7 @@ use crate::ids::{AgentId, ConversationId, EvalCaseId, EvalRunId, ExecutionId, Te
 use crate::memory::MemoryOptions;
 use crate::model::GenerationParams;
 use crate::permission::{Grants, validate_tool_pattern};
+use crate::picture::{Picture, is_picture_hash};
 use crate::reason::Reason;
 use crate::time::Timestamp;
 
@@ -105,11 +106,14 @@ pub struct Avatar {
     pub emoji: String,
     /// A colour name: `accent`, `ok`, `warn`, `err`, `info` or `muted`.
     pub color: String,
+    /// A picture shown instead of the emoji, by the hash of its bytes (ADR-0084). The emoji stays for places with text only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 impl Default for Avatar {
     fn default() -> Self {
-        Self { emoji: "🤖".into(), color: "accent".into() }
+        Self { emoji: "🤖".into(), color: "accent".into(), image: None }
     }
 }
 
@@ -317,6 +321,7 @@ impl AgentSpec {
         if !["accent", "ok", "warn", "err", "info", "muted"].contains(&self.avatar.color.as_str())
             || self.avatar.emoji.trim().is_empty()
             || self.avatar.emoji.chars().count() > 8
+            || self.avatar.image.as_deref().is_some_and(|hash| !is_picture_hash(hash))
         {
             return Err(refused("agent.avatar", []));
         }
@@ -446,6 +451,9 @@ impl Team {
         }
         if !["accent", "ok", "warn", "err", "info", "muted"].contains(&self.avatar.color.as_str()) {
             return Err(refused("team.colour", []));
+        }
+        if self.avatar.image.as_deref().is_some_and(|hash| !is_picture_hash(hash)) {
+            return Err(refused("agent.avatar", []));
         }
         Ok(())
     }
@@ -1129,6 +1137,12 @@ pub trait AgentStore: Send + Sync {
     async fn team_versions(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<Vec<TeamVersion>>;
     /// Delete a team. The agents in it are not touched.
     async fn remove_team(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<bool>;
+
+    /// Keep a picture; the same bytes are kept once. Returns its hash. Removing an agent or a team drops the pictures nothing
+    /// else shows.
+    async fn put_picture(&self, tenant: &TenantId, picture: Picture, now: Timestamp) -> Result<String>;
+    /// A picture by its hash.
+    async fn picture(&self, tenant: &TenantId, hash: &str) -> Result<Option<Picture>>;
 }
 
 #[cfg(test)]

@@ -27,7 +27,7 @@
     collapsed?: Set<string>;
     now?: number;
     /** The face and name to show for a run. */
-    look?: (run: TreeNode["run"]) => { emoji: string; color: string; name: string };
+    look?: (run: TreeNode["run"]) => { emoji: string; color: string; image?: string | null; name: string };
     onselect?: (id: string) => void;
     class?: string;
   } = $props();
@@ -123,7 +123,7 @@
         {:else}
           <span class="size-5 shrink-0" aria-hidden="true"></span>
         {/if}
-        <Avatar emoji={face.emoji} color={face.color} size="sm" />
+        <Avatar emoji={face.emoji} color={face.color} image={face.image} size="sm" />
         <span class="min-w-0 flex-1">
           <span class="flex items-baseline gap-2">
             <span class="truncate text-md font-medium">{face.name}</span>

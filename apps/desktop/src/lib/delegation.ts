@@ -26,6 +26,7 @@ export interface Look {
   name: string;
   emoji: string;
   color: string;
+  image?: string | null;
 }
 
 /** The rows of the card for one delegate call. `runs` are the executions of the tree; `needsYou` the sub-runs with an approval open. */
@@ -53,6 +54,7 @@ export function childRows(
         name: face.name,
         emoji: face.emoji,
         color: face.color,
+        image: face.image,
         task,
         state,
         steps: run.iteration,

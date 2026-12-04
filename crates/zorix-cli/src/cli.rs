@@ -847,6 +847,8 @@ pub enum AgentCommand {
     Remove(AgentRemoveArgs),
     /// Show or change what an agent may do without asking.
     Permissions(AgentPermissionsArgs),
+    /// Show or change how an agent looks: its picture, emoji and colour.
+    Avatar(AgentAvatarArgs),
     /// Add a ready-made agent with its skills and evaluation cases.
     Add(AgentAddArgs),
     /// List the ready-made agents.
@@ -1018,6 +1020,26 @@ pub struct AgentPermissionsArgs {
     /// Remove the level and every exception: the agent is careful again.
     #[arg(long, conflicts_with_all = ["level", "always_ask", "always_allow", "never", "forget"])]
     pub reset: bool,
+}
+
+/// Options for `agent avatar`. With none it shows the avatar; with any it saves a new version.
+#[derive(Debug, Args)]
+pub struct AgentAvatarArgs {
+    /// The agent's name.
+    #[arg(value_parser = parse_slug)]
+    pub agent: String,
+    /// A PNG, JPEG or WebP file: at most 256 KB and 1024 pixels on a side.
+    #[arg(long, value_name = "FILE")]
+    pub image: Option<PathBuf>,
+    /// Go back to the emoji.
+    #[arg(long = "no-image", conflicts_with = "image")]
+    pub no_image: bool,
+    /// The emoji shown where there is no picture.
+    #[arg(long, value_name = "EMOJI")]
+    pub emoji: Option<String>,
+    /// accent, ok, warn, err, info or muted.
+    #[arg(long, value_name = "COLOUR", value_parser = ["accent", "ok", "warn", "err", "info", "muted"])]
+    pub color: Option<String>,
 }
 
 /// Options for `agent import`.

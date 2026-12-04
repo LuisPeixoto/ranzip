@@ -40,6 +40,9 @@ These notes grow with each feature that handles data, files, network or permissi
 
 - **Deny by default.** An execution only has the permissions it was created with. Tools are checked when they are
   *run*, not only when they are offered to the model, and the policy is evaluated again after an approval.
+- **A picture of an agent or a team is untrusted input** ([ADR-0084](docs/adr/0084-pictures-of-agents-and-teams.md)): PNG, JPEG or
+  still WebP, never SVG, checked from its bytes for kind, wholeness, size and pixels, also when it arrives inside an imported file,
+  which may name no address and no path. It is shown only as a `data:` address the app builds, and it changes no permission.
 - **Removing a provider removes its secrets** ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md#removing-a-provider)):
   accounts, keys under its name and command approvals go with it, only after a person confirms, and the policy's allow and deny lists
   are never edited by it.

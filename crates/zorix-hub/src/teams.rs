@@ -51,6 +51,7 @@ pub struct TeamInstalled {
 }
 
 use zorix_agents::diff::{DiffLine, diff_text};
+use zorix_agents::format::embed_picture;
 use zorix_agents::team_format;
 
 impl Hub {
@@ -97,6 +98,7 @@ impl Hub {
         team.tenant = self.tenant.clone();
         team.updated_at = SystemClock.now();
         team.validate()?;
+        self.require_picture(&team.avatar).await?;
         let cards = self.agent_cards(false).await?;
         for name in std::iter::once(&team.lead).chain(team.members.iter()) {
             if !cards.iter().any(|c| c.slug == name.as_str()) {
@@ -111,7 +113,15 @@ impl Hub {
 
     /// A team as a `team/1` file, the newest version unless one is named.
     pub async fn export_team(&self, slug: &str, version: Option<u32>) -> Result<String, HubError> {
-        Ok(team_format::render(&self.team_version(slug, version).await?))
+        let team = self.team_version(slug, version).await?;
+        let file = team_format::render(&team);
+        match &team.avatar.image {
+            Some(hash) => Ok(match self.picture(hash).await? {
+                Some(picture) => embed_picture(&file, &picture),
+                None => file,
+            }),
+            None => Ok(file),
+        }
     }
 
     /// One version of a team.
@@ -151,7 +161,7 @@ impl Hub {
         note: Option<String>,
         accept_wider: bool,
     ) -> Result<TeamCard, HubError> {
-        let mut team = team_format::parse(file).map_err(HubError::new)?;
+        let (mut team, picture) = team_format::parse_with_picture(file).map_err(HubError::new)?;
         if let Some(rename) = rename {
             team.slug = AgentSlug::new(rename).map_err(HubError::new)?;
         }
@@ -169,6 +179,9 @@ impl Hub {
                     [("slug", team.slug.to_string()), ("items", wider.join(", "))],
                 ));
             }
+        }
+        if let Some(picture) = picture {
+            self.agents.put_picture(&self.tenant, picture, SystemClock.now()).await?;
         }
         self.save_team_noting(team, note).await
     }
@@ -243,7 +256,7 @@ impl Hub {
             slug: AgentSlug::new(template.id).map_err(HubError::new)?,
             name: template.name.into(),
             description: template.description.into(),
-            avatar: Avatar { emoji: template.emoji.into(), color: template.color.into() },
+            avatar: Avatar { emoji: template.emoji.into(), color: template.color.into(), image: None },
             lead: AgentSlug::new(template.lead).map_err(HubError::new)?,
             members: template
                 .members

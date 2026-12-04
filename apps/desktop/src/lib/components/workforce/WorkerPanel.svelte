@@ -51,7 +51,7 @@
   {:else if view}
     {@const w = view.worker}
     <header class="flex items-center gap-2.5 border-b border-line-soft px-4 py-3.5">
-      <Avatar emoji={view.avatar.emoji} color={view.avatar.color} status={view.status} size="lg" label={view.name} />
+      <Avatar emoji={view.avatar.emoji} color={view.avatar.color} image={view.avatar.image} status={view.status} size="lg" label={view.name} />
       <span class="min-w-0 flex-1">
         <span class="block truncate text-lg font-semibold">{view.name}</span>
         <span class="block text-sm text-muted">{t("workforce.workerPanel.reportsTo", { role: w.role, value: boss ? boss.name : "you" })}</span>

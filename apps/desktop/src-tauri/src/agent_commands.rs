@@ -4,6 +4,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -110,6 +112,33 @@ pub async fn agent_duplicate(
     name: Option<String>,
 ) -> Result<Saved, UiError> {
     services(&state)?.hub.duplicate_agent(&slug, &new_slug, name.as_deref()).await.map(Into::into).map_err(text)
+}
+
+/// Keep a picture the person chose, sent as base64. The answer is its hash, to put in an avatar. The hub reads the bytes and
+/// refuses what is not a small PNG, JPEG or WebP.
+#[tauri::command]
+pub async fn picture_put(state: State<'_, AppState>, data: String) -> Result<String, UiError> {
+    let services = services(&state)?;
+    let too_large = || {
+        zorix_core::Error::Refused(Box::new(zorix_core::Reason::new(
+            "picture.too_large",
+            [("max", (zorix_core::MAX_PICTURE_BYTES / 1024).to_string())],
+        )))
+    };
+    if data.len() > zorix_core::MAX_PICTURE_BYTES.div_ceil(3) * 4 {
+        return Err(text(too_large()));
+    }
+    let bytes = STANDARD
+        .decode(data)
+        .map_err(|_| text(zorix_core::Error::Refused(Box::new(zorix_core::Reason::new("picture.kind", [])))))?;
+    services.hub.put_picture(bytes).await.map_err(text)
+}
+
+/// A picture as a `data:` address the page may show, or nothing when it is not here.
+#[tauri::command]
+pub async fn picture_get(state: State<'_, AppState>, hash: String) -> Result<Option<String>, UiError> {
+    let found = services(&state)?.hub.picture(&hash).await.map_err(text)?;
+    Ok(found.map(|p| format!("data:{};base64,{}", p.kind().mime(), STANDARD.encode(p.bytes()))))
 }
 
 /// A thing with a name that the access editor offers.
@@ -867,6 +896,8 @@ pub struct SaveTeam {
     emoji: Option<String>,
     #[serde(default)]
     color: Option<String>,
+    #[serde(default)]
+    image: Option<String>,
     lead: String,
     #[serde(default)]
     members: Vec<String>,
@@ -886,6 +917,7 @@ pub async fn team_save(state: State<'_, AppState>, team: SaveTeam) -> Result<Tea
     if let Some(color) = team.color.filter(|c| !c.trim().is_empty()) {
         avatar.color = color;
     }
+    avatar.image = team.image.filter(|hash| !hash.is_empty());
     let record = zorix_core::Team {
         tenant: services.tenant.clone(),
         slug: slug(&team.slug)?,

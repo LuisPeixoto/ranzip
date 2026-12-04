@@ -13,12 +13,18 @@
 //!
 //! Writing is deterministic (fixed key order, every text quoted), and `parse(render(spec)) == spec`. Reading is strict: unknown
 //! keys are refused, so a typo is an error and not a silently ignored setting.
+//!
+//! A picture is written as `avatar.image`: `sha256:…` names one that is already here, and a file that travels carries the picture
+//! itself ([`embed_picture`], ADR-0084).
 
 use std::collections::BTreeMap;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Map, Value, json};
 use zorix_core::{
-    AgentModels, AgentPermissions, AgentSlug, AgentSpec, Avatar, Limits, MemoryOptions, PermissionLevel, SkillPin,
+    AgentModels, AgentPermissions, AgentSlug, AgentSpec, Avatar, Limits, MAX_PICTURE_BYTES, MemoryOptions,
+    PermissionLevel, Picture, SkillPin, is_picture_hash,
 };
 
 use crate::yaml;
@@ -64,6 +70,8 @@ pub struct ParsedAgent {
     pub skills: Vec<SkillRef>,
     /// The version the file says it was exported from. Informational only.
     pub version: Option<u32>,
+    /// The picture the file carries, already checked. `spec.avatar.image` is its hash.
+    pub picture: Option<Picture>,
 }
 
 impl ParsedAgent {
@@ -124,6 +132,94 @@ fn map(out: &mut String, name: &str, entries: &Map<String, Value>) {
     }
 }
 
+/// The `avatar` group of an agent or team file.
+pub(crate) fn avatar_lines(avatar: &Avatar) -> String {
+    let mut out = format!("avatar:\n  emoji: {}\n  color: {}\n", quote(&avatar.emoji), quote(&avatar.color));
+    if let Some(hash) = &avatar.image {
+        out.push_str(&format!("  image: \"sha256:{hash}\"\n"));
+    }
+    out
+}
+
+/// Put the picture itself into a file that was written with its name, so that the file can travel.
+pub fn embed_picture(file: &str, picture: &Picture) -> String {
+    file.replacen(
+        &format!("  image: \"sha256:{}\"\n", picture.hash()),
+        &format!("  image: \"data:{};base64,{}\"\n", picture.kind().mime(), STANDARD.encode(picture.bytes())),
+        1,
+    )
+}
+
+/// A picture written into the definition is read before the definition is, which is limited to a few kilobytes: its line is
+/// taken out and left naming the picture by its hash.
+pub(crate) fn take_picture(front: &str) -> Result<(String, Option<Picture>), String> {
+    let mut found = None;
+    let mut group = "";
+    let mut out = String::with_capacity(front.len().min(32 * 1024));
+    for line in front.lines() {
+        let inner = line.trim_start();
+        if inner.len() == line.len() {
+            group = line.trim_end();
+        }
+        let data = (group == "avatar:" && inner.len() < line.len())
+            .then(|| inner.strip_prefix("image:"))
+            .flatten()
+            .map(|value| value.trim().trim_matches(['"', '\'']))
+            .and_then(|value| value.strip_prefix("data:"));
+        match data {
+            Some(_) if found.is_some() => return Err("The avatar names its picture once.".into()),
+            Some(data) => {
+                let picture = decode_picture(data)?;
+                let indent = &line[..line.len() - inner.len()];
+                out.push_str(&format!("{indent}image: \"sha256:{}\"\n", picture.hash()));
+                found = Some(picture);
+            }
+            None => {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    Ok((out, found))
+}
+
+/// The part of a `data:` address after the colon.
+fn decode_picture(data: &str) -> Result<Picture, String> {
+    let (mime, encoded) = data
+        .split_once(";base64,")
+        .filter(|(mime, _)| matches!(*mime, "image/png" | "image/jpeg" | "image/webp"))
+        .ok_or("A picture in a file is `data:image/png;base64,…`, or the same for jpeg or webp.")?;
+    if encoded.len() > MAX_PICTURE_BYTES.div_ceil(3) * 4 {
+        return Err(format!("A picture is at most {} KB.", MAX_PICTURE_BYTES / 1024));
+    }
+    let bytes = STANDARD.decode(encoded).map_err(|_| format!("The {mime} picture is not valid base64."))?;
+    Picture::read(bytes).map_err(|e| e.to_string())
+}
+
+/// The `avatar` group as read.
+pub(crate) fn read_avatar(value: &Value) -> Result<Avatar, String> {
+    let m = object(value, "avatar")?;
+    only(m, &["emoji", "color", "image"], "avatar")?;
+    let d = Avatar::default();
+    let image = match m.get("image") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(
+            text(v, "avatar.image")?
+                .strip_prefix("sha256:")
+                .filter(|hash| is_picture_hash(hash))
+                .ok_or(
+                    "avatar.image is `sha256:` and a picture's hash, or the picture itself as `data:image/…;base64,…`.",
+                )?
+                .to_string(),
+        ),
+    };
+    Ok(Avatar {
+        emoji: m.get("emoji").map(|v| text(v, "avatar.emoji")).transpose()?.unwrap_or(d.emoji),
+        color: m.get("color").map(|v| text(v, "avatar.color")).transpose()?.unwrap_or(d.color),
+        image,
+    })
+}
+
 /// Write an agent as a file. `version` says which version this is, for the people reading it.
 pub fn render(spec: &AgentSpec, version: Option<u32>) -> String {
     let mut out = String::from("---\n");
@@ -131,7 +227,7 @@ pub fn render(spec: &AgentSpec, version: Option<u32>) -> String {
     out.push_str(&format!("slug: {}\n", spec.slug));
     out.push_str(&format!("name: {}\n", quote(&spec.name)));
     out.push_str(&format!("description: {}\n", quote(&spec.description)));
-    out.push_str(&format!("avatar:\n  emoji: {}\n  color: {}\n", quote(&spec.avatar.emoji), quote(&spec.avatar.color)));
+    out.push_str(&avatar_lines(&spec.avatar));
     out.push_str(&format!("models:\n  default: {}\n", quote(&spec.models.default)));
     if spec.models.allowed.is_empty() {
         out.push_str("  allowed: []\n");
@@ -280,7 +376,7 @@ fn optional_keys(what: &str) -> &'static [&'static str] {
 }
 
 /// The largest agent file that is read: the longest instructions and definition there can be, with room to spare.
-pub const MAX_AGENT_FILE: usize = 512 * 1024;
+pub const MAX_AGENT_FILE: usize = 768 * 1024;
 
 /// Read an agent file. Skill names come back as references; use [`ParsedAgent::into_spec`] to pin them.
 pub fn parse(file: &str) -> Result<ParsedAgent, String> {
@@ -288,6 +384,7 @@ pub fn parse(file: &str) -> Result<ParsedAgent, String> {
         return Err(too_large());
     }
     let (front, body) = split(file)?;
+    let (front, picture) = take_picture(&front)?;
     let value = yaml::parse(&front)?;
     let top = object(&value, "The definition")?;
     only(top, KEYS, "The definition")?;
@@ -302,15 +399,7 @@ pub fn parse(file: &str) -> Result<ParsedAgent, String> {
 
     let avatar = match top.get("avatar") {
         None | Some(Value::Null) => Avatar::default(),
-        Some(v) => {
-            let m = object(v, "avatar")?;
-            only(m, &["emoji", "color"], "avatar")?;
-            let d = Avatar::default();
-            Avatar {
-                emoji: m.get("emoji").map(|v| text(v, "avatar.emoji")).transpose()?.unwrap_or(d.emoji),
-                color: m.get("color").map(|v| text(v, "avatar.color")).transpose()?.unwrap_or(d.color),
-            }
-        }
+        Some(v) => read_avatar(v)?,
     };
     let models = {
         let m = object(top.get("models").ok_or("The definition needs `models` with a `default`.")?, "models")?;
@@ -385,7 +474,7 @@ pub fn parse(file: &str) -> Result<ParsedAgent, String> {
         expected_output,
         metadata,
     };
-    Ok(ParsedAgent { spec, skills, version })
+    Ok(ParsedAgent { spec, skills, version, picture })
 }
 
 fn text_of(top: &Map<String, Value>, name: &str) -> Result<String, String> {
@@ -422,7 +511,7 @@ mod tests {
             Some(json!({"type": "object", "properties": {"verdict": {"type": "string"}}, "required": ["verdict"]}));
         spec.metadata.insert("team".into(), "platform: infra".into());
         spec.metadata.insert("with space".into(), "line\none \"quoted\" é".into());
-        spec.avatar = Avatar { emoji: "🔎".into(), color: "info".into() };
+        spec.avatar = Avatar { emoji: "🔎".into(), color: "info".into(), image: None };
         spec
     }
 
@@ -550,5 +639,73 @@ mod tests {
         assert!(spec.memory.long_term, "the rest of memory keeps its defaults");
         assert!(spec.agent_memory);
         assert!(spec.models.allowed.is_empty());
+    }
+
+    /// A small whole PNG, `side` pixels wide, with `drawing` bytes of content.
+    fn png(side: u32, drawing: usize) -> Vec<u8> {
+        let chunk = |name: &[u8], data: &[u8]| {
+            let mut out = (data.len() as u32).to_be_bytes().to_vec();
+            out.extend_from_slice(name);
+            out.extend_from_slice(data);
+            out.extend_from_slice(&[0; 4]);
+            out
+        };
+        let mut head = side.to_be_bytes().to_vec();
+        head.extend_from_slice(&side.to_be_bytes());
+        head.extend_from_slice(&[8, 6, 0, 0, 0]);
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.extend(chunk(b"IHDR", &head));
+        bytes.extend(chunk(b"IDAT", &vec![5; drawing]));
+        bytes.extend(chunk(b"IEND", &[]));
+        bytes
+    }
+
+    #[test]
+    fn a_file_names_a_picture_or_carries_it() {
+        // The largest picture and the longest instructions still make a file that is read back.
+        let picture = Picture::read(png(256, MAX_PICTURE_BYTES - 60)).unwrap();
+        let mut spec = AgentSpec::new(AgentSlug::new("faced").unwrap(), "Faced", "demo");
+        spec.instructions = "é".repeat(50_000);
+        spec.avatar.image = Some(picture.hash());
+
+        let named = render(&spec, None);
+        assert!(named.contains(&format!("  image: \"sha256:{}\"\n", picture.hash())));
+        let read = parse(&named).unwrap();
+        assert_eq!((read.spec.avatar.image.as_ref(), read.picture), (spec.avatar.image.as_ref(), None));
+
+        let carried = embed_picture(&named, &picture);
+        assert!(carried.len() <= MAX_AGENT_FILE && carried.contains("data:image/png;base64,"));
+        let read = parse(&carried).unwrap();
+        assert_eq!(read.spec, spec);
+        assert_eq!(read.picture, Some(picture));
+    }
+
+    #[test]
+    fn a_picture_in_a_file_is_checked_and_nothing_else_is_taken_for_one() {
+        let with = |avatar: &str| {
+            format!("---\nzorix: agent/1\nslug: a\nname: A\navatar:\n{avatar}\nmodels:\n  default: demo\n---\n")
+        };
+        let data = |mime: &str, bytes: &[u8]| format!("  image: \"data:{mime};base64,{}\"", STANDARD.encode(bytes));
+        let good = data("image/png", &png(8, 4));
+        assert!(parse(&with(&good)).unwrap().picture.is_some());
+        // What a file claims is not believed.
+        assert_eq!(parse(&with(&data("image/jpeg", &png(8, 4)))).unwrap().picture.unwrap().kind().mime(), "image/png");
+        for (avatar, says) in [
+            (data("image/svg+xml", b"<svg/>"), "image/png"),
+            (data("image/png", b"<svg><script/></svg>"), "PNG, JPEG or WebP"),
+            (data("image/png", &png(4_000, 4)), "pixels"),
+            (data("image/png", &png(8, MAX_PICTURE_BYTES)), "KB"),
+            ("  image: \"data:image/png;base64,@@@@\"".into(), "base64"),
+            ("  image: \"https://example.com/face.png\"".into(), "sha256"),
+            ("  image: \"file:///etc/passwd\"".into(), "sha256"),
+            ("  image: \"sha256:../../etc\"".into(), "sha256"),
+            (format!("{good}\n{good}"), "once"),
+        ] {
+            let refused = parse(&with(&avatar)).unwrap_err();
+            assert!(refused.contains(says), "{}: {refused}", &avatar[..avatar.len().min(60)]);
+        }
+        // Only the picture's line is let past the limit of the definition.
+        let long = format!("  emoji: \"{}\"", "x".repeat(20_000));
+        assert!(parse(&with(&long)).unwrap_err().contains("larger"));
     }
 }

@@ -61,7 +61,7 @@
     </button>
     {#if team && view}
       <header class="flex items-start gap-4">
-        <Avatar emoji={team.avatar.emoji} color={team.avatar.color} size="xl" label={team.name} />
+        <Avatar emoji={team.avatar.emoji} color={team.avatar.color} image={team.avatar.image} size="xl" label={team.name} />
         <div class="min-w-0 flex-1">
           <h1 class="text-3xl font-semibold tracking-tight">{team.name}</h1>
           <p class="mono mt-0.5 text-xs text-faint">{team.slug}</p>
@@ -84,7 +84,7 @@
           <Card title={t("agents.teamPage.lead")} icon="sparkles">
             {#if view.lead}
               <button type="button" class="flex w-full items-center gap-3 text-left" onclick={() => agents.open(view.lead!.slug)}>
-                <Avatar emoji={view.lead.emoji} color={view.lead.color} size="lg" />
+                <Avatar emoji={view.lead.emoji} color={view.lead.color} image={view.lead.image} size="lg" />
                 <span class="min-w-0"><span class="block truncate text-md font-semibold">{view.lead.name}</span><span class="block text-xs text-muted">{t("agents.teamPage.receivesTheWork")}</span></span>
               </button>
             {:else}<p class="text-sm text-muted">{t("agents.teamPage.isNotAnAgent", { lead: team.lead })}</p>{/if}
@@ -95,7 +95,7 @@
               {#each view.members as m (m.slug)}
                 <li>
                   <button type="button" class="flex w-full items-center gap-2.5 rounded-xl border border-line bg-panel-2 p-2.5 text-left transition hover:border-line-strong" onclick={() => agents.open(m.slug)}>
-                    <Avatar emoji={m.emoji} color={m.color} size="sm" />
+                    <Avatar emoji={m.emoji} color={m.color} image={m.image} size="sm" />
                     <span class="min-w-0"><span class="block truncate text-md font-medium">{m.name}</span><span class="block truncate text-xs text-muted">{m.description}</span></span>
                   </button>
                 </li>

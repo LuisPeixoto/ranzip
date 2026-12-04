@@ -105,7 +105,7 @@
   const settledState = (e: Execution) => ["completed", "failed", "cancelled"].includes(e.state);
   const face = (e: Execution) => {
     const card = e.agent ? agents.card(e.agent.slug) : undefined;
-    return { name: card?.name ?? e.agent?.slug ?? tr("common.agent"), emoji: card?.emoji ?? "🤖", color: card?.color ?? "muted" };
+    return { name: card?.name ?? e.agent?.slug ?? tr("common.agent"), emoji: card?.emoji ?? "🤖", color: card?.color ?? "muted", image: card?.image };
   };
 
   /** Read the sub-runs of every run here that delegated, and follow the text of those that are writing. */
@@ -260,7 +260,7 @@
       <div class="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-6">
         {#if items.length === 0}
           <div class="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-            <Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} size="xl" />
+            <Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} image={spec.avatar.image} size="xl" />
             <h2 class="mt-4 text-2xl font-semibold">{team ? tr("agents.agentChat.ask", { name: team.team.name }) : tr("agents.agentChat.ask", { name: spec.name })}</h2>
             <p class="mt-1.5 text-base text-muted">{team ? tr("agents.agentChat.leadsAndCanHand", { name: spec.name, count: team.team.members.length }) : spec.description || tr("agents.agentChat.sayWhatYouWant")}</p>
             {#if suggestions.length}
@@ -278,7 +278,7 @@
             <ChatBubble role="user" time={ago(item.at)}><p class="selectable whitespace-pre-wrap">{item.text}</p></ChatBubble>
           {:else if item.kind === "answer"}
             <ChatBubble role="assistant" name={spec.name} time={item.streaming ? "writing…" : `${ago(item.at)}${item.version ? " · v" + item.version : ""}`} streaming={item.streaming}>
-              {#snippet avatar()}<Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} />{/snippet}
+              {#snippet avatar()}<Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} image={spec.avatar.image} />{/snippet}
               {#if item.reasoning}<ReasoningBlock class="mb-2" text={item.reasoning} live={item.streaming && !item.text} />{/if}
               {#if item.text}<Markdown text={item.text} onlink={(href) => void openExternal(href).catch((e) => toast.err(errorText(e)))} />{:else}<span class="text-muted">{tr("agents.agentChat.thinking")}</span>{/if}
             </ChatBubble>
@@ -357,7 +357,7 @@
           {#each [team.lead, ...team.members].filter((m) => m) as m, i (m?.slug)}
             {#if m}
               <li class="flex items-center gap-2.5">
-                <Avatar emoji={m.emoji} color={m.color} size="sm" />
+                <Avatar emoji={m.emoji} color={m.color} image={m.image} size="sm" />
                 <span class="min-w-0 flex-1"><span class="block truncate text-base font-medium">{m.name}</span><span class="mono block text-xs text-muted">{i === 0 ? tr("agents.agentChat.lead") : ""}v{m.version}</span></span>
               </li>
             {/if}

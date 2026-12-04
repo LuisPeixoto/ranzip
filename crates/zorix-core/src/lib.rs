@@ -22,6 +22,7 @@ pub mod message;
 pub mod model;
 pub mod org;
 pub mod permission;
+pub mod picture;
 pub mod policy;
 pub mod ports;
 pub mod project;
@@ -96,6 +97,7 @@ pub use permission::{
     Action, Grants, Permission, network_grant, tool_grant, validate_host_pattern, validate_tool_pattern,
     validate_workspace_pattern, workspace_grant,
 };
+pub use picture::{MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, Picture, PictureKind, is_picture_hash};
 pub use policy::{PolicyDecision, PolicyEngine, PolicyRequest};
 pub use ports::{EventPublisher, ExecutionScheduler, ResultValidator, Validation};
 pub use project::{

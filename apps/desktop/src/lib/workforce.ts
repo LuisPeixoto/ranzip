@@ -269,6 +269,7 @@ export interface OrgNode {
   role: string;
   emoji: string;
   color: string;
+  image?: string | null;
   status: "ok" | "warn" | "err" | null;
   human: boolean;
   figures: Figure[];
@@ -309,6 +310,7 @@ export function orgNodes(overview: Pick<Overview, "workers" | "you"> & { setting
       role: v.worker.manager ? t("workforce.virtualManager", { value: department(v.worker.department) }) : v.worker.kind === "team" ? t("workforce.teamRole", { role: v.worker.role }) : v.worker.role,
       emoji: v.avatar.emoji,
       color: v.avatar.color,
+      image: v.avatar.image,
       status: v.status,
       human: false,
       figures,

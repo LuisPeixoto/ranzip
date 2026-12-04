@@ -11,6 +11,7 @@
     role,
     emoji = "🤖",
     color = "accent",
+    image = null,
     status = null,
     human = false,
     initials,
@@ -24,6 +25,7 @@
     role: string;
     emoji?: string;
     color?: string;
+    image?: string | null;
     status?: "ok" | "warn" | "err" | null;
     human?: boolean;
     initials?: string;
@@ -48,7 +50,7 @@
   )}
 >
   <span class="flex min-w-0 items-center gap-2.5">
-    <Avatar {emoji} {color} {human} {initials} {status} class="size-8 rounded-xl {human ? 'rounded-full!' : ''}" />
+    <Avatar {emoji} {color} {image} {human} {initials} {status} class="size-8 rounded-xl {human ? 'rounded-full!' : ''}" />
     <span class="min-w-0">
       <span class="block truncate text-base font-semibold">{name}</span>
       <span class="line-clamp-2 block text-xs leading-snug text-muted">{role}</span>

@@ -81,7 +81,7 @@
   const sums = $derived(tree ? totals(tree) : null);
   const look = (e: Execution) => {
     const card = e.agent ? agents.card(e.agent.slug) : undefined;
-    return { emoji: card?.emoji ?? "🤖", color: card?.color ?? "muted", name: card?.name ?? e.agent?.slug ?? t("common.run") };
+    return { emoji: card?.emoji ?? "🤖", color: card?.color ?? "muted", image: card?.image, name: card?.name ?? e.agent?.slug ?? t("common.run") };
   };
 
   const context = $derived(store.context);

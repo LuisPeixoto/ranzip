@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
+  import { shortPicture } from "../../agentFile.ts";
   import { type TeamVersion, errorText, teamExport, teamRollback, teamVersions } from "../../api.ts";
   import { ago } from "../../format.ts";
   import { agents } from "../../stores/agents.svelte.ts";
@@ -79,7 +80,7 @@
     </VersionTimeline>
     {#if picked !== null}
       {#if older}
-        <DiffView {before} {after} beforeLabel={`v${older.team.version}`} afterLabel={`v${picked}`} />
+        <DiffView before={shortPicture(before)} after={shortPicture(after)} beforeLabel={`v${older.team.version}`} afterLabel={`v${picked}`} />
       {:else}
         <Callout tone="muted" title={t("agents.teamVersions.changed", { version: picked })}>{t("agents.teamVersions.first")}</Callout>
       {/if}
