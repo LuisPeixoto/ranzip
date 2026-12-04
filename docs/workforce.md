@@ -37,6 +37,10 @@ money caps the run, but a call the default policy holds still asks even at Notif
 What **never loosens at any level**: a tool only a person who is looking may approve (`tasks.move`, `memory.remember`), a call an explicit approval rule in the policy holds, and the access
 patterns on the worker's own *still asks* list (such as `repo:acme/web:write`). A missing grant is still a denial. A delegated child runs at the level of the run that asked it.
 
+**The agent's own permissions count too.** An agent may carry [permissions](agents.md#what-it-may-do-without-asking); of its
+answer and the worker's level, the stricter wins. A new agent *reads freely*, so a worker at Notify, Budgeted or Full still asks
+before a change until the agent is *trusted*. In a workflow, an agent whose level you chose is not held beyond what both allow.
+
 **Limits.** Every run of a worker gets its time for a task. Its cost limit is the smaller of what was asked and what is left of the worker's weekly budget and of the organisation's. When either
 week is spent, a new run **starts at Ask** and says why, so nothing changes without a person. A week starts on the day set in *Org settings* (Monday unless you change it), in the computer's time zone.
 

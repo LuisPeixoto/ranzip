@@ -50,6 +50,10 @@ These notes grow with each feature that handles data, files, network or permissi
   no tool, agent or server can ask for it, every screen and command says first what goes and what stays, and references to a
   deleted agent are never rewritten, so nothing gains or loses access without anyone saying so. Deleted workflow runs keep their
   cost and what their trigger had handled, so a budget cannot be reset and an event cannot start a second run.
+- **An agent's permissions only say when to ask** ([ADR-0083](docs/adr/0083-agent-permissions.md)): they never add access, never
+  loosen a rule or a tool only a person may approve, are frozen on the run, bound delegated work and evaluations, and an imported
+  file that loosens them is refused unless accepted. At *reads freely* and *trusted* a server's claim that a tool only reads is
+  relied upon, and a trusted agent fed by a webhook acts on untrusted text without asking.
 - **The model is untrusted.** Its output cannot change grants, policy or approvals. Tool results are added to the
   context labelled as untrusted data, wrapped so they cannot close their own wrapper.
 - **Approvals are bound to one call.** An approval names the runtime-issued id and the hash of the tool and its exact

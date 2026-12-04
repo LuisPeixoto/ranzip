@@ -57,7 +57,8 @@ Evaluations additionally drop `write` grants and refuse approvals unless a case 
 3. **Environment**: with `allow_open_world: false`, tools that reach outside the computer are denied.
 4. **Grants**: anything the grants do not cover is denied, and the reason lists what is missing.
 5. **Approval**: asked when the tool says so (`requires_approval`), when a rule says so, or (by default) when the tool is
-   destructive and not read-only.
+   destructive and not read-only. [An agent's permissions](agents.md#what-it-may-do-without-asking) and
+   [a worker's level](workforce.md#autonomy) change which of these ask; a rule and a tool only a person approves always do.
 6. Otherwise **Allow**.
 
 A denial is not a failure of the execution: the model receives an error result and can explain or try something else. It
