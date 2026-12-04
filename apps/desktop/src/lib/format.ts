@@ -109,7 +109,7 @@ export function describeEvent(event: ExecEvent): EventView {
   const tool = String(p.tool ?? "");
   switch (event.kind) {
     case "execution.created":
-      return { title: t("format.created"), detail: `model ${p.model}`, tone: "muted" };
+      return { title: t("format.created"), detail: t("format.modelNamed", { model: String(p.model) }), tone: "muted" };
     case "execution.queued":
       return { title: t("format.queued"), detail: "", tone: "muted" };
     case "execution.started":
@@ -121,7 +121,7 @@ export function describeEvent(event: ExecEvent): EventView {
     case "execution.recovered":
       return { title: t("format.recoveredAfterARestart"), detail: "", tone: "info" };
     case "execution.model.requested":
-      return { title: t("format.askedTheModel"), detail: `step ${p.iteration}`, tone: "info" };
+      return { title: t("format.askedTheModel"), detail: t("format.stepNumber", { step: String(p.iteration) }), tone: "info" };
     case "execution.model.responded": {
       const calls = Number(p.tool_calls ?? 0);
       const what = calls ? t("format.wantsToolCalls", { count: calls }) : t("format.finalAnswer");

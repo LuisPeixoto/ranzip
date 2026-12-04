@@ -55,10 +55,10 @@
           label={t("common.show")}
           bind:value={filter}
           options={[
-            { value: "all", label: `All ${store.runs.length}` },
-            { value: "running", label: `Running ${count("running")}` },
-            { value: "waiting", label: `Waiting ${waiting}` },
-            { value: "finished", label: `Finished ${count("finished")}` },
+            { value: "all", label: t("runsPage.filter.all", { count: store.runs.length }) },
+            { value: "running", label: t("runsPage.filter.running", { count: count("running") }) },
+            { value: "waiting", label: t("runsPage.filter.waiting", { count: waiting }) },
+            { value: "finished", label: t("runsPage.filter.finished", { count: count("finished") }) },
           ]}
         />
         {#if picked.length}

@@ -45,7 +45,7 @@
   });
 
   const dueDetail = $derived(overview ? t("workforce.workforcePage.dueThisWeek", { due_this_week: overview.due_this_week }) : "");
-  const waitDetail = $derived(overview ? `${overview.waiting_approvals} ${overview.waiting_approvals === 1 ? "approval" : "approvals"} · ${overview.waiting_reviews} ${overview.waiting_reviews === 1 ? "review" : "reviews"}` : "");
+  const waitDetail = $derived(overview ? [t("workforce.workforcePage.approvals", { count: overview.waiting_approvals }), t("workforce.workforcePage.reviews", { count: overview.waiting_reviews })].join(" · ") : "");
   const lines = $derived(workforce.activity.map((l) => ({ id: l.id, at: l.at, level: l.level, source: l.source, text: l.text, run: l.run })));
   const departments = $derived(overview?.settings.departments.length ?? 0);
 
@@ -69,7 +69,7 @@
         <Callout tone="err" title={t("workforce.workforcePage.theWorkforceCouldNot")}>{workforce.error}</Callout>
       {:else if overview}
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat icon="users" label={t("workforce.workforcePage.workers")} value={overview.workers.length} detail="{departments} {departments === 1 ? 'department' : 'departments'}" />
+          <Stat icon="users" label={t("workforce.workforcePage.workers")} value={overview.workers.length} detail={t("workforce.workforcePage.departments", { count: departments })} />
           <Stat icon="kanban" label={t("workforce.workforcePage.openTasks")} value={overview.open_tasks} detail={dueDetail} />
           <Stat icon="shield" label={t("workforce.workforcePage.waitingForPeople")} value={overview.waiting_approvals + overview.waiting_reviews} detail={waitDetail} />
           <Stat icon="dollar" label={t("workforce.workforcePage.spendThisWeek")} value={fmt.dollars(overview.week_micros / 1_000_000)} detail={overview.budget_micros !== null ? t("workforce.workforcePage.ofBudget", { budget: fmt.dollars(overview.budget_micros / 1_000_000) }) : t("workforce.workforcePage.noBudgetSet")} />

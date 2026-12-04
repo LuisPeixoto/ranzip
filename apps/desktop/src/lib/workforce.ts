@@ -100,8 +100,8 @@ export type Figure = [value: string, label: string];
 /** The three figures a card shows: a manager's on-time rate, what waits for you, else the eval score; a worker with none says so. */
 export function cardFigures(v: Pick<WorkerView, "figures" | "worker" | "own" | "reports">): Figure[] {
   const f = v.figures;
-  const tasks: Figure = [String(f.tasks), f.tasks === 1 ? "task" : "tasks"];
-  const week: Figure = [money(f.week_micros), "week"];
+  const tasks: Figure = [fmt.number(f.tasks), t("workforce.tasksCaption", { count: f.tasks })];
+  const week: Figure = [money(f.week_micros), t("workforce.weekCaption")];
   if (v.worker.manager) return [tasks, [onTimeText(f.on_time_done, f.on_time_all), t("workforce.onTime")], week];
   if (f.waiting > 0) return [tasks, [fmt.number(f.waiting), t("workforce.waitingCaption")], week];
   if (v.own.eval !== null && v.reports.length === 0) return [tasks, [evalText(v.own.eval), t("workforce.eval")], week];
