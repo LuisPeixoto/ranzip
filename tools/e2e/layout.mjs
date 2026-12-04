@@ -5,7 +5,15 @@ export function layoutProblems() {
   const problems = [];
   const width = window.innerWidth;
   const page = document.documentElement.scrollWidth;
-  if (page > width + 1) problems.push(`the page scrolls sideways (${page} wide in a window of ${width})`);
+  if (page > width + 1) {
+    // Say what reaches furthest, so the fix does not start with a search: the outermost elements that stick out of the window.
+    const wide = [...document.body.querySelectorAll("*")]
+      .filter((el) => el.getBoundingClientRect().right > width + 1 && !el.closest(".sr-only"))
+      .filter((el) => !el.parentElement || el.parentElement.getBoundingClientRect().right <= width + 1 || getComputedStyle(el.parentElement).overflowX === "visible")
+      .slice(0, 3)
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/).slice(0, 4).join(".")} to ${Math.round(el.getBoundingClientRect().right)}`);
+    problems.push(`the page scrolls sideways (${page} wide in a window of ${width}): ${wide.join("; ") || "no element found"}`);
+  }
   const describe = (el) => `${el.tagName.toLowerCase()} “${(el.getAttribute("aria-label") || el.innerText || el.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim().slice(0, 60)}”`;
   // Inside a part that scrolls sideways on purpose (a table, a board), being past the edge is not being lost. Hidden overflow does not count.
   const reachable = (el) => {
