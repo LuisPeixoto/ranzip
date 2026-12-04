@@ -128,8 +128,8 @@ fn remember_spec() -> ToolSpec {
     let mut spec = ToolSpec::new(
         "memory.remember",
         "Remember",
-        "Propose a lasting fact or preference to remember in future conversations. A person must approve it, and sees exactly \\
-         this text. Use it only for things that stay true and will matter later (a decision, a convention, a preference), never \\
+        "Propose a lasting fact or preference to remember in future conversations. A person must approve it, and sees exactly \
+         this text. Use it only for things that stay true and will matter later (a decision, a convention, a preference), never \
          for secrets or for what was just said. Call memory.search first and pass the ids of anything this replaces or corrects.",
         json!({
             "type": "object",
@@ -501,6 +501,14 @@ mod tests {
         assert_eq!(parse_id(&format!("m:{id}")), Some(id));
         assert_eq!(parse_id(&format!(" {id} ")), Some(id));
         assert_eq!(parse_id("nope"), None);
+    }
+
+    #[test]
+    fn what_the_model_reads_about_a_tool_is_clean_prose() {
+        for spec in [remember_spec(), search_spec(), history_spec(), knowledge_spec()] {
+            let text = &spec.description;
+            assert!(!text.contains('\\') && !text.contains('\n') && !text.contains("  "), "{}: {text}", spec.id);
+        }
     }
 
     #[test]
