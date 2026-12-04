@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../i18n/index.ts";
+  import { fmt, t, said } from "../i18n/index.ts";
   import type { UiTone } from "./tone.ts";
   import type { WfRun, WorkflowSpec } from "../api.ts";
   import Icon from "./Icon.svelte";
@@ -93,7 +93,7 @@
   function runBadge(id: string): { text: string; tone: UiTone; live?: boolean } | undefined {
     const record = run?.steps[id];
     if (!record || record.state === "pending") return undefined;
-    const text = record.note || record.error || record.state;
+    const text = said(record.note || record.error || "") || record.state;
     const state = nodeState(record.state);
     return { text, tone: BADGE_TONE[state], live: state === "waiting" || state === "running" };
   }

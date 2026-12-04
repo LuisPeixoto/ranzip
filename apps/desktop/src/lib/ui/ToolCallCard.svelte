@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { t, said } from "../i18n/index.ts";
   import type { Snippet } from "svelte";
 
   import Badge from "./Badge.svelte";
@@ -55,7 +55,7 @@
         </div>
       {/if}
       {#if error}
-        <p class="rounded-lg border border-err/35 bg-err/8 px-3 py-2 text-sm text-err" role="alert">{error}</p>
+        <p class="rounded-lg border border-err/35 bg-err/8 px-3 py-2 text-sm text-err" role="alert">{said(error)}</p>
       {:else if result}
         <div>
           <p class="mb-1 text-2xs font-semibold tracking-wider text-faint uppercase">{t("ui.toolCallCard.result")}</p>

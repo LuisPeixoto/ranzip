@@ -5,13 +5,18 @@
 // while it is being set up, and the node tests of the helpers run without a browser.
 import { type Args, type Catalogue, type Message, type Part, pick, pseudoCatalogue, render, segments } from "./core.ts";
 import { type Formats, formatsFor } from "./format.ts";
+import { backend } from "./backend.en.ts";
 import { en } from "./messages.en.ts";
+import { recognize } from "./said.ts";
 
 export type { Args, Catalogue, Message, Part } from "./core.ts";
 export type { Formats } from "./format.ts";
 
+/** The source catalogue: the interface's own messages, and the sentences of the backend (ADR-0088). */
+const source = { ...en, ...backend };
+
 /** Every key of the source catalogue. */
-export type Key = keyof typeof en;
+export type Key = keyof typeof source;
 
 /** The locales the interface has: English, and the pseudo-locale that tests and screenshots use to find text that does not fit. */
 export const LOCALES = ["en", "en-XA"] as const;
@@ -33,7 +38,7 @@ function chosen(): Locale {
 }
 
 let current: Locale = chosen();
-let catalogue: Catalogue = current === "en-XA" ? pseudoCatalogue(en) : en;
+let catalogue: Catalogue = current === "en-XA" ? pseudoCatalogue(source) : source;
 let formats: Formats = formatsFor(current);
 announce();
 
@@ -52,7 +57,7 @@ export const locale = (): Locale => current;
 /** Use a locale in this program (tests, and the start of the app). The app itself changes language by storing it and reloading. */
 export function useLocale(next: Locale): void {
   current = next;
-  catalogue = next === "en-XA" ? pseudoCatalogue(en) : en;
+  catalogue = next === "en-XA" ? pseudoCatalogue(source) : source;
   formats = formatsFor(next);
   announce();
 }
@@ -67,18 +72,29 @@ export function rememberLocale(next: Locale): void {
 }
 
 /** True when this is a key of the catalogue: for a code that a newer backend may send and this interface does not know yet. */
-export const knows = (key: string): key is Key => key in en;
+export const knows = (key: string): key is Key => key in source;
 
 /** The message of a key, filled in. A key with plural forms needs a `count`. */
 export function t(key: Key, args?: Args): string {
-  const message: Message | undefined = catalogue[key] ?? en[key];
+  const message: Message | undefined = catalogue[key] ?? source[key];
   return message === undefined ? key : render(message, current === "en-XA" ? "en" : current, args);
 }
 
 /** The message of a key cut at the placeholders `args` does not fill: the parts a screen draws itself (see Rich.svelte). */
 export function parts(key: Key, args?: Args): Part[] {
-  const message: Message | undefined = catalogue[key] ?? en[key];
+  const message: Message | undefined = catalogue[key] ?? source[key];
   return message === undefined ? [{ text: key }] : segments(pick(message, current === "en-XA" ? "en" : current, args), args);
+}
+
+/**
+ * A sentence the backend said, in the person's language: recognised in the table generated from its sources, and written again with the
+ * same values (a value that is itself such a sentence too). English is left exactly as it came, and what is not recognised as well.
+ */
+export function said(text: string, depth = 0): string {
+  if (current === "en" || !text || depth > 4) return text;
+  const found = recognize(text);
+  if (!found) return text;
+  return t(found.key, Object.fromEntries(Object.entries(found.args).map(([name, value]) => [name, said(value, depth + 1)])));
 }
 
 /** Formatters for the active locale. */

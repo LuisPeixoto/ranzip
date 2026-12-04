@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { t, said } from "../../i18n/index.ts";
   import type { ServerRow } from "../../api.ts";
   import { Badge, BrandLogo, IconButton, StatusPill, cn } from "../../ui/index.ts";
 
@@ -30,7 +30,7 @@
     {#if server.enabled && server.state !== "needs_login"}
       <span class="tnum text-xs text-muted">{t("integrations.serverCard.ofToolsReady", { tools_ready: server.tools_ready, tools_listed: server.tools_listed })}</span>
     {/if}
-    {#if server.reason}<span class="min-w-0 flex-1 truncate text-xs text-muted" title={server.reason}>{server.reason}</span>{/if}
+    {#if server.reason}<span class="min-w-0 flex-1 truncate text-xs text-muted" title={said(server.reason)}>{said(server.reason)}</span>{/if}
     <span class="ml-auto flex gap-1.5">
       <Badge tone="muted">{server.kind === "stdio" ? t("integrations.serverCard.runsHere") : t("integrations.facts.remoteBadge")}</Badge>
     </span>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../../i18n/index.ts";
+  import { fmt, t, said } from "../../i18n/index.ts";
   import Rich from "../../i18n/Rich.svelte";
   import { type WfRunDetail, errorText, workflowCancel, workflowRun } from "../../api.ts";
   import { ago, json, shortId } from "../../format.ts";
@@ -133,7 +133,7 @@
 
       <aside class="min-h-0 space-y-4 overflow-y-auto border-l border-line bg-panel p-4" aria-label={t("workflows.workflowRunView.selectedStep")}>
         {#if run.error}
-          <Callout tone="err" title={t("workflows.workflowRunView.thisRunFailed")}>{run.error}</Callout>
+          <Callout tone="err" title={t("workflows.workflowRunView.thisRunFailed")}>{said(run.error)}</Callout>
         {/if}
         {#if step && record}
           {@const info = kindInfo(step.kind.type)}
@@ -149,8 +149,8 @@
           {#if wait}
             <WorkflowWaitCard {wait} spec={run.spec} onanswered={() => void load()} />
           {:else}
-            {#if record.error && !run.error?.includes(record.error)}<Callout tone="err" title={t("workflows.workflowRunView.whyItFailed")}>{record.error}</Callout>{/if}
-            {#if record.note && record.state !== "failed"}<p class="text-sm text-muted">{record.note}</p>{/if}
+            {#if record.error && !run.error?.includes(record.error)}<Callout tone="err" title={t("workflows.workflowRunView.whyItFailed")}>{said(record.error)}</Callout>{/if}
+            {#if record.note && record.state !== "failed"}<p class="text-sm text-muted">{said(record.note)}</p>{/if}
             {#if record.execution}
               <Button icon="bot" onclick={() => void store.select(record.execution as string)}>{t("common.openTheRun")}</Button>
             {/if}
@@ -174,7 +174,7 @@
                   <span class="grid size-5.5 shrink-0 place-items-center rounded-md {NODE_TINT[k.cls]} {NODE_TEXT[k.cls]}"><Icon name={k.icon} size={12} /></span>
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm font-medium">{s.title}</span>
-                    <span class="block truncate text-xs text-muted">{r?.note || r?.error || kindLine(s)}</span>
+                    <span class="block truncate text-xs text-muted">{said(r?.note || r?.error || "") || kindLine(s)}</span>
                   </span>
                   {#if r && r.state !== "pending"}
                     <Badge tone={STATE_TONE[nodeState(r.state) === "idle" ? "pending" : r.state]} dot={r.state === "running" || r.state === "waiting"} live={r.state === "running" || r.state === "waiting"}>{STATE_WORD[r.state]}</Badge>

@@ -3016,6 +3016,7 @@ export const en = {
   "format.unit.min": "min",
   "format.unit.h": "h",
   "format.unit.d": "d",
+  "format.retryIn": "{error} (in {delay} ms)",
   "ui.reasoningBlock.reasoning": "Reasoning",
   "ui.reasoningBlock.arriving": "still arriving",
   "ui.reasoningBlock.cut": "Cut at 64 KB: the rest was not kept.",

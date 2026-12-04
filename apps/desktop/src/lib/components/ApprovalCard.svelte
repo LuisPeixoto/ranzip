@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { fmt, t } from "../i18n/index.ts";
+  import { fmt, t, said } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
     import { json } from "../format.ts";
   import { integrations } from "../stores/integrations.svelte.ts";
@@ -19,7 +19,7 @@
 
   // What the engine said when it asked: who made the tool, a sentence about this call, and the pinned definition.
   const asked = $derived(store.events.find((e) => e.kind === "execution.waiting_approval" && e.payload.approval_id === approval.id));
-  const summary = $derived(typeof asked?.payload.summary === "string" ? (asked.payload.summary as string) : "");
+  const summary = $derived(typeof asked?.payload.summary === "string" ? said(asked.payload.summary as string) : "");
   const hash = $derived(typeof asked?.payload.definition_hash === "string" ? (asked.payload.definition_hash as string) : "");
 
   // A proposal to remember something gets a layout of its own: what would be remembered, where, and what it would replace.
@@ -191,10 +191,10 @@
     {:else}
       <p><Rich id="approvalCard.wantsTool">{#snippet tool()}<code class="mono text-fg">{approval.tool}</code>{/snippet}</Rich></p>
       {#if summary}<p class="mt-1 text-fg">{summary}</p>{/if}
-      <p class="mt-1">{t("approvalCard.whyYouAreAsked", { reason: approval.reason })}</p>
+      <p class="mt-1">{t("approvalCard.whyYouAreAsked", { reason: said(approval.reason) })}</p>
       <CodeBlock code={json(approval.arguments)} language="json" maxHeight={200} label={t("common.arguments")} class="mt-3" />
     {/if}
-    {#if variant !== "generic" && variant !== "mcp"}<p class="mt-3 text-xs text-muted">{t("approvalCard.whyYouAreAsked", { reason: approval.reason })}</p>{/if}
+    {#if variant !== "generic" && variant !== "mcp"}<p class="mt-3 text-xs text-muted">{t("approvalCard.whyYouAreAsked", { reason: said(approval.reason) })}</p>{/if}
     </div>
     {@render answer(t("common.approve"))}
     {#snippet actions()}{@render buttons(t("common.approve"))}{/snippet}

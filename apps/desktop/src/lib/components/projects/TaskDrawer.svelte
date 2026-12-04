@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr, said } from "../../i18n/index.ts";
   import {
     type Project,
     type TaskFields,
@@ -233,7 +233,7 @@
         </Callout>
       {:else if view.needs_you === "run_failed"}
         <Callout tone="err" title={tr("projects.taskDrawer.theRunCouldNot")}>
-          {task.run_requested?.error ?? lastRun?.reason ?? tr("projects.taskDrawer.theRunFailed")}
+          {said(task.run_requested?.error ?? lastRun?.reason ?? "") || tr("projects.taskDrawer.theRunFailed")}
           <div class="mt-2"><Button size="sm" icon="refresh" disabled={busy} onclick={() => void run()}>{tr("projects.taskDrawer.runAgain")}</Button></div>
         </Callout>
       {:else if view.needs_you === "run_waiting"}

@@ -37,3 +37,13 @@ test("the catalogue has a message for every code the backend can send, word for 
   const known = new Set(list.map(([code]) => `reason.${code}`));
   for (const key of Object.keys(en)) if (key.startsWith("reason.")) assert.ok(known.has(key), `${key} is not a code of the backend`);
 });
+
+test("what the backend wrote as a sentence is said in the person's language, and names stay names", () => {
+  const refused = { code: "invalid", args: { detail: "The skill has more than 200 files." }, message: "Invalid request: The skill has more than 200 files." };
+  assert.equal(errorText(refused), "Invalid request: The skill has more than 200 files.");
+  useLocale("en-XA");
+  assert.equal(errorText(refused).match(/\[/g)?.length, 2, errorText(refused));
+  assert.match(errorText({ code: "brand.new", args: {}, message: "The skill has more than 200 files." }), /^\[/);
+  assert.match(errorText({ code: "agent.name_taken", args: { slug: "triage" }, message: "x" }), /triage/);
+  useLocale("en");
+});

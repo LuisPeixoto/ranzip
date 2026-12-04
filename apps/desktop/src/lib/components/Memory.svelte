@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../i18n/index.ts";
+  import { fmt, t, said } from "../i18n/index.ts";
   import { memoryKind, scopeWords } from "../words.ts";
   import { untrack } from "svelte";
 
@@ -221,7 +221,7 @@
                 {#if m.valid_until && m.status === "active"}<Badge tone="muted">{t("memory.until", { date: fmt.date(m.valid_until, true) })}</Badge>{/if}
               </div>
               <p class="mt-2 text-xs text-faint">
-                {t("memory.addedConfirmedUsedIn", { by: m.by, added: ago(m.created_at, store.now), confirmed: fmt.date(m.confirmed_at), count: m.use_count })}
+                {t("memory.addedConfirmedUsedIn", { by: said(m.by), added: ago(m.created_at, store.now), confirmed: fmt.date(m.confirmed_at), count: m.use_count })}
                 <span class="mono">{m.id}</span>
               </p>
             </div>

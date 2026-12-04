@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../i18n/index.ts";
+  import { fmt, t, said } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
   import { ago, duration, isFinished, isLive, shortId, tokens } from "../format.ts";
   import { providerCount, runSteps } from "../steps.ts";
@@ -221,7 +221,7 @@
             </div>
           {/if}
           {#if run.failure}
-            <Callout tone="err" title={t("runView.itDidNotFinish")}><span class="selectable">{run.failure.message}</span></Callout>
+            <Callout tone="err" title={t("runView.itDidNotFinish")}><span class="selectable">{said(run.failure.message)}</span></Callout>
           {/if}
           {#if run.state === "cancelled"}
             <Callout tone="muted" icon="stop" title={t("common.cancelled")}>{run.cancel_reason ?? ""}</Callout>
@@ -272,7 +272,7 @@
           {:else if tab === "context"}
             {#if context?.recall || context?.segments}
               <Card title={t("runView.context")} icon="book">
-                {#if context.recall?.degraded}<Callout tone="warn" class="mb-3">{t("runView.searchWasWeakerThan", { degraded: context.recall.degraded })}</Callout>{/if}
+                {#if context.recall?.degraded}<Callout tone="warn" class="mb-3">{t("runView.searchWasWeakerThan", { degraded: said(context.recall.degraded) })}</Callout>{/if}
                 {#if context.recall?.scrubbed}<p class="mb-3 text-xs text-muted">{t("runView.somethingThisRunUsed")}</p>{/if}
                 {#if used.length}
                   <ul class="space-y-2">

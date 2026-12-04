@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../i18n/index.ts";
+  import { fmt, t, said } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
   import { onDestroy, onMount } from "svelte";
 
@@ -57,7 +57,7 @@
     stop = await onKnowledge({
       embedded: (d) => {
         running = false;
-        if (d.error) toast.err(d.error);
+        if (d.error) toast.err(said(d.error));
         else toast.ok(t("embeddings.vectorsAreUpTo"));
         void load();
       },
@@ -140,7 +140,7 @@
       </Callout>
     </div>
   {/if}
-  {#each problems as problem}<p class="mt-2 text-xs text-faint">{problem}</p>{/each}
+  {#each problems as problem}<p class="mt-2 text-xs text-faint">{said(problem)}</p>{/each}
   {#if models.length === 0 && problems.length === 0}
     <p class="mt-2 text-xs text-faint"><Rich id="embeddings.noEmbeddingsModelFound">{#snippet command()}<code class="mono">ollama pull all-minilm</code>{/snippet}</Rich></p>
   {/if}

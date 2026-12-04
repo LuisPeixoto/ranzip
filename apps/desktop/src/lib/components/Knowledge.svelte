@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t } from "../i18n/index.ts";
+  import { fmt, t, said } from "../i18n/index.ts";
   import { fileStatus, scopeWords } from "../words.ts";
   import { open } from "@tauri-apps/plugin-dialog";
   import { onDestroy, onMount } from "svelte";
@@ -38,7 +38,7 @@
       },
       done: (d) => {
         delete progress[d.root];
-        if (d.error) toast.err(d.error);
+        if (d.error) toast.err(said(d.error));
         else if (d.report?.cancelled) toast.ok(t("knowledge.stoppedWhatWasDone"));
         else toast.ok(t("knowledge.indexedChangedUnchanged", { changed: d.report?.indexed ?? 0, unchanged: d.report?.unchanged ?? 0 }));
         void load();
@@ -201,8 +201,8 @@
           <p class="mt-1.5 text-xs text-faint">
             {[root.last_sync_at ? t("knowledge.lastChecked", { time: ago(root.last_sync_at, now) }) : t("knowledge.notIndexedYet"), root.last_sync ? t("knowledge.lastPassReadVectors", { indexed: root.last_sync.indexed, embedded: root.last_sync.embedded }) : null].filter(Boolean).join(" · ")}
           </p>
-          {#if root.watching === "polling" && root.watch_note}<p class="mt-1 text-xs text-muted">{t("knowledge.theSystemCannotWatch", { note: root.watch_note })}</p>{/if}
-          {#if root.last_sync?.degraded}<p class="mt-1 text-xs text-warn">{root.last_sync.degraded}</p>{/if}
+          {#if root.watching === "polling" && root.watch_note}<p class="mt-1 text-xs text-muted">{t("knowledge.theSystemCannotWatch", { note: said(root.watch_note) })}</p>{/if}
+          {#if root.last_sync?.degraded}<p class="mt-1 text-xs text-warn">{said(root.last_sync.degraded)}</p>{/if}
           {#if root.last_sync?.too_many_files}<p class="mt-1 text-xs text-warn">{t("knowledge.theFolderHasMore")}</p>{/if}
           {#if root.scans_unread && !ocrOn}
             <Callout tone="warn" icon="info" class="mt-2.5" title={t("knowledge.scansWereNotRead", { count: root.scans_unread })}>{t("knowledge.theseHaveNoText", { count: root.scans_unread })}</Callout>
@@ -237,7 +237,7 @@
       <Button type="submit" icon="search" loading={searching} disabled={!query.trim()}>{t("knowledge.search")}</Button>
     </form>
     {#if found}
-      {#if found.degraded}<p class="mt-3 text-xs text-warn">{t("knowledge.showingKeywordResults", { degraded: found.degraded })}</p>{/if}
+      {#if found.degraded}<p class="mt-3 text-xs text-warn">{t("knowledge.showingKeywordResults", { degraded: said(found.degraded) })}</p>{/if}
       <ul class="mt-3 space-y-2">
         {#each found.hits as hit}
           <li class="rounded-lg border border-line bg-panel p-3">
@@ -295,7 +295,7 @@
       <li class="flex items-start gap-2 text-sm">
         <Badge tone={f.status === "indexed" ? "ok" : f.status === "failed" ? "err" : "muted"}>{fileStatus(f.status)}</Badge>
         <span class="selectable mono min-w-0 flex-1 break-all">{f.file}</span>
-        {#if f.reason}<span class="max-w-[45%] text-xs text-muted">{f.reason}</span>{/if}
+        {#if f.reason}<span class="max-w-[45%] text-xs text-muted">{said(f.reason)}</span>{/if}
       </li>
     {:else}
       <li class="text-sm text-muted">{problemsOnly ? t("knowledge.everyFileWasIndexed") : t("knowledge.noFiles")}</li>
