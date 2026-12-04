@@ -244,6 +244,7 @@ pub fn run() {
             memory_commands::update_memory,
             memory_commands::memory_usage,
             memory_commands::forget_memory,
+            memory_commands::forget_work,
             memory_commands::run_context,
             knowledge_commands::list_roots,
             knowledge_commands::add_root,
