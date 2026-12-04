@@ -2,6 +2,8 @@
 
 /* Dark is chosen by `data-theme="dark"` on <html> (see lib/theme.ts), never by the OS directly: the person's choice wins. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* A window as short as the smallest one (600 px): headers give their room to the content. */
+@custom-variant short (@media (max-height: 700px));
 
 @theme inline {
   /* design-tokens:theme:begin */

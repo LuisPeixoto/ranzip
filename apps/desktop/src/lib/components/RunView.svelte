@@ -328,7 +328,8 @@
           {/if}
         </div>
 
-        <aside class="min-w-0 space-y-5" aria-label={t("runView.thisRun2")}>
+        <!-- Narrow windows stack the columns: what waits for a person comes first, not under the steps. -->
+        <aside class="min-w-0 space-y-5 {run.state === 'waiting_for_approval' ? 'max-lg:order-first' : ''}" aria-label={t("runView.thisRun2")}>
           {#each asked as ask (ask.id)}<ServerAskCard {ask} />{/each}
           {#each pending as approval (approval.id)}<ApprovalCard {approval} />{/each}
           {#if familyError}<Callout tone="warn" title={t("runView.treeNotLoaded")}>{familyError}</Callout>{/if}
