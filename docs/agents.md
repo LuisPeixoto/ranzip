@@ -17,7 +17,8 @@ events) holds for a run made by an agent. The design is in ADRs [0024](adr/0024-
 - **From a file.** `zorix agent import agent.md`, or paste a file in the app (*Import a file*). A file over an agent you already have is not
   allowed to give it more without a word: new tools or access, more models, new skill content or higher limits are listed, and nothing is
   saved until you accept them (`--accept-wider`, or *Accept and import*). A file over 512 KB is refused.
-- **In the app.** The *Definition* tab is the whole agent as a form.
+- **In the app.** The *Definition* tab is the whole agent as a form, and [what it may do](#choosing-what-it-may-do-in-the-app) is
+  chosen there, not typed.
 
 ## What an agent is made of
 
@@ -107,6 +108,27 @@ an [evaluation](evals.md) stays careful whatever the agent says.
 asked. *Reads freely* relies on what a server says about its own tools; ask for that server with `always_ask` if you would rather
 check ([ADR-0083](adr/0083-agent-permissions.md)).
 
+## Choosing what it may do in the app
+
+On the *Definition* tab you give an agent what it needs without writing any of the words above:
+
+- **How freely it works:** the four levels.
+- **What this agent can do:** a few sentences, kept up to date while you change things: how many tools it reaches and how many run,
+  ask, are only proposed or are turned off, with its servers, websites and folders. The answers come from the same policy that
+  decides during a run, so the screen cannot promise something else.
+- **Entries that will not work:** a server, an agent, a project or a connection that is not there, a server that is off, a tool
+  still waiting for review, or text that cannot be read, each with the reason and **Remove**. What points at nothing gives nothing.
+- **MCP servers:** a switch gives all of a server's tools, those added later too. **Choose tools** picks some of them and sets
+  what each does: *as the level says*, *always allow*, *always ask* or *never*. Only tools you approved in
+  [Integrations](mcp.md#using-a-server) are offered.
+- **ZORIX tools:** click to give or take. **What happens with each** lists them with their exceptions, those a connection gives
+  too.
+- **Connections and resources:** websites, folders of the workspace, repositories, databases, other agents, code, Jira, chat
+  channels, projects, git and the organisation. What you type is checked before it is added.
+- **Advanced:** the same lists as text, one entry per line.
+
+Opening a definition and saving it without a change makes no new version.
+
 ## Versions
 
 Saving never edits anything. It writes **version N+1**, and only when the content changed (the version's hash is the SHA-256 of
@@ -129,7 +151,8 @@ through a team that lists it.
 3. **Grants.** The agent's tools and access, plus the skill tools. Flags on `run` and the New run form can only **narrow** this:
    what is allowed is allowed by both sides.
 4. **Limits** are the smaller of the agent's and the request's; **memory** switches are on only if both are.
-5. **Approvals** are unchanged: anything that changes something still asks a person.
+5. **Approvals** follow the agent's [permissions](#what-it-may-do-without-asking): without any, anything that changes something
+   asks a person.
 
 ## Memory of its own
 
