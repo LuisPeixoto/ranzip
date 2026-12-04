@@ -849,6 +849,8 @@ pub enum AgentCommand {
     Remove(AgentRemoveArgs),
     /// Show or change what an agent may do without asking.
     Permissions(AgentPermissionsArgs),
+    /// Show or change whether an agent learns from its runs.
+    Learning(AgentLearningArgs),
     /// Show or change how an agent looks: its picture, emoji and colour.
     Avatar(AgentAvatarArgs),
     /// Add a ready-made agent with its skills and evaluation cases.
@@ -1005,6 +1007,37 @@ pub struct AgentCreateArgs {
     /// What it may do without asking: suggest, careful, read_freely (the choice for a new agent) or trusted.
     #[arg(long, value_name = "LEVEL", value_parser = parse_permission_level, conflicts_with = "from_file")]
     pub level: Option<zorix_core::PermissionLevel>,
+    /// Whether it learns from its runs: automatic (the choice for a new agent), suggest or off.
+    #[arg(long, value_enum, value_name = "MODE", conflicts_with = "from_file")]
+    pub learning: Option<LearningArg>,
+}
+
+/// Whether an agent learns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum LearningArg {
+    /// It learns nothing.
+    Off,
+    /// Everything it would remember waits for you.
+    Suggest,
+    /// What comes from your own words is saved; the rest waits when outside content was read.
+    Automatic,
+}
+
+/// Options for `agent learning`. With none it shows how the agent learns; with any it saves a new version.
+#[derive(Debug, Args)]
+pub struct AgentLearningArgs {
+    /// The agent's name.
+    #[arg(value_parser = parse_slug)]
+    pub agent: String,
+    /// automatic, suggest or off.
+    #[arg(long, value_enum, value_name = "MODE")]
+    pub mode: Option<LearningArg>,
+    /// The model that learns (`provider/model`, a route or an alias). It must be one the agent may use.
+    #[arg(long, value_name = "MODEL", conflicts_with = "run_model")]
+    pub model: Option<String>,
+    /// Learn with the model of each run again.
+    #[arg(long = "run-model")]
+    pub run_model: bool,
 }
 
 /// Options for `agent permissions`. With none it shows them; with any it saves a new version.
@@ -1539,6 +1572,16 @@ pub enum MemoryCommand {
     Forget(MemoryForgetArgs),
     /// Delete the record of past work a run left, so later runs no longer recall it. The run itself stays.
     ForgetWork(MemoryForgetWorkArgs),
+    /// List what agents learned that waits for you.
+    Waiting,
+    /// Keep what waits, so that it is used from now on.
+    Approve(MemoryReviewArgs),
+    /// Refuse what waits: it is deleted.
+    Refuse(MemoryReviewArgs),
+    /// Take back something an agent learned; what it had replaced is in force again.
+    Undo(MemoryIdArg),
+    /// Take back everything an agent learned since a day.
+    ForgetLearned(MemoryForgetLearnedArgs),
     /// Search memory, documents or past work.
     Search(MemorySearchArgs),
     /// Write every memory to a JSON file (or standard output).
@@ -1565,6 +1608,31 @@ pub enum KindArg {
     Preference,
     /// Something found out by doing the work.
     Learning,
+}
+
+/// Options for `memory approve` and `memory refuse`.
+#[derive(Debug, Args)]
+pub struct MemoryReviewArgs {
+    /// The memories, as `zorix memory waiting` shows them.
+    #[arg(required_unless_present = "all")]
+    pub ids: Vec<String>,
+    /// Everything that waits.
+    #[arg(long, conflicts_with = "ids")]
+    pub all: bool,
+}
+
+/// Options for `memory forget-learned`.
+#[derive(Debug, Args)]
+pub struct MemoryForgetLearnedArgs {
+    /// The agent.
+    #[arg(value_parser = parse_slug)]
+    pub agent: String,
+    /// The first day (YYYY-MM-DD, UTC) whose learning goes.
+    #[arg(long, value_name = "DATE")]
+    pub since: String,
+    /// Do not ask first.
+    #[arg(long)]
+    pub yes: bool,
 }
 
 /// Options for `memory add`.

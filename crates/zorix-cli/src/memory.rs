@@ -25,8 +25,8 @@ use crate::app::{CliError, open_router};
 use crate::cli::{
     CorpusArg, EmbeddingsCommand, EmbeddingsSetArgs, KnowledgeAddArgs, KnowledgeCommand, KnowledgeFilesArgs,
     KnowledgeRootArg, KnowledgeSearchArgs, KnowledgeSyncArgs, KnowledgeWatchArgs, MemoryAddArgs, MemoryCommand,
-    MemoryEditArgs, MemoryExportArgs, MemoryForgetArgs, MemoryForgetWorkArgs, MemoryIdArg, MemoryListArgs,
-    MemorySearchArgs, ModelArgs, ScopeArg, ScopeSpec,
+    MemoryEditArgs, MemoryExportArgs, MemoryForgetArgs, MemoryForgetLearnedArgs, MemoryForgetWorkArgs, MemoryIdArg,
+    MemoryListArgs, MemoryReviewArgs, MemorySearchArgs, ModelArgs, ScopeArg, ScopeSpec,
 };
 use crate::follow::{Exit, Printer, ask, decider};
 
@@ -178,6 +178,11 @@ pub async fn memory(
         }
         MemoryCommand::Forget(args) => forget(home, tenant, printer, args).await,
         MemoryCommand::ForgetWork(args) => forget_work(home, tenant, printer, args).await,
+        MemoryCommand::Waiting => waiting(home, tenant, printer).await,
+        MemoryCommand::Approve(args) => review(home, tenant, printer, args, true).await,
+        MemoryCommand::Refuse(args) => review(home, tenant, printer, args, false).await,
+        MemoryCommand::Undo(args) => undo(home, tenant, printer, args).await,
+        MemoryCommand::ForgetLearned(args) => forget_learned(home, tenant, printer, args).await,
         MemoryCommand::Search(args) => search(home, tenant, printer, args).await,
         MemoryCommand::Export(args) => export(home, tenant, args).await,
     }
@@ -301,6 +306,128 @@ async fn forget(home: &Path, tenant: &TenantId, printer: Printer, args: MemoryFo
                 "Forgotten m:{id}. (Text that already reached a run's transcript or a provider cannot be taken back.)"
             );
         }
+    }
+    Ok(Exit::Done)
+}
+
+async fn waiting(home: &Path, tenant: &TenantId, printer: Printer) -> Result<Exit, CliError> {
+    let ctx = open(home, false)?;
+    let items = ctx.store.waiting_memory(tenant).await?;
+    let names = AgentNames::load(&ctx, tenant).await?;
+    if printer.json {
+        println!("{}", serde_json::to_string(&items)?);
+    } else if items.is_empty() {
+        eprintln!("Nothing waits for you.");
+    } else {
+        let at = now();
+        for item in &items {
+            println!("{}", describe(item, at, &names));
+            if let MemoryOrigin::Learned { quote, execution_id, .. } = &item.origin {
+                let from = quote.as_deref().map(|q| format!(", from your words “{q}”")).unwrap_or_default();
+                println!("    learned from run {execution_id}{from}");
+            }
+        }
+    }
+    Ok(Exit::Done)
+}
+
+async fn review(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: MemoryReviewArgs,
+    approve: bool,
+) -> Result<Exit, CliError> {
+    let ctx = open(home, true)?;
+    let waiting = ctx.store.waiting_memory(tenant).await?;
+    // Every id is read before anything changes, so a mistyped one changes nothing.
+    let ids = if args.all {
+        waiting.iter().map(|m| m.id).collect()
+    } else {
+        let mut ids = Vec::new();
+        for text in &args.ids {
+            let id = parse_id(text)?;
+            if !waiting.iter().any(|m| m.id == id) {
+                return Err(CliError(format!("m:{id} does not wait for you. `zorix memory waiting` lists what does.")));
+            }
+            ids.push(id);
+        }
+        ids
+    };
+    let done = if approve { "Kept" } else { "Refused" };
+    let mut count = 0;
+    for id in ids {
+        if ctx.store.review_memory(tenant, id, approve, &decider(), now()).await?.is_some() {
+            count += 1;
+            if !printer.json {
+                eprintln!("{done} m:{id}.");
+            }
+        }
+    }
+    if approve {
+        let _ = ctx.stack.embed_missing(tenant, &CancellationToken::new()).await;
+    }
+    if printer.json {
+        println!("{}", json!({"approved": approve, "count": count}));
+    } else if count == 0 {
+        eprintln!("Nothing waits for you.");
+    }
+    Ok(Exit::Done)
+}
+
+async fn undo(home: &Path, tenant: &TenantId, printer: Printer, args: MemoryIdArg) -> Result<Exit, CliError> {
+    let ctx = open(home, true)?;
+    let id = parse_id(&args.id)?;
+    if !ctx.store.undo_learned(tenant, id, now()).await? {
+        return Err(CliError(format!("m:{id} is not something an agent learned. `zorix memory forget` deletes it.")));
+    }
+    if printer.json {
+        println!("{}", json!({"undone": format!("m:{id}")}));
+    } else {
+        eprintln!("Taken back m:{id}.");
+    }
+    Ok(Exit::Done)
+}
+
+async fn forget_learned(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: MemoryForgetLearnedArgs,
+) -> Result<Exit, CliError> {
+    let ctx = open(home, true)?;
+    let names = AgentNames::load(&ctx, tenant).await?;
+    let scope = names.resolve(&ScopeArg(ScopeSpec::Agent(args.agent.clone())))?;
+    let Scope::Agent(agent) = scope else { return Err(CliError("Name an agent.".into())) };
+    let day = end_of_day(&args.since)
+        .ok_or_else(|| CliError(format!("“{}” is not a date: write it as YYYY-MM-DD.", args.since)))?;
+    let since = Timestamp(day.millis() - 86_399_999);
+    let filter = MemoryFilter { include_inactive: true, limit: 5_000, ..MemoryFilter::default() };
+    let found = ctx
+        .store
+        .all_memory(tenant, &filter, now())
+        .await?
+        .into_iter()
+        .filter(|m| m.scope == scope && m.created_at >= since && matches!(m.origin, MemoryOrigin::Learned { .. }))
+        .count();
+    if found == 0 {
+        eprintln!("{} learned nothing since {}.", args.agent, args.since);
+        return Ok(Exit::Done);
+    }
+    if !args.yes {
+        if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+            return Err(CliError("Deleting needs a yes: add --yes.".into()));
+        }
+        if !ask(format!("  Take back {found} memories {} learned since {}?", args.agent, args.since)).await {
+            eprintln!("Kept.");
+            return Ok(Exit::Done);
+        }
+    }
+    let gone = ctx.store.forget_learned_since(tenant, agent, since, now()).await?;
+    if printer.json {
+        println!("{}", json!({"forgotten": gone}));
+    } else {
+        eprintln!("Taken back {gone} memories.");
     }
     Ok(Exit::Done)
 }
