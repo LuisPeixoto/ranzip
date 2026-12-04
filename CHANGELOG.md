@@ -30,6 +30,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- Three sentences in the app still said that nothing is remembered without your approval, which stopped being true for agents you let learn.
 - The description of the tool a model uses to propose a memory reached it with stray backslashes and spaces.
 - Text that had been deleted could stay readable in the free space of the database file: the connection that writes runs did not overwrite what it freed.
 - The memory switches of an agent ran side by side, and the three tools of the shared notes were named in lower case.
