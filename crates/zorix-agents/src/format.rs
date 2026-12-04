@@ -17,7 +17,9 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
-use zorix_core::{AgentModels, AgentSlug, AgentSpec, Avatar, Limits, MemoryOptions, SkillPin};
+use zorix_core::{
+    AgentModels, AgentPermissions, AgentSlug, AgentSpec, Avatar, Limits, MemoryOptions, PermissionLevel, SkillPin,
+};
 
 use crate::yaml;
 
@@ -33,6 +35,7 @@ const KEYS: &[&str] = &[
     "models",
     "tools",
     "access",
+    "permissions",
     "skills",
     "limits",
     "memory",
@@ -140,6 +143,21 @@ pub fn render(spec: &AgentSpec, version: Option<u32>) -> String {
     }
     list(&mut out, "tools", &spec.tools);
     list(&mut out, "access", &spec.access);
+    if let Some(permissions) = &spec.permissions {
+        out.push_str(&format!("permissions:\n  level: {}\n", permissions.level.as_str()));
+        for (name, tools) in [
+            ("always_ask", &permissions.always_ask),
+            ("always_allow", &permissions.always_allow),
+            ("never", &permissions.never),
+        ] {
+            if !tools.is_empty() {
+                out.push_str(&format!("  {name}:\n"));
+                for tool in tools {
+                    out.push_str(&format!("    - {}\n", quote(tool)));
+                }
+            }
+        }
+    }
     let skills: Vec<String> = spec.skills.iter().map(|pin| format!("{}@sha256:{}", pin.name, pin.hash)).collect();
     list(&mut out, "skills", &skills);
     map(
@@ -302,6 +320,20 @@ pub fn parse(file: &str) -> Result<ParsedAgent, String> {
             allowed: strings(m.get("allowed"), "models.allowed")?,
         }
     };
+    let permissions = match top.get("permissions") {
+        None | Some(Value::Null) => None,
+        Some(v) => {
+            let m = object(v, "permissions")?;
+            only(m, &["level", "always_ask", "always_allow", "never"], "permissions")?;
+            let level = text(m.get("level").ok_or("permissions needs a `level`.")?, "permissions.level")?;
+            Some(AgentPermissions {
+                level: PermissionLevel::parse(&level)?,
+                always_ask: strings(m.get("always_ask"), "permissions.always_ask")?,
+                always_allow: strings(m.get("always_allow"), "permissions.always_allow")?,
+                never: strings(m.get("never"), "permissions.never")?,
+            })
+        }
+    };
     let skills = strings(top.get("skills"), "skills")?
         .into_iter()
         .map(|entry| match entry.split_once("@sha256:") {
@@ -344,6 +376,7 @@ pub fn parse(file: &str) -> Result<ParsedAgent, String> {
         skills: Vec::new(),
         tools: strings(top.get("tools"), "tools")?,
         access: strings(top.get("access"), "access")?,
+        permissions,
         models,
         limits,
         memory,
@@ -370,6 +403,12 @@ mod tests {
         spec.instructions = "You review code.\n\n## Rules\n\n- Be specific.\n- Quote the line.\n\n---\n\nA rule line above is not the end.".into();
         spec.tools = vec!["math.*".into(), "clock.now".into()];
         spec.access = vec!["repo:acme/api".into(), "read:docs/*".into(), "mcp:github".into()];
+        spec.permissions = Some(AgentPermissions {
+            level: PermissionLevel::ReadFreely,
+            always_ask: vec!["mcp.github.*".into()],
+            always_allow: vec!["notes.put".into(), "clock.now".into()],
+            never: vec!["git.push".into()],
+        });
         spec.models.allowed = vec!["anthropic/*".into(), "openai/gpt-5".into()];
         spec.skills = vec![SkillPin { name: "review-checklist".into(), hash: "ab".repeat(32) }];
         spec.limits.max_total_tokens = Some(200_000);
@@ -391,6 +430,26 @@ mod tests {
         let parsed = parse(&render(spec, Some(7))).unwrap_or_else(|e| panic!("{e}\n{}", render(spec, Some(7))));
         assert_eq!(parsed.version, Some(7));
         parsed.into_spec(|_| None).unwrap()
+    }
+
+    #[test]
+    fn permissions_are_read_strictly_and_left_out_when_there_are_none() {
+        let bare = AgentSpec::new(AgentSlug::new("a").unwrap(), "A", "demo");
+        assert!(!render(&bare, None).contains("permissions"));
+        let file = |block: &str| {
+            format!("---\nzorix: agent/1\nslug: a\nname: A\nmodels:\n  default: demo\n{block}---\n\nHi\n")
+        };
+        let level = parse(&file("permissions:\n  level: trusted\n")).unwrap().spec.permissions.unwrap();
+        assert_eq!(level, AgentPermissions::new(PermissionLevel::Trusted));
+        for (block, why) in [
+            ("permissions:\n  level: free\n", "not a level"),
+            ("permissions:\n  never:\n    - git.push\n", "needs a `level`"),
+            ("permissions:\n  level: careful\n  allways_ask: []\n", "not known"),
+            ("permissions: trusted\n", "group of settings"),
+        ] {
+            let error = parse(&file(block)).unwrap_err();
+            assert!(error.contains(why), "{block}: {error}");
+        }
     }
 
     #[test]

@@ -430,6 +430,8 @@ fn binding(slug: &str) -> AgentBinding {
         team: None,
         team_version: None,
         autonomy: None,
+        permissions: None,
+        bounds: Vec::new(),
     }
 }
 
