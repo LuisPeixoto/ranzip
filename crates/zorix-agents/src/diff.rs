@@ -2,7 +2,7 @@
 
 use similar::{ChangeTag, TextDiff};
 use zorix_core::access::compile_access;
-use zorix_core::{AgentSpec, Grants, Limits, shared_models, tool_grant};
+use zorix_core::{AgentPermissions, AgentSpec, Grants, Limits, lists_tool, shared_models, tool_grant};
 
 use crate::format;
 
@@ -87,6 +87,25 @@ pub fn widened(old: &AgentSpec, new: &AgentSpec) -> Vec<String> {
         }
     }
     wider.extend(raised_limits(&old.limits, &new.limits));
+    wider.extend(loosened(old.permissions.as_ref(), new.permissions.as_ref()));
+    wider
+}
+
+/// What the newer permissions let run that the older held back. An agent without permissions is careful.
+fn loosened(old: Option<&AgentPermissions>, new: Option<&AgentPermissions>) -> Vec<String> {
+    let none = AgentPermissions::default();
+    let (old, new) = (old.unwrap_or(&none), new.unwrap_or(&none));
+    let mut wider = Vec::new();
+    if new.level > old.level {
+        wider.push(format!("the permission level “{}”", new.level.label()));
+    }
+    // A pattern is covered when a pattern of the other list covers it: `files.*` covers `files.write`.
+    let missing = |of: &[String], from: &[String]| -> Vec<String> {
+        of.iter().filter(|p| !lists_tool(from, p)).cloned().collect()
+    };
+    wider.extend(missing(&new.always_allow, &old.always_allow).iter().map(|t| format!("{t} without asking")));
+    wider.extend(missing(&old.always_ask, &new.always_ask).iter().map(|t| format!("{t} without always asking")));
+    wider.extend(missing(&old.never, &new.never).iter().map(|t| format!("{t}, which was turned off")));
     wider
 }
 
@@ -136,7 +155,47 @@ mod tests {
     }
 
     use super::*;
-    use zorix_core::AgentSlug;
+    use zorix_core::{AgentSlug, PermissionLevel};
+
+    #[test]
+    fn a_looser_level_or_exception_is_widening_and_a_stricter_one_is_not() {
+        let list = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut held = spec("x");
+        held.permissions = Some(AgentPermissions {
+            level: PermissionLevel::Careful,
+            always_ask: list(&["mcp.github.*"]),
+            always_allow: list(&["files.*"]),
+            never: list(&["git.push"]),
+        });
+        let mut stricter = held.clone();
+        stricter.permissions = Some(AgentPermissions {
+            level: PermissionLevel::Suggest,
+            always_ask: list(&["mcp.*"]),
+            always_allow: list(&["files.write"]),
+            never: list(&["git.*"]),
+        });
+        assert!(widened(&held, &stricter).is_empty(), "{:?}", widened(&held, &stricter));
+        let mut looser = held.clone();
+        looser.permissions = Some(AgentPermissions {
+            level: PermissionLevel::Trusted,
+            always_allow: list(&["files.*", "notes.put"]),
+            ..AgentPermissions::default()
+        });
+        let wider = widened(&held, &looser);
+        assert_eq!(
+            wider,
+            [
+                "the permission level “Trusted”",
+                "notes.put without asking",
+                "mcp.github.* without always asking",
+                "git.push, which was turned off"
+            ]
+        );
+        // Taking the permissions away from an agent that only suggested makes it careful, which is more.
+        let mut none = stricter.clone();
+        none.permissions = None;
+        assert!(widened(&stricter, &none).iter().any(|w| w.contains("Careful")));
+    }
 
     fn spec(instructions: &str) -> AgentSpec {
         let mut spec = AgentSpec::new(AgentSlug::new("a").unwrap(), "A", "demo");
