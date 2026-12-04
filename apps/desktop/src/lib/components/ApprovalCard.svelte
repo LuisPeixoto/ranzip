@@ -52,7 +52,7 @@
   const mcp = $derived(splitMcpTool(approval.tool));
   const server = $derived(mcp ? integrations.servers.find((s) => s.name === mcp.server) : undefined);
   const service = $derived(splitService(approval.tool));
-  const decide = (yes: boolean) => store.decide(approval.id, approval.call_hash, yes, note);
+  const decide = (yes: boolean, remember = false) => store.decide(approval.id, approval.call_hash, yes, note, remember);
   const body = $derived(text("body") || text("text") || text("message"));
   const httpBody = $derived(args.json !== undefined ? JSON.stringify(args.json, null, 2) : text("body"));
 </script>
@@ -64,9 +64,11 @@
     </Field>
   </div>
   <p class="mt-2 text-xs text-muted">{t("approvalCard.yourAnswerAppliesTo")} <span class="mono">{approval.call_hash.slice(0, 12)}…</span>).</p>
+  {#if approval.rememberable}<p class="mt-1 text-xs text-muted">{t("approvalCard.dontAskHint", { tool: approval.tool })}</p>{/if}
 {/snippet}
 
 {#snippet buttons(yes: string)}
+  {#if approval.rememberable}<Button variant="ghost" disabled={store.busy} onclick={() => decide(true, true)}>{t("approvalCard.approveAndDontAsk")}</Button>{/if}
   <Button variant="primary" icon="check" disabled={store.busy} onclick={() => decide(true)}>{yes}</Button>
   <Button icon="x" disabled={store.busy} onclick={() => decide(false)}>{t("common.refuse")}</Button>
 {/snippet}

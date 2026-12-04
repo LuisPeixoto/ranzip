@@ -82,6 +82,8 @@ export interface Approval {
   decided_at: number | null;
   decided_by: string | null;
   note: string | null;
+  /** True when "approve and don't ask again" would change something for this call. */
+  rememberable?: boolean;
 }
 
 export interface ToolCall {
@@ -568,13 +570,20 @@ export interface EraseReport {
 }
 export const deleteRuns = (ids: string[], stop: boolean) => invoke<EraseReport>("delete_runs", { ids, stop });
 export const deleteFinishedRuns = () => invoke<EraseReport>("delete_finished_runs");
+/** What answering did: the run, and what became of a request not to be asked again. */
+export interface Decided {
+  execution: Execution;
+  saved: { agent: string; version: number } | null;
+  not_saved: unknown;
+}
 export const decideRun = (
   id: string,
   approvalId: string,
   approve: boolean,
   callHash: string,
   note?: string,
-) => invoke<Execution>("decide_run", { id, approvalId, approve, note, callHash });
+  remember = false,
+) => invoke<Decided>("decide_run", { id, approvalId, approve, note, callHash, remember });
 
 /** Stored events after `afterSeq`, then live ones. The promise ends when the stream does. */
 export function watchRun(id: string, afterSeq: number, onEvent: (event: ExecEvent) => void): Promise<void> {

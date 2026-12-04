@@ -2,6 +2,7 @@
   import { t } from "../../i18n/index.ts";
   import { type TreeApproval, decideRun, errorText } from "../../api.ts";
   import { json } from "../../format.ts";
+  import { announceRemembered } from "../../stores/remember.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Badge, Button, CodeBlock, Icon } from "../../ui/index.ts";
 
@@ -9,10 +10,10 @@
   let { items, onanswered, compact = false }: { items: TreeApproval[]; onanswered?: () => void; compact?: boolean } = $props();
   let busy = $state<string | null>(null);
 
-  async function answer(item: TreeApproval, approve: boolean) {
+  async function answer(item: TreeApproval, approve: boolean, remember = false) {
     busy = item.approval.id;
     try {
-      await decideRun(item.execution, item.approval.id, approve, item.approval.call_hash);
+      await announceRemembered(await decideRun(item.execution, item.approval.id, approve, item.approval.call_hash, undefined, remember));
       onanswered?.();
     } catch (e) {
       toast.err(errorText(e));
@@ -32,9 +33,10 @@
     <div class="space-y-3 p-4">
       <p class="text-sm text-muted">{item.approval.reason}</p>
       {#if !compact}<CodeBlock code={json(item.approval.arguments)} language="json" maxHeight={180} label={t("common.arguments")} />{/if}
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <Button variant="primary" icon="check" loading={busy === item.approval.id} onclick={() => answer(item, true)}>{t("common.approve")}</Button>
         <Button icon="x" disabled={busy === item.approval.id} onclick={() => answer(item, false)}>{t("common.refuse")}</Button>
+        {#if item.approval.rememberable}<Button variant="ghost" title={t("approvalCard.dontAskHint", { tool: item.approval.tool })} disabled={busy === item.approval.id} onclick={() => answer(item, true, true)}>{t("approvalCard.approveAndDontAsk")}</Button>{/if}
       </div>
     </div>
   </section>

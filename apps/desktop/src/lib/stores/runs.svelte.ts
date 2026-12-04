@@ -47,6 +47,7 @@ import {
 import { eraseSummary } from "../deletion.ts";
 import { isFinished } from "../format.ts";
 import { startOfDay } from "../shell.ts";
+import { announceRemembered } from "./remember.ts";
 import { type AgentTab, agents } from "./agents.svelte.ts";
 import { inbox } from "./inbox.svelte.ts";
 import { type ProjectTab, projects } from "./projects.svelte.ts";
@@ -368,10 +369,10 @@ class RunsStore {
     }
   }
 
-  async decide(approvalId: string, callHash: string, approve: boolean, note?: string): Promise<void> {
+  async decide(approvalId: string, callHash: string, approve: boolean, note?: string, remember = false): Promise<void> {
     const id = this.selectedId;
     if (!id) return;
-    await this.#act(() => decideRun(id, approvalId, approve, callHash, note));
+    await this.#act(async () => announceRemembered(await decideRun(id, approvalId, approve, callHash, note, remember)));
     this.#scheduleRefresh(id);
   }
 

@@ -23,6 +23,7 @@
   } from "../../api.ts";
   import { ago, shorten } from "../../format.ts";
   import { agents } from "../../stores/agents.svelte.ts";
+  import { announceRemembered } from "../../stores/remember.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { DELEGATE, childRows } from "../../delegation.ts";
   import { buildThread, canSend, openRun } from "../../thread.ts";
@@ -208,9 +209,9 @@
 
   const answered = () => void loadRuns();
 
-  async function decide(runId: string, approvalId: string, hash: string, yes: boolean) {
+  async function decide(runId: string, approvalId: string, hash: string, yes: boolean, remember = false) {
     try {
-      await decideRun(runId, approvalId, yes, hash);
+      await announceRemembered(await decideRun(runId, approvalId, yes, hash, undefined, remember));
       await loadRuns();
     } catch (e) {
       toast.err(errorText(e));
@@ -299,9 +300,10 @@
               {#if item.approval?.status === "pending"}
                 <ToolCallCard tool={item.call.tool} status="awaiting_approval" args={item.call.arguments} error={item.call.error} open>
                   <p class="mb-2 flex items-center gap-1.5 text-sm font-medium text-warn"><Icon name="shield" size={14} /> {item.approval.reason || tr("agents.agentChat.thisStepAsksFor")}</p>
-                  <div class="flex gap-2">
+                  <div class="flex flex-wrap gap-2">
                     <Button size="sm" variant="primary" icon="check" onclick={() => decide(item.runId, item.approval!.id, item.approval!.call_hash, true)}>{tr("common.approve")}</Button>
                     <Button size="sm" icon="x" onclick={() => decide(item.runId, item.approval!.id, item.approval!.call_hash, false)}>{tr("common.refuse")}</Button>
+                    {#if item.approval.rememberable}<Button size="sm" variant="ghost" title={tr("approvalCard.dontAskHint", { tool: item.call.tool })} onclick={() => decide(item.runId, item.approval!.id, item.approval!.call_hash, true, true)}>{tr("approvalCard.approveAndDontAsk")}</Button>{/if}
                   </div>
                 </ToolCallCard>
               {:else}

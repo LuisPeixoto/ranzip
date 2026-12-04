@@ -120,3 +120,8 @@ test("a call that ran without asking, or was only proposed, says so and why", ()
   const proposed = describeEvent(event("execution.tool.suggested", { tool: "notes.put", reason: "proposed" }));
   assert.deepEqual([proposed.title, proposed.tone], ["notes.put was proposed, not run", "warn"]);
 });
+
+test("an approval that also asked not to be asked again says so", () => {
+  assert.equal(describeEvent(event("execution.approval.granted", { decided_by: "ada", remembered: true })).title, "Approved, and not to be asked again");
+  assert.equal(describeEvent(event("execution.approval.granted", { decided_by: "ada" })).title, "Approved");
+});
