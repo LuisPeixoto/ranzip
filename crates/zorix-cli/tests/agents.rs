@@ -563,3 +563,42 @@ fn an_agent_is_duplicated_under_a_free_name_and_the_original_is_left_alone() {
     let again = home.fails(&["agent", "create", "helper", "--instructions", "Other."]);
     assert!(again.contains("already an agent called helper"), "{again}");
 }
+
+/// A small whole PNG.
+fn png() -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    for (name, data) in
+        [(&b"IHDR"[..], &[0u8, 0, 0, 8, 0, 0, 0, 8, 8, 6, 0, 0, 0][..]), (b"IDAT", &[9; 32]), (b"IEND", &[])]
+    {
+        bytes.extend((data.len() as u32).to_be_bytes());
+        bytes.extend(name);
+        bytes.extend(data);
+        bytes.extend([0; 4]);
+    }
+    bytes
+}
+
+#[test]
+fn an_agents_picture_is_set_shown_exported_and_removed_and_a_file_that_is_not_one_is_refused() {
+    let home = Home::new();
+    home.ok(&["agent", "new", "helper", "--instructions", "Help."]);
+    let face = home.dir.path().join("face.png");
+    std::fs::write(&face, png()).unwrap();
+    let fake = home.dir.path().join("fake.png");
+    std::fs::write(&fake, "<svg onload=alert(1)/>").unwrap();
+    let huge = home.dir.path().join("huge.png");
+    std::fs::write(&huge, vec![0u8; 600 * 1024]).unwrap();
+
+    assert!(
+        home.fails(&["agent", "avatar", "helper", "--image", fake.to_str().unwrap()]).contains("PNG, JPEG or WebP")
+    );
+    assert!(home.fails(&["agent", "avatar", "helper", "--image", huge.to_str().unwrap()]).contains("at most 256 KB"));
+    home.ok(&["agent", "avatar", "helper", "--image", face.to_str().unwrap(), "--color", "info"]);
+    let (shown, _) = home.ok(&["agent", "avatar", "helper"]);
+    assert!(shown.contains("image/png 8×8") && shown.contains("info"), "{shown}");
+    let (file, _) = home.ok(&["agent", "export", "helper"]);
+    assert!(file.contains("data:image/png;base64,"), "{file}");
+    home.ok(&["agent", "avatar", "helper", "--no-image", "--emoji", "🦉"]);
+    let (file, _) = home.ok(&["agent", "export", "helper"]);
+    assert!(!file.contains("image:") && file.contains("🦉"), "{file}");
+}
