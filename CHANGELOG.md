@@ -21,6 +21,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- A change could fail with *database is locked* while another part of ZORIX was writing, and opening the app and the command line together right after an update could fail to bring the database up to date.
 - Chips with an icon, such as the routes on **Providers**, drew the icon above the text.
 - The *Add* buttons for templates, the integrations catalogue and a few forms read *Add {name}*.
 - Forms kept resetting while you typed: *Hire a worker*, the organisation settings, a team, a project, an evaluation case and other dialogs filled their fields again every time the screen behind them refreshed. A dialog now fills its fields only when it opens.
