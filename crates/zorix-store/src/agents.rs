@@ -10,9 +10,9 @@ use parking_lot::Mutex;
 use rusqlite::{Connection as Db, OptionalExtension, params};
 use zorix_core::agent::{MAX_AGENTS, MAX_TEAMS, MAX_VERSIONS};
 use zorix_core::{
-    Agent, AgentConversation, AgentId, AgentSlug, AgentSpec, AgentStore, AgentVersion, ConversationId, Error, EvalCase,
-    EvalCaseId, EvalRun, EvalRunId, Result, SkillApproval, SkillRecord, StoredCase, Team, TeamVersion, TenantId,
-    Timestamp,
+    Agent, AgentConversation, AgentId, AgentSlug, AgentSpec, AgentStore, AgentVersion, Clock, ConversationId, Error,
+    EvalCase, EvalCaseId, EvalRun, EvalRunId, Picture, Result, SkillApproval, SkillRecord, StoredCase, SystemClock,
+    Team, TeamVersion, TenantId, Timestamp,
 };
 
 /// Stores agents in the same SQLite file as everything else.
@@ -147,6 +147,49 @@ fn write_version(
     )
     .map_err(storage)?;
     Ok(AgentVersion { agent: id, version, hash, spec: spec.clone(), note, created_at: now })
+}
+
+/// How long a picture nothing shows yet is left alone: somebody may be about to save what shows it.
+const PICTURE_GRACE_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// The pictures a query names.
+fn pictures_of(db: &Db, sql: &str, values: &[&dyn rusqlite::ToSql]) -> Result<Vec<String>> {
+    let mut statement = db.prepare(sql).map_err(storage)?;
+    let rows = statement.query_map(values, |r| r.get::<_, Option<String>>(0)).map_err(storage)?;
+    let mut found = Vec::new();
+    for row in rows {
+        found.extend(row.map_err(storage)?);
+    }
+    found.sort();
+    found.dedup();
+    Ok(found)
+}
+
+/// Delete the pictures no version of an agent or of a team shows any more: at once the ones in `gone`, whose owner was just
+/// removed, and any other that was never used and is old.
+fn drop_unshown_pictures(db: &Db, tenant: &TenantId, gone: &[String]) -> Result<bool> {
+    let gone = serde_json::to_string(gone).map_err(|e| Error::Storage(e.to_string()))?;
+    let dropped = db
+        .execute(
+            "DELETE FROM avatar_images WHERE tenant = ?1
+           AND hash NOT IN (
+             SELECT json_extract(v.doc, '$.avatar.image') FROM agent_versions v JOIN agents a ON a.id = v.agent_id
+               WHERE a.tenant = ?1 AND json_extract(v.doc, '$.avatar.image') IS NOT NULL
+             UNION SELECT json_extract(doc, '$.avatar.image') FROM teams
+               WHERE tenant = ?1 AND json_extract(doc, '$.avatar.image') IS NOT NULL
+             UNION SELECT json_extract(doc, '$.avatar.image') FROM team_versions
+               WHERE tenant = ?1 AND json_extract(doc, '$.avatar.image') IS NOT NULL)
+           AND (hash IN (SELECT value FROM json_each(?2))
+             OR created_at < ?3)",
+            params![tenant.as_str(), gone, SystemClock.now().millis() - PICTURE_GRACE_MS],
+        )
+        .map_err(storage)?;
+    Ok(dropped > 0)
+}
+
+/// The log forgets what was removed (secure_delete overwrote the freed pages). A reader holding it only puts this off.
+fn empty_log(db: &Db) -> Result<()> {
+    db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(())).map_err(storage)
 }
 
 fn check_case_name(name: &str) -> Result<()> {
@@ -315,11 +358,20 @@ impl AgentStore for SqliteAgentStore {
             }
             let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             let key = id.to_string();
+            let shown = pictures_of(
+                &tx,
+                "SELECT json_extract(doc, '$.avatar.image') FROM agent_versions WHERE agent_id = ?1",
+                params![key],
+            )?;
             for table in ["agent_versions", "eval_cases", "eval_runs"] {
                 tx.execute(&format!("DELETE FROM {table} WHERE agent_id = ?1"), params![key]).map_err(storage)?;
             }
             tx.execute("DELETE FROM agents WHERE id = ?1", params![key]).map_err(storage)?;
+            let dropped = drop_unshown_pictures(&tx, tenant, &shown)?;
             tx.commit().map_err(storage)?;
+            if dropped {
+                empty_log(db)?;
+            }
             Ok(true)
         })
     }
@@ -776,15 +828,56 @@ impl AgentStore for SqliteAgentStore {
 
     async fn remove_team(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<bool> {
         self.with(|db| {
-            db.execute(
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
+            let shown = pictures_of(
+                &tx,
+                "SELECT json_extract(doc, '$.avatar.image') FROM team_versions WHERE tenant = ?1 AND slug = ?2",
+                params![tenant.as_str(), slug.as_str()],
+            )?;
+            tx.execute(
                 "DELETE FROM team_versions WHERE tenant = ?1 AND slug = ?2",
                 params![tenant.as_str(), slug.as_str()],
             )
             .map_err(storage)?;
-            let n = db
+            let n = tx
                 .execute("DELETE FROM teams WHERE tenant = ?1 AND slug = ?2", params![tenant.as_str(), slug.as_str()])
                 .map_err(storage)?;
+            let dropped = drop_unshown_pictures(&tx, tenant, &shown)?;
+            tx.commit().map_err(storage)?;
+            if dropped {
+                empty_log(db)?;
+            }
             Ok(n > 0)
+        })
+    }
+
+    async fn put_picture(&self, tenant: &TenantId, picture: Picture, now: Timestamp) -> Result<String> {
+        let hash = picture.hash();
+        self.with(|db| {
+            // Kept again, it counts from now: it is about to be used.
+            db.execute(
+                "INSERT INTO avatar_images (tenant, hash, mime, bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (tenant, hash) DO UPDATE SET created_at = excluded.created_at",
+                params![tenant.as_str(), hash, picture.kind().mime(), picture.bytes(), now.millis()],
+            )
+            .map_err(storage)?;
+            Ok(())
+        })?;
+        Ok(hash)
+    }
+
+    async fn picture(&self, tenant: &TenantId, hash: &str) -> Result<Option<Picture>> {
+        self.with(|db| {
+            db.query_row(
+                "SELECT bytes FROM avatar_images WHERE tenant = ?1 AND hash = ?2",
+                params![tenant.as_str(), hash],
+                |r| r.get::<_, Vec<u8>>(0),
+            )
+            .optional()
+            .map_err(storage)?
+            // Checked again on the way out: the file on disk is not trusted either.
+            .map(Picture::read)
+            .transpose()
         })
     }
 }

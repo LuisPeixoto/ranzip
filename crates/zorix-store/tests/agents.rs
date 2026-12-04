@@ -2,9 +2,9 @@
 //! skills keep every hash an agent still names, and a run remembers which agent made it.
 
 use zorix_core::{
-    AgentBinding, AgentSlug, AgentSpec, AgentStore, ConversationId, EvalCase, EvalCheck, EvalRun, EvalRunId, Execution,
-    ExecutionId, ExecutionRepository, ListFilter, NewExecution, SkillApproval, SkillFile, SkillPin, SkillRecord,
-    TaskRequest, TenantId, Timestamp,
+    AgentBinding, AgentSlug, AgentSpec, AgentStore, Avatar, Clock, ConversationId, EvalCase, EvalCheck, EvalRun,
+    EvalRunId, Execution, ExecutionId, ExecutionRepository, ListFilter, NewExecution, Picture, SkillApproval,
+    SkillFile, SkillPin, SkillRecord, SystemClock, TaskRequest, Team, TenantId, Timestamp,
 };
 use zorix_store::{SqliteAgentStore, SqliteRepository};
 
@@ -364,4 +364,93 @@ async fn an_approval_of_a_skills_packages_is_per_tenant_and_hash_and_the_first_i
     assert_eq!(store.skill_approval(&tenant("a"), &hash).await.unwrap(), Some(first));
     assert_eq!(store.skill_approval(&tenant("b"), &hash).await.unwrap(), None, "tenants never share an approval");
     assert_eq!(store.skill_approval(&tenant("a"), &"b".repeat(64)).await.unwrap(), None, "another version asks again");
+}
+
+/// A small whole PNG whose bytes differ with `mark`.
+fn picture(mark: u8) -> Picture {
+    let chunk = |name: &[u8], data: &[u8]| {
+        let mut out = (data.len() as u32).to_be_bytes().to_vec();
+        out.extend_from_slice(name);
+        out.extend_from_slice(data);
+        out.extend_from_slice(&[0; 4]);
+        out
+    };
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    bytes.extend(chunk(b"IHDR", &[0, 0, 0, 8, 0, 0, 0, 8, 8, 6, 0, 0, 0]));
+    bytes.extend(chunk(b"IDAT", &[mark; 16]));
+    bytes.extend(chunk(b"IEND", &[]));
+    Picture::read(bytes).unwrap()
+}
+
+#[tokio::test]
+async fn a_picture_is_kept_once_per_tenant_and_goes_with_the_last_thing_that_shows_it() {
+    let store = SqliteAgentStore::open_in_memory().unwrap();
+    let (a, b) = (tenant("a"), tenant("b"));
+    let just_now = SystemClock.now();
+    let shared = store.put_picture(&a, picture(1), just_now).await.unwrap();
+    assert_eq!(store.put_picture(&a, picture(1), just_now).await.unwrap(), shared, "the same bytes, the same name");
+    assert_eq!(store.picture(&a, &shared).await.unwrap(), Some(picture(1)));
+    assert_eq!(store.picture(&b, &shared).await.unwrap(), None, "tenants never mix");
+    let old_face = store.put_picture(&a, picture(2), just_now).await.unwrap();
+    let team_face = store.put_picture(&a, picture(3), just_now).await.unwrap();
+    let waiting = store.put_picture(&a, picture(4), just_now).await.unwrap();
+    let forgotten = store.put_picture(&a, picture(5), Timestamp(1)).await.unwrap();
+    let elsewhere = store.put_picture(&b, picture(2), Timestamp(1)).await.unwrap();
+
+    // `first` showed one picture, then the shared one; `second` shows the shared one; a team has its own.
+    let mut first = spec("first");
+    first.avatar.image = Some(old_face.clone());
+    let (agent, _) = store.create_agent(&a, first.clone(), None, NOW).await.unwrap();
+    first.avatar.image = Some(shared.clone());
+    store.save_version(&a, agent.id, first, None, NOW).await.unwrap();
+    let mut second = spec("second");
+    second.avatar.image = Some(shared.clone());
+    let (second, _) = store.create_agent(&a, second, None, NOW).await.unwrap();
+    let team = Team {
+        tenant: a.clone(),
+        slug: AgentSlug::new("desk").unwrap(),
+        name: "Desk".into(),
+        description: String::new(),
+        avatar: Avatar { image: Some(team_face.clone()), ..Avatar::default() },
+        lead: AgentSlug::new("first").unwrap(),
+        members: Vec::new(),
+        updated_at: NOW,
+        version: 1,
+    };
+    store.put_team(&a, team.clone(), None).await.unwrap();
+
+    store.remove_agent(&a, agent.id).await.unwrap();
+    let here = async |hash: &str| store.picture(&a, hash).await.unwrap().is_some();
+    assert!(!here(&old_face).await, "only the removed agent showed it, in an old version");
+    assert!(here(&shared).await, "another agent still shows it");
+    assert!(here(&team_face).await);
+    assert!(here(&waiting).await, "just given: somebody may be about to save it");
+    assert!(!here(&forgotten).await, "given long ago and never used");
+    assert!(store.picture(&b, &elsewhere).await.unwrap().is_some(), "another tenant's pictures are left alone");
+
+    store.remove_agent(&a, second.id).await.unwrap();
+    assert!(!here(&shared).await);
+    store.remove_team(&a, &team.slug).await.unwrap();
+    assert!(!here(&team_face).await);
+}
+
+#[tokio::test]
+async fn a_removed_picture_is_not_left_in_the_file_or_its_log() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("zorix.db");
+    let store = SqliteAgentStore::open(&path).unwrap();
+    let local = tenant("a");
+    let face = store.put_picture(&local, picture(0xAB), SystemClock.now()).await.unwrap();
+    let mut shown = spec("first");
+    shown.avatar.image = Some(face);
+    let (agent, _) = store.create_agent(&local, shown, None, NOW).await.unwrap();
+    let holds = || {
+        ["zorix.db", "zorix.db-wal"]
+            .iter()
+            .filter_map(|name| std::fs::read(dir.path().join(name)).ok())
+            .any(|bytes| bytes.windows(16).any(|part| part == [0xAB; 16]))
+    };
+    assert!(holds(), "it was written");
+    store.remove_agent(&local, agent.id).await.unwrap();
+    assert!(!holds(), "it is gone from the file and from the log");
 }
