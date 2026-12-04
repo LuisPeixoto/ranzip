@@ -5,7 +5,8 @@
   import type { AgentSpec } from "../../api.ts";
   import { t } from "../../i18n/index.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { Avatar, Card, Chip, Field, Input, Select, Switch, Textarea } from "../../ui/index.ts";
+  import { Card, Field, Input, Select, Switch, Textarea } from "../../ui/index.ts";
+  import AvatarPicker from "../faces/AvatarPicker.svelte";
   import AccessEditor from "./access/AccessEditor.svelte";
   import ModelAllowList from "./access/ModelAllowList.svelte";
 
@@ -13,26 +14,12 @@
   let { spec = $bindable(), original, identity }: { spec: AgentSpec; original: AgentSpec; identity?: Snippet } = $props();
 
   const apply = (next: AgentSpec) => (spec = settle(next, original));
-  const emojis = ["🤖", "🔎", "🧐", "📊", "✍️", "🛠️", "📚", "🧪", "🧭", "💡", "🔒", "🚀"];
-  const colors = ["accent", "info", "ok", "warn", "err", "muted"];
   const num = (e: Event) => Number((e.target as HTMLInputElement).value);
 </script>
 
 <Card title={t("agents.agentDefinition.whoItIs")} icon="user">
   <div class="space-y-4">
-    <div class="flex items-center gap-4">
-      <Avatar emoji={spec.avatar.emoji} color={spec.avatar.color} size="xl" />
-      <div class="min-w-0 flex-1 space-y-2">
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("agents.agentDefinition.face")}>
-          {#each emojis as e (e)}
-            <button type="button" class="grid size-8 place-items-center rounded-lg text-lg transition hover:bg-hover {spec.avatar.emoji === e ? 'bg-accent-soft ring-2 ring-accent' : ''}" aria-pressed={spec.avatar.emoji === e} aria-label={t("agents.agentDefinition.face2", { e })} onclick={() => (spec.avatar.emoji = e)}>{e}</button>
-          {/each}
-        </div>
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("agents.agentDefinition.colour")}>
-          {#each colors as c (c)}<Chip selected={spec.avatar.color === c} onclick={() => (spec.avatar.color = c)}>{c}</Chip>{/each}
-        </div>
-      </div>
-    </div>
+    <AvatarPicker face={spec.avatar} onchange={(avatar) => (spec.avatar = avatar)} />
     <Field label={t("common.name")} required>{#snippet children(f)}<Input id={f.id} bind:value={spec.name} maxlength={80} />{/snippet}</Field>
     {@render identity?.()}
     <Field label={t("common.whatItIsFor")} hint={t("agents.agentDefinition.oneSentenceUpTo")}>
