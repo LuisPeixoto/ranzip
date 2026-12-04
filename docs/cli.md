@@ -193,7 +193,8 @@ several ids, one that does not exist means nothing is deleted. See [memory](memo
 
 ### `zorix agent …`, `zorix skill …`, `zorix eval …`
 
-Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `create NAME [--from-file F | --instructions T …]`, `edit NAME`
+Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `create NAME [--from-file F | --instructions T …]` (also `new`; a name that is taken is refused),
+`duplicate NAME NEW [--name T]` (a copy with its evaluation cases; conversations and memory stay with the original), `edit NAME`
 (opens `$VISUAL` or `$EDITOR`; a saved change is a new version), `import FILE [--as NAME] [--skills DIR] [--accept-wider] [--note T]`,
 `export NAME [--version N] [-o FILE] [--with-skills DIR]`, `versions NAME`, `diff NAME A B`, `rollback NAME N`, `archive NAME [--undo]`,
 `remove NAME --yes [--conversations] [--memory]` (says where the agent is used before it asks for `--yes`),

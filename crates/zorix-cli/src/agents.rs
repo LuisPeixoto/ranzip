@@ -68,6 +68,11 @@ pub async fn agent(home: &Path, tenant: &TenantId, printer: Printer, command: Ag
         AgentCommand::List(args) => list(&hub, printer, args).await,
         AgentCommand::Show(args) => show(&hub, printer, args).await,
         AgentCommand::Create(args) => create(&hub, printer, args).await,
+        AgentCommand::Duplicate(args) => {
+            let copy = hub.duplicate_agent(&args.agent, &args.new, args.name.as_deref()).await?;
+            report(printer, "Copied as", &copy)?;
+            Ok(Exit::Done)
+        }
         AgentCommand::Edit(arg) => edit(&hub, printer, arg).await,
         AgentCommand::Import(args) => import(&hub, printer, args).await,
         AgentCommand::Export(args) => export(&hub, args).await,
@@ -240,7 +245,7 @@ async fn create(hub: &Hub, printer: Printer, args: AgentCreateArgs) -> Result<Ex
             let record = hub.skill(name).await?;
             spec.skills.push(zorix_core::SkillPin { name: record.name, hash: record.hash });
         }
-        hub.save_spec(spec, Some("created".into())).await?
+        hub.create_agent(spec, Some("created".into())).await?
     };
     report(printer, "Made", &imported)?;
     Ok(Exit::Done)
