@@ -185,3 +185,5 @@ jobs:
         run: npm run build
       - name: Clippy (desktop shell)
         run: cargo clippy -p zorix-desktop --all-targets -- -D warnings
+      - name: Test the desktop shell
+        run: cargo test -p zorix-desktop
