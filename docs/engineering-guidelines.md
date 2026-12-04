@@ -392,6 +392,8 @@ These guidelines ask for things ZORIX does not have yet. Each one is tracked, an
 | The end-to-end flows are driven only on Linux; macOS and Windows start the app and check that it loads | 2 | [#27](https://github.com/LuisPeixoto/zorix/issues/27) |
 | GitHub Sponsors have not been evaluated | 1 | [#4](https://github.com/LuisPeixoto/zorix/issues/4) |
 | Single words, suffix plurals and key/value keys on screens outside agents and runs are still written in the code | 11 | [#111](https://github.com/LuisPeixoto/zorix/issues/111) |
+| Learning, drafting and the newer ready-made agents were not run against a real model | 13 | [#144](https://github.com/LuisPeixoto/zorix/issues/144) |
+| Parts of the screens of Phase 16 were not exercised by hand, a screen reader included | 2, 11 | [#145](https://github.com/LuisPeixoto/zorix/issues/145) |
 | About 170 validation errors are English sentences, not codes, so a translated interface shows them in English | 11 | [#26](https://github.com/LuisPeixoto/zorix/issues/26) |
 | Long conversations are summarised within one run; the exchanges of earlier runs of a conversation are still dropped when the window is full | 7 | [#49](https://github.com/LuisPeixoto/zorix/issues/49) |
 | The webhook settings are in `settings.json`, the rest of the program's settings in the database | 10 | [#50](https://github.com/LuisPeixoto/zorix/issues/50) |
