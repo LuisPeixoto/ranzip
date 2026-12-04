@@ -13,14 +13,12 @@ checkpoints and a complete record, whichever model does the thinking.</p>
 
 ![ZORIX waiting for your approval before a tool changes anything](docs/images/ui-approval.png)
 
-> **Status: early development.** Phases 1 to 11 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
-> **orchestration**, **workflows**, **projects** and the **workforce**. ZORIX runs on Anthropic, OpenAI, Gemini, OpenAI-compatible servers and local
-> Ollama models. Phase 10 built the quality foundation (security fixes, fault injection, fuzzing, benchmarks, one catalogue for every interface string,
-> end-to-end and installer checks) and Phase 11 audited and completed the runtime, providers and memory (summaries of long conversations, retention,
-> an estimate before a run, attached files, watched folders, scanned PDFs read on your computer, an index for very large collections). The next phases audit
-> each remaining area against the [engineering guidelines](docs/engineering-guidelines.md) and finish what was
-> deferred, before the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)). **A cloud provider receives the conversation of a run**; use
-> `--local-only` to keep everything on your computer.
+> **Status: early development.** Phases 1 to 16 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
+> **orchestration**, **workflows**, **projects** and the **workforce**; phases 10 to 14 audited them against the
+> [engineering guidelines](docs/engineering-guidelines.md) and finished what was deferred; phase 15 widened the
+> [ways to reach a model](docs/connections.md); and phase 16 put agents, their memory and what is kept under your control. Next
+> come the interface and its languages, the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
+> **A cloud provider receives the conversation of a run**; use `--local-only` to keep everything on your computer.
 
 A model can be powerful, but the real strength is in **integration, orchestration and control**. ZORIX is the
 infrastructure under that: it decides what a model may see, what it may do, when a person must say yes, and it records
@@ -34,6 +32,11 @@ everything. It is not tied to one model or provider, and the core does not know 
   The answer is bound to the exact tool and arguments (by hash), can be given once, and survives closing the program.
 - **Survives crashes.** State is saved after every step in SQLite. A stopped execution continues from its checkpoint; a
   finished tool is never run twice, and one that cannot safely be repeated asks you first.
+- **You decide how much each agent asks.** Four [levels](docs/agents.md#what-it-may-do-without-asking), from *only suggests* to
+  *trusted*, with exceptions per tool, and *approve and don't ask again* on an approval. Its MCP servers, tools, websites and
+  folders are [chosen on one screen](docs/agents.md#choosing-what-it-may-do-in-the-app), with what they add up to in a sentence.
+- **Delete what you want.** Runs, conversations, agents, workflows, evaluations, memories and providers; the
+  [content goes from the database file](docs/persistence.md#deleting-runs), and only dates and cost stay, so a budget is not reset.
 - **Everything is recorded.** Ordered, replayable events; a summary of model, tools, timings and usage; trace spans that
   follow the OpenTelemetry GenAI names (and can go to your own collector, off by default); secrets redacted from events and logs.
 - **Model agnostic.** The loop talks to a small `ModelGateway` contract. [Anthropic, OpenAI, Gemini, compatible servers and
@@ -60,7 +63,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 - **Work that runs by itself and stops for you.** [Workflows](docs/workflows.md) join triggers (a schedule, a webhook, an event), agents, conditions and approvals into a graph you draw. They are
   versioned, a test run asks before every action, a step that sends without asking is confirmed when you publish, an approval is bound to exactly what you were shown, and a budget per day, week or month stops them from spending more.
 - **Tasks that your agents pick up.** [Projects](docs/projects.md) hold tasks for you and your agents on a board, a list and a timeline. Moving an agent's task to *In progress* starts its run, a finished
-  run lands in *Review* with its answer, boards take lanes of your own, tasks can repeat, and a project's manager plans through tools that always ask you first.
+  run lands in *Review* with its answer, boards take lanes of your own, tasks can repeat, and a project's manager plans through tools that ask before they change anything.
 - **A workforce with a leash you set.** [Workers](docs/workforce.md) are your agents with a role, a department and someone to answer to. Five levels of autonomy, a weekly budget and a time for each task decide
   what a worker does without asking; tools that always ask still ask. A virtual manager plans the week and writes the Friday report, on a schedule that is off until you turn it on.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
