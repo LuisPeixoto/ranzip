@@ -94,6 +94,8 @@ impl SqliteRepository {
             crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
+        // Every step of a run rewrites it: what that frees is overwritten, so a deleted run leaves no earlier copy behind.
+        conn.pragma_update(None, "secure_delete", "ON").map_err(storage)?;
         schema::migrate(&mut conn).map_err(Error::Storage)?;
         Ok(Self { conn: Arc::new(Mutex::new(conn)) })
     }

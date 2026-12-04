@@ -31,6 +31,7 @@ impl SqliteCalibration {
         }
         let mut conn = Connection::open(path).map_err(storage)?;
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(storage)?;
+        conn.pragma_update(None, "secure_delete", "ON").map_err(storage)?;
         crate::schema::migrate(&mut conn).map_err(Error::Storage)?;
         let known = {
             let mut stmt = conn.prepare("SELECT model, factor, samples FROM token_calibration").map_err(storage)?;

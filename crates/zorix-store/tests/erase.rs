@@ -456,3 +456,15 @@ async fn deleting_a_workflow_leaves_nothing_of_it_and_the_others_alone() {
     }
     assert!(store.run(&tenant(), kept.id).await.unwrap().is_some());
 }
+
+#[tokio::test]
+async fn no_old_copy_of_a_deleted_run_is_left_in_the_free_space_of_the_file() {
+    // The engine rewrites a run at every step and the next run moves it about: what those writes free has to be overwritten too,
+    // not only what the deletion itself removes.
+    let w = world();
+    let marker = "wombat-sixty-marker";
+    let done = run(&w, request(&format!("What is 4+4? {marker}"), None), false).await;
+    let after = run(&w, request("What is 5+5?", None), false).await;
+    w.retention.erase(&tenant(), &[done.id, after.id]).await.unwrap();
+    assert!(!on_disk(w.dir.path(), marker), "the text is gone from the file and its log");
+}
