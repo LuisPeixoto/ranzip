@@ -93,7 +93,7 @@
                 </span>
                 {#if store.needsYou[run.id]}<Badge tone="warn" dot>{t("runsPage.needsYouInThe")}</Badge>{/if}
                 <StatusBadge state={run.state} />
-                <span class="tnum w-20 shrink-0 text-right text-xs text-muted">{ago(run.created_at, store.now)}</span>
+                <span class="tnum min-w-20 shrink-0 text-right text-xs whitespace-nowrap text-muted">{ago(run.created_at, store.now)}</span>
               </button>
               <IconButton label={t("runsPage.deleteRun", { prompt: shorten(run.request.prompt, 60) })} icon="trash" size="sm" onclick={() => ask([run])} />
             </li>
