@@ -271,6 +271,19 @@ impl MemoryOrigin {
     }
 }
 
+/// Something learning did to a memory.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryChange {
+    /// The memory.
+    pub item: MemoryId,
+    /// `added`, `reinforced`, `corrected`, `proposed` or `approved`.
+    pub kind: String,
+    /// The run it happened after; absent when a person did it or the run was deleted.
+    pub execution_id: Option<ExecutionId>,
+    /// When.
+    pub at: Timestamp,
+}
+
 /// What to remember.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct NewMemory {
@@ -754,6 +767,20 @@ pub trait MemoryStore: Send + Sync {
         since: Timestamp,
         now: Timestamp,
     ) -> Result<u64>;
+
+    // ---- the graph of what is remembered (ADR-0085) ----
+
+    /// The pairs of memories that were said to be about each other.
+    async fn memory_links(&self, tenant: &TenantId) -> Result<Vec<(MemoryId, MemoryId)>>;
+    /// When learning added, confirmed, corrected or proposed each memory that still exists, oldest first.
+    async fn memory_changes(&self, tenant: &TenantId) -> Result<Vec<MemoryChange>>;
+    /// The vector of `model` for each of these memories that has one.
+    async fn memory_vectors(
+        &self,
+        tenant: &TenantId,
+        model: &str,
+        ids: &[MemoryId],
+    ) -> Result<Vec<(MemoryId, Vec<f32>)>>;
 
     // ---- search ----
 
