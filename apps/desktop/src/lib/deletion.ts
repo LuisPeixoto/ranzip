@@ -1,6 +1,6 @@
 // What a deletion says to the person (ADR-0086): what went, and why the rest stayed.
 import type { AgentUses, EraseReport, KeepReason, ProviderRemoval, WorkflowUses } from "./api.ts";
-import { type Key, t } from "./i18n/index.ts";
+import { fmt, type Key, t } from "./i18n/index.ts";
 
 const WHY: Record<KeepReason, Key> = {
   missing: "deletion.why.missing",
@@ -22,7 +22,7 @@ export function eraseSummary(report: EraseReport): { done: string | null; left: 
 
 /** What the dialog that removes a provider says: what goes, what stays, and where it is used. */
 export function providerSummary(removal: ProviderRemoval): { gone: string[]; kept: string[]; warning: string | null } {
-  const list = (names: string[]) => names.join(", ");
+  const list = (names: string[]) => fmt.series(names);
   const gone = [removal.built_in ? t("deletion.provider.goneBuiltIn") : t("deletion.provider.gone")];
   if (removal.accounts.length) gone.push(t("deletion.provider.accounts", { count: removal.accounts.length, names: list(removal.accounts) }));
   if (removal.key) gone.push(t("deletion.provider.key"));
@@ -40,7 +40,7 @@ export function agentSummary(
   uses: AgentUses,
   choices: { conversations: boolean; memory: boolean },
 ): { gone: string[]; kept: string[]; warning: string | null; blocked: boolean } {
-  const list = (names: string[]) => names.join(", ");
+  const list = (names: string[]) => fmt.series(names);
   if (uses.reports.length || uses.leads) {
     const why = uses.reports.length
       ? t("deletion.agent.blockedReports", { names: list(uses.reports) })
@@ -67,7 +67,7 @@ export function workflowSummary(uses: WorkflowUses): { gone: string[]; kept: str
   const gone = [t("deletion.workflow.gone")];
   if (uses.runs) gone.push(t("deletion.workflow.runs", { count: uses.runs }));
   const warnings: string[] = [];
-  if (uses.used_by.length) warnings.push(t("deletion.workflow.usedBy", { names: uses.used_by.join(", ") }));
+  if (uses.used_by.length) warnings.push(t("deletion.workflow.usedBy", { names: fmt.series(uses.used_by) }));
   if (uses.active) warnings.push(t("deletion.stillGoing", { count: uses.active }));
   return { gone, kept: [t("deletion.workflow.keptNumbers")], warning: warnings.join(" ") || null };
 }

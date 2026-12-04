@@ -2,7 +2,7 @@
 // and small readable texts. Pure, tested in workflow.test.ts. It decides nothing the Rust side does not check again on save.
 import type { Day, RunStateName, StepKind, StepKindName, StepStateName, WfBar, WfEdge, WfRun, WfStep, When, WorkflowSpec } from "./api.ts";
 import { LANE_NAME } from "./project.ts";
-import { t as tr } from "./i18n/index.ts";
+import { fmt, t as tr } from "./i18n/index.ts";
 
 export const NODE_W = 188;
 export const NODE_H = 68;
@@ -116,8 +116,8 @@ export function describeWhen(when: When): string {
   if (set.size === 0 || set.size === 7) who = tr("workflow.daily");
   else if (set.size === 5 && WEEKDAYS.every((d) => set.has(d))) who = tr("workflow.weekdays");
   else if (set.size === 1) who = DAY_NAMES[[...set][0]][1];
-  else who = DAYS.filter((d) => set.has(d)).map((d) => DAY_NAMES[d][0]).join(", ");
-  return `${who} ${when.times.join(", ")}`;
+  else who = fmt.series(DAYS.filter((d) => set.has(d)).map((d) => DAY_NAMES[d][0]));
+  return `${who} ${fmt.series(when.times)}`;
 }
 
 /** The text of a trigger's chip, or null for a step that is not a trigger. */

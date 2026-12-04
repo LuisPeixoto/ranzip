@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
     import { json } from "../format.ts";
   import { integrations } from "../stores/integrations.svelte.ts";
@@ -159,7 +159,7 @@
               ...(preview.url ? [{ key: t("approvalCard.remote"), value: `${text("remote")} · ${preview.url}`, mono: true }] : []),
               { key: t("approvalCard.branch"), value: preview.new_on_remote ? t("approvalCard.newOnTheRemote", { branch: preview.branch }) : preview.branch, mono: true },
               ...(preview.commit ? [{ key: t("approvalCard.commit"), value: `${preview.commit.slice(0, 7)} ${preview.subject ?? ""}`, mono: true }] : [{ key: t("approvalCard.message"), value: text("message") }]),
-              { key: t("approvalCard.files"), value: [...preview.files, ...(preview.new_files ?? []).map((f) => t("approvalCard.newFile", { file: f }))].join(", "), mono: true },
+              { key: t("approvalCard.files"), value: fmt.series([...preview.files, ...(preview.new_files ?? []).map((f) => t("approvalCard.newFile", { file: f }))]), mono: true },
             ]}
           />
         </div>

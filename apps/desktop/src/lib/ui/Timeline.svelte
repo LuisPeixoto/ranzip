@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../i18n/index.ts";
+  import { fmt, t } from "../i18n/index.ts";
   import type { Snippet } from "svelte";
 
   import type { TaskView } from "../api.ts";
@@ -80,14 +80,14 @@
           <button
             type="button"
             onclick={() => onopen(task.key)}
-            aria-label={t("ui.timeline.doneFromTo", { key: task.key, title: task.title, progress: task.progress, from: dayLabel(dayText(bar.start)), to: dayLabel(dayText(bar.end)) })}
+            aria-label={t("ui.timeline.doneFromTo", { key: task.key, title: task.title, progress: fmt.percent(task.progress / 100), from: dayLabel(dayText(bar.start)), to: dayLabel(dayText(bar.end)) })}
             class={cn("absolute top-2 z-0 flex h-6.5 items-center gap-1.5 overflow-hidden rounded-lg border px-2 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-accent/60", BAR[bar.tone].box)}
             style:left="{bar.left * 100}%"
             style:width="max({bar.width * 100}%, 4.5rem)"
           >
             <span class={cn("absolute inset-y-0 left-0", BAR[bar.tone].fill)} style:width="{task.progress}%"></span>
             {#if avatar}<span class="relative inline-flex">{@render avatar(bar.view)}</span>{/if}
-            <span class="tnum relative">{task.progress}%</span>
+            <span class="tnum relative">{fmt.percent(task.progress / 100)}</span>
           </button>
         </div>
       </div>

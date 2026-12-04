@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import type { TaskView } from "../../api.ts";
   import { type BoardLane, PRIORITY, type SortBy, cardStatus, laneOf, dayLabel, dueLabel, sortTasks } from "../../project.ts";
   import { projects } from "../../stores/projects.svelte.ts";
@@ -86,7 +86,7 @@
               </td>
               <td class="px-3.5 py-2.5"><Badge tone={laneOf(lanes, task).tone}>{laneOf(lanes, task).name}</Badge></td>
               <td class="w-40 px-3.5 py-2.5">
-                <span class="flex items-center gap-2"><Sparkbar value={task.progress} max={100} label={t("common.progress")} class="flex-1" /><span class="tnum w-9 text-right text-xs text-muted">{task.progress}%</span></span>
+                <span class="flex items-center gap-2"><Sparkbar value={task.progress} max={100} label={t("common.progress")} class="flex-1" /><span class="tnum w-9 text-right text-xs text-muted">{fmt.percent(task.progress / 100)}</span></span>
               </td>
               <td class="px-3.5 py-2.5 whitespace-nowrap">
                 {#if due && task.state !== "done"}

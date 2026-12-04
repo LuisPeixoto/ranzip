@@ -1,6 +1,6 @@
 <script lang="ts">
   import { type CatalogueDiff, applyCatalogue, checkCatalogue, errorText } from "../../api.ts";
-  import { t } from "../../i18n/index.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import { providerAccounts } from "../../stores/providers.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Callout, Modal } from "../../ui/index.ts";
@@ -44,7 +44,7 @@
     }
   }
 
-  const price = (p: number | null) => (p === null ? t("connect.priceUnknown") : `$${p.toFixed(2)}`);
+  const price = (p: number | null) => (p === null ? t("connect.priceUnknown") : fmt.price(p));
 </script>
 
 <Modal bind:open title={t("connect.updateCatalogue")} icon="refresh" size="lg">

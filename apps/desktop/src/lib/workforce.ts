@@ -82,7 +82,7 @@ export function limitsSentence(w: Pick<WorkerView["worker"], "autonomy" | "weekl
   }
   if (w.still_ask.length === 0) return first;
   const names = w.still_ask.map(stillAskName);
-  const what = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const what = fmt.list(names);
   return t("workforce.writesToStillAsk", { first, what });
 }
 
@@ -103,8 +103,8 @@ export function cardFigures(v: Pick<WorkerView, "figures" | "worker" | "own" | "
   const tasks: Figure = [String(f.tasks), f.tasks === 1 ? "task" : "tasks"];
   const week: Figure = [money(f.week_micros), "week"];
   if (v.worker.manager) return [tasks, [onTimeText(f.on_time_done, f.on_time_all), t("workforce.onTime")], week];
-  if (f.waiting > 0) return [tasks, [String(f.waiting), "waiting"], week];
-  if (v.own.eval !== null && v.reports.length === 0) return [tasks, [evalText(v.own.eval), "eval"], week];
+  if (f.waiting > 0) return [tasks, [fmt.number(f.waiting), t("workforce.waitingCaption")], week];
+  if (v.own.eval !== null && v.reports.length === 0) return [tasks, [evalText(v.own.eval), t("workforce.eval")], week];
   return [tasks, [onTimeText(f.on_time_done, f.on_time_all), t("workforce.onTime")], week];
 }
 
@@ -113,7 +113,7 @@ export function spendDelta(now: number, before: number): { text: string; tone: U
   if (before <= 0) return null;
   const change = Math.round(((now - before) / before) * 100);
   if (change === 0) return null;
-  return { text: `${change > 0 ? "▲" : "▼"} ${Math.abs(change)}%`, tone: change > 0 ? "warn" : "ok" };
+  return { text: `${change > 0 ? "▲" : "▼"} ${fmt.percent(Math.abs(change) / 100)}`, tone: change > 0 ? "warn" : "ok" };
 }
 
 export const STATUS_TEXT: Record<string, string> = { ok: t("common.working"), warn: t("common.waitingForYou"), err: t("common.stopped") };

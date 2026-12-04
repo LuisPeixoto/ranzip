@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
+  import { parseNumber, numberField } from "../../numbers.ts";
   import { type AutonomyLevel, type WorkerKind, type WorkerView, errorText, workerEdit, workerHire } from "../../api.ts";
   import { usdToMicros } from "../../project.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -52,7 +53,7 @@
   const budgetError = $derived(
     money_ === undefined ? t("workforce.hireWorkerModal.writeAnAmountIn") : cap !== null && money_ === null ? t("workforce.hireWorkerModal.hasAWeeklyBudget", { name: boss?.name, budget: money(cap) }) : cap !== null && money_ !== null && money_ > cap ? t("workforce.hireWorkerModal.upToTheBudget", { budget: money(cap), name: boss?.name }) : null,
   );
-  const time = $derived(Number(hours));
+  const time = $derived(parseNumber(hours) ?? Number.NaN);
   const timeError = $derived(!Number.isFinite(time) || time < 1 / 60 || time > 24 ? t("workforce.hireWorkerModal.between1MinuteAnd") : null);
   const valid = $derived((worker !== null || agent !== "") && role.trim() !== "" && department !== "" && !budgetError && !timeError);
 
@@ -68,8 +69,8 @@
       reportsTo = w?.reports_to ?? "";
       manager = w?.manager ?? false;
       level = w?.autonomy ?? overview?.settings.default_level ?? "ask";
-      budget = w?.weekly_budget_micros ? String(w.weekly_budget_micros / 1_000_000) : "";
-      hours = w ? String(w.task_time_ms / 3_600_000) : "2";
+      budget = w?.weekly_budget_micros ? numberField(w.weekly_budget_micros / 1_000_000) : "";
+      hours = w ? numberField(w.task_time_ms / 3_600_000) : "2";
     },
   );
 

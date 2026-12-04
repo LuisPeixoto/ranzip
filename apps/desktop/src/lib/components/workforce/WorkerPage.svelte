@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
+  import { parseNumber, numberField } from "../../numbers.ts";
   import { type OrgReport, errorText, workerFire, workerPlan, workerReport } from "../../api.ts";
   import { dayLabel } from "../../project.ts";
   import { store } from "../../stores/runs.svelte.ts";
@@ -8,7 +9,7 @@
   import { usdToMicros } from "../../project.ts";
   import { usd } from "../../shell.ts";
   import { Avatar, AutonomyDial, Badge, Button, Callout, Chip, EmptyState, Icon, Input, LogStream, Markdown, MetricTile, ToggleRow, ConfirmDelete } from "../../ui/index.ts";
-  import { STATUS_TEXT, evalText, levelsUnder, limitsSentence, money, onTimeText, spendDelta } from "../../workforce.ts";
+  import { STATUS_TEXT, evalText, levelsUnder, limitsSentence, money, onTimeText, spendDelta, levelLabel } from "../../workforce.ts";
   import AssignTaskModal from "./AssignTaskModal.svelte";
   import HireWorkerModal from "./HireWorkerModal.svelte";
 
@@ -37,7 +38,7 @@
     if (key === seen) return;
     seen = key;
     level = w.autonomy;
-    budget = w.weekly_budget_micros ? String(w.weekly_budget_micros / 1_000_000) : "";
+    budget = w.weekly_budget_micros ? numberField(w.weekly_budget_micros / 1_000_000) : "";
     minutes = String(Math.round(w.task_time_ms / 60_000));
     patterns = [...w.still_ask];
   });
@@ -54,7 +55,7 @@
   });
 
   const micros = $derived(usdToMicros(budget));
-  const time = $derived(Number(minutes));
+  const time = $derived(parseNumber(minutes) ?? Number.NaN);
   const capError = $derived.by(() => {
     const cap = boss?.worker.weekly_budget_micros ?? null;
     if (micros === undefined) return tr("workforce.workerPage.writeAnAmountIn");
@@ -163,7 +164,7 @@
         <MetricTile icon="kanban" label={tr("common.tasks")} value={String(view.figures.tasks)} detail={tr("workforce.workerPage.itsOwn", { count: view.own.tasks })} color={1} />
         <MetricTile icon="clock" label={tr("common.onTime")} value={onTimeText(view.figures.on_time_done, view.figures.on_time_all).replace("%", "")} unit={view.figures.on_time_all > 0 ? "%" : undefined} detail={view.figures.on_time_all > 0 ? tr("workforce.workerPage.lastThirtyDays", { done: view.figures.on_time_done, all: view.figures.on_time_all }) : tr("workforce.workerPage.noDueTask")} color={2} />
         <MetricTile icon="flask" label={tr("workforce.workerPage.evalScore")} value={evalText(view.own.eval)} detail={view.own.eval === null ? tr("workforce.workerPage.noEvaluation", { name: view.name }) : tr("workforce.workerPage.latestEvaluation")} color={3} />
-        <MetricTile icon="dollar" label={tr("workforce.workerPage.spendThisWeek")} value={usd(view.own.week_micros).replace(/\.00$/, "")} {delta} detail={w.weekly_budget_micros !== null ? tr("workforce.workerPage.ofBudget", { budget: money(w.weekly_budget_micros) }) : tr("workforce.workerPage.noBudget")} series={detail?.spend_days} seriesLabel={tr("workforce.workerPage.spendSeries")} color={4} />
+        <MetricTile icon="dollar" label={tr("workforce.workerPage.spendThisWeek")} value={fmt.dollars(view.own.week_micros / 1_000_000)} {delta} detail={w.weekly_budget_micros !== null ? tr("workforce.workerPage.ofBudget", { budget: money(w.weekly_budget_micros) }) : tr("workforce.workerPage.noBudget")} series={detail?.spend_days} seriesLabel={tr("workforce.workerPage.spendSeries")} color={4} />
       </div>
 
       <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -248,7 +249,7 @@
                   <button type="button" class="flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/60" onclick={() => workforce.openWorker(slug)}>
                     <Avatar emoji={r.avatar.emoji} color={r.avatar.color} image={r.avatar.image} status={r.status} size="sm" />
                     <span class="min-w-0 flex-1 text-sm"><b class="font-medium">{r.name}</b> <span class="text-muted">{r.worker.role}</span></span>
-                    <Badge tone={r.worker.autonomy === "suggest" ? "muted" : r.worker.autonomy === "ask" ? "info" : "accent"}>{r.worker.autonomy[0].toUpperCase() + r.worker.autonomy.slice(1)}</Badge>
+                    <Badge tone={r.worker.autonomy === "suggest" ? "muted" : r.worker.autonomy === "ask" ? "info" : "accent"}>{levelLabel(r.worker.autonomy)}</Badge>
                   </button>
                 {/if}
               {/each}

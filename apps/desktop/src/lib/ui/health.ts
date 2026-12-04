@@ -1,7 +1,7 @@
 // The pure parts of HealthGrid: what order cells appear in and how a day of history reads aloud.
 
 import type { PillState } from "./StatusPill.svelte";
-import { t } from "../i18n/index.ts";
+import { fmt, t } from "../i18n/index.ts";
 
 /** One bar of the 24-hour strip, one per hour: fine, degraded, failing, or no data. */
 export type HealthBar = "ok" | "warn" | "err" | "none";
@@ -43,5 +43,5 @@ export function describeDay(history: readonly HealthBar[]): string {
   if (count("warn")) parts.push(t("ui.health.degraded", { count: count("warn") }));
   if (count("err")) parts.push(t("ui.health.failing", { count: count("err") }));
   if (count("none")) parts.push(t("ui.health.withoutData", { count: count("none") }));
-  return t("ui.health.last24Hours", { summary: parts.join(", ") });
+  return t("ui.health.last24Hours", { summary: fmt.series(parts) });
 }

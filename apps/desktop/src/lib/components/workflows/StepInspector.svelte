@@ -5,26 +5,7 @@
   import { type Day, type HostInfo, type StepKind, type WfStepHistory, type Who, type WorkflowSpec, errorText, workflowStepHistory, workflowWebhook } from "../../api.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Callout, Chip, Field, Icon, IconButton, Input, Segmented, Select, Switch, Textarea, ToggleRow } from "../../ui/index.ts";
-  import {
-    DAYS,
-    type Known,
-    NODE_TEXT,
-    NODE_TINT,
-    type Unit,
-    WEEKDAYS,
-    disconnect,
-    fromUnit,
-    connect,
-    kindInfo,
-    kindLine,
-    ms,
-    patchStep,
-    reaches,
-    relabel,
-    removeStep,
-    showOptions,
-    toUnit,
-  } from "../../workflow.ts";
+  import { DAYS, type Known, NODE_TEXT, NODE_TINT, type Unit, WEEKDAYS, disconnect, fromUnit, connect, kindInfo, kindLine, ms, patchStep, reaches, relabel, removeStep, showOptions, toUnit, dayName } from "../../workflow.ts";
   import { store } from "../../stores/runs.svelte.ts";
 
   let {
@@ -221,7 +202,7 @@
         <div>
           <p class="mb-1.5 text-sm font-medium">{tr("common.on")}</p>
           <div class="flex flex-wrap gap-1.5" role="group" aria-label={tr("workflows.stepInspector.days")}>
-            {#each DAYS as day (day)}<Chip selected={kind.when.days.includes(day)} onclick={() => toggleDay(day)}>{day[0].toUpperCase() + day.slice(1)}</Chip>{/each}
+            {#each DAYS as day (day)}<Chip selected={kind.when.days.includes(day)} onclick={() => toggleDay(day)}>{dayName(day)}</Chip>{/each}
           </div>
           <p class="mt-1.5 text-xs text-muted">{kind.when.days.length === 0 ? tr("workflows.stepInspector.everyDay") : ""}</p>
         </div>

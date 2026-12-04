@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
+  import { parseNumber } from "../../numbers.ts";
   import { type RetentionReport, errorText, retentionPreview, retentionRun } from "../../api.ts";
   import { settingsStore } from "../../stores/appSettings.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -25,7 +26,7 @@
     }
   });
 
-  const parsed = $derived(days.trim() === "" ? null : Number(days));
+  const parsed = $derived(parseNumber(days));
   const valid = $derived(parsed === null || (Number.isInteger(parsed) && parsed >= 1 && parsed <= 3650));
   const changed = $derived(
     settingsStore.value !== null && ((parsed ?? null) !== settingsStore.value.retention.days || mode !== settingsStore.value.retention.mode),

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
   import { type AutonomyLevel, type OrgPreview, type OrgPreviewRow, type OrgRowChange, errorText, orgExport, orgImport, orgImportPreview } from "../../api.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { levelLabel, money } from "../../workforce.ts";
@@ -138,7 +138,7 @@
         </tbody>
       </table>
     </div>
-    {#if preview.new_departments.length > 0}<p class="mt-3 text-sm text-muted">{tr("workforce.import.newDepartments", { names: preview.new_departments.join(", ") })}</p>{/if}
+    {#if preview.new_departments.length > 0}<p class="mt-3 text-sm text-muted">{tr("workforce.import.newDepartments", { names: fmt.series(preview.new_departments) })}</p>{/if}
     <div class="mt-3">
       {#if bad.length > 0}
         <Callout tone="warn" title={tr("workforce.import.fixRows", { count: bad.length })}>{tr("workforce.import.neverCreated")}</Callout>

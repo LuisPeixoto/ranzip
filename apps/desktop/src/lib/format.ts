@@ -1,6 +1,6 @@
 // Turning engine data into words and short strings. Pure functions, tested in format.test.ts.
 import type { ExecEvent, ExecutionState } from "./api.ts";
-import { t } from "./i18n/index.ts";
+import { fmt, t } from "./i18n/index.ts";
 
 export type Tone = "ok" | "warn" | "err" | "info" | "muted";
 
@@ -51,7 +51,7 @@ export function duration(ms: number | null | undefined): string {
   if (ms == null) return "–";
   if (ms < 1000) return t("format.ms", { value: Math.round(ms) });
   const seconds = ms / 1000;
-  if (seconds < 60) return t("format.s", { value: seconds < 10 ? seconds.toFixed(1) : Math.round(seconds) });
+  if (seconds < 60) return t("format.s", { value: seconds < 10 ? fmt.number(seconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : fmt.number(Math.round(seconds)) });
   const minutes = Math.floor(seconds / 60);
   return t("format.minS", { m: minutes, s: Math.round(seconds % 60) });
 }
@@ -77,6 +77,9 @@ export function elapsed(at: number, now: number = Date.now()): string {
   if (hours < 24) return t("format.h", { value: hours });
   return t("format.d", { value: Math.floor(hours / 24) });
 }
+
+/** The day a timestamp holds when it stands for a date a person chose (an expiry), as `YYYY-MM-DD`: read in UTC, as it was stored. */
+export const calendarDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 export function shorten(text: string, max: number): string {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -189,7 +192,7 @@ export const isNoise = (event: ExecEvent): boolean => ["execution.progress", "ex
 
 /** The names of the models that served a run, for display: `anthropic/claude-opus-5-5, ollama/qwen3:8b`. */
 export function servedBy(models: string[]): string {
-  return models.length ? models.join(", ") : "";
+  return models.length ? fmt.series(models) : "";
 }
 
 /** What a provider's key means to a person. */

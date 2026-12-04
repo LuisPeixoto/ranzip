@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
   import { errorCode, errorText, teamImport, teamRemove } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -129,7 +129,7 @@
               <div class="min-w-0 flex-1">
                 <h3 class="text-md font-semibold">{t.name}</h3>
                 <p class="mt-0.5 text-sm text-muted">{t.description}</p>
-                <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint"><Icon name="users" size={12} /> {tr("agents.teamsGallery.asks", { lead: t.lead, members: t.members.join(", ") })}</p>
+                <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint"><Icon name="users" size={12} /> {tr("agents.teamsGallery.asks", { lead: t.lead, members: fmt.series(t.members) })}</p>
               </div>
               <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
             </div>
