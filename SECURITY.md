@@ -151,7 +151,8 @@ These notes grow with each feature that handles data, files, network or permissi
 - **A cloud embeddings model receives text.** The pieces of your documents, your facts and the questions of runs are sent to it,
   so it needs an explicit opt-in, is never used by a `--local-only` run, and never replaces another model silently.
 - **Deleting is real, with limits.** Forgetting a fact or a folder deletes its rows, search entries and vectors, scrubs saved
-  run contexts, and overwrites freed pages. It cannot reach the transcript of a run that already used it, a backup you made, or
+  run contexts, and overwrites freed pages (a database from before 0.16 is rewritten once, so old copies in its free space go
+  too). It cannot reach the transcript of a run that already used it, a backup you made, or
   what a cloud provider received.
 - **One program per data folder.** The command line and the desktop app lock the folder. A database written by a newer
   version is refused rather than risked.
