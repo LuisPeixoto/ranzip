@@ -152,7 +152,7 @@
                 {#if added(entry)}
                   <Badge tone="ok" dot>{t("integrations.integrations.added")}</Badge>
                 {:else}
-                  <Button size="sm" icon="plus" aria-label={t("common.add", { name: entry.name })} onclick={() => addFrom(entry)}>{t("common.add")}</Button>
+                  <Button size="sm" icon="plus" aria-label={t("common.addNamed", { name: entry.name })} onclick={() => addFrom(entry)}>{t("common.add")}</Button>
                 {/if}
               </span>
             </div>
