@@ -36,6 +36,7 @@ impl SqliteSettingsStore {
             crate::schema::use_wal(&conn).map_err(storage)?;
             conn.pragma_update(None, "synchronous", "NORMAL").map_err(storage)?;
         }
+        conn.pragma_update(None, "secure_delete", "ON").map_err(storage)?;
         crate::schema::migrate(&mut conn).map_err(Error::Storage)?;
         Ok(Self { conn: Arc::new(Mutex::new(conn)) })
     }

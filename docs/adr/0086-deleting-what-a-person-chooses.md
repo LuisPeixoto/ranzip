@@ -24,8 +24,10 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 - **A conversation that loses its last run loses what was remembered for that conversation only**, and its name. Memories of an agent,
   of the project or of everything stay, unless the person deleting a conversation ticks the box that forgets what was remembered
   from its runs. Memories a person typed are never taken that way.
-- **The text leaves the file, not only the tables.** The connection overwrites freed pages (`secure_delete`), the search indexes are
-  optimised and the write-ahead log is truncated after a deletion.
+- **The text leaves the file, not only the tables.** Every connection to the database overwrites what it frees (`secure_delete`),
+  the one that writes runs included, since each step of a run rewrites it; the search indexes are optimised and the write-ahead
+  log is truncated after a deletion. Files written by earlier versions may still hold old copies in their free space, so the
+  database is rewritten once on the first start (schema 25).
 - **A deleted run cannot be replayed**, and the recorder of past work and the recall snapshot do nothing for it, so a job that was
   queued cannot bring its text back.
 

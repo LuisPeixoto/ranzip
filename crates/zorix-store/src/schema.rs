@@ -680,6 +680,12 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE workflow_runs ADD COLUMN erased INTEGER NOT NULL DEFAULT 0;
     ",
+    // 25: until now the runs' own connection did not overwrite what it freed. The file is rewritten once (see `scrub`), so
+    // that a run deleted from here on leaves no earlier copy of itself in free space.
+    "
+    CREATE TABLE upkeep (task TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
+    INSERT INTO upkeep (task) VALUES ('scrub');
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -718,6 +724,31 @@ pub fn migrate(conn: &mut Connection) -> Result<(), String> {
         tx.pragma_update(None, "user_version", index as u32 + 1).map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())?;
     }
+    if let Err(error) = scrub(conn) {
+        // Another program holds the file, or the disk is short of room: the next one to open it tries again.
+        tracing::warn!(%error, "the free space of the database could not be cleaned yet");
+    }
+    Ok(())
+}
+
+/// Rewrite the file once, when schema 25 asked for it, so nothing is left in its free space. Rewriting may renumber rows, so
+/// the full-text indexes that point at rows by number are built again; the task is crossed off only after that.
+fn scrub(conn: &mut Connection) -> rusqlite::Result<()> {
+    let wanted: bool =
+        conn.query_row("SELECT EXISTS (SELECT 1 FROM upkeep WHERE task = 'scrub')", [], |row| row.get(0))?;
+    if !wanted {
+        return Ok(());
+    }
+    conn.execute_batch("VACUUM")?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute_batch(
+        "INSERT INTO memory_fts (memory_fts) VALUES ('rebuild');
+         INSERT INTO operations_fts (operations_fts) VALUES ('rebuild');
+         DELETE FROM upkeep WHERE task = 'scrub';",
+    )?;
+    tx.commit()?;
+    // The log still holds the pages as they were. A reader holding it only puts this off.
+    let _ = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
     Ok(())
 }
 
@@ -727,6 +758,53 @@ mod tests {
 
     fn version(conn: &Connection) -> u32 {
         conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap()
+    }
+
+    #[test]
+    fn what_earlier_versions_left_in_free_space_is_cleaned_once_and_search_still_works() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("zorix.sqlite");
+        let marker = "wombat-sixty-marker";
+        let found = |bytes: &[u8]| bytes.windows(marker.len()).any(|w| w == marker.as_bytes());
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.pragma_update(None, "secure_delete", "OFF").unwrap();
+            for (index, sql) in MIGRATIONS.iter().enumerate().take(24) {
+                conn.execute_batch(sql).unwrap();
+                conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+            }
+            for (id, content) in [("a", format!("{marker} was here")), ("b", "the heron stays".to_string())] {
+                conn.execute(
+                    "INSERT INTO memory_items (id, tenant, scope, kind, content, content_hash, status, origin, created_at, updated_at, confirmed_at)
+                     VALUES (?1,'local','global','fact',?2,?1,'active','{}',1,1,1)",
+                    rusqlite::params![id, content],
+                )
+                .unwrap();
+            }
+            conn.execute("DELETE FROM memory_items WHERE id = 'a'", []).unwrap();
+            conn.execute_batch("INSERT INTO memory_fts (memory_fts) VALUES ('optimize')").unwrap();
+        }
+        assert!(found(&std::fs::read(&path).unwrap()), "an earlier version leaves the copy behind");
+
+        let mut conn = Connection::open(&path).unwrap();
+        super::use_wal(&conn).unwrap();
+        conn.pragma_update(None, "secure_delete", "ON").unwrap();
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(version(&conn), LATEST);
+        for name in ["zorix.sqlite", "zorix.sqlite-wal"] {
+            assert!(!std::fs::read(dir.path().join(name)).is_ok_and(|bytes| found(&bytes)), "{name}");
+        }
+        let text: String = conn
+            .query_row(
+                "SELECT m.content FROM memory_fts JOIN memory_items m ON m.rowid = memory_fts.rowid WHERE memory_fts MATCH 'heron'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(text, "the heron stays");
+        let left: i64 = conn.query_row("SELECT COUNT(*) FROM upkeep", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0, "it is done once");
     }
 
     #[test]

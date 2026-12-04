@@ -157,6 +157,14 @@ step cost and the identity of the event that started it, and none of what it hel
 its trigger does not start it a second time; lists leave it out. Opening a schema-23 database upgrades it; a program older than
 0.16 refuses the database.
 
+### Nothing deleted stays in free space (schema 25)
+
+Every connection to the database now overwrites what it frees. Before this, the one that writes runs did not, so earlier copies
+of a run could stay in the file's free space after the run was deleted. Opening a database from an earlier version therefore
+rewrites the file once (`VACUUM`), builds the two search indexes that point at rows by number again, and truncates the log. It
+needs free room of about the size of the file, and no other program holding it; when that is not so, the task stays and the next
+start tries again. A program older than 0.16 refuses the database. A test upgrades a schema-24 database.
+
 ### Records an older program cannot read (schema 21)
 
 No table changes. Projects may now have their own lanes, tasks the run that made them, and workflows period budgets and steps that make

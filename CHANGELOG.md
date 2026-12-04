@@ -24,10 +24,11 @@ project follows [Semantic Versioning](https://semver.org).
 
 - Every removal now asks the same way, saying what is deleted for good and what is kept. Connections and skills, which went without asking, ask now.
 - `zorix workflow remove` needs `--yes`, and `--stop` when a run is still going.
-- The database moves to schema 24. ZORIX 0.15 cannot open it once 0.16 has.
+- The database moves to schema 25. ZORIX 0.15 cannot open it once 0.16 has. On the first start the file is rewritten once, which needs free room of about its size; without it, ZORIX tries again later.
 
 ### Fixed
 
+- Text that had been deleted could stay readable in the free space of the database file: the connection that writes runs did not overwrite what it freed.
 - The memory switches of an agent ran side by side, and the three tools of the shared notes were named in lower case.
 - A change could fail with *database is locked* while another part of ZORIX was writing, and opening the app and the command line together right after an update could fail to bring the database up to date.
 - Chips with an icon, such as the routes on **Providers**, drew the icon above the text.
