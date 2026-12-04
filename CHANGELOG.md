@@ -7,6 +7,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Permissions for each agent** ([the guide](docs/agents.md#what-it-may-do-without-asking), [ADR-0083](docs/adr/0083-agent-permissions.md)): *only suggests*, *careful*, *reads freely* or *trusted*, with tools that always ask, always run or are turned off. New agents read freely; the agents you have stay as they were. Command line: `zorix agent permissions` and `zorix agent create --level`. The screen to edit them comes with the new access editor in this release.
 - Delete everything you make: **agents** (also archived ones, from a new *Archived* filter; the question says where the agent is used and offers deleting its conversations and memory), **workflows** and single **workflow runs**, **evaluation runs**, **records of past work**, and several **memories** at once. Teams, projects, workers and MCP servers can be deleted from their lists too. Command line: `zorix agent remove --conversations --memory`, `workflow run-delete`, `eval run-delete`, `memory forget-work` and `memory forget` with several ids ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
 - Rename and delete agent conversations, one or all of them, from the chat or with `zorix conversation`, with a choice to forget what was remembered from them.
 - Providers, keys, accounts, turned-off models, *local only* and a new catalogue are used from the next call on: the desktop app no longer asks to be restarted ([#139](https://github.com/LuisPeixoto/zorix/issues/139)).

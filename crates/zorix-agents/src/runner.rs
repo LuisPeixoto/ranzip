@@ -71,6 +71,9 @@ pub struct AgentAsk {
     pub extra_access: Vec<String>,
     /// How much the run may do without asking, when the workforce starts it (ADR-0039).
     pub autonomy: Option<zorix_core::Autonomy>,
+    /// What bounds the run besides the agent's own permissions: the runs above delegated work, or an evaluation's care
+    /// (ADR-0083). It can only make the run stricter.
+    pub bounds: Vec<Option<zorix_core::AgentPermissions>>,
 }
 
 /// Why a run could not be made.
@@ -274,6 +277,7 @@ pub async fn prepare(
     binding.team = ask.team.clone();
     binding.team_version = ask.team_version;
     binding.autonomy = ask.autonomy.clone();
+    binding.bounds = ask.bounds.clone();
     if let Some(narrow) = &ask.narrow {
         grants = grants.intersect(narrow);
     }

@@ -5,8 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 use zorix_core::{
-    AutonomyLevel, Execution, Failure, Grants, LimitKind, Permission, PolicyDecision, PolicyEngine, PolicyRequest,
-    ToolSpec,
+    AgentPermissions, Autonomy, AutonomyLevel, Execution, Failure, Grants, LimitKind, Permission, PermissionLevel,
+    PolicyDecision, PolicyEngine, PolicyRequest, ToolSpec, lists_tool,
 };
 
 /// What a rule does to the calls it matches.
@@ -82,6 +82,152 @@ fn deny(reason: String) -> PolicyDecision {
     PolicyDecision::Deny { reason }
 }
 
+/// How strict an answer is: of several, the highest wins.
+fn strictness(decision: &PolicyDecision) -> u8 {
+    match decision {
+        PolicyDecision::Allow => 0,
+        PolicyDecision::AllowUnattended { .. } => 1,
+        PolicyDecision::RequireApproval { .. } => 2,
+        PolicyDecision::Suggest { .. } => 3,
+        PolicyDecision::Deny { .. } => 4,
+    }
+}
+
+/// The stricter of two answers; of two as strict, the first.
+fn stricter(first: PolicyDecision, second: PolicyDecision) -> PolicyDecision {
+    if strictness(&second) > strictness(&first) { second } else { first }
+}
+
+/// What the levels look at in one call.
+struct Call<'a> {
+    tool: &'a ToolSpec,
+    /// What the default policy would hold for a person, apart from an explicit rule.
+    held: bool,
+    /// A call that changes something outside ZORIX's own records, or that the default holds, is what a level governs.
+    /// Asking another agent (`agents.delegate`) only hands work over, so it is left to the run's own limits.
+    governed: bool,
+}
+
+impl<'a> Call<'a> {
+    fn new(policy: &Policy, tool: &'a ToolSpec) -> Self {
+        let held = tool.requires_approval
+            || (policy.approve_destructive && tool.annotations.destructive && !tool.annotations.read_only);
+        let changes = !tool.annotations.read_only && (tool.annotations.destructive || tool.annotations.open_world);
+        Self { tool, held, governed: (changes || held) && tool.id != zorix_core::delegation::TOOL }
+    }
+
+    fn held_reason(&self) -> String {
+        if self.tool.requires_approval {
+            format!("{} asks for approval on every call.", self.tool.id)
+        } else {
+            format!("{} can change or remove data.", self.tool.id)
+        }
+    }
+
+    /// Only a person who is looking may approve it, whatever any level says.
+    fn person_only(&self) -> bool {
+        self.tool.requires_approval && self.tool.approval_by_person_only
+    }
+
+    fn ask(&self, reason: String) -> PolicyDecision {
+        PolicyDecision::RequireApproval { reason }
+    }
+
+    /// With no level at all.
+    fn by_default(&self) -> PolicyDecision {
+        if self.held { self.ask(self.held_reason()) } else { PolicyDecision::Allow }
+    }
+
+    /// The answer of one set of permissions, together with the worker's level when the workforce started the run.
+    fn answer(&self, permissions: Option<&AgentPermissions>, autonomy: Option<&Autonomy>) -> PolicyDecision {
+        match (permissions, autonomy) {
+            (None, None) => self.by_default(),
+            (None, Some(autonomy)) => self.by_autonomy(autonomy, autonomy.hold_default),
+            (Some(permissions), None) => self.by_permissions(permissions),
+            // A person chose this agent's level, so a run the workforce did not start no longer holds what both allow.
+            (Some(permissions), Some(autonomy)) => {
+                stricter(self.by_autonomy(autonomy, false), self.by_permissions(permissions))
+            }
+        }
+    }
+
+    /// What the agent's own permissions say (ADR-0083).
+    fn by_permissions(&self, permissions: &AgentPermissions) -> PolicyDecision {
+        let id = &self.tool.id;
+        if permissions.forbids(id) {
+            return deny(format!("{id} is turned off for this agent."));
+        }
+        if lists_tool(&permissions.always_ask, id) {
+            return self.ask(format!("{id} is one this agent always asks about."));
+        }
+        let unattended = |why: &str| {
+            if self.held {
+                PolicyDecision::AllowUnattended { reason: format!("{id} ran without asking: {why}.") }
+            } else {
+                PolicyDecision::Allow
+            }
+        };
+        if lists_tool(&permissions.always_allow, id) {
+            return if self.person_only() { self.by_default() } else { unattended("this agent always allows it") };
+        }
+        match permissions.level {
+            PermissionLevel::Suggest if self.governed && !self.tool.annotations.read_only => PolicyDecision::Suggest {
+                reason: format!("{id} was proposed, not run: this agent only suggests, and a person acts."),
+            },
+            PermissionLevel::Suggest | PermissionLevel::Careful => self.by_default(),
+            PermissionLevel::ReadFreely if self.tool.annotations.read_only && !self.person_only() => {
+                unattended("this agent reads freely")
+            }
+            PermissionLevel::ReadFreely => self.by_default(),
+            PermissionLevel::Trusted if self.person_only() => self.by_default(),
+            PermissionLevel::Trusted => unattended("this agent is trusted"),
+        }
+    }
+
+    /// What the level of a worker says (ADR-0039). `hold` keeps what the default holds asking, whatever the level.
+    fn by_autonomy(&self, autonomy: &Autonomy, hold: bool) -> PolicyDecision {
+        let id = &self.tool.id;
+        if autonomy.level == AutonomyLevel::Suggest && self.governed {
+            return PolicyDecision::Suggest {
+                reason: format!("{id} was proposed, not run: this worker only suggests, and a person acts."),
+            };
+        }
+        // What never loosens, at any level: a tool a person must approve, and the worker's own list.
+        if self.person_only() {
+            return self.ask(self.held_reason());
+        }
+        if !autonomy.still_ask.is_empty()
+            && let Ok(listed) = zorix_core::access::compile_access(&autonomy.still_ask)
+            && self
+                .tool
+                .all_required_permissions()
+                .iter()
+                .any(|p| p.action != zorix_core::Action::UseTool && listed.allows(p))
+        {
+            return self.ask(format!("{id} touches something this worker always asks about."));
+        }
+        match autonomy.level {
+            AutonomyLevel::Suggest => PolicyDecision::Allow,
+            AutonomyLevel::Ask if self.governed => self.ask(if self.held {
+                self.held_reason()
+            } else {
+                format!("{id} changes something, and this worker asks first.")
+            }),
+            AutonomyLevel::Ask => PolicyDecision::Allow,
+            // A run the workforce did not start gets no freedom from the level: what the default holds still asks.
+            AutonomyLevel::Notify | AutonomyLevel::Budgeted | AutonomyLevel::Full if self.held && hold => {
+                self.ask(self.held_reason())
+            }
+            AutonomyLevel::Notify | AutonomyLevel::Budgeted | AutonomyLevel::Full if self.held => {
+                PolicyDecision::AllowUnattended {
+                    reason: format!("{id} ran without asking: this worker is at {}.", autonomy.level),
+                }
+            }
+            _ => PolicyDecision::Allow,
+        }
+    }
+}
+
 impl PolicyEngine for DefaultPolicy {
     fn standing_denial(&self, tool: &ToolSpec, grants: &Grants) -> Option<String> {
         let required = tool.all_required_permissions();
@@ -104,84 +250,32 @@ impl PolicyEngine for DefaultPolicy {
 
     fn evaluate_tool_call(&self, request: &PolicyRequest<'_>) -> PolicyDecision {
         let tool = request.tool;
-        let required = tool.all_required_permissions();
 
         if let Some(reason) = self.standing_denial(tool, &request.execution.grants) {
             return deny(reason);
         }
         let rule_asks = self.policy.rules.iter().find(|r| r.effect == Effect::RequireApproval && r.matches(&tool.id));
-        // What the default policy would hold for a person, apart from an explicit rule.
-        let held = tool.requires_approval
-            || (self.policy.approve_destructive && tool.annotations.destructive && !tool.annotations.read_only);
-        let held_reason = if tool.requires_approval {
-            format!("{} asks for approval on every call.", tool.id)
-        } else {
-            format!("{} can change or remove data.", tool.id)
-        };
+        let call = Call::new(&self.policy, tool);
 
-        let Some(autonomy) = request.execution.agent.as_ref().and_then(|a| a.autonomy.as_ref()) else {
-            // Not a run of the workforce: the default policy alone decides.
-            if let Some(rule) = rule_asks {
-                return PolicyDecision::RequireApproval {
-                    reason: rule
-                        .reason
-                        .clone()
-                        .unwrap_or_else(|| format!("Policy requires approval to use {}.", tool.id)),
-                };
-            }
-            if held {
-                return PolicyDecision::RequireApproval { reason: held_reason };
-            }
-            return PolicyDecision::Allow;
-        };
+        // The run's own permissions, and each of those that bound it, is asked as if it were alone with the worker's level;
+        // the strictest answer wins, so nothing is freer than any of them (ADR-0039, ADR-0083).
+        let agent = request.execution.agent.as_ref();
+        let autonomy = agent.and_then(|a| a.autonomy.as_ref());
+        let own = agent.and_then(|a| a.permissions.as_ref());
+        let bounds = agent.into_iter().flat_map(|a| a.bounds.iter().map(Option::as_ref));
+        let decision = std::iter::once(own)
+            .chain(bounds)
+            .map(|link| call.answer(link, autonomy))
+            .reduce(stricter)
+            .unwrap_or_else(|| call.by_default());
 
-        // A call that changes something outside ZORIX's own records, or that the default holds, is what a level governs.
-        // Asking another worker (`agents.delegate`) only hands work over, so it is left to the run's own limits.
-        let changes = !tool.annotations.read_only && (tool.annotations.destructive || tool.annotations.open_world);
-        let governed = (changes || held) && tool.id != zorix_core::delegation::TOOL;
-
-        if autonomy.level == AutonomyLevel::Suggest && governed {
-            return PolicyDecision::Suggest {
-                reason: format!("{} was proposed, not run: this worker only suggests, and a person acts.", tool.id),
-            };
-        }
-        // What never loosens, at any level: an explicit rule, a tool a person must approve, and the worker's own list.
-        if let Some(rule) = rule_asks {
-            return PolicyDecision::RequireApproval {
+        // An explicit rule is a floor no level loosens.
+        match (rule_asks, decision) {
+            (_, decision @ (PolicyDecision::Deny { .. } | PolicyDecision::Suggest { .. })) => decision,
+            (Some(rule), _) => PolicyDecision::RequireApproval {
                 reason: rule.reason.clone().unwrap_or_else(|| format!("Policy requires approval to use {}.", tool.id)),
-            };
-        }
-        if tool.requires_approval && tool.approval_by_person_only {
-            return PolicyDecision::RequireApproval { reason: held_reason };
-        }
-        if !autonomy.still_ask.is_empty()
-            && let Ok(listed) = zorix_core::access::compile_access(&autonomy.still_ask)
-            && required.iter().any(|p| p.action != zorix_core::Action::UseTool && listed.allows(p))
-        {
-            return PolicyDecision::RequireApproval {
-                reason: format!("{} touches something this worker always asks about.", tool.id),
-            };
-        }
-        match autonomy.level {
-            AutonomyLevel::Suggest => PolicyDecision::Allow,
-            AutonomyLevel::Ask if governed => PolicyDecision::RequireApproval {
-                reason: if held {
-                    held_reason
-                } else {
-                    format!("{} changes something, and this worker asks first.", tool.id)
-                },
             },
-            AutonomyLevel::Ask => PolicyDecision::Allow,
-            // A run the workforce did not start gets no freedom from the level: what the default holds still asks.
-            AutonomyLevel::Notify | AutonomyLevel::Budgeted | AutonomyLevel::Full if held && autonomy.hold_default => {
-                PolicyDecision::RequireApproval { reason: held_reason }
-            }
-            AutonomyLevel::Notify | AutonomyLevel::Budgeted | AutonomyLevel::Full if held => {
-                PolicyDecision::AllowUnattended {
-                    reason: format!("{} ran without asking: this worker is at {}.", tool.id, autonomy.level),
-                }
-            }
-            _ => PolicyDecision::Allow,
+            (None, decision) => decision,
         }
     }
 
@@ -308,7 +402,7 @@ mod tests {
 
     // ---- Autonomy (ADR-0039) -----------------------------------------------------------------------------------------
 
-    use zorix_core::{AgentBinding, Autonomy, AutonomyLevel};
+    use zorix_core::AgentBinding;
 
     fn with_level(level: AutonomyLevel, still_ask: &[&str]) -> Execution {
         let mut exec = execution(
@@ -610,5 +704,169 @@ mod tests {
     fn a_policy_can_be_read_from_partial_json() {
         let policy: Policy = serde_json::from_str(r#"{"allow_open_world": false}"#).unwrap();
         assert!(policy.approve_destructive && !policy.allow_open_world);
+    }
+
+    // ---- Agent permissions (ADR-0083) --------------------------------------------------------------------------------
+
+    use zorix_core::{AgentPermissions, PermissionLevel};
+
+    /// A read that the default holds for a person, as a read of a server that was not trusted to run unasked.
+    fn read_that_asks() -> ToolSpec {
+        let mut spec = ToolSpec::new("mcp.tickets.read", "Read", "reads", json!({"type": "object"}));
+        spec.annotations = ToolAnnotations { read_only: true, destructive: false, idempotent: true, open_world: true };
+        spec.requires_approval = true;
+        spec
+    }
+
+    /// An agent run with these permissions and no worker's level.
+    fn allowed_to(permissions: Option<AgentPermissions>) -> Execution {
+        let mut exec = with_level(AutonomyLevel::Ask, &[]);
+        let binding = exec.agent.as_mut().unwrap();
+        binding.autonomy = None;
+        binding.permissions = permissions;
+        exec
+    }
+
+    fn level(level: PermissionLevel) -> Option<AgentPermissions> {
+        Some(AgentPermissions::new(level))
+    }
+
+    #[test]
+    fn each_agent_level_decides_each_kind_of_call_as_the_decision_says() {
+        let policy = DefaultPolicy::default();
+        use Kind::*;
+        // (tool, then the answer with no permissions, and at Suggest, Careful, ReadFreely, Trusted)
+        let table: Vec<(&str, ToolSpec, [Kind; 5])> = vec![
+            ("a read", reader(), [Allow, Allow, Allow, Allow, Allow]),
+            ("a read that asks", read_that_asks(), [Ask, Ask, Ask, Unattended, Unattended]),
+            ("a destructive write", default_held(), [Ask, Suggest, Ask, Ask, Unattended]),
+            ("a write that asks", asks_by_itself(), [Ask, Suggest, Ask, Ask, Unattended]),
+            ("a tool only a person approves", person_only(), [Ask, Suggest, Ask, Ask, Ask]),
+            ("the agent's own bookkeeping", bookkeeping(), [Allow, Allow, Allow, Allow, Allow]),
+        ];
+        for (what, tool, expected) in table {
+            let levels = [
+                None,
+                level(PermissionLevel::Suggest),
+                level(PermissionLevel::Careful),
+                level(PermissionLevel::ReadFreely),
+                level(PermissionLevel::Trusted),
+            ];
+            for (permissions, wanted) in levels.into_iter().zip(expected) {
+                let got = kind(decide(&policy, &allowed_to(permissions.clone()), &tool));
+                assert_eq!(got, wanted, "{what} with {permissions:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_level_gives_an_agent_a_tool_or_a_resource_it_was_not_granted() {
+        let mut exec = allowed_to(level(PermissionLevel::Trusted));
+        exec.grants = Grants::none();
+        let policy = DefaultPolicy::default();
+        assert!(matches!(decide(&policy, &exec, &reader()), PolicyDecision::Deny { .. }));
+        let mut everything = AgentPermissions::new(PermissionLevel::Trusted);
+        everything.always_allow = vec!["*".into()];
+        exec.agent.as_mut().unwrap().permissions = Some(everything);
+        assert!(matches!(decide(&policy, &exec, &default_held()), PolicyDecision::Deny { .. }));
+    }
+
+    #[test]
+    fn an_exception_wins_over_the_level_and_never_over_a_person() {
+        let policy = DefaultPolicy::default();
+        let with = |level: PermissionLevel, ask: &[&str], allow: &[&str], never: &[&str]| {
+            let list = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+            allowed_to(Some(AgentPermissions {
+                level,
+                always_ask: list(ask),
+                always_allow: list(allow),
+                never: list(never),
+            }))
+        };
+        use PermissionLevel::{Careful, Suggest, Trusted};
+        let off = with(Trusted, &[], &["files.*"], &["files.write"]);
+        assert!(
+            matches!(decide(&policy, &off, &default_held()), PolicyDecision::Deny { reason } if reason.contains("turned off"))
+        );
+        let asking = with(Trusted, &["files.*"], &["files.write"], &[]);
+        assert_eq!(kind(decide(&policy, &asking, &default_held())), Kind::Ask);
+        assert_eq!(kind(decide(&policy, &asking, &reader())), Kind::Ask, "even a read that would not be held");
+        let allowed = with(Careful, &[], &["files.write", "tasks.*"], &[]);
+        assert_eq!(kind(decide(&policy, &allowed, &default_held())), Kind::Unattended);
+        assert_eq!(kind(decide(&policy, &allowed, &person_only())), Kind::Ask);
+        let one_thing = with(Suggest, &[], &["files.write"], &[]);
+        assert_eq!(kind(decide(&policy, &one_thing, &default_held())), Kind::Unattended);
+        assert_eq!(kind(decide(&policy, &one_thing, &asks_by_itself())), Kind::Suggest);
+    }
+
+    #[test]
+    fn a_rule_of_the_policy_is_a_floor_no_agent_loosens() {
+        let policy = DefaultPolicy::new(Policy {
+            rules: vec![Rule { tool: "files.*".into(), effect: Effect::RequireApproval, reason: Some("ours".into()) }],
+            ..Policy::default()
+        });
+        let mut trusted = AgentPermissions::new(PermissionLevel::Trusted);
+        trusted.always_allow = vec!["files.*".into()];
+        let exec = allowed_to(Some(trusted));
+        for tool in [reader(), default_held()] {
+            assert_eq!(decide(&policy, &exec, &tool), PolicyDecision::RequireApproval { reason: "ours".into() });
+        }
+        let suggests = allowed_to(level(PermissionLevel::Suggest));
+        assert_eq!(kind(decide(&policy, &suggests, &default_held())), Kind::Suggest, "asking would be looser");
+    }
+
+    #[test]
+    fn of_a_workers_level_and_the_agents_the_stricter_answer_wins() {
+        let policy = DefaultPolicy::default();
+        let both = |worker: AutonomyLevel, agent: PermissionLevel| {
+            let mut exec = with_level(worker, &[]);
+            exec.agent.as_mut().unwrap().permissions = level(agent);
+            exec
+        };
+        use AutonomyLevel::{Ask as Asks, Full, Suggest as Proposes};
+        use PermissionLevel::{Careful, Suggest, Trusted};
+        assert_eq!(kind(decide(&policy, &both(Full, Trusted), &default_held())), Kind::Unattended);
+        assert_eq!(kind(decide(&policy, &both(Full, Careful), &default_held())), Kind::Ask);
+        assert_eq!(kind(decide(&policy, &both(Asks, Trusted), &default_held())), Kind::Ask);
+        assert_eq!(kind(decide(&policy, &both(Proposes, Trusted), &default_held())), Kind::Suggest);
+        assert_eq!(kind(decide(&policy, &both(Full, Suggest), &default_held())), Kind::Suggest);
+        let mut listed = both(Full, Trusted);
+        listed.agent.as_mut().unwrap().autonomy.as_mut().unwrap().still_ask = vec!["write:*".into()];
+        assert_eq!(kind(decide(&policy, &listed, &default_held())), Kind::Ask, "the worker's own list still asks");
+    }
+
+    #[test]
+    fn in_a_workflow_a_level_the_person_chose_for_the_agent_is_applied() {
+        let policy = DefaultPolicy::default();
+        let mut exec = with_level(AutonomyLevel::Full, &[]);
+        exec.agent.as_mut().unwrap().autonomy.as_mut().unwrap().hold_default = true;
+        assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Ask, "without one, the default is held");
+        exec.agent.as_mut().unwrap().permissions = level(PermissionLevel::Trusted);
+        assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Unattended);
+        // The worker still bounds it.
+        exec.agent.as_mut().unwrap().autonomy.as_mut().unwrap().level = AutonomyLevel::Ask;
+        assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Ask);
+    }
+
+    #[test]
+    fn delegated_work_is_never_freer_than_any_run_above_it() {
+        let policy = DefaultPolicy::default();
+        let under = |bounds: Vec<Option<AgentPermissions>>| {
+            let mut exec = allowed_to(level(PermissionLevel::Trusted));
+            exec.agent.as_mut().unwrap().bounds = bounds;
+            exec
+        };
+        assert_eq!(kind(decide(&policy, &under(vec![]), &default_held())), Kind::Unattended);
+        assert_eq!(kind(decide(&policy, &under(vec![None]), &default_held())), Kind::Ask, "asked by a plain run");
+        let suggests = under(vec![level(PermissionLevel::Trusted), level(PermissionLevel::Suggest)]);
+        assert_eq!(kind(decide(&policy, &suggests, &default_held())), Kind::Suggest);
+        let mut never = AgentPermissions::new(PermissionLevel::Trusted);
+        never.never = vec!["files.read".into()];
+        assert!(matches!(decide(&policy, &under(vec![Some(never)]), &reader()), PolicyDecision::Deny { .. }));
+        // A run of a worker started by a workflow, asked by an agent with no level of its own: the default stays held.
+        let mut exec = under(vec![None]);
+        exec.agent.as_mut().unwrap().autonomy =
+            Some(Autonomy { hold_default: true, ..Autonomy::new(AutonomyLevel::Full) });
+        assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Ask);
     }
 }

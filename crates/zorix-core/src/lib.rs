@@ -4,6 +4,7 @@
 
 pub mod access;
 pub mod agent;
+pub mod agent_permissions;
 pub mod approval;
 pub mod ask;
 pub mod autonomy;
@@ -44,6 +45,7 @@ pub use agent::{
     SkillFile, SkillPackage, SkillPin, SkillRecord, StoredCase, Team, TeamVersion, conversation_title, model_allowed,
     shared_models, valid_skill_name, validate_model_pattern,
 };
+pub use agent_permissions::{AgentPermissions, MAX_PERMISSION_PATTERNS, PermissionLevel, lists_tool};
 pub use approval::{Approval, ApprovalDecision, ApprovalStatus, call_hash, canonical_hash};
 pub use ask::{
     ASK_TIMEOUT, Answer, CallHost, ElicitReply, FieldKind, FormField, MAX_ASKS_PER_CALL, MAX_CHOICES, MAX_FIELDS,

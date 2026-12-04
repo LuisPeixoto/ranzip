@@ -14,6 +14,8 @@ tools:
 access:
   - "http:en.wikipedia.org"
   - "http:api.crossref.org"
+permissions:
+  level: read_freely
 skills:
   - "citing-sources"
 limits:

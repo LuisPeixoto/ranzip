@@ -112,3 +112,11 @@ test("a key state has a tone and each kind of event has an icon", () => {
   assert.equal(eventIcon("execution.completed"), "check-circle");
   assert.equal(eventIcon("execution.something.new"), "info");
 });
+
+test("a call that ran without asking, or was only proposed, says so and why", () => {
+  const ran = describeEvent(event("execution.tool.unattended", { tool: "notes.put", reason: "notes.put ran without asking: this agent is trusted." }));
+  assert.equal(ran.title, "notes.put ran without asking");
+  assert.match(ran.detail, /trusted/);
+  const proposed = describeEvent(event("execution.tool.suggested", { tool: "notes.put", reason: "proposed" }));
+  assert.deepEqual([proposed.title, proposed.tone], ["notes.put was proposed, not run", "warn"]);
+});

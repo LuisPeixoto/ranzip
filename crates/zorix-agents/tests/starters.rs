@@ -7,7 +7,7 @@ use zorix_agents::skills::frontmatter::parse_skill_md;
 use zorix_agents::starters::{all, get};
 use zorix_agents::{SkillLibrary, format};
 use zorix_core::access::compile_access;
-use zorix_core::{EvalCase, Timestamp};
+use zorix_core::{AgentPermissions, EvalCase, PermissionLevel, Timestamp};
 
 #[test]
 fn there_are_five_starters_with_distinct_ids() {
@@ -112,4 +112,12 @@ fn the_starter_team_names_starters_and_its_lead_may_ask_exactly_its_members() {
     }
     assert!(!lead.spec.access.iter().any(|a| a == "agent:*"), "a starter never asks everyone");
     assert!(!desk.members.contains(&desk.lead));
+}
+
+#[test]
+fn a_starter_reads_freely_and_asks_before_it_changes_anything() {
+    for starter in all() {
+        let spec = format::parse(starter.agent).unwrap().spec;
+        assert_eq!(spec.permissions, Some(AgentPermissions::new(PermissionLevel::ReadFreely)), "{}", starter.id);
+    }
 }

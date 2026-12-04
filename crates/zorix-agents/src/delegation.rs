@@ -202,8 +202,10 @@ impl DelegationPlanner for AgentPlanner {
                 depth: parent.depth + 1,
                 // An evaluation is isolated from what agents remember, all the way down.
                 agent_memory: parent.request.metadata.contains_key(EVAL_LABEL).then_some(false),
-                // A delegated child runs at the level of the run that asked it, never freer (ADR-0039).
+                // A delegated child runs at the level of the run that asked it, never freer (ADR-0039, ADR-0083). A run that
+                // is no agent's asks as an agent with no permissions does.
                 autonomy: parent.agent.as_ref().and_then(|a| a.autonomy.clone()),
+                bounds: parent.agent.as_ref().map(|a| a.bounds_below()).unwrap_or_else(|| vec![None]),
                 ..AgentAsk::default()
             };
             let mut new = prepare(&agent, &version, ask, &*self.store, &*self.resolver).await.map_err(|e| match e {

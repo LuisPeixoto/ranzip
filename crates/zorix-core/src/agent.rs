@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::agent_permissions::AgentPermissions;
 use crate::approval::canonical_hash;
 use crate::error::{Error, Result};
 use crate::execution::Limits;
@@ -232,6 +233,9 @@ pub struct AgentSpec {
     /// What it may reach, in the syntax of [`crate::access`]: `http:HOST`, `repo:OWNER/REPO[:write]`, `db:NAME`, `mcp:SERVER`…
     #[serde(default)]
     pub access: Vec<String>,
+    /// What it may do without asking (ADR-0083). An agent without them is careful, and its versions keep their hashes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<AgentPermissions>,
     /// The models it may use.
     pub models: AgentModels,
     /// Its limits.
@@ -274,6 +278,7 @@ impl AgentSpec {
             skills: Vec::new(),
             tools: Vec::new(),
             access: Vec::new(),
+            permissions: None,
             models: AgentModels { default: default_model.into(), allowed: Vec::new() },
             limits: Limits::default(),
             memory: MemoryOptions::default(),
@@ -337,6 +342,9 @@ impl AgentSpec {
             validate_tool_pattern(pattern).map_err(Error::InvalidInput)?;
         }
         self.grants()?;
+        if let Some(permissions) = &self.permissions {
+            permissions.validate().map_err(Error::InvalidInput)?;
+        }
         if self.models.default.trim().is_empty() {
             return Err(refused("agent.model_missing", []));
         }
@@ -513,6 +521,13 @@ pub struct AgentBinding {
     /// How much the run may do without asking, when the workforce started it (ADR-0039).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autonomy: Option<crate::autonomy::Autonomy>,
+    /// What the version says the agent may do without asking (ADR-0083).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<AgentPermissions>,
+    /// What bounds the run besides its own permissions: those of every run above it when it is delegated work, and the care an
+    /// evaluation asks for. `None` is a run that had no level of its own. The strictest answer of them all wins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bounds: Vec<Option<AgentPermissions>>,
 }
 
 impl AgentBinding {
@@ -533,7 +548,23 @@ impl AgentBinding {
             team: None,
             team_version: None,
             autonomy: None,
+            permissions: version.spec.permissions.clone(),
+            bounds: Vec::new(),
         }
+    }
+
+    /// Whether the tool is turned off for this run, by its own permissions or by those that bound it.
+    pub fn forbids(&self, tool: &str) -> bool {
+        std::iter::once(&self.permissions).chain(&self.bounds).flatten().any(|p| p.forbids(tool))
+    }
+
+    /// What bounds a run this one asks for: everything that bounds this one, and its own permissions.
+    pub fn bounds_below(&self) -> Vec<Option<AgentPermissions>> {
+        let mut bounds = self.bounds.clone();
+        if !bounds.contains(&self.permissions) {
+            bounds.push(self.permissions.clone());
+        }
+        bounds
     }
 
     /// Whether a model may be used by a run with this binding.

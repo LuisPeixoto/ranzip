@@ -65,6 +65,45 @@ You calculate carefully.
 current version; a pinned skill must be in the library, which `zorix agent import FILE --skills DIR` does for you from the folders
 that `--with-skills` wrote. Unknown keys are refused, so a typo is not silently ignored.
 
+## What it may do without asking
+
+An agent's **access** says what it can reach. Its **permissions** say how often it stops to ask you before using it.
+
+| Level | What happens |
+|---|---|
+| Only suggests (`suggest`) | Nothing that changes something runs: it is recorded as a proposal and the model is told. A read that would ask still asks |
+| Careful (`careful`) | Asks before a tool that asks on every call or can change or remove data. What an agent without permissions does |
+| Reads freely (`read_freely`) | Reads run without asking, those of a server too when it says they only read; changes still ask. What a new agent gets |
+| Trusted (`trusted`) | Runs everything its access reaches without asking |
+
+Exceptions name a tool or a prefix (`mcp.tickets.*`): `always_allow` runs without asking, `always_ask` asks every time, `never`
+turns the tool off, so the model is not even told about it. `never` wins over `always_ask`, which wins over `always_allow`.
+
+```
+zorix agent permissions calc                          show them
+zorix agent permissions calc --level trusted --never git.push --always-ask "mcp.tickets.*"
+zorix agent permissions calc --forget git.push        take a tool out of the exceptions
+zorix agent permissions calc --reset                  careful again, with no exceptions
+```
+
+In the agent file:
+
+```yaml
+permissions:
+  level: read_freely
+  always_ask:
+    - "mcp.tickets.comment"
+```
+
+They apply wherever the agent runs: chat, *New run*, a task and a workflow. Some things no level loosens: a tool only a person may
+approve (such as `memory.remember`), an approval rule of the policy, and the agent's access, which a level never widens. A hired
+worker is held to the stricter of its level and the agent's; an agent asked by another is never freer than the one that asked; and
+an [evaluation](evals.md) stays careful whatever the agent says.
+
+**Think before you trust.** A *trusted* agent started by a webhook or a new ticket acts on text somebody else wrote, and nobody is
+asked. *Reads freely* relies on what a server says about its own tools; ask for that server with `always_ask` if you would rather
+check ([ADR-0083](adr/0083-agent-permissions.md)).
+
 ## Versions
 
 Saving never edits anything. It writes **version N+1**, and only when the content changed (the version's hash is the SHA-256 of
@@ -133,6 +172,7 @@ may ask) is the shortcut for that. A child run gets only what both it and its pa
 zorix agent list [--all] | show NAME [--version N] | create NAME … | edit NAME | import FILE [--as NAME] [--skills DIR] [--accept-wider]
 zorix agent export NAME [-o FILE] [--with-skills DIR] | versions NAME | diff NAME A B | rollback NAME N
 zorix agent archive NAME [--undo] | remove NAME --yes [--conversations] [--memory] | add --template NAME [--as NAME] | templates
+zorix agent permissions NAME [--level L] [--always-ask T]… [--always-allow T]… [--never T]… [--forget T]… [--reset]
 zorix skill list | show NAME | import PATH | remove NAME | gc
 zorix eval add AGENT FILE.json | list AGENT | remove AGENT CASE | run AGENT [--model M]… | runs AGENT | show RUN | compare A B
 zorix run --agent NAME [--agent-version N] [--input JSON] [narrowing flags] "…"

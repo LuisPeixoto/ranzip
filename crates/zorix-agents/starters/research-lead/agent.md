@@ -13,6 +13,8 @@ tools: []
 access:
   - "agent:researcher"
   - "agent:writer"
+permissions:
+  level: read_freely
 skills:
   - "delegating-well"
 limits:

@@ -842,6 +842,8 @@ pub enum AgentCommand {
     Archive(AgentArchiveArgs),
     /// Delete an agent with its versions and evaluation cases.
     Remove(AgentRemoveArgs),
+    /// Show or change what an agent may do without asking.
+    Permissions(AgentPermissionsArgs),
     /// Add a ready-made agent with its skills and evaluation cases.
     Add(AgentAddArgs),
     /// List the ready-made agents.
@@ -972,6 +974,35 @@ pub struct AgentCreateArgs {
     /// A skill in the library it has. Repeat for more.
     #[arg(long = "skill", value_name = "NAME")]
     pub skills: Vec<String>,
+    /// What it may do without asking: suggest, careful, read_freely (the choice for a new agent) or trusted.
+    #[arg(long, value_name = "LEVEL", value_parser = parse_permission_level, conflicts_with = "from_file")]
+    pub level: Option<zorix_core::PermissionLevel>,
+}
+
+/// Options for `agent permissions`. With none it shows them; with any it saves a new version.
+#[derive(Debug, Args)]
+pub struct AgentPermissionsArgs {
+    /// The agent's name.
+    #[arg(value_parser = parse_slug)]
+    pub agent: String,
+    /// suggest, careful, read_freely or trusted.
+    #[arg(long, value_name = "LEVEL", value_parser = parse_permission_level)]
+    pub level: Option<zorix_core::PermissionLevel>,
+    /// A tool that always asks (an id, or a prefix ending in *). Repeat for more.
+    #[arg(long = "always-ask", value_name = "TOOL", value_parser = parse_tool_pattern)]
+    pub always_ask: Vec<String>,
+    /// A tool that runs without asking. Repeat for more.
+    #[arg(long = "always-allow", value_name = "TOOL", value_parser = parse_tool_pattern)]
+    pub always_allow: Vec<String>,
+    /// A tool that is turned off. Repeat for more.
+    #[arg(long = "never", value_name = "TOOL", value_parser = parse_tool_pattern)]
+    pub never: Vec<String>,
+    /// Take a tool out of the exceptions. Repeat for more.
+    #[arg(long = "forget", value_name = "TOOL", value_parser = parse_tool_pattern)]
+    pub forget: Vec<String>,
+    /// Remove the level and every exception: the agent is careful again.
+    #[arg(long, conflicts_with_all = ["level", "always_ask", "always_allow", "never", "forget"])]
+    pub reset: bool,
 }
 
 /// Options for `agent import`.
@@ -2176,6 +2207,10 @@ fn parse_agent_slug(text: &str) -> Result<String, String> {
 
 fn parse_tool_pattern(text: &str) -> Result<String, String> {
     zorix_core::validate_tool_pattern(text).map(|()| text.to_string())
+}
+
+fn parse_permission_level(text: &str) -> Result<zorix_core::PermissionLevel, String> {
+    zorix_core::PermissionLevel::parse(text)
 }
 
 fn parse_slug(text: &str) -> Result<String, String> {

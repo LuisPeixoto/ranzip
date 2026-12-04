@@ -599,6 +599,8 @@ impl Run {
             .list()
             .into_iter()
             .filter(|spec| self.exec.grants.allows(&Permission::use_tool(&spec.id)))
+            // A tool the agent turned off is not shown to the model at all.
+            .filter(|spec| !self.exec.agent.as_ref().is_some_and(|a| a.forbids(&spec.id)))
             .map(|spec| spec.pin())
             .collect();
         self.exec.tool_pins = Some(pins);
@@ -1008,8 +1010,9 @@ impl Run {
         // A tool the execution was not shown, or whose definition changed since it was, does not run.
         if let Some(pins) = &self.exec.tool_pins {
             match pins.iter().find(|pin| pin.spec.id == call.tool) {
-                // Not granted at all: the policy below gives the usual "no permission" answer.
-                None if !self.exec.grants.allows(&Permission::use_tool(&call.tool)) => {}
+                // Not granted at all, or turned off for the agent: the policy below gives the usual answer.
+                None if !self.exec.grants.allows(&Permission::use_tool(&call.tool))
+                    || self.exec.agent.as_ref().is_some_and(|a| a.forbids(&call.tool)) => {}
                 None => {
                     let message = format!("{} was not available to this execution when it started.", call.tool);
                     return self.settle_failed(&call, message, EventKind::ToolDenied, "runtime").await;
@@ -1064,6 +1067,7 @@ impl Run {
                         "arguments": call.arguments,
                         "call_hash": hash,
                         "level": level,
+                        "permissions": self.exec.agent.as_ref().and_then(|a| a.permissions.as_ref()).map(|p| p.level),
                         "reason": reason,
                         "summary": self.engine.inner.tools.get(&call.tool).and_then(|t| t.describe_call(&call.arguments)),
                     }),
