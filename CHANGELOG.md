@@ -24,6 +24,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- The memory switches of an agent ran side by side, and the three tools of the shared notes were named in lower case.
 - A change could fail with *database is locked* while another part of ZORIX was writing, and opening the app and the command line together right after an update could fail to bring the database up to date.
 - Chips with an icon, such as the routes on **Providers**, drew the icon above the text.
 - The *Add* buttons for templates, the integrations catalogue and a few forms read *Add {name}*.
