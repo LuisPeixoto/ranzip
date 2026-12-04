@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
   import {
     type HostInfo,
     type WfDetail,
@@ -22,23 +22,7 @@
   import { workflows } from "../../stores/workflows.svelte.ts";
   import { usd } from "../../shell.ts";
   import { Badge, Button, Callout, Checkbox, Field, Icon, Input, Modal, Segmented, Select, Textarea, ToggleRow, TriggerChip, WorkflowCanvas } from "../../ui/index.ts";
-  import {
-    type History,
-    KINDS,
-    type Known,
-    NODE_TEXT,
-    NODE_TINT,
-    PALETTE_GROUPS,
-    groupLabel,
-    addStep,
-    chipKind,
-    emptyHistory,
-    kindInfo,
-    redo,
-    remember,
-    triggerLabel,
-    undo,
-  } from "../../workflow.ts";
+  import { type History, KINDS, type Known, NODE_TEXT, NODE_TINT, PALETTE_GROUPS, groupLabel, addStep, chipKind, emptyHistory, kindInfo, redo, remember, triggerLabel, undo, missingWords } from "../../workflow.ts";
   import DeleteWorkflow from "./DeleteWorkflow.svelte";
   import RunsDrawer from "./RunsDrawer.svelte";
   import StepInspector from "./StepInspector.svelte";
@@ -183,7 +167,7 @@
     try {
       const made = await workflowPublish(id, note, confirmed);
       publishing = false;
-      toast.ok(made.written ? tr("workflows.workflowEditor.publishedV", { version: made.version, value: detail?.workflow.enabled ? tr("workflows.workflowEditor.theNextTriggerUses2") : tr("workflows.workflowEditor.itIsOffTurn") }) : tr("workflows.workflowEditor.nothingChangedSinceV", { version: made.version }));
+      toast.ok(made.written ? tr("workflows.workflowEditor.publishedV", { version: made.version, next: detail?.workflow.enabled ? tr("workflows.workflowEditor.theNextTriggerUses2") : tr("workflows.workflowEditor.itIsOffTurn") }) : tr("workflows.workflowEditor.nothingChangedSinceV", { version: made.version }));
       await load();
       void workflows.refresh();
     } catch (e) {
@@ -266,7 +250,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="truncate text-xl font-semibold">{spec.name}</h1>
           <Badge tone="muted">{changed || live === null ? tr("workflows.workflowEditor.draftOfV", { nextVersion }) : tr("workflows.workflowEditor.draft")}</Badge>
-          {#if live !== null}<Badge tone={detail.workflow.enabled ? "ok" : "muted"} dot>v{live} {detail.workflow.enabled ? "live" : tr("workflows.workflowEditor.publishedOff")}</Badge>{:else}<Badge tone="muted">{tr("workflows.workflowEditor.notPublished")}</Badge>{/if}
+          {#if live !== null}<Badge tone={detail.workflow.enabled ? "ok" : "muted"} dot>v{live} {detail.workflow.enabled ? tr("workflows.workflowEditor.live") : tr("workflows.workflowEditor.publishedOff")}</Badge>{:else}<Badge tone="muted">{tr("workflows.workflowEditor.notPublished")}</Badge>{/if}
           <span class="text-xs {saving === 'error' ? 'text-err' : 'text-faint'}" aria-live="polite" title={saveError}>
             {saving === "saving" ? tr("workflows.workflowEditor.saving") : saving === "error" ? tr("workflows.workflowEditor.notSaved") : tr("workflows.workflowEditor.saved")}
           </span>
@@ -332,7 +316,7 @@
         {:else if selectedEdge}
           <div class="space-y-3 p-4">
             <p class="text-md font-semibold">{tr("workflows.workflowEditor.anArrow")}</p>
-            <p class="text-sm text-muted">{tr("workflows.workflowEditor.leadsInto", { value: titleOf(selectedEdge.from), value2: titleOf(selectedEdge.to) })}</p>
+            <p class="text-sm text-muted">{tr("workflows.workflowEditor.leadsInto", { from: titleOf(selectedEdge.from), to: titleOf(selectedEdge.to) })}</p>
             <Button
               variant="danger"
               icon="trash"
@@ -352,7 +336,7 @@
               <Callout tone="warn" title={tr("workflows.workflowEditor.notSetUpHere")}>
                 <ul class="mt-1 space-y-0.5 text-sm">
                   {#each detail.missing as m (m.step + m.name)}
-                    <li>{m.kind === "connection" ? `A ${m.name} connection` : tr("workflows.workflowEditor.the", { kind: m.kind, name: m.name })} <span class="text-muted">{tr("workflows.workflowEditor.for", { value: titleOf(m.step) })}</span></li>
+                    <li>{m.kind === "connection" ? tr("workflows.workflowEditor.aConnection", { name: m.name }) : tr("workflows.workflowEditor.the", { kind: m.kind, name: m.name })} <span class="text-muted">{tr("workflows.workflowEditor.for", { step: titleOf(m.step) })}</span></li>
                   {/each}
                 </ul>
               </Callout>
@@ -417,7 +401,7 @@
       </Field>
       {#if detail.missing.length > 0}
         <Callout tone="warn" title={tr("workflows.workflowEditor.notSetUpHere")}>
-          {tr("workflows.workflowEditor.aRunThatReaches", { value: detail.missing.map((m) => (m.kind === "connection" ? `a ${m.name} connection` : `the ${m.kind} ${m.name}`)).join(", ") })}
+          {tr("workflows.workflowEditor.aRunThatReaches", { missing: fmt.list(detail.missing.map(missingWords)) })}
         </Callout>
       {/if}
       {#if needsConfirm.length > 0}

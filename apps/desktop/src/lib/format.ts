@@ -67,6 +67,17 @@ export function ago(at: number, now: number = Date.now()): string {
   return t("format.dAgo", { value: Math.floor(hours / 24) });
 }
 
+/** How long something has been going, without "ago": `5 s`, `3 min`, `2 h`, `4 d`. For a line that says "waiting {time}". */
+export function elapsed(at: number, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 60) return t("format.s", { value: seconds });
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return t("format.min", { value: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t("format.h", { value: hours });
+  return t("format.d", { value: Math.floor(hours / 24) });
+}
+
 export function shorten(text: string, max: number): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= max ? flat : `${flat.slice(0, Math.max(0, max - 1))}…`;

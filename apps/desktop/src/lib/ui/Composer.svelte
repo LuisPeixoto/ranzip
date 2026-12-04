@@ -76,9 +76,9 @@
   ></textarea>
   <div class="flex items-center gap-2 px-2.5 pb-2.5">
     <div class="flex min-w-0 flex-1 items-center gap-2">{@render tools?.()}</div>
-    <span class="hidden items-center gap-1 text-xs text-faint sm:flex"><Kbd>↵</Kbd> send <Kbd>⇧↵</Kbd> {t("ui.composer.newLine")}</span>
+    <span class="hidden items-center gap-1 text-xs text-faint sm:flex"><Kbd>↵</Kbd> {t("ui.composer.sendHint")} <Kbd>⇧↵</Kbd> {t("ui.composer.newLine")}</span>
     {#if busy && onstop}
-      <button type="button" onclick={onstop} use:tooltip={"Stop"} aria-label={t("common.stop")} class="grid size-8 place-items-center rounded-full border border-line bg-panel-2 text-fg transition hover:bg-hover active:scale-95">
+      <button type="button" onclick={onstop} use:tooltip={t("common.stop")} aria-label={t("common.stop")} class="grid size-8 place-items-center rounded-full border border-line bg-panel-2 text-fg transition hover:bg-hover active:scale-95">
         <Icon name="stop" size={14} />
       </button>
     {:else}

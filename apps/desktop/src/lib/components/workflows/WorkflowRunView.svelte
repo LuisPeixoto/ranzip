@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { type WfRunDetail, errorText, workflowCancel, workflowRun } from "../../api.ts";
   import { ago, json, shortId } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
@@ -112,7 +113,7 @@
       </div>
       <div class="flex flex-wrap items-center gap-3">
         {#if triggerChip}<TriggerChip kind={chipKind(triggerChip.kind.type)} label={run.fired.label} />{/if}
-        <span class="text-xs text-muted">{t("workflows.workflowRunView.started", { value: ago(run.started_at, store.now) })} <span class="mono tnum">{usd(run.cost_micros)}</span></span>
+        <span class="text-xs text-muted"><Rich id="workflows.workflowRunView.started" args={{ time: ago(run.started_at, store.now) }}>{#snippet cost()}<span class="mono tnum">{usd(run?.cost_micros ?? 0)}</span>{/snippet}</Rich></span>
       </div>
       <div class="ml-auto flex items-center gap-2">
         <Button variant="ghost" icon="edit" onclick={() => store.showWorkflows("editor", run.workflow)}>{t("workflows.workflowRunView.openInEditor")}</Button>

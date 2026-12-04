@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
+  import { memoryKind, scopeWords } from "../words.ts";
   import { untrack } from "svelte";
 
   import ForgetMemories from "./ForgetMemories.svelte";
@@ -128,7 +129,7 @@
   const scopeTone = (s: string) => (s === "global" ? "accent" : s.startsWith("project:") ? "info" : s.startsWith("agent:") ? "ok" : "muted");
   // An agent's memory shows the agent's name, not its id.
   const scopeName = (m: MemoryRow) => {
-    if (!m.scope.startsWith("agent:")) return m.scope_label;
+    if (!m.scope.startsWith("agent:")) return scopeWords(m.scope);
     const card = agents.cards.find((c) => c.id === m.scope.slice(6));
     return card ? `${card.emoji} ${card.name}` : t("memory.anAgent");
   };
@@ -148,9 +149,9 @@
 
   <Tabs
     tabs={[
-      { value: "approve", label: "To approve", count: proposals + learning.waiting.length },
-      { value: "facts", label: "Facts and preferences", count: activeCount },
-      { value: "history", label: "Past work" },
+      { value: "approve", label: t("memory.tab.approve"), count: proposals + learning.waiting.length },
+      { value: "facts", label: t("memory.tab.facts"), count: activeCount },
+      { value: "history", label: t("memory.tab.history") },
       { value: "graph", label: t("memory.graph.tab") },
     ]}
     bind:value={tab}
@@ -173,11 +174,11 @@
         label={t("memory.scope")}
         bind:value={scope}
         options={[
-          { value: "all", label: "All" },
-          { value: "global", label: "Global" },
-          { value: "project", label: "Project" },
-          { value: "conversation", label: "Chat" },
-          { value: "agent", label: "Agent" },
+          { value: "all", label: t("memory.filter.all") },
+          { value: "global", label: t("memory.filter.global") },
+          { value: "project", label: t("memory.filter.project") },
+          { value: "conversation", label: t("memory.filter.conversation") },
+          { value: "agent", label: t("common.agent") },
         ]}
       />
       <label class="flex items-center gap-2 text-sm text-muted"><input type="checkbox" bind:checked={showOld} /> {t("memory.showReplacedAndExpired")}</label>
@@ -211,17 +212,17 @@
               <p class="selectable text-md leading-relaxed break-words">{m.content}</p>
               <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
                 {#if m.learned}<Badge tone="accent">{t("learning.item.badge")}</Badge>{/if}
-                <Badge tone="muted">{m.kind}</Badge>
+                <Badge tone="muted">{memoryKind(m.kind)}</Badge>
                 <Badge tone={scopeTone(m.scope)}>{scopeName(m)}</Badge>
-                {#if m.subject}<Badge tone="muted">about: {m.subject}</Badge>{/if}
-                {#if m.status === "replaced"}<Badge tone="warn" dot>replaced{m.replaced_by ? ` by ${m.replaced_by}` : ""}</Badge>{/if}
-                {#if m.status === "expired"}<Badge tone="warn" dot>expired</Badge>{/if}
+                {#if m.subject}<Badge tone="muted">{t("memory.about", { subject: m.subject })}</Badge>{/if}
+                {#if m.status === "replaced"}<Badge tone="warn" dot>{m.replaced_by ? t("memory.replacedBy", { by: m.replaced_by }) : t("memory.replaced")}</Badge>{/if}
+                {#if m.status === "expired"}<Badge tone="warn" dot>{t("memory.expired")}</Badge>{/if}
                 {#if m.status === "waiting"}<Badge tone="warn" dot>{t("learning.waiting.title")}</Badge>{/if}
                 {#if m.stale_days}<Badge tone="warn" dot>{t("memory.notConfirmedForDays", { stale_days: m.stale_days })}</Badge>{/if}
-                {#if m.valid_until && m.status === "active"}<Badge tone="muted">until {date(m.valid_until)}</Badge>{/if}
+                {#if m.valid_until && m.status === "active"}<Badge tone="muted">{t("memory.until", { date: date(m.valid_until) })}</Badge>{/if}
               </div>
               <p class="mt-2 text-xs text-faint">
-                {t("memory.addedConfirmedUsedIn", { by: m.by, value: ago(m.created_at, store.now), value2: date(m.confirmed_at), use_count: m.use_count })}
+                {t("memory.addedConfirmedUsedIn", { by: m.by, added: ago(m.created_at, store.now), confirmed: date(m.confirmed_at), count: m.use_count })}
                 <span class="mono">{m.id}</span>
               </p>
             </div>

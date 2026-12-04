@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { t } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { open as pickFile } from "@tauri-apps/plugin-dialog";
 
   import { type ConnectionKind, type DeviceStep, type SignInInfo, connectionSignIn, connectionSignInCancel, connectionSignInInfo, connectionSignInOpen, errorText } from "../../api.ts";
@@ -153,7 +154,7 @@
           <BrandLogo name={spec.logo} size={44} />
           <p class="text-base text-muted">{spec.summary}</p>
         </div>
-        <Field label={t("common.name")} hint={t("integrations.connectModal.usedInGrantsAnd")} error={taken ? "A connection with this name exists." : undefined}>
+        <Field label={t("common.name")} hint={t("integrations.connectModal.usedInGrantsAnd")} error={taken ? t("integrations.connectModal.nameTaken") : undefined}>
           {#snippet children(f)}<Input id={f.id} bind:value={name} mono invalid={taken} maxlength={32} />{/snippet}
         </Field>
         {#if signInInfo}
@@ -176,7 +177,7 @@
             {/snippet}
           </Field>
         {/each}
-        <p class="text-xs text-muted">{t("integrations.connectModal.aRunCanUse")} <span class="mono">{spec.grant}</span> {t("integrations.connectModal.onTheCommandLine")}</p>
+        <p class="text-xs text-muted"><Rich id="integrations.connectModal.aRunCanUse">{#snippet grant()}<code class="mono">{spec?.grant}</code>{/snippet}</Rich></p>
       </div>
     {:else if step === 1 && signing && signInInfo}
       <div class="space-y-4">

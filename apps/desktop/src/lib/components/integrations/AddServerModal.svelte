@@ -123,10 +123,10 @@
         </div>
         <KeyValue
           items={[
-            { key: "How", value: entry.transport.kind === "stdio" ? "A program ZORIX starts on this computer" : "A remote server" },
-            { key: "Runs", value: entry.transport.kind === "stdio" ? `${entry.transport.command} ${entry.transport.args.join(" ")}` : entry.transport.url, mono: true },
-            { key: "Sign-in", value: entry.transport.kind === "http" ? { none: "None", bearer: "A token you paste", oauth: "In your browser" }[entry.transport.auth] : null },
-            { key: "Needs", value: entry.requires },
+            { key: t("integrations.facts.how"), value: entry.transport.kind === "stdio" ? t("integrations.facts.startsHere") : t("integrations.facts.remote") },
+            { key: t("integrations.facts.runs"), value: entry.transport.kind === "stdio" ? `${entry.transport.command} ${entry.transport.args.join(" ")}` : entry.transport.url, mono: true },
+            { key: t("integrations.facts.signIn"), value: entry.transport.kind === "http" ? { none: t("integrations.facts.none"), bearer: t("integrations.facts.tokenYouPaste"), oauth: t("integrations.facts.inYourBrowser") }[entry.transport.auth] : null },
+            { key: t("integrations.facts.needs"), value: entry.requires },
           ]}
         />
         {#if entry.notes}<Callout tone="info">{entry.notes}</Callout>{/if}
@@ -134,7 +134,7 @@
         <Segmented
           label={t("integrations.addServerModal.kindOfServer")}
           bind:value={custom}
-          options={[{ value: "stdio", label: "A program on this computer" }, { value: "http", label: "A remote server" }]}
+          options={[{ value: "stdio", label: t("integrations.facts.onThisComputer") }, { value: "http", label: t("integrations.facts.remote") }]}
         />
       {/if}
       {#if isStdio}
@@ -149,7 +149,7 @@
     </div>
   {:else if step === 1}
     <div class="space-y-4">
-      <Field label={t("common.name")} hint={t("integrations.addServerModal.lowercaseLettersDigitsAnd", { value: name || 'name' })} error={taken ? "A server with this name exists." : undefined}>
+      <Field label={t("common.name")} hint={t("integrations.addServerModal.lowercaseLettersDigitsAnd", { name: name || 'name' })} error={taken ? t("integrations.addServerModal.nameTaken") : undefined}>
         {#snippet children(f)}<Input id={f.id} bind:value={name} invalid={taken} mono maxlength={32} />{/snippet}
       </Field>
       {#if entry && entry.transport.kind === "stdio"}

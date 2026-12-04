@@ -72,7 +72,7 @@
           <Stat icon="users" label={t("workforce.workforcePage.workers")} value={overview.workers.length} detail="{departments} {departments === 1 ? 'department' : 'departments'}" />
           <Stat icon="kanban" label={t("workforce.workforcePage.openTasks")} value={overview.open_tasks} detail={dueDetail} />
           <Stat icon="shield" label={t("workforce.workforcePage.waitingForPeople")} value={overview.waiting_approvals + overview.waiting_reviews} detail={waitDetail} />
-          <Stat icon="dollar" label={t("workforce.workforcePage.spendThisWeek")} value={usd(overview.week_micros).replace(/\.00$/, "")} detail={overview.budget_micros !== null ? `of ${usd(overview.budget_micros).replace(/\.00$/, "")} budget` : "no weekly budget set"} />
+          <Stat icon="dollar" label={t("workforce.workforcePage.spendThisWeek")} value={usd(overview.week_micros).replace(/\.00$/, "")} detail={overview.budget_micros !== null ? t("workforce.workforcePage.ofBudget", { budget: usd(overview.budget_micros).replace(/\.00$/, "") }) : t("workforce.workforcePage.noBudgetSet")} />
         </div>
 
         {#if empty}
@@ -84,8 +84,8 @@
             <Segmented options={tabs} bind:value={tab} label={t("workforce.workforcePage.organisationView")} />
             {#if tab === "chart"}
               <span class="flex items-center gap-4 text-xs text-muted" aria-label={t("workforce.workforcePage.legend")}>
-                <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-md border border-accent/30 bg-accent/16" aria-hidden="true"></span>agent</span>
-                <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-full border border-line-strong bg-hover" aria-hidden="true"></span>person</span>
+                <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-md border border-accent/30 bg-accent/16" aria-hidden="true"></span>{t("workforce.workforcePage.agent")}</span>
+                <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-full border border-line-strong bg-hover" aria-hidden="true"></span>{t("workforce.workforcePage.person")}</span>
               </span>
             {/if}
             {#if tab === "departments"}

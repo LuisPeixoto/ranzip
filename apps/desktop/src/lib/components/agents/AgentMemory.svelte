@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { t } from "../../i18n/index.ts";
+  import { memoryKind } from "../../words.ts";
   import { type AgentDetail, type MemoryRow, addMemory, errorText, listMemory, undoLearned, updateMemory } from "../../api.ts";
   import { ago, shortId } from "../../format.ts";
   import ForgetMemories from "../ForgetMemories.svelte";
@@ -136,7 +137,7 @@
                 <p class="selectable text-base break-words">{m.content}</p>
                 <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
                   {#if m.learned}<Badge tone="accent">{t("learning.item.badge")}</Badge>{/if}
-                  <Badge tone="muted">{m.kind}</Badge>
+                  <Badge tone="muted">{memoryKind(m.kind)}</Badge>
                   {#if !m.learned}<span>{t("agents.agentMemory.addedBy", { by: m.by })}</span> <span aria-hidden="true">·</span>
                   {:else if m.approved}<span>{t("learning.item.approved")}</span> <span aria-hidden="true">·</span>
                   {:else if m.quote}<span class="min-w-0 break-words">{t("learning.item.words", { quote: m.quote })}</span> <span aria-hidden="true">·</span>{/if}

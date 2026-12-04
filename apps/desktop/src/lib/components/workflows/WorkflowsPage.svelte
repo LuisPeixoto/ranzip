@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { t as tr } from "../../i18n/index.ts";
+  import { fmt, t as tr } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { type WfCard, type WfMissing, type WfTemplate, errorText, workflowAddTemplate, workflowCreate, workflowSetEnabled, workflowTemplates } from "../../api.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { workflows } from "../../stores/workflows.svelte.ts";
   import { Badge, Button, Callout, Drawer, EmptyState, Field, Icon, IconButton, Input, Modal, PageHeader, Stat, Switch, TriggerChip } from "../../ui/index.ts";
   import DeleteWorkflow from "./DeleteWorkflow.svelte";
-  import { barHeights, barTone, chipKind, ms, savedText, slugify } from "../../workflow.ts";
+  import { barHeights, barTone, chipKind, ms, savedText, slugify, missingWords } from "../../workflow.ts";
 
   const overview = $derived(workflows.overview);
   const cards = $derived(overview?.cards ?? []);
@@ -61,7 +62,7 @@
   }
 
   function note(missing: WfMissing[]) {
-    if (missing.length) toast.info(tr("workflows.workflowsPage.itNeedsTheEditor", { value: missing.map((m) => (m.kind === "connection" ? `a ${m.name} connection` : `the ${m.kind} ${m.name}`)).join(" and ") }));
+    if (missing.length) toast.info(tr("workflows.workflowsPage.itNeedsTheEditor", { missing: fmt.list(missing.map(missingWords)) }));
   }
 
   async function create() {
@@ -121,24 +122,24 @@
       </EmptyState>
     {:else if figures}
       <div class="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon="workflow" label={tr("workflows.workflowsPage.activeWorkflows")} value={figures.active} detail={figures.paused ? `${figures.paused} paused` : "none paused"} />
+        <Stat icon="workflow" label={tr("workflows.workflowsPage.activeWorkflows")} value={figures.active} detail={figures.paused ? tr("workflows.workflowsPage.paused", { count: figures.paused }) : tr("workflows.workflowsPage.nonePaused")} />
         <Stat
           icon="play"
           label={tr("workflows.workflowsPage.runsThisWeek")}
           value={figures.runs_week}
-          detail={figures.finished_percent === null ? "none has ended yet" : `${figures.finished_percent}% finished`}
+          detail={figures.finished_percent === null ? tr("workflows.workflowsPage.noneEnded") : tr("workflows.workflowsPage.finished", { percent: fmt.percent(figures.finished_percent / 100) })}
         />
         <Stat
           icon="shield"
           label={tr("workflows.workflowsPage.waitingForPeople")}
           value={figures.waiting}
-          detail={figures.oldest_wait_ms === null ? "nothing is waiting" : `oldest ${ms(Math.max(figures.oldest_wait_ms, 60_000))}`}
+          detail={figures.oldest_wait_ms === null ? tr("workflows.workflowsPage.nothingWaiting") : tr("workflows.workflowsPage.oldest", { time: ms(Math.max(figures.oldest_wait_ms, 60_000)) })}
         />
         <Stat
           icon="clock"
           label={tr("workflows.workflowsPage.timeSaved")}
           value={figures.saved_minutes === null ? "—" : savedText(figures.saved_minutes)}
-          detail={figures.saved_minutes === null ? "set minutes saved per run in a workflow" : "estimated, this week"}
+          detail={figures.saved_minutes === null ? tr("workflows.workflowsPage.setSaved") : tr("workflows.workflowsPage.estimated")}
         />
       </div>
 
@@ -190,10 +191,10 @@
                       </span>
                     {/if}
                   </td>
-                  <td class="px-3 py-3"><Badge tone="muted" variant="outline">{card.workflow.live_version ? `v${card.workflow.live_version}` : "draft"}</Badge></td>
+                  <td class="px-3 py-3"><Badge tone="muted" variant="outline">{card.workflow.live_version ? `v${card.workflow.live_version}` : tr("workflows.draftWord")}</Badge></td>
                   <td class="px-3 py-3">
-                    {#if card.health.kind === "waiting"}<Badge tone="warn" dot>{card.health.count} waiting</Badge>
-                    {:else if card.health.kind === "failed"}<Badge tone="err" dot>{card.health.count} failed</Badge>
+                    {#if card.health.kind === "waiting"}<Badge tone="warn" dot>{tr("workflows.workflowsPage.waitingCount", { count: card.health.count })}</Badge>
+                    {:else if card.health.kind === "failed"}<Badge tone="err" dot>{tr("workflows.workflowsPage.failedCount", { count: card.health.count })}</Badge>
                     {:else if card.health.kind === "paused"}<Badge tone="muted">{tr("common.paused")}</Badge>
                     {:else}<Badge tone="ok" dot>{tr("workflows.workflowsPage.healthy")}</Badge>{/if}
                   </td>
@@ -220,7 +221,7 @@
           </table>
         </div>
         <footer class="border-t border-line-soft bg-panel-2 px-4 py-2.5 text-xs text-muted">
-          {tr("workflows.workflowsPage.schedulesAndWebhooksRun")} <span class="mono">{tr("workflows.workflowsPage.zorixServe")}</span>.
+          <Rich id="workflows.workflowsPage.schedulesAndWebhooksRun">{#snippet command()}<code class="mono">zorix serve</code>{/snippet}</Rich>
           {#if cards.length > 0 && figures.waiting > 0}<span class="text-warn"> {tr("workflows.workflowsPage.runsAreWaitingFor", { count: figures.waiting })}</span>{/if}
         </footer>
       </section>
@@ -240,7 +241,7 @@
             <p class="mt-1 text-base text-muted">{template.description}</p>
             <div class="mt-2.5 flex flex-wrap items-center gap-2">
               {#each template.triggers as label (label)}<TriggerChip kind={label.includes("·") ? "webhook" : label.startsWith("After") ? "workflow" : "schedule"} {label} />{/each}
-              <Badge tone="muted">{template.steps} steps</Badge>
+              <Badge tone="muted">{tr("workflows.workflowsPage.steps", { count: template.steps })}</Badge>
               {#if template.group}<Badge tone="muted">{template.group}</Badge>{/if}
             </div>
           </div>

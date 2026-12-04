@@ -22,7 +22,7 @@
       error = null;
     },
   );
-  const copySlug = $derived(typed ?? suggestSlug(`${slug} copy`, agents.taken()));
+  const copySlug = $derived(typed ?? suggestSlug(`${slug}-copy`, agents.taken()));
   const slugError = $derived(!copySlug ? null : !validSlug(copySlug) ? t("agents.agentCreate.slugRules") : agents.taken().includes(copySlug) && !saving ? t("reason.agent.name_taken", { slug: copySlug }) : null);
 
   async function duplicate() {

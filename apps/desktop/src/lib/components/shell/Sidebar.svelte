@@ -64,7 +64,7 @@
       <p class="flex items-baseline justify-between text-sm text-muted"><span>{t("shell.sidebar.spendToday")}</span><span class="mono tnum text-base font-semibold text-fg">{usd(store.spentToday)}</span></p>
       <p class="mt-2 flex items-center gap-1.5 text-xs text-muted">
         <Dot tone={running > 0 ? "ok" : "muted"} live={running > 0} />
-        <span class="tnum">{running} running{busy > 0 ? ` · ${busy} ${busy === 1 ? "worker" : "workers"} busy` : ""}{waiting > 0 ? t("shell.sidebar.waitingForYou", { waiting }) : ""}</span>
+        <span class="tnum">{[t("shell.sidebar.running", { count: running }), busy > 0 ? t("shell.sidebar.workersBusy", { count: busy }) : null, waiting > 0 ? t("shell.sidebar.waitingForYou", { waiting }) : null].filter(Boolean).join(" · ")}</span>
       </p>
     </div>
   </footer>

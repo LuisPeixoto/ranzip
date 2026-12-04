@@ -101,6 +101,6 @@
   </div>
   <div class="mt-3 flex items-center justify-between">
     <Button variant="ghost" size="sm" icon="plus" onclick={() => onadd(lanes[0].id)}>{t("common.addTask")}</Button>
-    <span class="text-xs text-muted">{views.length} {views.length === 1 ? "task" : "tasks"}</span>
+    <span class="text-xs text-muted">{t("projects.projectList.tasks", { count: views.length })}</span>
   </div>
 {/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
+  import Rich from "../i18n/Rich.svelte";
   import { onDestroy, onMount } from "svelte";
 
   import {
@@ -98,13 +99,13 @@
 <div id="embeddings">
 <Card title={t("embeddings.searchByMeaning")} icon="sparkles">
   <p class="text-sm text-muted">
-    {t("embeddings.keywordSearchAlwaysWorks")} <span class="mono">ollama/all-minilm</span>.
+    <Rich id="embeddings.keywordSearchAlwaysWorks">{#snippet model()}<code class="mono">ollama/all-minilm</code>{/snippet}</Rich>
   </p>
 
   {#if info?.model}
     <div class="mt-4 flex flex-wrap items-center gap-2">
       <Badge tone="accent" dot>{info.model}</Badge>
-      {#if info.dimensions}<Badge tone="muted">{info.dimensions} dimensions</Badge>{/if}
+      {#if info.dimensions}<Badge tone="muted">{t("embeddings.dimensions", { count: info.dimensions })}</Badge>{/if}
       <Badge tone={percent === 100 ? "ok" : "warn"} dot>{t("embeddings.ofTextsEmbedded", { embedded: info.embedded, texts: info.texts, percent })}</Badge>
       {#if info.allow_cloud}<Badge tone="warn" dot>{t("embeddings.cloudAllowed")}</Badge>{/if}
     </div>
@@ -121,7 +122,7 @@
             <option value={info.model}>{t("embeddings.inUse", { model: info.model })}</option>
           {/if}
           {#each models as m (m.reference)}
-            <option value={m.reference}>{m.reference}{m.dimensions ? ` · ${m.dimensions} dims` : ""}{m.local ? t("embeddings.onThisComputer") : t("embeddings.cloud")}{m.installed ? "" : t("embeddings.notInstalled")}</option>
+            <option value={m.reference}>{[m.reference, m.dimensions ? t("embeddings.dims", { count: m.dimensions }) : null, m.local ? t("embeddings.onThisComputer") : t("embeddings.cloud"), m.installed ? null : t("embeddings.notInstalled")].filter(Boolean).join(" · ")}</option>
           {/each}
         </Select>
       {/snippet}
@@ -141,7 +142,7 @@
   {/if}
   {#each problems as problem}<p class="mt-2 text-xs text-faint">{problem}</p>{/each}
   {#if models.length === 0 && problems.length === 0}
-    <p class="mt-2 text-xs text-faint">{t("embeddings.noEmbeddingsModelFound")} <span class="mono">{t("embeddings.ollamaPullAllMinilm")}</span>.</p>
+    <p class="mt-2 text-xs text-faint"><Rich id="embeddings.noEmbeddingsModelFound">{#snippet command()}<code class="mono">ollama pull all-minilm</code>{/snippet}</Rich></p>
   {/if}
   {#if error}<div class="mt-3"><Callout tone="err">{error}</Callout></div>{/if}
 

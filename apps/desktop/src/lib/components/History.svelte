@@ -1,5 +1,7 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
+  import Rich from "../i18n/Rich.svelte";
+  import { endedWord } from "../words.ts";
   import { type Found, errorText, forgetWork, tryQuery } from "../api.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
@@ -54,7 +56,7 @@
 
 <div class="space-y-5">
   <Callout tone="info" icon="history">
-    {t("history.zorixKeepsAShort")} <span class="mono">history.search</span>{t("history.andTheySeeThe")}
+    <Rich id="history.zorixKeepsAShort">{#snippet tool()}<code class="mono">history.search</code>{/snippet}</Rich>
   </Callout>
   {#if error}<Callout tone="err">{error}</Callout>{/if}
   <form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void search(); }}>
@@ -69,7 +71,7 @@
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              {#if hit.state}<Badge tone={tone(hit.state)} dot>{hit.state}</Badge>{/if}
+              {#if hit.state}<Badge tone={tone(hit.state)} dot>{endedWord(hit.state)}</Badge>{/if}
               <span class="selectable text-md font-medium">{hit.title}</span>
             </div>
             <p class="selectable mt-1.5 text-sm text-muted">{hit.text}</p>

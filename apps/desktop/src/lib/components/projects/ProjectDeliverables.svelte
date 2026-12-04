@@ -24,7 +24,7 @@
 
   function when(at: number): string {
     const day = todayOf(at);
-    return day === todayOf(store.now) ? t("projects.projectDeliverables.today", { value: clock(at) }) : dayLabel(day);
+    return day === todayOf(store.now) ? t("projects.projectDeliverables.today", { time: clock(at) }) : dayLabel(day);
   }
 
   async function copy(text: string) {

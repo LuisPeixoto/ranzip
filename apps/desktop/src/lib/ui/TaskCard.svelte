@@ -79,7 +79,7 @@
       <span class="inline-flex items-center gap-1" aria-label="{deps} dependencies"><Icon name="link" size={12} />{deps}</span>
     {/if}
     {#if deliverables > 0}
-      <span class="inline-flex items-center gap-1"><Icon name="file-text" size={12} />{deliverables} {deliverables === 1 ? "deliverable" : "deliverables"}</span>
+      <span class="inline-flex items-center gap-1"><Icon name="file-text" size={12} />{t("ui.taskCard.deliverables", { count: deliverables })}</span>
     {/if}
     {#if status}<Badge tone={status.tone} live={status.live} class="h-4.5">{status.text}</Badge>{/if}
     {#if assignees}<span class="ml-auto inline-flex">{@render assignees()}</span>{/if}

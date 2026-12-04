@@ -44,7 +44,7 @@
   </button>
   <IconButton
     icon={modeIcon}
-    label={t("shell.toolbar.themeClickToChange", { value: MODE_LABEL[theme.mode] })}
+    label={t("shell.toolbar.themeClickToChange", { theme: MODE_LABEL[theme.mode] })}
     onclick={() => theme.cycle()}
   />
 </header>

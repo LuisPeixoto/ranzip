@@ -52,7 +52,7 @@
         <Input bind:value={note} placeholder={dirty ? t("agents.agentDefinition.whyThisChangeOptional") : t("agents.agentDefinition.noChangesYet")} aria-label={t("agents.agentDefinition.noteForTheVersion")} disabled={!dirty} />
       </div>
       <Button onclick={reset} disabled={!dirty || saving}>{t("agents.agentDefinition.discard")}</Button>
-      <Button variant="primary" icon="check" loading={saving} disabled={!dirty} onclick={save}>{t("agents.agentDefinition.saveAsV", { value: detail.agent.current_version + 1 })}</Button>
+      <Button variant="primary" icon="check" loading={saving} disabled={!dirty} onclick={save}>{t("agents.agentDefinition.saveAsV", { version: detail.agent.current_version + 1 })}</Button>
     </div>
   </div>
 </div>

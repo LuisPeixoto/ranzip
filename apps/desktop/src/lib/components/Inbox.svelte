@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
-  import { ago, shorten } from "../format.ts";
+  import Rich from "../i18n/Rich.svelte";
+  import { ago, elapsed, shorten } from "../format.ts";
   import { integrations } from "../stores/integrations.svelte.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
   import { learning } from "../stores/learning.svelte.ts";
@@ -62,27 +63,27 @@
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-2 truncate"><span class="mono text-base font-semibold">{item.tool}</span>{#if item.target}<span class="mono truncate text-sm text-muted">{item.target}</span>{/if}</span>
                   <span class="mt-0.5 block truncate text-xs text-muted">
-                    {t("inbox.waiting", { value: item.agent ? `${item.agent} · ` : "", value2: shorten(item.rootPrompt, 60) })} <span class="tnum">{ago(item.at, store.now).replace(" ago", "")}</span>
+                    <Rich id="inbox.waiting" args={{ what: [item.agent, shorten(item.rootPrompt, 60)].filter(Boolean).join(" · ") }}>{#snippet time()}<span class="tnum">{elapsed(item.at, store.now)}</span>{/snippet}</Rich>
                   </span>
                 </span>
-                {#if item.depth > 0}<Badge tone="muted">level {item.depth}</Badge>{/if}
+                {#if item.depth > 0}<Badge tone="muted">{t("inbox.level", { depth: item.depth })}</Badge>{/if}
               {:else if item.kind === "ask"}
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-2 truncate"><span class="text-base font-semibold">{item.server}</span><span class="truncate text-sm text-muted">{item.what === "model" ? t("inbox.asksForYourModel") : item.what === "form" ? t("inbox.asksAQuestion") : t("inbox.asksToOpenAPage")}</span></span>
-                  <span class="mt-0.5 block truncate text-xs text-muted"><span class="mono">{item.tool}</span> · <span class="tnum">{ago(item.at, store.now).replace(" ago", "")}</span></span>
+                  <span class="mt-0.5 block truncate text-xs text-muted"><span class="mono">{item.tool}</span> · <span class="tnum">{elapsed(item.at, store.now)}</span></span>
                 </span>
               {:else if item.kind === "workflow"}
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-2 truncate"><span class="text-base font-semibold">{item.title}</span><span class="truncate text-sm text-muted">{item.what === "question" ? t("inbox.asksAQuestion") : item.what === "action" ? t("inbox.wantsToAct") : t("inbox.needsApproval")}</span></span>
                   <span class="mt-0.5 block truncate text-xs text-muted">
-                    {t("inbox.waiting", { value: item.workflow ? `${item.workflow} · ` : "", value2: shorten(item.message, 70) })} <span class="tnum">{ago(item.at, store.now).replace(" ago", "")}</span>
+                    <Rich id="inbox.waiting" args={{ what: [item.workflow, shorten(item.message, 70)].filter(Boolean).join(" · ") }}>{#snippet time()}<span class="tnum">{elapsed(item.at, store.now)}</span>{/snippet}</Rich>
                   </span>
                 </span>
               {:else if item.kind === "task"}
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-2 truncate"><span class="mono text-sm font-semibold text-faint">{item.key}</span><span class="truncate text-base font-semibold">{item.title}</span></span>
                   <span class="mt-0.5 block truncate text-xs text-muted">
-                    {item.project} · {item.why === "review" ? t("inbox.readyForYourReview") : item.why === "run_failed" ? t("inbox.itsRunFailed") : t("inbox.itsRunWaitsFor")} · <span class="tnum">{ago(item.at, store.now).replace(" ago", "")}</span> ago
+                    {item.project} · {item.why === "review" ? t("inbox.readyForYourReview") : item.why === "run_failed" ? t("inbox.itsRunFailed") : t("inbox.itsRunWaitsFor")} · <span class="tnum">{ago(item.at, store.now)}</span>
                   </span>
                 </span>
               {:else}
@@ -93,7 +94,7 @@
                   </span>
                 </span>
               {/if}
-              <Button size="sm" aria-label={item.kind === "ask" ? t("inbox.review3", { server: item.server }) : item.kind === "approval" ? t("inbox.review", { tool: item.tool, value: item.target ? ` ${item.target}` : "" }) : item.kind === "workflow" ? t("inbox.review2", { title: item.title }) : item.kind === "task" ? t("inbox.open", { key: item.key }) : t("inbox.review3", { server: item.server })} onclick={() => review(item)}>{t("common.review")}</Button>
+              <Button size="sm" aria-label={item.kind === "ask" ? t("inbox.review3", { server: item.server }) : item.kind === "approval" ? (item.target ? t("inbox.reviewTarget", { tool: item.tool, target: item.target }) : t("inbox.review", { tool: item.tool })) : item.kind === "workflow" ? t("inbox.review2", { title: item.title }) : item.kind === "task" ? t("inbox.open", { key: item.key }) : t("inbox.review3", { server: item.server })} onclick={() => review(item)}>{t("common.review")}</Button>
             </li>
           {/each}
         </ul>

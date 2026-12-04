@@ -162,7 +162,7 @@ class IntegrationsStore {
 
   async approveAll(name: string, shown: [string, string][]): Promise<void> {
     const n = await this.#act(() => mcpApproveAll(name, shown));
-    if (n !== undefined) toast.ok(t("stores.integrations.approvedToolS", { n }));
+    if (n !== undefined) toast.ok(t("stores.integrations.approvedToolS", { count: n }));
   }
 
   /** Choose how a local server is confined. A running server starts again with the choice. */

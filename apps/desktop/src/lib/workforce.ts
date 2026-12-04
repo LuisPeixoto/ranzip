@@ -62,7 +62,7 @@ export function stillAskName(entry: string): string {
 
 /** The sentence under the dial: what the level lets the worker do, within what limits, and what always asks. */
 export function limitsSentence(w: Pick<WorkerView["worker"], "autonomy" | "weekly_budget_micros" | "task_time_ms" | "still_ask">): string {
-  const limits = [w.weekly_budget_micros !== null ? t("workforce.aWeek", { value: money(w.weekly_budget_micros) }) : null, t("workforce.aTask", { value: duration(w.task_time_ms) })].filter(Boolean).join(" and ");
+  const limits = [w.weekly_budget_micros !== null ? t("workforce.aWeek", { budget: money(w.weekly_budget_micros) }) : null, t("workforce.aTask", { time: duration(w.task_time_ms) })].filter(Boolean).join(" and ");
   let first: string;
   switch (w.autonomy) {
     case "suggest":
@@ -307,7 +307,7 @@ export function orgNodes(overview: Pick<Overview, "workers" | "you"> & { setting
       id: v.worker.agent,
       parent: v.worker.reports_to ?? YOU,
       name: v.name,
-      role: v.worker.manager ? t("workforce.virtualManager", { value: department(v.worker.department) }) : v.worker.kind === "team" ? t("workforce.teamRole", { role: v.worker.role }) : v.worker.role,
+      role: v.worker.manager ? t("workforce.virtualManager", { department: department(v.worker.department) }) : v.worker.kind === "team" ? t("workforce.teamRole", { role: v.worker.role }) : v.worker.role,
       emoji: v.avatar.emoji,
       color: v.avatar.color,
       image: v.avatar.image,

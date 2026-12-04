@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t as tr } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { agentArchive, errorText } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -206,7 +207,7 @@
 
   <Modal bind:open={importOpen} title={tr("agents.agents.importAnAgentFile")} icon="download" size="md">
     <div class="space-y-4">
-      <p class="text-sm text-muted">{tr("agents.agents.pasteTheContentsOf")} <span class="mono">---</span>{tr("agents.agents.aNewNameMakes")}</p>
+      <p class="text-sm text-muted"><Rich id="agents.agents.pasteTheContentsOf">{#snippet marker()}<code class="mono">---</code>{/snippet}</Rich></p>
       <Field label={tr("agents.agents.agentFile")} required>
         {#snippet children(f)}<Textarea id={f.id} rows={12} mono bind:value={file} placeholder={"---\nzorix: agent/1\nslug: my-agent\nname: \"My agent\"\n..."} />{/snippet}
       </Field>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { ago } from "../../format.ts";
   import { type Execution, teamRemove, teamRuns, errorText } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
@@ -75,7 +76,7 @@
       </header>
 
       {#if view.missing.length}
-        <Callout tone="warn" title={t("agents.teamPage.someAgentsAreGone")} class="mt-5">{t("agents.teamPage.areNotAnAgent", { value: view.missing.join(", ") })}</Callout>
+        <Callout tone="warn" title={t("agents.teamPage.someAgentsAreGone")} class="mt-5">{t("agents.teamPage.areNotAnAgent", { names: view.missing.join(", ") })}</Callout>
       {/if}
 
       <section class="mt-8" aria-labelledby="lead-title">
@@ -132,7 +133,7 @@
       </section>
       <TeamVersions {slug} current={team.version} />
     {:else}
-      <Callout tone="err" title={t("agents.teamPage.thisTeamCouldNot")}>{t("agents.teamPage.itMayHaveBeen")} <button type="button" class="underline" onclick={() => agents.openTeams(null)}>{t("agents.teamPage.backToTheTeams")}</button></Callout>
+      <Callout tone="err" title={t("agents.teamPage.thisTeamCouldNot")}><Rich id="agents.teamPage.itMayHaveBeen">{#snippet back()}<button type="button" class="underline" onclick={() => agents.openTeams(null)}>{t("agents.teamPage.backToTheTeams")}</button>{/snippet}</Rich></Callout>
     {/if}
   </div>
 </div>

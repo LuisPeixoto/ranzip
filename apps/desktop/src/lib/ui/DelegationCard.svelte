@@ -61,7 +61,7 @@
     <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Icon name="branch" size={15} /></span>
     <span class="min-w-0 flex-1">
       <span class="block text-md font-semibold">{t("ui.delegationCard.askedAgents", { count: rows.length })}</span>
-      <span class="block text-xs text-muted">{t("ui.delegationCard.ofFinishedSoFar", { settled, length: rows.length, value: money(total) })}</span>
+      <span class="block text-xs text-muted">{t("ui.delegationCard.ofFinishedSoFar", { settled, length: rows.length, cost: money(total) })}</span>
     </span>
     <Badge tone={overall} live={settled < rows.length && overall === "info"}>{settled < rows.length ? (overall === "warn" ? t("common.needsYou") : t("common.working")) : overall === "err" ? t("ui.delegationCard.someFailed") : t("ui.delegationCard.allDone")}</Badge>
     <Icon name={open ? "chevron-down" : "chevron-right"} size={14} class="text-faint" />

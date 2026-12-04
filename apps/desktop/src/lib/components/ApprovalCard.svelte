@@ -1,12 +1,14 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { t } from "../i18n/index.ts";
+  import Rich from "../i18n/Rich.svelte";
     import { json } from "../format.ts";
   import { integrations } from "../stores/integrations.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { Badge, BrandLogo, Button, Callout, CodeBlock, DiffView, Field, Icon, Input, KeyValue } from "../ui/index.ts";
   import { type Approval, type GitPreview, errorText, gitPreview } from "../api.ts";
   import { actionWords, approvalVariant, splitMcpTool, splitService } from "./approvalVariant.ts";
+  import { memoryKind, scopeWords } from "../words.ts";
 
   let { approval }: { approval: Approval } = $props();
   let note = $state("");
@@ -63,7 +65,9 @@
       {#snippet children(f)}<Input id={f.id} bind:value={note} maxlength={300} />{/snippet}
     </Field>
   </div>
-  <p class="mt-2 text-xs text-muted">{t("approvalCard.yourAnswerAppliesTo")} <span class="mono">{approval.call_hash.slice(0, 12)}…</span>).</p>
+  <p class="mt-2 text-xs text-muted">
+    <Rich id="approvalCard.yourAnswerAppliesTo">{#snippet fingerprint()}<span class="mono">{approval.call_hash.slice(0, 12)}…</span>{/snippet}</Rich>
+  </p>
   {#if approval.rememberable}<p class="mt-1 text-xs text-muted">{t("approvalCard.dontAskHint", { tool: approval.tool })}</p>{/if}
 {/snippet}
 
@@ -78,10 +82,10 @@
     <p>{t("approvalCard.ifYouApproveThis")}</p>
     <blockquote class="selectable mt-3 rounded-lg border border-line bg-panel p-3 text-md leading-relaxed text-fg">{String(args.content ?? "")}</blockquote>
     <div class="mt-2.5 flex flex-wrap gap-1.5">
-      <Badge tone="muted">{String(args.kind ?? "fact")}</Badge>
-      <Badge tone="accent">{scopeText === "global" ? t("approvalCard.everywhere") : scopeText}</Badge>
-      {#if subject}<Badge tone="muted">about: {subject}</Badge>{/if}
-      {#if args.valid_until}<Badge tone="muted">until {String(args.valid_until)}</Badge>{/if}
+      <Badge tone="muted">{memoryKind(String(args.kind ?? "fact"))}</Badge>
+      <Badge tone="accent">{scopeText === "global" ? t("approvalCard.everywhere") : scopeWords(scopeText)}</Badge>
+      {#if subject}<Badge tone="muted">{t("approvalCard.about", { subject })}</Badge>{/if}
+      {#if args.valid_until}<Badge tone="muted">{t("approvalCard.until", { date: String(args.valid_until) })}</Badge>{/if}
     </div>
     {#if affected.length}
       <div class="mt-3 rounded-lg border border-warn/40 bg-warn/8 p-3">
@@ -102,7 +106,10 @@
         <div class="min-w-0 flex-1">
           <p class="text-md font-medium">{mcp.server} <span class="text-muted">›</span> <span class="mono">{mcp.tool}</span></p>
           <p class="text-xs text-muted">
-            {server ? (server.kind === "stdio" ? t("approvalCard.aProgramOnThis") : t("approvalCard.aRemoteServer")) : t("approvalCard.anMcpServer")}{t("approvalCard.itsToolAndDescription")}{hash ? ` (definition ${hash.slice(0, 10)})` : ""}.
+            {t(hash ? "approvalCard.approvedAs" : "approvalCard.approved", {
+              server: server ? (server.kind === "stdio" ? t("approvalCard.aProgramOnThis") : t("approvalCard.aRemoteServer")) : t("approvalCard.anMcpServer"),
+              hash: hash.slice(0, 10),
+            })}
           </p>
         </div>
         <Badge tone="muted">{t("approvalCard.thirdParty")}</Badge>
@@ -112,7 +119,7 @@
       <CodeBlock code={json(approval.arguments)} language="json" maxHeight={220} label={t("common.arguments")} />
       <p class="mt-2 text-xs text-muted">{t("approvalCard.whatTheServerReturns")}</p>
     {:else if variant === "http" || variant === "webhook"}
-      <p>{t("approvalCard.theRunWantsTo")} {variant === "webhook" ? t("approvalCard.sendASignedWebhook") : t("approvalCard.sendAWebRequest")}.</p>
+      <p>{variant === "webhook" ? t("approvalCard.wantsWebhook") : t("approvalCard.wantsRequest")}</p>
       <div class="mt-3 flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2">
         {#if variant === "http"}<Badge tone={text("method") === "GET" ? "ok" : "warn"}>{text("method") || "GET"}</Badge>{:else}<Badge tone="accent">POST</Badge>{/if}
         <span class="mono selectable min-w-0 flex-1 truncate text-sm" title={text("url") || text("connection")}>{variant === "http" ? text("url") : `${text("connection")} · ${text("event")}`}</span>
@@ -126,7 +133,11 @@
         <CodeBlock code={JSON.stringify(args.payload ?? {}, null, 2)} language="json" maxHeight={200} label={t("approvalCard.payload")} />
       {/if}
     {:else if variant === "git" || variant === "jira"}
-      <p>{t("approvalCard.theRunWantsTo")} <strong class="text-fg">{actionWords(service.action)}</strong> on {service.service === "github" ? t("common.github") : service.service === "gitlab" ? t("approvalCard.gitlab") : t("approvalCard.jira")}.</p>
+      <p>
+        <Rich id="approvalCard.wantsOnService" args={{ service: service.service === "github" ? t("common.github") : service.service === "gitlab" ? t("approvalCard.gitlab") : t("approvalCard.jira") }}>
+          {#snippet action()}<strong class="text-fg">{actionWords(service.action)}</strong>{/snippet}
+        </Rich>
+      </p>
       <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2">
         <Icon name={variant === "git" ? "git-branch" : "list"} size={15} class="text-muted" />
         <span class="mono selectable text-sm">{text("repo") || text("project") || text("key") || ""}{args.number ? ` #${args.number}` : ""}</span>
@@ -160,20 +171,25 @@
       {/if}
       <p class="mt-2 text-xs text-muted">{approval.tool === "git.push" ? t("approvalCard.pushNeverForces") : t("approvalCard.hooksDoNotRun")}</p>
     {:else if variant === "chat"}
-      <p>{t("approvalCard.theRunWantsTo2")} <strong class="text-fg">{service.service === "slack" ? t("common.slack") : t("common.discord")}</strong> channel <span class="mono text-fg">{text("channel")}</span>.</p>
+      <p>
+        <Rich id="approvalCard.wantsPost">
+          {#snippet app()}<strong class="text-fg">{service.service === "slack" ? t("common.slack") : t("common.discord")}</strong>{/snippet}
+          {#snippet channel()}<span class="mono text-fg">{text("channel")}</span>{/snippet}
+        </Rich>
+      </p>
       <div class="mt-3 rounded-2xl rounded-tl-sm border border-line bg-panel p-3.5 shadow-1">
         <p class="selectable text-md leading-relaxed whitespace-pre-wrap">{text("text") || text("content")}</p>
       </div>
       <p class="mt-1.5 text-xs text-muted">{t("approvalCard.mentionsOfEveryoneAre")}</p>
     {:else if variant === "db"}
-      <p>{t("approvalCard.theRunWantsTo3")} <strong class="mono text-fg">{text("connection")}</strong>{t("approvalCard.queriesCannotChangeData")}</p>
+      <p><Rich id="approvalCard.wantsStatement">{#snippet connection()}<strong class="mono text-fg">{text("connection")}</strong>{/snippet}</Rich></p>
       <CodeBlock code={text("sql")} language="sql" maxHeight={240} wrap label={t("approvalCard.sqlStatement")} class="mt-3" />
       <Callout tone="err" icon="alert" class="mt-3">{t("approvalCard.itRunsInOne")}</Callout>
     {:else if variant === "code"}
-      <p>{t("approvalCard.theRunWantsTo4")} <strong class="text-fg">{text("language") === "python" ? t("approvalCard.python") : t("approvalCard.javascript")}</strong> {t("approvalCard.inTheSandboxWith")}</p>
+      <p><Rich id="approvalCard.wantsCode">{#snippet language()}<strong class="text-fg">{text("language") === "python" ? t("approvalCard.python") : t("approvalCard.javascript")}</strong>{/snippet}</Rich></p>
       <CodeBlock code={text("code")} language={text("language") === "python" ? "py" : "js"} maxHeight={260} label={t("approvalCard.program")} class="mt-3" />
     {:else}
-      <p>{t("approvalCard.theRunWantsTo5")} <code class="mono text-fg">{approval.tool}</code>{t("approvalCard.nothingHasHappenedYet")}</p>
+      <p><Rich id="approvalCard.wantsTool">{#snippet tool()}<code class="mono text-fg">{approval.tool}</code>{/snippet}</Rich></p>
       {#if summary}<p class="mt-1 text-fg">{summary}</p>{/if}
       <p class="mt-1">{t("approvalCard.whyYouAreAsked", { reason: approval.reason })}</p>
       <CodeBlock code={json(approval.arguments)} language="json" maxHeight={200} label={t("common.arguments")} class="mt-3" />

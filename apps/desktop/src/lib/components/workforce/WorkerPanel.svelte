@@ -54,9 +54,9 @@
       <Avatar emoji={view.avatar.emoji} color={view.avatar.color} image={view.avatar.image} status={view.status} size="lg" label={view.name} />
       <span class="min-w-0 flex-1">
         <span class="block truncate text-lg font-semibold">{view.name}</span>
-        <span class="block text-sm text-muted">{t("workforce.workerPanel.reportsTo", { role: w.role, value: boss ? boss.name : "you" })}</span>
+        <span class="block text-sm text-muted">{t("workforce.workerPanel.reportsTo", { role: w.role, boss: boss ? boss.name : t("workforce.you") })}</span>
       </span>
-      {#if view.figures.waiting > 0}<Badge tone="warn" dot>{view.figures.waiting} waiting</Badge>{/if}
+      {#if view.figures.waiting > 0}<Badge tone="warn" dot>{t("workflows.workflowsPage.waitingCount", { count: view.figures.waiting })}</Badge>{/if}
       <IconButton icon="x" label={t("common.close")} onclick={onclose} />
     </header>
     <div class="flex flex-col gap-5 p-4">
@@ -82,7 +82,7 @@
               <li class="flex items-center gap-2 text-sm">
                 <Icon name={ICON[line.kind]} size={14} class="shrink-0 text-muted" />
                 <span class="min-w-0 flex-1 truncate" title={line.text}>{shorten(line.text, 60)}</span>
-                {#if line.kind === "waiting"}<Badge tone="warn" class="h-4.5">you</Badge>{:else}<span class="tnum shrink-0 text-xs text-faint">{lineTime(line.at, store.now)}</span>{/if}
+                {#if line.kind === "waiting"}<Badge tone="warn" class="h-4.5">{t("workforce.you")}</Badge>{:else}<span class="tnum shrink-0 text-xs text-faint">{lineTime(line.at, store.now)}</span>{/if}
               </li>
             {/each}
           </ul>

@@ -95,7 +95,7 @@
     {#if error}<Callout tone="err" title={t("agents.agentSkills.thatDidNotWork")}>{error}</Callout>{/if}
     {#if missing.length}
       <Callout tone="warn" title={t("agents.agentSkills.someFilesAreMissing")}>
-        {t("agents.agentSkills.arePinnedByThis", { value: missing.map((m) => m.name).join(", ") })}
+        {t("agents.agentSkills.arePinnedByThis", { skills: missing.map((m) => m.name).join(", ") })}
       </Callout>
     {/if}
 
@@ -115,7 +115,7 @@
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2"><h3 class="mono text-md font-semibold">{s.name}</h3><Badge tone="muted">{s.hash.slice(0, 8)}</Badge>{#if s.license}<Badge tone="muted">{s.license}</Badge>{/if}</div>
                   <p class="mt-1 text-base text-muted">{s.description}</p>
-                  {#if s.allowed_tools.length}<p class="mt-1.5 text-xs text-faint">{t("agents.agentSkills.asksForShownOnly", { value: s.allowed_tools.join(" ") })}</p>{/if}
+                  {#if s.allowed_tools.length}<p class="mt-1.5 text-xs text-faint">{t("agents.agentSkills.asksForShownOnly", { tools: s.allowed_tools.join(" ") })}</p>{/if}
                   <ul class="mt-3 flex flex-wrap gap-1.5" aria-label={t("agents.agentSkills.filesOf", { name: s.name })}>
                     {#each s.files as f (f.path)}
                       <li>

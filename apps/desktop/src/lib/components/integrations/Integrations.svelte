@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "../../i18n/index.ts";
+  import Rich from "../../i18n/Rich.svelte";
   import { type CatalogEntry, type ConnectionKind } from "../../api.ts";
   import { ago } from "../../format.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
@@ -113,8 +114,8 @@
             label={t("common.show")}
             bind:value={show}
             options={[
-              { value: "all", label: `All ${integrations.servers.length}` },
-              { value: "attention", label: `Needs attention ${attention.length}` },
+              { value: "all", label: t("integrations.integrations.allCount", { count: integrations.servers.length }) },
+              { value: "attention", label: t("integrations.integrations.attention", { count: attention.length }) },
             ]}
           />
         </div>
@@ -147,7 +148,7 @@
             </div>
             <div class="mt-auto flex items-center gap-2">
               <Badge tone="muted">{entry.category}</Badge>
-              <Badge tone="muted">{entry.transport.kind === "stdio" ? t("integrations.integrations.runsHere") : "remote"}</Badge>
+              <Badge tone="muted">{entry.transport.kind === "stdio" ? t("integrations.integrations.runsHere") : t("integrations.facts.remoteBadge")}</Badge>
               <span class="ml-auto">
                 {#if added(entry)}
                   <Badge tone="ok" dot>{t("integrations.integrations.added")}</Badge>
@@ -158,10 +159,10 @@
             </div>
           </div>
         {:else}
-          <p class="col-span-full py-10 text-center text-base text-muted">{t("integrations.integrations.nothingInTheCatalogue")} <button type="button" class="text-accent underline" onclick={() => addFrom(null)}>{t("integrations.integrations.addYourOwnServer")}</button>.</p>
+          <p class="col-span-full py-10 text-center text-base text-muted"><Rich id="integrations.integrations.nothingInTheCatalogue">{#snippet add()}<button type="button" class="text-accent underline" onclick={() => addFrom(null)}>{t("integrations.integrations.addYourOwnServer")}</button>{/snippet}</Rich></p>
         {/each}
       </div>
-      <p class="mt-4 text-xs text-muted">{t("integrations.integrations.theCatalogueIsA")} {integrations.catalog.length ? t("integrations.integrations.againstTheRealServers") : ""}{t("integrations.integrations.anythingNotHereCan")}</p>
+      <p class="mt-4 text-xs text-muted">{integrations.catalog.length ? t("integrations.integrations.theCatalogueChecked") : t("integrations.integrations.theCatalogue")}</p>
     {:else}
       <div class="grid gap-3 sm:grid-cols-3">
         {#each kindKeys as kind (kind)}
@@ -193,8 +194,8 @@
                     {#if c.last_test}{c.last_test.ok ? t("integrations.integrations.worked") : t("common.failed")} {ago(c.last_test.at, store.now)} · {c.last_test.note}{:else}{t("integrations.integrations.notTestedYet")}{/if}
                   </span>
                 </span>
-                {#if c.last_test}<Badge tone={c.last_test.ok ? "ok" : "err"} dot>{c.last_test.ok ? "ok" : "failed"}</Badge>{/if}
-                {#if c.has_secret}<Badge tone="muted"><Icon name="lock" size={11} /> secret</Badge>{/if}
+                {#if c.last_test}<Badge tone={c.last_test.ok ? "ok" : "err"} dot>{c.last_test.ok ? t("integrations.integrations.ok") : t("words.ended.failed")}</Badge>{/if}
+                {#if c.has_secret}<Badge tone="muted"><Icon name="lock" size={11} /> {t("integrations.integrations.secret")}</Badge>{/if}
                 <Button size="sm" aria-label={t("integrations.integrations.test", { name: c.name })} onclick={() => integrations.testConnection(c.name)}>{t("common.test")}</Button>
                 <IconButton label={t("integrations.integrations.remove", { name: c.name })} icon="trash" variant="danger" size="sm" onclick={() => { doomed = c.name; confirming = true; }} />
               </ListRow>
@@ -222,10 +223,10 @@
               <span class="tnum text-xs text-muted">{pct}%</span>
             </div>
           {:else}
-            <Button size="sm" icon="download" onclick={() => integrations.installPython()}>{t("integrations.integrations.installPythonAboutMb", { value: integrations.sandbox?.python_megabytes ?? 26 })}</Button>
+            <Button size="sm" icon="download" onclick={() => integrations.installPython()}>{t("integrations.integrations.installPythonAboutMb", { megabytes: integrations.sandbox?.python_megabytes ?? 26 })}</Button>
           {/if}
         </div>
-        <p class="mt-3 text-xs text-muted">{t("integrations.integrations.pythonIsDownloadedOnce")} <span class="mono">code:python</span> or <span class="mono">code:javascript</span> {t("integrations.integrations.toUseThem")}</p>
+        <p class="mt-3 text-xs text-muted"><Rich id="integrations.integrations.pythonIsDownloadedOnce">{#snippet python()}<code class="mono">code:python</code>{/snippet}{#snippet javascript()}<code class="mono">code:javascript</code>{/snippet}</Rich></p>
       </Card>
     {/if}
   </div>
