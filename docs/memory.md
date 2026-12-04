@@ -109,7 +109,8 @@ zorix memory add "Answer in Portuguese." --kind preference
 zorix memory list                       # --scope project:<folder>, --all for replaced and expired
 zorix memory edit m:<id> --text "…" --until 2027-01-31
 zorix memory confirm m:<id>
-zorix memory forget m:<id> --yes
+zorix memory forget m:<id> m:<id> --yes # one or several
+zorix memory forget-work <run> --yes    # the record of past work a run left; the run stays
 zorix memory search "staging" --in memory|knowledge|history
 zorix memory export --out memories.json
 ```
@@ -119,6 +120,10 @@ zorix memory export --out memories.json
 `forget` deletes the row, its search entry and its vector, removes it from the snapshots of past runs, and overwrites the freed
 database pages (`secure_delete`, then a checkpoint). It does **not** reach what already left the database: the transcript of a
 run that used the fact, and whatever a cloud provider received. The app lists the runs that used a memory before you confirm.
+
+Several memories can be ticked in the app and forgotten together. A record of **past work** can be deleted on its own, from the
+search under *Past work* or with `forget-work`: later runs no longer recall it, and the run it came from stays as it was.
+Deleting the run itself removes its record too.
 
 ## Limits
 
