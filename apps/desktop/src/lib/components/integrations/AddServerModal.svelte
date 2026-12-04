@@ -107,7 +107,7 @@
   }
 </script>
 
-<Modal bind:open title={entry ? t("common.add", { name: entry.name }) : t("integrations.addServerModal.addYourOwnServer")} icon="plug" size="lg">
+<Modal bind:open title={entry ? t("common.addNamed", { name: entry.name }) : t("integrations.addServerModal.addYourOwnServer")} icon="plug" size="lg">
   <Stepper {steps} current={step} class="mb-5" />
 
   {#if step === 0}

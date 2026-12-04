@@ -131,7 +131,7 @@
                 <p class="mt-0.5 text-sm text-muted">{t.description}</p>
                 <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint"><Icon name="users" size={12} /> {tr("agents.teamsGallery.asks", { lead: t.lead, members: t.members.join(", ") })}</p>
               </div>
-              <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.add", { name: t.name })}>{tr("common.add")}</Button>
+              <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
             </div>
           </Card>
         {/each}

@@ -13,12 +13,29 @@ const walk = (dir: string): string[] =>
     if (statSync(path).isDirectory()) return name === "node_modules" ? [] : walk(path);
     return /\.(svelte|ts)$/.test(name) && !/\.test\.ts$/.test(name) && !path.endsWith("messages.en.ts") ? [path] : [];
   });
-const sources = walk(src).map((path) => readFileSync(path, "utf8")).join("\n");
+const files = walk(src).map((path) => ({ path, text: readFileSync(path, "utf8") }));
+const sources = files.map((file) => file.text).join("\n");
 
 test("every message is used somewhere, so the catalogue does not collect dead sentences", () => {
   // `reason.*` messages are reached through a code the backend sends (errors.test.ts checks them against its list).
   const unused = Object.keys(en).filter((key) => !key.startsWith("reason.") && !sources.includes(`"${key}"`));
   assert.deepEqual(unused, []);
+});
+
+test("a message that has placeholders is never asked for without values, so no `{name}` reaches the screen", () => {
+  // `{{…}}` is a workflow template written for the person to keep, not a placeholder of ours.
+  const holds = (key: string) => {
+    const message = (en as Record<string, string | Record<string, string>>)[key];
+    if (message === undefined) return false;
+    const texts = typeof message === "string" ? [message] : Object.values(message);
+    return typeof message !== "string" || texts.some((text) => /\{[A-Za-z_]\w*\}/.test(text.replace(/\{\{.*?\}\}/g, "")));
+  };
+  const bare = files.flatMap(({ path, text }) =>
+    [...text.matchAll(/\b(?:t|tr)\(\s*"([^"]+)"\s*\)/g)]
+      .filter((call) => holds(call[1]))
+      .map((call) => `${path.slice(src.length + 1)}:${text.slice(0, call.index).split("\n").length} ${call[1]}`),
+  );
+  assert.deepEqual(bare, []);
 });
 
 test("a message with plural forms has `other` and only plural categories", () => {

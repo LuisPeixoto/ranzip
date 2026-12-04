@@ -176,7 +176,7 @@
                         <Icon name="file-text" size={12} /> {t.skills.join(", ")} <span aria-hidden="true">·</span> <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
                       </p>
                     </div>
-                    <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.add", { name: t.name })}>{tr("common.add")}</Button>
+                    <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
                   </div>
                 </Card>
               {/each}
