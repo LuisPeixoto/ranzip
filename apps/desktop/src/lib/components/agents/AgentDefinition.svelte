@@ -106,7 +106,7 @@
         <Field label={t("agents.agentDefinition.mostModelSteps")}>{#snippet children(f)}<Input id={f.id} type="number" min="1" max="1000" value={String(spec.limits.max_iterations)} oninput={(e) => (spec.limits.max_iterations = num(e))} />{/snippet}</Field>
         <Field label={t("agents.agentDefinition.mostToolCalls")}>{#snippet children(f)}<Input id={f.id} type="number" min="0" max="10000" value={String(spec.limits.max_tool_calls)} oninput={(e) => (spec.limits.max_tool_calls = num(e))} />{/snippet}</Field>
       </div>
-      <div class="mt-4 space-y-2.5">
+      <div class="mt-4 flex flex-col items-start gap-2.5">
         <Switch bind:checked={spec.agent_memory}>{t("agents.agentDefinition.itsOwnMemoryFacts")}</Switch>
         <Switch bind:checked={spec.memory.long_term}>{t("agents.agentDefinition.thingsYouAskedZorix")}</Switch>
         <Switch bind:checked={spec.memory.conversation}>{t("agents.agentDefinition.earlierMessagesOfThe")}</Switch>

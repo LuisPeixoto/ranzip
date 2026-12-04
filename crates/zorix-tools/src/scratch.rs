@@ -104,7 +104,7 @@ pub fn scratch_tools(store: Arc<dyn ScratchStore>) -> Vec<Arc<dyn Tool>> {
         Arc::new(ListScratch {
             spec: spec(
                 "scratch.list",
-                "list shared notes",
+                "List shared notes",
                 "The notes shared by every agent working on this task: their names, versions and sizes.",
                 json!({"type": "object", "properties": {}, "additionalProperties": false}),
                 true,
@@ -114,7 +114,7 @@ pub fn scratch_tools(store: Arc<dyn ScratchStore>) -> Vec<Arc<dyn Tool>> {
         Arc::new(ReadScratch {
             spec: spec(
                 "scratch.read",
-                "read a shared note",
+                "Read a shared note",
                 "Read one note shared by the agents working on this task.",
                 json!({"type": "object", "properties": {"key": key_schema()}, "required": ["key"], "additionalProperties": false}),
                 true,
@@ -124,7 +124,7 @@ pub fn scratch_tools(store: Arc<dyn ScratchStore>) -> Vec<Arc<dyn Tool>> {
         Arc::new(WriteScratch {
             spec: spec(
                 "scratch.write",
-                "write a shared note",
+                "Write a shared note",
                 "Leave a note for the other agents working on this task. To change a note, pass the version you read as expected_version; for a new one, leave it out.",
                 json!({"type": "object", "properties": {
                     "key": key_schema(),
