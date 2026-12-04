@@ -169,7 +169,7 @@ export const ptBRBackend = {
   "said.cloudflareDocs_353c6c": "Cloudflare Docs",
   "said.codeIsMissing_f0e945": "code está faltando.",
   "said.codeReviewer_683a2b": "Revisor de código",
-  "said.code_340f46": "Code",
+  "said.code_340f46": "Código",
   "said.commentOnInOn_47df39": "Comentar em #{a1} em {repo} em {on}",
   "said.commentOnJiraIssue_e27f7b": "Comentar na issue {a1} do Jira",
   "said.commentOnLineOfIn_d725c3": "Comentar em {a1} linha {a2} de #{a3} em {repo} em {on}",

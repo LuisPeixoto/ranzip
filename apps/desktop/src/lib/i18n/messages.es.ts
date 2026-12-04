@@ -2841,7 +2841,7 @@ export const es = {
   "workforce.workforcePage.readingTheOrganisation": "Leyendo la organización…",
   "workforce.workforcePage.spendThisWeek": "Gasto de esta semana",
   "workforce.workforcePage.theWorkforceCouldNot": "No se pudo leer la organización",
-  "workforce.workforcePage.virtualEmployeesAndManagers": "Empleados y gerentes virtuales, los departamentos donde trabajan y las personas ante quienes responden.",
+  "workforce.workforcePage.virtualEmployeesAndManagers": "Colaboradores y gerentes virtuales, los departamentos donde trabajan y las personas ante quienes responden.",
   "workforce.workforcePage.waitingForPeople": "Esperando a personas",
   "workforce.workforcePage.workers": "Colaboradores",
   "workforce.workforcePage.ofBudget": "de un presupuesto de {budget}",

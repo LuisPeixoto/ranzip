@@ -169,7 +169,7 @@ export const esBackend = {
   "said.cloudflareDocs_353c6c": "Cloudflare Docs",
   "said.codeIsMissing_f0e945": "falta code.",
   "said.codeReviewer_683a2b": "Revisor de código",
-  "said.code_340f46": "Code",
+  "said.code_340f46": "Código",
   "said.commentOnInOn_47df39": "Comentario en #{a1} de {repo} en {on}",
   "said.commentOnJiraIssue_e27f7b": "Comentario en la incidencia de Jira {a1}",
   "said.commentOnLineOfIn_d725c3": "Comentario en {a1}, línea {a2} de #{a3} de {repo} en {on}",

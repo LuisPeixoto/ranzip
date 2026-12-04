@@ -2841,7 +2841,7 @@ export const ptBR = {
   "workforce.workforcePage.readingTheOrganisation": "Lendo a organização…",
   "workforce.workforcePage.spendThisWeek": "Gasto esta semana",
   "workforce.workforcePage.theWorkforceCouldNot": "Não foi possível ler a organização",
-  "workforce.workforcePage.virtualEmployeesAndManagers": "Funcionários e gerentes virtuais, os departamentos em que trabalham e as pessoas a quem respondem.",
+  "workforce.workforcePage.virtualEmployeesAndManagers": "Colaboradores e gerentes virtuais, os departamentos em que trabalham e as pessoas a quem respondem.",
   "workforce.workforcePage.waitingForPeople": "Aguardando pessoas",
   "workforce.workforcePage.workers": "Colaboradores",
   "workforce.workforcePage.ofBudget": "de {budget} de orçamento",
