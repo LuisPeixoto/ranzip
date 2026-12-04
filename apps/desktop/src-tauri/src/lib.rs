@@ -198,6 +198,7 @@ pub fn run() {
             agent_commands::agent_diff,
             agent_commands::agent_rollback,
             agent_commands::agent_archive,
+            agent_commands::agent_uses,
             agent_commands::agent_remove,
             agent_commands::agent_templates,
             agent_commands::agent_add_template,

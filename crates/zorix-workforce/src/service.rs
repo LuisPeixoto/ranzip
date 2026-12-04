@@ -387,6 +387,11 @@ pub struct WorkforceService {
 }
 
 impl WorkforceService {
+    /// Where the organisation is kept.
+    pub fn store(&self) -> &Arc<dyn OrgStore> {
+        &self.org
+    }
+
     /// A service for one tenant.
     pub fn new(
         org: Arc<dyn OrgStore>,

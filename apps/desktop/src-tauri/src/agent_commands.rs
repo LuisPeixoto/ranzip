@@ -13,10 +13,11 @@ use zorix_agents::diff::Change as Line;
 use zorix_agents::evals::{EvalOptions, Evaluator, compare};
 use zorix_agents::{AgentAsk, AgentCard};
 use zorix_core::{
-    Agent, AgentConversation, AgentSpec, AgentStore, AgentVersion, Approval, ConversationId, EraseReport, EvalCase,
-    EvalRun, EvalRunId, Execution, ExecutionEngine, ExecutionId, ListFilter, LiveEvent, SkillRecord, StoredCase,
-    ToolCallRecord, conversation_title,
+    Agent, AgentConversation, AgentSlug, AgentSpec, AgentStore, AgentVersion, Approval, ConversationId, EraseReport,
+    EvalCase, EvalRun, EvalRunId, Execution, ExecutionEngine, ExecutionId, ListFilter, LiveEvent, SkillRecord,
+    StoredCase, ToolCallRecord, conversation_title,
 };
+use zorix_hub::agents::{AgentDeleted, AgentPlaces, AgentUses, DeleteAgent};
 use zorix_store::EraseOptions;
 
 use crate::state::{AppState, Services};
@@ -150,9 +151,46 @@ pub async fn agent_archive(state: State<'_, AppState>, slug: String, archived: b
     services(&state)?.hub.archive_agent(&slug, archived).await.map(|_| ()).map_err(text)
 }
 
+/// Where an agent is used and what it holds, for the question that confirms deleting it.
 #[tauri::command]
-pub async fn agent_remove(state: State<'_, AppState>, slug: String) -> Result<(), UiError> {
-    services(&state)?.hub.remove_agent(&slug).await.map_err(text)
+pub async fn agent_uses(state: State<'_, AppState>, slug: String) -> Result<AgentUses, UiError> {
+    uses(services(&state)?, &slug).await
+}
+
+async fn uses(services: &Services, slug: &str) -> Result<AgentUses, UiError> {
+    let places = AgentPlaces {
+        workflows: &*services.workflows.store,
+        org: &**services.workforce.store(),
+        memory: &*services.memory_store,
+        retention: &services.retention,
+    };
+    services.hub.agent_uses(slug, places).await.map_err(text)
+}
+
+/// Delete an agent, letting it go from the organisation first, with its conversations and memory when asked.
+#[tauri::command]
+pub async fn agent_remove(
+    state: State<'_, AppState>,
+    slug: String,
+    conversations: bool,
+    memory: bool,
+) -> Result<AgentDeleted, UiError> {
+    let services = services(&state)?;
+    if uses(services, &slug).await?.worker {
+        let agent = AgentSlug::new(&slug).map_err(text)?;
+        services.workforce.fire(&agent, "you").await.map_err(text)?;
+    }
+    if conversations {
+        // Tasks and reports read what their runs answered before the answers go.
+        services.projects.reconcile().await.map_err(text)?;
+        services.workforce.reconcile().await.map_err(text)?;
+    }
+    let options = DeleteAgent { conversations, memory };
+    services
+        .hub
+        .delete_agent(&slug, options, &services.engine, &services.retention, &*services.memory_store)
+        .await
+        .map_err(text)
 }
 
 /// A starter agent, as the gallery offers it.
