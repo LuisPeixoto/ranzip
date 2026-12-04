@@ -56,6 +56,8 @@
     "components/ScreenIntegrations/README.md",
     "components/ScreenLearning/README.md",
     "components/ScreenLearning/preview.html",
+    "components/ScreenMemoryGraph/README.md",
+    "components/ScreenMemoryGraph/preview.html",
     "components/ScreenLogs/README.md",
     "components/ScreenMarketplace/README.md",
     "components/ScreenMemory/README.md",
@@ -403,6 +405,12 @@
       "name": "ScreenLearning",
       "group": "Screens",
       "summary": "An agent that learns: how it learns and what it cost, what waits for you, and what it learned with undo and forget.",
+      "page": true
+    },
+    {
+      "name": "ScreenMemoryGraph",
+      "group": "Screens",
+      "summary": "What agents remember as a graph: owners, subjects, memories and the conversations they came from, with a timeline.",
       "page": true
     },
     {
