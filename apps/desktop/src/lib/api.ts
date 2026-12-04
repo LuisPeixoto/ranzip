@@ -835,6 +835,13 @@ export function onServerAsks(handler: () => void): Promise<UnlistenFn> {
 // ---------------------------------------------------------------------------------------------------------------------
 // Agents, skills and evaluations
 
+/** How an agent or a team looks: an emoji and a colour, and a picture by its hash when it has one. */
+export interface Face {
+  emoji: string;
+  color: string;
+  image?: string | null;
+}
+
 export interface AgentCard {
   id: string;
   slug: string;
@@ -842,6 +849,7 @@ export interface AgentCard {
   description: string;
   emoji: string;
   color: string;
+  image: string | null;
   default_model: string;
   version: number;
   skills: string[];
@@ -863,7 +871,7 @@ export interface AgentSpec {
   slug: string;
   name: string;
   description: string;
-  avatar: { emoji: string; color: string };
+  avatar: Face;
   instructions: string;
   skills: { name: string; hash: string }[];
   tools: string[];
@@ -1096,6 +1104,9 @@ export interface AccessReview {
 export const agentAccessOptions = () => invoke<AccessOptions>("agent_access_options");
 export const agentAccessReview = (spec: AgentSpec) => invoke<AccessReview>("agent_access_review", { spec });
 export const agentAccessCheck = (entry: string) => invoke<string | null>("agent_access_check", { entry });
+/** Keep a picture, sent as base64; the answer is its hash. What is not a small PNG, JPEG or WebP is refused. */
+export const picturePut = (data: string) => invoke<string>("picture_put", { data });
+export const pictureGet = (hash: string) => invoke<string | null>("picture_get", { hash });
 /** A new agent as it starts: nothing written, nothing given. */
 export const agentBlank = () => invoke<AgentSpec>("agent_blank");
 /** Make a new agent; a short name that is taken is refused. */
@@ -1191,7 +1202,7 @@ export interface Team {
   slug: string;
   name: string;
   description: string;
-  avatar: { emoji: string; color: string };
+  avatar: Face;
   lead: string;
   members: string[];
   updated_at: number;
@@ -1222,6 +1233,7 @@ export interface SaveTeam {
   description?: string;
   emoji?: string;
   color?: string;
+  image?: string | null;
   lead: string;
   members: string[];
 }
@@ -1903,7 +1915,7 @@ export interface WorkerView {
   worker: Worker;
   name: string;
   description: string;
-  avatar: { emoji: string; color: string };
+  avatar: Face;
   status: WorkerStatus | null;
   /** For a worker with reports, everyone below it too. */
   figures: Figures;
