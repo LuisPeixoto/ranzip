@@ -8,9 +8,9 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use zorix_core::{
-    Action, Agent, AgentStore, AgentVersion, ApprovalDecision, BatchState, Clock, EVAL_LABEL, EvalBatch, EvalResult,
-    EvalRun, EvalRunId, ExecutionEngine, ExecutionState, Grants, MemoryOptions, ModelGateway, PendingJudgement,
-    Permission, StoredCase, SystemClock,
+    Action, Agent, AgentPermissions, AgentStore, AgentVersion, ApprovalDecision, BatchState, Clock, EVAL_LABEL,
+    EvalBatch, EvalResult, EvalRun, EvalRunId, ExecutionEngine, ExecutionState, Grants, MemoryOptions, ModelGateway,
+    PendingJudgement, Permission, StoredCase, SystemClock,
 };
 
 use super::checks::{Observed, run_checks};
@@ -320,6 +320,9 @@ impl Evaluator {
             narrow: Some(grants),
             memory: Some(MemoryOptions::none()),
             agent_memory: Some(false),
+            // Whatever the agent may do without asking, an evaluation holds what the default holds, and refuses it unless the
+            // case names the tool: a suite never acts for a trusted agent (ADR-0083).
+            bounds: vec![Some(AgentPermissions::default())],
             ..AgentAsk::default()
         };
         ask.metadata.insert(EVAL_LABEL.into(), run_id.to_string());

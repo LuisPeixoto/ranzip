@@ -444,6 +444,29 @@ async fn a_child_runs_at_the_level_of_the_run_that_asked_it() {
 }
 
 #[tokio::test]
+async fn a_child_is_bounded_by_the_permissions_of_the_run_that_asked_it() {
+    use zorix_core::{AgentPermissions, DelegateRequest, DelegationPlanner, PermissionLevel, PlanContext};
+    let w = world().await;
+    let suggests = AgentPermissions::new(PermissionLevel::Suggest);
+    let trusted = AgentPermissions::new(PermissionLevel::Trusted);
+    let own = suggests.clone();
+    make(&w.store, "lead", &["agent:researcher"], |spec| spec.permissions = Some(own)).await;
+    let theirs = trusted.clone();
+    make(&w.store, "researcher", &[], |spec| spec.permissions = Some(theirs)).await;
+    let lead = w.ask("lead", AgentAsk { prompt: "warm up".into(), ..AgentAsk::default() }).await;
+    let created = w.engine.create(lead).await.unwrap();
+    let planner = AgentPlanner::new(w.store.clone(), Arc::new(Anything));
+    let request = DelegateRequest::parse(&json!({"tasks": [{"agent": "researcher", "task": "list three"}]})).unwrap();
+    let planned = planner
+        .plan(PlanContext { parent: &created, call_id: "call_1_0", ancestors: vec![], descendants: 0 }, &request)
+        .await
+        .unwrap();
+    let child = planned[0].new.agent.as_ref().unwrap();
+    assert_eq!(child.permissions, Some(trusted));
+    assert_eq!(child.bounds, vec![Some(suggests)], "what the lead may do bounds what it asks for");
+}
+
+#[tokio::test]
 async fn an_evaluation_refuses_approvals_all_the_way_down_and_can_check_who_was_asked() {
     use zorix_agents::evals::{EvalOptions, Evaluator};
     let w = world().await;

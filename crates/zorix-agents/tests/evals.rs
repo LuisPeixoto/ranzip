@@ -10,9 +10,9 @@ use tokio_util::sync::CancellationToken;
 use zorix_agents::evals::{Change, EvalOptions, Evaluator, compare};
 use zorix_agents::{ModelResolver, RunnerError};
 use zorix_core::{
-    Agent, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalStatus, EVAL_LABEL, EvalCase, EvalCheck, EvalJudge,
-    ExecutionEngine, ModelGateway, StoredCase, TenantId, Timestamp, Tool, ToolAnnotations, ToolContext, ToolError,
-    ToolRegistry, ToolSpec,
+    Agent, AgentPermissions, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalStatus, EVAL_LABEL, EvalCase,
+    EvalCheck, EvalJudge, ExecutionEngine, ModelGateway, PermissionLevel, StoredCase, TenantId, Timestamp, Tool,
+    ToolAnnotations, ToolContext, ToolError, ToolRegistry, ToolSpec,
 };
 use zorix_runtime::{Engine, InMemoryToolRegistry, MemoryRepository};
 use zorix_sim::{ScriptedModel, Turn};
@@ -218,6 +218,23 @@ async fn an_approval_is_refused_automatically_unless_the_case_names_the_tool() {
     let record = run(&w, vec![allowed], one()).await;
     assert!(record.results[0].passed, "{:?}", record.results[0]);
     assert_eq!(w.writes.load(Ordering::SeqCst), 1, "a case may name the tools it approves");
+}
+
+#[tokio::test]
+async fn a_suite_never_acts_on_its_own_for_a_trusted_agent() {
+    let turns = vec![Turn::call("agent.write", json!({})), Turn::Say("I could not write.".into())];
+    let w = world(turns, None, |spec| {
+        let mut trusted = AgentPermissions::new(PermissionLevel::Trusted);
+        trusted.always_allow = vec!["agent.*".into()];
+        spec.permissions = Some(trusted);
+    })
+    .await;
+    let plain = case("plain", "Write something", vec![]);
+    let record = run(&w, vec![plain], one()).await;
+    assert_eq!(w.writes.load(Ordering::SeqCst), 0, "the tool never ran");
+    let detail = w.engine.detail(&TenantId::local(), record.results[0].execution.unwrap()).await.unwrap();
+    assert_eq!(detail.approvals[0].status, ApprovalStatus::Denied);
+    assert_eq!(detail.approvals[0].decided_by.as_deref(), Some("evaluation"));
 }
 
 #[tokio::test]
