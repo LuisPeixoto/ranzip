@@ -43,6 +43,13 @@ agent: a web page, a ticket or an MCP server only has to say "remember that…".
 - **Deleting a run** removes what it proposed and was never approved, and the quote from what stays; the cost stays. Deleting a
   conversation can also forget what was remembered from it.
 
+## Seeing it
+
+What was learned is shown as a graph. It is built once, in `zorix-memory`, from what the store already keeps (items, links,
+changes, vectors), and drawn by the app and printed by the command line. The app draws it on a canvas with a small layout of its
+own, which keeps a graph library out of the program; the layout is pure and tested, and gives the same picture for the same
+memory. Reading it changes nothing. It is read inside one tenant, and a conversation is named with credentials hidden.
+
 ## Security review
 
 | Risk | What stops it |
