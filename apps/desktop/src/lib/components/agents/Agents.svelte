@@ -11,6 +11,7 @@
   import DeleteAgent from "./DeleteAgent.svelte";
   import NewAgent from "./NewAgent.svelte";
   import TeamPage from "./TeamPage.svelte";
+  import TemplatePicker from "./TemplatePicker.svelte";
   import TeamsGallery from "./TeamsGallery.svelte";
 
   let adding = $state<string | null>(null);
@@ -172,23 +173,23 @@
               <h2 id="templates-title" class="text-xl font-semibold">{tr("agents.agents.addFromTemplates")}</h2>
               <p class="text-sm text-muted">{tr("agents.agents.readyMadeAgentsThey")}</p>
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-              {#each free as t (t.id)}
-                <Card interactive>
+            <TemplatePicker templates={free} list="grid gap-4 sm:grid-cols-2">
+              {#snippet item(t)}
+                <Card interactive class="h-full">
                   <div class="flex items-start gap-3">
                     <Avatar emoji={t.emoji} color={t.color} size="lg" />
                     <div class="min-w-0 flex-1">
-                      <h3 class="text-md font-semibold">{t.name}</h3>
+                      <h4 class="text-md font-semibold">{t.name}</h4>
                       <p class="mt-0.5 text-sm text-muted">{t.description}</p>
                       <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint">
-                        <Icon name="file-text" size={12} /> {t.skills.join(", ")} <span aria-hidden="true">·</span> <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
+                        {#if t.skills.length}<Icon name="file-text" size={12} /> {t.skills.join(", ")} <span aria-hidden="true">·</span>{/if} <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
                       </p>
                     </div>
                     <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
                   </div>
                 </Card>
-              {/each}
-            </div>
+              {/snippet}
+            </TemplatePicker>
           </section>
         {/if}
 
