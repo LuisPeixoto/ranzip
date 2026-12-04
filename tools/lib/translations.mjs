@@ -50,7 +50,8 @@ export function problemsOf(key, english, translated, language, glossary) {
   if (JSON.stringify(translated) === JSON.stringify(english) && !glossary.sameAsEnglish.includes(key) && !forms(english).every((t) => wordless(t, keep))) {
     out.push(`${key}: still in English`);
   }
-  for (const [word, use] of Object.entries(glossary.avoid)) {
+  // A few sentences name what a person types (`agent:SLUG`, `org:team`, `[[provider]]`), which stays in English.
+  for (const [word, use] of glossary.avoidExempt?.includes(key) ? [] : Object.entries(glossary.avoid)) {
     const pattern = new RegExp(`(?<![\\p{L}\\p{N}_./-])${word}(?![\\p{L}\\p{N}_./-])`, "iu");
     if (forms(translated).some((t) => pattern.test(t.replace(VERBATIM, " ").replace(PLACEHOLDER, " ")))) out.push(`${key}: says “${word}”; the glossary uses “${use}”`);
   }
