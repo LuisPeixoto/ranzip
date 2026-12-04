@@ -18,8 +18,20 @@ const ts = require("typescript");
 export const READ_ATTRIBUTES = new Set([
   "aria-label", "aria-description", "aria-placeholder", "aria-roledescription", "aria-valuetext", "title", "placeholder", "alt", "label",
   "hint", "description", "subtitle", "text", "tooltip", "caption", "heading", "message", "help", "legend", "summary", "empty", "emptyText",
-  "confirm", "cancel", "submit", "unit", "suffix", "prefix", "badge", "note",
+  "confirm", "cancel", "submit", "unit", "suffix", "prefix", "badge", "note", "detail", "error",
 ]);
+
+/** Attributes whose strings are code to the browser or to the component: their words are never read. */
+const CODE_ATTRIBUTES = new Set([
+  "class", "style", "d", "viewBox", "points", "transform", "stroke", "fill", "href", "src", "type", "accept", "rel", "target", "autocomplete",
+  "inputmode", "pattern", "role", "id", "for", "name", "slot", "key", "xmlns",
+]);
+
+/** Two words side by side: whatever attribute carries them, a person is likely to read them. */
+const SENTENCE = /\p{L}{2,}\s+\p{L}{2,}/u;
+
+/** Elements whose text is a code, a key of the keyboard or a name that stays as it is. */
+const VERBATIM = new Set(["script", "style", "code", "pre", "kbd", "title", "Kbd"]);
 
 const LETTERS = /\p{L}{2,}/u;
 
@@ -88,7 +100,8 @@ function proseInExpression(expression, offset = 0) {
     if (node.type === "Literal" && typeof node.value === "string" && !inComparison && !isKey && !isTest && isProse(node.value)) {
       found.push({ start: node.start + offset, end: node.end + offset, text: node.value });
     }
-    if (node.type === "TemplateElement" && !inComparison && isProse(node.value.cooked ?? node.value.raw)) {
+    const cooked = node.type === "TemplateElement" ? (node.value.cooked ?? node.value.raw) : "";
+    if (node.type === "TemplateElement" && !inComparison && (isProse(cooked) || (/^ \p{Ll}{3,}$/u.test(cooked) && !isCode(cooked)))) {
       found.push({ start: node.start + offset, end: node.end + offset, text: node.value.cooked ?? node.value.raw });
     }
   });
@@ -96,24 +109,24 @@ function proseInExpression(expression, offset = 0) {
 }
 
 /** Findings in a .svelte file: `{ line, kind, text }`. */
-export function scanSvelte(source, { strict = true } = {}) {
+export function scanSvelte(source) {
   const ast = parse(source, { modern: true });
   const out = [];
   const push = (kind, start, text) => out.push({ line: lineOf(source, start), kind, text: text.replace(/\s+/g, " ").trim() });
   walk(ast.fragment, (node, parents) => {
-    const names = parents.filter((p) => p.type === "RegularElement" || p.type === "SvelteElement").map((p) => p.name);
+    const names = parents.filter((p) => p.type === "RegularElement" || p.type === "SvelteElement" || p.type === "Component").map((p) => p.name);
     const inAttribute = parents.some((p) => p.type === "Attribute" || p.type === "SpreadAttribute" || /Directive$/.test(p.type));
     if (node.type === "Text" && !inAttribute) {
-      if (names.some((n) => ["script", "style", "code", "pre", "kbd", "title"].includes(n))) return;
-      if (isProse(node.data) || (strict && WORD.test(node.data))) push("text", node.start, node.data);
+      if (names.some((n) => VERBATIM.has(n))) return;
+      if (isProse(node.data) || WORD.test(node.data)) push("text", node.start, node.data);
     }
     if (node.type === "ExpressionTag" && !inAttribute) {
       const found = new Map(proseInExpression(node.expression).map((f) => [f.start, f.text]));
-      if (strict) for (const f of rendered(node.expression)) if (WORD.test(f.text)) found.set(f.start, f.text);
+      for (const f of rendered(node.expression)) if (WORD.test(f.text)) found.set(f.start, f.text);
       for (const [start, text] of found) push("text in an expression", start, text);
     }
     // A list of items handed to a component carries its words in properties.
-    if (strict && node.type === "Attribute" && node.value !== true && !/^on[a-z]+$/.test(node.name) && !READ_ATTRIBUTES.has(node.name)) {
+    if (node.type === "Attribute" && node.value !== true && !/^on[a-z]+$/.test(node.name) && !READ_ATTRIBUTES.has(node.name)) {
       for (const part of Array.isArray(node.value) ? node.value : [node.value]) {
         if (part.type !== "ExpressionTag") continue;
         walk(part.expression, (inner) => {
@@ -123,6 +136,15 @@ export function scanSvelte(source, { strict = true } = {}) {
         });
       }
     }
+    // A sentence handed to a component in any other attribute (an item of a list, a detail) is read as well.
+    if (node.type === "Attribute" && node.value !== true && !/^on[a-z]+$/.test(node.name) && !READ_ATTRIBUTES.has(node.name) && !CODE_ATTRIBUTES.has(node.name) && !node.name.startsWith("data-")) {
+      for (const part of Array.isArray(node.value) ? node.value : [node.value]) {
+        if (part.type !== "ExpressionTag") continue;
+        for (const f of proseInExpression(part.expression)) if (SENTENCE.test(f.text)) push(`inside ${node.name}`, f.start, f.text);
+      }
+    }
+    // A tooltip handed to an action is read as well.
+    if (node.type === "UseDirective" && node.name === "tooltip" && node.expression) for (const f of proseInExpression(node.expression)) push("tooltip", f.start, f.text);
     // What an event handler or a directive does with a sentence (a toast, a confirmation) is read by a person too.
     if (node.type === "Attribute" && /^on[a-z]+$/.test(node.name) && node.value !== true) {
       for (const part of Array.isArray(node.value) ? node.value : [node.value]) {
@@ -142,12 +164,20 @@ export function scanSvelte(source, { strict = true } = {}) {
   for (const script of [ast.instance, ast.module]) {
     if (!script) continue;
     for (const f of proseInExpression(script.content)) push("script", f.start, f.text);
+    // A table of labels in a script holds words even when each is one lower-case word.
+    walk(script.content, (node) => {
+      if (node.type !== "VariableDeclarator" || !/label|word|wording/i.test(node.id?.name ?? "") || node.init?.type !== "ObjectExpression") return;
+      for (const property of node.init.properties) {
+        const v = property.value;
+        if (v?.type === "Literal" && typeof v.value === "string" && /^\p{Ll}{3,}$/u.test(v.value)) push("label", v.start, v.value);
+      }
+    });
   }
   return out;
 }
 
 /** Findings in a .ts file. */
-export function scanTs(source, { strict = true } = {}) {
+export function scanTs(source) {
   const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.ES2022, true);
   const out = [];
   const push = (node, text) => out.push({ line: file.getLineAndCharacterOfPosition(node.getStart()).line + 1, kind: "string", text: text.replace(/\s+/g, " ").trim() });
@@ -180,7 +210,7 @@ export function scanTs(source, { strict = true } = {}) {
     } else if (ts.isTemplateExpression(node) && !skip) {
       const parts = [node.head.text, ...node.templateSpans.map((s) => s.literal.text)];
       // A word set off from a value by a space (`${n} step`) is part of a sentence too.
-      if (parts.some((p) => isProse(p) || /\p{L}{3,}.*\s+\p{L}{2,}/u.test(p) || (strict && /^ \p{Ll}{3,}$/u.test(p)))) push(node, parts.join("{}"));
+      if (parts.some((p) => isProse(p) || /\p{L}{3,}.*\s+\p{L}{2,}/u.test(p) || /^ \p{Ll}{3,}$/u.test(p))) push(node, parts.join("{}"));
     }
     ts.forEachChild(node, visit);
   };
