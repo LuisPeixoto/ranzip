@@ -329,7 +329,6 @@ fn counts(pins: &[McpToolPin]) -> (usize, usize, usize) {
     (listed, ready, review)
 }
 
-/// Rebuild a definition from what was stored when the server listed it.
 /// The tool a run would be offered for a stored pin, without the server running: `None` while a person has not approved it or
 /// the server no longer lists it.
 pub fn pinned_spec(server: &str, pin: &McpToolPin) -> Option<ToolSpec> {
@@ -340,6 +339,7 @@ pub fn pinned_spec(server: &str, pin: &McpToolPin) -> Option<ToolSpec> {
     Some(crate::tool::spec_for(server, &definition, pin.trust))
 }
 
+/// Rebuild a definition from what was stored when the server listed it.
 fn definition_from(stored: &Value) -> Option<McpToolDef> {
     let name = stored.get("name")?.as_str()?.to_string();
     Some(McpToolDef {

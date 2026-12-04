@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use zorix_core::{
     Agent, AgentBinding, AgentId, AgentSpec, AgentStore, AgentVersion, Connection, ConnectionKind, Execution,
     ExecutionId, IntegrationStore, McpServer, McpToolPin, NewExecution, Permission, PolicyDecision, PolicyRequest,
@@ -14,6 +14,9 @@ use zorix_core::{
 use zorix_runtime::Engine;
 
 use crate::{Hub, HubError};
+
+/// The most characters of a server's description a screen is given.
+const MAX_SAID: usize = 600;
 
 /// A tool as the editor offers it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -149,6 +152,26 @@ struct Known {
     servers: Vec<(McpServer, Vec<McpToolPin>)>,
 }
 
+impl Known {
+    /// The server of a tool, when it is a server's and that server is turned off.
+    fn off_server(&self, id: &str) -> Option<&str> {
+        let name = server_of(id)?;
+        self.servers.iter().find(|(s, _)| !s.enabled && s.name == name).map(|(s, _)| s.name.as_str())
+    }
+}
+
+/// The server a tool id or pattern names, as in `mcp.SERVER.tool`.
+fn server_of(id: &str) -> Option<&str> {
+    id.strip_prefix("mcp.")?.split_once('.').map(|(server, _)| server)
+}
+
+/// What a server says a tool does, without the label the model reads in front of it (a screen shows the server already).
+fn said(pin: &McpToolPin) -> String {
+    let approved = pin.approved.as_ref().unwrap_or(&pin.seen);
+    let text = approved.get("description").and_then(Value::as_str).unwrap_or_default();
+    text.trim().chars().take(MAX_SAID).collect()
+}
+
 impl Hub {
     async fn known_tools(&self) -> Result<Known, HubError> {
         let mut specs: BTreeMap<String, ToolSpec> = zorix_core::ToolRegistry::list(&*self.registry)
@@ -176,8 +199,10 @@ impl Hub {
             .map(|(server, pins)| {
                 let mut tools: Vec<CatalogTool> = pins
                     .iter()
-                    .filter_map(|pin| zorix_mcp::pinned_spec(&server.name, pin))
-                    .map(|spec| CatalogTool::from(&spec))
+                    .filter_map(|pin| {
+                        let spec = zorix_mcp::pinned_spec(&server.name, pin)?;
+                        Some(CatalogTool { description: said(pin), ..CatalogTool::from(&spec) })
+                    })
                     .collect();
                 tools.sort_by(|a, b| a.id.cmp(&b.id));
                 let waiting_review = pins.iter().filter(|p| p.listed && !p.usable()).count();
@@ -211,13 +236,16 @@ impl Hub {
             }
         }
         for entry in &spec.access {
-            match compile_entry(entry) {
-                Err(why) => problems.push(problem("access", entry, ProblemKind::Invalid, why)),
-                Ok(_) => {
-                    usable.access.push(entry.clone());
-                    problems.extend(self.missing(entry, &known, &connections, projects).await?);
-                }
+            if let Err(why) = compile_entry(entry) {
+                problems.push(problem("access", entry, ProblemKind::Invalid, why));
+                continue;
             }
+            let missing = self.missing(entry, &known, &connections, projects).await?;
+            // What points at nothing reaches nothing. A server that is off is still reached, and its tools are shown blocked.
+            if missing.as_ref().is_none_or(|p| p.kind == ProblemKind::ServerOff) {
+                usable.access.push(entry.clone());
+            }
+            problems.extend(missing);
         }
         if let Some(permissions) = &spec.permissions {
             for (list, entries) in [
@@ -271,6 +299,11 @@ impl Hub {
                 continue;
             }
             if !execution.grants.allows(&Permission::use_tool(&tool.id)) {
+                continue;
+            }
+            if let Some(server) = known.off_server(&tool.id) {
+                let why = Some(format!("The server {server} is turned off."));
+                tools.push(ToolOutcome { id: tool.id.clone(), outcome: Outcome::Blocked, why });
                 continue;
             }
             let request = PolicyRequest { execution: &execution, tool, arguments: &arguments };
@@ -334,12 +367,12 @@ impl Hub {
                     false => found(ProblemKind::MissingConnection, "repository"),
                 }
             }
-            "jira" if !has(&[ConnectionKind::Jira]) => found(ProblemKind::MissingConnection, "jira"),
+            "jira" if !has(&[ConnectionKind::Jira]) => found(ProblemKind::MissingConnection, "Jira"),
             "chat" if rest.starts_with("slack:") && !has(&[ConnectionKind::Slack]) => {
-                found(ProblemKind::MissingConnection, "slack")
+                found(ProblemKind::MissingConnection, "Slack")
             }
             "chat" if rest.starts_with("discord:") && !has(&[ConnectionKind::Discord]) => {
-                found(ProblemKind::MissingConnection, "discord")
+                found(ProblemKind::MissingConnection, "Discord")
             }
             _ => None,
         })
@@ -353,16 +386,16 @@ fn problem(list: &'static str, entry: &str, kind: ProblemKind, detail: String) -
 /// What is wrong with a tool pattern that no known tool answers to.
 fn unmatched(list: &'static str, entry: &str, known: &Known) -> Option<AccessProblem> {
     let pattern = [entry.to_string()];
+    if let Some(server) = known.off_server(entry) {
+        return Some(problem(list, entry, ProblemKind::ServerOff, server.to_string()));
+    }
     if known.specs.keys().any(|id| lists_tool(&pattern, id)) || lists_tool(&pattern, delegation::TOOL) {
         return None;
     }
     if let Some((server, _)) = entry.strip_prefix("mcp.").and_then(|rest| rest.split_once('.')) {
-        let Some((found, pins)) = known.servers.iter().find(|(s, _)| s.name == server) else {
+        let Some((_, pins)) = known.servers.iter().find(|(s, _)| s.name == server) else {
             return Some(problem(list, entry, ProblemKind::MissingServer, server.to_string()));
         };
-        if !found.enabled {
-            return Some(problem(list, entry, ProblemKind::ServerOff, server.to_string()));
-        }
         let waiting = pins.iter().filter(|p| p.listed && !p.usable());
         if waiting.into_iter().any(|p| lists_tool(&pattern, &zorix_mcp::tool_id(server, &p.tool))) {
             return Some(problem(list, entry, ProblemKind::Unreviewed, server.to_string()));

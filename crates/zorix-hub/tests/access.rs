@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use zorix_core::{
     AgentPermissions, AgentSlug, AgentSpec, IntegrationStore, McpTransport, NewMcpServer, ObservedTool,
-    PermissionLevel, PinAction, TenantId, Timestamp,
+    PermissionLevel, PinAction, TenantId, Timestamp, Tool, ToolContext, ToolError, ToolSpec,
 };
 use zorix_hub::Hub;
 use zorix_hub::access::{AccessReview, Outcome, ProblemKind};
@@ -15,6 +15,26 @@ use zorix_runtime::{Engine, InMemoryToolRegistry, MemoryRepository};
 use zorix_sim::DemoModel;
 
 const NOW: Timestamp = Timestamp(1_000);
+
+/// Stands for a tool that a database connection gives.
+struct Query(ToolSpec);
+
+impl Query {
+    fn new() -> Self {
+        Self(ToolSpec::new("db.query", "Query", "Run a query", json!({"type": "object"})))
+    }
+}
+
+#[async_trait::async_trait]
+impl Tool for Query {
+    fn spec(&self) -> &ToolSpec {
+        &self.0
+    }
+
+    async fn call(&self, _: &ToolContext, _: Value) -> Result<Value, ToolError> {
+        Ok(Value::Null)
+    }
+}
 
 struct World {
     hub: Hub,
@@ -31,6 +51,7 @@ async fn world() -> World {
         &zorix_tools::BuiltinConfig { notes_file: dir.path().join("notes.json") },
     )
     .unwrap();
+    zorix_core::ToolRegistry::register(&*registry, Arc::new(Query::new())).unwrap();
     let hub = Hub::open(dir.path(), TenantId::local(), Arc::new(Secrets::new()), registry.clone()).unwrap();
     let transport =
         McpTransport::Http { url: "https://tickets.example.com/mcp".into(), auth: zorix_core::HttpAuth::None };
@@ -78,6 +99,7 @@ async fn the_catalogue_offers_approved_tools_and_counts_those_waiting() {
     let ids: Vec<&str> = server.tools.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(ids, ["mcp.tickets.comment", "mcp.tickets.get"]);
     assert!(server.tools[1].read_only && server.tools[1].asks, "an untrusted read still asks");
+    assert_eq!(server.tools[1].description, "A ticket tool", "without the label the model reads");
     assert!(
         catalog.tools.iter().any(|t| t.id == "notes.put") && !catalog.tools.iter().any(|t| t.id.starts_with("mcp."))
     );
@@ -160,4 +182,27 @@ async fn every_entry_that_will_not_do_what_it_says_is_named() {
     .map(|(list, entry, kind)| (list, entry.to_string(), kind))
     .to_vec();
     assert_eq!(found, expected);
+}
+
+#[tokio::test]
+async fn what_points_at_nothing_reaches_nothing() {
+    let w = world().await;
+    let found = review(&w, spec(|s| s.access = vec!["db:warehouse".into()])).await;
+    assert_eq!(found.problems[0].kind, ProblemKind::MissingConnection);
+    assert_eq!(outcome(&found, "db.query"), None, "no connection, so the tool is not counted");
+}
+
+#[tokio::test]
+async fn the_tools_of_a_server_that_is_off_are_shown_blocked() {
+    let w = world().await;
+    assert!(!w.hub.set_enabled("tickets", false).await.unwrap().enabled);
+    let off = spec(|s| {
+        s.tools = vec!["mcp.tickets.comment".into()];
+        s.access = vec!["mcp:tickets".into()];
+    });
+    let found = review(&w, off).await;
+    assert_eq!(outcome(&found, "mcp.tickets.get"), Some(Outcome::Blocked));
+    assert_eq!(outcome(&found, "mcp.tickets.comment"), Some(Outcome::Blocked));
+    let kinds: Vec<(&str, ProblemKind)> = found.problems.iter().map(|p| (p.list, p.kind)).collect();
+    assert_eq!(kinds, [("tools", ProblemKind::ServerOff), ("access", ProblemKind::ServerOff)]);
 }
