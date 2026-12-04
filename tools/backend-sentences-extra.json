@@ -1,0 +1,14 @@
+[
+  { "file": "apps/desktop/src-tauri/src/memory_commands.rs", "template": "You" },
+  { "file": "apps/desktop/src-tauri/src/memory_commands.rs", "template": "Proposed by a run, approved by {approved_by}" },
+  { "file": "apps/desktop/src-tauri/src/memory_commands.rs", "template": "Learned from a run" },
+  { "file": "apps/desktop/src-tauri/src/memory_commands.rs", "template": "Learned from a run, approved by {who}" },
+  { "file": "crates/zorix-workforce/src/service.rs", "template": "{what} ran without asking · {level}" },
+  { "file": "crates/zorix-workforce/src/service.rs", "template": "Proposed: {what} · it only suggests, so you act" },
+  { "file": "crates/zorix-workforce/src/service.rs", "template": "{what} waits for you" },
+  { "file": "crates/zorix-workforce/src/service.rs", "template": "A run failed: {why}" },
+  { "file": "crates/zorix-providers/src/router.rs", "template": "No model could answer. Tried: {a1}.{detail}" },
+  { "file": "crates/zorix-providers/src/ollama.rs", "template": "{message} Is Ollama running? Start it with `ollama serve`." },
+  { "file": "apps/desktop/src-tauri/src/provider_commands.rs", "template": "Claude Code (on this computer)" },
+  { "file": "crates/zorix-workflows/src/check.rs", "template": "condition" }
+]
