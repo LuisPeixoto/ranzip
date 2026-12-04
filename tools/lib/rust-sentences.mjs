@@ -66,7 +66,7 @@ const CONTEXTS = [
 /** The body of every `fn describe_call`, whose sentences are shown on approval cards, as ranges of the file. */
 function describedRanges(source) {
   const ranges = [];
-  for (const m of source.matchAll(/fn (?:describe_call|held_reason)\b[^{]*\{/g)) {
+  for (const m of source.matchAll(/fn (?:describe_call|held_reason|trigger_label|describe\(&self\) -> String)[^{]*\{/g)) {
     let depth = 1;
     let i = m.index + m[0].length;
     for (; i < source.length && depth; i += 1) depth += source[i] === "{" ? 1 : source[i] === "}" ? -1 : 0;

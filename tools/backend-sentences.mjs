@@ -29,6 +29,33 @@ function sources() {
 
 const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 6);
 
+/**
+ * The words of the catalogues the program ships (the MCP servers, the ready-made agents, teams and workflows): the same words in
+ * every language, so they are translated like the backend's sentences. Their instructions are not: a model reads those.
+ */
+export function catalogueTexts() {
+  const read = (path) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "\n");
+  const out = [];
+  for (const entry of JSON.parse(read("crates/zorix-mcp/catalog.json")).entries) {
+    out.push(entry.summary, entry.notes, entry.requires, entry.token_help, entry.category, entry.name.includes(" ") ? entry.name : null);
+    for (const field of [...(entry.transport?.inputs ?? []), ...(entry.transport?.env ?? [])]) out.push(field.label);
+  }
+  for (const file of readdirSync(join(root, "crates/zorix-workflows/starters")).sort()) {
+    const { workflow } = JSON.parse(read(`crates/zorix-workflows/starters/${file}`));
+    out.push(workflow.name, workflow.description, workflow.group);
+  }
+  for (const id of readdirSync(join(root, "crates/zorix-agents/starters")).sort()) {
+    const header = read(`crates/zorix-agents/starters/${id}/agent.md`).split("\n---")[0];
+    for (const field of ["name", "description"]) {
+      const found = new RegExp(`^${field}: "((?:[^"\\\\]|\\\\.)*)"$`, "m").exec(header);
+      if (found) out.push(JSON.parse(`"${found[1]}"`));
+    }
+  }
+  const starters = literals(read("crates/zorix-agents/src/starters.rs"));
+  for (const literal of starters.slice()) if (/\b(?:name|description):\s*$/.test(literal.before)) out.push(literal.text);
+  return out.filter((text) => typeof text === "string" && /\p{L}{2}/u.test(text));
+}
+
 /** A key that reads like the sentence it stands for, with a hash so two sentences that start alike stay apart. */
 export function keyFor(template) {
   const words = template
@@ -63,6 +90,7 @@ export function table() {
   const found = new Set();
   const problems = [];
   for (const path of sources()) for (const s of sentences(readFileSync(path, "utf8"))) found.add(s.template);
+  for (const text of catalogueTexts()) found.add(text);
   const extra = JSON.parse(readFileSync(join(root, "tools/backend-sentences-extra.json"), "utf8"));
   for (const entry of extra) {
     const written = literals(readFileSync(join(root, entry.file), "utf8")).map((l) => l.text);

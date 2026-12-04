@@ -3,6 +3,7 @@ import type { AgentPermissions, ListName } from "./access.ts";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CheckedFile } from "./attach.ts";
 import { type UnlistenFn, listen } from "@tauri-apps/api/event";
+import { localCatalogEntry, localTeamTemplate, localTemplate, localWorkflowTemplate } from "./localized.ts";
 
 export type ExecutionState =
   | "created"
@@ -797,7 +798,8 @@ export interface ConnectionRow {
 
 export const mcpList = () => invoke<ServerRow[]>("mcp_list");
 export const mcpServer = (name: string) => invoke<ServerDetail>("mcp_server", { name });
-export const mcpCatalog = () => invoke<{ version: number; checked: string; entries: CatalogEntry[] }>("mcp_catalog");
+export const mcpCatalog = () =>
+  invoke<{ version: number; checked: string; entries: CatalogEntry[] }>("mcp_catalog").then((catalog) => ({ ...catalog, entries: catalog.entries.map(localCatalogEntry) }));
 export const mcpAdd = (request: AddServer) => invoke<ServerRow>("mcp_add", { request });
 export const mcpSetEnabled = (name: string, enabled: boolean) => invoke<ServerRow>("mcp_set_enabled", { name, enabled });
 export const mcpRemove = (name: string) => invoke<void>("mcp_remove", { name });
@@ -1223,8 +1225,13 @@ export interface AgentUses {
 export const agentUses = (slug: string) => invoke<AgentUses>("agent_uses", { slug });
 export const agentRemove = (slug: string, conversations: boolean, memory: boolean) =>
   invoke<{ runs: EraseReport; forgotten: number }>("agent_remove", { slug, conversations, memory });
-export const agentTemplates = () => invoke<Template[]>("agent_templates");
-export const agentAddTemplate = (id: string, rename?: string) => invoke<Saved>("agent_add_template", { id, rename });
+export const agentTemplates = () => invoke<Template[]>("agent_templates").then((list) => list.map(localTemplate));
+/** What something made from a template is called, in the person's language. */
+export interface TemplateWords {
+  name?: string;
+  description?: string;
+}
+export const agentAddTemplate = (id: string, rename?: string, words?: TemplateWords) => invoke<Saved>("agent_add_template", { id, rename, words });
 export const skillsList = () => invoke<SkillRecord[]>("skills_list");
 export const skillImport = (path: string) => invoke<SkillRecord>("skill_import", { path });
 export const skillPackages = (name: string, hash: string) => invoke<SkillPackagesView>("skill_packages", { name, hash });
@@ -1348,8 +1355,8 @@ export const teamVersions = (slug: string) => invoke<TeamVersion[]>("team_versio
 export const teamExport = (slug: string, version?: number) => invoke<string>("team_export", { slug, version });
 export const teamRollback = (slug: string, version: number) => invoke<TeamView>("team_rollback", { slug, version });
 export const teamImport = (file: string, rename?: string, acceptWider?: boolean) => invoke<TeamView>("team_import", { file, rename, acceptWider });
-export const teamTemplates = () => invoke<TeamTemplate[]>("team_templates");
-export const teamAddTemplate = (id: string) => invoke<string>("team_add_template", { id });
+export const teamTemplates = () => invoke<TeamTemplate[]>("team_templates").then((list) => list.map(localTeamTemplate));
+export const teamAddTemplate = (id: string, words?: TemplateWords, agents?: Record<string, TemplateWords>) => invoke<string>("team_add_template", { id, words, agents });
 
 // ---- Workflows ------------------------------------------------------------------------------------------------------------
 
@@ -1625,8 +1632,8 @@ export const workflowRemove = (id: string, stop: boolean) => invoke<WorkflowEras
 export const workflowRunDelete = (run: string, stop: boolean) => invoke<WorkflowErase>("workflow_run_delete", { run, stop });
 export const workflowExport = (id: string, version?: number) => invoke<string>("workflow_export", { id, version: version ?? null });
 export const workflowImport = (contents: string) => invoke<{ workflow: Workflow; created: boolean; changed: boolean }>("workflow_import", { contents });
-export const workflowTemplates = () => invoke<WfTemplate[]>("workflow_templates");
-export const workflowAddTemplate = (template: string) => invoke<{ workflow: Workflow; missing: WfMissing[] }>("workflow_add_template", { template });
+export const workflowTemplates = () => invoke<WfTemplate[]>("workflow_templates").then((list) => list.map(localWorkflowTemplate));
+export const workflowAddTemplate = (template: string, words?: TemplateWords) => invoke<{ workflow: Workflow; missing: WfMissing[] }>("workflow_add_template", { template, words });
 export const workflowDiff = (id: string, from: string, to: string) => invoke<WfDiffLine[]>("workflow_diff", { id, from, to });
 export const workflowOutline = (id: string, which: string) => invoke<string>("workflow_outline", { id, which });
 export const workflowStart = (id: string, test: boolean, payload?: unknown, trigger?: string) =>
