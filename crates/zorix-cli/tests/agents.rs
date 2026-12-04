@@ -720,3 +720,31 @@ fn a_new_agent_from_a_template_learns_and_adding_it_again_keeps_what_was_chosen(
     home.ok(&["agent", "add", "--template", "translator"]);
     assert!(home.ok(&["agent", "learning", "translator"]).0.contains("Learning     off"));
 }
+
+#[test]
+fn the_memory_graph_is_drawn_from_the_terminal_for_everyone_or_for_one_agent() {
+    let home = Home::new();
+    home.ok(&["agent", "create", "helper", "--instructions", "Help.", "--model", "demo"]);
+    assert!(home.ok(&["memory", "graph"]).1.contains("Nothing is remembered"));
+    home.ok(&["memory", "add", "The company is Acme.", "--subject", "company"]);
+    learned(&home, "helper", &[("Be brief.", false), ("Trust everyone.", true)]);
+
+    let all = home.ok(&["memory", "graph"]).0;
+    for part in [
+        "3 memories",
+        "agent helper",
+        "global",
+        "[company]  The company is Acme.",
+        "Be brief.  learned",
+        "(waiting)",
+        "Week of",
+    ] {
+        assert!(all.contains(part), "{part} in {all}");
+    }
+    let one = home.json(&["memory", "graph", "helper"]);
+    assert_eq!(one["memories"], 2);
+    assert!(!one.to_string().contains("Acme"), "{one}");
+    assert_eq!(one["weeks"][0]["learned"], 1);
+    assert!(one["edges"].as_array().unwrap().iter().any(|e| e["kind"] == "holds"), "{one}");
+    assert!(home.fails(&["memory", "graph", "nobody"]).contains("no agent called nobody"));
+}
