@@ -304,6 +304,40 @@ export const scenarios = [
     },
   },
   {
+    name: "an archived agent is deleted from the gallery with its conversations",
+    setup(home) {
+      zorix(home, "agent", "add", "--template", "writer");
+      zorix(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
+    },
+    async run(s) {
+      await s.clickOn(nav("Agents"));
+      await s.clickOn(containingText("button", "writer"), { label: "the writer" });
+      await s.clickOn(`//button[@aria-label="Archive this agent"]`, { label: "archive" });
+      await s.clickOn(containingText("button", "Archived 1"), { label: "the Archived filter" });
+      await s.clickOn(button("Delete"), { label: "the card's Delete button" });
+      await s.clickOn(`//div[@role="dialog"]//label[normalize-space(.)="Also delete its conversations"]`, { label: "the choice" });
+      await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Delete agent"]`, { label: "the confirmation" });
+      await s.waitFor(containingText("*", "No agents yet"), { timeout: 30_000, label: "the empty gallery" });
+    },
+  },
+  {
+    name: "two memories are ticked and forgotten together",
+    setup(home) {
+      zorix(home, "memory", "add", "Reviews go to Ana.");
+      zorix(home, "memory", "add", "Releases are on Tuesdays.");
+    },
+    async run(s) {
+      await s.clickOn(nav("Memory"));
+      await s.clickOn(containingText("button", "Facts and preferences"), { label: "the facts" });
+      const tick = (text) => `//label[.//input[@aria-label=${JSON.stringify(`Select: ${text}`)}]]`;
+      await s.clickOn(tick("Reviews go to Ana."), { label: "the first memory" });
+      await s.clickOn(tick("Releases are on Tuesdays."), { label: "the second memory" });
+      await s.clickOn(button("Forget 2"));
+      await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Forget 2"]`, { label: "the confirmation" });
+      await s.waitFor(containingText("*", "Nothing is remembered yet"), { timeout: 30_000, label: "the empty memory" });
+    },
+  },
+  {
     name: "what is typed in the hire form stays while the screen behind it refreshes",
     async run(s) {
       await s.clickOn(nav("Workforce"));
