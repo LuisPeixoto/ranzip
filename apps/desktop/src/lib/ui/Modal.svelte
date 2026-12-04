@@ -7,6 +7,7 @@
   import IconButton from "./IconButton.svelte";
   import { cn } from "./cn.ts";
   import { trapFocus } from "./actions.ts";
+  import { place } from "./stack.ts";
 
   let {
     open = $bindable(false),
@@ -33,9 +34,23 @@
     open = false;
     onclose?.();
   }
+
+  const here = place();
+  $effect(() => {
+    if (!open) return;
+    here.enter();
+    return here.leave;
+  });
+
+  // Escape closes the dialog on top and no other.
+  function escape(e: KeyboardEvent) {
+    if (!open || e.key !== "Escape" || !here.isTop()) return;
+    e.stopImmediatePropagation();
+    close();
+  }
 </script>
 
-<svelte:window onkeydown={(e) => open && e.key === "Escape" && close()} />
+<svelte:window onkeydown={escape} />
 
 {#if open}
   <div transition:fade={{ duration: 120 }} class="fixed inset-0 z-50 grid place-items-center bg-black/45 p-8 backdrop-blur-[2px]">
