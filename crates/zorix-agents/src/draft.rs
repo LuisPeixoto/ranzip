@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use zorix_core::Learning;
 use zorix_core::access::compile_entry;
 use zorix_core::{
     AgentPermissions, AgentSlug, AgentSpec, Avatar, GenerationParams, Message, ModelRequest, PermissionLevel,
@@ -223,6 +224,7 @@ pub fn build(reply: &str, asked: &str, servers: &[DraftServer]) -> Option<Draft>
     spec.avatar = Avatar { emoji: face(&value["emoji"]), color: color.unwrap_or("accent").to_string(), image: None };
     spec.access = access;
     spec.permissions = Some(AgentPermissions::new(level));
+    spec.learning = Some(Learning::automatic());
     spec.validate().ok()?;
     let needs = strings(&value["needs"]).into_iter().take(MAX_NEEDS).collect();
     Some(Draft { spec, dropped, needs })

@@ -8,6 +8,7 @@ use zorix_agents::diff::{DiffLine, diff};
 use zorix_agents::{AgentAsk, ModelResolver, format, prepare, starters};
 
 use serde::Serialize;
+use zorix_core::Learning;
 use zorix_core::{
     Agent, AgentId, AgentPermissions, AgentSlug, AgentSpec, AgentStore, AgentVersion, ApprovalDecision, ApprovalId,
     Avatar, Clock, EraseReport, EvalCase, EvalRunId, Execution, ExecutionEngine, ExecutionId, MemoryStore,
@@ -194,8 +195,19 @@ impl Hub {
             self.agents.record_skill(&self.tenant, record.clone()).await?;
             skills.push(record);
         }
+        // A template says nothing about learning: a new agent learns on its own, and one that is here keeps what it was told.
+        let parsed = format::parse(starter.agent).map_err(HubError::new)?;
+        let slug = match rename {
+            Some(name) => AgentSlug::new(name).map_err(HubError::new)?,
+            None => parsed.spec.slug.clone(),
+        };
+        let learning = match self.agents.agent_by_slug(&self.tenant, &slug).await? {
+            Some(here) => self.agent(here.slug.as_str()).await?.1.spec.learning,
+            None => parsed.spec.agent_memory.then(Learning::automatic),
+        };
+        let note = Some(format!("From the {id} template."));
         let imported =
-            self.import_agent(starter.agent, rename, Some(format!("From the {id} template.")), false).await?;
+            self.import_agent_with(starter.agent, rename, note, false, |spec| spec.learning = learning).await?;
         let mut cases = 0;
         for text in starter.cases {
             let case: EvalCase = serde_json::from_str(text).map_err(|e| HubError::new(e.to_string()))?;
@@ -252,6 +264,18 @@ impl Hub {
         note: Option<String>,
         accept_wider: bool,
     ) -> Result<Imported, HubError> {
+        self.import_agent_with(file, rename, note, accept_wider, |_| {}).await
+    }
+
+    /// [`Hub::import_agent`], with a last say about the definition before it is compared and saved.
+    async fn import_agent_with(
+        &self,
+        file: &str,
+        rename: Option<&str>,
+        note: Option<String>,
+        accept_wider: bool,
+        adjust: impl FnOnce(&mut AgentSpec) + Send,
+    ) -> Result<Imported, HubError> {
         let mut parsed = format::parse(file).map_err(HubError::new)?;
         let picture = parsed.picture.take();
         let mut current: HashMap<String, String> = HashMap::new();
@@ -274,6 +298,7 @@ impl Hub {
         if let Some(rename) = rename {
             spec.slug = AgentSlug::new(rename).map_err(HubError::new)?;
         }
+        adjust(&mut spec);
         // A file may come from anywhere. It does not silently give an agent that is already here more than it has.
         if !accept_wider && let Some(agent) = self.agents.agent_by_slug(&self.tenant, &spec.slug).await? {
             let current = self.agents.version(&self.tenant, agent.id, agent.current_version).await?;
@@ -310,11 +335,12 @@ impl Hub {
         }
     }
 
-    /// A new agent as it starts: nothing written, nothing given, and reading freely (ADR-0083).
+    /// A new agent as it starts: nothing written, nothing given, reading freely (ADR-0083) and learning (ADR-0085).
     pub fn blank_agent(&self) -> Result<AgentSpec, HubError> {
         let slug = AgentSlug::new("new-agent").map_err(HubError::new)?;
         let mut spec = AgentSpec::new(slug, "", "default");
         spec.permissions = Some(AgentPermissions::new(PermissionLevel::ReadFreely));
+        spec.learning = Some(Learning::automatic());
         Ok(spec)
     }
 
