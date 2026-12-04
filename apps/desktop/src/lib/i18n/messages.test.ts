@@ -104,3 +104,20 @@ test("code is told from text, so the check above refuses the one and lets the ot
   ];
   for (const sentence of text) assert.ok(!isCode(sentence), `taken for code: ${sentence}`);
 });
+
+test("every part a rich message names is drawn by the screen that shows it", () => {
+  const screens = files.filter((file) => !file.path.endsWith("Rich.svelte"));
+  const missing = screens.flatMap(({ path, text }) =>
+    [...text.matchAll(/<Rich\s+id="([^"]+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/Rich>)/g)].flatMap((call) => {
+      const [, key, attributes, body = ""] = call;
+      const message = (en as Record<string, string | Record<string, string>>)[key];
+      if (message === undefined) return [`${path.slice(src.length + 1)} ${key}: no such message`];
+      const sentences = typeof message === "string" ? [message] : Object.values(message);
+      const names = new Set(sentences.flatMap((sentence) => [...sentence.matchAll(/\{([A-Za-z_]\w*)\}/g)].map((m) => m[1])));
+      return [...names]
+        .filter((name) => !body.includes(`{#snippet ${name}(`) && !new RegExp(`\\b${name}\\b`).test(attributes))
+        .map((name) => `${path.slice(src.length + 1)} ${key}: {${name}} is neither given nor drawn`);
+    }),
+  );
+  assert.deepEqual(missing, []);
+});

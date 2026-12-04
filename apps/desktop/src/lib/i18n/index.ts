@@ -3,11 +3,11 @@
 //
 // The locale is read once, when the app starts, and changing it reloads the window: nothing here is reactive, so any module may call `t`
 // while it is being set up, and the node tests of the helpers run without a browser.
-import { type Args, type Catalogue, type Message, pseudoCatalogue, render } from "./core.ts";
+import { type Args, type Catalogue, type Message, type Part, pick, pseudoCatalogue, render, segments } from "./core.ts";
 import { type Formats, formatsFor } from "./format.ts";
 import { en } from "./messages.en.ts";
 
-export type { Args, Catalogue, Message } from "./core.ts";
+export type { Args, Catalogue, Message, Part } from "./core.ts";
 export type { Formats } from "./format.ts";
 
 /** Every key of the source catalogue. */
@@ -73,6 +73,12 @@ export const knows = (key: string): key is Key => key in en;
 export function t(key: Key, args?: Args): string {
   const message: Message | undefined = catalogue[key] ?? en[key];
   return message === undefined ? key : render(message, current === "en-XA" ? "en" : current, args);
+}
+
+/** The message of a key cut at the placeholders `args` does not fill: the parts a screen draws itself (see Rich.svelte). */
+export function parts(key: Key, args?: Args): Part[] {
+  const message: Message | undefined = catalogue[key] ?? en[key];
+  return message === undefined ? [{ text: key }] : segments(pick(message, current === "en-XA" ? "en" : current, args), args);
 }
 
 /** Formatters for the active locale. */
