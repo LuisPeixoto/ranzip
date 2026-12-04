@@ -11,6 +11,21 @@ export type Catalogue = Readonly<Record<string, Message>>;
 
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
+/**
+ * The language to show for what the system asks for, among those the program has. Traditional Chinese is not among them, so it is not
+ * answered with Simplified; the next language the person listed is tried, and English at the end.
+ */
+export function detectLocale(wanted: readonly string[], available: readonly string[]): string {
+  for (const tag of wanted) {
+    const lower = tag.toLowerCase();
+    const base = lower.split("-")[0];
+    const found =
+      base === "pt" ? "pt-BR" : base === "es" ? "es" : base === "zh" ? (/-(hant|tw|hk|mo)\b/.test(lower) ? null : "zh-CN") : base === "en" ? "en" : null;
+    if (found && available.includes(found)) return found;
+  }
+  return "en";
+}
+
 /** Put `args` in the places the sentence marks with `{name}`. A name with no value is left as it is, so a missing value shows. */
 export function fill(text: string, args?: Args): string {
   if (!args) return text;
@@ -25,7 +40,8 @@ export function pick(message: Message, locale: string, args?: Args): string {
   if (typeof message === "string") return message;
   const count = Number(args?.count);
   if (!Number.isFinite(count)) return message.other;
-  const category = new Intl.PluralRules(locale).select(count);
+  // Portuguese counts nothing in the plural ("0 tarefas"), which the rules of `Intl` file under the singular.
+  const category = count === 0 && locale.startsWith("pt") ? "other" : new Intl.PluralRules(locale).select(count);
   return message[category as keyof typeof message] ?? message.other;
 }
 

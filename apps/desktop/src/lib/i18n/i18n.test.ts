@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fill, pseudo, pseudoCatalogue, render, segments } from "./core.ts";
+import { detectLocale, fill, pseudo, pseudoCatalogue, render, segments } from "./core.ts";
 import { formatsFor } from "./format.ts";
 import { fmt, t, useLocale } from "./index.ts";
 
@@ -80,4 +80,26 @@ test("a sentence is cut at the parts the screen draws, and a value never makes a
   assert.deepEqual(segments("Just words", undefined), [{ text: "Just words" }]);
   assert.deepEqual(segments("About {subject}", { subject: "{command}" }), [{ text: "About {command}" }]);
   assert.deepEqual(segments("{a}{b}", { a: "x" }), [{ text: "x" }, { slot: "b" }]);
+});
+
+test("the system's language is answered with one the program has, and Traditional Chinese is not taken for Simplified", () => {
+  const all = ["en", "pt-BR", "es", "zh-CN"];
+  assert.equal(detectLocale(["pt-PT", "en"], all), "pt-BR");
+  assert.equal(detectLocale(["es-MX"], all), "es");
+  assert.equal(detectLocale(["zh-Hans-CN"], all), "zh-CN");
+  assert.equal(detectLocale(["zh-CN"], all), "zh-CN");
+  assert.equal(detectLocale(["zh-SG"], all), "zh-CN");
+  assert.equal(detectLocale(["zh-TW", "es"], all), "es");
+  assert.equal(detectLocale(["zh-Hant-HK"], all), "en");
+  assert.equal(detectLocale(["fr-FR", "de"], all), "en");
+  assert.equal(detectLocale(["fr", "pt-BR"], all), "pt-BR");
+  assert.equal(detectLocale(["pt-BR"], ["en"]), "en", "a language with no translation yet is not offered");
+  assert.equal(detectLocale([], all), "en");
+});
+
+test("Portuguese counts nothing in the plural", () => {
+  const tasks = { one: "{count} tarefa", other: "{count} tarefas" };
+  assert.equal(render(tasks, "pt-BR", { count: 0 }), "0 tarefas");
+  assert.equal(render(tasks, "pt-BR", { count: 1 }), "1 tarefa");
+  assert.equal(render(tasks, "pt-BR", { count: 2 }), "2 tarefas");
 });
