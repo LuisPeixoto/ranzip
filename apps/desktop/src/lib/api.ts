@@ -363,6 +363,41 @@ export interface LearningSummary {
 export const waitingMemory = () => invoke<WaitingMemory[]>("waiting_memory");
 /** Keep or refuse what waits; says how many were answered. */
 export const reviewMemory = (ids: string[], approve: boolean) => invoke<number>("review_memory", { ids, approve });
+export type GraphNodeKind = "agent" | "scope" | "subject" | "memory" | "conversation";
+export type GraphEdgeKind = "holds" | "about" | "learned_in" | "replaced" | "related" | "similar";
+export type GraphMemoryStatus = "active" | "waiting" | "replaced" | "expired";
+export interface GraphNode {
+  id: string;
+  kind: GraphNodeKind;
+  /** The words of a memory; the name of everything else. */
+  label: string;
+  at: number;
+  /** The owner it belongs to; empty for an owner or a conversation. */
+  owner: string;
+  memory: { kind: MemoryKind; status: GraphMemoryStatus; learned: boolean; reviewed: boolean; quote: string | null; subject: string | null; uses: number } | null;
+  run: string | null;
+  /** How many memories are gathered in it. */
+  count: number;
+}
+export interface GraphEdge {
+  from: string;
+  to: string;
+  kind: GraphEdgeKind;
+}
+export interface GraphWeek {
+  start: number;
+  learned: number;
+  reinforced: number;
+  corrected: number;
+}
+export interface MemoryGraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  weeks: GraphWeek[];
+  memories: number;
+  grouped: boolean;
+}
+export const memoryGraph = (agent: string | null) => invoke<MemoryGraphData>("memory_graph", { agent });
 export const undoLearned = (id: string) => invoke<boolean>("undo_learned", { id });
 export const forgetLearned = (agent: string, since: number) => invoke<number>("forget_learned", { agent, since });
 export const learningSummary = (agent: string, since: number) => invoke<LearningSummary>("learning_summary", { agent, since });

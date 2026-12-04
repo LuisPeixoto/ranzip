@@ -253,6 +253,7 @@ pub fn run() {
             memory_commands::update_memory,
             memory_commands::memory_usage,
             memory_commands::forget_memory,
+            memory_commands::memory_graph,
             memory_commands::waiting_memory,
             memory_commands::review_memory,
             memory_commands::undo_learned,
