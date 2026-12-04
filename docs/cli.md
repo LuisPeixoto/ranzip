@@ -201,7 +201,7 @@ change is a new version),
 `export NAME [--version N] [-o FILE] [--with-skills DIR]`, `versions NAME`, `diff NAME A B`, `rollback NAME N`, `archive NAME [--undo]`,
 `remove NAME --yes [--conversations] [--memory]` (says where the agent is used before it asks for `--yes`),
 `permissions NAME [--level suggest|careful|read_freely|trusted] [--always-ask T]… [--always-allow T]… [--never T]… [--forget T]… [--reset]`
-(shows or changes [what it may do without asking](agents.md#what-it-may-do-without-asking); `create` takes `--level` too), `add --template researcher|code-reviewer|data-analyst|writer [--as NAME]` and `templates`.
+(shows or changes [what it may do without asking](agents.md#what-it-may-do-without-asking); `create` takes `--level` too), `add --template NAME [--as NAME]` and `templates` (the [ready-made agents](agents.md#ready-made-agents), under their kinds of work).
 Skills ([skills](skills.md)): `skill list`, `show NAME`, `import <folder|zip>`, `lock <folder>` (pins its packages), `approve NAME [--yes]`,
 `remove NAME`, `gc`.
 Evaluations ([evals](evals.md)): `eval add AGENT FILE.json`, `list AGENT`, `remove AGENT CASE`, `run AGENT [--version N] [--model M]… [--tag T]… [--offline] [--concurrency N]`

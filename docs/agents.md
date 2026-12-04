@@ -16,8 +16,8 @@ In the app, **New agent** on the Agents screen asks how to start.
   written, nothing given, and [reading freely](#what-it-may-do-without-asking). The **short name** is suggested from the name as
   you type; it never changes afterwards. Nothing is saved until **Create agent**.
 - **From a template.** *From a template* in the same dialog (or *Add from templates* under the gallery, or
-  `zorix agent add --template researcher`) installs a ready-made agent with a skill and a few evaluation cases. The four templates
-  are `researcher`, `code-reviewer`, `data-analyst` and `writer`. Once added they are ordinary agents.
+  `zorix agent add --template translator`) installs one of the [ready-made agents](#ready-made-agents) with its evaluation cases,
+  and its skill when it has one. Once added they are ordinary agents.
 - **From another agent.** **Duplicate** on an agent's page, or `zorix agent duplicate writer writer-two`, copies its newest
   version and its evaluation cases under another name. Conversations and memory stay with the original.
 - **From options.** `zorix agent create calc --name Calculator --model demo --tool math.evaluate --instructions "You calculate carefully."`
@@ -29,6 +29,24 @@ In the app, **New agent** on the Agents screen asks how to start.
 
 Afterwards the *Definition* tab is the whole agent as a form, and [what it may do](#choosing-what-it-may-do-in-the-app) is chosen
 there, not typed.
+
+## Ready-made agents
+
+Seventeen, by kind of work. `zorix agent templates` lists them; the app has a search and a filter for each kind.
+
+| Kind | Templates |
+|---|---|
+| Engineering | `software-engineer`, `code-reviewer`, `qa-engineer`, `bug-triage`, `devops` |
+| Product | `product-manager`, `project-planner`, `meeting-notes` |
+| Data | `data-analyst`, `sql-analyst`, `finance` |
+| Writing | `writer`, `translator`, `marketing` |
+| Research and support | `researcher`, `research-lead` (asks the researcher and the writer), `support` |
+
+None of them can write files, push or send anything when it arrives: they read, some run code in the
+[sandbox](tools.md), and they ask before changing anything. To let one work with your tracker, database or repository, give it the
+MCP server, connection or `write:` access on its *Definition* tab. Each comes with three [evaluation cases](evals.md), so you can
+see how it does with the model you chose (`zorix eval run translator`). The cases check for words and patterns: a pass is a
+sign, not a proof.
 
 ## What an agent is made of
 

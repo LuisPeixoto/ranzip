@@ -102,5 +102,5 @@ The files are checked against that hash **every time a run uses the skill** (loa
 
 ## Ready-made skills
 
-The four templates each come with one: `citing-sources` (researcher), `review-checklist` (code reviewer), `csv-profiling` (data analyst,
-with a Python script that profiles a CSV from text or a file) and `plain-style` (writer).
+Some [ready-made agents](agents.md#ready-made-agents) come with one: `citing-sources` (researcher), `review-checklist` (code reviewer), `csv-profiling` (data analyst,
+with a Python script that profiles a CSV from text or a file), `delegating-well` (research lead) and `plain-style` (writer).
