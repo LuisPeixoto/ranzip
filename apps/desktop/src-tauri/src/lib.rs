@@ -195,6 +195,8 @@ pub fn run() {
             agent_commands::agent_blank,
             agent_commands::agent_create,
             agent_commands::agent_duplicate,
+            agent_commands::picture_put,
+            agent_commands::picture_get,
             agent_commands::agent_access_options,
             agent_commands::agent_access_review,
             agent_commands::agent_access_check,
