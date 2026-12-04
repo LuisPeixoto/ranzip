@@ -50,7 +50,7 @@ everything. It is not tied to one model or provider, and the core does not know 
   approve from them.
 - **Agents you can trust to change.** Reusable [agents](docs/agents.md) with instructions, [skills](docs/skills.md) (with pinned, sandboxed [packages](docs/skills.md#packages) when they need them), tools, memory of their own and
   a list of models they may use. Every change is a version, every run records which one it used, and [evaluations](docs/evals.md) tell you whether a change made
-  the agent worse. Start from scratch or from seventeen ready-made agents, chat with them in the app, or call them over MCP.
+  the agent worse. Start from scratch, from a description, or from seventeen ready-made agents, chat with them in the app, or call them over MCP.
 - **Agents that work together.** An agent can ask other agents, several at once and several levels deep, through one tool, `agents.delegate`.
   [Teams](docs/teams.md) say who leads and who may be asked. A parent waits without holding a worker, what it spends and may do only
   **shrinks** down the tree, an approval asked anywhere below reaches you at the top, and the app draws the whole [tree](docs/orchestration.md).

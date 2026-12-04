@@ -15,6 +15,16 @@ In the app, **New agent** on the Agents screen asks how to start.
 - **From scratch.** The creation page is the [definition form](#choosing-what-it-may-do-in-the-app) with an empty agent: nothing
   written, nothing given, and [reading freely](#what-it-may-do-without-asking). The **short name** is suggested from the name as
   you type; it never changes afterwards. Nothing is saved until **Create agent**.
+- **Describing it.** Say what you need in your own words and pick a model; one call drafts the name, the instructions and what it
+  may do, and the draft opens on the same creation page. A draft is careful by construction: it can read the files of the
+  workspace, run Python in the sandbox, use MCP servers that are on, and reach only websites **whose name you wrote**. It never
+  writes, pushes or sends, uses no skill or other agent, and is never *trusted*. What the model asked for and did not get is listed,
+  and so is what it says the job also needs, for you to give by hand. The description is sent to the model with the names of your
+  MCP servers and their tools, after anything that looks like a key is removed. The cost of the call is shown; it is not a run, so
+  it is not part of the day's spend. The simulated `demo` model cannot draft
+  ([ADR-0087](adr/0087-drafting-an-agent.md)).
+  In the terminal, `zorix agent draft "…" --model MODEL > helper.md` prints the draft as an agent file; read it, then
+  `zorix agent create helper --from-file helper.md`.
 - **From a template.** *From a template* in the same dialog (or *Add from templates* under the gallery, or
   `zorix agent add --template translator`) installs one of the [ready-made agents](#ready-made-agents) with its evaluation cases,
   and its skill when it has one. Once added they are ordinary agents.
@@ -240,6 +250,7 @@ may ask) is the shortcut for that. A child run gets only what both it and its pa
 
 ```
 zorix agent list [--all] | show NAME [--version N] | create NAME … | duplicate NAME NEW [--name T] | edit NAME
+zorix agent draft "WHAT IT IS FOR" [--model M] [--local-only]
 zorix agent import FILE [--as NAME] [--skills DIR] [--accept-wider]
 zorix agent export NAME [-o FILE] [--with-skills DIR] | versions NAME | diff NAME A B | rollback NAME N
 zorix agent archive NAME [--undo] | remove NAME --yes [--conversations] [--memory] | add --template NAME [--as NAME] | templates

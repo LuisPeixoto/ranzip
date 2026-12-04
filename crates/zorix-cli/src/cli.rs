@@ -827,6 +827,8 @@ pub enum AgentCommand {
     /// Make an agent from a file or from a few options.
     #[command(visible_alias = "new")]
     Create(AgentCreateArgs),
+    /// Have a model draft an agent from a description. It is printed for you to read; nothing is saved.
+    Draft(AgentDraftArgs),
     /// Copy an agent under another name, with its evaluation cases. Conversations and memory stay with the original.
     Duplicate(AgentDuplicateArgs),
     /// Edit an agent as a Markdown file in $VISUAL or $EDITOR; saving makes a new version.
@@ -959,6 +961,15 @@ pub struct AgentDuplicateArgs {
     /// The copy's display name. Without it, the original's with "(copy)".
     #[arg(long)]
     pub name: Option<String>,
+}
+
+/// Options for `agent draft`.
+#[derive(Debug, Args)]
+pub struct AgentDraftArgs {
+    /// What the agent is for, in your own words. A site it should reach is only given when you name it here.
+    pub description: String,
+    #[command(flatten)]
+    pub models: ModelArgs,
 }
 
 /// Options for `agent create`.

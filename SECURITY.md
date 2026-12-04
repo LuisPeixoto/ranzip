@@ -40,6 +40,9 @@ These notes grow with each feature that handles data, files, network or permissi
 
 - **Deny by default.** An execution only has the permissions it was created with. Tools are checked when they are
   *run*, not only when they are offered to the model, and the policy is evaluated again after an approval.
+- **A drafted agent is built by the code, not by the model** ([ADR-0087](docs/adr/0087-drafting-an-agent.md)): from a closed list
+  that can read, run sandboxed Python, use MCP servers that are on and reach websites the person named; never trusted, never a write.
+  The description leaves for the chosen model after redaction, and nothing is saved until a person creates the agent.
 - **A picture of an agent or a team is untrusted input** ([ADR-0084](docs/adr/0084-pictures-of-agents-and-teams.md)): PNG, JPEG or
   still WebP, never SVG, checked from its bytes for kind, wholeness, size and pixels, also when it arrives inside an imported file,
   which may name no address and no path. It is shown only as a `data:` address the app builds, and it changes no permission.

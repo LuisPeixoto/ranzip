@@ -21,6 +21,7 @@ use zorix_core::{
 };
 use zorix_hub::access::{AccessCatalog, AccessReview};
 use zorix_hub::agents::{AgentDeleted, AgentPlaces, AgentUses, DeleteAgent};
+use zorix_hub::draft::DraftedAgent;
 use zorix_store::EraseOptions;
 
 use crate::state::{AppState, Services};
@@ -96,6 +97,13 @@ pub async fn agent_save(state: State<'_, AppState>, spec: AgentSpec, note: Optio
 #[tauri::command]
 pub async fn agent_blank(state: State<'_, AppState>) -> Result<AgentSpec, UiError> {
     services(&state)?.hub.blank_agent().map_err(text)
+}
+
+/// Have a model draft an agent from a description. Nothing is saved: the creation page shows it for a person to read.
+#[tauri::command]
+pub async fn agent_draft(state: State<'_, AppState>, asked: String, model: String) -> Result<DraftedAgent, UiError> {
+    let services = services(&state)?;
+    services.hub.draft_agent(&asked, &model, services.router.as_ref(), &Default::default()).await.map_err(text)
 }
 
 /// Make a new agent. A short name that is taken is refused, so nothing is written over.

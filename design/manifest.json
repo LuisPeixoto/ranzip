@@ -49,6 +49,8 @@
     "components/ScreenCommandCenter/README.md",
     "components/ScreenDelete/README.md",
     "components/ScreenDelete/preview.html",
+    "components/ScreenDescribeAgent/README.md",
+    "components/ScreenDescribeAgent/preview.html",
     "components/ScreenHireWorker/README.md",
     "components/ScreenHireWorker/preview.html",
     "components/ScreenIntegrations/README.md",
@@ -375,6 +377,12 @@
       "name": "ScreenDelete",
       "group": "Screens",
       "summary": "Deleting what a person chooses: runs selected in the list, and the one dialog that says what goes, what stays and where it was used.",
+      "page": true
+    },
+    {
+      "name": "ScreenDescribeAgent",
+      "group": "Screens",
+      "summary": "Drafting an agent from a description: what it should do, the model that drafts it, and the draft opened for review.",
       "page": true
     },
     {

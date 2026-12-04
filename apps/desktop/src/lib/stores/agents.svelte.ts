@@ -6,6 +6,7 @@ import {
   type Template,
   agentAddTemplate,
   agentBlank,
+  type DraftedAgent,
   agentGet,
   agentImport,
   agentTemplates,
@@ -40,6 +41,8 @@ class AgentsStore {
   error = $state<string | null>(null);
   /** The definition of an agent that is being made, or null. Nothing of it is saved until it is created. */
   creating = $state<AgentSpec | null>(null);
+  /** When a model drafted the definition being made: who, and what it was not given. */
+  draft = $state<DraftedAgent | null>(null);
   /** The agent that is open, or null for the gallery. */
   slug = $state<string | null>(null);
   tab = $state<AgentTab>("chat");
@@ -71,6 +74,7 @@ class AgentsStore {
   async open(slug: string | null, tab: AgentTab = "chat", conversation: string | null = null, team: string | null = null): Promise<void> {
     this.section = "agents";
     this.creating = null;
+    this.draft = null;
     this.teamSlug = null;
     this.chatTeam = team;
     this.slug = slug;
@@ -110,6 +114,12 @@ class AgentsStore {
     }
   }
 
+  /** Open the creation page on what a model drafted. */
+  async startDraft(drafted: DraftedAgent): Promise<void> {
+    await this.open(null);
+    [this.creating, this.draft] = [drafted.spec, drafted];
+  }
+
   async addTemplate(id: string): Promise<string | null> {
     try {
       const saved = await agentAddTemplate(id);
@@ -140,6 +150,7 @@ class AgentsStore {
   async openTeams(team: string | null = null): Promise<void> {
     this.section = "teams";
     this.creating = null;
+    this.draft = null;
     this.slug = null;
     this.detail = null;
     this.teamSlug = team;

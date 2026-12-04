@@ -21,7 +21,7 @@ Every screen of ZORIX at version 1.0, the components it is built from, and the o
 | 7 · Workflows | Ticket trigger and pull request step | Segmented, Field, ToggleRow, Callout | Publish workflow |
 | 5 · Agents | Agents: gallery, chat, definition, versions, evals | Card, Avatar, ChatBubble, Composer, VersionTimeline, DiffView, ScoreMatrix | Open chat |
 | 5 · Agents | What an agent may do: level, MCP servers and tools, ZORIX tools, connections | AutonomyDial, Callout, Card, Switch, Checkbox, Select, Chip, Field, Input | Save |
-| 5 · Agents | New agent: from scratch, described or from a template; duplicate | Modal, List, Avatar, Field, Input, Button | Create agent |
+| 5 · Agents | New agent: from scratch, described or from a template; duplicate | Modal, List, Avatar, Field, Input, Textarea, Select, Callout, Button | Create agent |
 | 6 · Orchestration | Teams, work tree, shared notes, team versions, replay and compare | DelegationCard, TreeView, Avatar, Sparkbar, ReasoningBlock, Card, VersionTimeline, DiffView, Modal | Ask the team |
 | 7 · Workflows | Workflow list, editor, run view | WorkflowCanvas, WorkflowNode, TriggerChip, Drawer, VersionTimeline, ApprovalCard | Publish workflow |
 | 8 · Projects | Projects, board, list, timeline, task | TaskBoard, TaskCard, Avatar, Drawer, Stepper | New task |

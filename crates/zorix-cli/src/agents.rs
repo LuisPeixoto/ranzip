@@ -7,6 +7,7 @@ use std::sync::Arc;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use zorix_agents::diff::Change as Line;
+use zorix_agents::draft::Dropped;
 use zorix_agents::evals::{Change, EvalOptions, Evaluator, compare};
 use zorix_agents::skills::lock;
 use zorix_agents::skills::packages::Requirement;
@@ -20,13 +21,13 @@ use zorix_hub::Hub;
 use zorix_hub::agents::{AgentPlaces, AgentUses, DeleteAgent, Imported};
 use zorix_store::{SqliteMemoryStore, SqliteOrgStore, SqliteRetention, SqliteWorkflowStore, database_path};
 
-use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
+use crate::app::{CliError, builtin_registry, load_config, open_engine, open_router, secrets};
 use crate::cli::{
-    AgentAddArgs, AgentArchiveArgs, AgentAvatarArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs,
-    AgentImportArgs, AgentListArgs, AgentPermissionsArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs,
-    AgentSlugArg, EvalAddArgs, EvalCollectArgs, EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs,
-    EvalRunDeleteArgs, EvalSuiteArgs, ModelArgs, SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs,
-    SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
+    AgentAddArgs, AgentArchiveArgs, AgentAvatarArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentDraftArgs,
+    AgentExportArgs, AgentImportArgs, AgentListArgs, AgentPermissionsArgs, AgentRemoveArgs, AgentRollbackArgs,
+    AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs, EvalCommand, EvalCompareArgs, EvalRemoveArgs,
+    EvalRunArg, EvalRunArgs, EvalRunDeleteArgs, EvalSuiteArgs, ModelArgs, SkillApproveArgs, SkillCommand,
+    SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::integrations::ask_yes;
@@ -65,6 +66,7 @@ pub async fn agent(home: &Path, tenant: &TenantId, printer: Printer, command: Ag
     };
     let hub = open_hub(home, tenant)?;
     match command {
+        AgentCommand::Draft(args) => draft(home, &hub, printer, args).await,
         AgentCommand::List(args) => list(&hub, printer, args).await,
         AgentCommand::Show(args) => show(&hub, printer, args).await,
         AgentCommand::Create(args) => create(&hub, printer, args).await,
@@ -252,6 +254,36 @@ async fn create(hub: &Hub, printer: Printer, args: AgentCreateArgs) -> Result<Ex
         hub.create_agent(spec, Some("created".into())).await?
     };
     report(printer, "Made", &imported)?;
+    Ok(Exit::Done)
+}
+
+/// A draft goes to standard output as an agent file, so that it can be read, changed and then kept with `agent create`.
+async fn draft(home: &Path, hub: &Hub, printer: Printer, args: AgentDraftArgs) -> Result<Exit, CliError> {
+    let router = open_router(home, &args.models)?;
+    let model = args.models.model.as_ref().map_or_else(|| "default".to_string(), |choice| choice.label());
+    let made = hub.draft_agent(&args.description, &model, router.as_ref(), &CancellationToken::new()).await?;
+    let file = format::render(&made.spec, None);
+    if printer.json {
+        print_json(&json!({"slug": made.spec.slug, "file": file, "dropped": made.dropped, "needs": made.needs,
+            "model": made.model, "cost_micros": made.cost_micros}))?;
+        return Ok(Exit::Done);
+    }
+    print!("{file}");
+    eprintln!("\nDrafted by {} for {}. Nothing was saved.", made.model, money(made.cost_micros));
+    for left in &made.dropped {
+        match left {
+            Dropped::Server(name) => eprintln!("Left out: the server {name}, which is not here or is turned off."),
+            Dropped::Site(host) => eprintln!("Left out: {host}, which your description does not name."),
+            Dropped::Level(level) => eprintln!("Left out: the level {level}; a draft is never trusted."),
+        }
+    }
+    for need in &made.needs {
+        eprintln!("The model says it also needs: {need}");
+    }
+    eprintln!(
+        "Save the file above, read it, and keep it with `zorix agent create {} --from-file FILE.md`.",
+        made.spec.slug
+    );
     Ok(Exit::Done)
 }
 

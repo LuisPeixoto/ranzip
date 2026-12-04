@@ -610,3 +610,33 @@ fn an_agents_picture_is_set_shown_exported_and_removed_and_a_file_that_is_not_on
     let (file, _) = home.ok(&["agent", "export", "helper"]);
     assert!(!file.contains("image:") && file.contains("🦉"), "{file}");
 }
+
+#[test]
+fn a_draft_is_printed_for_reading_and_saved_only_when_the_person_keeps_it() {
+    let home = Home::new();
+    let reply = serde_json::json!({
+        "name": "Release Notes", "description": "Writes release notes.", "instructions": "You write release notes.",
+        "emoji": "📝", "color": "ok", "level": "trusted", "read_files": true, "run_python": false,
+        "servers": ["ghost"], "sites": ["docs.example.com", "elsewhere.example.net"], "needs": ["Publishing them."]
+    });
+    let script = write(&home, "draft.json", &serde_json::json!([{ "say": reply.to_string() }]).to_string());
+    let model = format!("script:{script}");
+    let asked = "Write release notes from the files, checking docs.example.com";
+    let (file, said) = home.ok(&["agent", "draft", asked, "--model", &model]);
+    assert!(file.starts_with("---\n") && file.contains("slug: release-notes"), "{file}");
+    assert!(file.contains("http:docs.example.com") && !file.contains("elsewhere"), "{file}");
+    assert!(file.contains("level: careful"), "a draft is never trusted: {file}");
+    for line in ["Nothing was saved", "server ghost", "elsewhere.example.net", "level trusted", "Publishing them."] {
+        assert!(said.contains(line), "{line}: {said}");
+    }
+    assert!(home.fails(&["agent", "show", "release-notes"]).contains("release-notes"));
+
+    let kept = write(&home, "release-notes.md", &file);
+    home.ok(&["agent", "create", "release-notes", "--from-file", &kept]);
+    let shown = home.json(&["agent", "show", "release-notes"]);
+    assert!(shown.to_string().contains("You write release notes."), "{shown}");
+
+    let nonsense = write(&home, "no.json", r#"[{"say": "no"}]"#);
+    let why = home.fails(&["agent", "draft", asked, "--model", &format!("script:{nonsense}")]);
+    assert!(why.contains("did not answer with a draft"), "{why}");
+}

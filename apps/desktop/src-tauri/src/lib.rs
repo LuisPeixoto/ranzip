@@ -193,6 +193,7 @@ pub fn run() {
             agent_commands::agent_get,
             agent_commands::agent_save,
             agent_commands::agent_blank,
+            agent_commands::agent_draft,
             agent_commands::agent_create,
             agent_commands::agent_duplicate,
             agent_commands::picture_put,
