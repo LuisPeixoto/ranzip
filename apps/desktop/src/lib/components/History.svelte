@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
-  import { type Found, errorText, tryQuery } from "../api.ts";
+  import { type Found, errorText, forgetWork, tryQuery } from "../api.ts";
   import { store } from "../stores/runs.svelte.ts";
-  import { Badge, Button, Callout, Card, EmptyState, Input } from "../ui/index.ts";
+  import { toast } from "../stores/toast.svelte.ts";
+  import { Badge, Button, Callout, Card, ConfirmDelete, EmptyState, IconButton, Input } from "../ui/index.ts";
 
   let query = $state("");
   let found = $state<Found | null>(null);
@@ -25,6 +26,27 @@
   function open(id: string) {
     store.showRuns();
     void store.select(id);
+  }
+
+  // Forgetting the record of one piece of work.
+  let doomed = $state<{ execution: string; title: string } | null>(null);
+  let forgetting = $state(false);
+  let busy = $state(false);
+
+  async function forget() {
+    if (!doomed) return;
+    busy = true;
+    try {
+      await forgetWork(doomed.execution);
+      const gone = doomed.execution;
+      if (found) found = { ...found, hits: found.hits.filter((h) => h.execution !== gone) };
+      forgetting = false;
+      toast.ok(t("deletion.work.forgotten"));
+    } catch (e) {
+      toast.err(errorText(e));
+    } finally {
+      busy = false;
+    }
   }
 
   const tone = (state: string | null) => (state === "completed" ? "ok" : state === "failed" ? "err" : "muted");
@@ -55,7 +77,12 @@
               {[hit.keyword_rank ? t("history.keyword", { keyword_rank: hit.keyword_rank }) : "", hit.vector_rank ? t("history.vector", { vector_rank: hit.vector_rank }) : ""].filter(Boolean).join(" · ")}
             </p>
           </div>
-          {#if hit.execution}<Button size="sm" icon="external" onclick={() => open(hit.execution!)}>{t("history.openRun")}</Button>{/if}
+          {#if hit.execution}
+            <div class="flex shrink-0 items-center gap-1.5">
+              <Button size="sm" icon="external" onclick={() => open(hit.execution!)}>{t("history.openRun")}</Button>
+              <IconButton size="sm" icon="trash" label={t("deletion.work.forget", { title: hit.title })} onclick={() => { doomed = { execution: hit.execution!, title: hit.title }; forgetting = true; }} />
+            </div>
+          {/if}
         </div>
       </Card>
     {:else}
@@ -65,3 +92,7 @@
     <EmptyState icon="history" title={t("history.searchWhatWasDone")} text={t("history.typeAFewWords")} />
   {/if}
 </div>
+
+<ConfirmDelete bind:open={forgetting} title={t("deletion.work.title")} confirmLabel={t("deletion.work.confirm")} gone={[t("deletion.work.gone")]} kept={[t("deletion.work.kept")]} {busy} onconfirm={forget}>
+  {#if doomed}<p class="selectable line-clamp-3 text-sm break-words">{doomed.title}</p>{/if}
+</ConfirmDelete>

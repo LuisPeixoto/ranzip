@@ -331,6 +331,7 @@ export const addMemory = (fact: NewFact) => invoke<string>("add_memory", { fact 
 export const updateMemory = (change: MemoryChange) => invoke<MemoryRow>("update_memory", { change });
 export const memoryUsage = (id: string) => invoke<string[]>("memory_usage", { id });
 export const forgetMemory = (id: string) => invoke<boolean>("forget_memory", { id });
+export const forgetWork = (execution: string) => invoke<boolean>("forget_work", { execution });
 export const runContext = (id: string) => invoke<RunContext>("run_context", { id });
 export interface SyncCounts {
   scanned: number;

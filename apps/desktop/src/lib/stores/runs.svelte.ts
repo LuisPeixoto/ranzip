@@ -150,12 +150,6 @@ class RunsStore {
     return ok;
   }
 
-  async deleteFact(id: string, includeInactive: boolean): Promise<void> {
-    const ok = await this.#act(() => forgetMemory(id));
-    if (ok) toast.ok(t("stores.runs.forgotten"));
-    await this.refreshMemory(includeInactive);
-  }
-
   /** Start a new run in the conversation of the run on screen. */
   continueConversation(): void {
     const run = this.detail?.execution;
