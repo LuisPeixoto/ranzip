@@ -8,6 +8,8 @@
   a new agent reads freely.
 - **Describe it** takes a sentence and a model, drafts a definition and opens it on the same creation page, to be read and
   changed before it is created.
-- **From a template** lists the ready-made agents with their skills and checks, and **Add** on each.
+- **From a template** lists the ready-made agents with their skills and checks, and **Add** on each. They are grouped by kind of
+  work (Engineering, Product, Data, Writing, Research and support), with a search field and a Chip for each group; the list
+  scrolls inside the dialog.
 - Any agent can be **duplicated** from its page: a Modal asks the name and short name of the copy and says what comes with it (the
   newest version and its evaluation cases) and what stays (conversations and memory).
