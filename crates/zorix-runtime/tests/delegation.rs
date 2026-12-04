@@ -358,6 +358,7 @@ async fn a_child_that_needs_a_person_keeps_the_whole_tree_waiting_and_can_be_ans
         note: None,
         call_hash: Some(waiting.approval.call_hash.clone()),
         automatic: false,
+        remember: false,
     };
     w.engine.decide(&local(), waiting.execution, waiting.approval.id, decision).await.unwrap();
     let done = settled(&w.engine, started.id).await;

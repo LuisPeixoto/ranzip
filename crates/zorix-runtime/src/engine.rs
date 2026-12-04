@@ -18,8 +18,9 @@ use zorix_core::{
     ContextBuilder, ContextSettings, CreateOutcome, DelegateRequest, DelegateTask, DelegationPlanner, Error, EventKind,
     EventPublisher, Execution, ExecutionDetail, ExecutionEngine, ExecutionEvent, ExecutionId, ExecutionRepository,
     ExecutionScheduler, ExecutionState, InvalidTransition, ListFilter, MAX_DEPTH, ModelGateway, NewEvent, NewExecution,
-    NoCalibration, PolicyEngine, RecoveryReport, Replay, ReplayTools, Result, ResultValidator, SettingsCell,
-    SystemClock, TenantId, Timestamp, TokenCalibration, ToolCallRecord, ToolCallStatus, ToolRegistry, Trigger, Usage,
+    NoCalibration, PolicyDecision, PolicyEngine, PolicyRequest, RecoveryReport, Replay, ReplayTools, Result,
+    ResultValidator, SettingsCell, SystemClock, TenantId, Timestamp, TokenCalibration, ToolCallRecord, ToolCallStatus,
+    ToolRegistry, ToolSpec, Trigger, Usage,
 };
 
 use crate::context::DefaultContextBuilder;
@@ -423,6 +424,11 @@ impl Engine {
             limits.max_tool_calls.saturating_sub(u32::try_from(source.borrowed.tool_calls).unwrap_or(u32::MAX));
         limits.max_total_tokens = limits.max_total_tokens.map(|l| l.saturating_sub(source.borrowed.tokens));
         limits.max_cost_micros = limits.max_cost_micros.map(|l| l.saturating_sub(source.borrowed.cost_micros));
+        // What a person freed halfway through was an answer to that run, not part of the version.
+        let mut agent = source.agent.clone();
+        if let Some(agent) = agent.as_mut() {
+            agent.remembered.clear();
+        }
         Ok(NewExecution {
             tenant: Some(source.tenant.clone()),
             conversation: None,
@@ -435,10 +441,23 @@ impl Engine {
             workspace: source.workspace.clone(),
             idempotency_key: None,
             memory: source.memory,
-            agent: source.agent.clone(),
+            agent,
             ceiling: None,
             replay: Some(Replay { of: source.id, tools }),
         })
+    }
+
+    /// Whether freeing this tool for the rest of the run would let this very call through. It is the policy that answers, so a
+    /// rule, a worker's level, a bound from above or a tool only a person approves keeps asking, and then there is nothing to
+    /// offer.
+    pub(crate) fn would_stop_asking(&self, execution: &Execution, tool: &ToolSpec, arguments: &Value) -> bool {
+        let mut freed = execution.clone();
+        let Some(agent) = freed.agent.as_mut() else { return false };
+        agent.remembered.push(tool.id.clone());
+        matches!(
+            self.inner.policy.evaluate_tool_call(&PolicyRequest { execution: &freed, tool, arguments }),
+            PolicyDecision::Allow | PolicyDecision::AllowUnattended { .. }
+        )
     }
 
     /// What the finished sub-runs that `parent` is waiting for did not spend of their shares, minus what has been borrowed
@@ -859,9 +878,31 @@ impl ExecutionEngine for Engine {
                 pending.tool
             )));
         }
+        if decision.remember {
+            if !decision.approve || decision.automatic {
+                return Err(Error::InvalidInput(
+                    "Only a person who approves a call can ask not to be asked about it again.".into(),
+                ));
+            }
+            let tool = self.inner.tools.get(&pending.tool);
+            if !pending.rememberable
+                || !tool.is_some_and(|t| self.would_stop_asking(&current, t.spec(), &pending.arguments))
+            {
+                return Err(Error::InvalidInput(format!(
+                    "{} would ask again whatever you answer here, so approve this call alone.",
+                    pending.tool
+                )));
+            }
+        }
         let decided = self
             .update(id, |execution, now| {
                 execution.apply(Trigger::ApprovalResolved, now)?;
+                if decision.remember
+                    && let Some(agent) = execution.agent.as_mut()
+                    && !agent.remembered.contains(&pending.tool)
+                {
+                    agent.remembered.push(pending.tool.clone());
+                }
                 let mut answered = pending.clone();
                 answered.status = if decision.approve { ApprovalStatus::Approved } else { ApprovalStatus::Denied };
                 answered.decided_at = Some(now);
@@ -876,6 +917,7 @@ impl ExecutionEngine for Engine {
                         "tool": answered.tool,
                         "decided_by": answered.decided_by,
                         "note": answered.note,
+                        "remembered": decision.remember,
                     }),
                 );
                 Ok(Change {
@@ -1068,6 +1110,8 @@ impl Engine {
             decided_at: None,
             decided_by: None,
             note: None,
+            // Running something again that may have finished is asked each time.
+            rememberable: false,
         };
         record.status = ToolCallStatus::AwaitingApproval;
         self.update(id, |execution, now| {

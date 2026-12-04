@@ -12,7 +12,7 @@ use zorix_core::{
 };
 use zorix_runtime::Engine;
 
-use crate::app::CliError;
+use crate::app::{App, CliError};
 use crate::cli::ApproveMode;
 use crate::render::{event_line, shorten};
 
@@ -62,20 +62,55 @@ pub fn decider() -> String {
 }
 
 pub async fn ask(question: String) -> bool {
+    says_yes(&read_answer(format!("{question} [y/N]")).await)
+}
+
+fn says_yes(answer: &str) -> bool {
+    matches!(answer, "y" | "yes" | "s" | "sim")
+}
+
+fn says_always(answer: &str) -> bool {
+    matches!(answer, "a" | "always")
+}
+
+/// One line from the person, trimmed and in lower case; nothing at all when there is nobody there.
+async fn read_answer(prompt: String) -> String {
     tokio::task::spawn_blocking(move || {
-        eprint!("{question} [y/N] ");
+        eprint!("{prompt} ");
         let _ = std::io::stderr().flush();
         let mut line = String::new();
         match std::io::stdin().read_line(&mut line) {
             Ok(0) | Err(_) => {
                 eprintln!("(no answer: treating it as no)");
-                false
+                String::new()
             }
-            Ok(_) => matches!(line.trim().to_lowercase().as_str(), "y" | "yes" | "s" | "sim"),
+            Ok(_) => line.trim().to_lowercase(),
         }
     })
     .await
-    .unwrap_or(false)
+    .unwrap_or_default()
+}
+
+/// Give an answer to the run, and say what became of a request not to be asked again.
+pub async fn answer(
+    app: &App,
+    tenant: &TenantId,
+    id: ExecutionId,
+    approval: ApprovalId,
+    decision: ApprovalDecision,
+) -> Result<(), CliError> {
+    if !decision.remember {
+        app.engine.decide(tenant, id, approval, decision).await?;
+        return Ok(());
+    }
+    let answered = app.hub.answer_approval(&app.engine, id, approval, decision).await?;
+    if let Some(saved) = answered.saved {
+        eprintln!("It will not ask again: {} is now at v{}.", saved.agent.slug.as_str(), saved.version.version);
+    }
+    if let Some(error) = answered.not_saved {
+        eprintln!("This run will not ask again, but the agent could not be saved: {}", error.message());
+    }
+    Ok(())
 }
 
 fn describe_approval(payload: &Value) -> String {
@@ -88,12 +123,15 @@ fn describe_approval(payload: &Value) -> String {
 }
 
 /// Tell a person how to answer later.
-pub fn hint_for_pending(id: ExecutionId, approval: &Value) {
+pub fn hint_for_pending(id: ExecutionId, payload: &Value) {
+    let approval = payload["approval_id"].as_str().unwrap_or("");
     eprintln!(
         "{}\n  It is waiting. Answer with:\n    zorix approve {id} {approval}\n    zorix deny {id} {approval}",
-        describe_approval(approval).trim_end(),
-        approval = approval["approval_id"].as_str().unwrap_or("")
+        describe_approval(payload).trim_end()
     );
+    if payload["rememberable"].as_bool().unwrap_or(false) {
+        eprintln!("    zorix approve {id} {approval} --remember    (and stop asking this agent about this tool)");
+    }
 }
 
 /// A short name for a sub-run in the output: the agent it belongs to, or its id.
@@ -106,13 +144,14 @@ fn label_of(payload: &Value) -> String {
 /// When the execution delegates, the sub-runs are followed too: their events are shown, indented under the agent's name, and an
 /// approval asked anywhere in the tree is answered here (or left waiting) just like one of the root's own.
 pub async fn follow(
-    engine: &Engine,
+    app: &App,
     tenant: &TenantId,
     id: ExecutionId,
     stream: BoxStream<'static, ExecutionEvent>,
     mode: ApproveMode,
     printer: Printer,
 ) -> Result<Exit, CliError> {
+    let engine = &app.engine;
     let mut pause_requested = false;
     let mut streams: SelectAll<BoxStream<'static, ExecutionEvent>> = SelectAll::new();
     streams.push(stream);
@@ -149,6 +188,7 @@ pub async fn follow(
                         let Some(approval) = approval else { continue };
                         // A call that changes what ZORIX remembers is never answered by an automatic mode.
                         let person_only = payload["person_only"].as_bool().unwrap_or(false);
+                        let mut remember = false;
                         let approve = match mode {
                             ApproveMode::Yes if person_only => {
                                 eprintln!("This call must be approved by a person, so --approve yes leaves it waiting.");
@@ -166,7 +206,14 @@ pub async fn follow(
                                     eprintln!("\n  Asked by {label}");
                                 }
                                 eprintln!("{}", describe_approval(payload));
-                                ask("  Allow this?".to_string()).await
+                                if payload["rememberable"].as_bool().unwrap_or(false) {
+                                    let prompt = "  Allow this? [y/N/a = yes, and stop asking this agent about this tool]";
+                                    let said = read_answer(prompt.to_string()).await;
+                                    remember = says_always(&said);
+                                    remember || says_yes(&said)
+                                } else {
+                                    ask("  Allow this?".to_string()).await
+                                }
                             }
                         };
                         let decision = ApprovalDecision {
@@ -175,8 +222,9 @@ pub async fn follow(
                             note: None,
                             call_hash: payload["call_hash"].as_str().map(str::to_string),
                             automatic: mode != ApproveMode::Ask,
+                            remember,
                         };
-                        engine.decide(tenant, at, approval, decision).await?;
+                        answer(app, tenant, at, approval, decision).await?;
                     }
                     _ => {}
                 }

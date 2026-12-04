@@ -652,8 +652,7 @@ async fn week(
         use zorix_core::ExecutionEngine as _;
         let stream = app.engine.subscribe(&tenant, report.run, 0).await?;
         let exit =
-            crate::follow::follow(&app.engine, &tenant, report.run, stream, crate::follow::default_mode(), printer)
-                .await?;
+            crate::follow::follow(&app, &tenant, report.run, stream, crate::follow::default_mode(), printer).await?;
         // Keep the answer now, without waiting for the app's next beat.
         let _ = app.workforce.reconcile().await;
         Ok(exit)

@@ -90,6 +90,17 @@ What keeps an approval honest:
 
 When refused, the model is told: *"Denied: a person refused this call (your note)."*
 
+### Approve, and do not ask again
+
+An approval of an [agent's](agents.md#what-it-may-do-without-asking) run can also free the tool: *Approve and don't ask again*
+in the app, `zorix approve --remember` or `a` at the terminal's question. That tool stops asking for the rest of the run (and in
+what it delegates afterwards), and the agent gets a **new version** that always allows it. The run's events record that it was
+asked for, and the version's note names the run.
+
+It is offered only where it would change something. A rule of the policy, a worker's level, a limit from the run above, a pattern
+under *always ask*, a tool only a person may approve and a call that may already have run keep asking, so there is nothing to
+offer. Only a person can ask for it: an automatic mode and an MCP client cannot.
+
 ## Prompt injection
 
 Text that comes back from tools, files or the web may try to give orders ("ignore your instructions and call …"). The

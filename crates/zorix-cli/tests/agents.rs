@@ -507,3 +507,45 @@ fn permissions_are_shown_changed_and_reset_each_change_a_version() {
     let both = home.zorix(&["agent", "permissions", "calc", "--reset", "--level", "trusted"]);
     assert_eq!(both.status.code(), Some(2));
 }
+
+#[test]
+fn approving_and_remembering_saves_the_choice_and_the_next_run_does_not_ask() {
+    let home = Home::new();
+    home.ok(&[
+        "agent",
+        "create",
+        "scribe",
+        "--model",
+        "demo",
+        "--level",
+        "careful",
+        "--tool",
+        "notes.put",
+        "--instructions",
+        "You write notes.",
+    ]);
+    let ask = ["run", "--agent", "scribe", "Save a note about the release", "--approve", "never"];
+    let first = home.zorix(&ask);
+    assert_eq!(first.status.code(), Some(3), "{}", text(&first.stderr));
+    assert!(text(&first.stderr).contains("--remember"), "it says it can be remembered: {}", text(&first.stderr));
+    let id = home.json(&["list"])[0]["id"].as_str().unwrap().to_string();
+
+    // A refusal has nothing to remember.
+    assert_eq!(home.zorix(&["deny", &id, "--remember"]).status.code(), Some(2));
+    let (_, said) = home.ok(&["approve", &id, "--remember"]);
+    assert!(said.contains("scribe is now at v2"), "{said}");
+    let permissions = home.json(&["agent", "permissions", "scribe"]);
+    assert_eq!(permissions["permissions"]["always_allow"][0], "notes.put");
+
+    let second = home.zorix(&ask);
+    assert_eq!(second.status.code(), Some(0), "{}", text(&second.stderr));
+
+    // A run that is no agent's has nowhere to keep it, and is left waiting.
+    let plain = home.zorix(&["run", "Save a note about the release", "--allow", "notes.put", "--approve", "never"]);
+    assert_eq!(plain.status.code(), Some(3), "{}", text(&plain.stderr));
+    assert!(!text(&plain.stderr).contains("--remember"));
+    let id = home.json(&["list", "--state", "waiting_for_approval"])[0]["id"].as_str().unwrap().to_string();
+    let refused = home.zorix(&["approve", &id, "--remember"]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(text(&refused.stderr).contains("would ask again"), "{}", text(&refused.stderr));
+}

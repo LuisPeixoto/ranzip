@@ -29,8 +29,8 @@ pub async fn dispatch(cli: Cli) -> Result<Exit, CliError> {
         Command::List(args) => list(&home, &tenant, printer, args).await,
         Command::Show(arg) => show(&home, &tenant, printer, arg).await,
         Command::Events(args) => events(&home, &tenant, printer, args).await,
-        Command::Approve(args) => decide(&home, tenant, printer, args, true).await,
-        Command::Deny(args) => decide(&home, tenant, printer, args, false).await,
+        Command::Approve(args) => decide(&home, tenant, printer, args.decide, true, args.remember).await,
+        Command::Deny(args) => decide(&home, tenant, printer, args, false, false).await,
         Command::Cancel(args) => cancel(&home, tenant, printer, args).await,
         Command::Delete(args) => delete(&home, tenant, printer, args).await,
         Command::Conversation(command) => crate::conversations::conversation(&home, tenant, printer, command).await,
@@ -239,7 +239,7 @@ async fn run(home: &Path, tenant: TenantId, printer: Printer, args: RunArgs) -> 
         engine.start(&tenant, created.id).await?;
     }
     let mode = args.approve.unwrap_or_else(default_mode);
-    let exit = follow(engine, &tenant, created.id, stream, mode, printer).await;
+    let exit = follow(&app, &tenant, created.id, stream, mode, printer).await;
     app.shutdown().await;
     exit
 }
@@ -428,6 +428,7 @@ async fn decide(
     printer: Printer,
     args: DecideArgs,
     approve: bool,
+    remember: bool,
 ) -> Result<Exit, CliError> {
     let app = open_engine(home, &tenant, &args.model)?;
     let engine = &app.engine;
@@ -473,9 +474,10 @@ async fn decide(
         note: args.note.clone(),
         call_hash: Some(approval.call_hash.clone()),
         automatic: false,
+        remember,
     };
-    engine.decide(&tenant, target, approval.id, decision).await?;
-    let exit = follow(engine, &tenant, args.id, stream, args.then, printer).await;
+    crate::follow::answer(&app, &tenant, target, approval.id, decision).await?;
+    let exit = follow(&app, &tenant, args.id, stream, args.then, printer).await;
     app.shutdown().await;
     exit
 }
@@ -569,7 +571,7 @@ async fn resume(home: &Path, tenant: TenantId, printer: Printer, args: ResumeArg
     let after = last_seq(engine, &tenant, args.id).await?;
     let stream = engine.subscribe(&tenant, args.id, after).await?;
     engine.resume(&tenant, args.id).await?;
-    let exit = follow(engine, &tenant, args.id, stream, args.then, printer).await;
+    let exit = follow(&app, &tenant, args.id, stream, args.then, printer).await;
     app.shutdown().await;
     exit
 }
@@ -595,7 +597,7 @@ async fn replay(home: &Path, tenant: TenantId, printer: Printer, args: ReplayArg
     app.stack.copy_recall(source.id, created.id).await?;
     let stream = engine.subscribe(&tenant, created.id, 0).await?;
     engine.start(&tenant, created.id).await?;
-    let exit = follow(engine, &tenant, created.id, stream, args.then, printer).await?;
+    let exit = follow(&app, &tenant, created.id, stream, args.then, printer).await?;
     let done = engine.get(&tenant, created.id).await?;
     if printer.json {
         println!("{}", serde_json::to_string(&serde_json::json!({"compare": [compared(&source), compared(&done)]}))?);
@@ -673,7 +675,7 @@ async fn recover(home: &Path, tenant: TenantId, printer: Printer, args: RecoverA
         let ids: Vec<ExecutionId> = report.requeued.iter().copied().chain(queued.iter().map(|e| e.id)).collect();
         for id in ids {
             let stream = engine.subscribe(&tenant, id, 0).await?;
-            let exit = follow(engine, &tenant, id, stream, args.then, printer).await?;
+            let exit = follow(&app, &tenant, id, stream, args.then, printer).await?;
             if exit != Exit::Done {
                 worst = exit;
             }

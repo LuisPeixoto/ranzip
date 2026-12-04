@@ -306,6 +306,7 @@ impl Tool for AnswerTool {
             note: args["note"].as_str().map(str::to_string),
             call_hash: Some(item.approval.call_hash.clone()),
             automatic: false,
+            remember: false,
         };
         let engine = &shared.app.engine;
         engine

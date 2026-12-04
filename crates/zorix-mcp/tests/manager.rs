@@ -467,6 +467,7 @@ async fn a_run_uses_an_mcp_tool_only_after_a_person_approves_the_call() {
                 note: None,
                 call_hash: Some(approval.call_hash.clone()),
                 automatic: false,
+                remember: false,
             },
         )
         .await

@@ -102,6 +102,7 @@ fn yes(hash: &str) -> ApprovalDecision {
         note: None,
         call_hash: Some(hash.into()),
         automatic: false,
+        remember: false,
     }
 }
 

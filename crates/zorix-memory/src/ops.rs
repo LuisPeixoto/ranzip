@@ -351,6 +351,7 @@ mod tests {
             decided_at: Some(Timestamp(2)),
             decided_by: Some("luis".into()),
             note: Some("not now".into()),
+            rememberable: false,
         };
         let record = build_record(&failed, &[], &[approval]);
         assert!(record.text.contains("Approval: files.write denied by luis (not now)"), "{}", record.text);

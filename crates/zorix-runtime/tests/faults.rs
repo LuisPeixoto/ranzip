@@ -149,6 +149,7 @@ async fn a_storage_failure_at_any_commit_leaves_a_state_a_restart_continues_from
                         note: None,
                         call_hash: Some(approval.call_hash.clone()),
                         automatic: false,
+                        remember: false,
                     };
                     let before = tool.count();
                     second.decide(&local(), id, approval.id, decision).await.unwrap();

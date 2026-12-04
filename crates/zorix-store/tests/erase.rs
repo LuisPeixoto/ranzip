@@ -70,6 +70,7 @@ async fn run(world: &World, new: NewExecution, leave_waiting: bool) -> zorix_cor
         note: None,
         call_hash: Some(approval.call_hash),
         automatic: false,
+        remember: false,
     };
     world.engine.decide(&tenant(), started.id, approval.id, decision).await.unwrap();
     settle().await

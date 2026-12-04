@@ -261,9 +261,9 @@ impl PolicyEngine for DefaultPolicy {
         // the strictest answer wins, so nothing is freer than any of them (ADR-0039, ADR-0083).
         let agent = request.execution.agent.as_ref();
         let autonomy = agent.and_then(|a| a.autonomy.as_ref());
-        let own = agent.and_then(|a| a.permissions.as_ref());
+        let own = agent.and_then(|a| a.effective_permissions());
         let bounds = agent.into_iter().flat_map(|a| a.bounds.iter().map(Option::as_ref));
-        let decision = std::iter::once(own)
+        let decision = std::iter::once(own.as_ref())
             .chain(bounds)
             .map(|link| call.answer(link, autonomy))
             .reduce(stricter)

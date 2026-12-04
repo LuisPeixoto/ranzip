@@ -157,7 +157,7 @@ export function describeEvent(event: ExecEvent): EventView {
     case "execution.waiting_approval":
       return { title: t("format.waitingForApproval", { tool }), detail: String(p.reason ?? ""), tone: "warn" };
     case "execution.approval.granted":
-      return { title: t("format.approved"), detail: t("format.decidedBy", { by: String(p.decided_by) }) + (p.note ? ` – ${p.note}` : ""), tone: "ok" };
+      return { title: p.remembered === true ? t("format.approvedAndRemembered") : t("format.approved"), detail: t("format.decidedBy", { by: String(p.decided_by) }) + (p.note ? ` – ${p.note}` : ""), tone: "ok" };
     case "execution.approval.denied":
       return { title: t("format.refused"), detail: t("format.decidedBy", { by: String(p.decided_by) }) + (p.note ? ` – ${p.note}` : ""), tone: "warn" };
     case "execution.result.rejected":

@@ -96,7 +96,8 @@ pub fn event_line(event: &ExecutionEvent) -> String {
         EventKind::ApprovalGranted | EventKind::ApprovalDenied => {
             let note = text(p, "note");
             let note = if note.is_empty() { String::new() } else { format!(" — {note}") };
-            format!("{} by {}{note}", text(p, "tool"), text(p, "decided_by"))
+            let again = if p["remembered"].as_bool() == Some(true) { ", and not to be asked again" } else { "" };
+            format!("{} by {}{again}{note}", text(p, "tool"), text(p, "decided_by"))
         }
         EventKind::WaitingChildren => {
             format!("{} task(s) delegated; waiting for them", p["children"].as_array().map_or(0, Vec::len))

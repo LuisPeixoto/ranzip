@@ -342,6 +342,21 @@ pub fn stop_watch(state: State<'_, AppState>, id: String) -> Result<(), UiError>
     Ok(())
 }
 
+/// What answering did: the run, and what became of a request not to be asked again.
+#[derive(Serialize)]
+pub struct Decided {
+    execution: Execution,
+    saved: Option<SavedChoice>,
+    not_saved: Option<UiError>,
+}
+
+/// The agent version that now holds the choice.
+#[derive(Serialize)]
+pub struct SavedChoice {
+    agent: String,
+    version: u32,
+}
+
 #[tauri::command]
 pub async fn decide_run(
     state: State<'_, AppState>,
@@ -350,7 +365,8 @@ pub async fn decide_run(
     approve: bool,
     note: Option<String>,
     call_hash: Option<String>,
-) -> Result<Execution, UiError> {
+    remember: Option<bool>,
+) -> Result<Decided, UiError> {
     let services = services(&state)?;
     let approval = approval_id.parse::<ApprovalId>().map_err(ui)?;
     let decision = ApprovalDecision {
@@ -359,8 +375,14 @@ pub async fn decide_run(
         note: note.filter(|n| !n.trim().is_empty()),
         call_hash,
         automatic: false,
+        remember: remember.unwrap_or(false),
     };
-    services.engine.decide(&services.tenant, id_of(&id)?, approval, decision).await.map_err(ui)
+    let answered = services.hub.answer_approval(&services.engine, id_of(&id)?, approval, decision).await.map_err(ui)?;
+    Ok(Decided {
+        execution: answered.execution,
+        saved: answered.saved.map(|s| SavedChoice { agent: s.agent.slug.to_string(), version: s.version.version }),
+        not_saved: answered.not_saved.map(ui),
+    })
 }
 
 #[tauri::command]

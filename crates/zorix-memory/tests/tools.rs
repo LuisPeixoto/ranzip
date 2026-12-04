@@ -79,6 +79,7 @@ async fn decide(engine: &Engine, id: ExecutionId, approve: bool, automatic: bool
         note: None,
         call_hash: Some(approval.call_hash),
         automatic,
+        remember: false,
     };
     engine.decide(&TenantId::local(), id, approval.id, decision).await
 }
@@ -167,6 +168,7 @@ async fn a_refused_proposal_stores_nothing_and_the_model_is_told() {
         note: Some("no secrets".into()),
         call_hash: Some(approval.call_hash),
         automatic: false,
+        remember: false,
     };
     env.engine.decide(&TenantId::local(), waiting.id, approval.id, no).await.unwrap();
     assert_eq!(settle(&env.engine, waiting.id).await.state, S::Completed);

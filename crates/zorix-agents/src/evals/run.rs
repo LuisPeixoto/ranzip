@@ -466,6 +466,7 @@ impl Evaluator {
                 note: (!yes).then(|| REFUSAL.to_string()),
                 call_hash: Some(approval.call_hash.clone()),
                 automatic: true,
+                remember: false,
             };
             self.engine.decide(tenant, id, approval.id, decision).await.map_err(|e| e.to_string())?;
         }

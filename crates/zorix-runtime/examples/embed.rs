@@ -82,6 +82,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         note: None,
         call_hash: Some(approval.call_hash.clone()),
         automatic: false,
+        remember: false,
     };
     engine.decide(&tenant, started.id, approval.id, decision).await?;
 

@@ -50,6 +50,9 @@ These notes grow with each feature that handles data, files, network or permissi
   no tool, agent or server can ask for it, every screen and command says first what goes and what stays, and references to a
   deleted agent are never rewritten, so nothing gains or loses access without anyone saying so. Deleted workflow runs keep their
   cost and what their trigger had handled, so a budget cannot be reset and an event cannot start a second run.
+- **"Approve and don't ask again" frees one tool by name, whatever its next arguments**, saves it to the agent as a version
+  that says which run asked, and is refused from automatic answers and wherever a rule, a level, a bound or a person-only tool
+  would still ask.
 - **An agent's permissions only say when to ask** ([ADR-0083](docs/adr/0083-agent-permissions.md)): they never add access, never
   loosen a rule or a tool only a person may approve, are frozen on the run, bound delegated work and evaluations, and an imported
   file that loosens them is refused unless accepted. At *reads freely* and *trusted* a server's claim that a tool only reads is

@@ -39,6 +39,10 @@ pub struct ApprovalDecision {
     /// (`ToolSpec::approval_by_person_only`) refuses an automatic approval.
     #[serde(default)]
     pub automatic: bool,
+    /// Approve, and do not ask this run about this tool again. Only a person may ask for it, only where it would change
+    /// anything, and never for a tool a person must approve each time.
+    #[serde(default)]
+    pub remember: bool,
 }
 
 /// A request for a person's decision.
@@ -68,6 +72,9 @@ pub struct Approval {
     pub decided_by: Option<String>,
     /// The answer's note.
     pub note: Option<String>,
+    /// Whether "approve, and do not ask again" would change anything for this call, as the policy saw it when it asked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rememberable: bool,
 }
 
 /// The hash that identifies a call: SHA-256 of the tool id and the arguments in canonical JSON (sorted keys, no spaces).

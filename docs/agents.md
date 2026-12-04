@@ -95,6 +95,9 @@ permissions:
     - "mcp.tickets.comment"
 ```
 
+When an approval would not have been needed, [*approve and don't ask again*](permissions.md#approve-and-do-not-ask-again) writes
+the exception for you, as a new version.
+
 They apply wherever the agent runs: chat, *New run*, a task and a workflow. Some things no level loosens: a tool only a person may
 approve (such as `memory.remember`), an approval rule of the policy, and the agent's access, which a level never widens. A hired
 worker is held to the stricter of its level and the agent's; an agent asked by another is never freer than the one that asked; and

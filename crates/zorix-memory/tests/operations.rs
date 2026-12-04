@@ -158,6 +158,7 @@ async fn failed_and_cancelled_executions_are_recorded_too_and_approvals_are_part
         note: Some("not yet".into()),
         call_hash: Some(approval.call_hash),
         automatic: false,
+        remember: false,
     };
     env.engine.decide(&TenantId::local(), waiting.id, approval.id, no).await.unwrap();
     let done = tokio::time::timeout(Duration::from_secs(10), env.engine.settle(&TenantId::local(), waiting.id))

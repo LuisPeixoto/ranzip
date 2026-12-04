@@ -60,6 +60,7 @@ async fn run(world: &World, prompt: &str, approve_notes: bool) -> zorix_core::Ex
             note: None,
             call_hash: Some(approval.call_hash),
             automatic: false,
+            remember: false,
         };
         world.engine.decide(&tenant(), started.id, approval.id, decision).await.unwrap();
         return tokio::time::timeout(Duration::from_secs(10), world.engine.settle(&tenant(), started.id))

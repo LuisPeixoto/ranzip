@@ -204,6 +204,7 @@ async fn main() {
                 autonomy: None,
                 permissions: None,
                 bounds: Vec::new(),
+                remembered: Vec::new(),
             });
         }
     }

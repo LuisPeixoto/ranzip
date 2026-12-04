@@ -34,6 +34,7 @@ async fn a_recorded_replay_answers_from_the_record_and_runs_nothing_and_asks_nob
         note: None,
         call_hash: Some(approval.call_hash.clone()),
         automatic: false,
+        remember: false,
     };
     h.engine.decide(&local(), started.id, approval.id, yes).await.unwrap();
     let source = settled(&h.engine, started.id).await;
