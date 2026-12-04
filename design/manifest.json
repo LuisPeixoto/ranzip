@@ -54,6 +54,8 @@
     "components/ScreenHireWorker/README.md",
     "components/ScreenHireWorker/preview.html",
     "components/ScreenIntegrations/README.md",
+    "components/ScreenLearning/README.md",
+    "components/ScreenLearning/preview.html",
     "components/ScreenLogs/README.md",
     "components/ScreenMarketplace/README.md",
     "components/ScreenMemory/README.md",
@@ -395,6 +397,12 @@
       "name": "ScreenIntegrations",
       "group": "Screens",
       "summary": "Services and MCP servers, live: their state, what is granted, and the tools that wait for your review.",
+      "page": true
+    },
+    {
+      "name": "ScreenLearning",
+      "group": "Screens",
+      "summary": "An agent that learns: how it learns and what it cost, what waits for you, and what it learned with undo and forget.",
       "page": true
     },
     {
