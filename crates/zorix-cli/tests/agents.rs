@@ -481,3 +481,29 @@ fn removing_an_agent_says_what_it_holds_and_takes_conversations_and_memory_only_
     assert!(!home.ok(&["list"]).0.contains("What is 2+2?"));
     assert!(!home.ok(&["memory", "list"]).0.contains("Always give units."));
 }
+
+#[test]
+fn permissions_are_shown_changed_and_reset_each_change_a_version() {
+    let home = Home::new();
+    home.ok(CALC);
+    let (shown, _) = home.ok(&["agent", "permissions", "calc"]);
+    assert!(shown.contains("Reads freely"), "a new agent reads freely: {shown}");
+    home.ok(&["agent", "permissions", "calc", "--level", "trusted", "--never", "git.push", "--always-ask", "math.*"]);
+    let after = home.json(&["agent", "permissions", "calc"]);
+    assert_eq!(after["permissions"]["level"], "trusted");
+    assert_eq!(after["permissions"]["never"][0], "git.push");
+    // Naming a tool in another list moves it there, and forgetting it takes it out.
+    home.ok(&["agent", "permissions", "calc", "--always-allow", "git.push", "--forget", "math.*"]);
+    let moved = home.json(&["agent", "permissions", "calc"]);
+    assert_eq!(moved["permissions"]["always_allow"][0], "git.push");
+    assert!(moved["permissions"].get("never").is_none() && moved["permissions"].get("always_ask").is_none());
+    home.ok(&["agent", "permissions", "calc", "--reset"]);
+    assert!(home.json(&["agent", "permissions", "calc"])["permissions"].is_null());
+    let (versions, _) = home.ok(&["agent", "versions", "calc"]);
+    assert!(versions.contains("permissions") && versions.contains("v4"), "{versions}");
+    let wrong = home.zorix(&["agent", "permissions", "calc", "--level", "everything"]);
+    assert_eq!(wrong.status.code(), Some(2));
+    assert!(text(&wrong.stderr).contains("not a level"));
+    let both = home.zorix(&["agent", "permissions", "calc", "--reset", "--level", "trusted"]);
+    assert_eq!(both.status.code(), Some(2));
+}

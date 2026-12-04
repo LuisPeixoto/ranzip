@@ -13,7 +13,8 @@ use zorix_agents::skills::packages::Requirement;
 use zorix_agents::skills::parse_skill_md;
 use zorix_agents::{AgentCard, format};
 use zorix_core::{
-    AgentSlug, AgentSpec, AgentStore, EvalCase, EvalRun, EvalRunId, ExecutionEngine, ModelGateway, TenantId, Timestamp,
+    AgentPermissions, AgentSlug, AgentSpec, AgentStore, EvalCase, EvalRun, EvalRunId, ExecutionEngine, ModelGateway,
+    PermissionLevel, TenantId, Timestamp,
 };
 use zorix_hub::Hub;
 use zorix_hub::agents::{AgentPlaces, AgentUses, DeleteAgent, Imported};
@@ -22,10 +23,10 @@ use zorix_store::{SqliteMemoryStore, SqliteOrgStore, SqliteRetention, SqliteWork
 use crate::app::{CliError, builtin_registry, load_config, open_engine, secrets};
 use crate::cli::{
     AgentAddArgs, AgentArchiveArgs, AgentCommand, AgentCreateArgs, AgentDiffArgs, AgentExportArgs, AgentImportArgs,
-    AgentListArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs, EvalCollectArgs,
-    EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalRunDeleteArgs, EvalSuiteArgs, ModelArgs,
-    SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg, TeamAddArgs, TeamCommand,
-    TeamCreateArgs, TeamNameArg,
+    AgentListArgs, AgentPermissionsArgs, AgentRemoveArgs, AgentRollbackArgs, AgentShowArgs, AgentSlugArg, EvalAddArgs,
+    EvalCollectArgs, EvalCommand, EvalCompareArgs, EvalRemoveArgs, EvalRunArg, EvalRunArgs, EvalRunDeleteArgs,
+    EvalSuiteArgs, ModelArgs, SkillApproveArgs, SkillCommand, SkillImportArgs, SkillLockArgs, SkillNameArg,
+    TeamAddArgs, TeamCommand, TeamCreateArgs, TeamNameArg,
 };
 use crate::follow::{Exit, Printer};
 use crate::integrations::ask_yes;
@@ -75,6 +76,7 @@ pub async fn agent(home: &Path, tenant: &TenantId, printer: Printer, command: Ag
         AgentCommand::Rollback(args) => rollback(&hub, printer, args).await,
         AgentCommand::Archive(args) => archive(&hub, printer, args).await,
         AgentCommand::Remove(_) => unreachable!("handled above"),
+        AgentCommand::Permissions(args) => permissions(&hub, printer, args).await,
         AgentCommand::Add(args) => add(&hub, printer, args).await,
         AgentCommand::Templates => templates(&hub, printer).await,
     }
@@ -123,10 +125,63 @@ fn describe(spec: &AgentSpec, version: u32, hash: &str) {
     };
     list("Tools", &spec.tools);
     list("Access", &spec.access);
+    describe_permissions(spec.permissions.as_ref());
     let skills: Vec<String> = spec.skills.iter().map(|s| format!("{}@{}", s.name, short(&s.hash))).collect();
     list("Skills", &skills);
     println!("Own memory   {}", if spec.agent_memory { "yes" } else { "no" });
     println!("\n{}", spec.instructions);
+}
+
+fn describe_permissions(permissions: Option<&AgentPermissions>) {
+    let Some(permissions) = permissions else {
+        println!("Permissions  Careful (none set)");
+        return;
+    };
+    println!("Permissions  {}", permissions.level.label());
+    for (label, tools) in [
+        ("Always asks", &permissions.always_ask),
+        ("Always runs", &permissions.always_allow),
+        ("Turned off", &permissions.never),
+    ] {
+        if !tools.is_empty() {
+            println!("{label:<12} {}", tools.join(", "));
+        }
+    }
+}
+
+async fn permissions(hub: &Hub, printer: Printer, args: AgentPermissionsArgs) -> Result<Exit, CliError> {
+    let (_, version) = hub.agent(&args.agent).await?;
+    let mut spec = version.spec;
+    let changes = args.reset
+        || args.level.is_some()
+        || [&args.always_ask, &args.always_allow, &args.never, &args.forget].iter().any(|l| !l.is_empty());
+    if !changes {
+        if printer.json {
+            print_json(&json!({"agent": args.agent, "permissions": spec.permissions}))?;
+        } else {
+            describe_permissions(spec.permissions.as_ref());
+        }
+        return Ok(Exit::Done);
+    }
+    spec.permissions = if args.reset {
+        None
+    } else {
+        let mut next = spec.permissions.unwrap_or_default();
+        next.level = args.level.unwrap_or(next.level);
+        // A tool is in one list: naming it in one takes it out of the others.
+        let named: Vec<&String> =
+            args.always_ask.iter().chain(&args.always_allow).chain(&args.never).chain(&args.forget).collect();
+        for list in [&mut next.always_ask, &mut next.always_allow, &mut next.never] {
+            list.retain(|tool| !named.contains(&tool));
+        }
+        next.always_ask.extend(args.always_ask);
+        next.always_allow.extend(args.always_allow);
+        next.never.extend(args.never);
+        Some(next)
+    };
+    let saved = hub.save_spec(spec, Some("permissions".into())).await?;
+    report(printer, "Made", &saved)?;
+    Ok(Exit::Done)
 }
 
 async fn show(hub: &Hub, printer: Printer, args: AgentShowArgs) -> Result<Exit, CliError> {
@@ -180,6 +235,7 @@ async fn create(hub: &Hub, printer: Printer, args: AgentCreateArgs) -> Result<Ex
         spec.instructions = instructions;
         spec.tools = args.tools.clone();
         spec.access = args.access.clone();
+        spec.permissions = Some(AgentPermissions::new(args.level.unwrap_or(PermissionLevel::ReadFreely)));
         for name in &args.skills {
             let record = hub.skill(name).await?;
             spec.skills.push(zorix_core::SkillPin { name: record.name, hash: record.hash });
