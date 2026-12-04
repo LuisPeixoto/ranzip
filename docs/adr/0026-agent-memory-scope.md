@@ -1,6 +1,6 @@
 # ADR-0026: Agents get a memory scope of their own
 
-Status: accepted (Phase 5)
+Status: accepted (Phase 5). Amended by [ADR-0085](0085-memory-that-learns.md)
 
 ## Context
 
