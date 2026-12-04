@@ -80,7 +80,7 @@
 {#if agents.slug}
   <AgentPage />
 {:else if agents.creating}
-  <AgentCreate start={agents.creating} />
+  <AgentCreate start={agents.creating} draft={agents.draft} />
 {:else if agents.section === "teams" && agents.teamSlug}
   <TeamPage slug={agents.teamSlug} />
 {:else}

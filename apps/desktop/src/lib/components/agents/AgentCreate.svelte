@@ -1,16 +1,17 @@
 <script lang="ts">
   import { untrack } from "svelte";
 
-  import { agentCreate, type AgentSpec, errorText } from "../../api.ts";
+  import { agentCreate, type AgentSpec, type DraftedAgent, errorText } from "../../api.ts";
   import { t } from "../../i18n/index.ts";
   import { SLUG_MAX, suggestSlug, validSlug } from "../../slug.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Callout, Field, Icon, Input, PageHeader } from "../../ui/index.ts";
   import AgentForm from "./AgentForm.svelte";
+  import DraftNotes from "./DraftNotes.svelte";
 
-  /** The creation page: the definition form with an empty agent, and the short name it will keep. */
-  let { start }: { start: AgentSpec } = $props();
+  /** The creation page: the definition form with an empty or drafted agent, and the short name it will keep. */
+  let { start, draft = null }: { start: AgentSpec; draft?: DraftedAgent | null } = $props();
 
   const original: AgentSpec = untrack(() => JSON.parse(JSON.stringify(start)));
   let spec = $state<AgentSpec>(untrack(() => JSON.parse(JSON.stringify(start))));
@@ -46,6 +47,7 @@
       <PageHeader title={t("agents.newAgent.title")} subtitle={t("agents.agentCreate.subtitle")} />
     </div>
     {#if error}<Callout tone="err" title={t("agents.agentCreate.couldNot")}>{error}</Callout>{/if}
+    {#if draft}<DraftNotes {draft} />{/if}
     <AgentForm bind:spec {original}>
       {#snippet identity()}
         <Field label={t("agents.agentCreate.shortName")} hint={t("agents.agentCreate.shortNameHint")} error={slugError} required>

@@ -1113,6 +1113,20 @@ export const picturePut = (data: string) => invoke<string>("picture_put", { data
 export const pictureGet = (hash: string) => invoke<string | null>("picture_get", { hash });
 /** A new agent as it starts: nothing written, nothing given. */
 export const agentBlank = () => invoke<AgentSpec>("agent_blank");
+/** Something a model asked for that a draft was not given. */
+export interface Dropped {
+  kind: "server" | "site" | "level";
+  value: string;
+}
+export interface DraftedAgent {
+  spec: AgentSpec;
+  dropped: Dropped[];
+  /** What the model says the job needs and a person has to give by hand. Untrusted text. */
+  needs: string[];
+  model: string;
+  cost_micros: number;
+}
+export const agentDraft = (asked: string, model: string) => invoke<DraftedAgent>("agent_draft", { asked, model });
 /** Make a new agent; a short name that is taken is refused. */
 export const agentCreate = (spec: AgentSpec) => invoke<Saved>("agent_create", { spec });
 export const agentDuplicate = (slug: string, newSlug: string, name: string) => invoke<Saved>("agent_duplicate", { slug, newSlug, name });
