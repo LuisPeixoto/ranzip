@@ -7,9 +7,16 @@ export function layoutProblems() {
   const page = document.documentElement.scrollWidth;
   if (page > width + 1) {
     // Say what makes it: elements past the window edge that no ancestor clips or scrolls (a table in its own scroller is not it).
+    // An absolutely positioned element is clipped only by an overflow box at or inside its containing block (the nearest positioned
+    // ancestor); anything further out cannot hold it, which is how a visually hidden label inside a scrolling table widens the page.
     const clipped = (el) => {
+      let escaping = ["absolute", "fixed"].includes(getComputedStyle(el).position);
       for (let parent = el.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
-        if (getComputedStyle(parent).overflowX !== "visible") return true;
+        const style = getComputedStyle(parent);
+        if (escaping && style.position === "static") continue;
+        escaping = false;
+        if (style.overflowX !== "visible") return true;
+        if (["absolute", "fixed"].includes(style.position)) escaping = false;
       }
       return false;
     };
