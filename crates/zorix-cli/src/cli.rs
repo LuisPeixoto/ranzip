@@ -586,6 +586,12 @@ pub struct McpServeArgs {
     #[arg(long, requires = "allow_runs")]
     pub allow_approvals: bool,
 
+    /// With --allow-runs: offer ZORIX's assistant (`zorix.assistant`, `zorix.plans`). It reads everything in ZORIX
+    /// (agents and their instructions, tasks, runs, memory), and what it answers goes to the client. It proposes plans;
+    /// with --allow-approvals, `zorix.answer_plan` passes on your answer to one after asking you.
+    #[arg(long, requires = "allow_runs")]
+    pub allow_assistant: bool,
+
     /// The project whose memories are visible and whose folder runs work in.
     #[arg(long, value_name = "DIR")]
     pub project: Option<PathBuf>,
