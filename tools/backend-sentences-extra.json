@@ -23,5 +23,12 @@
   { "file": "crates/zorix-core/src/workflow.rs", "template": "Sundays {at}" },
   { "file": "crates/zorix-core/src/workflow.rs", "template": "finishes" },
   { "file": "crates/zorix-core/src/workflow.rs", "template": "fails" },
-  { "file": "crates/zorix-core/src/workflow.rs", "template": "ends" }
+  { "file": "crates/zorix-core/src/workflow.rs", "template": "ends" },
+  { "file": "crates/zorix-assistant/src/executor.rs", "template": "It needs step {a1}, which was not done." },
+  { "file": "crates/zorix-assistant/src/executor.rs", "template": "What this step is about changed since it was read. Ask for a new plan." },
+  { "file": "crates/zorix-assistant/src/executor.rs", "template": "ZORIX could not tell whether this step happened. Check before doing it again." },
+  { "file": "crates/zorix-core/src/plan.rs", "template": "An earlier step failed." },
+  { "file": "crates/zorix-core/src/plan.rs", "template": "The plan was stopped." },
+  { "file": "crates/zorix-core/src/plan.rs", "template": "A newer plan replaced this one." },
+  { "file": "crates/zorix-core/src/plan.rs", "template": "ZORIX closed while applying this step. It may already have happened: check before you approve it again." }
 ]
