@@ -48,12 +48,17 @@ pub struct Recovery {
 impl Recovery {
     /// The runs that the steps of the plans taken up have started, for a program that wants to follow them.
     pub fn runs(&self) -> Vec<ExecutionId> {
-        let steps = self.plans.iter().flat_map(|plan| &plan.steps);
-        steps
-            .filter(|step| matches!(step.operation, Operation::RunAgent { .. } | Operation::RunTeam { .. }))
-            .filter_map(|step| step.result.as_deref().and_then(|id| id.parse().ok()))
-            .collect()
+        self.plans.iter().flat_map(started_runs).collect()
     }
+}
+
+/// The runs that the steps of a plan have started.
+pub fn started_runs(plan: &Plan) -> Vec<ExecutionId> {
+    plan.steps
+        .iter()
+        .filter(|step| matches!(step.operation, Operation::RunAgent { .. } | Operation::RunTeam { .. }))
+        .filter_map(|step| step.result.as_deref().and_then(|id| id.parse().ok()))
+        .collect()
 }
 
 /// Applies approved plans.
