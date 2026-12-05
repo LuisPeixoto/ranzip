@@ -6,6 +6,7 @@ mod common;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use common::{AGENT, World, world};
@@ -449,6 +450,8 @@ struct Flaky {
     inner: Arc<dyn PlanStore>,
     writes: AtomicU32,
     fail_at: u32,
+    /// How long each write takes.
+    slow: Duration,
 }
 
 #[async_trait]
@@ -463,6 +466,7 @@ impl PlanStore for Flaky {
         self.inner.plans(tenant, filter).await
     }
     async fn save_plan(&self, plan: &mut Plan) -> Result<()> {
+        tokio::time::sleep(self.slow).await;
         if self.writes.fetch_add(1, Ordering::SeqCst) + 1 == self.fail_at {
             return Err(Error::Storage("the disk said no".into()));
         }
@@ -499,7 +503,7 @@ async fn a_result_that_could_not_be_written_is_found_again() {
     w.board_of("SITE", 0, "").await;
     let plan = proposed(&w, &[json!({"op": "create_task", "project": "SITE", "title": "Once"})]).await;
     // The writes are: the answer, the step's start, its result.
-    let flaky = Arc::new(Flaky { inner: w.plans.clone(), writes: AtomicU32::new(0), fail_at: 3 });
+    let flaky = Arc::new(Flaky { inner: w.plans.clone(), writes: AtomicU32::new(0), fail_at: 3, slow: Duration::ZERO });
     let executor = with_store(&w, flaky);
     executor.decide(plan.id, &yes(&plan.hash)).await.unwrap();
     assert!(executor.apply(plan.id).await.is_err());
@@ -526,7 +530,7 @@ async fn two_calls_at_once_apply_each_step_once() {
 }
 
 fn flaky(w: &World, fail_at: u32) -> Executor {
-    with_store(w, Arc::new(Flaky { inner: w.plans.clone(), writes: AtomicU32::new(0), fail_at }))
+    with_store(w, Arc::new(Flaky { inner: w.plans.clone(), writes: AtomicU32::new(0), fail_at, slow: Duration::ZERO }))
 }
 
 /// The person rewrites the writer's description by hand.
@@ -802,4 +806,44 @@ async fn a_dependency_an_earlier_step_removes_is_no_surprise() {
         }
     }
     assert_eq!(now.status, PlanStatus::Done, "{:?}", now.steps);
+}
+
+#[tokio::test]
+async fn closing_lets_the_step_in_hand_end_and_starts_no_other() {
+    let w = with_writer(Vec::new()).await;
+    w.board_of("SITE", 0, "").await;
+    let steps: Vec<Value> =
+        (0..4).map(|n| json!({"op": "create_task", "project": "SITE", "title": format!("T{n}")})).collect();
+    let plan = proposed(&w, &steps).await;
+    let slow = Flaky { inner: w.plans.clone(), writes: AtomicU32::new(0), fail_at: 0, slow: Duration::from_millis(60) };
+    let executor = Arc::new(with_store(&w, Arc::new(slow)));
+    executor.decide(plan.id, &yes(&plan.hash)).await.unwrap();
+    let (other, id) = (executor.clone(), plan.id);
+    let applying = tokio::spawn(async move { other.apply(id).await });
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    executor.close().await;
+
+    let left = w.plans.plan(&TenantId::local(), plan.id).await.unwrap().unwrap();
+    let done = left.steps.iter().filter(|s| s.status == StepStatus::Done).count();
+    assert!(left.steps.iter().all(|s| s.status != StepStatus::Applying), "{:?}", statuses(&left));
+    assert!(done < 4 && left.status.is_running(), "{:?}", statuses(&left));
+    assert_eq!(tasks(&w, "SITE").await.len(), done);
+    applying.await.unwrap().unwrap();
+    assert_eq!(executor.apply(plan.id).await.unwrap(), left, "a closed executor starts nothing");
+    assert!(executor.recover().await.unwrap().plans.is_empty());
+
+    let recovery = w.executor().recover().await.unwrap();
+    assert_eq!(recovery.plans[0].status, PlanStatus::Done, "{:?}", recovery.plans[0].steps);
+    assert_eq!(tasks(&w, "SITE").await.len(), 4);
+}
+
+#[tokio::test]
+async fn a_plan_that_only_waits_for_the_person_is_not_taken_up() {
+    let w = with_writer(Vec::new()).await;
+    let plan = proposed(&w, &[json!({"op": "needs_you", "what": "Sign in to GitHub", "place": "integrations"})]).await;
+    w.executor().decide(plan.id, &yes(&plan.hash)).await.unwrap();
+    let first = w.executor().recover().await.unwrap();
+    assert_eq!(first.plans.len(), 1, "it is moved to where it waits");
+    let again = w.executor().recover().await.unwrap();
+    assert!(again.plans.is_empty() && again.failed.is_empty());
 }
