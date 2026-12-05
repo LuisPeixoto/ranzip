@@ -18,7 +18,17 @@ export function layoutProblems() {
       .filter((el) => !loose.includes(el.parentElement))
       .slice(0, 4)
       .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/).filter(Boolean).slice(0, 5).join(".")} to ${Math.round(el.getBoundingClientRect().right)}`);
-    problems.push(`the page scrolls sideways (${page} wide in a window of ${width}): ${wide.join("; ") || "no element found"}`);
+    let detail = wide.join("; ");
+    if (!detail) {
+      // Nothing loose: say which container grows, by the chain above the element that reaches furthest.
+      const furthest = [...document.body.querySelectorAll("*")].sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0];
+      const chain = [];
+      for (let el = furthest; el && el !== document.documentElement; el = el.parentElement) {
+        chain.push(`${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/).filter(Boolean).slice(0, 3).join(".")}[${getComputedStyle(el).overflowX} client ${el.clientWidth} scroll ${el.scrollWidth} right ${Math.round(el.getBoundingClientRect().right)}]`);
+      }
+      detail = `body ${document.body.scrollWidth}, html ${page}; the furthest element sits in ${chain.slice(0, 7).join(" < ")}`;
+    }
+    problems.push(`the page scrolls sideways (${page} wide in a window of ${width}): ${detail}`);
   }
   const describe = (el) => `${el.tagName.toLowerCase()} “${(el.getAttribute("aria-label") || el.innerText || el.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim().slice(0, 60)}”`;
   // Inside a part that scrolls sideways on purpose (a table, a board), being past the edge is not being lost. Hidden overflow does not count.
