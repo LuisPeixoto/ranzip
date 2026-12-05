@@ -2,6 +2,8 @@
 
 <h1 align="center">ZORIX</h1>
 
+<p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
+
 <p align="center"><strong>A harness for AI.</strong> Run activities with explicit permissions, human approval, limits,<br/>
 checkpoints and a complete record, whichever model does the thinking.</p>
 
@@ -13,11 +15,11 @@ checkpoints and a complete record, whichever model does the thinking.</p>
 
 ![ZORIX waiting for your approval before a tool changes anything](docs/images/ui-approval.png)
 
-> **Status: early development.** Phases 1 to 16 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
+> **Status: early development.** Phases 1 to 17 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
 > **orchestration**, **workflows**, **projects** and the **workforce**; phases 10 to 14 audited them against the
 > [engineering guidelines](docs/engineering-guidelines.md) and finished what was deferred; phase 15 widened the
-> [ways to reach a model](docs/connections.md); and phase 16 put agents, their memory and what is kept under your control. Next
-> come the interface and its languages, the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
+> [ways to reach a model](docs/connections.md); phase 16 put agents, their memory and what is kept under your control; and phase 17 audited every screen and added
+> **Português (Brasil), Español and 简体中文**. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
 > **A cloud provider receives the conversation of a run**; use `--local-only` to keep everything on your computer.
 
 A model can be powerful, but the real strength is in **integration, orchestration and control**. ZORIX is the
@@ -66,6 +68,7 @@ everything. It is not tied to one model or provider, and the core does not know 
   run lands in *Review* with its answer, boards take lanes of your own, tasks can repeat, and a project's manager plans through tools that ask before they change anything.
 - **A workforce with a leash you set.** [Workers](docs/workforce.md) are your agents with a role, a department and someone to answer to. Five levels of autonomy, a weekly budget and a time for each task decide
   what a worker does without asking; tools that always ask still ask. A virtual manager plans the week and writes the Friday report, on a schedule that is off until you turn it on.
+- **In your language.** The app follows your system's language and speaks English, [Português (Brasil), Español and 简体中文](docs/translating.md), with dates, numbers and money written the way your language writes them. A native speaker's corrections are welcome.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
 - **Bounded.** Iterations, tool calls, tokens, cost, time, output size: every limit is explicit and fails with a clear reason.
 
@@ -232,7 +235,7 @@ cargo run -p zorix-runtime --example embed
 | [Engineering guidelines](docs/engineering-guidelines.md) | The rules every change follows, and where ZORIX enforces them |
 | [Distribution](docs/distribution.md) | Installers, signing, releases |
 | [Troubleshooting](docs/troubleshooting.md) | Symptom, cause, fix |
-| [Roadmap](docs/roadmap.md) | What is done, and the eighteen phases |
+| [Roadmap](docs/roadmap.md) | What is done, and the nineteen phases |
 
 ## Project layout
 
