@@ -61,6 +61,11 @@ export class Session {
     await this.click(element);
   }
 
+  /** Make the window this large (the driver may add its frame). */
+  async resize(width, height) {
+    return this.call("POST", "/window/rect", { width, height });
+  }
+
   async screenshot() {
     return Buffer.from(await this.call("GET", "/screenshot"), "base64");
   }

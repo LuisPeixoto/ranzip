@@ -86,6 +86,15 @@
   font-style: normal;
 }
 
+/* A visually hidden label (`sr-only` is position: absolute) in a table cell stays in the cell. Without a positioned ancestor it sits at its
+   static position, escapes the scrolling box around the table and widens the whole page. */
+@layer base {
+  td,
+  th {
+    position: relative;
+  }
+}
+
 /* Light is the default theme. */
 :root {
   color-scheme: light;
