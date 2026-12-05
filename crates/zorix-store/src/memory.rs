@@ -418,8 +418,10 @@ fn erased(conn: &Connection, id: ExecutionId) -> Result<bool> {
     Ok(found.is_some())
 }
 
-/// What was remembered only for a conversation, and its name, once none of its runs is left.
+/// What was remembered only for a conversation, its name and its plans, once none of its runs is left.
 pub(crate) fn forget_conversation(tx: &Connection, tenant: &TenantId, conversation: &str) -> Result<()> {
+    tx.execute("DELETE FROM plans WHERE tenant = ?1 AND conversation = ?2", params![tenant.as_str(), conversation])
+        .map_err(storage)?;
     tx.execute(
         "DELETE FROM conversation_titles WHERE tenant = ?1 AND conversation = ?2",
         params![tenant.as_str(), conversation],
