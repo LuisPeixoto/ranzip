@@ -104,7 +104,13 @@ impl Rig {
             .await
             .unwrap();
         self.store
-            .publish(&self.tenant, workflow.id, None, Some(zorix_core::Confirm { by: "t".into() }), Timestamp(2))
+            .publish(
+                &self.tenant,
+                workflow.id,
+                None,
+                Some(zorix_core::Confirm { by: "t".into(), only: None }),
+                Timestamp(2),
+            )
             .await
             .unwrap();
         if on {

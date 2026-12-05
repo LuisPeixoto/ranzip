@@ -102,7 +102,7 @@ fn run_id_of(value: &str) -> Result<WorkflowRunId, UiError> {
 }
 
 fn confirmer(confirm: bool) -> Option<Confirm> {
-    confirm.then(|| Confirm { by: "desktop".into() })
+    confirm.then(|| Confirm { by: "desktop".into(), only: None })
 }
 
 /// The list, its figures and the host.

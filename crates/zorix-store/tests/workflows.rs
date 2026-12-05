@@ -174,7 +174,7 @@ async fn an_unattended_action_needs_a_confirmation_that_is_recorded_and_dropped_
     let error = store.publish(&a, workflow.id, None, None, NOW).await.unwrap_err().to_string();
     assert!(error.contains("confirm") && error.contains("post"), "{error}");
 
-    let me = Confirm { by: "luis".into() };
+    let me = Confirm { by: "luis".into(), only: None };
     let (v1, _) = store.publish(&a, workflow.id, None, Some(me.clone()), NOW).await.unwrap();
     assert_eq!(v1.confirmations.len(), 1);
     assert_eq!((v1.confirmations[0].step.as_str(), v1.confirmations[0].by.as_str()), ("post", "luis"));
@@ -382,4 +382,20 @@ async fn a_flood_of_distinct_deliveries_keeps_only_the_newest_ten_thousand() {
     // The oldest were dropped (and are new again); the newest are still remembered.
     assert!(store.record_delivery(&me, workflow, "d-0", Timestamp(20_000), i64::MAX / 2).await.unwrap());
     assert!(!store.record_delivery(&me, workflow, "d-10049", Timestamp(20_000), i64::MAX / 2).await.unwrap());
+}
+
+#[tokio::test]
+async fn a_confirmation_given_for_one_definition_confirms_no_other() {
+    let store = SqliteWorkflowStore::open_in_memory().unwrap();
+    let a = tenant("a");
+    let workflow = store.create_workflow(&a, slug("daily"), spec(), NOW).await.unwrap();
+    let read = with_message(spec(), Ask::Never, "hello");
+    let me = Confirm { by: "luis".into(), only: Some(read.hash()) };
+
+    store.save_draft(&a, workflow.id, with_message(spec(), Ask::Never, "something else"), NOW).await.unwrap();
+    let error = store.publish(&a, workflow.id, None, Some(me.clone()), NOW).await.unwrap_err().to_string();
+    assert!(error.contains("changed since"), "{error}");
+
+    store.save_draft(&a, workflow.id, read, NOW).await.unwrap();
+    assert!(store.publish(&a, workflow.id, None, Some(me), NOW).await.unwrap().1);
 }
