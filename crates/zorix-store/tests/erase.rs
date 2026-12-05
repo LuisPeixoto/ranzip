@@ -6,17 +6,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rusqlite::Connection;
+use zorix_core::plan::{Plan, PlanDraft, PlanStore};
 use zorix_core::{
     AgentId, AgentSlug, AgentStore, ConversationId, ExecutionEngine, ExecutionId, ExecutionRepository,
     ExecutionState as S, Fired, Grants, KeepReason, LearnChange, LearnedItem, LearningPass, ListFilter, MemoryFilter,
-    MemoryKind, MemoryOrigin, MemoryStore, NewExecution, Permission, RunState, StepKind, StepRun, StepState,
-    TaskRequest, TenantId, Then, Timestamp, WaitId, WaitKind, WaitStatus, Workflow, WorkflowRun, WorkflowRunId,
-    WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowWait,
+    MemoryKind, MemoryOrigin, MemoryStore, NewExecution, Permission, RetentionMode, RunState, StepKind, StepRun,
+    StepState, TaskRequest, TenantId, Then, Timestamp, WaitId, WaitKind, WaitStatus, Workflow, WorkflowRun,
+    WorkflowRunId, WorkflowSlug, WorkflowSpec, WorkflowStore, WorkflowWait,
 };
 use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
 use zorix_sim::DemoModel;
 use zorix_store::{
-    EraseOptions, SqliteAgentStore, SqliteMemoryStore, SqliteRepository, SqliteRetention, SqliteWorkflowStore,
+    EraseOptions, SqliteAgentStore, SqliteMemoryStore, SqlitePlanStore, SqliteRepository, SqliteRetention,
+    SqliteWorkflowStore,
 };
 use zorix_tools::{BuiltinConfig, register_builtin};
 
@@ -519,4 +521,54 @@ async fn deleting_a_run_takes_what_it_proposed_and_what_was_quoted_from_it() {
     let runs = memory.learning_runs(&tenant(), Some(agent), Timestamp(0)).await.unwrap();
     assert_eq!(runs.iter().map(|r| r.cost_micros).sum::<u64>(), 14);
     assert!(runs.iter().all(|r| r.error.is_none()));
+}
+
+#[tokio::test]
+async fn the_plans_a_run_proposed_go_with_it_and_with_its_conversation() {
+    let world = world();
+    let path = world.dir.path().join("zorix.sqlite");
+    let plans = SqlitePlanStore::open(&path).unwrap();
+    let first = run(&world, request("Plan it", Some("planning")), false).await;
+    let second = run(&world, request("Plan again", Some("planning")), false).await;
+    let proposed_by = |by: ExecutionId| {
+        let draft: PlanDraft = serde_json::from_value(serde_json::json!({
+            "title": "A secret garden",
+            "steps": [{"operation": {"op": "needs_you", "what": "Water the garden", "place": "settings"}}],
+        }))
+        .unwrap();
+        let conversation = ConversationId::new("planning").unwrap();
+        Plan::propose(tenant(), conversation, by, draft, vec![Vec::new()], Timestamp(1))
+    };
+    let (mine, theirs, loose) = (proposed_by(first.id), proposed_by(second.id), proposed_by(ExecutionId::new()));
+    for plan in [&mine, &theirs, &loose] {
+        plans.insert_plan(plan).await.unwrap();
+    }
+
+    world.retention.erase(&tenant(), &[first.id]).await.unwrap();
+    assert!(plans.plan(&tenant(), mine.id).await.unwrap().is_none(), "it held what the run wrote");
+    assert!(plans.plan(&tenant(), theirs.id).await.unwrap().is_some());
+
+    world.retention.erase(&tenant(), &[second.id]).await.unwrap();
+    assert!(plans.plan(&tenant(), theirs.id).await.unwrap().is_none());
+    assert!(plans.plan(&tenant(), loose.id).await.unwrap().is_none(), "the conversation is gone");
+}
+
+#[tokio::test]
+async fn the_plans_of_runs_that_retention_deletes_are_deleted() {
+    let world = world();
+    let path = world.dir.path().join("zorix.sqlite");
+    let plans = SqlitePlanStore::open(&path).unwrap();
+    let only = run(&world, request("Plan it", None), false).await;
+    let draft: PlanDraft = serde_json::from_value(serde_json::json!({
+        "title": "Old work",
+        "steps": [{"operation": {"op": "needs_you", "what": "Look", "place": "settings"}}],
+    }))
+    .unwrap();
+    let conversation = ConversationId::new("none").unwrap();
+    let plan = Plan::propose(tenant(), conversation, only.id, draft, vec![Vec::new()], Timestamp(1));
+    plans.insert_plan(&plan).await.unwrap();
+
+    let later = Timestamp(i64::MAX / 2);
+    world.retention.apply(&tenant(), later, RetentionMode::Delete).await.unwrap();
+    assert!(plans.plan(&tenant(), plan.id).await.unwrap().is_none());
 }
