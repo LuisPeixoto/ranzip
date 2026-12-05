@@ -534,3 +534,39 @@ async fn a_team_template_names_the_team_and_the_agents_it_adds() {
     assert_eq!(hub.team(&template.id).await.unwrap().team.name, "Equipe");
     assert_eq!(hub.agent(&template.lead).await.unwrap().1.spec.name, "Quem conduz");
 }
+
+#[tokio::test]
+async fn making_something_new_never_writes_over_what_is_here() {
+    let (hub, _dir) = hub();
+    let first = hub.add_template_new("writer", Some("scribe"), "Made by a plan.").await.unwrap();
+    assert_eq!(first.imported.version.note.as_deref(), Some("Made by a plan."));
+    assert!(first.imported.created);
+    let taken = hub.add_template_new("writer", Some("scribe"), "Again.").await.unwrap_err().to_string();
+    assert!(taken.contains("scribe"), "{taken}");
+    assert_eq!(hub.agent("scribe").await.unwrap().1.version, 1);
+    // Its examples can be put back when something ended between the agent and them.
+    assert_eq!(hub.add_template_cases("writer", "scribe").await.unwrap(), first.cases);
+
+    let team = zorix_core::Team {
+        tenant: zorix_core::TenantId::local(),
+        slug: zorix_core::AgentSlug::new("desk").unwrap(),
+        name: "Desk".into(),
+        description: String::new(),
+        avatar: Default::default(),
+        lead: zorix_core::AgentSlug::new("scribe").unwrap(),
+        members: Vec::new(),
+        updated_at: zorix_core::Timestamp(0),
+        version: 1,
+    };
+    hub.create_team(team.clone(), "Made by a plan.").await.unwrap();
+    let mut other = team.clone();
+    other.name = "Other".into();
+    assert!(hub.create_team(other, "Again.").await.is_err());
+    assert_eq!(hub.team("desk").await.unwrap().team.name, "Desk");
+
+    assert!(hub.delete_archived_agent("scribe").await.is_err(), "archived first");
+    hub.remove_team("desk").await.unwrap();
+    hub.archive_agent("scribe", true).await.unwrap();
+    hub.delete_archived_agent("scribe").await.unwrap();
+    assert!(hub.agent("scribe").await.is_err());
+}
