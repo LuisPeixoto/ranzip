@@ -14,8 +14,8 @@ use zorix_store::{EraseOptions, SqliteRetention, database_path};
 
 use crate::app::{App, CliError, builtin_registry, home_dir, open_engine, open_reader};
 use crate::cli::{
-    CancelArgs, Cli, Command, DecideArgs, DeleteArgs, EventsArgs, IdArg, ListArgs, McpCommand, ModelArgs, RecoverArgs,
-    ReplayArgs, ReplayMode, ResumeArgs, RunArgs,
+    ApproveMode, CancelArgs, Cli, Command, DecideArgs, DeleteArgs, EventsArgs, IdArg, ListArgs, McpCommand, ModelArgs,
+    RecoverArgs, ReplayArgs, ReplayMode, ResumeArgs, RunArgs,
 };
 use crate::follow::{Exit, Printer, decider, default_mode, follow, hint_for_pending};
 use crate::render::{event_line, execution_row, shorten};
@@ -38,6 +38,8 @@ pub async fn dispatch(cli: Cli) -> Result<Exit, CliError> {
         Command::Resume(args) => resume(&home, tenant, printer, args).await,
         Command::Replay(args) => replay(&home, tenant, printer, args).await,
         Command::Recover(args) => recover(&home, tenant, printer, args).await,
+        Command::Assistant(args) => crate::assistant::ask(&home, tenant, printer, args).await,
+        Command::Plan(command) => crate::assistant::plan(&home, tenant, printer, command).await,
         Command::Agent(command) => crate::agents::agent(&home, &tenant, printer, command).await,
         Command::Team(command) => crate::agents::team(&home, &tenant, printer, command).await,
         Command::Tree(arg) => tree(&home, &tenant, printer, arg).await,
@@ -249,7 +251,7 @@ async fn run(home: &Path, tenant: TenantId, printer: Printer, args: RunArgs) -> 
 
 /// Read the files given with `--attach`, off the async threads. Scanned PDFs are read when reading scans is on. The first file that is refused is the
 /// answer, named, and nothing starts.
-async fn attachments_from(
+pub(crate) async fn attachments_from(
     home: &Path,
     app: &crate::app::App,
     paths: &[std::path::PathBuf],
@@ -630,6 +632,35 @@ fn compared(run: &zorix_core::Execution) -> serde_json::Value {
     })
 }
 
+/// Those of the runs a plan started that can be followed: one that was deleted since, that is over, or that was made and
+/// never started has nothing to say.
+pub(crate) async fn still_going(app: &App, tenant: &TenantId, runs: Vec<ExecutionId>) -> Vec<ExecutionId> {
+    let mut going = Vec::new();
+    for id in runs {
+        let Ok(run) = app.engine.get(tenant, id).await else { continue };
+        if !run.state.is_terminal() && run.state != ExecutionState::Created {
+            going.push(id);
+        }
+    }
+    going
+}
+
+/// Follow runs one after the other. Returns the worst way one of them ended.
+pub(crate) async fn follow_each(
+    app: &App,
+    tenant: &TenantId,
+    ids: Vec<ExecutionId>,
+    mode: ApproveMode,
+    printer: Printer,
+) -> Result<Exit, CliError> {
+    let mut worst = Exit::Done;
+    for id in ids {
+        let stream = app.engine.subscribe(tenant, id, 0).await?;
+        worst = worst.worse(follow(app, tenant, id, stream, mode, printer).await?);
+    }
+    Ok(worst)
+}
+
 async fn recover(home: &Path, tenant: TenantId, printer: Printer, args: RecoverArgs) -> Result<Exit, CliError> {
     let app = open_engine(home, &tenant, &args.model)?;
     let engine = &app.engine;
@@ -689,7 +720,7 @@ async fn recover(home: &Path, tenant: TenantId, printer: Printer, args: RecoverA
         eprintln!("Plans taken up again: {}.", plans.plans.len());
     }
     for plan in plans.plans.iter().filter(|p| p.status == PlanStatus::Failed) {
-        eprintln!("The plan “{}” failed.", plan.title);
+        eprintln!("The plan “{}” failed.", crate::render::visible(&plan.title.replace('\n', " ")));
     }
     for (id, why) in &plans.failed {
         eprintln!("zorix: the plan {id} could not be taken up: {why}");
@@ -710,20 +741,12 @@ async fn recover(home: &Path, tenant: TenantId, printer: Printer, args: RecoverA
     let mut worst = if lost { Exit::Failed } else { Exit::Done };
     if !args.no_wait {
         let mut ids: Vec<ExecutionId> = report.requeued.iter().copied().chain(queued.iter().map(|e| e.id)).collect();
-        for id in plans.runs() {
-            // One that was deleted since, or that was made and never started, has nothing to follow.
-            let Ok(run) = engine.get(&tenant, id).await else { continue };
-            if !ids.contains(&id) && !run.state.is_terminal() && run.state != ExecutionState::Created {
+        for id in still_going(&app, &tenant, plans.runs()).await {
+            if !ids.contains(&id) {
                 ids.push(id);
             }
         }
-        for id in ids {
-            let stream = engine.subscribe(&tenant, id, 0).await?;
-            let exit = follow(&app, &tenant, id, stream, args.then, printer).await?;
-            if exit != Exit::Done {
-                worst = exit;
-            }
-        }
+        worst = worst.worse(follow_each(&app, &tenant, ids, args.then, printer).await?);
     }
     app.shutdown().await;
     Ok(worst)

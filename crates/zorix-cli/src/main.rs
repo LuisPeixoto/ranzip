@@ -3,6 +3,7 @@
 mod agents;
 mod app;
 mod asks;
+mod assistant;
 mod cli;
 mod commands;
 mod conversations;
