@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use zorix_core::plan::{Known, Operation};
-use zorix_core::{AgentSpec, OrgSettings, ProjectKey, TaskState, Team, ToolRegistry, Who, Worker, WorkflowSpec};
+use zorix_core::{AgentSpec, Date, OrgSettings, ProjectKey, TaskState, Team, ToolRegistry, Who, Worker, WorkflowSpec};
 
 use super::{Checked, ProposeError, SENTENCE, unreadable};
 use crate::tools::{Platform, clean};
@@ -27,6 +27,7 @@ pub(super) struct SimProject {
     pub(super) name: String,
     pub(super) archived: bool,
     pub(super) manager: Option<String>,
+    pub(super) start: Option<Date>,
     /// Whether its tasks were read.
     pub(super) read: bool,
 }
@@ -35,8 +36,8 @@ pub(super) struct SimProject {
 pub(super) struct SimTask {
     pub(super) project: ProjectKey,
     pub(super) state: TaskState,
-    /// An agent or a team has it.
-    pub(super) runs: bool,
+    pub(super) assignee: Option<Who>,
+    pub(super) start: Option<Date>,
     /// It was asked to run and has not started.
     pub(super) waiting: bool,
     /// Its run is going.
@@ -88,8 +89,11 @@ pub(super) fn step_id(step: usize) -> String {
     format!("step {step}")
 }
 
-pub(super) fn assignee_runs(who: Option<&Who>) -> bool {
-    who.is_some_and(Who::runs)
+impl SimTask {
+    /// An agent or a team has it.
+    pub(super) fn runs(&self) -> bool {
+        self.assignee.as_ref().is_some_and(Who::runs)
+    }
 }
 
 impl Sim {
@@ -130,7 +134,8 @@ impl Sim {
         for archived in [false, true] {
             for card in platform.projects.stored_projects(archived).await.map_err(unreadable)? {
                 let manager = card.project.manager.map(|m| m.to_string());
-                let sim = SimProject { name: card.project.name, archived, manager, read: false };
+                let start = card.project.start;
+                let sim = SimProject { name: card.project.name, archived, manager, start, read: false };
                 projects.insert(card.project.key.to_string(), sim);
             }
         }

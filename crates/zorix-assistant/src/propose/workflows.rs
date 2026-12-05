@@ -8,6 +8,7 @@ use zorix_workflows::WorkflowService;
 
 use super::sim::{Sim, SimFlow, close_to, close_warning};
 use super::{Checked, broke, no};
+use crate::shape::{delete_mark, fingerprint, publish_mark};
 use crate::tools::Platform;
 
 impl Sim {
@@ -183,7 +184,8 @@ impl Sim {
                 self.insert_flow(index, &target, file.workflow);
             }
             Operation::UpdateWorkflow { workflow, spec } => {
-                self.flow(workflow.as_str())?;
+                // Saving replaces the draft, so it is the one that was read that is replaced.
+                known.against = Some(fingerprint(&self.flow(workflow.as_str())?.draft));
                 zorix_workflows::check::validate(spec).map_err(no)?;
                 self.check_names(platform, index, spec, true).await?;
                 if let Some(flow) = self.flows.get_mut(workflow.as_str()) {
@@ -194,8 +196,11 @@ impl Sim {
             Operation::PublishWorkflow { workflow, .. } => {
                 let flow = self.flow(workflow.as_str())?;
                 let draft = flow.draft.clone();
-                known.workflow_enabled = flow.enabled;
-                known.acts_without_asking = !draft.unattended().is_empty();
+                let flow_enabled = flow.enabled;
+                known.workflow_enabled = flow_enabled;
+                known.against = Some(publish_mark(&draft, flow_enabled));
+                known.acts = draft.unattended().iter().map(|step| step.title.clone()).collect();
+                known.acts_without_asking = !known.acts.is_empty();
                 known.runs_unattended = self.runs_workflow(workflow.as_str());
                 self.check_names(platform, index, &draft, true).await?;
                 if let Some(flow) = self.flows.get_mut(workflow.as_str()) {
@@ -205,6 +210,7 @@ impl Sim {
             Operation::EnableWorkflow { workflow, enabled } => {
                 if *enabled {
                     self.published(workflow.as_str())?;
+                    known.against = self.flow(workflow.as_str())?.live.as_ref().map(fingerprint);
                 } else {
                     self.flow(workflow.as_str())?;
                 }
@@ -213,10 +219,14 @@ impl Sim {
                 }
             }
             Operation::DeleteWorkflow { workflow } => {
-                self.flow(workflow.as_str())?;
+                let flow = self.flow(workflow.as_str())?;
+                known.against = Some(delete_mark(&flow.draft, flow.live.as_ref(), flow.enabled));
                 self.flows.remove(workflow.as_str());
             }
-            Operation::RunWorkflow { workflow, .. } => self.published(workflow.as_str())?,
+            Operation::RunWorkflow { workflow, .. } => {
+                self.published(workflow.as_str())?;
+                known.against = self.flow(workflow.as_str())?.live.as_ref().map(fingerprint);
+            }
             _ => {}
         }
         Ok(known)

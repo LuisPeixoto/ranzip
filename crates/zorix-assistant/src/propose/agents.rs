@@ -2,14 +2,12 @@
 
 use zorix_agents::{format, starters};
 use zorix_core::plan::{Known, Operation};
-use zorix_core::{
-    AgentPermissions, AgentSlug, AgentSpec, AutonomyLevel, Avatar, MAX_TEAMS, Permission, Team, Worker, WorkerKind,
-    validate_org,
-};
+use zorix_core::{AgentSlug, AgentSpec, AutonomyLevel, MAX_TEAMS, Permission, Team, Worker, WorkerKind, validate_org};
 use zorix_workforce::WorkerFields;
 
 use super::sim::{Sim, SimAgent, close_to, close_warning};
 use super::{Checked, PROPOSE, broke, no, rule};
+use crate::shape;
 use crate::tools::{Platform, is_read_tool};
 
 impl Sim {
@@ -101,17 +99,13 @@ impl Sim {
     ) -> Checked<Known> {
         let mut known = Known::default();
         match operation {
-            Operation::CreateAgent { slug, name, description, instructions, model: chosen, tools, access, level } => {
+            Operation::CreateAgent { slug, model: chosen, tools, .. } => {
                 self.free_agent_slug(slug.as_str())?;
                 self.check_tools(tools)?;
-                let chosen = chosen.get_or_insert_with(|| model.to_string());
-                Self::check_model(platform, chosen)?;
-                let mut spec = AgentSpec::new(slug.clone(), name.clone(), chosen.clone());
-                spec.description.clone_from(description);
-                spec.instructions.clone_from(instructions);
-                spec.tools.clone_from(tools);
-                spec.access.clone_from(access);
-                spec.permissions = level.map(AgentPermissions::new);
+                let chosen = chosen.get_or_insert_with(|| model.to_string()).clone();
+                Self::check_model(platform, &chosen)?;
+                let slug = slug.clone();
+                let Some(spec) = shape::new_agent(operation, &chosen) else { return Ok(known) };
                 spec.validate().map_err(rule)?;
                 known.runs_unattended = self.runs_agent(slug.as_str());
                 self.insert_agent(index, spec);
@@ -136,38 +130,23 @@ impl Sim {
                 known.runs_unattended = self.runs_agent(spec.slug.as_str());
                 self.insert_agent(index, spec);
             }
-            Operation::UpdateAgent { agent, name, description, instructions, model: chosen, tools, access, level } => {
+            Operation::UpdateAgent { agent, model: chosen, tools, .. } => {
+                let agent = agent.clone();
                 let mut spec = self.spec(platform, agent.as_str()).await?;
                 known.access.clone_from(&spec.access);
                 known.tools.clone_from(&spec.tools);
                 known.level = spec.permissions.as_ref().map(|p| p.level);
                 known.always_allows = spec.permissions.as_ref().is_some_and(|p| !p.always_allow.is_empty());
-                known.autonomy = self.autonomy_of(agent);
+                known.autonomy = self.autonomy_of(&agent);
                 known.runs_unattended = self.runs_agent(agent.as_str());
                 if let Some(tools) = tools {
                     let new: Vec<String> = tools.iter().filter(|t| !spec.tools.contains(t)).cloned().collect();
                     self.check_tools(&new)?;
-                    spec.tools.clone_from(tools);
                 }
                 if let Some(chosen) = chosen {
                     Self::check_model(platform, chosen)?;
-                    spec.models.default.clone_from(chosen);
                 }
-                if let Some(name) = name {
-                    spec.name.clone_from(name);
-                }
-                if let Some(description) = description {
-                    spec.description.clone_from(description);
-                }
-                if let Some(instructions) = instructions {
-                    spec.instructions.clone_from(instructions);
-                }
-                if let Some(access) = access {
-                    spec.access.clone_from(access);
-                }
-                if let Some(level) = level {
-                    spec.permissions.get_or_insert_with(AgentPermissions::default).level = *level;
-                }
+                shape::change_agent(&mut spec, operation);
                 spec.validate().map_err(rule)?;
                 if let Some(entry) = self.agents.get_mut(agent.as_str()) {
                     entry.name.clone_from(&spec.name);
@@ -221,7 +200,7 @@ impl Sim {
     pub(super) fn team_step(&mut self, platform: &Platform, index: usize, operation: &Operation) -> Checked<Known> {
         let mut known = Known::default();
         match operation {
-            Operation::CreateTeam { slug, name, description, lead, members } => {
+            Operation::CreateTeam { slug, name, .. } => {
                 if self.teams.contains_key(slug.as_str()) {
                     return Err(no(format!(
                         "there is already a team called {slug}. Change it with update_team, or list it as reused."
@@ -230,16 +209,8 @@ impl Sim {
                 if self.teams.len() >= MAX_TEAMS {
                     return Err(no(format!("there are {MAX_TEAMS} teams at most.")));
                 }
-                let team = Team {
-                    tenant: platform.tenant.clone(),
-                    slug: slug.clone(),
-                    name: name.clone(),
-                    description: description.clone(),
-                    avatar: Avatar::default(),
-                    lead: lead.clone(),
-                    members: members.clone(),
-                    updated_at: platform.clock.now(),
-                    version: 1,
+                let Some(team) = shape::new_team(operation, &platform.tenant, platform.clock.now()) else {
+                    return Ok(known);
                 };
                 self.check_team(&team)?;
                 known.runs_unattended = self.runs_team(slug.as_str());
@@ -249,22 +220,11 @@ impl Sim {
                 }
                 self.teams.insert(slug.to_string(), team);
             }
-            Operation::UpdateTeam { team, name, description, lead, members } => {
+            Operation::UpdateTeam { team, .. } => {
                 let mut next = self.team(team.as_str())?.clone();
                 known.lead = Some(next.lead.to_string());
                 known.members = std::iter::once(&next.lead).chain(&next.members).map(ToString::to_string).collect();
-                if let Some(name) = name {
-                    next.name.clone_from(name);
-                }
-                if let Some(description) = description {
-                    next.description.clone_from(description);
-                }
-                if let Some(lead) = lead {
-                    next.lead = lead.clone();
-                }
-                if let Some(members) = members {
-                    next.members.clone_from(members);
-                }
+                shape::change_team(&mut next, operation);
                 self.check_team(&next)?;
                 self.teams.insert(team.to_string(), next);
             }
