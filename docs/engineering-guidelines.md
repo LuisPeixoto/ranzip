@@ -366,7 +366,7 @@ Where the project already enforces a section, this is where. A guideline with no
 | 8. Errors | Small error enums with human sentences, limits and timeouts on every run, recovery of interrupted executions ([persistence](persistence.md)) |
 | 9. Documentation | One guide per feature, `tools/check-docs.mjs` for links and anchors, ADRs, and the changelog |
 | 10. Compatibility | Numbered database migrations with upgrade tests, a versioned event contract ([events](events.md)) |
-| 11. Accessibility | Keyboard use, visible focus and an accessibility review for every screen. Interface strings are in the catalogue (English now, more languages in Phase 17) and a lint keeps it so; the screens still holding single words, and the validation errors that are still plain sentences, are in [known gaps](#known-gaps) |
+| 11. Accessibility | Keyboard use, visible focus and an accessibility review for every screen. Interface strings are in the catalogue and translated into three languages, a lint keeps the text out of the code and a check keeps the translations whole; the validation errors that are still plain sentences are in [known gaps](#known-gaps) |
 | 12. Observability | The event stream, usage and cost on every run, correlation by execution and parent ([events](events.md)) |
 | 13. AI quality | Schema-validated tool arguments, limits narrowed down delegation trees, approvals bound to the exact call, [evaluations](evals.md), simulated providers with injected failures |
 | 14. Dependencies | Lockfiles are committed, Dependabot is on, and CI audits the dependencies |
@@ -391,10 +391,11 @@ These guidelines ask for things ZORIX does not have yet. Each one is tracked, an
 |---|---|---|
 | The end-to-end flows are driven only on Linux; macOS and Windows start the app and check that it loads | 2 | [#27](https://github.com/LuisPeixoto/zorix/issues/27) |
 | GitHub Sponsors have not been evaluated | 1 | [#4](https://github.com/LuisPeixoto/zorix/issues/4) |
-| Single words, suffix plurals and key/value keys on screens outside agents and runs are still written in the code | 11 | [#111](https://github.com/LuisPeixoto/zorix/issues/111) |
 | Learning, drafting and the newer ready-made agents were not run against a real model | 13 | [#144](https://github.com/LuisPeixoto/zorix/issues/144) |
 | Parts of the screens of Phase 16 were not exercised by hand, a screen reader included | 2, 11 | [#145](https://github.com/LuisPeixoto/zorix/issues/145) |
-| About 170 validation errors are English sentences, not codes, so a translated interface shows them in English | 11 | [#26](https://github.com/LuisPeixoto/zorix/issues/26) |
+| The backend's validation errors are English sentences recognised by the interface, not codes, so a program cannot tell two apart | 11 | [#26](https://github.com/LuisPeixoto/zorix/issues/26) |
+| Opening a data folder with a newer ZORIX upgrades its database with no copy to go back to | 10 | [#147](https://github.com/LuisPeixoto/zorix/issues/147) |
+| The space between a page title and its tabs is larger than the design's | 4 | [#156](https://github.com/LuisPeixoto/zorix/issues/156) |
 | Long conversations are summarised within one run; the exchanges of earlier runs of a conversation are still dropped when the window is full | 7 | [#49](https://github.com/LuisPeixoto/zorix/issues/49) |
 | The webhook settings are in `settings.json`, the rest of the program's settings in the database | 10 | [#50](https://github.com/LuisPeixoto/zorix/issues/50) |
 | Skills that need packages from PyPI or npm cannot run their scripts | 3 | [#113](https://github.com/LuisPeixoto/zorix/issues/113) |
