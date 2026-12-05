@@ -261,6 +261,13 @@ pub struct TaskView {
     pub working: bool,
 }
 
+impl TaskView {
+    /// A task with what its siblings and its runs say about it.
+    pub fn of(task: Task, siblings: &[Task]) -> Self {
+        view(task, siblings)
+    }
+}
+
 fn view(task: Task, siblings: &[Task]) -> TaskView {
     let blocked_by = task.blocked_by(siblings);
     let needs_you = task.needs_you();
@@ -476,6 +483,11 @@ impl ProjectService {
     /// The projects with their figures. Archived ones are left out unless asked for.
     pub async fn projects(&self, archived: bool) -> Result<Vec<ProjectCard>> {
         self.reconcile().await?;
+        self.stored_projects(archived).await
+    }
+
+    /// The projects with their figures as they are stored: no run is read, so nothing changes and nothing starts.
+    pub async fn stored_projects(&self, archived: bool) -> Result<Vec<ProjectCard>> {
         let mut cards = Vec::new();
         for project in self.store.projects(&self.tenant).await? {
             if project.archived != archived {
@@ -615,6 +627,13 @@ impl ProjectService {
         }
         self.store.remove_project(&self.tenant, project.id).await?;
         Ok(())
+    }
+
+    /// A project and its tasks as they are stored: no run is read, so nothing changes and nothing starts.
+    pub async fn stored_tasks(&self, key: &ProjectKey) -> Result<(Project, Vec<Task>)> {
+        let project = self.project_of(key).await?;
+        let tasks = self.store.tasks(&self.tenant, project.id).await?;
+        Ok((project, tasks))
     }
 
     /// A project with its tasks, after the runs of tasks were read.
