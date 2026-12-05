@@ -676,3 +676,191 @@ fn answering_approvals_needs_allow_runs() {
     assert_ne!(code(&refused), 0);
     assert!(text(&refused.stderr).contains("--allow-runs"), "{}", text(&refused.stderr));
 }
+
+// The assistant (ADR-0090): a client may ask it and read what it proposes; a plan is approved only with the person's yes.
+
+/// A script in which the assistant proposes one plan with these operations, then answers.
+fn proposing(home: &Home, operations: Value) -> String {
+    let steps: Vec<Value> = operations.as_array().unwrap().iter().map(|op| json!({"operation": op})).collect();
+    let path = home.dir.path().join("assistant.json");
+    let turns = json!([
+        {"call": {"calls": [{"tool": "plan.propose", "arguments": {"title": "A shop", "steps": steps}}]}},
+        {"say": "The plan waits for you."}
+    ]);
+    std::fs::write(&path, turns.to_string()).unwrap();
+    format!("script:{}", path.display())
+}
+
+fn assisting<'a>(model: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+    let mut args = vec!["--allow-runs", "--allow-assistant", "--model", model];
+    args.extend(extra);
+    args
+}
+
+fn shop() -> Value {
+    json!({"op": "create_project", "key": "SHOP", "name": "Shop"})
+}
+
+fn ask_assistant(client: &mut Raw) -> Value {
+    let answer = client.tool("zorix.assistant", json!({"prompt": "Set up a shop.", "wait_seconds": 60}));
+    structured(&answer).clone()
+}
+
+fn answering(plan: &Value, approve: bool) -> Value {
+    json!({"plan_id": plan["plan_id"], "hash": plan["hash"], "approve": approve})
+}
+
+#[test]
+fn the_assistant_is_offered_only_when_asked() {
+    let home = Home::new();
+    let refused = home.zorix(&["mcp", "serve", "--allow-assistant"]);
+    assert_ne!(code(&refused), 0);
+    assert!(text(&refused.stderr).contains("--allow-runs"), "{}", text(&refused.stderr));
+
+    let names = |args: &[&str]| {
+        let mut client = Raw::start(&home, args, json!({"elicitation": {}}));
+        let list = client.request("tools/list", json!({}));
+        client.stop();
+        let mut names: Vec<String> =
+            list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().into()).collect();
+        names.retain(|n: &String| n.contains("assistant") || n.contains("plan"));
+        names.sort();
+        names
+    };
+    assert_eq!(names(&["--allow-runs", "--allow-approvals"]), Vec::<String>::new());
+    assert_eq!(names(&["--allow-runs", "--allow-assistant"]), ["zorix.assistant", "zorix.plans"]);
+    assert_eq!(
+        names(&["--allow-runs", "--allow-assistant", "--allow-approvals"]),
+        ["zorix.answer_plan", "zorix.assistant", "zorix.plans"]
+    );
+}
+
+#[test]
+fn a_plan_proposed_through_mcp_is_applied_only_with_the_persons_yes() {
+    let home = Home::new();
+    let model = proposing(&home, json!([shop()]));
+    let mut client = Raw::start(&home, &assisting(&model, &["--allow-approvals"]), json!({"elicitation": {}}));
+    let asked = ask_assistant(&mut client);
+    assert_eq!(asked["result"], "The plan waits for you.", "{asked}");
+    assert!(asked["conversation"].is_string(), "{asked}");
+    let plan = asked["plans"][0].clone();
+    assert_eq!(plan["status"], "proposed", "{asked}");
+    assert!(plan["text"].as_str().unwrap().contains("key: SHOP"), "{asked}");
+
+    // Another hash is refused before anyone is asked.
+    let mut other = answering(&plan, true);
+    other["hash"] = json!("0".repeat(64));
+    assert!(refusal(&client.tool("zorix.answer_plan", other)).contains("hash"));
+
+    let question = client.tool("zorix.answer_plan", answering(&plan, true));
+    assert_eq!(question["method"], "elicitation/create", "{question}");
+    let message = question["params"]["message"].as_str().unwrap();
+    assert!(message.contains("APPROVE") && message.contains("key: SHOP"), "{message}");
+    // How many steps there are is said before the plan, where nothing written in it can push it away.
+    assert!(message.find("This plan has 1 step.") < message.find("Steps:"), "{message}");
+    assert!(message.find("This plan has 1 step.").is_some(), "{message}");
+    assert!(refusal(&client.answer(&question, false)).contains("did not say yes"));
+    let seen = client.tool("zorix.plans", json!({"plan_id": plan["plan_id"]}));
+    assert_eq!(structured(&seen)["status"], "proposed", "a no changes nothing: {seen}");
+
+    let question = client.tool("zorix.answer_plan", answering(&plan, true));
+    let done = client.answer(&question, true);
+    assert_eq!(structured(&done)["status"], "done", "{done}");
+    assert!(refusal(&client.tool("zorix.answer_plan", answering(&plan, true))).contains("not waiting"));
+    client.stop();
+    let projects = home.zorix(&["project", "list"]);
+    assert!(text(&projects.stdout).contains("SHOP"), "{}", text(&projects.stdout));
+}
+
+#[test]
+fn sensitive_steps_and_long_plans_are_answered_in_zorix() {
+    let home = Home::new();
+    let model = proposing(&home, json!([shop(), {"op": "archive_agent", "agent": "calc"}]));
+    tokio::runtime::Runtime::new().unwrap().block_on(make_agent(&home, "calc", "Counts.", &[]));
+    let mut client = Raw::start(&home, &assisting(&model, &["--allow-approvals"]), json!({"elicitation": {}}));
+    let plan = ask_assistant(&mut client)["plans"][0].clone();
+    let question = client.tool("zorix.answer_plan", answering(&plan, true));
+    let message = question["params"]["message"].as_str().unwrap();
+    assert!(message.contains("asks again") && message.contains("only in ZORIX"), "{message}");
+    let applied = client.answer(&question, true);
+    assert_eq!(structured(&applied)["status"], "waiting", "{applied}");
+    assert!(structured(&applied)["note"].as_str().unwrap().contains("in ZORIX"), "{applied}");
+    // A step has no answer here, whatever is sent.
+    let mut step = answering(&plan, true);
+    step["step"] = json!(2);
+    let answer = client.tool("zorix.answer_plan", step);
+    assert!(answer["error"].is_object() || answer["result"]["isError"] == true, "{answer}");
+    client.stop();
+
+    let model = proposing(
+        &home,
+        json!([{"op": "create_project", "key": "BIG", "name": "Big", "description": "word ".repeat(1500)}]),
+    );
+    let mut client = Raw::start(&home, &assisting(&model, &["--allow-approvals"]), json!({"elicitation": {}}));
+    let plan = ask_assistant(&mut client)["plans"][0].clone();
+    assert!(refusal(&client.tool("zorix.answer_plan", answering(&plan, true))).contains("too long"));
+    let question = client.tool("zorix.answer_plan", answering(&plan, false));
+    assert!(question["params"]["message"].as_str().unwrap().contains("REFUSE"), "{question}");
+    assert_eq!(structured(&client.answer(&question, true))["status"], "rejected");
+    client.stop();
+
+    // A client that cannot ask approves nothing.
+    let model = proposing(&home, json!([{"op": "create_project", "key": "NONE", "name": "None"}]));
+    let mut client = Raw::start(&home, &assisting(&model, &["--allow-approvals"]), json!({}));
+    let plan = ask_assistant(&mut client)["plans"][0].clone();
+    assert!(refusal(&client.tool("zorix.answer_plan", answering(&plan, true))).contains("cannot ask you"));
+    client.stop();
+    assert!(!text(&home.zorix(&["project", "list"]).stdout).contains("NONE"));
+}
+
+#[test]
+fn a_client_sees_and_continues_only_the_conversations_it_started() {
+    let home = Home::new();
+    let model = proposing(&home, json!([shop()]));
+    let mine = home.zorix(&["assistant", "My own question", "--model", &model]);
+    assert_eq!(code(&mine), 0, "{}", text(&mine.stderr));
+    let plans = home.zorix(&["plan", "list", "--json"]);
+    let plan: Value = serde_json::from_slice::<Value>(&plans.stdout).unwrap()[0].clone();
+    let own = json!({"plan_id": plan["id"], "hash": plan["hash"], "approve": false});
+
+    let mut client = Raw::start(&home, &assisting(&model, &["--allow-approvals"]), json!({"elicitation": {}}));
+    assert_eq!(structured(&client.tool("zorix.plans", json!({})))["plans"], json!([]));
+    assert!(refusal(&client.tool("zorix.plans", json!({"plan_id": plan["id"]}))).contains("not of this server"));
+    assert!(refusal(&client.tool("zorix.answer_plan", own.clone())).contains("not of this server"));
+    let into = json!({"prompt": "And before?", "conversation": plan["conversation"]});
+    assert!(refusal(&client.tool("zorix.assistant", into)).contains("not of this server"));
+    // Its own it continues.
+    let asked = ask_assistant(&mut client);
+    let again = client.tool("zorix.assistant", json!({"prompt": "More.", "conversation": asked["conversation"]}));
+    assert_eq!(structured(&again)["conversation"], asked["conversation"], "{again}");
+    client.stop();
+
+    let all_runs = assisting(&model, &["--allow-read-runs", "--allow-approvals"]);
+    let mut client = Raw::start(&home, &all_runs, json!({"elicitation": {}}));
+    let all = client.tool("zorix.plans", json!({}));
+    assert!(
+        structured(&all)["plans"].as_array().unwrap().iter().any(|p| p["plan_id"] == plan["id"]),
+        "reading every run reads their plans: {all}"
+    );
+    // Reading is all it allows: the person's conversation is not continued, nor their plan answered.
+    let into = json!({"prompt": "Replace it.", "conversation": plan["conversation"]});
+    assert!(refusal(&client.tool("zorix.assistant", into)).contains("not of this server"));
+    assert!(refusal(&client.tool("zorix.answer_plan", own)).contains("not of this server"));
+    client.stop();
+    let after = home.zorix(&["plan", "list", "--json"]);
+    let after: Value = serde_json::from_slice(&after.stdout).unwrap();
+    assert!(after.as_array().unwrap().iter().any(|p| p["id"] == plan["id"] && p["status"] == "proposed"), "{after}");
+}
+
+#[cfg(unix)]
+#[test]
+fn being_asked_to_terminate_ends_the_server_in_order() {
+    let home = Home::new();
+    for signal in ["-TERM", "-HUP"] {
+        let mut client = Raw::start(&home, &["--allow-runs", "--allow-assistant"], json!({}));
+        let sent = Command::new("kill").args([signal, &client.child.id().to_string()]).status().unwrap();
+        assert!(sent.success());
+        let status = client.child.wait().unwrap();
+        assert!(status.success(), "{signal}: {status}");
+    }
+}

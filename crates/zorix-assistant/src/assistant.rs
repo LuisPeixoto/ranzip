@@ -81,6 +81,9 @@ pub struct Ask {
     pub idempotency_key: Option<String>,
     /// A person asked, in their own words.
     pub from_person: bool,
+    /// What asked in someone's place, such as `mcp`: kept with the run, so a screen can say where a conversation came
+    /// from.
+    pub client: Option<String>,
 }
 
 /// What the assistant's run is allowed: reading, searching memory and documents, and proposing.
@@ -158,6 +161,9 @@ impl Platform {
         let mut metadata = BTreeMap::from([(LABEL.to_string(), "true".to_string())]);
         if ask.from_person {
             metadata.insert(PERSON_LABEL.into(), "true".into());
+        }
+        if let Some(client) = &ask.client {
+            metadata.insert("client".to_string(), client.clone());
         }
         let limits = Limits {
             max_iterations: settings.max_iterations,

@@ -384,6 +384,8 @@ fn approving_says_which_plan_it_replaces() {
     let two = z.plans().iter().find(|p| p["status"] == "proposed").map(id_of).expect("the second plan");
     let asked = z.typed(&["plan", "approve", &two], "n");
     assert!(text(&asked.stderr).contains(&format!("replaces the plan {one}")), "{}", said(&asked));
+    // The other plan's title was written by a model: it stands apart from the sentence ZORIX says.
+    assert!(text(&asked.stderr).contains("Its title:\n    A shop\n"), "{}", said(&asked));
 }
 
 /// Columns as a terminal may draw them: everything from the East Asian blocks up counts twice.

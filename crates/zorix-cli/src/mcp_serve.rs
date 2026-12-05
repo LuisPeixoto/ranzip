@@ -12,8 +12,9 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_agents::AgentAsk;
 use zorix_core::{
-    Action, AgentStore, ExecutionEngine, ExecutionId, ExecutionState, Grants, Limits, MemoryOptions, NewExecution,
-    Permission, TaskRequest, TenantId, Tool, ToolAnnotations, ToolContext, ToolError, ToolRegistry, ToolSpec,
+    Action, AgentStore, ConversationId, ExecutionEngine, ExecutionId, ExecutionState, Grants, Limits, MemoryOptions,
+    NewExecution, Permission, TaskRequest, TenantId, Tool, ToolAnnotations, ToolContext, ToolError, ToolRegistry,
+    ToolSpec,
 };
 use zorix_mcp::{McpServer, ServerConfig};
 use zorix_memory::MemoryStack;
@@ -21,9 +22,10 @@ use zorix_runtime::InMemoryToolRegistry;
 use zorix_store::{SqliteAgentStore, SqliteMemoryStore, database_path};
 
 use crate::app::{App, CliError, open_engine, open_reader, open_router};
-use crate::cli::{McpServeArgs, ModelArgs};
+use crate::cli::{McpServeArgs, ModelArgs, ModelChoice};
 use crate::follow::Exit;
 
+mod assistant;
 mod control;
 
 /// The read-only tools every server offers.
@@ -69,8 +71,17 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
             started: parking_lot::Mutex::new(std::collections::HashSet::new()),
             read_all_runs: args.allow_read_runs,
             answers: args.allow_approvals,
+            conversations: parking_lot::Mutex::new(std::collections::HashSet::new()),
         });
         tools.extend(run_tools(shared.clone()));
+        if args.allow_assistant {
+            let model = args.model.as_ref().map(ModelChoice::label);
+            tools.push(Arc::new(assistant::AssistantTool::new(shared.clone(), model)));
+            tools.push(Arc::new(assistant::PlansTool::new(shared.clone())));
+            if args.allow_approvals {
+                tools.push(Arc::new(assistant::AnswerPlanTool::new(shared.clone())));
+            }
+        }
         agent_store = opened.hub.agents.clone();
         runs = Some(shared);
         tools.push(Arc::new(AgentsTool {
@@ -89,6 +100,18 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
         } else {
             " Approvals are answered in ZORIX, never through MCP."
         });
+        if args.allow_assistant {
+            instructions.push_str(
+                " zorix.assistant asks ZORIX's own assistant, which reads everything and proposes plans; nothing changes \
+                 until the person approves one. zorix.plans reads them.",
+            );
+            if args.allow_approvals {
+                instructions.push_str(
+                    " zorix.answer_plan passes on the person's answer to a plan, after asking them; steps that ask again \
+                     are answered in ZORIX.",
+                );
+            }
+        }
         app = Some(opened);
     } else {
         // Reading takes no lock, so this works while the desktop app is open.
@@ -126,23 +149,50 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
     if args.allow_approvals
         && let Some(shared) = runs
     {
-        server = server.confirming("zorix.answer_approval", Arc::new(control::AnswerQuestion(shared)));
+        server = server.confirming("zorix.answer_approval", Arc::new(control::AnswerQuestion(shared.clone())));
+        if args.allow_assistant {
+            server = server.confirming("zorix.answer_plan", Arc::new(assistant::PlanQuestion(shared)));
+        }
     }
     let server = Arc::new(server);
     eprintln!("zorix: serving {} over stdio. Press Ctrl-C to stop.", server.tool_ids().join(", "));
 
     let cancel = CancellationToken::new();
-    let on_signal = cancel.clone();
-    tokio::spawn(async move {
-        let _ = tokio::signal::ctrl_c().await;
-        on_signal.cancel();
-    });
+    cancel_when_asked_to_stop(cancel.clone())?;
     let outcome = server.serve(tokio::io::stdin(), tokio::io::stdout(), cancel).await;
     if let Some(app) = app {
+        // A plan step in hand is finished before the engine stops.
+        app.assistant.executor.close().await;
         app.shutdown().await;
     }
     outcome?;
     Ok(Exit::Done)
+}
+
+/// Cancel `token` on Ctrl-C, and on the signals a client or a closing terminal ends a program with, so that the work in
+/// hand is finished in order.
+fn cancel_when_asked_to_stop(token: CancellationToken) -> Result<(), CliError> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        // Listened for from now on, not from when the task below first runs.
+        let listen = |kind| signal(kind).map_err(|e| CliError(format!("Cannot listen for signals: {e}")));
+        let (mut terminate, mut hangup) = (listen(SignalKind::terminate())?, listen(SignalKind::hangup())?);
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = terminate.recv() => {}
+                _ = hangup.recv() => {}
+            }
+            token.cancel();
+        });
+    }
+    #[cfg(not(unix))]
+    tokio::spawn(async move {
+        let _ = tokio::signal::ctrl_c().await;
+        token.cancel();
+    });
+    Ok(())
 }
 
 fn collect_read_tools(registry: &dyn ToolRegistry, tools: &mut Vec<Arc<dyn Tool>>) {
@@ -200,6 +250,8 @@ struct RunShared {
     read_all_runs: bool,
     /// Whether a client may pass the person's answer to an approval on.
     answers: bool,
+    /// The conversations with the assistant this server started: what a client may read and continue.
+    conversations: parking_lot::Mutex<std::collections::HashSet<ConversationId>>,
 }
 
 fn failed(message: impl Into<String>) -> ToolError {
@@ -360,6 +412,12 @@ impl RunShared {
         let engine = &self.app.engine;
         self.started.lock().insert(id);
         engine.start(&self.tenant, id).await.map_err(|e| failed(e.to_string()))?;
+        self.wait_for(ctx, id, wait).await
+    }
+
+    /// Wait for a started execution for a while; if the client gives up, so does the run.
+    async fn wait_for(&self, ctx: &ToolContext, id: ExecutionId, wait: u64) -> Result<Value, ToolError> {
+        let engine = &self.app.engine;
         let settled = tokio::select! {
             _ = ctx.cancel.cancelled() => None,
             r = tokio::time::timeout(Duration::from_secs(wait), engine.settle(&self.tenant, id)) => Some(r),
