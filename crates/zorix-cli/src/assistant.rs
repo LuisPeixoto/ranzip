@@ -18,7 +18,7 @@ use crate::follow::{Exit, Printer, ask as yes_or_no, decider, default_mode, foll
 use crate::render::{on_terminal, shorten, visible};
 
 /// What stands behind each step of a plan that is not over: a template's definition, or the stored workflow it names.
-type Behind = Vec<Option<(&'static str, Value)>>;
+pub(crate) type Behind = Vec<Option<(&'static str, Value)>>;
 
 /// Whether a person is typing and reading. A script, a pipe or a screen sent elsewhere is not one.
 fn at_terminal() -> bool {
@@ -37,6 +37,7 @@ pub async fn ask(home: &Path, tenant: TenantId, printer: Printer, args: Assistan
         attachments,
         idempotency_key: args.idempotency_key,
         from_person: at_terminal(),
+        client: None,
     };
     let run = app.assistant.ask(question).await?;
     let stream = app.engine.subscribe(&tenant, run.id, 0).await?;
@@ -93,11 +94,7 @@ pub async fn plan(home: &Path, tenant: TenantId, printer: Printer, command: Plan
             eprintln!("{}", text(&plan, &seen)?);
             eprintln!("{}", summary(&plan, &seen)?);
             for other in replaced_by_approving(&app, &plan).await? {
-                eprintln!(
-                    "Approving it replaces the plan {} “{}”, which is being applied: what is left of it is not done.",
-                    other.id,
-                    shorten(&one_line(&other.title), 60)
-                );
+                eprint!("{}", replacement(&other));
             }
             if !yes_or_no("Approve this plan? Only what is listed is done, and its sensitive steps ask again.".into())
                 .await
@@ -161,11 +158,24 @@ async fn step(
 }
 
 /// The plans of the same conversation that approving this one ends.
-async fn replaced_by_approving(app: &App, plan: &Plan) -> Result<Vec<Plan>, CliError> {
+pub(crate) async fn replaced_by_approving(app: &App, plan: &Plan) -> Result<Vec<Plan>, CliError> {
     let filter = PlanFilter { conversation: Some(plan.conversation.clone()), open: true, limit: usize::MAX };
     let mut others = app.assistant.platform.plans.plans(&plan.tenant, &filter).await?;
     others.retain(|other| other.id != plan.id && other.status.is_running());
     Ok(others)
+}
+
+/// What a person is told of a running plan that an approval ends. Its title was written by a model, so it stands on a line
+/// of its own, after what ZORIX says.
+pub(crate) fn replacement(other: &Plan) -> String {
+    let mut out = String::new();
+    let sentence = format!(
+        "Approving it replaces the plan {}, which is being applied: what is left of it is not done. Its title:",
+        other.id
+    );
+    put(&mut out, 0, 2, &sentence);
+    put(&mut out, 4, 4, &squeeze(&one_line(&other.title)));
+    out
 }
 
 /// Apply what may be applied after an answer, say where the plan stands, and follow the runs this answer started. Those
@@ -265,7 +275,7 @@ async fn list(home: &Path, tenant: &TenantId, printer: Printer, args: PlanListAr
     Ok(Exit::Done)
 }
 
-async fn seen(plan: &Plan, flows: &dyn WorkflowStore) -> Result<Behind, CliError> {
+pub(crate) async fn seen(plan: &Plan, flows: &dyn WorkflowStore) -> Result<Behind, CliError> {
     let mut out = Vec::with_capacity(plan.steps.len());
     for (index, step) in plan.steps.iter().enumerate() {
         // What a step that is over named may have changed since: only a template still says what it brought.
@@ -499,12 +509,12 @@ fn index_line(plan: &Plan, index: usize, written: Option<usize>) -> Result<Strin
     Ok(out.trim_end().to_string())
 }
 
-/// What stays in sight when the question is asked, however long the plan above it is.
-fn summary(plan: &Plan, seen: &Behind) -> Result<String, CliError> {
+/// How much there is to answer, in lines of ZORIX's own: shown next to the question, however long the plan is.
+pub(crate) fn summary(plan: &Plan, seen: &Behind) -> Result<String, CliError> {
     let steps = plan.steps.len();
     let plural = if steps == 1 { "step" } else { "steps" };
     let mut out =
-        format!("This plan has {steps} {plural}. All that is written above is what you approve: read it all.\n");
+        format!("This plan has {steps} {plural}. What you approve is all that is written of it: read it all.\n");
     let mut total = 0;
     for index in 0..steps {
         let written = step_text(plan, index, seen)?.lines().count();
@@ -574,7 +584,7 @@ fn step_text(plan: &Plan, index: usize, seen: &Behind) -> Result<String, CliErro
 }
 
 /// The whole plan.
-fn text(plan: &Plan, seen: &Behind) -> Result<String, CliError> {
+pub(crate) fn text(plan: &Plan, seen: &Behind) -> Result<String, CliError> {
     let mut out = format!("Plan {} · {}\n", plan.id, plan.status.as_str());
     put(&mut out, 2, 4, &squeeze(&one_line(&plan.title)));
     if !plan.summary.is_empty() {
