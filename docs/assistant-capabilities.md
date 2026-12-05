@@ -1,0 +1,196 @@
+# What the assistant can do
+
+This page is written from the assistant's catalogue in `crates/zorix-assistant/src/catalogue.rs`, and a test fails when it is out of date. Do not edit it by hand: run `UPDATE_CAPABILITIES=1 cargo test -p zorix-assistant`.
+
+- A plan has 1 to 60 steps, applied in order.
+- List up to 40 things that exist and are used again in `reused`.
+- List up to 20 things that were asked for and cannot be done in `not_possible`.
+- The assistant changes nothing itself: it proposes, you approve, and ZORIX applies exactly that.
+
+## The platform
+
+What ZORIX can do and what is in it now.
+
+| Read tool | Returns |
+| --- | --- |
+| `platform.describe` | This catalogue, and how many of each thing there are. |
+
+- Read before planning: reuse what exists instead of making it again.
+
+## Agents
+
+Reusable AI workers with instructions, a model, tools, access, a permission level and versions.
+
+| Read tool | Returns |
+| --- | --- |
+| `agents.list` | The agents: slug, name, description, level and whether it is archived. |
+| `agents.get` | One agent: instructions, model, tools, access, level and skills. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `create_agent` | Makes a new agent. | When its access writes or reaches outside ZORIX, its tools can change or reach things, or its level is above Careful |
+| `agent_from_template` | Makes an agent from a ready-made one, with its skills. | When what the template brings widens access or raises the level |
+| `update_agent` | Changes an agent. What is left out stays; lists replace the whole list. | When it adds access or tools, raises the level, or rewrites the instructions of an agent that acts without asking |
+| `archive_agent` | Hides an agent and keeps its history. | Always |
+| `delete_agent` | Deletes an archived agent for good. | Always |
+
+- A slug is lowercase letters, digits and dashes, and cannot be reused while the agent exists.
+
+## Teams
+
+A lead agent and the members it may ask to do part of the work.
+
+| Read tool | Returns |
+| --- | --- |
+| `teams.list` | The teams: slug, name, lead and members. |
+| `teams.get` | One team with its members. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `create_team` | Makes a team from agents that exist or that earlier steps make. | No |
+| `update_team` | Changes a team. The list of members replaces the whole list. | No |
+| `delete_team` | Deletes a team. Its agents stay. | Always |
+
+- Members never get more than their own access, whatever the lead asks.
+
+## Workflows
+
+Triggers (by hand, a schedule, a webhook, an event) and steps with agents, teams, conditions and people.
+
+| Read tool | Returns |
+| --- | --- |
+| `workflows.list` | The workflows: slug, name, whether it is on, its published version and triggers. |
+| `workflows.get` | One workflow's draft and published definition. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `create_workflow` | Makes a workflow as a draft. | No |
+| `workflow_from_template` | Makes a draft from a ready-made workflow. | No |
+| `update_workflow` | Replaces a workflow's draft. What runs does not change until it is published. | No |
+| `publish_workflow` | Publishes the draft as the next version. | When the workflow is on, or the version has steps that act without asking |
+| `enable_workflow` | Turns a workflow's triggers on or off. | When it turns them on, because the workflow then runs with nobody watching |
+| `delete_workflow` | Deletes a workflow. | Always |
+
+- A new workflow does nothing on its own until it is published and turned on.
+
+## Projects
+
+Work grouped under a key, with a manager that plans and a board of tasks.
+
+| Read tool | Returns |
+| --- | --- |
+| `projects.list` | The projects: key, name, manager, dates and progress. |
+| `projects.board` | One project's board: lanes and the tasks in each. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `create_project` | Makes a project. Its key starts the keys of its tasks and is never reused. | No |
+| `update_project` | Changes a project. What is left out stays. | No |
+
+- A key is 2 to 5 capital letters or digits and starts with a letter.
+
+## Tasks
+
+Tasks of a project, for you, an agent or a team, with priority, dates and what they wait for.
+
+| Read tool | Returns |
+| --- | --- |
+| `tasks.list` | The tasks of a project: key, title, state, priority, who has it and what it waits for. |
+| `tasks.get` | One task with its description, notes, runs and deliverables. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `create_task` | Makes a task in the Backlog. | No |
+| `update_task` | Changes a task: title, description, priority, who has it, dates and what it waits for. | When it gives a task in progress to an agent or a team, or lets a waiting run start |
+| `move_task` | Moves a task to another state. | When it moves to In progress, which starts the run of an agent or a team, or lets a waiting run start |
+| `comment_task` | Leaves a note on a task. | No |
+| `delete_task` | Deletes a task. | Always |
+
+- A task an earlier step creates is named {"step": N}, counted from 0.
+
+## Workforce
+
+Agents and teams hired as workers, with a role, a department, a manager, autonomy and a weekly budget.
+
+| Read tool | Returns |
+| --- | --- |
+| `workers.list` | The workers, departments, autonomy, budgets and what each spent this week. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `hire_worker` | Makes an agent or a team a worker of the organisation. | When its autonomy is above Ask, or it is given a weekly budget |
+| `edit_worker` | Changes a worker. What is left out stays. | When autonomy above Ask grows, the budget grows, or fewer calls always ask |
+
+- Use a department that workers.list shows.
+
+## Integrations and providers
+
+MCP servers, connections to services and model providers.
+
+| Read tool | Returns |
+| --- | --- |
+| `integrations.list` | MCP servers with their state and tools, and connections with their state. |
+| `providers.list` | Model providers and which models can be used. No keys. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `add_server` | Adds an MCP server from the catalogue. Its tools wait for the person to review them. | Always |
+| `needs_you` | Something only the person can do, such as signing in or giving a key. Nothing is applied. | No |
+
+- Never put a password, key or token in a plan. Ask for it with needs_you.
+
+## Memory and knowledge
+
+Facts and preferences a person approved, and folders of documents that can be searched.
+
+| Read tool | Returns |
+| --- | --- |
+| `memory.search` | Memories that match. |
+| `knowledge.search` | Passages of documents that match, with where they come from. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `remember` | Remembers a fact or a preference once the person approves the plan. | No |
+
+- Remember only what the person said or confirmed.
+
+## Runs
+
+Every execution of an agent, a team or a workflow, with its events, cost and result.
+
+| Read tool | Returns |
+| --- | --- |
+| `runs.active` | What is running or waiting now, and who is working. |
+| `runs.get` | One run: state, result or why it failed, cost and what it waits for. |
+| `runs.tree` | A run and everything it started. |
+| `inbox.list` | What waits for the person: approvals, questions and reviews. |
+| `report` | What was done in a period: runs, tasks, failures and cost. |
+
+| Operation | What it does | Asks you again |
+| --- | --- | --- |
+| `run_agent` | Gives an agent a task to do now. | Always |
+| `run_team` | Gives a team a task to do now. | Always |
+| `run_workflow` | Runs a published workflow now. | Always |
+
+- A run spends, so it always asks.
+
+## Plans
+
+The plans proposed here and how far each got.
+
+| Read tool | Returns |
+| --- | --- |
+| `plans.list` | Plans of this conversation or all open ones, with their state. |
+| `plans.get` | One plan: each step, its state, what it made or why it failed. |
+
+- Only the person approves a plan. Proposing a new plan in a conversation replaces the open one there.
+
+## Not possible yet
+
+- Inviting people, giving them roles or sharing work with them.
+- Daily budgets and dashboards of spend across providers.
+- A marketplace to publish or install agents and workflows from others.
+- Changing the program's settings from a plan: send the person to Settings with needs_you.
+- Creating or editing a connection that needs a password or a key: send the person to Integrations with needs_you.
+- Reviewing the tools of an MCP server: only the person does that.
+- Deleting projects, and editing skills or evaluations, from a plan.
