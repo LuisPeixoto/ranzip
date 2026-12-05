@@ -8320,9 +8320,23 @@ dependencies = [
 name = "zorix-assistant"
 version = "0.17.0"
 dependencies = [
+ "async-trait",
  "serde",
  "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zorix-agents",
  "zorix-core",
+ "zorix-hub",
+ "zorix-mcp",
+ "zorix-projects",
+ "zorix-providers",
+ "zorix-runtime",
+ "zorix-sim",
+ "zorix-store",
+ "zorix-workflows",
+ "zorix-workforce",
 ]
 
 [[package]]
