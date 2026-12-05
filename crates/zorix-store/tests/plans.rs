@@ -150,3 +150,33 @@ async fn the_oldest_answered_plan_makes_room_and_open_ones_are_never_dropped() {
     let full = store.insert_plan(&plan("chat", 100_001)).await.unwrap_err();
     assert!(matches!(full, Error::InvalidInput(_)), "{full:?}");
 }
+
+#[tokio::test]
+async fn every_unfinished_plan_is_found_however_many_there_are() {
+    let store = SqlitePlanStore::open_in_memory().unwrap();
+    let me = TenantId::local();
+    let mut left = plan("chat", 1);
+    let yes = answer(&left, true);
+    left.decide(&yes, Timestamp(2)).unwrap();
+    // Stopped while a step was being applied: nothing more starts, and the step still has to be settled.
+    let mut halted = plan("chat", 2);
+    let yes = answer(&halted, true);
+    halted.decide(&yes, Timestamp(2)).unwrap();
+    halted.begin_step(0, &[], Timestamp(3)).unwrap();
+    halted.stop("you", Timestamp(4)).unwrap();
+    let mut over = plan("chat", 3);
+    let no = answer(&over, false);
+    over.decide(&no, Timestamp(4)).unwrap();
+    store.insert_plan(&left).await.unwrap();
+    store.insert_plan(&halted).await.unwrap();
+    store.insert_plan(&over).await.unwrap();
+    for at in 0..520 {
+        store.insert_plan(&plan("other", 100 + at)).await.unwrap();
+    }
+    let mut found: Vec<_> = store.unfinished(&me).await.unwrap().into_iter().map(|p| p.id).collect();
+    found.sort_by_key(ToString::to_string);
+    let mut expected = vec![left.id, halted.id];
+    expected.sort_by_key(ToString::to_string);
+    assert_eq!(found, expected);
+    assert!(store.unfinished(&TenantId::new("someone-else").unwrap()).await.unwrap().is_empty());
+}
