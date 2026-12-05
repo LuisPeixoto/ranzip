@@ -502,3 +502,84 @@ fn what_only_the_person_can_do_is_never_applied() {
     assert!(plan.begin_step(0, &[], at(3)).is_err());
     plan.ask_person(0, at(3)).unwrap();
 }
+
+#[test]
+fn changing_who_a_team_is_or_who_manages_a_project_asks() {
+    let now = Known {
+        lead: Some("a".into()),
+        members: vec!["a".into(), "b".into()],
+        manager: Some("a".into()),
+        ..Known::default()
+    };
+    for quiet in [
+        json!({"op": "update_team", "team": "d", "name": "Desk"}),
+        json!({"op": "update_team", "team": "d", "lead": "a", "members": ["b"]}),
+        json!({"op": "update_team", "team": "d", "members": []}),
+        json!({"op": "update_project", "project": "OPS", "manager": "a"}),
+        json!({"op": "update_project", "project": "OPS", "name": "Ops"}),
+    ] {
+        assert!(sensitivity(&op(quiet.clone()), &now).is_empty(), "{quiet}");
+    }
+    for wider in [
+        json!({"op": "update_team", "team": "d", "lead": "b"}),
+        json!({"op": "update_team", "team": "d", "members": ["b", "c"]}),
+        json!({"op": "update_project", "project": "OPS", "manager": "b"}),
+    ] {
+        assert_eq!(sensitivity(&op(wider.clone()), &now), vec![Sensitivity::WidensAccess], "{wider}");
+    }
+}
+
+#[test]
+fn hiring_a_team_never_loosens_its_lead_s_limits_unasked() {
+    let lead =
+        Known { autonomy: Some(zorix_core::AutonomyLevel::Suggest), budget_micros: Some(1000), ..Known::default() };
+    let hire = |autonomy: &str| {
+        op(json!({"op": "hire_worker", "agent": "desk", "kind": "team", "role": "Desk", "department": "engineering",
+            "autonomy": autonomy}))
+    };
+    assert_eq!(sensitivity(&hire("ask"), &lead), vec![Sensitivity::GrantsAutonomy, Sensitivity::SetsBudget]);
+    assert_eq!(sensitivity(&hire("suggest"), &lead), vec![Sensitivity::SetsBudget], "the lead's cap is lost");
+    assert!(sensitivity(&hire("suggest"), &Known::default()).is_empty());
+}
+
+#[test]
+fn what_already_runs_on_its_own_makes_the_steps_that_feed_it_ask() {
+    let alone = Known { runs_unattended: true, ..Known::default() };
+    for value in [
+        json!({"op": "create_agent", "slug": "r", "name": "R", "instructions": "x"}),
+        json!({"op": "agent_from_template", "template": "reviewer"}),
+        json!({"op": "create_team", "slug": "d", "name": "D", "lead": "r"}),
+        json!({"op": "publish_workflow", "workflow": "w"}),
+        json!({"op": "create_project", "key": "OPS", "name": "Ops"}),
+    ] {
+        assert_eq!(sensitivity(&op(value.clone()), &alone), vec![Sensitivity::Unattended], "{value}");
+    }
+    for value in [
+        json!({"op": "update_agent", "agent": "r", "instructions": "x"}),
+        json!({"op": "update_agent", "agent": "r", "model": "demo"}),
+    ] {
+        assert_eq!(sensitivity(&op(value.clone()), &alone), vec![Sensitivity::ChangesTrusted], "{value}");
+    }
+    let named = op(json!({"op": "update_agent", "agent": "r", "name": "R"}));
+    assert!(sensitivity(&named, &alone).is_empty());
+    let triggers = Known { starts_workflow: true, ..Known::default() };
+    for value in [
+        json!({"op": "create_task", "project": "OPS", "title": "x"}),
+        json!({"op": "move_task", "task": "OPS-1", "state": "done"}),
+    ] {
+        assert_eq!(sensitivity(&op(value.clone()), &triggers), vec![Sensitivity::Spends], "{value}");
+    }
+}
+
+#[test]
+fn a_task_waits_for_a_few_tasks_each_named_once() {
+    let task = |depends_on: Value| {
+        draft(&[json!({"op": "create_task", "project": "OPS", "title": "x", "depends_on": depends_on})])
+    };
+    assert!(task(json!(["OPS-1", "OPS-2"])).validate().is_ok());
+    assert!(task(json!(["OPS-1", "OPS-1"])).validate().is_err(), "twice");
+    let many: Vec<String> = (1..=21).map(|n| format!("OPS-{n}")).collect();
+    assert!(task(json!(many)).validate().is_err(), "too many");
+    let change = draft(&[json!({"op": "update_task", "task": "OPS-30", "depends_on": many})]);
+    assert!(change.validate().is_err());
+}

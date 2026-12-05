@@ -18,7 +18,7 @@ use crate::error::{Error, Result};
 use crate::ids::{ConversationId, ExecutionId, PlanId, TenantId};
 use crate::memory::MemoryKind;
 use crate::org::WorkerKind;
-use crate::project::{Date, ProjectKey, TaskKey, TaskPriority, TaskState, Who};
+use crate::project::{Date, MAX_DEPENDENCIES, ProjectKey, TaskKey, TaskPriority, TaskState, Who};
 use crate::reason::Reason;
 use crate::time::Timestamp;
 use crate::workflow::{StepKind, WorkflowSlug, WorkflowSpec};
@@ -561,8 +561,16 @@ impl Operation {
             Operation::AgentFromTemplate { template, .. } | Operation::WorkflowFromTemplate { template, .. } => {
                 sized("template", template, MAX_NAME)?
             }
-            Operation::CreateTask { title, .. } => sized("title", title, MAX_TITLE)?,
-            Operation::UpdateTask { title: Some(title), .. } => sized("title", title, MAX_TITLE)?,
+            Operation::CreateTask { title, depends_on, .. } => {
+                sized("title", title, MAX_TITLE)?;
+                few_dependencies(depends_on)?;
+            }
+            Operation::UpdateTask { title, depends_on, .. } => {
+                if let Some(title) = title {
+                    sized("title", title, MAX_TITLE)?;
+                }
+                few_dependencies(depends_on.as_deref().unwrap_or_default())?;
+            }
             Operation::CommentTask { text, .. } => sized("comment", text, MAX_COMMENT)?,
             Operation::HireWorker { role, department, .. } => {
                 sized("role", role, MAX_NAME)?;
@@ -587,6 +595,17 @@ impl Operation {
         }
         Ok(())
     }
+}
+
+/// A task waits for a few tasks, each named once.
+fn few_dependencies(depends_on: &[TaskRef]) -> Result<()> {
+    if depends_on.len() > MAX_DEPENDENCIES {
+        return Err(invalid(format!("A task depends on at most {MAX_DEPENDENCIES} others.")));
+    }
+    if depends_on.iter().enumerate().any(|(at, one)| depends_on[..at].contains(one)) {
+        return Err(invalid("A task names each task it waits for once."));
+    }
+    Ok(())
 }
 
 /// A resource one step makes and another may name.
@@ -645,9 +664,10 @@ pub struct Known {
     pub tools: Vec<String>,
     /// The level.
     pub level: Option<PermissionLevel>,
-    /// The worker's autonomy.
+    /// The worker's autonomy: for an agent, the most it has as a worker or through a team that is one; for a team being
+    /// hired, that of its lead, whose limits the team's take the place of.
     pub autonomy: Option<AutonomyLevel>,
-    /// The worker's weekly budget.
+    /// The worker's weekly budget; for a team being hired, its lead's.
     pub budget_micros: Option<u64>,
     /// The calls of the worker that always ask.
     pub still_ask: Vec<String>,
@@ -661,6 +681,17 @@ pub struct Known {
     pub in_progress: bool,
     /// Whether a run waits on this task: its own, or that of a task it holds back.
     pub releases_run: bool,
+    /// The team's lead.
+    pub lead: Option<String>,
+    /// The team's lead and members.
+    pub members: Vec<String>,
+    /// The project's manager.
+    pub manager: Option<String>,
+    /// Whether what the step does to a task starts a workflow that is on.
+    pub starts_workflow: bool,
+    /// Whether something that already runs on its own names what the step makes or changes: a workflow that is on, or
+    /// a manager's scheduled week.
+    pub runs_unattended: bool,
 }
 
 /// Whether an access entry only names who may be asked or what may be read inside ZORIX. Anything that writes is not quiet: a
@@ -707,7 +738,7 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
                 found.push(S::ElevatesLevel);
             }
         }
-        Operation::UpdateAgent { access, tools, level, instructions, .. } => {
+        Operation::UpdateAgent { access, tools, level, instructions, model, .. } => {
             let access = access.as_deref().unwrap_or_default();
             let tools = tools.as_deref().unwrap_or_default();
             if widens(access, tools, now) {
@@ -719,7 +750,8 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
             let unattended = now.level.is_some_and(|l| l > PermissionLevel::Careful)
                 || now.autonomy.is_some_and(|a| a > AutonomyLevel::Ask)
                 || now.always_allows;
-            if instructions.is_some() && unattended {
+            let rewritten = instructions.is_some() && unattended;
+            if rewritten || (now.runs_unattended && (instructions.is_some() || model.is_some())) {
                 found.push(S::ChangesTrusted);
             }
         }
@@ -738,12 +770,26 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
             found.push(S::Unattended)
         }
         Operation::HireWorker { autonomy, weekly_budget_micros, .. } => {
-            if *autonomy > AutonomyLevel::Ask {
+            // `now` holds something only for a team whose lead is a worker.
+            if *autonomy > AutonomyLevel::Ask || now.autonomy.is_some_and(|lead| *autonomy > lead) {
                 found.push(S::GrantsAutonomy);
             }
-            if weekly_budget_micros.is_some() {
+            let cap_lost = now.budget_micros.is_some_and(|cap| weekly_budget_micros.is_none_or(|next| next > cap));
+            if weekly_budget_micros.is_some() || cap_lost {
                 found.push(S::SetsBudget);
             }
+        }
+        Operation::UpdateTeam { lead, members, .. } => {
+            let new_lead = lead.as_ref().is_some_and(|l| now.lead.as_deref() != Some(l.as_str()));
+            let new_member = members.iter().flatten().any(|m| !now.members.iter().any(|had| had == m.as_str()));
+            if new_lead || new_member {
+                found.push(S::WidensAccess);
+            }
+        }
+        Operation::UpdateProject { manager, .. }
+            if manager.as_ref().is_some_and(|m| now.manager.as_deref() != Some(m.as_str())) =>
+        {
+            found.push(S::WidensAccess)
         }
         Operation::EditWorker { autonomy, weekly_budget_micros, still_ask, .. } => {
             let freer =
@@ -767,8 +813,20 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         operation,
         Operation::MoveTask { .. } | Operation::DeleteTask { .. } | Operation::UpdateTask { depends_on: Some(_), .. }
     );
-    if now.releases_run && unblocks && !found.contains(&S::Spends) {
+    let sets_off = matches!(operation, Operation::CreateTask { .. } | Operation::MoveTask { .. });
+    if ((now.releases_run && unblocks) || (now.starts_workflow && sets_off)) && !found.contains(&S::Spends) {
         found.push(S::Spends);
+    }
+    let fills_in = matches!(
+        operation,
+        Operation::CreateAgent { .. }
+            | Operation::AgentFromTemplate { .. }
+            | Operation::CreateTeam { .. }
+            | Operation::PublishWorkflow { .. }
+            | Operation::CreateProject { .. }
+    );
+    if now.runs_unattended && fills_in && !found.contains(&S::Unattended) {
+        found.push(S::Unattended);
     }
     found
 }
