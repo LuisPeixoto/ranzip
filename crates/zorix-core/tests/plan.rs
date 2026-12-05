@@ -307,7 +307,7 @@ fn a_sensitive_step_waits_for_its_own_answer() {
         plan.begin_step(0, &[Sensitivity::Removes], at(3)).is_err(),
         "a sensitive step never starts without its answer"
     );
-    plan.wait_on(0, at(3)).unwrap();
+    plan.wait_on(0, None, at(3)).unwrap();
     assert_eq!(plan.status, PlanStatus::Waiting);
     let whole = yes(&plan.hash);
     assert!(plan.decide_step(0, &whole, at(4)).is_err(), "the plan hash is not the step hash");
@@ -323,7 +323,7 @@ fn refusing_a_step_ends_that_step_only() {
     let mut plan = plan_of(&[json!({"op": "delete_agent", "agent": "r"}), create_agent("b")]);
     let answer = yes(&plan.hash);
     plan.decide(&answer, at(2)).unwrap();
-    plan.wait_on(0, at(3)).unwrap();
+    plan.wait_on(0, None, at(3)).unwrap();
     let step = plan.steps[0].hash.clone();
     plan.decide_step(0, &Decision { approve: false, ..yes(&step) }, at(4)).unwrap();
     assert_eq!(plan.steps[0].status, StepStatus::Refused);
@@ -401,7 +401,7 @@ fn a_stored_plan_altered_after_approval_applies_nothing() {
     let mut stripped = approved(&[json!({"op": "delete_agent", "agent": "r"})]);
     stripped.steps[0].sensitivity.clear();
     assert!(stripped.begin_step(0, &[], at(3)).is_err());
-    assert!(stripped.wait_on(0, at(3)).is_err());
+    assert!(stripped.wait_on(0, None, at(3)).is_err());
     assert!(stripped.reassess(0, &[], at(3)).is_err());
 }
 
@@ -413,7 +413,7 @@ fn a_reason_that_appears_while_applying_asks_again() {
     assert!(plan.reassess(0, &now, at(3)).unwrap());
     assert!(plan.hash_is_current());
     assert_eq!(plan.steps[0].sensitivity, vec![Sensitivity::Unattended]);
-    plan.wait_on(0, at(4)).unwrap();
+    plan.wait_on(0, None, at(4)).unwrap();
     let read = plan.steps[0].hash.clone();
     plan.decide_step(0, &yes(&read), at(5)).unwrap();
     assert!(!plan.reassess(0, &now, at(6)).unwrap(), "already answered for");
@@ -479,7 +479,7 @@ fn a_step_that_needs_one_that_was_not_done_does_not_start() {
     reaching["access"] = json!(["http:example.com"]);
     let team = json!({"op": "create_team", "slug": "desk", "name": "Desk", "lead": "scout"});
     let mut plan = approved(&[reaching, team, create_agent("other")]);
-    plan.wait_on(0, at(3)).unwrap();
+    plan.wait_on(0, None, at(3)).unwrap();
     let read = plan.steps[0].hash.clone();
     plan.decide_step(0, &Decision { approve: false, ..yes(&read) }, at(4)).unwrap();
     assert_eq!(plan.blocked_by(1), Some(0));
@@ -582,4 +582,126 @@ fn a_task_waits_for_a_few_tasks_each_named_once() {
     assert!(task(json!(many)).validate().is_err(), "too many");
     let change = draft(&[json!({"op": "update_task", "task": "OPS-30", "depends_on": many})]);
     assert!(change.validate().is_err());
+}
+
+#[test]
+fn what_a_step_was_read_against_is_part_of_what_is_approved() {
+    let mut plan = plan_of(&[json!({"op": "publish_workflow", "workflow": "digest"})]);
+    let (whole, step) = (plan.hash.clone(), plan.steps[0].hash.clone());
+    plan.bind(0, "draft-1".into(), vec!["Send the digest".into()]).unwrap();
+    assert_ne!((plan.hash.as_str(), plan.steps[0].hash.as_str()), (whole.as_str(), step.as_str()));
+    assert!(plan.hash_is_current());
+    assert!(plan.decide(&yes(&whole), at(2)).is_err(), "the answer is to what was bound");
+    let mut other = plan.clone();
+    other.steps[0].against = Some("draft-2".into());
+    assert!(!other.hash_is_current(), "changing it is changing the plan");
+    plan.decide(&yes(&plan.hash.clone()), at(2)).unwrap();
+    assert!(plan.bind(0, "later".into(), Vec::new()).is_err(), "only before it is answered");
+    let mut quieter = plan.clone();
+    quieter.steps[0].acts.clear();
+    assert!(!quieter.hash_is_current(), "what will act unasked is part of what was read");
+}
+
+#[test]
+fn a_step_that_cannot_be_applied_fails_without_being_started() {
+    let mut plan = approved(&[create_agent("a"), create_agent("b")]);
+    assert!(plan.fail_before(1, "no", at(3)).is_err(), "in turn only");
+    plan.fail_before(0, "There is already one.", at(3)).unwrap();
+    assert_eq!(plan.status, PlanStatus::Failed);
+    assert_eq!(plan.steps[0].status, StepStatus::Failed);
+    assert_eq!(plan.steps[0].error.as_deref(), Some("There is already one."));
+    assert_eq!(plan.steps[1].status, StepStatus::Skipped);
+    assert!(plan.fail_before(1, "no", at(4)).is_err());
+}
+
+#[test]
+fn an_interrupted_step_that_asked_asks_again() {
+    let mut plan = approved(&[create_agent("a"), json!({"op": "archive_agent", "agent": "x"})]);
+    assert!(plan.reset_interrupted(0, at(3)).is_err(), "it was not being applied");
+    plan.begin_step(0, &[], at(3)).unwrap();
+    plan.reset_interrupted(0, at(4)).unwrap();
+    assert_eq!(plan.steps[0].status, StepStatus::Pending);
+    assert_eq!(plan.steps[0].error, None, "the plan's answer still covers it");
+    plan.begin_step(0, &[], at(5)).unwrap();
+    plan.finish_step(0, Ok(None), at(6)).unwrap();
+    plan.wait_on(1, None, at(7)).unwrap();
+    plan.decide_step(1, &yes(&plan.steps[1].hash.clone()), at(8)).unwrap();
+    plan.begin_step(1, &[Sensitivity::Removes], at(9)).unwrap();
+    plan.reset_interrupted(1, at(10)).unwrap();
+    assert_eq!(plan.steps[1].status, StepStatus::Pending, "one yes is for one try");
+    assert_eq!(plan.steps[1].decided_by, None);
+    assert!(plan.steps[1].error.as_deref().is_some_and(|e| e.contains("may already have happened")));
+    assert!(plan.begin_step(1, &[Sensitivity::Removes], at(11)).is_err());
+    plan.wait_on(1, None, at(12)).unwrap();
+    plan.decide_step(1, &yes(&plan.steps[1].hash.clone()), at(13)).unwrap();
+    plan.begin_step(1, &[Sensitivity::Removes], at(14)).unwrap();
+    assert_eq!(plan.steps[1].error, None);
+}
+
+#[test]
+fn a_step_that_waits_is_bound_to_what_it_was_asked_about() {
+    let mut plan =
+        approved(&[json!({"op": "delete_agent", "agent": "r"}), json!({"op": "delete_agent", "agent": "s"})]);
+    let before = plan.steps[0].hash.clone();
+    plan.wait_on(0, Some("as-asked".into()), at(3)).unwrap();
+    assert_eq!(plan.steps[0].against.as_deref(), Some("as-asked"));
+    assert_ne!(plan.steps[0].hash, before, "the yes is about this");
+    assert!(plan.hash_is_current());
+    assert!(plan.decide_step(0, &yes(&before), at(4)).is_err());
+
+    let mut read = plan_of(&[json!({"op": "delete_agent", "agent": "r"})]);
+    read.bind(0, "as-read".into(), Vec::new()).unwrap();
+    read.decide(&yes(&read.hash.clone()), at(2)).unwrap();
+    read.wait_on(0, Some("later".into()), at(3)).unwrap();
+    assert_eq!(read.steps[0].against.as_deref(), Some("as-read"), "what was read first is what counts");
+}
+
+#[test]
+fn a_refused_change_leaves_out_what_builds_on_it() {
+    let refuse_first = |steps: &[Value]| {
+        let mut plan = approved(steps);
+        plan.skip_step(0, "left out", at(3)).unwrap();
+        plan.blocked_by(1)
+    };
+    let publish = json!({"op": "publish_workflow", "workflow": "ping"});
+    for later in [
+        json!({"op": "enable_workflow", "workflow": "ping", "enabled": true}),
+        json!({"op": "run_workflow", "workflow": "ping"}),
+    ] {
+        assert_eq!(refuse_first(&[publish.clone(), later.clone()]), Some(0), "{later}");
+    }
+    let off = json!({"op": "enable_workflow", "workflow": "ping", "enabled": false});
+    assert_eq!(refuse_first(&[publish.clone(), off]), None, "turning off is never held back");
+    let archive = json!({"op": "archive_agent", "agent": "r"});
+    assert_eq!(refuse_first(&[archive.clone(), json!({"op": "delete_agent", "agent": "r"})]), Some(0));
+    assert_eq!(refuse_first(&[archive, json!({"op": "delete_agent", "agent": "s"})]), None);
+    let run = json!({"op": "run_workflow", "workflow": "ping"});
+    assert_eq!(refuse_first(&[run, publish]), None, "a run changes nothing others build on");
+    let held = json!({"op": "update_task", "task": "OPS-1", "depends_on": ["OPS-2"]});
+    let moved = json!({"op": "move_task", "task": "OPS-1", "state": "done"});
+    assert_eq!(refuse_first(&[held.clone(), moved]), Some(0));
+    assert_eq!(refuse_first(&[held, json!({"op": "move_task", "task": "OPS-3", "state": "done"})]), None);
+    let named = json!({"op": "update_agent", "agent": "r", "name": "R"});
+    let team = json!({"op": "create_team", "slug": "desk", "name": "Desk", "lead": "r"});
+    assert_eq!(refuse_first(&[named, team]), None, "naming a thing is not building on a change to it");
+}
+
+#[test]
+fn a_plan_takes_no_more_than_the_services_do() {
+    let one = |value: Value| draft(&[value]).validate();
+    let long = |n: usize| "x".repeat(n);
+    assert!(one(json!({"op": "comment_task", "task": "OPS-1", "text": long(4_000)})).is_ok());
+    assert!(one(json!({"op": "comment_task", "task": "OPS-1", "text": long(4_001)})).is_err());
+    assert!(one(json!({"op": "remember", "content": long(500), "subject": long(80)})).is_ok());
+    assert!(one(json!({"op": "remember", "content": long(501)})).is_err());
+    assert!(one(json!({"op": "remember", "content": "x", "subject": long(81)})).is_err());
+    assert!(one(json!({"op": "remember", "content": "x", "subject": " "})).is_err());
+    for value in [
+        json!({"op": "create_task", "project": "OPS", "title": "x", "description": long(20_001)}),
+        json!({"op": "update_task", "task": "OPS-1", "description": long(20_001)}),
+        json!({"op": "create_project", "key": "OPS", "name": "Ops", "description": long(20_001)}),
+        json!({"op": "update_project", "project": "OPS", "description": long(20_001)}),
+    ] {
+        assert!(one(value.clone()).is_err(), "{}", value["op"]);
+    }
 }

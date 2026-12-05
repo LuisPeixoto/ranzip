@@ -30,7 +30,7 @@ pub const MAX_DELIVERABLES: usize = 100;
 pub const MAX_TASK_RUNS: usize = 50;
 
 const MAX_TITLE: usize = 200;
-const MAX_TEXT: usize = 20_000;
+pub(crate) const MAX_TEXT: usize = 20_000;
 const MAX_URL: usize = 2_000;
 
 fn invalid(what: impl Into<String>) -> Error {

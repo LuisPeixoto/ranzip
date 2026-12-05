@@ -16,7 +16,7 @@ use crate::approval::canonical_hash;
 use crate::autonomy::AutonomyLevel;
 use crate::error::{Error, Result};
 use crate::ids::{ConversationId, ExecutionId, PlanId, TenantId};
-use crate::memory::MemoryKind;
+use crate::memory::{MemoryItem, MemoryKind};
 use crate::org::WorkerKind;
 use crate::project::{Date, MAX_DEPENDENCIES, ProjectKey, TaskKey, TaskPriority, TaskState, Who};
 use crate::reason::Reason;
@@ -42,11 +42,15 @@ pub const MAX_PLAN_BYTES: usize = 512 * 1024;
 /// The most plans one tenant keeps.
 pub const MAX_PLANS: usize = 2_000;
 
+/// What a sensitive step says when it asks again after an interruption.
+const INTERRUPTED: &str =
+    "ZORIX closed while applying this step. It may already have happened: check before you approve it again.";
 const MAX_NAME: usize = 120;
 const MAX_TITLE: usize = 200;
 const MAX_PROMPT: usize = 20_000;
-const MAX_COMMENT: usize = 5_000;
-const MAX_REMEMBER: usize = 4_000;
+const MAX_COMMENT: usize = 4_000;
+/// A description of a task or a project, as long as the projects keep.
+const MAX_DESCRIPTION: usize = crate::project::MAX_TEXT;
 
 /// Tool patterns that only read what ZORIX already holds or compute locally. Adding any other pattern widens an agent.
 const QUIET_TOOLS: &[&str] = &["memory.search", "history.search", "knowledge.search", "skill.load", "skill.read"];
@@ -549,6 +553,71 @@ impl Operation {
         found
     }
 
+    fn description_length(&self) -> usize {
+        match self {
+            Operation::CreateProject { description, .. } | Operation::CreateTask { description, .. } => {
+                description.chars().count()
+            }
+            Operation::UpdateProject { description, .. } | Operation::UpdateTask { description, .. } => {
+                description.as_ref().map_or(0, |d| d.chars().count())
+            }
+            _ => 0,
+        }
+    }
+
+    /// The one thing it acts on, when it acts on one.
+    fn subject(&self) -> Option<Thing<'_>> {
+        Some(match self {
+            Operation::CreateAgent { slug, .. } => Thing::Agent(slug.as_str()),
+            Operation::AgentFromTemplate { template, slug } => {
+                Thing::Agent(slug.as_ref().map_or(template.as_str(), |s| s.as_str()))
+            }
+            Operation::UpdateAgent { agent, .. }
+            | Operation::ArchiveAgent { agent }
+            | Operation::DeleteAgent { agent }
+            | Operation::RunAgent { agent, .. } => Thing::Agent(agent.as_str()),
+            Operation::CreateTeam { slug, .. } => Thing::Team(slug.as_str()),
+            Operation::UpdateTeam { team, .. } | Operation::DeleteTeam { team } | Operation::RunTeam { team, .. } => {
+                Thing::Team(team.as_str())
+            }
+            Operation::CreateWorkflow { slug, .. } => Thing::Workflow(slug.as_str()),
+            Operation::WorkflowFromTemplate { template, slug } => {
+                Thing::Workflow(slug.as_ref().map_or(template.as_str(), |s| s.as_str()))
+            }
+            Operation::UpdateWorkflow { workflow, .. }
+            | Operation::PublishWorkflow { workflow, .. }
+            | Operation::EnableWorkflow { workflow, .. }
+            | Operation::DeleteWorkflow { workflow }
+            | Operation::RunWorkflow { workflow, .. } => Thing::Workflow(workflow.as_str()),
+            Operation::CreateProject { key, .. } => Thing::Project(key.as_str()),
+            Operation::UpdateProject { project, .. } => Thing::Project(project.as_str()),
+            Operation::UpdateTask { task, .. }
+            | Operation::MoveTask { task, .. }
+            | Operation::CommentTask { task, .. }
+            | Operation::DeleteTask { task } => Thing::Task(task),
+            Operation::HireWorker { agent, .. } | Operation::EditWorker { agent, .. } => Thing::Worker(agent.as_str()),
+            Operation::CreateTask { .. }
+            | Operation::AddServer { .. }
+            | Operation::Remember { .. }
+            | Operation::NeedsYou { .. } => return None,
+        })
+    }
+
+    /// Whether `later` builds on what this operation does to the same thing: left undone, `later` would act on something
+    /// other than the plan showed. Running and commenting change nothing others build on, and turning a workflow off is
+    /// never held back.
+    pub fn bears_on(&self, later: &Operation) -> bool {
+        let changes = !matches!(
+            self,
+            Operation::RunAgent { .. }
+                | Operation::RunTeam { .. }
+                | Operation::RunWorkflow { .. }
+                | Operation::CommentTask { .. }
+        );
+        let off = matches!(later, Operation::EnableWorkflow { enabled: false, .. });
+        changes && !off && self.subject().is_some_and(|subject| later.subject() == Some(subject))
+    }
+
     /// Check the shape of one operation: sizes and the texts that may not be empty.
     pub fn validate(&self) -> Result<()> {
         match self {
@@ -577,8 +646,11 @@ impl Operation {
                 sized("department", department, MAX_NAME)?;
             }
             Operation::AddServer { catalogue, .. } => sized("catalogue entry", catalogue, MAX_NAME)?,
-            Operation::Remember { content, kind, .. } => {
-                sized("memory", content, MAX_REMEMBER)?;
+            Operation::Remember { content, subject, kind, .. } => {
+                sized("memory", content, MemoryItem::MAX_CONTENT)?;
+                if let Some(subject) = subject {
+                    sized("subject", subject, MemoryItem::MAX_SUBJECT)?;
+                }
                 if !matches!(kind, MemoryKind::Fact | MemoryKind::Preference) {
                     return Err(invalid("A plan remembers a fact or a preference."));
                 }
@@ -588,6 +660,9 @@ impl Operation {
             }
             Operation::NeedsYou { what, .. } => sized("step", what, MAX_STEP_WHY)?,
             _ => {}
+        }
+        if self.description_length() > MAX_DESCRIPTION {
+            return Err(invalid(format!("A description is at most {} characters.", MAX_DESCRIPTION)));
         }
         let size = serde_json::to_vec(self).map(|bytes| bytes.len()).unwrap_or(usize::MAX);
         if size > MAX_OPERATION_BYTES {
@@ -616,6 +691,7 @@ enum Thing<'a> {
     Workflow(&'a str),
     Project(&'a str),
     Worker(&'a str),
+    Task(&'a TaskRef),
 }
 
 fn spec_needs(spec: &WorkflowSpec) -> impl Iterator<Item = Thing<'_>> {
@@ -679,6 +755,10 @@ pub struct Known {
     pub always_allows: bool,
     /// Whether the task is In progress, so that giving it to an agent or a team starts a run.
     pub in_progress: bool,
+    /// The fingerprint of what the step acts on, for a step bound to it.
+    pub against: Option<String>,
+    /// The steps of the workflow to publish that act without asking, by title.
+    pub acts: Vec<String>,
     /// Whether a run waits on this task: its own, or that of a task it holds back.
     pub releases_run: bool,
     /// The team's lead.
@@ -1042,6 +1122,13 @@ pub struct PlanStep {
     pub sensitivity: Vec<Sensitivity>,
     /// The fingerprint of this step in this plan.
     pub hash: String,
+    /// The fingerprint of what the step acts on, for a step whose answer is only about that: as it was when the plan was
+    /// read, or when the step was asked about. Applying it to anything else is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<String>,
+    /// The steps of the workflow a step publishes that will act without asking, as they were read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acts: Vec<String>,
     /// Where it stands.
     pub status: StepStatus,
     /// What it made (a slug, a key, a run id).
@@ -1117,8 +1204,9 @@ pub struct Plan {
     pub revision: u64,
 }
 
-fn step_hash(plan: PlanId, index: usize, operation: &Operation, sensitivity: &[Sensitivity]) -> String {
-    canonical_hash(&json!({"plan": plan, "step": index, "operation": operation, "sensitivity": sensitivity}))
+fn step_hash(plan: PlanId, index: usize, step: &PlanStep) -> String {
+    canonical_hash(&json!({"plan": plan, "step": index, "operation": step.operation, "sensitivity": step.sensitivity,
+        "against": step.against, "acts": step.acts}))
 }
 
 impl Plan {
@@ -1140,8 +1228,10 @@ impl Plan {
             .map(|(index, step)| {
                 // A missing entry means the caller broke the contract: such a step asks rather than runs.
                 let sensitivity = reasons.next().unwrap_or_else(|| vec![Sensitivity::WidensAccess]);
-                PlanStep {
-                    hash: step_hash(id, index, &step.operation, &sensitivity),
+                let mut step = PlanStep {
+                    hash: String::new(),
+                    against: None,
+                    acts: Vec::new(),
                     operation: step.operation,
                     why: step.why,
                     sensitivity,
@@ -1150,7 +1240,9 @@ impl Plan {
                     error: None,
                     decided_by: None,
                     changed_at: None,
-                }
+                };
+                step.hash = step_hash(id, index, &step);
+                step
             })
             .collect();
         let mut plan = Plan {
@@ -1180,7 +1272,9 @@ impl Plan {
         let steps: Vec<Value> = self
             .steps
             .iter()
-            .map(|s| json!({"operation": s.operation, "why": s.why, "sensitivity": s.sensitivity}))
+            .map(
+                |s| json!({"operation": s.operation, "why": s.why, "sensitivity": s.sensitivity, "against": s.against}),
+            )
             .collect();
         canonical_hash(&json!({
             "plan": self.id,
@@ -1195,7 +1289,32 @@ impl Plan {
     /// Whether what is stored is still what was fingerprinted, step by step.
     pub fn hash_is_current(&self) -> bool {
         self.hash == self.content_hash()
-            && self.steps.iter().enumerate().all(|(i, s)| s.hash == step_hash(self.id, i, &s.operation, &s.sensitivity))
+            && self.steps.iter().enumerate().all(|(i, s)| s.hash == step_hash(self.id, i, s))
+    }
+
+    /// Fingerprint again a step that changed, and the plan with it.
+    fn sign(&mut self, index: usize) {
+        let id = self.id;
+        if let Some(step) = self.steps.get_mut(index) {
+            step.hash = step_hash(id, index, step);
+        }
+        self.hash = self.content_hash();
+    }
+
+    /// Say what a step was read against, and which steps of a workflow it publishes will act without asking, before
+    /// anybody answers the plan.
+    pub fn bind(&mut self, index: usize, against: String, acts: Vec<String>) -> Result<()> {
+        if self.status != PlanStatus::Proposed {
+            return Err(refused("plan.answered"));
+        }
+        self.intact()?;
+        self.step(index)?;
+        if let Some(step) = self.steps.get_mut(index) {
+            step.against = Some(against);
+            step.acts = acts;
+        }
+        self.sign(index);
+        Ok(())
     }
 
     fn check_answer(&self, decision: &Decision, expected: &str) -> Result<()> {
@@ -1256,7 +1375,8 @@ impl Plan {
             earlier.status.is_over()
                 && earlier.status != StepStatus::Done
                 && (refs.iter().any(|r| matches!(r, TaskRef::Step { step } if *step == at))
-                    || earlier.operation.makes().is_some_and(|made| needs.contains(&made)))
+                    || earlier.operation.makes().is_some_and(|made| needs.contains(&made))
+                    || earlier.operation.bears_on(operation))
         })
     }
 
@@ -1273,19 +1393,17 @@ impl Plan {
         if new.is_empty() {
             return Ok(false);
         }
-        let id = self.id;
         if let Some(step) = self.steps.get_mut(index) {
             step.sensitivity.extend(new);
             step.sensitivity.sort();
             step.sensitivity.dedup();
-            step.hash = step_hash(id, index, &step.operation, &step.sensitivity);
             if step.status == StepStatus::Cleared {
                 step.status = StepStatus::Pending;
                 step.decided_by = None;
             }
             step.changed_at = Some(now);
         }
-        self.hash = self.content_hash();
+        self.sign(index);
         self.updated_at = now;
         Ok(true)
     }
@@ -1305,14 +1423,21 @@ impl Plan {
         }
     }
 
-    /// Ask the person about a sensitive step.
-    pub fn wait_on(&mut self, index: usize, now: Timestamp) -> Result<()> {
+    /// Ask the person about a sensitive step. `seen` is the fingerprint of what it acts on as it is now; a step not read
+    /// against anything before is bound to it, so the answer is about that.
+    pub fn wait_on(&mut self, index: usize, seen: Option<String>, now: Timestamp) -> Result<()> {
         self.running()?;
         self.intact()?;
         self.in_turn(index)?;
         let step = self.step(index)?;
         if step.status != StepStatus::Pending || step.sensitivity.is_empty() {
             return Err(refused("plan.step_not_waiting"));
+        }
+        if step.against.is_none() && seen.is_some() {
+            if let Some(step) = self.steps.get_mut(index) {
+                step.against = seen;
+            }
+            self.sign(index);
         }
         self.set_step(index, StepStatus::Waiting, now);
         self.status = PlanStatus::Waiting;
@@ -1357,6 +1482,9 @@ impl Plan {
             _ => return Err(refused("plan.busy")),
         }
         self.set_step(index, StepStatus::Applying, now);
+        if let Some(step) = self.steps.get_mut(index) {
+            step.error = None;
+        }
         self.status = PlanStatus::Applying;
         Ok(())
     }
@@ -1380,10 +1508,45 @@ impl Plan {
             }
         }
         if failed && self.status.is_running() {
-            self.skip_pending("an earlier step failed", now);
+            self.skip_pending("An earlier step failed.", now);
             self.status = PlanStatus::Failed;
         }
         self.settle();
+        Ok(())
+    }
+
+    /// A step that cannot be applied as things are now: it fails without being started, and the rest is left out.
+    pub fn fail_before(&mut self, index: usize, why: &str, now: Timestamp) -> Result<()> {
+        self.running()?;
+        self.intact()?;
+        self.in_turn(index)?;
+        if !matches!(self.step(index)?.status, StepStatus::Pending | StepStatus::Waiting | StepStatus::Cleared) {
+            return Err(refused("plan.busy"));
+        }
+        self.set_step(index, StepStatus::Failed, now);
+        if let Some(step) = self.steps.get_mut(index) {
+            step.error = Some(why.to_string());
+        }
+        self.skip_pending("An earlier step failed.", now);
+        self.status = PlanStatus::Failed;
+        Ok(())
+    }
+
+    /// A step the program was applying when it ended, and that cannot be shown to have happened: it is to be done again.
+    /// A yes of its own was for one try, so a sensitive step asks again and says why.
+    pub fn reset_interrupted(&mut self, index: usize, now: Timestamp) -> Result<()> {
+        self.running()?;
+        self.intact()?;
+        let step = self.step(index)?;
+        if step.status != StepStatus::Applying {
+            return Err(refused("plan.busy"));
+        }
+        let asked = !step.sensitivity.is_empty();
+        self.set_step(index, StepStatus::Pending, now);
+        if let Some(step) = self.steps.get_mut(index) {
+            step.decided_by = None;
+            step.error = asked.then(|| INTERRUPTED.to_string());
+        }
         Ok(())
     }
 
@@ -1432,7 +1595,7 @@ impl Plan {
         if by.trim().is_empty() {
             return Err(refused("plan.person_only"));
         }
-        self.skip_pending("the plan was stopped", now);
+        self.skip_pending("The plan was stopped.", now);
         self.status = PlanStatus::Stopped;
         Ok(())
     }
@@ -1442,7 +1605,7 @@ impl Plan {
         if !self.status.is_open() {
             return Err(refused("plan.answered"));
         }
-        self.skip_pending("a newer plan replaced this one", now);
+        self.skip_pending("A newer plan replaced this one.", now);
         self.status = PlanStatus::Replaced;
         self.replaced_by = Some(newer);
         Ok(())
@@ -1472,6 +1635,8 @@ pub trait PlanStore: Send + Sync {
     async fn plan(&self, tenant: &TenantId, id: PlanId) -> Result<Option<Plan>>;
     /// Plans, newest first.
     async fn plans(&self, tenant: &TenantId, filter: &PlanFilter) -> Result<Vec<Plan>>;
+    /// Every plan that is running or has a step left being applied, newest first, however many.
+    async fn unfinished(&self, tenant: &TenantId) -> Result<Vec<Plan>>;
     /// Write a change if nobody else wrote since it was read; the revision goes up.
     async fn save_plan(&self, plan: &mut Plan) -> Result<()>;
     /// Delete the plans of a conversation. Returns how many.
