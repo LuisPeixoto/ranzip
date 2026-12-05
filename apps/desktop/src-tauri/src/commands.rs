@@ -58,7 +58,13 @@ pub fn app_info(state: State<'_, AppState>) -> AppInfo {
 
 #[tauri::command]
 pub fn list_tools(state: State<'_, AppState>) -> Result<Vec<ToolSpec>, UiError> {
-    Ok(services(&state)?.engine.tools().list())
+    Ok(offered(services(&state)?.engine.tools().list()))
+}
+
+/// The tools a person may give to an agent or a run: all but those only the assistant can use.
+fn offered(mut tools: Vec<ToolSpec>) -> Vec<ToolSpec> {
+    tools.retain(|tool| !zorix_assistant::assistant::is_assistant_tool(&tool.id));
+    tools
 }
 
 #[tauri::command]
@@ -614,4 +620,17 @@ pub async fn git_preview(
             zorix_core::ToolError::Failed(m) | zorix_core::ToolError::Retryable(m) => UiError::message(m),
         }
     })
+}
+
+#[cfg(test)]
+mod offered_tests {
+    use super::*;
+
+    #[test]
+    fn the_tools_of_the_assistant_are_not_offered_to_agents() {
+        let spec = |id: &str| ToolSpec::new(id, id, "does something", serde_json::json!({"type": "object"}));
+        let all = ["agents.list", "plan.propose", "tasks.list", "memory.search", "report"].map(spec).to_vec();
+        let ids: Vec<String> = offered(all).into_iter().map(|t| t.id).collect();
+        assert_eq!(ids, ["tasks.list", "memory.search"]);
+    }
 }
