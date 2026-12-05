@@ -80,6 +80,10 @@ pub struct App {
     pub workforce: Arc<zorix_workforce::WorkforceService>,
     /// The settings now, for the jobs that follow them while the program runs.
     pub settings: SettingsCell,
+    /// Workflows, for the commands that run them.
+    pub workflows: zorix_workflows::Workflows,
+    /// The assistant: its tools, its runs and what applies the plans a person approved.
+    pub assistant: zorix_assistant::runtime::Assistant,
     _lock: DataDirLock,
 }
 
@@ -163,10 +167,12 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     let database = database_path(home);
     let store = Arc::new(SqliteMemoryStore::open(&database)?);
     let gateway: Arc<dyn ModelGateway> = router.clone();
+    let memory: Arc<dyn zorix_core::MemoryStore> = store.clone();
     let stack = Arc::new(MemoryStack::new(store, repository.clone(), Some(gateway.clone())));
     let registry = builtin_registry(home)?;
     stack.register_tools(&*registry)?;
-    let hub = Arc::new(Hub::open(home, tenant.clone(), secrets(home, &load_config(home)?)?, registry.clone())?);
+    let keys = secrets(home, &load_config(home)?)?;
+    let hub = Arc::new(Hub::open(home, tenant.clone(), keys.clone(), registry.clone())?);
     hub.register_native_tools()?;
     let calibration = Arc::new(SqliteCalibration::open(&database)?);
     let saved = SqliteSettingsStore::open(&database)?.load(tenant)?;
@@ -205,7 +211,43 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
         projects.set_model(Some(model.clone()));
         workforce.set_model(Some(model.clone()));
     }
-    Ok(App { engine, stack, hub, model, router, projects, workforce, settings: kept_settings, _lock: lock })
+    // After the workforce: every agent run a workflow starts is held to what the workers may do.
+    let workflows = zorix_workflows::Workflows::open(
+        home,
+        tenant.clone(),
+        hub.clone(),
+        engine.clone(),
+        router.clone(),
+        workforce.clone(),
+        projects.clone(),
+    )?;
+    // Registered before anything is resumed, so that a run of the assistant finds its tools.
+    let assistant = zorix_assistant::runtime::open(zorix_assistant::runtime::Parts {
+        home,
+        tenant: tenant.clone(),
+        hub: hub.clone(),
+        engine: engine.clone(),
+        projects: projects.clone(),
+        workforce: workforce.clone(),
+        workflows: &workflows,
+        resolver: router.clone(),
+        secrets: keys,
+        memory,
+        settings: kept_settings.clone(),
+    })?;
+    Ok(App {
+        engine,
+        stack,
+        hub,
+        model,
+        router,
+        projects,
+        workforce,
+        settings: kept_settings,
+        workflows,
+        assistant,
+        _lock: lock,
+    })
 }
 
 impl App {

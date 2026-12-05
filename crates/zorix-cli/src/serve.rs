@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use zorix_core::{StepKind, TenantId, WorkflowStore};
-use zorix_workflows::{DEFAULT_WEBHOOK_ADDRESS, Workflows, parse_address};
+use zorix_workflows::{DEFAULT_WEBHOOK_ADDRESS, parse_address};
 
 use crate::app::{CliError, open_engine, secrets};
 use crate::cli::ServeArgs;
@@ -21,10 +21,7 @@ pub async fn serve(home: &Path, tenant: TenantId, printer: Printer, args: ServeA
     };
     let app = open_engine(home, &tenant, &args.model)?;
     let config = crate::app::load_config(home)?;
-    let (hub, engine, router) = (app.hub.clone(), app.engine.clone(), app.router.clone());
-    let workflows =
-        Workflows::open(home, tenant.clone(), hub, engine, router, app.workforce.clone(), app.projects.clone())
-            .map_err(|e| CliError(e.to_string()))?;
+    let workflows = app.workflows.clone();
     let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =
         vec![zorix_projects::runtime::ticker(&app.projects), zorix_workforce::runtime::ticker(&app.workforce)];
     // The servers that were left on, as in the app: workflows use their tools. This does not wait for them; a run that needs one does.
@@ -35,6 +32,15 @@ pub async fn serve(home: &Path, tenant: TenantId, printer: Printer, args: ServeA
         .start_host_with(secrets(home, &config)?, webhook, tickers)
         .await
         .map_err(|e| CliError(e.to_string()))?;
+    // Plans a program that stopped was applying go on from where they were.
+    match app.assistant.executor.recover().await {
+        Ok(recovery) => {
+            for (id, why) in &recovery.failed {
+                eprintln!("zorix: the plan {id} could not be taken up: {why}");
+            }
+        }
+        Err(error) => eprintln!("zorix: plans were not taken up: {error}"),
+    }
 
     let all = workflows.store.workflows(&tenant).await.map_err(|e| CliError(e.to_string()))?;
     let on = all.iter().filter(|w| w.enabled).count();

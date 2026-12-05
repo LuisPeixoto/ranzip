@@ -6,7 +6,7 @@ use zorix_core::{AppSettings, Clock, RetentionMode, RetentionReport, SettingsSto
 use zorix_store::{DataDirLock, SqliteRetention, SqliteSettingsStore, database_path};
 
 use crate::app::CliError;
-use crate::cli::{RetentionCommand, RetentionRunArgs, SettingsCommand, SettingsSetArgs};
+use crate::cli::{RetentionCommand, RetentionRunArgs, SettingsCommand, SettingsSetArgs, parse_usd};
 use crate::follow::{Exit, Printer};
 
 /// Run one `settings` command. Changing a setting holds the data-folder lock, like every command that writes.
@@ -194,9 +194,21 @@ fn apply(mut current: AppSettings, args: &SettingsSetArgs) -> Result<AppSettings
         }
         // The name goes in the settings and the value in the keychain: see `set_header`.
         "telemetry.header" => {}
+        "assistant.model" => {
+            current.assistant.model = (!is_off(value) && value != "default").then(|| value.to_string())
+        }
+        "assistant.max_steps" => {
+            current.assistant.max_iterations = value
+                .parse::<u32>()
+                .map_err(|_| CliError("assistant.max_steps takes a number from 1 to 100.".into()))?;
+        }
+        "assistant.max_cost" => {
+            current.assistant.max_cost_micros =
+                if is_off(value) { None } else { Some(parse_usd(value).map_err(CliError)?) };
+        }
         other => {
             return Err(CliError(format!(
-                "There is no setting “{other}”. The keys are context.summaries, retention.days, retention.mode, telemetry.endpoint, telemetry.header and knowledge.ocr."
+                "There is no setting “{other}”. The keys are context.summaries, retention.days, retention.mode, telemetry.endpoint, telemetry.header, knowledge.ocr, assistant.model, assistant.max_steps and assistant.max_cost."
             )));
         }
     }
@@ -227,6 +239,15 @@ fn lines(settings: &AppSettings) -> Vec<(&'static str, String)> {
                 .map_or_else(|| "off".to_string(), |name| format!("{name} (the value is in the keychain)")),
         ),
         ("knowledge.ocr", on(settings.knowledge.ocr)),
+        ("assistant.model", settings.assistant.model.clone().unwrap_or_else(|| "default".into())),
+        ("assistant.max_steps", settings.assistant.max_iterations.to_string()),
+        (
+            "assistant.max_cost",
+            settings
+                .assistant
+                .max_cost_micros
+                .map_or_else(|| "off".to_string(), |micros| format!("${:.2}", micros as f64 / 1_000_000.0)),
+        ),
     ]
 }
 
@@ -251,7 +272,18 @@ mod tests {
         assert!(!apply(start.clone(), &set("context.summaries", "off")).unwrap().context.summaries);
         let with_endpoint = apply(start.clone(), &set("telemetry.endpoint", "http://127.0.0.1:4318")).unwrap();
         assert_eq!(with_endpoint.telemetry.endpoint.as_deref(), Some("http://127.0.0.1:4318"));
+        let assistant = |key: &str, value: &str| apply(start.clone(), &set(key, value)).unwrap().assistant;
+        assert_eq!(assistant("assistant.model", "local/small").model.as_deref(), Some("local/small"));
+        assert_eq!(assistant("assistant.model", "off").model, None);
+        assert_eq!(assistant("assistant.max_steps", "12").max_iterations, 12);
+        assert_eq!(assistant("assistant.max_cost", "0.25").max_cost_micros, Some(250_000));
+        assert_eq!(assistant("assistant.max_cost", "off").max_cost_micros, None);
+        let shown = lines(&apply(start.clone(), &set("assistant.max_cost", "$2")).unwrap());
+        assert!(shown.contains(&("assistant.max_cost", "$2.00".to_string())), "{shown:?}");
         for (key, value) in [
+            ("assistant.max_steps", "0"),
+            ("assistant.max_steps", "many"),
+            ("assistant.max_cost", "-1"),
             ("retention.days", "0"),
             ("retention.days", "soon"),
             ("retention.mode", "shred"),
