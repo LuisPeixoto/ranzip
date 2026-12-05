@@ -599,6 +599,7 @@ impl Run {
             .list()
             .into_iter()
             .filter(|spec| self.exec.grants.allows(&Permission::use_tool(&spec.id)))
+            .filter(|spec| !spec.reserved || self.exec.grants.missing(&spec.required_permissions).is_empty())
             // A tool the agent turned off is not shown to the model at all.
             .filter(|spec| !self.exec.agent.as_ref().is_some_and(|a| a.forbids(&spec.id)))
             .map(|spec| spec.pin())

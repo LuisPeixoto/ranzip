@@ -104,6 +104,10 @@ pub struct ToolSpec {
     /// What an execution must be granted for this tool to run (besides `use_tool` on its id).
     #[serde(default)]
     pub required_permissions: Vec<Permission>,
+    /// Shown only to a run that holds what it requires. Any other tool is shown to whoever may use it, and refused when
+    /// something it requires is missing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reserved: bool,
     /// The author asks for a person's approval on every call.
     #[serde(default)]
     pub requires_approval: bool,
@@ -136,6 +140,7 @@ impl ToolSpec {
             output_schema: None,
             annotations: ToolAnnotations::default(),
             required_permissions: Vec::new(),
+            reserved: false,
             requires_approval: false,
             approval_by_person_only: false,
             source: ToolSource::Builtin,
