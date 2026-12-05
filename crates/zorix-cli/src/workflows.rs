@@ -367,6 +367,7 @@ fn confirmation(needed: &[String], confirm: bool) -> Result<Option<Confirm>, Cli
     }
     Ok(Some(Confirm {
         by: std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_else(|_| "cli".into()),
+        only: None,
     }))
 }
 

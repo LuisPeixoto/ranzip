@@ -163,6 +163,23 @@ impl PlanStore for SqlitePlanStore {
         .await
     }
 
+    async fn unfinished(&self, tenant: &TenantId) -> Result<Vec<Plan>> {
+        let tenant = tenant.as_str().to_string();
+        self.run(move |db| {
+            let mut statement = db
+                .prepare(
+                    "SELECT revision, doc FROM plans WHERE tenant = ?1 AND (status IN ('approved', 'applying', 'waiting')
+                         OR EXISTS (SELECT 1 FROM json_each(plans.doc, '$.steps')
+                                    WHERE json_extract(value, '$.status') = 'applying'))
+                     ORDER BY created_at DESC, id DESC",
+                )
+                .map_err(storage)?;
+            let rows = statement.query_map(params![tenant], |r| Ok((r.get(0)?, r.get(1)?))).map_err(storage)?;
+            rows.map(|row| build(row.map_err(storage)?)).collect()
+        })
+        .await
+    }
+
     async fn save_plan(&self, plan: &mut Plan) -> Result<()> {
         let read = plan.revision;
         let mut next = plan.clone();

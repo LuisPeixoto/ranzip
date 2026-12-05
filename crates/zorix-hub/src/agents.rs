@@ -151,6 +151,14 @@ pub struct TemplateInstalled {
     pub cases: usize,
 }
 
+/// A ready-made agent, by its id.
+fn starter(id: &str) -> Result<&'static starters::Starter, HubError> {
+    starters::get(id).ok_or_else(|| {
+        let known: Vec<&str> = starters::all().iter().map(|s| s.id).collect();
+        HubError::new(format!("There is no template called {id}. The templates are: {}.", known.join(", ")))
+    })
+}
+
 impl Hub {
     /// The starter agents, with whether each is already here.
     pub async fn templates(&self) -> Result<Vec<TemplateInfo>, HubError> {
@@ -187,11 +195,57 @@ impl Hub {
         rename: Option<&str>,
         words: &TemplateWords,
     ) -> Result<TemplateInstalled, HubError> {
-        let starter = starters::get(id).ok_or_else(|| {
-            let known: Vec<&str> = starters::all().iter().map(|s| s.id).collect();
-            HubError::new(format!("There is no template called {id}. The templates are: {}.", known.join(", ")))
-        })?;
+        self.install_template(id, rename, words, None).await
+    }
+
+    /// [`add_template`](Self::add_template) for a new agent only: a name that is taken is refused, and nothing that is
+    /// here gets a new version. `note` says why the agent was made.
+    pub async fn add_template_new(
+        &self,
+        id: &str,
+        rename: Option<&str>,
+        note: &str,
+    ) -> Result<TemplateInstalled, HubError> {
+        self.install_template(id, rename, &TemplateWords::default(), Some(note)).await
+    }
+
+    /// Put a template's evaluation cases on an agent made from it, adding or refreshing each. Returns how many.
+    pub async fn add_template_cases(&self, id: &str, slug: &str) -> Result<usize, HubError> {
+        let (agent, _) = self.agent(slug).await?;
+        self.put_template_cases(starter(id)?, agent.id).await
+    }
+
+    async fn put_template_cases(&self, starter: &starters::Starter, agent: AgentId) -> Result<usize, HubError> {
+        let mut cases = 0;
+        for text in starter.cases {
+            let case: EvalCase = serde_json::from_str(text).map_err(|e| HubError::new(e.to_string()))?;
+            case.validate().map_err(|e| HubError::new(e.to_string()))?;
+            self.agents.put_eval_case(&self.tenant, agent, case, SystemClock.now()).await?;
+            cases += 1;
+        }
+        Ok(cases)
+    }
+
+    /// Install a starter. With `new`, only as an agent that is not here, noted as given.
+    async fn install_template(
+        &self,
+        id: &str,
+        rename: Option<&str>,
+        words: &TemplateWords,
+        new: Option<&str>,
+    ) -> Result<TemplateInstalled, HubError> {
+        let starter = starter(id)?;
         let now = SystemClock.now();
+        // A taken name is refused before anything of the template is kept.
+        if new.is_some() {
+            let slug = match rename {
+                Some(name) => AgentSlug::new(name).map_err(HubError::new)?,
+                None => format::parse(starter.agent).map_err(HubError::new)?.spec.slug,
+            };
+            if self.agents.agent_by_slug(&self.tenant, &slug).await?.is_some() {
+                return Err(HubError::coded("agent.name_taken", [("slug", slug.to_string())]));
+            }
+        }
         let mut skills = Vec::new();
         for skill in starter.skills {
             let library = self.skills.clone();
@@ -212,23 +266,20 @@ impl Hub {
             None => parsed.spec.slug.clone(),
         };
         let learning = match self.agents.agent_by_slug(&self.tenant, &slug).await? {
+            Some(_) if new.is_some() => {
+                return Err(HubError::coded("agent.name_taken", [("slug", slug.to_string())]));
+            }
             Some(here) => self.agent(here.slug.as_str()).await?.1.spec.learning,
             None => parsed.spec.agent_memory.then(Learning::automatic),
         };
-        let note = Some(format!("From the {id} template."));
+        let note = Some(new.map_or_else(|| format!("From the {id} template."), str::to_string));
         let imported = self
-            .import_agent_with(starter.agent, rename, note, false, |spec| {
+            .import_agent_with(starter.agent, rename, note, false, new.is_some(), |spec| {
                 spec.learning = learning;
                 words.apply(&mut spec.name, &mut spec.description);
             })
             .await?;
-        let mut cases = 0;
-        for text in starter.cases {
-            let case: EvalCase = serde_json::from_str(text).map_err(|e| HubError::new(e.to_string()))?;
-            case.validate().map_err(|e| HubError::new(e.to_string()))?;
-            self.agents.put_eval_case(&self.tenant, imported.agent.id, case, now).await?;
-            cases += 1;
-        }
+        let cases = self.put_template_cases(starter, imported.agent.id).await?;
         Ok(TemplateInstalled { imported, skills, cases })
     }
 
@@ -278,7 +329,7 @@ impl Hub {
         note: Option<String>,
         accept_wider: bool,
     ) -> Result<Imported, HubError> {
-        self.import_agent_with(file, rename, note, accept_wider, |_| {}).await
+        self.import_agent_with(file, rename, note, accept_wider, false, |_| {}).await
     }
 
     /// [`Hub::import_agent`], with a last say about the definition before it is compared and saved.
@@ -288,6 +339,7 @@ impl Hub {
         rename: Option<&str>,
         note: Option<String>,
         accept_wider: bool,
+        only_new: bool,
         adjust: impl FnOnce(&mut AgentSpec) + Send,
     ) -> Result<Imported, HubError> {
         let mut parsed = format::parse(file).map_err(HubError::new)?;
@@ -329,7 +381,7 @@ impl Hub {
         if let Some(picture) = picture {
             self.agents.put_picture(&self.tenant, picture, SystemClock.now()).await?;
         }
-        self.save_spec(spec, note).await
+        if only_new { self.create_agent(spec, note).await } else { self.save_spec(spec, note).await }
     }
 
     /// Create the agent of a spec, or add a version to the one with its slug.
@@ -502,6 +554,16 @@ impl Hub {
         (uses.conversations, uses.running) = places.retention.conversation_counts(&self.tenant, agent.id).await?;
         uses.memories = places.memory.scope_memories(&self.tenant, &Scope::Agent(agent.id)).await?.len() as u32;
         Ok(uses)
+    }
+
+    /// Delete an archived agent's definition and nothing else: its conversations and memory stay.
+    pub async fn delete_archived_agent(&self, slug: &str) -> Result<(), HubError> {
+        let (agent, _) = self.agent(slug).await?;
+        if !agent.archived {
+            return Err(HubError::new(format!("{slug} is not archived. Archive it first, then delete it.")));
+        }
+        self.agents.remove_agent(&self.tenant, agent.id).await?;
+        Ok(())
     }
 
     /// Delete an agent, with its conversations and what it remembers when the person asks for that. An agent that works in the

@@ -63,6 +63,72 @@ impl SqliteAgentStore {
         let mut conn = self.conn.lock();
         work(&mut conn)
     }
+
+    /// Write a team; with `new`, only one whose slug is free.
+    fn write_team(&self, tenant: &TenantId, mut team: Team, note: Option<String>, new: bool) -> Result<Team> {
+        team.tenant = tenant.clone();
+        team.validate()?;
+        self.with(|db| {
+            let existing: i64 = db
+                .query_row(
+                    "SELECT COUNT(*) FROM teams WHERE tenant = ?1 AND slug != ?2",
+                    params![tenant.as_str(), team.slug.as_str()],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            let known: Option<i64> = db
+                .query_row(
+                    "SELECT 1 FROM teams WHERE tenant = ?1 AND slug = ?2",
+                    params![tenant.as_str(), team.slug.as_str()],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(storage)?;
+            if new && known.is_some() {
+                return Err(invalid(format!("There is already a team called {}.", team.slug)));
+            }
+            if known.is_none() && existing as usize >= MAX_TEAMS {
+                return Err(invalid(format!("There are {MAX_TEAMS} teams already, which is the most.")));
+            }
+            // The version is the store's to give: the next one when the content changed, the same one otherwise.
+            let current: Option<Team> = db
+                .query_row(
+                    "SELECT doc FROM teams WHERE tenant = ?1 AND slug = ?2",
+                    params![tenant.as_str(), team.slug.as_str()],
+                    |r| r.get::<_, String>(0),
+                )
+                .optional()
+                .map_err(storage)?
+                .map(|d| parse(&d))
+                .transpose()?;
+            let latest: i64 = db
+                .query_row(
+                    "SELECT COALESCE(MAX(version), 0) FROM team_versions WHERE tenant = ?1 AND slug = ?2",
+                    params![tenant.as_str(), team.slug.as_str()],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            let changed = current.as_ref().is_none_or(|c| !c.same_content(&team));
+            team.version = if changed { u32::try_from(latest + 1).unwrap_or(u32::MAX) } else { current.map_or(1, |c| c.version) };
+            if changed && latest as usize >= MAX_VERSIONS {
+                return Err(invalid(format!("This team has {MAX_VERSIONS} versions already, which is the most.")));
+            }
+            db.execute(
+                "INSERT INTO teams (tenant, slug, updated_at, doc) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (tenant, slug) DO UPDATE SET updated_at = excluded.updated_at, doc = excluded.doc",
+                params![tenant.as_str(), team.slug.as_str(), team.updated_at.millis(), encode(&team)?],
+            )
+            .map_err(storage)?;
+            if changed {
+                db.execute(
+                    "INSERT INTO team_versions (tenant, slug, version, note, created_at, doc) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![tenant.as_str(), team.slug.as_str(), team.version, note, team.updated_at.millis(), encode(&team)?],
+                )
+                .map_err(storage)?;
+            }
+            Ok(team.clone())
+        })
+    }
 }
 
 type RawAgent = (String, String, String, u32, bool, i64, i64);
@@ -746,66 +812,12 @@ impl AgentStore for SqliteAgentStore {
         })
     }
 
-    async fn put_team(&self, tenant: &TenantId, mut team: Team, note: Option<String>) -> Result<Team> {
-        team.tenant = tenant.clone();
-        team.validate()?;
-        self.with(|db| {
-            let existing: i64 = db
-                .query_row(
-                    "SELECT COUNT(*) FROM teams WHERE tenant = ?1 AND slug != ?2",
-                    params![tenant.as_str(), team.slug.as_str()],
-                    |r| r.get(0),
-                )
-                .map_err(storage)?;
-            let known: Option<i64> = db
-                .query_row(
-                    "SELECT 1 FROM teams WHERE tenant = ?1 AND slug = ?2",
-                    params![tenant.as_str(), team.slug.as_str()],
-                    |r| r.get(0),
-                )
-                .optional()
-                .map_err(storage)?;
-            if known.is_none() && existing as usize >= MAX_TEAMS {
-                return Err(invalid(format!("There are {MAX_TEAMS} teams already, which is the most.")));
-            }
-            // The version is the store's to give: the next one when the content changed, the same one otherwise.
-            let current: Option<Team> = db
-                .query_row(
-                    "SELECT doc FROM teams WHERE tenant = ?1 AND slug = ?2",
-                    params![tenant.as_str(), team.slug.as_str()],
-                    |r| r.get::<_, String>(0),
-                )
-                .optional()
-                .map_err(storage)?
-                .map(|d| parse(&d))
-                .transpose()?;
-            let latest: i64 = db
-                .query_row(
-                    "SELECT COALESCE(MAX(version), 0) FROM team_versions WHERE tenant = ?1 AND slug = ?2",
-                    params![tenant.as_str(), team.slug.as_str()],
-                    |r| r.get(0),
-                )
-                .map_err(storage)?;
-            let changed = current.as_ref().is_none_or(|c| !c.same_content(&team));
-            team.version = if changed { u32::try_from(latest + 1).unwrap_or(u32::MAX) } else { current.map_or(1, |c| c.version) };
-            if changed && latest as usize >= MAX_VERSIONS {
-                return Err(invalid(format!("This team has {MAX_VERSIONS} versions already, which is the most.")));
-            }
-            db.execute(
-                "INSERT INTO teams (tenant, slug, updated_at, doc) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT (tenant, slug) DO UPDATE SET updated_at = excluded.updated_at, doc = excluded.doc",
-                params![tenant.as_str(), team.slug.as_str(), team.updated_at.millis(), encode(&team)?],
-            )
-            .map_err(storage)?;
-            if changed {
-                db.execute(
-                    "INSERT INTO team_versions (tenant, slug, version, note, created_at, doc) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![tenant.as_str(), team.slug.as_str(), team.version, note, team.updated_at.millis(), encode(&team)?],
-                )
-                .map_err(storage)?;
-            }
-            Ok(team.clone())
-        })
+    async fn put_team(&self, tenant: &TenantId, team: Team, note: Option<String>) -> Result<Team> {
+        self.write_team(tenant, team, note, false)
+    }
+
+    async fn add_team(&self, tenant: &TenantId, team: Team, note: Option<String>) -> Result<Team> {
+        self.write_team(tenant, team, note, true)
     }
 
     async fn team_versions(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<Vec<TeamVersion>> {

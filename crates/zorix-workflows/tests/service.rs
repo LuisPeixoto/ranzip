@@ -80,7 +80,7 @@ fn simple(name: &str) -> WorkflowSpec {
 
 async fn publish(rig: &Rig, slug: &str, spec: WorkflowSpec) -> zorix_core::Workflow {
     let workflow = rig.service.create(WorkflowSlug::new(slug).unwrap(), spec).await.unwrap();
-    rig.service.publish(workflow.id, None, Some(Confirm { by: "t".into() })).await.unwrap();
+    rig.service.publish(workflow.id, None, Some(Confirm { by: "t".into(), only: None })).await.unwrap();
     rig.service.set_enabled(workflow.id, true).await.unwrap();
     rig.store.workflow(&rig.tenant, workflow.id).await.unwrap().unwrap()
 }
@@ -291,7 +291,7 @@ async fn publishing_with_a_message_that_runs_without_asking_names_the_steps_to_c
     let flow = rig.service.create(WorkflowSlug::new("notify").unwrap(), spec).await.unwrap();
     assert_eq!(rig.service.to_confirm(flow.id).await.unwrap(), vec!["post"]);
     assert!(rig.service.publish(flow.id, None, None).await.unwrap_err().to_string().contains("confirm"));
-    rig.service.publish(flow.id, None, Some(Confirm { by: "luis".into() })).await.unwrap();
+    rig.service.publish(flow.id, None, Some(Confirm { by: "luis".into(), only: None })).await.unwrap();
     assert!(rig.service.to_confirm(flow.id).await.unwrap().is_empty());
 }
 

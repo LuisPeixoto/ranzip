@@ -95,8 +95,20 @@ impl Hub {
         self.save_team_noting(team, None).await
     }
 
+    /// Make a team that is not here yet: a name that is taken is refused rather than changed. `note` says why.
+    pub async fn create_team(&self, team: Team, note: &str) -> Result<TeamCard, HubError> {
+        self.write_team(team, Some(note.to_string()), true).await
+    }
+
     /// [`Hub::save_team`], keeping why this version was made.
-    pub async fn save_team_noting(&self, mut team: Team, note: Option<String>) -> Result<TeamCard, HubError> {
+    pub async fn save_team_noting(&self, team: Team, note: Option<String>) -> Result<TeamCard, HubError> {
+        self.write_team(team, note, false).await
+    }
+
+    async fn write_team(&self, mut team: Team, note: Option<String>, new: bool) -> Result<TeamCard, HubError> {
+        if new && self.agents.team(&self.tenant, &team.slug).await?.is_some() {
+            return Err(HubError::new(format!("There is already a team called {}.", team.slug)));
+        }
         team.tenant = self.tenant.clone();
         team.updated_at = SystemClock.now();
         team.validate()?;
@@ -109,7 +121,11 @@ impl Hub {
                 )));
             }
         }
-        let saved = self.agents.put_team(&self.tenant, team, note).await?;
+        let saved = if new {
+            self.agents.add_team(&self.tenant, team, note).await?
+        } else {
+            self.agents.put_team(&self.tenant, team, note).await?
+        };
         self.team_card(saved).await
     }
 

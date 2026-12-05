@@ -8,6 +8,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_agents::{AgentAsk, ModelResolver};
+use zorix_assistant::executor::Executor;
 use zorix_assistant::tools::{Platform, ProviderList, platform_grants, platform_tools};
 use zorix_core::{
     ConversationId, ExecutionEngine, ExecutionId, Grants, ProjectKey, SystemClock, TenantId, Tool, ToolCallId,
@@ -18,7 +19,7 @@ use zorix_projects::{NewProject, NewTask, ProjectService};
 use zorix_providers::{MemoryStore as Secrets, SecretStore};
 use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
 use zorix_sim::{ScriptedModel, Turn};
-use zorix_store::{SqlitePlanStore, SqliteRepository, database_path};
+use zorix_store::{SqliteMemoryStore, SqlitePlanStore, SqliteRepository, database_path};
 use zorix_workflows::Workflows;
 
 pub struct Anything;
@@ -42,6 +43,7 @@ pub struct World {
     pub workflows: Workflows,
     pub engine: Engine,
     pub plans: Arc<SqlitePlanStore>,
+    pub memory: Arc<SqliteMemoryStore>,
     pub _dir: tempfile::TempDir,
 }
 
@@ -70,6 +72,7 @@ pub async fn world_with(turns: Vec<Turn>, providers: ProviderList) -> World {
         Workflows::open(home, me.clone(), hub.clone(), engine.clone(), resolver, workforce.clone(), projects.clone())
             .unwrap();
     let plans = Arc::new(SqlitePlanStore::open(&database_path(home)).unwrap());
+    let memory = Arc::new(SqliteMemoryStore::open(&database_path(home)).unwrap());
     let executions: Arc<dyn ExecutionEngine> = Arc::new(engine.clone());
     let platform = Arc::new(Platform {
         resolver: Arc::new(Anything),
@@ -84,7 +87,7 @@ pub async fn world_with(turns: Vec<Turn>, providers: ProviderList) -> World {
         clock: Arc::new(SystemClock),
     });
     let tools = platform_tools(Arc::downgrade(&platform));
-    World { platform, tools, hub, projects, workflows, engine, plans, _dir: dir }
+    World { platform, tools, hub, projects, workflows, engine, plans, memory, _dir: dir }
 }
 
 pub fn context(grants: Grants, conversation: Option<&str>) -> ToolContext {
@@ -103,6 +106,10 @@ pub fn context(grants: Grants, conversation: Option<&str>) -> ToolContext {
 }
 
 impl World {
+    pub fn executor(&self) -> Executor {
+        Executor::new(self.platform.clone(), self.memory.clone(), self.workflows.engine.clone())
+    }
+
     pub fn tool(&self, id: &str) -> &Arc<dyn Tool> {
         self.tools.iter().find(|t| t.spec().id == id).unwrap_or_else(|| panic!("no tool {id}"))
     }

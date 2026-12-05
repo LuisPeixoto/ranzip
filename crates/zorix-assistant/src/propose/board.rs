@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use zorix_core::plan::{Known, Operation, TaskRef};
 use zorix_core::{ProjectKey, TaskState, Who};
 
-use super::sim::{Sim, SimProject, SimTask, assignee_runs, close_to, close_warning, step_id};
+use super::sim::{Sim, SimProject, SimTask, close_to, close_warning, step_id};
 use super::{Checked, broke, no};
 use crate::tools::Platform;
 
@@ -44,7 +44,8 @@ impl Sim {
             let sim = SimTask {
                 project: key.clone(),
                 state: task.state,
-                runs: assignee_runs(task.assignee.as_ref()),
+                assignee: task.assignee.clone(),
+                start: task.start.clone(),
                 waiting: task.state == TaskState::InProgress
                     && task.run_requested.is_some()
                     && task.current_run().is_none(),
@@ -144,11 +145,17 @@ impl Sim {
                     self.warn(index, close_warning("project", &close));
                 }
                 let manager = manager.as_ref().map(ToString::to_string);
-                let project = SimProject { name: name.clone(), archived: false, manager, read: true };
+                let project = SimProject { name: name.clone(), archived: false, manager, start: None, read: true };
                 self.projects.insert(key.to_string(), project);
             }
-            Operation::UpdateProject { project, name, manager, .. } => {
-                known.manager = self.project(project)?.manager.clone();
+            Operation::UpdateProject { project, name, manager, due, .. } => {
+                let here = self.project(project)?;
+                if let (Some(start), Some(due)) = (&here.start, due)
+                    && due < start
+                {
+                    return Err(no("the project ends before it starts."));
+                }
+                known.manager = here.manager.clone();
                 if let Some(manager) = manager {
                     self.live_agent(manager.as_str())?;
                 }
@@ -187,7 +194,8 @@ impl Sim {
                 let task = SimTask {
                     project: project.clone(),
                     state: TaskState::Backlog,
-                    runs: assignee_runs(assignee.as_ref()),
+                    assignee: assignee.clone(),
+                    start: start.clone(),
                     waiting: false,
                     going: false,
                     depends_on,
@@ -195,17 +203,27 @@ impl Sim {
                 known.starts_workflow = self.watched(project, None);
                 self.tasks.insert(step_id(index), task);
             }
-            Operation::UpdateTask { task, assignee, depends_on, .. } => {
+            Operation::UpdateTask { task, assignee, due, depends_on, .. } => {
                 let (id, mut next) = self.task(platform, task).await?;
                 known.in_progress = next.state == TaskState::InProgress;
                 known.releases_run = self.releases_run(&id, &next);
                 self.check_assignee(assignee.as_ref())?;
+                if let (Some(start), Some(due)) = (&next.start, due)
+                    && due < start
+                {
+                    return Err(no("the task ends before it starts."));
+                }
+                if next.going && assignee.is_some() && *assignee != next.assignee {
+                    return Err(no(format!(
+                        "{id} has a run going, so it cannot be given to someone else. Move it out of In progress first."
+                    )));
+                }
                 if let Some(depends_on) = depends_on {
                     next.depends_on = self.dependencies(platform, &next.project, Some(&id), depends_on).await?;
                 }
                 if assignee.is_some() {
-                    next.runs = assignee_runs(assignee.as_ref());
-                    if next.state == TaskState::InProgress && next.runs && !next.going {
+                    next.assignee.clone_from(assignee);
+                    if next.state == TaskState::InProgress && next.runs() && !next.going {
                         next.waiting = self.blocked(&next.depends_on);
                         next.going = !next.waiting;
                     }
@@ -224,7 +242,7 @@ impl Sim {
                 if *state != TaskState::InProgress {
                     next.waiting = false;
                     next.going = false;
-                } else if next.state != TaskState::InProgress && next.runs {
+                } else if next.state != TaskState::InProgress && next.runs() {
                     next.waiting = self.blocked(&next.depends_on);
                     next.going = !next.waiting;
                 }

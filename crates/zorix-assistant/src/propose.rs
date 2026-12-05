@@ -7,7 +7,7 @@ use std::sync::{Arc, Weak};
 
 use async_trait::async_trait;
 use serde_json::{Value, json};
-use zorix_core::plan::{Plan, PlanDraft, PlanFilter, PlanStatus, sensitivity};
+use zorix_core::plan::{Known, Operation, Plan, PlanDraft, PlanFilter, PlanStatus, sensitivity};
 use zorix_core::{
     Action, ConversationId, ExecutionId, Permission, PlanId, Tool, ToolAnnotations, ToolContext, ToolError, ToolSource,
     ToolSpec, redact,
@@ -88,11 +88,39 @@ fn rule(error: zorix_core::Error) -> Problem {
     Problem::Step(error.to_string())
 }
 
+/// A refusal of a step as a sentence of its own, for the person who reads why it failed.
+fn sentence(why: &str) -> String {
+    let mut letters = why.chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+}
+
 fn unreadable(error: impl std::fmt::Display) -> ProposeError {
     ProposeError::Failed(clean(&error.to_string(), SENTENCE))
 }
 
 impl Platform {
+    /// What is true now about one step of an approved plan, or why it cannot be applied as things are.
+    pub(crate) async fn standing(
+        &self,
+        index: usize,
+        operation: &Operation,
+    ) -> zorix_core::Result<std::result::Result<Known, String>> {
+        let storage = |why: String| zorix_core::Error::Storage(why);
+        let mut sim = Sim::read(self).await.map_err(|e| storage(e.to_string()))?;
+        let mut copy = operation.clone();
+        // A stored step names its model already, so none is filled in here.
+        match sim.check(self, "", index, &mut copy).await {
+            Ok(mut known) => {
+                if known.against.is_none() {
+                    known.against = self.seen(&copy).await?;
+                }
+                Ok(Ok(known))
+            }
+            Err(Problem::Step(why)) => Ok(Err(sentence(&clean(&why, SENTENCE)))),
+            Err(Problem::Platform(why)) => Err(storage(clean(&why, SENTENCE))),
+        }
+    }
+
     /// Check a draft and keep it as a proposed plan of the conversation. `model` is what an agent the plan creates uses
     /// when the draft names none.
     pub async fn propose(
@@ -114,9 +142,13 @@ impl Platform {
         let mut sim = Sim::read(self).await?;
         let mut problems = Vec::new();
         let mut asks = Vec::new();
+        let mut bound = Vec::new();
         for (index, step) in draft.steps.iter_mut().enumerate() {
             match sim.check(self, model, index, &mut step.operation).await {
-                Ok(known) => asks.push(sensitivity(&step.operation, &known)),
+                Ok(known) => {
+                    asks.push(sensitivity(&step.operation, &known));
+                    bound.push((index, known.against, known.acts));
+                }
                 Err(Problem::Step(why)) => problems.push(clean(&format!("Step {index}: {why}"), SENTENCE)),
                 Err(Problem::Platform(why)) => return Err(unreadable(why)),
             }
@@ -128,7 +160,25 @@ impl Platform {
         // What was filled in must still fit.
         draft.validate().map_err(|e| refuse(&e.to_string()))?;
         let now = self.clock.now();
-        let plan = Plan::propose(self.tenant.clone(), conversation.clone(), run, draft, asks, now);
+        let mut plan = Plan::propose(self.tenant.clone(), conversation.clone(), run, draft, asks, now);
+        for (index, mut against, acts) in bound {
+            let Some(step) = plan.steps.get(index) else { continue };
+            // A step that still asks is about what is there now. What an earlier step changes first, and what a team's
+            // lead may do by then, is read when it asks.
+            // Deleting a task takes it out of what others wait for, which a change of that list must not trip over.
+            let rewaits = matches!(step.operation, Operation::UpdateTask { depends_on: Some(_), .. });
+            let later = matches!(step.operation, Operation::HireWorker { .. })
+                || plan.steps.iter().take(index).any(|earlier| {
+                    earlier.operation.bears_on(&step.operation)
+                        || (rewaits && matches!(earlier.operation, Operation::DeleteTask { .. }))
+                });
+            if against.is_none() && !step.sensitivity.is_empty() && !later {
+                against = self.seen(&step.operation).await.map_err(unreadable)?;
+            }
+            if let Some(against) = against {
+                plan.bind(index, against, acts).map_err(unreadable)?;
+            }
+        }
         self.plans.insert_plan(&plan).await.map_err(unreadable)?;
         let filter = PlanFilter { conversation: Some(conversation), open: true, limit: usize::MAX };
         let mut warnings = sim.warnings;

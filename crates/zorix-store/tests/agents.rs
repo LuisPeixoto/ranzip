@@ -454,3 +454,14 @@ async fn a_removed_picture_is_not_left_in_the_file_or_its_log() {
     store.remove_agent(&local, agent.id).await.unwrap();
     assert!(!holds(), "it is gone from the file and from the log");
 }
+
+#[tokio::test]
+async fn adding_a_team_never_writes_over_one_that_is_here() {
+    let store = SqliteAgentStore::open_in_memory().unwrap();
+    let local = TenantId::local();
+    let made = store.add_team(&local, team("desk", "lead", &[]), Some("first".into())).await.unwrap();
+    assert_eq!(made.version, 1);
+    let error = store.add_team(&local, team("desk", "boss", &[]), None).await.unwrap_err().to_string();
+    assert!(error.contains("already"), "{error}");
+    assert_eq!(store.team(&local, &made.slug).await.unwrap().unwrap().lead.as_str(), "lead");
+}

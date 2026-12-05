@@ -149,7 +149,13 @@ impl Rig {
             .await
             .unwrap();
         self.store
-            .publish(&self.tenant, workflow.id, None, Some(zorix_core::Confirm { by: "test".into() }), Timestamp(2))
+            .publish(
+                &self.tenant,
+                workflow.id,
+                None,
+                Some(zorix_core::Confirm { by: "test".into(), only: None }),
+                Timestamp(2),
+            )
             .await
             .unwrap();
         workflow.id
@@ -159,7 +165,7 @@ impl Rig {
     async fn publish_again(&self, spec: WorkflowSpec) -> WorkflowId {
         let slug = WorkflowSlug::new("second").unwrap();
         let workflow = self.store.create_workflow(&self.tenant, slug, spec, Timestamp(1)).await.unwrap();
-        let confirm = Some(zorix_core::Confirm { by: "test".into() });
+        let confirm = Some(zorix_core::Confirm { by: "test".into(), only: None });
         self.store.publish(&self.tenant, workflow.id, None, confirm, Timestamp(2)).await.unwrap();
         workflow.id
     }
@@ -1088,7 +1094,7 @@ impl Rig {
     async fn publish_as(&self, slug: &str, spec: WorkflowSpec) -> WorkflowId {
         let slug = WorkflowSlug::new(slug).unwrap();
         let workflow = self.store.create_workflow(&self.tenant, slug, spec, Timestamp(1)).await.unwrap();
-        let confirm = Some(zorix_core::Confirm { by: "test".into() });
+        let confirm = Some(zorix_core::Confirm { by: "test".into(), only: None });
         self.store.publish(&self.tenant, workflow.id, None, confirm, Timestamp(2)).await.unwrap();
         workflow.id
     }

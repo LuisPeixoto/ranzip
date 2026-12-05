@@ -158,6 +158,9 @@ fn publish_in(
 ) -> Result<(WorkflowVersion, bool)> {
     let spec = workflow.draft.clone();
     spec.validate()?;
+    if confirm.as_ref().is_some_and(|c| c.only.as_ref().is_some_and(|only| *only != spec.hash())) {
+        return Err(invalid("The draft changed since it was confirmed. Read it and confirm it again."));
+    }
     let live = match workflow.live_version {
         Some(v) => load_version(tx, workflow.id, v)?,
         None => None,

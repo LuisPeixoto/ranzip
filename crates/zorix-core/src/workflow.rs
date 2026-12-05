@@ -1147,6 +1147,9 @@ pub struct WorkflowVersion {
 pub struct Confirm {
     /// Who.
     pub by: String,
+    /// The fingerprint of the only definition this confirms, when it was given for one that was read. Publishing any
+    /// other is refused.
+    pub only: Option<String>,
 }
 
 /// Where a workflow run stands.
