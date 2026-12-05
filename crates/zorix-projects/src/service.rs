@@ -750,6 +750,14 @@ impl ProjectService {
         Ok(TaskDetail { task: view(task, &siblings), events })
     }
 
+    /// One task with its history, as it is stored. Unlike [`ProjectService::task`] it does not read the runs first, so
+    /// nothing moves or starts because somebody looked.
+    pub async fn stored_task(&self, key: &TaskKey) -> Result<TaskDetail> {
+        let (task, project, siblings) = self.load(key).await?;
+        let events = self.store.events(&self.tenant, project.id, Some(key), 200).await?;
+        Ok(TaskDetail { task: view(task, &siblings), events })
+    }
+
     /// The tasks of a project with their figures, in board order.
     pub async fn tasks(&self, key: &ProjectKey) -> Result<Vec<TaskView>> {
         Ok(self.board(key).await?.tasks)
