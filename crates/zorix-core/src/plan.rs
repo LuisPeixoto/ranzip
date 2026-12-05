@@ -1,0 +1,1417 @@
+//! Plans of the assistant (ADR-0090): a list of typed operations a person approves, and the rules of that approval.
+//!
+//! The assistant never writes. It proposes a [`PlanDraft`]; the platform turns it into a [`Plan`] with a fingerprint, a person
+//! answers it, and a deterministic executor applies exactly what was approved. Which steps still ask on their own is decided
+//! here, from the operation and from what exists now, never by the model.
+
+use std::collections::BTreeSet;
+
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::agent::AgentSlug;
+use crate::agent_permissions::PermissionLevel;
+use crate::approval::canonical_hash;
+use crate::autonomy::AutonomyLevel;
+use crate::error::{Error, Result};
+use crate::ids::{ConversationId, ExecutionId, PlanId, TenantId};
+use crate::memory::MemoryKind;
+use crate::org::WorkerKind;
+use crate::project::{Date, ProjectKey, TaskKey, TaskPriority, TaskState, Who};
+use crate::reason::Reason;
+use crate::time::Timestamp;
+use crate::workflow::{StepKind, WorkflowSlug, WorkflowSpec};
+
+/// The most steps one plan holds.
+pub const MAX_PLAN_STEPS: usize = 60;
+/// The longest title.
+pub const MAX_PLAN_TITLE: usize = 120;
+/// The longest summary.
+pub const MAX_PLAN_SUMMARY: usize = 2_000;
+/// The longest line that says why a step is there.
+pub const MAX_STEP_WHY: usize = 300;
+/// The most reused resources listed.
+pub const MAX_REUSED: usize = 40;
+/// The most things listed as not possible yet.
+pub const MAX_NOT_POSSIBLE: usize = 20;
+/// The largest one operation may be, as JSON.
+pub const MAX_OPERATION_BYTES: usize = 64 * 1024;
+/// The largest a whole draft may be, as JSON.
+pub const MAX_PLAN_BYTES: usize = 512 * 1024;
+/// The most plans one tenant keeps.
+pub const MAX_PLANS: usize = 2_000;
+
+const MAX_NAME: usize = 120;
+const MAX_TITLE: usize = 200;
+const MAX_PROMPT: usize = 20_000;
+const MAX_COMMENT: usize = 5_000;
+const MAX_REMEMBER: usize = 4_000;
+
+/// Tool patterns that only read what ZORIX already holds or compute locally. Adding any other pattern widens an agent.
+const QUIET_TOOLS: &[&str] = &["memory.search", "history.search", "knowledge.search", "skill.load", "skill.read"];
+const QUIET_TOOL_PREFIXES: &[&str] = &["clock.", "math."];
+
+fn refused(code: &'static str) -> Error {
+    Error::Refused(Box::new(Reason::new(code, [])))
+}
+
+fn invalid(message: impl Into<String>) -> Error {
+    Error::InvalidInput(message.into())
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Operations
+
+/// A task named by its key, or by the step of this plan that creates it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TaskRef {
+    /// The task made by an earlier step, counted from 0.
+    Step {
+        /// The step.
+        step: usize,
+    },
+    /// A task that exists.
+    Key(TaskKey),
+}
+
+/// Where a person is sent when a step needs them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NeedsPlace {
+    /// Integrations: sign in, add a key, review a server.
+    Integrations,
+    /// Providers: connect a model.
+    Providers,
+    /// Settings.
+    Settings,
+}
+
+/// One thing the platform does when a plan is applied. The list is closed: what is not here cannot be proposed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Operation {
+    /// Make a new agent.
+    CreateAgent {
+        /// Its short name.
+        slug: AgentSlug,
+        /// What people call it.
+        name: String,
+        /// One sentence about it.
+        #[serde(default)]
+        description: String,
+        /// What it is told.
+        #[serde(default)]
+        instructions: String,
+        /// The model it uses; the app's default when absent.
+        #[serde(default)]
+        model: Option<String>,
+        /// Tool patterns.
+        #[serde(default)]
+        tools: Vec<String>,
+        /// What it may reach.
+        #[serde(default)]
+        access: Vec<String>,
+        /// What it may do without asking.
+        #[serde(default)]
+        level: Option<PermissionLevel>,
+    },
+    /// Make an agent from a ready-made one.
+    AgentFromTemplate {
+        /// The template.
+        template: String,
+        /// Its short name; the template's when absent.
+        #[serde(default)]
+        slug: Option<AgentSlug>,
+    },
+    /// Change an agent; what is absent stays.
+    UpdateAgent {
+        /// Which one.
+        agent: AgentSlug,
+        /// A new name.
+        #[serde(default)]
+        name: Option<String>,
+        /// A new description.
+        #[serde(default)]
+        description: Option<String>,
+        /// New instructions.
+        #[serde(default)]
+        instructions: Option<String>,
+        /// A new model.
+        #[serde(default)]
+        model: Option<String>,
+        /// The whole new list of tool patterns.
+        #[serde(default)]
+        tools: Option<Vec<String>>,
+        /// The whole new list of access entries.
+        #[serde(default)]
+        access: Option<Vec<String>>,
+        /// A new level.
+        #[serde(default)]
+        level: Option<PermissionLevel>,
+    },
+    /// Hide an agent, keeping its history.
+    ArchiveAgent {
+        /// Which one.
+        agent: AgentSlug,
+    },
+    /// Delete an archived agent for good.
+    DeleteAgent {
+        /// Which one.
+        agent: AgentSlug,
+    },
+    /// Make a team.
+    CreateTeam {
+        /// Its short name.
+        slug: AgentSlug,
+        /// What people call it.
+        name: String,
+        /// One sentence about it.
+        #[serde(default)]
+        description: String,
+        /// The agent that receives the work.
+        lead: AgentSlug,
+        /// The agents the lead may ask.
+        #[serde(default)]
+        members: Vec<AgentSlug>,
+    },
+    /// Change a team; what is absent stays.
+    UpdateTeam {
+        /// Which one.
+        team: AgentSlug,
+        /// A new name.
+        #[serde(default)]
+        name: Option<String>,
+        /// A new description.
+        #[serde(default)]
+        description: Option<String>,
+        /// A new lead.
+        #[serde(default)]
+        lead: Option<AgentSlug>,
+        /// The whole new list of members.
+        #[serde(default)]
+        members: Option<Vec<AgentSlug>>,
+    },
+    /// Delete a team.
+    DeleteTeam {
+        /// Which one.
+        team: AgentSlug,
+    },
+    /// Make a workflow as a draft. It does not run until it is published and turned on.
+    CreateWorkflow {
+        /// Its short name.
+        slug: WorkflowSlug,
+        /// Its definition.
+        spec: Box<WorkflowSpec>,
+    },
+    /// Make a workflow from a ready-made one.
+    WorkflowFromTemplate {
+        /// The template.
+        template: String,
+        /// Its short name; the template's when absent.
+        #[serde(default)]
+        slug: Option<WorkflowSlug>,
+    },
+    /// Replace a workflow's draft.
+    UpdateWorkflow {
+        /// Which one.
+        workflow: WorkflowSlug,
+        /// The new definition.
+        spec: Box<WorkflowSpec>,
+    },
+    /// Publish a workflow's draft as the next version.
+    PublishWorkflow {
+        /// Which one.
+        workflow: WorkflowSlug,
+        /// Why.
+        #[serde(default)]
+        note: Option<String>,
+    },
+    /// Turn a workflow's triggers on or off.
+    EnableWorkflow {
+        /// Which one.
+        workflow: WorkflowSlug,
+        /// On or off.
+        enabled: bool,
+    },
+    /// Delete a workflow.
+    DeleteWorkflow {
+        /// Which one.
+        workflow: WorkflowSlug,
+    },
+    /// Make a project.
+    CreateProject {
+        /// Its key.
+        key: ProjectKey,
+        /// Its name.
+        name: String,
+        /// What it is for.
+        #[serde(default)]
+        description: String,
+        /// The agent that plans it.
+        #[serde(default)]
+        manager: Option<AgentSlug>,
+        /// The last day.
+        #[serde(default)]
+        due: Option<Date>,
+    },
+    /// Change a project; what is absent stays.
+    UpdateProject {
+        /// Which one.
+        project: ProjectKey,
+        /// A new name.
+        #[serde(default)]
+        name: Option<String>,
+        /// A new description.
+        #[serde(default)]
+        description: Option<String>,
+        /// A new manager.
+        #[serde(default)]
+        manager: Option<AgentSlug>,
+        /// A new last day.
+        #[serde(default)]
+        due: Option<Date>,
+    },
+    /// Make a task in the Backlog.
+    CreateTask {
+        /// In which project.
+        project: ProjectKey,
+        /// Its title.
+        title: String,
+        /// What to do.
+        #[serde(default)]
+        description: String,
+        /// How urgent.
+        #[serde(default)]
+        priority: Option<TaskPriority>,
+        /// Who has it.
+        #[serde(default)]
+        assignee: Option<Who>,
+        /// The first day.
+        #[serde(default)]
+        start: Option<Date>,
+        /// The last day.
+        #[serde(default)]
+        due: Option<Date>,
+        /// Tasks that must be done first.
+        #[serde(default)]
+        depends_on: Vec<TaskRef>,
+    },
+    /// Change a task; what is absent stays.
+    UpdateTask {
+        /// Which one.
+        task: TaskRef,
+        /// A new title.
+        #[serde(default)]
+        title: Option<String>,
+        /// A new description.
+        #[serde(default)]
+        description: Option<String>,
+        /// A new priority.
+        #[serde(default)]
+        priority: Option<TaskPriority>,
+        /// A new assignee.
+        #[serde(default)]
+        assignee: Option<Who>,
+        /// A new last day.
+        #[serde(default)]
+        due: Option<Date>,
+        /// The whole new list of tasks it waits for.
+        #[serde(default)]
+        depends_on: Option<Vec<TaskRef>>,
+    },
+    /// Move a task to another state. Moving it to In progress starts its run when an agent or a team has it.
+    MoveTask {
+        /// Which one.
+        task: TaskRef,
+        /// Where to.
+        state: TaskState,
+    },
+    /// Leave a note on a task.
+    CommentTask {
+        /// Which one.
+        task: TaskRef,
+        /// The note.
+        text: String,
+    },
+    /// Delete a task.
+    DeleteTask {
+        /// Which one.
+        task: TaskRef,
+    },
+    /// Make an agent or a team a worker of the organisation.
+    HireWorker {
+        /// The agent or team.
+        agent: AgentSlug,
+        /// Which of the two.
+        #[serde(default)]
+        kind: WorkerKind,
+        /// What it does there.
+        role: String,
+        /// Its department.
+        department: String,
+        /// Who it answers to; you when absent.
+        #[serde(default)]
+        reports_to: Option<AgentSlug>,
+        /// A virtual manager.
+        #[serde(default)]
+        manager: bool,
+        /// How much it may do without asking.
+        autonomy: AutonomyLevel,
+        /// The most it may spend in a week, in millionths of a dollar.
+        #[serde(default)]
+        weekly_budget_micros: Option<u64>,
+        /// Access patterns whose calls always ask.
+        #[serde(default)]
+        still_ask: Vec<String>,
+    },
+    /// Change a worker; what is absent stays.
+    EditWorker {
+        /// Which one.
+        agent: AgentSlug,
+        /// A new role.
+        #[serde(default)]
+        role: Option<String>,
+        /// A new department.
+        #[serde(default)]
+        department: Option<String>,
+        /// A new manager.
+        #[serde(default)]
+        reports_to: Option<AgentSlug>,
+        /// A new autonomy.
+        #[serde(default)]
+        autonomy: Option<AutonomyLevel>,
+        /// A new weekly budget.
+        #[serde(default)]
+        weekly_budget_micros: Option<u64>,
+        /// The whole new list of calls that always ask.
+        #[serde(default)]
+        still_ask: Option<Vec<String>>,
+    },
+    /// Add an MCP server of the catalogue. Its tools still wait for review.
+    AddServer {
+        /// The catalogue entry.
+        catalogue: String,
+        /// A name of its own.
+        #[serde(default)]
+        name: Option<String>,
+    },
+    /// Remember a fact or a preference; the person approving the plan is the one who said it.
+    Remember {
+        /// The text.
+        content: String,
+        /// What it is about.
+        #[serde(default)]
+        subject: Option<String>,
+        /// Fact or preference.
+        #[serde(default = "fact")]
+        kind: MemoryKind,
+        /// Only for this agent; everyone when absent.
+        #[serde(default)]
+        agent: Option<AgentSlug>,
+    },
+    /// Give an agent a task to do now.
+    RunAgent {
+        /// Which one.
+        agent: AgentSlug,
+        /// What to do.
+        prompt: String,
+    },
+    /// Give a team a task to do now.
+    RunTeam {
+        /// Which one.
+        team: AgentSlug,
+        /// What to do.
+        prompt: String,
+    },
+    /// Run a published workflow now.
+    RunWorkflow {
+        /// Which one.
+        workflow: WorkflowSlug,
+        /// Its input.
+        #[serde(default)]
+        input: Option<Value>,
+    },
+    /// Something only the person can do. Nothing is applied.
+    NeedsYou {
+        /// What.
+        what: String,
+        /// Where.
+        place: NeedsPlace,
+    },
+}
+
+fn fact() -> MemoryKind {
+    MemoryKind::Fact
+}
+
+fn sized(what: &str, text: &str, max: usize) -> Result<()> {
+    if text.trim().is_empty() || text.chars().count() > max {
+        return Err(invalid(format!("The {what} has 1 to {max} characters.")));
+    }
+    Ok(())
+}
+
+impl Operation {
+    /// The tasks it points at.
+    pub fn task_refs(&self) -> Vec<&TaskRef> {
+        match self {
+            Operation::CreateTask { depends_on, .. } => depends_on.iter().collect(),
+            Operation::UpdateTask { task, depends_on, .. } => {
+                std::iter::once(task).chain(depends_on.iter().flatten()).collect()
+            }
+            Operation::MoveTask { task, .. } | Operation::CommentTask { task, .. } | Operation::DeleteTask { task } => {
+                vec![task]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// What this operation makes, that a later step may name.
+    fn makes(&self) -> Option<Thing<'_>> {
+        Some(match self {
+            Operation::CreateAgent { slug, .. } => Thing::Agent(slug.as_str()),
+            Operation::AgentFromTemplate { template, slug } => {
+                Thing::Agent(slug.as_ref().map_or(template.as_str(), |s| s.as_str()))
+            }
+            Operation::CreateTeam { slug, .. } => Thing::Team(slug.as_str()),
+            Operation::CreateWorkflow { slug, .. } => Thing::Workflow(slug.as_str()),
+            Operation::WorkflowFromTemplate { template, slug } => {
+                Thing::Workflow(slug.as_ref().map_or(template.as_str(), |s| s.as_str()))
+            }
+            Operation::CreateProject { key, .. } => Thing::Project(key.as_str()),
+            Operation::HireWorker { agent, .. } => Thing::Worker(agent.as_str()),
+            _ => return None,
+        })
+    }
+
+    /// What this operation names and cannot do without.
+    fn needs(&self) -> Vec<Thing<'_>> {
+        fn agent(slug: &AgentSlug) -> Thing<'_> {
+            Thing::Agent(slug.as_str())
+        }
+        fn doer(who: &Option<Who>) -> Option<Thing<'_>> {
+            match who {
+                Some(Who::Agent { slug }) => Some(Thing::Agent(slug.as_str())),
+                Some(Who::Team { slug }) => Some(Thing::Team(slug.as_str())),
+                _ => None,
+            }
+        }
+        let mut found = Vec::new();
+        match self {
+            Operation::UpdateAgent { agent: slug, .. }
+            | Operation::ArchiveAgent { agent: slug }
+            | Operation::DeleteAgent { agent: slug }
+            | Operation::RunAgent { agent: slug, .. } => found.push(agent(slug)),
+            Operation::CreateTeam { lead, members, .. } => {
+                found.push(agent(lead));
+                found.extend(members.iter().map(agent));
+            }
+            Operation::UpdateTeam { team, lead, members, .. } => {
+                found.push(Thing::Team(team.as_str()));
+                found.extend(lead.iter().chain(members.iter().flatten()).map(agent));
+            }
+            Operation::DeleteTeam { team } | Operation::RunTeam { team, .. } => found.push(Thing::Team(team.as_str())),
+            Operation::CreateWorkflow { spec, .. } => found.extend(spec_needs(spec)),
+            Operation::UpdateWorkflow { workflow, spec } => {
+                found.push(Thing::Workflow(workflow.as_str()));
+                found.extend(spec_needs(spec));
+            }
+            Operation::PublishWorkflow { workflow, .. }
+            | Operation::EnableWorkflow { workflow, .. }
+            | Operation::DeleteWorkflow { workflow }
+            | Operation::RunWorkflow { workflow, .. } => found.push(Thing::Workflow(workflow.as_str())),
+            Operation::CreateProject { manager, .. } => found.extend(manager.iter().map(agent)),
+            Operation::UpdateProject { project, manager, .. } => {
+                found.push(Thing::Project(project.as_str()));
+                found.extend(manager.iter().map(agent));
+            }
+            Operation::CreateTask { project, assignee, .. } => {
+                found.push(Thing::Project(project.as_str()));
+                found.extend(doer(assignee));
+            }
+            Operation::UpdateTask { assignee, .. } => found.extend(doer(assignee)),
+            Operation::HireWorker { agent: slug, kind, reports_to, .. } => {
+                found.push(match kind {
+                    WorkerKind::Agent => Thing::Agent(slug.as_str()),
+                    WorkerKind::Team => Thing::Team(slug.as_str()),
+                });
+                found.extend(reports_to.iter().map(|s| Thing::Worker(s.as_str())));
+            }
+            Operation::EditWorker { agent: slug, reports_to, .. } => {
+                found.push(Thing::Worker(slug.as_str()));
+                found.extend(reports_to.iter().map(|s| Thing::Worker(s.as_str())));
+            }
+            Operation::Remember { agent: slug, .. } => found.extend(slug.iter().map(agent)),
+            _ => {}
+        }
+        found
+    }
+
+    /// Check the shape of one operation: sizes and the texts that may not be empty.
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Operation::CreateAgent { name, .. }
+            | Operation::CreateTeam { name, .. }
+            | Operation::CreateProject { name, .. } => sized("name", name, MAX_NAME)?,
+            Operation::UpdateAgent { name: Some(name), .. }
+            | Operation::UpdateTeam { name: Some(name), .. }
+            | Operation::UpdateProject { name: Some(name), .. } => sized("name", name, MAX_NAME)?,
+            Operation::AgentFromTemplate { template, .. } | Operation::WorkflowFromTemplate { template, .. } => {
+                sized("template", template, MAX_NAME)?
+            }
+            Operation::CreateTask { title, .. } => sized("title", title, MAX_TITLE)?,
+            Operation::UpdateTask { title: Some(title), .. } => sized("title", title, MAX_TITLE)?,
+            Operation::CommentTask { text, .. } => sized("comment", text, MAX_COMMENT)?,
+            Operation::HireWorker { role, department, .. } => {
+                sized("role", role, MAX_NAME)?;
+                sized("department", department, MAX_NAME)?;
+            }
+            Operation::AddServer { catalogue, .. } => sized("catalogue entry", catalogue, MAX_NAME)?,
+            Operation::Remember { content, kind, .. } => {
+                sized("memory", content, MAX_REMEMBER)?;
+                if !matches!(kind, MemoryKind::Fact | MemoryKind::Preference) {
+                    return Err(invalid("A plan remembers a fact or a preference."));
+                }
+            }
+            Operation::RunAgent { prompt, .. } | Operation::RunTeam { prompt, .. } => {
+                sized("task", prompt, MAX_PROMPT)?
+            }
+            Operation::NeedsYou { what, .. } => sized("step", what, MAX_STEP_WHY)?,
+            _ => {}
+        }
+        let size = serde_json::to_vec(self).map(|bytes| bytes.len()).unwrap_or(usize::MAX);
+        if size > MAX_OPERATION_BYTES {
+            return Err(invalid(format!("One step is larger than {} KB.", MAX_OPERATION_BYTES / 1024)));
+        }
+        Ok(())
+    }
+}
+
+/// A resource one step makes and another may name.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Thing<'a> {
+    Agent(&'a str),
+    Team(&'a str),
+    Workflow(&'a str),
+    Project(&'a str),
+    Worker(&'a str),
+}
+
+fn spec_needs(spec: &WorkflowSpec) -> impl Iterator<Item = Thing<'_>> {
+    spec.steps.iter().filter_map(|step| match &step.kind {
+        StepKind::Agent { agent, .. } | StepKind::Loop { agent, .. } => Some(Thing::Agent(agent.as_str())),
+        StepKind::Team { team, .. } => Some(Thing::Team(team.as_str())),
+        StepKind::Workflow { workflow, .. } => Some(Thing::Workflow(workflow.as_str())),
+        StepKind::Task { project, .. } => Some(Thing::Project(project.as_str())),
+        _ => None,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sensitivity
+
+/// Why a step still asks on its own after the plan was approved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sensitivity {
+    /// It archives or deletes something.
+    Removes,
+    /// An agent gets more it may reach, or tools that can change or reach things.
+    WidensAccess,
+    /// An agent may do more without asking.
+    ElevatesLevel,
+    /// It rewrites what an agent that acts without asking is told.
+    ChangesTrusted,
+    /// It connects something outside.
+    Connects,
+    /// It starts a run, which spends.
+    Spends,
+    /// Something will run with nobody watching.
+    Unattended,
+    /// A worker may act more on its own.
+    GrantsAutonomy,
+    /// A worker may spend, or spend more.
+    SetsBudget,
+}
+
+/// What is true now about what a step changes. For a template, what the template brings.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Known {
+    /// The access entries.
+    pub access: Vec<String>,
+    /// The tool patterns.
+    pub tools: Vec<String>,
+    /// The level.
+    pub level: Option<PermissionLevel>,
+    /// The worker's autonomy.
+    pub autonomy: Option<AutonomyLevel>,
+    /// The worker's weekly budget.
+    pub budget_micros: Option<u64>,
+    /// The calls of the worker that always ask.
+    pub still_ask: Vec<String>,
+    /// Whether the workflow is on.
+    pub workflow_enabled: bool,
+    /// Whether the agent has tools it uses without asking, whatever its level.
+    pub always_allows: bool,
+    /// Whether the task is In progress, so that giving it to an agent or a team starts a run.
+    pub in_progress: bool,
+    /// Whether a run waits on this task: its own, or that of a task it holds back.
+    pub releases_run: bool,
+}
+
+/// Whether an access entry only names who may be asked or what may be read inside ZORIX. Anything that writes is not quiet: a
+/// trusted agent writes to a project without asking.
+pub fn quiet_access(entry: &str) -> bool {
+    ["agent:", "org:", "project:"].iter().any(|kind| entry.starts_with(kind)) && !entry.ends_with(":write")
+}
+
+/// Whether a tool pattern only reads what ZORIX holds or computes locally.
+pub fn quiet_tool(pattern: &str) -> bool {
+    QUIET_TOOLS.contains(&pattern) || QUIET_TOOL_PREFIXES.iter().any(|prefix| pattern.starts_with(prefix))
+}
+
+fn widens(access: &[String], tools: &[String], now: &Known) -> bool {
+    let known_access: BTreeSet<&str> = now.access.iter().map(String::as_str).collect();
+    let known_tools: BTreeSet<&str> = now.tools.iter().map(String::as_str).collect();
+    access.iter().any(|e| !quiet_access(e) && !known_access.contains(e.as_str()))
+        || tools.iter().any(|t| !quiet_tool(t) && !known_tools.contains(t.as_str()))
+}
+
+fn elevates(level: Option<PermissionLevel>, now: Option<PermissionLevel>) -> bool {
+    level.is_some_and(|level| level > now.unwrap_or_default())
+}
+
+/// Why this step must still ask, from the operation and what is true now. Empty: the plan's approval covers it.
+pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
+    use Sensitivity as S;
+    let mut found = Vec::new();
+    let nothing = Known::default();
+    match operation {
+        Operation::CreateAgent { access, tools, level, .. } => {
+            if widens(access, tools, &nothing) {
+                found.push(S::WidensAccess);
+            }
+            if elevates(*level, None) {
+                found.push(S::ElevatesLevel);
+            }
+        }
+        Operation::AgentFromTemplate { .. } => {
+            if widens(&now.access, &now.tools, &nothing) {
+                found.push(S::WidensAccess);
+            }
+            if elevates(now.level, None) {
+                found.push(S::ElevatesLevel);
+            }
+        }
+        Operation::UpdateAgent { access, tools, level, instructions, .. } => {
+            let access = access.as_deref().unwrap_or_default();
+            let tools = tools.as_deref().unwrap_or_default();
+            if widens(access, tools, now) {
+                found.push(S::WidensAccess);
+            }
+            if elevates(*level, now.level) {
+                found.push(S::ElevatesLevel);
+            }
+            let unattended = now.level.is_some_and(|l| l > PermissionLevel::Careful)
+                || now.autonomy.is_some_and(|a| a > AutonomyLevel::Ask)
+                || now.always_allows;
+            if instructions.is_some() && unattended {
+                found.push(S::ChangesTrusted);
+            }
+        }
+        Operation::ArchiveAgent { .. }
+        | Operation::DeleteAgent { .. }
+        | Operation::DeleteTeam { .. }
+        | Operation::DeleteWorkflow { .. }
+        | Operation::DeleteTask { .. } => found.push(S::Removes),
+        Operation::AddServer { .. } => found.push(S::Connects),
+        Operation::RunAgent { .. }
+        | Operation::RunTeam { .. }
+        | Operation::RunWorkflow { .. }
+        | Operation::MoveTask { state: TaskState::InProgress, .. } => found.push(S::Spends),
+        Operation::EnableWorkflow { enabled: true, .. } => found.push(S::Unattended),
+        Operation::PublishWorkflow { .. } if now.workflow_enabled => found.push(S::Unattended),
+        Operation::HireWorker { autonomy, weekly_budget_micros, .. } => {
+            if *autonomy > AutonomyLevel::Ask {
+                found.push(S::GrantsAutonomy);
+            }
+            if weekly_budget_micros.is_some() {
+                found.push(S::SetsBudget);
+            }
+        }
+        Operation::EditWorker { autonomy, weekly_budget_micros, still_ask, .. } => {
+            let freer =
+                autonomy.is_some_and(|a| a > AutonomyLevel::Ask && a > now.autonomy.unwrap_or(AutonomyLevel::Suggest));
+            let asks_less =
+                still_ask.as_ref().is_some_and(|next| now.still_ask.iter().any(|entry| !next.contains(entry)));
+            if freer || asks_less {
+                found.push(S::GrantsAutonomy);
+            }
+            if weekly_budget_micros.is_some_and(|next| now.budget_micros.is_none_or(|before| next > before)) {
+                found.push(S::SetsBudget);
+            }
+        }
+        Operation::UpdateTask { assignee, .. } if now.in_progress && assignee.as_ref().is_some_and(Who::runs) => {
+            found.push(S::Spends)
+        }
+        _ => {}
+    }
+    // Finishing, unblocking or removing a task can let a run that was waiting for it start.
+    let unblocks = matches!(
+        operation,
+        Operation::MoveTask { .. } | Operation::DeleteTask { .. } | Operation::UpdateTask { depends_on: Some(_), .. }
+    );
+    if now.releases_run && unblocks && !found.contains(&S::Spends) {
+        found.push(S::Spends);
+    }
+    found
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Drafts
+
+/// What kind of thing exists already.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResourceKind {
+    /// An agent.
+    Agent,
+    /// A team.
+    Team,
+    /// A workflow.
+    Workflow,
+    /// A project.
+    Project,
+    /// A task.
+    Task,
+    /// A worker.
+    Worker,
+    /// An MCP server.
+    Server,
+    /// A connection to a service.
+    Connection,
+}
+
+/// Something that exists and the plan builds on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reused {
+    /// What kind.
+    pub kind: ResourceKind,
+    /// Its name (slug, key or name).
+    pub name: String,
+    /// Why it fits.
+    #[serde(default)]
+    pub note: String,
+}
+
+/// One step as proposed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StepDraft {
+    /// What to do.
+    pub operation: Operation,
+    /// Why, in a line.
+    #[serde(default)]
+    pub why: String,
+}
+
+/// A plan as proposed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanDraft {
+    /// A short name for it.
+    pub title: String,
+    /// What it achieves, for the person.
+    #[serde(default)]
+    pub summary: String,
+    /// What exists and is used.
+    #[serde(default)]
+    pub reused: Vec<Reused>,
+    /// What it does, in order.
+    pub steps: Vec<StepDraft>,
+    /// What was asked that ZORIX cannot do yet.
+    #[serde(default)]
+    pub not_possible: Vec<String>,
+}
+
+impl PlanDraft {
+    /// Check the shape: sizes, counts and that references point backwards at steps that make what they name.
+    pub fn validate(&self) -> Result<()> {
+        sized("title", &self.title, MAX_PLAN_TITLE)?;
+        if self.summary.chars().count() > MAX_PLAN_SUMMARY {
+            return Err(invalid(format!("The summary has {MAX_PLAN_SUMMARY} characters at most.")));
+        }
+        if self.steps.is_empty() || self.steps.len() > MAX_PLAN_STEPS {
+            return Err(invalid(format!("A plan has 1 to {MAX_PLAN_STEPS} steps.")));
+        }
+        if self.reused.len() > MAX_REUSED
+            || self.reused.iter().any(|r| r.name.chars().count() > MAX_TITLE || r.note.chars().count() > MAX_STEP_WHY)
+        {
+            return Err(invalid(format!("A plan lists {MAX_REUSED} reused resources at most, with short notes.")));
+        }
+        if self.not_possible.len() > MAX_NOT_POSSIBLE || self.not_possible.iter().any(|t| t.chars().count() > 500) {
+            return Err(invalid(format!("A plan lists {MAX_NOT_POSSIBLE} things it cannot do at most, each short.")));
+        }
+        for (index, step) in self.steps.iter().enumerate() {
+            if step.why.chars().count() > MAX_STEP_WHY {
+                return Err(invalid(format!("Step {index}: the reason has {MAX_STEP_WHY} characters at most.")));
+            }
+            step.operation.validate().map_err(|e| invalid(format!("Step {index}: {e}")))?;
+            for reference in step.operation.task_refs() {
+                if let TaskRef::Step { step: other } = reference {
+                    let makes_task = *other < index
+                        && matches!(self.steps.get(*other).map(|s| &s.operation), Some(Operation::CreateTask { .. }));
+                    if !makes_task {
+                        return Err(invalid(format!(
+                            "Step {index}: step {other} is not an earlier step that creates a task."
+                        )));
+                    }
+                }
+            }
+        }
+        if serde_json::to_vec(self).map(|b| b.len()).unwrap_or(usize::MAX) > MAX_PLAN_BYTES {
+            return Err(invalid(format!("The plan is larger than {} KB.", MAX_PLAN_BYTES / 1024)));
+        }
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Plans
+
+/// Where a plan stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanStatus {
+    /// Waiting for the person's answer.
+    Proposed,
+    /// Approved, not started.
+    Approved,
+    /// Being applied.
+    Applying,
+    /// A step waits for the person.
+    Waiting,
+    /// Every step is over.
+    Done,
+    /// A step failed; the rest was skipped.
+    Failed,
+    /// The person stopped it.
+    Stopped,
+    /// The person refused it.
+    Rejected,
+    /// A newer plan took its place.
+    Replaced,
+}
+
+impl PlanStatus {
+    /// The name stored.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PlanStatus::Proposed => "proposed",
+            PlanStatus::Approved => "approved",
+            PlanStatus::Applying => "applying",
+            PlanStatus::Waiting => "waiting",
+            PlanStatus::Done => "done",
+            PlanStatus::Failed => "failed",
+            PlanStatus::Stopped => "stopped",
+            PlanStatus::Rejected => "rejected",
+            PlanStatus::Replaced => "replaced",
+        }
+    }
+
+    /// Whether steps may still be applied.
+    pub fn is_running(self) -> bool {
+        matches!(self, PlanStatus::Approved | PlanStatus::Applying | PlanStatus::Waiting)
+    }
+
+    /// Whether it still wants something from someone.
+    pub fn is_open(self) -> bool {
+        self == PlanStatus::Proposed || self.is_running()
+    }
+}
+
+/// Where one step stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepStatus {
+    /// Not started.
+    Pending,
+    /// Waiting for the person's own answer.
+    Waiting,
+    /// The person said yes to this step.
+    Cleared,
+    /// Being applied.
+    Applying,
+    /// Applied.
+    Done,
+    /// It failed.
+    Failed,
+    /// Not applied: the plan stopped or failed, or it needed a refused step.
+    Skipped,
+    /// The person said no to this step.
+    Refused,
+    /// Only the person can do it.
+    NeedsYou,
+}
+
+impl StepStatus {
+    /// Whether nothing more happens to it.
+    pub fn is_over(self) -> bool {
+        matches!(
+            self,
+            StepStatus::Done | StepStatus::Failed | StepStatus::Skipped | StepStatus::Refused | StepStatus::NeedsYou
+        )
+    }
+}
+
+/// One step of a stored plan.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanStep {
+    /// What it does.
+    pub operation: Operation,
+    /// Why.
+    #[serde(default)]
+    pub why: String,
+    /// Why it still asks on its own; empty when the plan's answer covers it.
+    #[serde(default)]
+    pub sensitivity: Vec<Sensitivity>,
+    /// The fingerprint of this step in this plan.
+    pub hash: String,
+    /// Where it stands.
+    pub status: StepStatus,
+    /// What it made (a slug, a key, a run id).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
+    /// Why it failed or was skipped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// Who answered it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_by: Option<String>,
+    /// When it last changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed_at: Option<Timestamp>,
+}
+
+/// An answer a person gives, to a plan or to one of its steps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Decision {
+    /// Yes or no.
+    pub approve: bool,
+    /// The fingerprint that was read.
+    pub hash: String,
+    /// Who.
+    pub by: String,
+    /// Whether a program answered on its own. Plans refuse that.
+    pub automatic: bool,
+}
+
+/// A plan the assistant proposed, as stored.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Plan {
+    /// Its id.
+    pub id: PlanId,
+    /// The owner.
+    pub tenant: TenantId,
+    /// The conversation it belongs to.
+    pub conversation: ConversationId,
+    /// The run that proposed it.
+    pub proposed_by: ExecutionId,
+    /// A short name.
+    pub title: String,
+    /// What it achieves.
+    #[serde(default)]
+    pub summary: String,
+    /// What exists and is used.
+    #[serde(default)]
+    pub reused: Vec<Reused>,
+    /// What cannot be done yet.
+    #[serde(default)]
+    pub not_possible: Vec<String>,
+    /// What it does.
+    pub steps: Vec<PlanStep>,
+    /// Where it stands.
+    pub status: PlanStatus,
+    /// The fingerprint of what was proposed.
+    pub hash: String,
+    /// When it was proposed.
+    pub created_at: Timestamp,
+    /// When it was answered.
+    #[serde(default)]
+    pub decided_at: Option<Timestamp>,
+    /// Who answered.
+    #[serde(default)]
+    pub decided_by: Option<String>,
+    /// When it last changed.
+    pub updated_at: Timestamp,
+    /// The plan that took its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<PlanId>,
+    /// Goes up with every write. The store keeps it.
+    #[serde(default)]
+    pub revision: u64,
+}
+
+fn step_hash(plan: PlanId, index: usize, operation: &Operation, sensitivity: &[Sensitivity]) -> String {
+    canonical_hash(&json!({"plan": plan, "step": index, "operation": operation, "sensitivity": sensitivity}))
+}
+
+impl Plan {
+    /// Turn a checked draft into a proposed plan. `sensitivity` has one entry for each step.
+    pub fn propose(
+        tenant: TenantId,
+        conversation: ConversationId,
+        proposed_by: ExecutionId,
+        draft: PlanDraft,
+        sensitivity: Vec<Vec<Sensitivity>>,
+        now: Timestamp,
+    ) -> Plan {
+        let id = PlanId::new();
+        let mut reasons = sensitivity.into_iter();
+        let steps = draft
+            .steps
+            .into_iter()
+            .enumerate()
+            .map(|(index, step)| {
+                // A missing entry means the caller broke the contract: such a step asks rather than runs.
+                let sensitivity = reasons.next().unwrap_or_else(|| vec![Sensitivity::WidensAccess]);
+                PlanStep {
+                    hash: step_hash(id, index, &step.operation, &sensitivity),
+                    operation: step.operation,
+                    why: step.why,
+                    sensitivity,
+                    status: StepStatus::Pending,
+                    result: None,
+                    error: None,
+                    decided_by: None,
+                    changed_at: None,
+                }
+            })
+            .collect();
+        let mut plan = Plan {
+            id,
+            tenant,
+            conversation,
+            proposed_by,
+            title: draft.title,
+            summary: draft.summary,
+            reused: draft.reused,
+            not_possible: draft.not_possible,
+            steps,
+            status: PlanStatus::Proposed,
+            hash: String::new(),
+            created_at: now,
+            decided_at: None,
+            decided_by: None,
+            updated_at: now,
+            replaced_by: None,
+            revision: 0,
+        };
+        plan.hash = plan.content_hash();
+        plan
+    }
+
+    fn content_hash(&self) -> String {
+        let steps: Vec<Value> = self
+            .steps
+            .iter()
+            .map(|s| json!({"operation": s.operation, "why": s.why, "sensitivity": s.sensitivity}))
+            .collect();
+        canonical_hash(&json!({
+            "plan": self.id,
+            "title": self.title,
+            "summary": self.summary,
+            "reused": self.reused,
+            "not_possible": self.not_possible,
+            "steps": steps,
+        }))
+    }
+
+    /// Whether what is stored is still what was fingerprinted, step by step.
+    pub fn hash_is_current(&self) -> bool {
+        self.hash == self.content_hash()
+            && self.steps.iter().enumerate().all(|(i, s)| s.hash == step_hash(self.id, i, &s.operation, &s.sensitivity))
+    }
+
+    fn check_answer(&self, decision: &Decision, expected: &str) -> Result<()> {
+        if decision.automatic || decision.by.trim().is_empty() {
+            return Err(refused("plan.person_only"));
+        }
+        if decision.hash != expected || !self.hash_is_current() {
+            return Err(refused("plan.stale"));
+        }
+        Ok(())
+    }
+
+    /// The person's answer to the whole plan.
+    pub fn decide(&mut self, decision: &Decision, now: Timestamp) -> Result<()> {
+        match self.status {
+            PlanStatus::Proposed => {}
+            PlanStatus::Replaced => return Err(refused("plan.replaced")),
+            _ => return Err(refused("plan.answered")),
+        }
+        self.check_answer(decision, &self.hash)?;
+        self.status = if decision.approve { PlanStatus::Approved } else { PlanStatus::Rejected };
+        self.decided_at = Some(now);
+        self.decided_by = Some(decision.by.clone());
+        self.updated_at = now;
+        Ok(())
+    }
+
+    fn step(&self, index: usize) -> Result<&PlanStep> {
+        self.steps.get(index).ok_or_else(|| Error::Missing(format!("The plan has no step {index}.")))
+    }
+
+    fn running(&self) -> Result<()> {
+        if self.status.is_running() { Ok(()) } else { Err(refused("plan.not_running")) }
+    }
+
+    /// What is stored must still be what was fingerprinted before anything more is done with it.
+    fn intact(&self) -> Result<()> {
+        if self.hash_is_current() { Ok(()) } else { Err(refused("plan.altered")) }
+    }
+
+    /// Steps go in order: every earlier one is over, and those this one needs were done.
+    fn in_turn(&self, index: usize) -> Result<()> {
+        if self.steps.iter().take(index).any(|s| !s.status.is_over()) {
+            return Err(refused("plan.order"));
+        }
+        if self.blocked_by(index).is_some() {
+            return Err(refused("plan.dependency"));
+        }
+        Ok(())
+    }
+
+    /// The earlier step this one needs and that ended without being done, if there is one.
+    pub fn blocked_by(&self, index: usize) -> Option<usize> {
+        let operation = &self.steps.get(index)?.operation;
+        let needs = operation.needs();
+        let refs = operation.task_refs();
+        self.steps.iter().take(index).enumerate().position(|(at, earlier)| {
+            earlier.status.is_over()
+                && earlier.status != StepStatus::Done
+                && (refs.iter().any(|r| matches!(r, TaskRef::Step { step } if *step == at))
+                    || earlier.operation.makes().is_some_and(|made| needs.contains(&made)))
+        })
+    }
+
+    /// What is true when a step is about to be applied may ask for more than what was true when the plan was read. New
+    /// reasons are added to the step, which then needs an answer that covers them. Returns whether any was new.
+    pub fn reassess(&mut self, index: usize, found: &[Sensitivity], now: Timestamp) -> Result<bool> {
+        self.running()?;
+        self.intact()?;
+        let step = self.step(index)?;
+        if step.status.is_over() || step.status == StepStatus::Applying {
+            return Err(refused("plan.busy"));
+        }
+        let new: Vec<Sensitivity> = found.iter().filter(|r| !step.sensitivity.contains(r)).copied().collect();
+        if new.is_empty() {
+            return Ok(false);
+        }
+        let id = self.id;
+        if let Some(step) = self.steps.get_mut(index) {
+            step.sensitivity.extend(new);
+            step.sensitivity.sort();
+            step.sensitivity.dedup();
+            step.hash = step_hash(id, index, &step.operation, &step.sensitivity);
+            if step.status == StepStatus::Cleared {
+                step.status = StepStatus::Pending;
+                step.decided_by = None;
+            }
+            step.changed_at = Some(now);
+        }
+        self.hash = self.content_hash();
+        self.updated_at = now;
+        Ok(true)
+    }
+
+    fn set_step(&mut self, index: usize, status: StepStatus, now: Timestamp) {
+        if let Some(step) = self.steps.get_mut(index) {
+            step.status = status;
+            step.changed_at = Some(now);
+        }
+        self.updated_at = now;
+    }
+
+    fn settle(&mut self) {
+        if self.status.is_running() {
+            self.status =
+                if self.steps.iter().all(|s| s.status.is_over()) { PlanStatus::Done } else { PlanStatus::Applying };
+        }
+    }
+
+    /// Ask the person about a sensitive step.
+    pub fn wait_on(&mut self, index: usize, now: Timestamp) -> Result<()> {
+        self.running()?;
+        self.intact()?;
+        self.in_turn(index)?;
+        let step = self.step(index)?;
+        if step.status != StepStatus::Pending || step.sensitivity.is_empty() {
+            return Err(refused("plan.step_not_waiting"));
+        }
+        self.set_step(index, StepStatus::Waiting, now);
+        self.status = PlanStatus::Waiting;
+        Ok(())
+    }
+
+    /// The person's answer to one waiting step.
+    pub fn decide_step(&mut self, index: usize, decision: &Decision, now: Timestamp) -> Result<()> {
+        self.running()?;
+        let step = self.step(index)?;
+        if step.status != StepStatus::Waiting {
+            return Err(refused("plan.step_not_waiting"));
+        }
+        self.check_answer(decision, &step.hash)?;
+        let status = if decision.approve { StepStatus::Cleared } else { StepStatus::Refused };
+        self.set_step(index, status, now);
+        if let Some(step) = self.steps.get_mut(index) {
+            step.decided_by = Some(decision.by.clone());
+        }
+        self.status = PlanStatus::Applying;
+        self.settle();
+        Ok(())
+    }
+
+    /// Mark a step as being applied. `found` is why it would ask now: every reason must be one the step already carries,
+    /// and a step with reasons needs its own yes first.
+    pub fn begin_step(&mut self, index: usize, found: &[Sensitivity], now: Timestamp) -> Result<()> {
+        self.running()?;
+        self.intact()?;
+        self.in_turn(index)?;
+        let step = self.step(index)?;
+        if matches!(step.operation, Operation::NeedsYou { .. }) {
+            return Err(refused("plan.person_step"));
+        }
+        if found.iter().any(|reason| !step.sensitivity.contains(reason)) {
+            return Err(refused("plan.step_needs_answer"));
+        }
+        match step.status {
+            StepStatus::Cleared => {}
+            StepStatus::Pending if step.sensitivity.is_empty() => {}
+            StepStatus::Pending => return Err(refused("plan.step_needs_answer")),
+            _ => return Err(refused("plan.busy")),
+        }
+        self.set_step(index, StepStatus::Applying, now);
+        self.status = PlanStatus::Applying;
+        Ok(())
+    }
+
+    /// Record how a step ended. A failure skips what was left. A plan stopped meanwhile stays stopped.
+    pub fn finish_step(
+        &mut self,
+        index: usize,
+        outcome: std::result::Result<Option<String>, String>,
+        now: Timestamp,
+    ) -> Result<()> {
+        if self.step(index)?.status != StepStatus::Applying {
+            return Err(refused("plan.busy"));
+        }
+        let failed = outcome.is_err();
+        self.set_step(index, if failed { StepStatus::Failed } else { StepStatus::Done }, now);
+        if let Some(step) = self.steps.get_mut(index) {
+            match outcome {
+                Ok(result) => step.result = result,
+                Err(error) => step.error = Some(error),
+            }
+        }
+        if failed && self.status.is_running() {
+            self.skip_pending("an earlier step failed", now);
+            self.status = PlanStatus::Failed;
+        }
+        self.settle();
+        Ok(())
+    }
+
+    /// Leave a pending step out, saying why.
+    pub fn skip_step(&mut self, index: usize, why: &str, now: Timestamp) -> Result<()> {
+        self.running()?;
+        if !matches!(self.step(index)?.status, StepStatus::Pending | StepStatus::Cleared) {
+            return Err(refused("plan.busy"));
+        }
+        self.set_step(index, StepStatus::Skipped, now);
+        if let Some(step) = self.steps.get_mut(index) {
+            step.error = Some(why.to_string());
+        }
+        self.settle();
+        Ok(())
+    }
+
+    /// A step only the person can do: it is listed for them and nothing is applied.
+    pub fn ask_person(&mut self, index: usize, now: Timestamp) -> Result<()> {
+        self.running()?;
+        self.intact()?;
+        self.in_turn(index)?;
+        let step = self.step(index)?;
+        if step.status != StepStatus::Pending || !matches!(step.operation, Operation::NeedsYou { .. }) {
+            return Err(refused("plan.busy"));
+        }
+        self.set_step(index, StepStatus::NeedsYou, now);
+        self.settle();
+        Ok(())
+    }
+
+    fn skip_pending(&mut self, why: &str, now: Timestamp) {
+        for step in &mut self.steps {
+            if matches!(step.status, StepStatus::Pending | StepStatus::Waiting | StepStatus::Cleared) {
+                step.status = StepStatus::Skipped;
+                step.error = Some(why.to_string());
+                step.changed_at = Some(now);
+            }
+        }
+        self.updated_at = now;
+    }
+
+    /// The person stops it: nothing else starts.
+    pub fn stop(&mut self, by: &str, now: Timestamp) -> Result<()> {
+        self.running()?;
+        if by.trim().is_empty() {
+            return Err(refused("plan.person_only"));
+        }
+        self.skip_pending("the plan was stopped", now);
+        self.status = PlanStatus::Stopped;
+        Ok(())
+    }
+
+    /// A newer plan takes its place. What was not done is not done.
+    pub fn replace(&mut self, newer: PlanId, now: Timestamp) -> Result<()> {
+        if !self.status.is_open() {
+            return Err(refused("plan.answered"));
+        }
+        self.skip_pending("a newer plan replaced this one", now);
+        self.status = PlanStatus::Replaced;
+        self.replaced_by = Some(newer);
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Storage
+
+/// Which plans to list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlanFilter {
+    /// Only those of this conversation.
+    pub conversation: Option<ConversationId>,
+    /// Only those that still want something.
+    pub open: bool,
+    /// The most to return; 0 means a sensible default.
+    pub limit: usize,
+}
+
+/// Where plans are kept.
+#[async_trait]
+pub trait PlanStore: Send + Sync {
+    /// Keep a new plan.
+    async fn insert_plan(&self, plan: &Plan) -> Result<()>;
+    /// One plan.
+    async fn plan(&self, tenant: &TenantId, id: PlanId) -> Result<Option<Plan>>;
+    /// Plans, newest first.
+    async fn plans(&self, tenant: &TenantId, filter: &PlanFilter) -> Result<Vec<Plan>>;
+    /// Write a change if nobody else wrote since it was read; the revision goes up.
+    async fn save_plan(&self, plan: &mut Plan) -> Result<()>;
+    /// Delete the plans of a conversation. Returns how many.
+    async fn delete_plans(&self, tenant: &TenantId, conversation: &ConversationId) -> Result<u32>;
+}
