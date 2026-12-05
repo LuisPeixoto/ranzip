@@ -20,7 +20,7 @@ use zorix_projects::{Move, NewTask};
 use zorix_sim::{Failure, Turn};
 
 /// Tools the assistant reads with that other parts of ZORIX already register.
-const BORROWED: [&str; 4] = ["memory.search", "knowledge.search", "tasks.list", "tasks.get"];
+const BORROWED: [&str; 2] = ["memory.search", "knowledge.search"];
 
 #[tokio::test]
 async fn the_tools_are_exactly_the_read_tools_the_catalogue_names() {
@@ -345,6 +345,7 @@ async fn reading_never_brings_a_task_up_to_date_or_starts_anything() {
         ("platform.describe", json!({})),
         ("projects.list", json!({})),
         ("projects.board", json!({"project": "SITE"})),
+        ("projects.task", json!({"task": "SITE-1"})),
         ("inbox.list", json!({})),
         ("report", json!({})),
     ] {

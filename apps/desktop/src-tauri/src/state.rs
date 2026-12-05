@@ -21,6 +21,8 @@ use zorix_tools::{BuiltinConfig, register_builtin};
 
 /// The running engine.
 pub struct Services {
+    /// The assistant: its tools, its runs and what applies the plans a person approved.
+    pub assistant: zorix_assistant::runtime::Assistant,
     /// The engine.
     pub engine: Engine,
     /// Watching a server's requests since before anything resumed, so that somebody can answer them (taken by the window).
@@ -170,6 +172,8 @@ impl AppState {
             for (_, token) in services.evals.lock().drain() {
                 token.cancel();
             }
+            // No step of a plan starts from here on, and one in hand ends while what it uses is still open.
+            services.assistant.executor.close().await;
             if let Some(host) = services.host.lock().await.take() {
                 host.shutdown().await;
             }
@@ -263,15 +267,6 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     if let Err(error) = hub.manager.start_all().await {
         tracing::warn!(%error, "some MCP servers did not start");
     }
-    // Watched from here on: what a resumed run's server asks waits for the person, who sees it when the window opens.
-    let asks_changed = engine.asks().watch();
-    match engine.recover().await {
-        Ok(report) if !report.requeued.is_empty() || !report.needs_decision.is_empty() => {
-            tracing::info!(requeued = report.requeued.len(), needs_decision = report.needs_decision.len(), "recovered");
-        }
-        Ok(_) => {}
-        Err(error) => tracing::warn!(%error, "recovery failed"),
-    }
     let settings = crate::settings::Settings::load(home);
     let webhook = settings.listen().unwrap_or_else(|error| {
         tracing::warn!(%error, "webhooks stay off");
@@ -293,6 +288,30 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         projects.clone(),
     )
     .map_err(ui)?;
+    let assistant = zorix_assistant::runtime::open(zorix_assistant::runtime::Parts {
+        home,
+        tenant: TenantId::local(),
+        hub: hub.clone(),
+        engine: engine.clone(),
+        projects: projects.clone(),
+        workforce: workforce.clone(),
+        workflows: &workflows,
+        resolver: router.clone(),
+        secrets: secrets.clone(),
+        memory: memory_store.clone(),
+        settings: app_settings.clone(),
+    })
+    .map_err(ui)?;
+    // Resumed only now, with every tool registered: a run that goes on at once finds the ones it started with.
+    // Watched from here on: what a resumed run's server asks waits for the person, who sees it when the window opens.
+    let asks_changed = engine.asks().watch();
+    match engine.recover().await {
+        Ok(report) if !report.requeued.is_empty() || !report.needs_decision.is_empty() => {
+            tracing::info!(requeued = report.requeued.len(), needs_decision = report.needs_decision.len(), "recovered");
+        }
+        Ok(_) => {}
+        Err(error) => tracing::warn!(%error, "recovery failed"),
+    }
     let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =
         vec![zorix_projects::runtime::ticker(&projects), zorix_workforce::runtime::ticker(&workforce)];
     let host = match workflows.start_host_with(secrets.clone(), webhook, tickers).await {
@@ -302,7 +321,8 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
             None
         }
     };
-    Ok(Arc::new(Services {
+    let services = Arc::new(Services {
+        assistant,
         engine,
         asks_changed: Mutex::new(Some(asks_changed)),
         hub,
@@ -333,5 +353,18 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         reembed_job: Mutex::new(None),
         evals: Mutex::new(HashMap::new()),
         _lock: lock,
-    }))
+    });
+    // Plans that were being applied when the app closed go on, without holding the window.
+    let again = services.clone();
+    tokio::spawn(async move {
+        match again.assistant.executor.recover().await {
+            Ok(recovery) => {
+                for (plan, why) in &recovery.failed {
+                    tracing::warn!(%plan, %why, "a plan could not be taken up");
+                }
+            }
+            Err(error) => tracing::warn!(%error, "plans were not taken up"),
+        }
+    });
+    Ok(services)
 }

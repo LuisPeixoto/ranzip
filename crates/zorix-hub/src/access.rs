@@ -176,7 +176,8 @@ impl Hub {
     async fn known_tools(&self) -> Result<Known, HubError> {
         let mut specs: BTreeMap<String, ToolSpec> = zorix_core::ToolRegistry::list(&*self.registry)
             .into_iter()
-            .filter(|spec| !spec.id.starts_with("mcp."))
+            // A reserved tool is for a run of ZORIX itself: no agent can be given it.
+            .filter(|spec| !spec.id.starts_with("mcp.") && !spec.reserved)
             .map(|spec| (spec.id.clone(), spec))
             .collect();
         let mut servers = Vec::new();

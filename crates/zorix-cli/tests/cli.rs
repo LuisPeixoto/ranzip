@@ -1435,3 +1435,69 @@ fn a_workflow_and_its_runs_are_deleted_only_after_a_yes() {
     assert_eq!(code(&z.run_env(&["workflow", "remove", "tidy", "--yes"], "", &[])), 0);
     assert_eq!(code(&z.run_env(&["workflow", "show", "tidy"], "", &[])), 1);
 }
+
+/// Keep a plan the way a program that stopped right after the person's yes leaves it, after `prepare` was done to it.
+fn left_approved(z: &Zorix, steps: Value, prepare: impl FnOnce(&mut zorix_core::plan::Plan)) {
+    use zorix_core::plan::{Decision, Plan, PlanDraft, PlanStore};
+    use zorix_core::{ConversationId, ExecutionId, TenantId, Timestamp};
+    let steps: Vec<Value> = steps.as_array().unwrap().iter().map(|op| serde_json::json!({"operation": op})).collect();
+    let asks = vec![Vec::new(); steps.len()];
+    let draft: PlanDraft = serde_json::from_value(serde_json::json!({"title": "A shop", "steps": steps})).unwrap();
+    let now = Timestamp(1_000);
+    let conversation = ConversationId::new("assistant-test").unwrap();
+    let mut plan = Plan::propose(TenantId::local(), conversation, ExecutionId::new(), draft, asks, now);
+    let yes = Decision { approve: true, hash: plan.hash.clone(), by: "you".into(), automatic: false };
+    plan.decide(&yes, now).unwrap();
+    prepare(&mut plan);
+    let database = zorix_store::database_path(&z.home());
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    runtime.block_on(async {
+        let store = zorix_store::SqlitePlanStore::open(&database).unwrap();
+        store.insert_plan(&plan).await.unwrap();
+    });
+}
+
+#[test]
+fn recover_takes_up_a_plan_that_was_approved_and_not_applied() {
+    let z = Zorix::new();
+    assert_eq!(code(&z.run(&["project", "list"])), 0);
+    let shop = serde_json::json!([{"op": "create_project", "key": "SHOP", "name": "Shop"}]);
+    left_approved(&z, shop.clone(), |_| {});
+
+    let out = z.run(&["recover"]);
+    assert_eq!(code(&out), 0, "{}", text(&out.stderr));
+    assert!(text(&out.stderr).contains("Plans taken up again: 1."), "{}", text(&out.stderr));
+    let listed = z.run(&["project", "list"]);
+    assert!(text(&listed.stdout).contains("SHOP"), "{}", text(&listed.stdout));
+    let quiet = z.run(&["recover"]);
+    assert!(text(&quiet.stderr).contains("Nothing to recover."), "{}", text(&quiet.stderr));
+
+    // One that cannot be done any more ends as failed, and the command says so.
+    left_approved(&z, shop, |_| {});
+    let failed = z.run(&["recover", "--json"]);
+    assert_eq!(code(&failed), 1, "{}", text(&failed.stderr));
+    let report: Value = serde_json::from_slice(&failed.stdout).unwrap();
+    assert_eq!(report["plans"][0]["status"], "failed", "{report}");
+    assert!(text(&failed.stderr).contains("The plan “A shop” failed."), "{}", text(&failed.stderr));
+}
+
+#[test]
+fn recover_is_quiet_about_a_plan_that_waits_and_survives_a_run_that_is_gone() {
+    let z = Zorix::new();
+    assert_eq!(code(&z.run(&["project", "list"])), 0);
+    let steps = serde_json::json!([
+        {"op": "run_agent", "agent": "writer", "prompt": "Write."},
+        {"op": "needs_you", "what": "Sign in to GitHub", "place": "integrations"}
+    ]);
+    left_approved(&z, steps, |plan| {
+        // The run the first step started was deleted since.
+        let now = zorix_core::Timestamp(1_000);
+        plan.begin_step(0, &[], now).unwrap();
+        plan.finish_step(0, Ok(Some(zorix_core::ExecutionId::new().to_string())), now).unwrap();
+    });
+    let moved = z.run(&["recover"]);
+    assert_eq!(code(&moved), 0, "{}", text(&moved.stderr));
+    let quiet = z.run(&["recover"]);
+    assert_eq!(code(&quiet), 0, "{}", text(&quiet.stderr));
+    assert!(text(&quiet.stderr).contains("Nothing to recover."), "{}", text(&quiet.stderr));
+}

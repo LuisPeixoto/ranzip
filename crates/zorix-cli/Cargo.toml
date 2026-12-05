@@ -26,6 +26,7 @@ zorix-mcp.workspace = true
 zorix-hub.workspace = true
 zorix-integrations.workspace = true
 zorix-agents.workspace = true
+zorix-assistant.workspace = true
 zorix-sandbox.workspace = true
 zorix-workflows.workspace = true
 zorix-projects.workspace = true

@@ -2288,7 +2288,7 @@ fn parse_prompt(text: &str) -> Result<String, String> {
 }
 
 /// Dollars as millionths of a dollar.
-fn parse_usd(text: &str) -> Result<u64, String> {
+pub(crate) fn parse_usd(text: &str) -> Result<u64, String> {
     let value: f64 =
         text.trim().trim_start_matches('$').parse().map_err(|_| format!("“{text}” is not an amount of dollars."))?;
     if !value.is_finite() || value <= 0.0 || value > 100_000.0 {
@@ -3030,7 +3030,9 @@ pub enum SettingsCommand {
     /// Show every setting and its value.
     Show,
     /// Change one setting. The keys are `context.summaries` (on or off), `retention.days` (a number, or off to keep runs for ever),
-    /// `retention.mode` (compact or delete), `telemetry.endpoint` (an address, or off) and `knowledge.ocr` (on or off).
+    /// `retention.mode` (compact or delete), `telemetry.endpoint` (an address, or off), `knowledge.ocr` (on or off),
+    /// `assistant.model` (a model, or off for the default), `assistant.max_steps` (1 to 100) and `assistant.max_cost`
+    /// (dollars for one answer, or off).
     Set(SettingsSetArgs),
 }
 

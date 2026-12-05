@@ -260,6 +260,8 @@ pub fn plan_tool(platform: Weak<Platform>) -> Arc<dyn Tool> {
     spec.annotations = ToolAnnotations { read_only: false, destructive: false, idempotent: false, open_world: false };
     spec.required_permissions = vec![Permission::new(Action::Execute, PLAN)];
     spec.requires_approval = false;
+    // No other run is shown it.
+    spec.reserved = true;
     spec.source = ToolSource::Builtin;
     spec.timeout_ms = 60_000;
     Arc::new(ProposeTool { spec, platform })

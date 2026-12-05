@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use zorix_core::plan::PlanStatus;
 use zorix_core::{
     Action, ApprovalDecision, ApprovalStatus, EraseReport, ExecutionDetail, ExecutionEngine, ExecutionId,
     ExecutionRepository, ExecutionState, Grants, KeepReason, Limits, ListFilter, NewExecution, Permission, ReplayTools,
@@ -653,17 +654,45 @@ async fn recover(home: &Path, tenant: TenantId, printer: Printer, args: RecoverA
         app.start_servers(&execution.grants).await;
     }
     let report = engine.recover().await?;
+    // After the runs: a plan that was being applied is taken up, and may start runs of its own.
+    let unfinished = app.assistant.platform.plans.unfinished(&tenant).await?;
+    if unfinished.iter().any(|plan| plan.status != PlanStatus::Waiting)
+        && let Err(error) = app.hub.manager.start_all().await
+    {
+        eprintln!("zorix: some MCP servers did not start: {error}");
+    }
+    let plans = app.assistant.executor.recover().await?;
+    let quiet = report.requeued.is_empty() && report.needs_decision.is_empty() && report.untouched == 0;
     if printer.json {
-        println!("{}", serde_json::to_string(&report)?);
-    } else if report.requeued.is_empty() && report.needs_decision.is_empty() && report.untouched == 0 {
+        let mut shown = serde_json::to_value(&report)?;
+        let taken: Vec<_> = plans
+            .plans
+            .iter()
+            .map(|p| serde_json::json!({"id": p.id.to_string(), "status": p.status.as_str()}))
+            .collect();
+        let not: Vec<_> =
+            plans.failed.iter().map(|(id, why)| serde_json::json!({"id": id.to_string(), "why": why})).collect();
+        shown["plans"] = serde_json::json!(taken);
+        shown["plans_not_taken_up"] = serde_json::json!(not);
+        println!("{shown}");
+    } else if quiet && plans.plans.is_empty() && plans.failed.is_empty() {
         eprintln!("Nothing to recover.");
-    } else {
+    } else if !quiet {
         eprintln!(
             "Recovered: {} continued, {} waiting for a decision, {} left as they were.",
             report.requeued.len(),
             report.needs_decision.len(),
             report.untouched
         );
+    }
+    if !printer.json && !plans.plans.is_empty() {
+        eprintln!("Plans taken up again: {}.", plans.plans.len());
+    }
+    for plan in plans.plans.iter().filter(|p| p.status == PlanStatus::Failed) {
+        eprintln!("The plan “{}” failed.", plan.title);
+    }
+    for (id, why) in &plans.failed {
+        eprintln!("zorix: the plan {id} could not be taken up: {why}");
     }
     for id in &report.needs_decision {
         if let Ok(detail) = engine.detail(&tenant, *id).await
@@ -677,9 +706,17 @@ async fn recover(home: &Path, tenant: TenantId, printer: Printer, args: RecoverA
             );
         }
     }
-    let mut worst = Exit::Done;
+    let lost = !plans.failed.is_empty() || plans.plans.iter().any(|p| p.status == PlanStatus::Failed);
+    let mut worst = if lost { Exit::Failed } else { Exit::Done };
     if !args.no_wait {
-        let ids: Vec<ExecutionId> = report.requeued.iter().copied().chain(queued.iter().map(|e| e.id)).collect();
+        let mut ids: Vec<ExecutionId> = report.requeued.iter().copied().chain(queued.iter().map(|e| e.id)).collect();
+        for id in plans.runs() {
+            // One that was deleted since, or that was made and never started, has nothing to follow.
+            let Ok(run) = engine.get(&tenant, id).await else { continue };
+            if !ids.contains(&id) && !run.state.is_terminal() && run.state != ExecutionState::Created {
+                ids.push(id);
+            }
+        }
         for id in ids {
             let stream = engine.subscribe(&tenant, id, 0).await?;
             let exit = follow(&app, &tenant, id, stream, args.then, printer).await?;

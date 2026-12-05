@@ -122,9 +122,9 @@ pub use scratch::{
 };
 pub use secret::{REDACTED, Secret};
 pub use settings::{
-    AppSettings, ContextSettings, EraseReport, KeepReason, KeptRun, KnowledgeSettings, MAX_RETENTION_DAYS,
-    MIN_RETENTION_DAYS, RetentionMode, RetentionReport, RetentionSettings, SettingsCell, SettingsStore,
-    TelemetrySettings, WorkflowErase,
+    AppSettings, AssistantSettings, ContextSettings, EraseReport, KeepReason, KeptRun, KnowledgeSettings,
+    MAX_ASSISTANT_STEPS, MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, RetentionMode, RetentionReport, RetentionSettings,
+    SettingsCell, SettingsStore, TelemetrySettings, WorkflowErase,
 };
 pub use state::{ExecutionState, InvalidTransition, Trigger, transition};
 pub use time::{Clock, ManualClock, SystemClock, Timestamp};

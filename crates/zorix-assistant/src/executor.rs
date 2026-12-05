@@ -8,14 +8,15 @@
 //! are still checked against the stored revision: a plan is stopped or replaced while a step of it is being applied.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use zorix_agents::AgentAsk;
 use zorix_core::plan::{Decision, Operation, Plan, PlanStep, StepStatus, TaskRef, sensitivity};
 use zorix_core::{
-    AgentSlug, ConversationId, Error, ExecutionState, ListFilter, MemoryOrigin, MemoryStore, NewExecution, NewMemory,
-    PlanId, ProjectEventKind, Result, Scope, TaskKey, Timestamp,
+    AgentSlug, ConversationId, Error, ExecutionId, ExecutionState, ListFilter, MemoryOrigin, MemoryStore, NewExecution,
+    NewMemory, PlanId, ProjectEventKind, Result, Scope, TaskKey, Timestamp,
 };
 use zorix_projects::{Move, NewProject, NewTask, ProjectFields, TaskFields};
 use zorix_workflows::{StartRequest, WorkflowEngine, WorkflowService};
@@ -38,10 +39,21 @@ const CHANGED: &str = "What this step is about changed since it was read. Ask fo
 /// What [`Executor::recover`] did.
 #[derive(Debug, Default)]
 pub struct Recovery {
-    /// The plans that were taken up again, as they are now.
+    /// The plans that were taken further, as they are now. One that only waits for the person is not among them.
     pub plans: Vec<Plan>,
     /// Those that could not be, with why. They are tried again the next time.
     pub failed: Vec<(PlanId, String)>,
+}
+
+impl Recovery {
+    /// The runs that the steps of the plans taken up have started, for a program that wants to follow them.
+    pub fn runs(&self) -> Vec<ExecutionId> {
+        let steps = self.plans.iter().flat_map(|plan| &plan.steps);
+        steps
+            .filter(|step| matches!(step.operation, Operation::RunAgent { .. } | Operation::RunTeam { .. }))
+            .filter_map(|step| step.result.as_deref().and_then(|id| id.parse().ok()))
+            .collect()
+    }
 }
 
 /// Applies approved plans.
@@ -50,6 +62,8 @@ pub struct Executor {
     memory: Arc<dyn MemoryStore>,
     flows: Arc<WorkflowEngine>,
     busy: Mutex<HashMap<PlanId, Arc<tokio::sync::Mutex<()>>>>,
+    /// Set when the program is ending: no step is started after that.
+    closing: AtomicBool,
 }
 
 /// How a step ended: what it made, or why it failed.
@@ -120,7 +134,7 @@ fn payload(input: &Option<Value>) -> Value {
 impl Executor {
     /// An executor over a platform. `memory` takes what a plan remembers and `flows` runs what it runs.
     pub fn new(platform: Arc<Platform>, memory: Arc<dyn MemoryStore>, flows: Arc<WorkflowEngine>) -> Self {
-        Self { platform, memory, flows, busy: Mutex::new(HashMap::new()) }
+        Self { platform, memory, flows, busy: Mutex::new(HashMap::new()), closing: AtomicBool::new(false) }
     }
 
     fn now(&self) -> Timestamp {
@@ -198,17 +212,40 @@ impl Executor {
         busy.entry(id).or_default().clone()
     }
 
+    /// Start no more steps, and wait for those in hand to end. A program calls this before it closes what steps use, so
+    /// that a step is never recorded as failed only because the program was ending. What is left is taken up the next time.
+    pub async fn close(&self) {
+        self.closing.store(true, Ordering::SeqCst);
+        let held: Vec<_> = {
+            let busy = self.busy.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            busy.values().cloned().collect()
+        };
+        for lock in held {
+            drop(lock.lock().await);
+        }
+    }
+
+    fn closed(&self) -> bool {
+        self.closing.load(Ordering::SeqCst)
+    }
+
     /// Apply what may be applied of a plan: until it is over, or a step waits for the person. A plan that was not
     /// approved is returned as it is.
     pub async fn apply(&self, id: PlanId) -> Result<Plan> {
         let lock = self.lock(id);
         let _held = lock.lock().await;
         let first = self.plan(id).await?;
+        if self.closed() {
+            return Ok(first);
+        }
         if first.status.is_running() {
             self.keep_the_newest(&first.conversation).await?;
         }
         loop {
             let plan = self.plan(id).await?;
+            if self.closed() {
+                return Ok(plan);
+            }
             // Nothing else applies this plan while the lock is held, so a step found like this was left behind.
             if let Some(index) = plan.steps.iter().position(|s| s.status == StepStatus::Applying) {
                 self.take_up(&plan, index).await?;
@@ -305,7 +342,9 @@ impl Executor {
         let mut recovery = Recovery::default();
         // Oldest first, as they were proposed.
         for plan in left.into_iter().rev() {
+            let read = plan.revision;
             match self.apply(plan.id).await {
+                Ok(plan) if plan.revision == read => {}
                 Ok(plan) => recovery.plans.push(plan),
                 Err(error) => recovery.failed.push((plan.id, said(error))),
             }

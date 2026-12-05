@@ -1568,6 +1568,8 @@ export interface AppSettings {
   /** `header` is only the name of a header the collector needs: its value is kept in the system keychain and is never returned. */
   telemetry: { endpoint: string | null; header?: string | null };
   knowledge: { ocr: boolean };
+  /** The assistant's model (`null` uses the default), its steps and the most one answer may cost. */
+  assistant: { model: string | null; max_iterations: number; max_cost_micros: number | null };
 }
 
 /** What a pass of retention did, or would do. */

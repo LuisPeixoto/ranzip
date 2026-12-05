@@ -6,9 +6,10 @@ use zorix_core::{AgentSlug, AgentSpec, AutonomyLevel, MAX_TEAMS, Permission, Tea
 use zorix_workforce::WorkerFields;
 
 use super::sim::{Sim, SimAgent, close_to, close_warning};
-use super::{Checked, PROPOSE, broke, no, rule};
+use super::{Checked, broke, no, rule};
+use crate::assistant::is_assistant_tool;
 use crate::shape;
-use crate::tools::{Platform, is_read_tool};
+use crate::tools::Platform;
 
 impl Sim {
     /// The most this agent may do on its own, as a worker or through a team it is of that is one.
@@ -67,7 +68,7 @@ impl Sim {
     pub(super) fn check_tools(&self, patterns: &[String]) -> Checked<()> {
         for pattern in patterns {
             zorix_core::validate_tool_pattern(pattern).map_err(no)?;
-            if pattern == PROPOSE || is_read_tool(pattern) {
+            if is_assistant_tool(pattern) {
                 return Err(no(format!("only the assistant may use {pattern}; leave it out.")));
             }
             let of_a_server = pattern.strip_prefix("mcp.").is_some_and(|rest| {
@@ -75,10 +76,8 @@ impl Sim {
                 server == "*" || self.servers.contains(server)
             });
             let wanted = Permission::use_tool(pattern.as_str());
-            let known = self
-                .tools
-                .iter()
-                .any(|id| id != PROPOSE && !is_read_tool(id) && wanted.covers(&Permission::use_tool(id.as_str())));
+            let known =
+                self.tools.iter().any(|id| !is_assistant_tool(id) && wanted.covers(&Permission::use_tool(id.as_str())));
             if !known && !of_a_server {
                 return Err(no(format!("there is no tool {pattern}. agents.get shows the tools agents use.")));
             }
