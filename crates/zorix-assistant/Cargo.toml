@@ -1,0 +1,15 @@
+[package]
+name = "zorix-assistant"
+description = "ZORIX assistant: what it knows about the platform, the plans it proposes and how an approved plan is applied."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+zorix-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
