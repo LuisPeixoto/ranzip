@@ -686,6 +686,24 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE upkeep (task TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
     INSERT INTO upkeep (task) VALUES ('scrub');
     ",
+    // 26: the plans the assistant proposed and how far each got (ADR-0090). A plan holds text of the conversation it came
+    // from, so it goes with that conversation and with the run that proposed it. Older builds must not open the database: they
+    // would delete a run and leave its plans behind.
+    "
+    CREATE TABLE plans (
+        id TEXT PRIMARY KEY,
+        tenant TEXT NOT NULL,
+        conversation TEXT NOT NULL,
+        proposed_by TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        revision INTEGER NOT NULL,
+        doc TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX plans_by_time ON plans (tenant, created_at DESC);
+    CREATE INDEX plans_by_conversation ON plans (tenant, conversation, created_at DESC);
+    CREATE INDEX plans_by_run ON plans (proposed_by);
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -1413,22 +1431,27 @@ mod packages_upgrade {
 }
 
 /// Records written by older releases must still be **read** after the upgrade, not only still be there. The fixtures are rows
-/// written by the 0.7.0, 0.8.0 and 0.9.0 command lines (workflows, then projects, then the workforce, on one data folder).
+/// written by the 0.7.0, 0.8.0 and 0.9.0 command lines (workflows, then projects, then the workforce, on one data folder), and
+/// by the 0.17.0 command line just before plans.
 #[cfg(test)]
 mod real_data {
     use std::path::{Path, PathBuf};
 
+    use zorix_core::plan::{PlanFilter, PlanStore};
     use zorix_core::{
-        AgentSlug, AutonomyLevel, OrgStore, ProjectKey, ProjectStore, RunState, StepKind, TaskState, TenantId,
-        WorkflowStore,
+        AgentSlug, AgentStore, AutonomyLevel, ExecutionRepository, ListFilter, OrgStore, ProjectKey, ProjectStore,
+        RunState, StepKind, TaskState, TenantId, WorkflowStore,
     };
 
     use super::*;
-    use crate::{SqliteOrgStore, SqliteProjectStore, SqliteWorkflowStore};
+    use crate::{
+        SqliteAgentStore, SqliteOrgStore, SqlitePlanStore, SqliteProjectStore, SqliteRepository, SqliteWorkflowStore,
+    };
 
     const SCHEMA_6: &str = include_str!("../tests/fixtures/schema6.sql");
     const SCHEMA_7: &str = include_str!("../tests/fixtures/schema7.sql");
     const SCHEMA_8: &str = include_str!("../tests/fixtures/schema8.sql");
+    const SCHEMA_25: &str = include_str!("../tests/fixtures/schema25.sql");
 
     /// A database at `schema` holding the rows of `fixture`, as the old release left it.
     fn old_database(schema: usize, fixture: &str) -> (tempfile::TempDir, PathBuf) {
@@ -1540,5 +1563,24 @@ mod real_data {
         the_workflows_read_back(&path).await;
         the_projects_read_back(&path).await;
         the_workforce_reads_back(&path).await;
+    }
+
+    #[tokio::test]
+    async fn data_written_by_0_17_0_is_read_after_the_upgrade_and_plans_can_be_kept() {
+        let (_dir, path) = old_database(25, SCHEMA_25);
+        let tenant = TenantId::local();
+        let projects = SqliteProjectStore::open(&path).unwrap();
+        let project = &projects.projects(&tenant).await.unwrap()[0];
+        assert_eq!(project.key.as_str(), "OPS");
+        assert_eq!(projects.tasks(&tenant, project.id).await.unwrap().len(), 2);
+        let agents = SqliteAgentStore::open(&path).unwrap().agents(&tenant, false).await.unwrap();
+        assert_eq!(agents.len(), 1);
+        let runs = SqliteRepository::open(&path).unwrap().list(&tenant, &ListFilter::default()).await.unwrap();
+        assert_eq!(runs[0].conversation.as_ref().map(ToString::to_string).as_deref(), Some("release-chat"));
+        let plans = SqlitePlanStore::open(&path).unwrap();
+        assert!(plans.plans(&tenant, &PlanFilter::default()).await.unwrap().is_empty());
+        let conn = Connection::open(&path).unwrap();
+        let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(applied, LATEST);
     }
 }
