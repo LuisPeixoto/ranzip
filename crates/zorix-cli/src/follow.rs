@@ -14,7 +14,7 @@ use zorix_runtime::Engine;
 
 use crate::app::{App, CliError};
 use crate::cli::ApproveMode;
-use crate::render::{event_line, shorten};
+use crate::render::{event_line, for_stream, shorten, visible};
 
 /// What the process exits with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +29,20 @@ pub enum Exit {
     Cancelled = 4,
     /// Paused.
     Paused = 5,
+}
+
+impl Exit {
+    /// Of two ways things ended, the one a script should hear about.
+    pub fn worse(self, other: Exit) -> Exit {
+        let rank = |exit: Exit| match exit {
+            Exit::Done => 0,
+            Exit::Paused => 1,
+            Exit::Waiting => 2,
+            Exit::Cancelled => 3,
+            Exit::Failed => 4,
+        };
+        if rank(other) > rank(self) { other } else { self }
+    }
 }
 
 /// Where output goes. Progress goes to stderr and the result to stdout, so `zorix run … | next-command` gets the answer.
@@ -114,12 +128,12 @@ pub async fn answer(
 }
 
 fn describe_approval(payload: &Value) -> String {
-    format!(
+    visible(&format!(
         "\n  Approval needed to run {}\n  with {}\n  why: {}\n",
         payload["tool"].as_str().unwrap_or("?"),
         shorten(&payload["arguments"].to_string(), 300),
         payload["reason"].as_str().unwrap_or("")
-    )
+    ))
 }
 
 /// Tell a person how to answer later.
@@ -253,7 +267,7 @@ pub async fn finish(engine: &Engine, tenant: &TenantId, id: ExecutionId, printer
         ExecutionState::Completed => {
             if !printer.json {
                 if let Some(result) = &execution.result {
-                    println!("{}", result.text);
+                    println!("{}", for_stream(&result.text, &std::io::stdout()));
                 }
                 eprintln!("\n{}", crate::render::footer(&execution));
             }
@@ -261,11 +275,12 @@ pub async fn finish(engine: &Engine, tenant: &TenantId, id: ExecutionId, printer
         }
         ExecutionState::Failed => {
             let why = execution.failure.map(|f| f.message).unwrap_or_default();
-            eprintln!("\nFailed: {why}");
+            eprintln!("\nFailed: {}", for_stream(&why, &std::io::stderr()));
             Exit::Failed
         }
         ExecutionState::Cancelled => {
-            eprintln!("\nCancelled{}.", execution.cancel_reason.map(|r| format!(": {r}")).unwrap_or_default());
+            let why = execution.cancel_reason.map(|r| format!(": {r}")).unwrap_or_default();
+            eprintln!("\nCancelled{}.", for_stream(&why, &std::io::stderr()));
             Exit::Cancelled
         }
         ExecutionState::Paused => {

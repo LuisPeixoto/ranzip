@@ -1,5 +1,8 @@
 //! Turning events and records into text for people.
 
+use std::borrow::Cow;
+use std::io::IsTerminal;
+
 use serde_json::Value;
 use zorix_core::{EventKind, Execution, ExecutionEvent, Timestamp};
 
@@ -13,19 +16,64 @@ pub fn shorten(text: &str, max: usize) -> String {
     }
 }
 
+/// Whether a character draws nothing, or reorders what is around it: Unicode's format and default-ignorable characters,
+/// the ones text can be hidden in.
+fn unseen(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{34f}'
+            | '\u{61c}'
+            | '\u{115f}'
+            | '\u{1160}'
+            | '\u{17b4}'
+            | '\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{3164}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{feff}'
+            | '\u{ffa0}'
+            | '\u{fff0}'..='\u{fffb}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0000}'..='\u{e0fff}'
+    )
+}
+
 /// Text from somewhere else, with the characters that could draw on the terminal, hide or reorder it written out. Line breaks
 /// are kept.
 pub fn visible(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            '\n' => "\n".to_string(),
-            '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}' => {
-                format!("\\u{{{:x}}}", c as u32)
-            }
-            c if c.is_control() => format!("\\u{{{:x}}}", c as u32),
-            c => c.to_string(),
-        })
-        .collect()
+    let mut out = String::with_capacity(text.len());
+    let mut before = ' ';
+    for c in text.chars() {
+        // The selector that makes the symbol before it an emoji stays; a row of selectors is where text is hidden.
+        let emoji = c == '\u{fe0f}' && !before.is_ascii() && !unseen(before);
+        if c == '\n' || emoji || !(c.is_control() || unseen(c)) {
+            out.push(c);
+        } else {
+            out.push_str(&format!("\\u{{{:x}}}", c as u32));
+        }
+        before = c;
+    }
+    out
+}
+
+/// Whether a person reads `stream`, rather than a file or another program.
+pub fn on_terminal(stream: &impl IsTerminal) -> bool {
+    // Debug builds only, so that tests can stand in for a person. A release build has no such switch.
+    #[cfg(debug_assertions)]
+    if std::env::var("ZORIX_TEST_TERMINAL").is_ok_and(|v| v == "1") {
+        return true;
+    }
+    stream.is_terminal()
+}
+
+/// Text for `stream`: as it is for a program that reads it, and with what could draw on a screen written out for a person.
+pub fn for_stream<'a>(text: &'a str, stream: &impl IsTerminal) -> Cow<'a, str> {
+    if on_terminal(stream) { Cow::Owned(visible(text)) } else { Cow::Borrowed(text) }
 }
 
 fn clock(at: Timestamp) -> String {
@@ -121,7 +169,7 @@ pub fn event_line(event: &ExecutionEvent) -> String {
         | EventKind::Recovered => String::new(),
     };
     let name = event.kind.name().trim_start_matches("execution.");
-    format!("{}  #{:<4} {:<22} {}", clock(event.at), event.seq, name, detail).trim_end().to_string()
+    visible(format!("{}  #{:<4} {:<22} {}", clock(event.at), event.seq, name, detail).trim_end())
 }
 
 /// The line printed under a finished execution.
