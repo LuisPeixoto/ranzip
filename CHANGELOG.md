@@ -5,6 +5,35 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-05
+
+Phase 17: interface and languages. Every screen audited and finished, and the app in three more languages.
+
+For an upgrade: **there is no schema change**; data made by 0.16.0 opens as it is, and 0.16.0 can still open it.
+
+### Added
+
+- **Three languages** ([the guide](docs/desktop.md#text-and-languages), [ADR-0089](docs/adr/0089-languages.md)): **Português (Brasil)**, **Español** and **简体中文**. ZORIX follows the system's language until you choose one in *Settings › Appearance*; each language is written in its own name. Dates, numbers, money and lists use the language's own format, Portuguese counts zero as a plural, and Chinese uses the system's fonts. The translations are new and a native speaker's corrections are welcome ([translating](docs/translating.md)).
+- **The macOS menu bar and file dialogs in the language** you chose; the dialogs and the context menu may need the next start, and the app says so.
+- **What the backend says is translated where it is shown** ([ADR-0088](docs/adr/0088-translating-what-the-backend-says.md)): validation, why a call waits for approval, why a run failed and what a call would do, from a table generated from the Rust sources. The command line keeps saying the same sentences in English.
+- **The catalogues the program ships in your language**: MCP servers, ready-made agents, teams and workflows. An agent, team or workflow made from a template is named and described in your language; the agent's instructions stay in English, so evaluations do not change.
+- **Checks in CI**: the translations against English (keys, placeholders, plural forms, the glossary and translations made from older English), the table of backend sentences, the READMEs' version, and the desktop shell's own tests.
+- **An end-to-end scenario for layout**: every screen in every language at the smallest, a usual and a wide window, failing on a page that scrolls sideways, a control outside the window, text cut without an ellipsis and a placeholder or a raw key on screen.
+- The README in **Português (Brasil)**, **Español** and **简体中文**, with screenshots in each language.
+
+### Changed
+
+- Every sentence of every screen is in the text catalogue. A stricter lint fails on single words, plurals chosen by hand, labels built around values and tooltips; sentences made of pieces are whole messages with named values.
+- Prices, dates, percentages, lists and the initials of the days follow the language's format, and typed amounts accept the language's decimal comma.
+- The catalogue holds only text: classes, selectors, queries, key names and path data are back in the code, and a test refuses them in the catalogue.
+- The audit of every screen ([the audit](docs/audits/phase-17-interface.md)) fixed the content's room in the smallest window, a run's age that wrapped in longer languages, the shapes of the memory graph named where there was no room, the owner's figures and long model names.
+
+### Fixed
+
+- The MCP catalogue filter showed nothing outside English.
+- A visually hidden label inside a table cell could make the whole page scroll sideways on Linux.
+- Updated wasmtime to 50.0.4 for three advisories in the code sandbox.
+
 ## [0.16.0] - 2026-12-04
 
 Phase 16: agents under your control. Permission levels for every agent, memory that learns and can be seen as a graph, agents made from scratch, from a description or with a picture, and deleting what you no longer want.
