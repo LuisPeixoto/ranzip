@@ -15,8 +15,8 @@ use zorix_core::plan::{Plan, PlanFilter, PlanStore};
 use zorix_core::untrusted::wrap_data;
 use zorix_core::{
     Action, AgentSlug, ApprovalStatus, Clock, Execution, ExecutionEngine, ExecutionId, ExecutionState, Grants,
-    ListFilter, Permission, PlanId, ProjectKey, TaskState, TenantId, Timestamp, Tool, ToolAnnotations, ToolContext,
-    ToolError, ToolSource, ToolSpec, redact,
+    ListFilter, Permission, PlanId, ProjectKey, TaskKey, TaskState, TenantId, Timestamp, Tool, ToolAnnotations,
+    ToolContext, ToolError, ToolSource, ToolSpec, redact,
 };
 use zorix_hub::Hub;
 use zorix_projects::{ProjectService, TaskView};
@@ -85,6 +85,7 @@ enum Op {
     WorkflowsGet,
     ProjectsList,
     ProjectsBoard,
+    ProjectsTask,
     WorkersList,
     IntegrationsList,
     ProvidersList,
@@ -98,7 +99,7 @@ enum Op {
 }
 
 impl Op {
-    const ALL: [Op; 19] = [
+    const ALL: [Op; 20] = [
         Op::Describe,
         Op::AgentsList,
         Op::AgentsGet,
@@ -108,6 +109,7 @@ impl Op {
         Op::WorkflowsGet,
         Op::ProjectsList,
         Op::ProjectsBoard,
+        Op::ProjectsTask,
         Op::WorkersList,
         Op::IntegrationsList,
         Op::ProvidersList,
@@ -131,6 +133,7 @@ impl Op {
             Op::WorkflowsGet => "workflows.get",
             Op::ProjectsList => "projects.list",
             Op::ProjectsBoard => "projects.board",
+            Op::ProjectsTask => "projects.task",
             Op::WorkersList => "workers.list",
             Op::IntegrationsList => "integrations.list",
             Op::ProvidersList => "providers.list",
@@ -162,6 +165,7 @@ impl Op {
             Op::TeamsGet => (one("team", "The team's slug."), &["team"]),
             Op::WorkflowsGet => (one("workflow", "The workflow's slug."), &["workflow"]),
             Op::ProjectsBoard => (one("project", "The project's key."), &["project"]),
+            Op::ProjectsTask => (one("task", "The task's key, such as SITE-3."), &["task"]),
             Op::RunsGet | Op::RunsTree => (one("run", "The run's id."), &["run"]),
             Op::Report => {
                 let days = json!({
@@ -210,6 +214,8 @@ pub fn platform_tools(platform: Weak<Platform>) -> Vec<Arc<dyn Tool>> {
             spec.source = ToolSource::Builtin;
             // Stated on the tool as well as checked in the call, so the policy refuses a run without it.
             spec.required_permissions = vec![Permission::new(Action::Read, PLATFORM)];
+            // No other run is shown it.
+            spec.reserved = true;
             spec.timeout_ms = 30_000;
             spec.annotations = ToolAnnotations::safe_read();
             Arc::new(ReadTool { platform: platform.clone(), op, spec }) as Arc<dyn Tool>
@@ -407,6 +413,7 @@ impl Platform {
             Op::WorkflowsGet => self.workflow(word(args, "workflow")?).await,
             Op::ProjectsList => self.project_list().await,
             Op::ProjectsBoard => self.board(word(args, "project")?).await,
+            Op::ProjectsTask => self.task(word(args, "task")?).await,
             Op::WorkersList => self.worker_list().await,
             Op::IntegrationsList => self.integrations().await,
             Op::ProvidersList => self.provider_list(),
@@ -546,6 +553,54 @@ impl Platform {
         out["key"] = json!(project.key.to_string());
         out["name"] = json!(clean(&project.name, SHORT));
         out["description"] = json!(data("project.description", &project.description, SHORT * 4));
+        Ok(out)
+    }
+
+    /// One task as it is stored. Reading it moves nothing: the runs of tasks are read when a screen or a plan asks.
+    async fn task(&self, key: &str) -> Result<Value, ToolError> {
+        let key: TaskKey = key.parse().map_err(failed)?;
+        let detail = self.projects.stored_task(&key).await.map_err(because)?;
+        let task = &detail.task.task;
+        let mut out = task_row(&detail.task);
+        out["description"] = json!(data("task.description", &task.description, LONG));
+        out["progress"] = json!(task.progress);
+        out["start"] = plain(&task.start);
+        out["depends_on"] = json!(task.depends_on.iter().map(ToString::to_string).collect::<Vec<_>>());
+        let links: Vec<Value> = task.links.iter().map(|l| json!(data("task.link", &l.url, ENTRY))).collect();
+        let (links, links_over) = fit(links, PART_BYTES);
+        // The newest of each come first, so what is left out is the oldest.
+        let runs = task.runs.iter().rev().map(|run| {
+            json!({
+                "execution": run.execution.to_string(),
+                "outcome": plain(&run.outcome),
+                "started_at": when(run.started_at),
+                "ended_at": run.ended_at.map(when),
+                "note": run.note.as_ref().map(|n| data("task.note", n, SHORT)),
+                "reason": run.reason.as_ref().map(|r| data("run.failure", r, SHORT)),
+                "cost_micros": run.cost_micros,
+            })
+        });
+        let (runs, runs_over) = fit(runs.collect(), PART_BYTES);
+        let delivered = task.deliverables.iter().rev().map(|d| {
+            json!({
+                "kind": plain(&d.kind),
+                "title": data("task.deliverable", &d.title, SHORT),
+                "body": data("task.deliverable", &d.body, SHORT * 4),
+                "at": when(d.at),
+                "execution": d.execution.map(|e| e.to_string()),
+            })
+        });
+        let (delivered, delivered_over) = fit(delivered.collect(), PART_BYTES);
+        let history = detail
+            .events
+            .iter()
+            .map(|event| json!({"at": when(event.at), "what": definition("task.history", &event.kind, SHORT * 2)}));
+        let (history, history_over) = fit(history.collect(), PART_BYTES);
+        out["links"] = Value::Array(links);
+        out["runs"] = Value::Array(runs);
+        out["deliverables"] = Value::Array(delivered);
+        out["history"] = Value::Array(history);
+        out["omitted"] = json!(links_over + runs_over + delivered_over + history_over);
         Ok(out)
     }
 

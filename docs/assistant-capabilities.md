@@ -95,8 +95,7 @@ Tasks of a project, for you, an agent or a team, with priority, dates and what t
 
 | Read tool | Returns |
 | --- | --- |
-| `tasks.list` | The tasks of a project: key, title, state, priority, who has it and what it waits for. |
-| `tasks.get` | One task with its description, notes, runs and deliverables. |
+| `projects.task` | One task with its description, runs, deliverables and history. |
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |

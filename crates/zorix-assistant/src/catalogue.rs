@@ -189,10 +189,7 @@ pub const CAPABILITIES: &[Capability] = &[
         id: "tasks",
         title: "Tasks",
         what: "Tasks of a project, for you, an agent or a team, with priority, dates and what they wait for.",
-        read_tools: &[
-            ("tasks.list", "The tasks of a project: key, title, state, priority, who has it and what it waits for."),
-            ("tasks.get", "One task with its description, notes, runs and deliverables."),
-        ],
+        read_tools: &[("projects.task", "One task with its description, runs, deliverables and history.")],
         operations: &[
             op(
                 "create_task",
