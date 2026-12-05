@@ -388,6 +388,7 @@ fn run(
                     crate::memory::scrub(&tx, &[operation_key(execution)])?;
                 }
                 tx.execute("DELETE FROM operations WHERE execution_id = ?1", params![id]).map_err(storage)?;
+                tx.execute("DELETE FROM plans WHERE proposed_by = ?1", params![id]).map_err(storage)?;
                 tx.execute("DELETE FROM executions WHERE id = ?1", params![id]).map_err(storage)?;
             } else {
                 // What was in an attached file is bulky and may be private; the run keeps that the file was given, and its name and size.
@@ -570,6 +571,7 @@ fn erase_one(tx: &Db, tenant: &TenantId, id: &str) -> Result<()> {
         tx.execute(&format!("DELETE FROM {table} WHERE execution_id = ?1"), params![id]).map_err(storage)?;
     }
     tx.execute("DELETE FROM tree_notes WHERE root = ?1", params![id]).map_err(storage)?;
+    tx.execute("DELETE FROM plans WHERE proposed_by = ?1", params![id]).map_err(storage)?;
     tx.execute("UPDATE memory_changes SET execution_id = NULL WHERE execution_id = ?1", params![id])
         .map_err(storage)?;
     tx.execute("UPDATE learning_runs SET error = NULL WHERE execution_id = ?1", params![id]).map_err(storage)?;
