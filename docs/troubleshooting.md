@@ -124,6 +124,14 @@ Use another way to reach the same model, or add it as a custom provider if it ha
 Start it with `ollama serve` and fetch a model that supports tools, for example `ollama pull qwen3:1.7b`. `zorix provider test ollama`
 checks the connection. A model without tool support is skipped by routes that need tools.
 
+## Chinese shows empty boxes on Linux
+
+ZORIX uses the fonts of the system for 简体中文 (PingFang SC on macOS, Microsoft YaHei on Windows, Noto Sans CJK SC elsewhere) and ships none. On a Linux with no Chinese font, install one (`sudo apt install fonts-noto-cjk`, or your distribution's `noto-cjk`) and restart the app.
+
+## I changed the language and some words are still in English
+
+Names you wrote (agents, projects, notes), what a model answered and what a program or the operating system said are shown as they are. An agent, team or workflow you made from a template before you changed language keeps the name it was given then. The command line and the logs are in English.
+
 ## Keychain unavailable
 
 On Linux the keychain needs a running Secret Service (GNOME Keyring or KWallet). Without one, use an environment variable

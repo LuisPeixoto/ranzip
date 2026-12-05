@@ -192,7 +192,7 @@ An agent's definition says [how freely it works](agents.md#what-it-may-do-withou
 ## Text and languages
 
 Every sentence a person reads is in one catalogue, `apps/desktop/src/lib/i18n/messages.en.ts`, and reaches the screen through `t("key")`; no component holds a sentence of its own. English is the source, and the fallback for any key
-another language lacks. A message is a sentence with `{placeholders}`, or its plural forms for a message that counts something (`{ one: "{count} task", other: "{count} tasks" }`, chosen by the language's own plural rules, so a language with three
+another language lacks. The app speaks **English, Português (Brasil), Español and 简体中文**, and follows the system's language until you choose one in **Settings › Appearance**. A message is a sentence with `{placeholders}`, or its plural forms for a message that counts something (`{ one: "{count} task", other: "{count} tasks" }`, chosen by the language's own plural rules, so a language with three
 forms only needs its own). Money, numbers, percentages, dates, times, weekdays, lists and sizes go through `fmt` (`Intl` in the active language), never through a hand-written helper, and a duration or a relative time is a message too (`format.min`, `format.hMin`).
 
 ```svelte
@@ -207,11 +207,13 @@ forms only needs its own). Money, numbers, percentages, dates, times, weekdays, 
 - **A test keeps the catalogue honest:** every message is used somewhere (no dead sentences), a message with plural forms has `other` and only plural categories, and the pseudo-locale touches every message.
 - **The pseudo-locale `en-XA`** shows each sentence accented and about 40 % longer (`[Çáñçél···]`), so a layout that cuts a longer language, and any text that skipped the catalogue, is plain to see. Turn it on with `localStorage.setItem("zorix.locale", "en-XA")`
   and reload, or build with `VITE_START_LOCALE=en-XA`.
-- **The language is read once, when the app starts,** and a change reloads the window; nothing is reactive, so any module may call `t` while it is being set up. This version has English and the pseudo-locale; the translations and the language picker are
-  [Phase 17](roadmap.md#phase-17--interface-and-languages--v0170).
+- **The language is read once, when the app starts,** and a change reloads the window (runs carry on: the engine is in the program, not the window); nothing is reactive, so any module may call `t` while it is being set up. The system's language is answered with the closest the app has (`pt-PT` with Português (Brasil), `es-MX` with Español, `zh-Hans-SG` with 简体中文), and Traditional Chinese is not answered with Simplified.
+- **Languages** ([ADR-0089](adr/0089-languages.md), [translating](translating.md)): each is two files, `messages.<code>.ts` and `backend.<code>.ts`, typed so that a missing key does not compile, and `node tools/check-translations.mjs` (CI) checks the same keys, placeholders, plural forms, copied `` `commands` ``, the glossary and that a translation was not made from older English. Portuguese counts nothing in the plural (`0 tarefas`).
+- **Chinese uses the system's fonts** (PingFang SC, Microsoft YaHei, Noto Sans CJK SC); none is shipped. Text is never slanted for it.
+- **On macOS** the menu bar is written in the language, and file dialogs and the menu of a text field follow it the next time the app opens (it writes its own language preference, only for a bundled app, and only removes one it wrote).
 - **Errors have codes.** A failed command rejects with `{ code, args, message }`; `errorText` writes the sentence from `reason.<code>` and shows the English `message` for a code it does not know. The list of codes is generated from the backend (`crates/zorix-core/reasons.json`) and a test compares it with the catalogue. Validation sentences travel as English under the codes `invalid`, `missing` and `message`, and the interface writes them in the person's language where it shows them.
 - **What the backend says** (validation, why a call waits for approval, what it would do, why a run failed) is recognised in `lib/i18n/backend.en.ts`, a table generated from the Rust sources, and written again by `said()`; English stays exactly as it came ([ADR-0088](adr/0088-translating-what-the-backend-says.md)). After writing or changing such a sentence, run `node tools/backend-sentences.mjs`; CI fails when the table is stale.
-- **The text was moved by a program** ([ADR-0040](adr/0040-interface-text-and-error-reasons.md)), so its keys and some placeholder names (`value`, `value2`) are mechanical. Phase 17 reads every message with its context before it is translated.
+- **The text was moved by a program** ([ADR-0040](adr/0040-interface-text-and-error-reasons.md)), so its keys and some placeholder names (`value`, `value2`) are mechanical. Phase 17 read every message with its context, turned the pieces of a sentence into whole sentences with named values (`Rich` draws the marked parts), and put what was not text (classes, selectors, key names) back in the code.
 
 ## Projects (version 0.8)
 
