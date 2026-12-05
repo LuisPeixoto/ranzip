@@ -165,7 +165,13 @@
     "components/ScreenKeyCommand/README.md",
     "components/ScreenKeyCommand/preview.html",
     "components/ScreenCatalogueUpdate/README.md",
-    "components/ScreenCatalogueUpdate/preview.html"
+    "components/ScreenCatalogueUpdate/preview.html",
+    "components/PlanCard/README.md",
+    "components/PlanCard/preview.html",
+    "components/ScreenAssistant/README.md",
+    "components/ScreenAssistant/preview.html",
+    "components/ScreenAssistantPanel/README.md",
+    "components/ScreenAssistantPanel/preview.html"
   ],
   "libraries": [],
   "components": [
@@ -253,6 +259,11 @@
       "name": "DelegationCard",
       "group": "Runs",
       "summary": "One call to agents.delegate: who was asked, their state, steps, share of the cost, and their answer."
+    },
+    {
+      "name": "PlanCard",
+      "group": "Runs",
+      "summary": "A change the assistant proposes: reused, created, changed, what still asks, and one answer bound to its fingerprint."
     },
     {
       "name": "DiffView",
@@ -371,6 +382,18 @@
       "name": "ScreenAgents",
       "group": "Screens",
       "summary": "The gallery of agents: face, version, model, eval score, tools, and the last thing each did.",
+      "page": true
+    },
+    {
+      "name": "ScreenAssistant",
+      "group": "Screens",
+      "summary": "The start screen: a conversation that reads the platform and proposes plans you approve.",
+      "page": true
+    },
+    {
+      "name": "ScreenAssistantPanel",
+      "group": "Screens",
+      "summary": "The assistant in a drawer from any screen, knowing where you are.",
       "page": true
     },
     {

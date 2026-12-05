@@ -38,6 +38,7 @@ export interface ChatBubbleProps { role: 'user' | 'agent'; agent?: string; versi
 export interface ComposerProps { value: string; placeholder?: string; model?: string; onsend: (text: string) => void; }
 export interface ToolCallCardProps { tool: string; state: 'running' | 'done' | 'failed' | 'refused' | 'waiting'; args?: unknown; result?: string; ms?: number; }
 export interface ApprovalCardProps { tool: string; args: unknown; reason: string; fingerprint: string; origin?: string; onapprove: () => void; onrefuse: () => void; }
+/** v4 */ export interface PlanCardProps { title: string; summary: string; state: 'proposed' | 'applying' | 'waiting' | 'done' | 'failed' | 'stopped' | 'rejected' | 'replaced'; sections: { label: string; rows: { icon: string; title: string; detail: string; state?: string }[] }[]; fingerprint: string; onapprove?: () => void; onreject?: () => void; onstop?: () => void; }
 export interface DelegationCardProps { children: { agent: string; task: string; state: string; steps: number; cost: number; share: number }[]; onopen?: (id: string) => void; row?: Snippet; }
 export interface TreeViewProps { root: unknown; selected?: string; now?: number; onselect?: (id: string) => void; }
 export interface VersionTimelineProps { versions: { n: number; note: string; by: string; at: string; score?: number }[]; current: number; }
