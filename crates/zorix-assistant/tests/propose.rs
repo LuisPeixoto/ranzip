@@ -9,7 +9,7 @@ use zorix_assistant::propose::{ProposeError, Proposed, plan_grants, plan_tool};
 use zorix_assistant::tools::platform_grants;
 use zorix_core::plan::{Operation, PlanDraft, PlanStatus, PlanStore, Sensitivity};
 use zorix_core::{ConversationId, ExecutionId, Grants, ProjectKey, TaskState, TenantId, WorkflowSlug, WorkflowSpec};
-use zorix_projects::{Move, NewTask, ProjectFields};
+use zorix_projects::{Move, NewProject, NewTask, ProjectFields};
 use zorix_workforce::NewWorker;
 
 fn chat(name: &str) -> ConversationId {
@@ -415,4 +415,32 @@ async fn a_task_put_to_work_by_an_earlier_step_is_working_for_the_later_ones() {
     .await;
     assert_eq!(held.plan.steps[3].sensitivity, [Sensitivity::Spends]);
     assert_eq!(held.plan.steps[4].sensitivity, [Sensitivity::Spends], "it was waiting for this");
+}
+
+#[tokio::test]
+async fn what_the_projects_would_refuse_is_refused_when_proposed() {
+    let w = with_writer().await;
+    let new: NewProject = serde_json::from_value(json!({"key": "OPS", "name": "Ops", "start": "2027-03-01"})).unwrap();
+    w.projects.create_project(new, None).await.unwrap();
+    let key = ProjectKey::new("OPS").unwrap();
+    let new: NewTask = serde_json::from_value(json!({"title": "Look", "start": "2027-03-10"})).unwrap();
+    w.projects.add_task(&key, new, None).await.unwrap();
+    for step in [
+        json!({"op": "update_task", "task": "OPS-1", "due": "2027-03-09"}),
+        json!({"op": "update_project", "project": "OPS", "due": "2027-02-01"}),
+    ] {
+        let said = problems(&w, std::slice::from_ref(&step)).await;
+        assert!(said.contains("before it starts"), "{step}: {said}");
+    }
+    let said = problems(
+        &w,
+        &[
+            json!({"op": "create_task", "project": "OPS", "title": "Run",
+                "assignee": {"type": "agent", "slug": "writer"}}),
+            json!({"op": "move_task", "task": {"step": 0}, "state": "in_progress"}),
+            json!({"op": "update_task", "task": {"step": 0}, "assignee": {"type": "you"}}),
+        ],
+    )
+    .await;
+    assert!(said.contains("Step 2") && said.contains("run going"), "{said}");
 }
