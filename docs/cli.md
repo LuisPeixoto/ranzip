@@ -52,6 +52,46 @@ must be one the agent may use. `--instructions` cannot be combined with it. The 
 their approvals in the same terminal, and the progress of each sub-run is printed under its agent with `↳`. Without `ask`, a run whose sub-run needs a person exits with code 3 and says
 `zorix approve ROOT`.
 
+### `zorix assistant <PROMPT> [--conversation ID] [--model M] [--local-only] [--attach FILE]`
+
+Asks the built-in assistant. It reads your ZORIX (agents, teams, workflows, projects, tasks, workers, integrations,
+runs and memory) and cannot change anything: what would change something comes back as a **plan**, printed after the
+answer, that waits for you. The answer goes to standard output; progress and the plan go to standard error. With
+`--json` each line is one value, and a proposed plan is a line of type `plan`. `--conversation` goes on with an earlier
+question, to ask for changes to a plan, for example. The model is `--model`, else the `assistant.model` setting, else the
+`default` alias. `--attach` and `--idempotency-key` work as for `run`.
+
+### `zorix plan list [--conversation ID] [--open]` and `zorix plan show <ID>`
+
+`list` shows plans, newest first. `show` prints everything a plan would do, to standard output: every field of every step, with a step that
+points at another named by the number on the screen; the whole definition a ready-made agent or workflow brings, skills
+included; the stored definition of a workflow a step publishes, turns on or runs; why a step asks again; and which steps
+of a published workflow act without asking. ZORIX breaks the lines itself, writes out the characters that could draw on
+the terminal, hide or reorder text, and counts long runs of blanks and of one repeated line instead of printing them (it
+writes for a terminal of 80 columns or more). Both commands only read, so
+they work while the app is open.
+
+### `zorix plan approve <ID> [--no-wait]`, `reject <ID>` and `stop <ID>`
+
+`approve` shows the plan, then a line for each step and any plan of the same conversation that approving it would end,
+asks, and applies what you approved, bound to the fingerprint of exactly what was shown. It needs **you at a terminal**,
+reading and typing: there is no `--yes`, and a pipe or a script is refused. The runs this answer starts are followed
+until they end, unless `--no-wait` is given; those still going afterwards continue with `zorix recover`. `reject` refuses
+a proposed plan and `stop` ends one that is being applied; neither needs a terminal. Like every command that writes, they
+need the data folder to themselves: while the app is open, answer or stop the plan there.
+
+### `zorix plan step approve <ID> <STEP>` and `zorix plan step refuse <ID> <STEP>`
+
+Approving a plan does not cover its sensitive steps: deleting, widening what an agent may reach or do, connecting,
+spending, unattended triggers, a worker's autonomy or budget. Each waits for its own answer, numbered as `plan show`
+writes it. Approving one needs a terminal; refusing one does not, and the plan goes on without it and without what
+depends on it.
+
+`approve` and the `step` commands exit 0 when the plan is done, 3 while something waits for you, 1 when the plan or a run
+it started failed or the command was refused, 4 when it was stopped while being applied, and 5 when you paused a run
+it was following (Ctrl-C). `reject` and `stop` exit 0
+when they did what you asked.
+
 ### `zorix list [--state STATE] [--agent NAME] [--all] [--limit N]`
 
 Executions, newest first. Only **root** runs are listed; `--all` adds the sub-runs (marked `↳`).
@@ -315,6 +355,7 @@ Lists the tools ZORIX has (built in, memory, the native integrations and the san
 
 ## One program at a time
 
-Commands that run work (`run`, `approve`, `deny`, `resume`, `cancel`, `recover`) lock the data folder. If another
+Commands that run work (`run`, `approve`, `deny`, `resume`, `cancel`, `recover`, `assistant`, `plan approve`, `plan reject`,
+`plan stop`, `plan step …`) lock the data folder. If another
 ZORIX program (the desktop app, another terminal) holds it, they fail with *"Another ZORIX program is using the data
-folder"*. Commands that change integrations (`mcp add`, `enable`, `review`, `tools`, `login`, `connect add`, `sandbox install`…) lock it too. Reading commands (`list`, `show`, `events`, `tools`, `mcp list`, `mcp catalog`, `connect list`) and `mcp serve` without `--allow-runs` never lock.
+folder"*. Commands that change integrations (`mcp add`, `enable`, `review`, `tools`, `login`, `connect add`, `sandbox install`…) lock it too. Reading commands (`list`, `show`, `events`, `tools`, `mcp list`, `mcp catalog`, `connect list`, `plan list`, `plan show`) and `mcp serve` without `--allow-runs` never lock.

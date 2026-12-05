@@ -52,6 +52,11 @@ pub enum Command {
     Replay(ReplayArgs),
     /// Continue executions that a crash or a closed terminal left in the middle of a step.
     Recover(RecoverArgs),
+    /// Ask the assistant, which reads your ZORIX and proposes a plan for whatever would change it.
+    Assistant(AssistantArgs),
+    /// Plans the assistant proposed: read them, approve or refuse them, and follow what they do.
+    #[command(subcommand)]
+    Plan(PlanCommand),
     /// List the built-in tools.
     Tools,
     /// List the models ZORIX knows, or (with --available) ask each provider what it offers.
@@ -2240,6 +2245,101 @@ pub enum ReplayMode {
     Recorded,
     /// The tools run again.
     Live,
+}
+
+/// Options for `assistant`.
+#[derive(Debug, Args)]
+pub struct AssistantArgs {
+    /// What you want to know or have done, in plain words.
+    #[arg(value_parser = parse_prompt)]
+    pub prompt: String,
+
+    #[command(flatten)]
+    pub model: ModelArgs,
+
+    /// Go on with an earlier conversation of the assistant.
+    #[arg(long, value_parser = parse_conversation, value_name = "ID")]
+    pub conversation: Option<zorix_core::ConversationId>,
+
+    /// Give it a file to read, as `run --attach` does. Repeat for more.
+    #[arg(long = "attach", value_name = "FILE")]
+    pub attach: Vec<PathBuf>,
+
+    /// Asking again with the same key returns the same run instead of making a new one.
+    #[arg(long, value_name = "KEY", value_parser = parse_key)]
+    pub idempotency_key: Option<String>,
+}
+
+/// What `zorix plan` does.
+#[derive(Debug, Subcommand)]
+pub enum PlanCommand {
+    /// List plans, newest first.
+    List(PlanListArgs),
+    /// Show everything a plan would do.
+    Show(PlanIdArg),
+    /// Say yes to a plan, after reading it, and apply it. Needs you at a terminal.
+    Approve(PlanGoArgs),
+    /// Say no to a plan.
+    Reject(PlanIdArg),
+    /// Stop a plan: nothing more of it is applied.
+    Stop(PlanIdArg),
+    /// Answer a step that waits for you.
+    #[command(subcommand)]
+    Step(PlanStepCommand),
+}
+
+/// What `zorix plan step` does.
+#[derive(Debug, Subcommand)]
+pub enum PlanStepCommand {
+    /// Allow a waiting step, after reading it. Needs you at a terminal.
+    Approve(PlanStepArgs),
+    /// Refuse a waiting step. What depends on it is left out, and the rest goes on.
+    Refuse(PlanStepArgs),
+}
+
+/// A plan.
+#[derive(Debug, Args)]
+pub struct PlanIdArg {
+    /// The plan's id.
+    pub id: zorix_core::PlanId,
+}
+
+/// Options for `plan list`.
+#[derive(Debug, Args)]
+pub struct PlanListArgs {
+    /// Only those of this conversation.
+    #[arg(long, value_parser = parse_conversation, value_name = "ID")]
+    pub conversation: Option<zorix_core::ConversationId>,
+    /// Only those that still want something.
+    #[arg(long)]
+    pub open: bool,
+}
+
+/// Options for `plan approve`.
+#[derive(Debug, Args)]
+pub struct PlanGoArgs {
+    /// The plan's id.
+    pub id: zorix_core::PlanId,
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// Do not wait for the runs the plan starts.
+    #[arg(long)]
+    pub no_wait: bool,
+}
+
+/// Options for `plan step approve` and `plan step refuse`.
+#[derive(Debug, Args)]
+pub struct PlanStepArgs {
+    /// The plan's id.
+    pub id: zorix_core::PlanId,
+    /// The number of the step, as `plan show` writes it.
+    #[arg(value_parser = clap::value_parser!(u32).range(1..))]
+    pub step: u32,
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// Do not wait for the runs the plan starts.
+    #[arg(long)]
+    pub no_wait: bool,
 }
 
 /// Options for `recover`.

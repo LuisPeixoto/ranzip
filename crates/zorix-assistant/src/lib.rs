@@ -8,3 +8,4 @@ pub mod propose;
 pub mod runtime;
 mod shape;
 pub mod tools;
+pub mod view;
