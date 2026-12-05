@@ -8317,6 +8317,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "zorix-assistant"
+version = "0.17.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "zorix-core",
+]
+
+[[package]]
 name = "zorix-bench"
 version = "0.17.0"
 dependencies = [
