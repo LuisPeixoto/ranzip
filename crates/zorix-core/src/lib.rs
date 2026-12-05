@@ -24,6 +24,7 @@ pub mod model;
 pub mod org;
 pub mod permission;
 pub mod picture;
+pub mod plan;
 pub mod policy;
 pub mod ports;
 pub mod project;
@@ -70,8 +71,8 @@ pub use execution::{
 };
 pub use ids::{
     AgentId, ApprovalId, AskId, ConnectionId, ConversationId, EvalCaseId, EvalRunId, ExecutionId, IdError,
-    KnowledgeRootId, McpServerId, MemoryId, OrgReportId, ProjectId, TaskId, TenantId, ToolCallId, WaitId, WorkflowId,
-    WorkflowRunId,
+    KnowledgeRootId, McpServerId, MemoryId, OrgReportId, PlanId, ProjectId, TaskId, TenantId, ToolCallId, WaitId,
+    WorkflowId, WorkflowRunId,
 };
 pub use integrations::{
     Connection, ConnectionKind, ConnectionPatch, ConnectionTest, EnvValue, EnvVar, HttpAuth, IntegrationStore,

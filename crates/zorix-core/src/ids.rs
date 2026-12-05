@@ -204,6 +204,10 @@ uuid_id!(
     /// Identifies one weekly plan or report a virtual manager wrote.
     OrgReportId
 );
+uuid_id!(
+    /// Identifies one plan the assistant proposed (ADR-0090).
+    PlanId
+);
 
 slug_id!(
     /// The organisation (or the local user) that owns an execution. Data never crosses tenants.
