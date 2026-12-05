@@ -28,9 +28,9 @@ Reusable AI workers with instructions, a model, tools, access, a permission leve
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `create_agent` | Makes a new agent. | When its access writes or reaches outside ZORIX, its tools can change or reach things, or its level is above Careful |
-| `agent_from_template` | Makes an agent from a ready-made one, with its skills. | When what the template brings widens access or raises the level |
-| `update_agent` | Changes an agent. What is left out stays; lists replace the whole list. | When it adds access or tools, raises the level, or rewrites the instructions of an agent that acts without asking |
+| `create_agent` | Makes a new agent. | When its access writes or reaches outside ZORIX, its tools can change or reach things, its level is above Careful, or a workflow that is on already names it |
+| `agent_from_template` | Makes an agent from a ready-made one, with its skills. | When what the template brings widens access or raises the level, or a workflow that is on already names it |
+| `update_agent` | Changes an agent. What is left out stays; lists replace the whole list. | When it adds access or tools, raises the level, rewrites the instructions of an agent that acts without asking (itself or through its team), or changes the instructions or model of one that a workflow that is on runs |
 | `archive_agent` | Hides an agent and keeps its history. | Always |
 | `delete_agent` | Deletes an archived agent for good. | Always |
 
@@ -47,8 +47,8 @@ A lead agent and the members it may ask to do part of the work.
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `create_team` | Makes a team from agents that exist or that earlier steps make. | No |
-| `update_team` | Changes a team. The list of members replaces the whole list. | No |
+| `create_team` | Makes a team from agents that exist or that earlier steps make. | When a workflow that is on already names it |
+| `update_team` | Changes a team. The list of members replaces the whole list. | When it changes the lead or adds a member |
 | `delete_team` | Deletes a team. Its agents stay. | Always |
 
 - Members never get more than their own access, whatever the lead asks.
@@ -67,7 +67,7 @@ Triggers (by hand, a schedule, a webhook, an event) and steps with agents, teams
 | `create_workflow` | Makes a workflow as a draft. | No |
 | `workflow_from_template` | Makes a draft from a ready-made workflow. | No |
 | `update_workflow` | Replaces a workflow's draft. What runs does not change until it is published. | No |
-| `publish_workflow` | Publishes the draft as the next version. | When the workflow is on, or the version has steps that act without asking |
+| `publish_workflow` | Publishes the draft as the next version. | When the workflow is on or another that is on runs it, or the version has steps that act without asking |
 | `enable_workflow` | Turns a workflow's triggers on or off. | When it turns them on, because the workflow then runs with nobody watching |
 | `delete_workflow` | Deletes a workflow. | Always |
 
@@ -84,8 +84,8 @@ Work grouped under a key, with a manager that plans and a board of tasks.
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `create_project` | Makes a project. Its key starts the keys of its tasks and is never reused. | No |
-| `update_project` | Changes a project. What is left out stays. | No |
+| `create_project` | Makes a project. Its key starts the keys of its tasks and is never reused. | When its manager plans on a schedule |
+| `update_project` | Changes a project. What is left out stays. | When it changes the manager |
 
 - A key is 2 to 5 capital letters or digits and starts with a letter.
 
@@ -100,9 +100,9 @@ Tasks of a project, for you, an agent or a team, with priority, dates and what t
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `create_task` | Makes a task in the Backlog. | No |
+| `create_task` | Makes a task in the Backlog. | When it starts a workflow that watches the project |
 | `update_task` | Changes a task: title, description, priority, who has it, dates and what it waits for. | When it gives a task in progress to an agent or a team, or lets a waiting run start |
-| `move_task` | Moves a task to another state. | When it moves to In progress, which starts the run of an agent or a team, or lets a waiting run start |
+| `move_task` | Moves a task to another state. | When it moves to In progress, which starts the run of an agent or a team, lets a waiting run start, or starts a workflow that watches the project |
 | `comment_task` | Leaves a note on a task. | No |
 | `delete_task` | Deletes a task. | Always |
 
@@ -118,7 +118,7 @@ Agents and teams hired as workers, with a role, a department, a manager, autonom
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `hire_worker` | Makes an agent or a team a worker of the organisation. | When its autonomy is above Ask, or it is given a weekly budget |
+| `hire_worker` | Makes an agent or a team a worker of the organisation. | When its autonomy is above Ask or it is given a weekly budget, or a team gets more freedom or money than its lead had |
 | `edit_worker` | Changes a worker. What is left out stays. | When autonomy above Ask grows, the budget grows, or fewer calls always ask |
 
 - Use a department that workers.list shows.

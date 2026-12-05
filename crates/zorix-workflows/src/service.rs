@@ -583,12 +583,17 @@ impl WorkflowService {
         self.add_template_as(id, &TemplateWords::default()).await
     }
 
-    /// [`add_template`](Self::add_template), calling the workflow what the person's language calls it.
-    pub async fn add_template_as(&self, id: &str, words: &TemplateWords) -> Result<Workflow> {
+    /// The file of a starter.
+    pub fn template_file(id: &str) -> Result<WorkflowFile> {
         let (_, text) = TEMPLATES.iter().find(|(name, _)| *name == id).ok_or_else(|| {
             Error::Missing(format!("There is no starter called {id}. `zorix workflow templates` lists them."))
         })?;
-        let mut file = WorkflowFile::parse(text)?;
+        WorkflowFile::parse(text)
+    }
+
+    /// [`add_template`](Self::add_template), calling the workflow what the person's language calls it.
+    pub async fn add_template_as(&self, id: &str, words: &TemplateWords) -> Result<Workflow> {
+        let mut file = Self::template_file(id)?;
         words.apply(&mut file.workflow.name, &mut file.workflow.description);
         self.create(file.slug, file.workflow).await
     }
