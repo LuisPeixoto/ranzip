@@ -119,7 +119,10 @@ Continue a paused execution and follow it.
 ### `zorix recover [--no-wait]`
 
 Continue executions that a crash or a closed terminal left in the middle of a step. Executions whose last tool call may
-not be repeated are put in `waiting_for_approval` with an explanation. See [persistence](persistence.md#recovery).
+not be repeated are put in `waiting_for_approval` with an explanation. Plans of the assistant that a person approved and
+that were being applied are taken up again; a step that may already have happened is not repeated without being checked.
+A plan that only waits for you is left as it is. The command exits 1 when a plan fails or cannot be taken up, and says
+which; `--json` lists them under `plans` and `plans_not_taken_up`. See [persistence](persistence.md#recovery).
 
 ### `zorix models [--available] [enable <PROVIDER/MODEL> | disable <PROVIDER/MODEL>]`
 
@@ -233,7 +236,7 @@ Say what the run would probably cost and how long it would take, without startin
 
 ### `zorix settings …`
 
-`show` and `set <KEY> <VALUE>`. The keys are `context.summaries` (on or off), `retention.days` (a number of days from 1 to 3650, or `off` to keep runs for ever), `retention.mode` (`compact` or `delete`), `telemetry.endpoint` (an `https://` address, or `http://` for a collector on this computer, or `off`), `telemetry.header` (`Name: value`, kept in the system keychain, or `off`) and `knowledge.ocr` (on or off; turning it on downloads the two OCR models once and checks them before the setting is saved, see [reading scans](knowledge.md#reading-scans)). A value that makes no sense is refused with a sentence and changes nothing. `--json` on `show` prints the whole record.
+`show` and `set <KEY> <VALUE>`. The keys are `context.summaries` (on or off), `retention.days` (a number of days from 1 to 3650, or `off` to keep runs for ever), `retention.mode` (`compact` or `delete`), `telemetry.endpoint` (an `https://` address, or `http://` for a collector on this computer, or `off`), `telemetry.header` (`Name: value`, kept in the system keychain, or `off`), `knowledge.ocr` (on or off; turning it on downloads the two OCR models once and checks them before the setting is saved, see [reading scans](knowledge.md#reading-scans)), `assistant.model` (a model, or `off` for the default), `assistant.max_steps` (1 to 100 model steps for one answer of the assistant) and `assistant.max_cost` (dollars for one answer, or `off`). A value that makes no sense is refused with a sentence and changes nothing. `--json` on `show` prints the whole record.
 
 ### `zorix retention …`
 
