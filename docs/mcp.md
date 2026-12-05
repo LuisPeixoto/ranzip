@@ -204,6 +204,27 @@ example `--allow 'skill.*' --allow-access code:python`. `zorix.status` and `zori
 ([teams](teams.md)). The same `--allow` flags apply to the lead and, intersected, to every sub-run. `zorix.status` reports `sub_runs` (state, agent, cost) so a client can show
 progress; an approval asked by a sub-run is listed on the run you started, and answered like any other.
 
+**The assistant.** `--allow-assistant` (with `--allow-runs`) adds ZORIX's own assistant:
+
+| Tool | What it does |
+|---|---|
+| `zorix.assistant` `{prompt, conversation?, wait_seconds?}` | Asks the assistant. Answers like `zorix.run`, plus the conversation (pass it back to go on) and the plans it proposed, written as `zorix plan show` writes them. |
+| `zorix.plans` `{plan_id?}` | The newest 20 plans of this server's conversations, or one of them whole, with its hash. |
+| `zorix.answer_plan` `{plan_id, hash, approve}` | Only with `--allow-approvals`. Passes your yes or no to a whole plan. |
+
+Think before giving this flag. The assistant **reads everything in ZORIX**: agents and their instructions, teams, workflows,
+tasks, runs, memory and what waits for you, and what it answers goes to the client, which `zorix.agents` alone would never
+show it. It changes nothing by itself: it has no tool that writes. The server's `--allow` flags do not narrow what it reads
+or what a plan may set up; `--model` chooses its model. A client continues, and passes answers to, **only the
+conversations this server started**. `--allow-read-runs` also lets it read the plans of the others, never write into them
+or answer them. Without that flag, a plan that is not its own gets the same refusal as one that does not exist.
+
+To approve, `zorix.answer_plan` first puts the **whole plan** to you through the client, headed by a line for each step, and
+says which running plan an approval would replace. A plan longer than 4,000 characters is approved in ZORIX (it can still
+be refused here, on a question that shows its beginning). Your yes
+covers what the plan lists, **never the steps that ask again** (deleting, widening access, connecting, spending, unattended
+triggers): those are answered only in ZORIX, with `zorix plan step approve` or the app, once this server has stopped.
+
 ## Troubleshooting
 
 - **"Sign in"** on a card, or `needs sign-in` in `zorix mcp tools`: `zorix mcp login <name>`.
