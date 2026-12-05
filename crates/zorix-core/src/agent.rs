@@ -1172,6 +1172,8 @@ pub trait AgentStore: Send + Sync {
     /// Make a team, or change the one with the same slug. A change of content is a new version, kept with `note`; saving the
     /// same content makes none. Fails when the tenant has [`MAX_TEAMS`].
     async fn put_team(&self, tenant: &TenantId, team: Team, note: Option<String>) -> Result<Team>;
+    /// [`put_team`](Self::put_team) for a new team only: when the slug is taken, nothing is written.
+    async fn add_team(&self, tenant: &TenantId, team: Team, note: Option<String>) -> Result<Team>;
     /// Every version of a team, newest first.
     async fn team_versions(&self, tenant: &TenantId, slug: &AgentSlug) -> Result<Vec<TeamVersion>>;
     /// Delete a team. The agents in it are not touched.
