@@ -161,7 +161,7 @@ export function describeEvent(event: ExecEvent): EventView {
     case "execution.child.settled": {
       const state = String(p.state ?? "");
       return {
-        title: t("format.agentState", { agent: String(p.agent ?? t("format.anAgent")), state }),
+        title: t(state === "completed" ? "format.agentCompleted" : state === "failed" ? "format.agentFailed" : "format.agentCancelled", { agent: String(p.agent ?? t("format.anAgent")) }),
         detail: t("format.stepCount", { count: Number(p.steps ?? 0) }),
         tone: state === "completed" ? "ok" : state === "failed" ? "err" : "muted",
       };

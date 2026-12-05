@@ -1,0 +1,147 @@
+<!-- zorix-readme-version: 0.16.0 -->
+<p align="center"><img src="docs/images/icon.png" width="96" alt="ZORIX logo" /></p>
+
+<h1 align="center">ZORIX</h1>
+
+<p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
+
+<p align="center"><strong>AI 的控制框架。</strong> 无论由哪个模型来思考，都让任务在明确的权限、人工审批、限额、<br/>
+检查点和完整记录之下运行。</p>
+
+<p align="center">
+  <a href="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
+  <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
+</p>
+
+![ZORIX 在工具改动任何内容之前等待你的批准](docs/screenshots-0.17.0/run-approval-zh-CN-light.png)
+
+> **状态：早期开发阶段。** 第 1 到 17 阶段已完成：**运行时**、**提供商**、**记忆**、**工具与集成**、**智能体**、
+> **编排**、**工作流**、**项目**和**员工团队**；第 10 到 14 阶段对照
+> [工程准则](docs/engineering-guidelines.md)进行了审计，并补完了之前推迟的部分；第 15 阶段扩展了
+> [接入模型的方式](docs/connections.md)；第 16 阶段让智能体、它们的记忆和保存的内容都由你掌控；第 17 阶段审查了每一个界面，并加入了
+> **Português (Brasil)、Español 和 简体中文**。接下来是指挥中心（Command Center）和应用市场（Marketplace），详见[路线图](docs/roadmap.md)。
+> **云端提供商会收到一次运行的对话内容**；使用 `--local-only` 可以让一切都留在你的电脑上。
+
+模型可以很强大，但真正的力量在于**集成、编排和控制**。ZORIX 就是支撑这一切的基础设施：它决定模型能看到什么、能做什么、
+什么时候必须有人点头，并且记录下所有过程。它不绑定任何一个模型或提供商，核心也不知道背后是哪一个。
+
+## 亮点
+
+- **默认什么都不允许。** 每次运行都有明确的授权。模型从未获得的工具，即使模型提出请求也会被拒绝；通过工具结果注入的提示词，也无法解锁任何东西。
+- **无法伪造的人工把关。** 会改动内容的调用会让运行暂停，直到有人作出答复。
+  答复与具体的工具和参数（通过哈希）绑定，只能使用一次，关闭程序后依然有效。
+- **崩溃后也能继续。** 每一步之后，状态都会保存到 SQLite。中断的运行会从检查点继续；已完成的工具绝不会执行第二次，无法安全重复的工具会先问你。
+- **每个智能体多常问你，由你决定。** 四个[级别](docs/agents.md#what-it-may-do-without-asking)，从*只给建议*到
+  *完全信任*，可以按工具设置例外，审批时还可以选择*批准且不再询问*。它的 MCP 服务器、工具、网站和
+  文件夹都在[同一个界面中选择](docs/agents.md#choosing-what-it-may-do-in-the-app)，并用一句话说明这些加起来意味着什么。
+- **想删就删。** 运行、对话、智能体、工作流、评估、记忆和提供商都可以删除；
+  [内容会从数据库文件中清除](docs/persistence.md#deleting-runs)，只保留日期和费用，因此预算不会被重置。
+- **一切都有记录。** 有序、可回放的事件；模型、工具、耗时和用量的摘要；遵循
+  OpenTelemetry GenAI 命名的追踪 span（可以发送到你自己的收集器，默认关闭）；事件和日志中的密钥都会被脱敏。
+- **与模型无关。** 循环只与一个小巧的 `ModelGateway` 契约对话。[Anthropic、OpenAI、Gemini、兼容服务器和
+  Ollama](docs/providers.md) 都接在它后面；密钥保存在系统钥匙串中；提供商出错时，路由会自动回退。
+- **你掌控的记忆。** 经人批准的事实和偏好（运行期间模型只能提出建议）、你允许其[学习](docs/memory.md#memory-that-learns)的智能体从你自己的话中提取的内容、
+  一段对话中之前的运行、运行时会引用的文档文件夹（文件变化时自动更新，扫描版 PDF 在你的电脑上读取），以及
+  过往工作的记录，可以按关键词搜索，如果你选择了模型，也可以按语义搜索。[图谱](docs/memory.md#the-memory-graph)展示这一切如何关联、又是如何一步步增长的。
+  可以用 `@`、“附加”按钮或拖放，把文件交给一次运行。
+  运行得到了什么，都会被记录并显示出来。详见[记忆](docs/memory.md)和[知识](docs/knowledge.md)。
+- **按你的规则连接外部世界。** [MCP 客户端](docs/mcp.md)（stdio 和 HTTP，支持 OAuth），其工具会被固定并由你审核；本地服务器运行在[沙箱](docs/mcp.md#the-sandbox-of-a-local-server)中，它们提出的任何请求都会交给你；
+  [原生集成](docs/integrations.md)（HTTP、GitHub、GitLab、Jira、Slack、Discord、SQLite、Postgres）按资源逐项授权，
+  支持登录和 pull request；[git 工具](docs/tools.md#git)不会让仓库执行任何东西；用于运行代码的
+  [WebAssembly 沙箱](docs/sandbox.md)；还有 `zorix mcp serve`，可以把你的记忆分享给其他工具，或者从那些工具中发起运行并
+  审批。
+- **可以放心让它不断演进的智能体。** 可复用的[智能体](docs/agents.md)，包含指令、[技能](docs/skills.md)（需要时可附带固定版本、沙箱隔离的[软件包](docs/skills.md#packages)）、工具、自己的记忆，以及
+  允许使用的模型列表。每次修改都是一个版本，每次运行都会记录用的是哪个版本，[评估](docs/evals.md)会告诉你某次修改是否让
+  智能体变差了。可以从零开始、从一段描述开始，或者从十七个现成的智能体开始；在应用里和它们聊天，也可以通过 MCP 调用它们。
+- **智能体协同工作。** 一个智能体可以通过 `agents.delegate` 这一个工具，同时请求多个智能体，并且嵌套多层。
+  [团队](docs/teams.md)规定谁来带头、谁可以被请求。上级等待时不占用工作线程，它能花费的额度和能做的事只会沿着任务树
+  **逐级收窄**，任何一层发出的审批都会送到最上层的你面前，应用还会把整棵[任务树](docs/orchestration.md)画出来。
+- **看清原因，再试一次。** 模型的[推理过程](docs/providers.md#reasoning)会随着生成实时显示；已完成的运行可以[在另一个模型上回放](docs/runtime.md#replaying-a-run)，且不会重复执行任何操作；[测试集](docs/evals.md#suites-and-regressions)能发现变差的回答。
+- **自动运行、需要时停下来等你。** [工作流](docs/workflows.md)把触发器（定时、webhook、事件）、智能体、条件和审批连成一张你亲手绘制的图。它们
+  有版本管理，测试运行会在每个动作之前询问；不经询问就发送内容的步骤会在发布时让你确认；审批与你当时看到的内容严格绑定；每天、每周或每月的预算会阻止它们继续花钱。
+- **由智能体认领的任务。** [项目](docs/projects.md)用看板、列表和时间线来存放你和智能体的任务。把智能体的任务移到*进行中*就会启动它的运行，完成的
+  运行会带着答案进入*待审核*；看板可以添加你自己的泳道，任务可以重复，项目经理通过那些在改动前会先询问的工具来做计划。
+- **你拴着缰绳的员工团队。** [员工](docs/workforce.md)就是你的智能体，有职位、部门，以及要向谁汇报。五个自主级别、每周预算和每个任务的时限，决定
+  员工无需询问就能做什么；总是需要询问的工具仍然会询问。虚拟经理会制定本周计划并撰写周五报告，按计划运行，在你开启之前默认关闭。
+- **说你的语言。** 应用会跟随系统语言，支持英语、[Português (Brasil)、Español 和 简体中文](docs/translating.md)，日期、数字和金额都按你的语言习惯书写。欢迎母语者来纠正翻译。
+- **一套代码，三大系统。** Rust 核心，Tauri 外壳，在 macOS、Windows 和 Linux 上测试。
+- **处处有界。** 迭代次数、工具调用、token、费用、时间、输出大小：每一项限制都是明确的，超出时会给出清楚的原因。
+
+## 截图
+
+| | |
+|---|---|
+| ![一次运行正在等待审批](docs/screenshots-0.17.0/run-approval-zh-CN-light.png) | ![一个项目看板](docs/screenshots-0.17.0/project-board-zh-CN-light.png) |
+| 一次运行正在等待你的审批，才会让工具改动任何内容。 | 项目看板：你和智能体的任务，一目了然。 |
+| ![员工团队的组织架构图](docs/screenshots-0.17.0/workforce-zh-CN-light.png) | ![记忆图谱](docs/screenshots-0.17.0/memory-graph-zh-CN-light.png) |
+| 员工团队的组织架构图：你在最上面，向你汇报的员工在下面。 | 记忆图谱：谁记住了什么，又是在哪里学到的。 |
+
+## 安装
+
+预构建的安装包会附在每个[发布版本](https://github.com/LuisPeixoto/zorix/releases)中。最初的几个版本
+尚未签名（见[分发](docs/distribution.md)）。如果要从源码构建，你需要 Rust 1.97 或更新版本；构建
+桌面应用还需要 Node.js 22 或更新版本：
+
+```bash
+git clone https://github.com/LuisPeixoto/zorix.git && cd zorix
+cargo build --release -p zorix-cli        # target/release/zorix
+cd apps/desktop && npm install && npm run tauri build
+```
+
+## 快速开始
+
+先用一个临时的数据文件夹试用，不会动你自己的数据：
+
+```bash
+export ZORIX_HOME=$(mktemp -d)/zorix                 # a throwaway data folder
+
+zorix run "What is 17*23 and save it as result" \
+  --allow math.evaluate --allow notes.put --approve never
+# runs math.evaluate, then stops: notes.put changes something and asks first (exit code 3)
+
+zorix list
+zorix approve <execution-id>                          # from another process; continues from the checkpoint
+zorix events  <execution-id>                          # the complete, ordered record
+```
+
+使用真实的模型时（对话会发送给该提供商；如果用 Ollama，则留在本机）：
+
+```bash
+zorix provider set-key anthropic                      # hidden prompt; kept in the system keychain
+zorix run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
+zorix run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
+```
+
+更多内容见[入门指南](docs/getting-started.md)。如果要在 Rust 中使用这个运行时：
+
+```bash
+cargo run -p zorix-runtime --example embed
+```
+
+## 文档
+
+所有指南都用英文撰写。下面是最常用的十篇：
+
+- [入门指南](docs/getting-started.md)：构建它，运行你的第一个任务
+- [运行时](docs/runtime.md)：运行、生命周期、循环、限额和失败处理
+- [权限、策略与审批](docs/permissions.md)：AI 可以做什么，人如何决定
+- [智能体](docs/agents.md)：可复用、有版本、可测试的智能体
+- [工作流](docs/workflows.md)：触发器、步骤、人工环节、版本、宿主和 webhook
+- [项目](docs/projects.md)：由智能体认领的任务、看板、时间线和经理
+- [员工团队](docs/workforce.md)：员工、部门、自主级别、预算和经理的一周
+- [命令行](docs/cli.md)：每个命令、选项和退出码
+- [桌面应用](docs/desktop.md)：Tauri 应用
+- [故障排查](docs/troubleshooting.md)：症状、原因、解决办法
+
+界面的翻译是怎么做的，见 [docs/translating.md](docs/translating.md)。欢迎母语者来纠正：可以提交 pull request，也可以到 [Discussions](https://github.com/LuisPeixoto/zorix/discussions) 里告诉我们。
+
+## 参与贡献
+
+欢迎提交缺陷报告、文档、测试和代码。请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)、
+[工程准则](docs/engineering-guidelines.md)和
+[行为准则](CODE_OF_CONDUCT.md)。安全漏洞请按 [SECURITY.md](SECURITY.md) 中的说明私下报告。
+
+## 许可证
+
+[MIT](LICENSE)

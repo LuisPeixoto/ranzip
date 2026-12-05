@@ -35,7 +35,7 @@ Run all of these from the repository root, chained so a failure stops the chain:
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --exclude zorix-desktop
 ```
 
-For interface changes also run, in `apps/desktop`, `npm run check && npm test && npm run build`, and from the root `node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node tools/check-docs.mjs`.
+For interface changes also run, in `apps/desktop`, `npm run check && npm test && npm run build`, and from the root `node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node --experimental-strip-types --no-warnings tools/check-translations.mjs && node tools/check-docs.mjs`.
 
 ## Design system contract
 

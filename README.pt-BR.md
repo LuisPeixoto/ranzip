@@ -1,0 +1,150 @@
+<!-- zorix-readme-version: 0.16.0 -->
+<p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do ZORIX" /></p>
+
+<h1 align="center">ZORIX</h1>
+
+<p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
+
+<p align="center"><strong>Um harness para IA.</strong> Execute atividades com permissões explícitas, aprovação humana, limites,<br/>
+checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio.</p>
+
+<p align="center">
+  <a href="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
+  <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
+</p>
+
+![ZORIX esperando a sua aprovação antes de uma ferramenta mudar qualquer coisa](docs/screenshots-0.17.0/run-approval-pt-BR-light.png)
+
+> **Status: em desenvolvimento inicial.** As fases 1 a 17 estão concluídas: o **runtime**, os **provedores**, a **memória**, as **ferramentas e integrações**, os **agentes**,
+> a **orquestração**, os **fluxos**, os **projetos** e a **organização de colaboradores**; as fases 10 a 14 auditaram tudo isso segundo as
+> [diretrizes de engenharia](docs/engineering-guidelines.md) e concluíram o que havia ficado pendente; a fase 15 ampliou os
+> [caminhos até um modelo](docs/connections.md); a fase 16 colocou os agentes, a memória deles e o que fica guardado sob o seu controle; e a fase 17 revisou todas as telas e acrescentou
+> **Português (Brasil), Español e 简体中文**. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
+> **Um provedor na nuvem recebe a conversa de uma execução**; use `--local-only` para manter tudo no seu computador.
+
+Um modelo pode ser poderoso, mas a verdadeira força está na **integração, na orquestração e no controle**. O ZORIX é a
+infraestrutura por baixo disso: ele decide o que um modelo pode ver, o que pode fazer e quando uma pessoa precisa dizer sim, e registra
+tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe qual deles está por trás.
+
+## Destaques
+
+- **Nada é permitido por padrão.** Uma execução tem permissões explícitas. Uma ferramenta que o modelo nunca recebeu é recusada, mesmo
+  que ele peça, e um prompt injetado pelo resultado de uma ferramenta não consegue liberar nada.
+- **Uma pessoa no controle, sem como falsificar.** Uma chamada que muda alguma coisa suspende a execução até que uma pessoa responda.
+  A resposta fica presa à ferramenta e aos argumentos exatos (por hash), vale uma única vez e sobrevive ao fechamento do programa.
+- **Sobrevive a falhas.** O estado é salvo após cada passo no SQLite. Uma execução interrompida continua do último checkpoint; uma
+  ferramenta que já terminou nunca roda duas vezes, e uma que não pode ser repetida com segurança pergunta antes a você.
+- **Você decide o quanto cada agente pergunta.** Quatro [níveis](docs/agents.md#what-it-may-do-without-asking), de *só sugere* a
+  *confiável*, com exceções por ferramenta e a opção *aprovar e não perguntar de novo* em uma aprovação. Os servidores MCP, as ferramentas, os sites e as
+  pastas dele são [escolhidos em uma única tela](docs/agents.md#choosing-what-it-may-do-in-the-app), com o que tudo isso soma resumido em uma frase.
+- **Apague o que você quiser.** Execuções, conversas, agentes, fluxos, avaliações, memórias e provedores; o
+  [conteúdo sai do arquivo do banco de dados](docs/persistence.md#deleting-runs) e ficam só as datas e o custo, para que um orçamento não seja zerado.
+- **Tudo fica registrado.** Eventos ordenados e reproduzíveis; um resumo com modelo, ferramentas, tempos e consumo; spans de rastreamento que
+  seguem os nomes GenAI do OpenTelemetry (e podem ir para o seu próprio coletor, desligado por padrão); segredos removidos dos eventos e dos logs.
+- **Independente de modelo.** O loop conversa com um contrato pequeno, o `ModelGateway`. [Anthropic, OpenAI, Gemini, servidores compatíveis e
+  Ollama](docs/providers.md) se conectam por trás dele; as chaves ficam no chaveiro do seu sistema; as rotas recorrem a outro provedor quando um falha.
+- **Memória sob o seu controle.** Fatos e preferências que uma pessoa aprova (durante uma execução, o modelo só pode propor), o que um agente
+  que você deixa [aprender](docs/memory.md#memory-that-learns) tira das suas próprias palavras, as execuções anteriores de uma
+  conversa, pastas de documentos que as execuções citam (mantidas atualizadas conforme mudam, com PDFs digitalizados lidos no seu computador) e um registro do
+  trabalho passado, encontrado por palavra-chave e, se você escolher um modelo, por significado. Um [grafo](docs/memory.md#the-memory-graph) mostra como
+  tudo se liga e como cresceu. Dê um arquivo a uma execução com `@`, com o botão Anexar ou arrastando-o.
+  O que uma execução recebeu fica registrado e visível. Veja [memória](docs/memory.md) e [conhecimento](docs/knowledge.md).
+- **Conecta com o mundo de fora, sob as suas regras.** Um [cliente MCP](docs/mcp.md) (stdio e HTTP, OAuth) cujas ferramentas são fixadas e
+  revisadas por você, servidores locais em [sandbox](docs/mcp.md#the-sandbox-of-a-local-server) e tudo o que eles pedirem passa por você,
+  [integrações nativas](docs/integrations.md) (HTTP, GitHub, GitLab, Jira, Slack, Discord, SQLite, Postgres) com permissões
+  por recurso, com login e pull requests, [ferramentas git](docs/tools.md#git) que não deixam um repositório executar nada, uma
+  [sandbox WebAssembly](docs/sandbox.md) para código e `zorix mcp serve` para compartilhar a sua memória com outras ferramentas, ou para executar e
+  aprovar a partir delas.
+- **Agentes em que você pode confiar para mudar.** [Agentes](docs/agents.md) reutilizáveis, com instruções, [habilidades](docs/skills.md) (com [pacotes](docs/skills.md#packages) fixados e em sandbox, quando precisam deles), ferramentas, memória própria e
+  uma lista de modelos que podem usar. Cada mudança é uma versão, cada execução registra qual versão usou, e as [avaliações](docs/evals.md) dizem se uma mudança deixou
+  o agente pior. Comece do zero, de uma descrição ou de um entre dezessete agentes prontos, converse com eles no app ou chame-os por MCP.
+- **Agentes que trabalham juntos.** Um agente pode consultar outros agentes, vários ao mesmo tempo e em vários níveis, por uma única ferramenta, `agents.delegate`.
+  As [equipes](docs/teams.md) dizem quem lidera e quem pode ser consultado. Quem delegou espera sem ocupar um worker, o que ele gasta e pode fazer só
+  **diminui** ao descer pela árvore, uma aprovação pedida em qualquer ponto abaixo chega até você, no topo, e o app desenha toda a [árvore](docs/orchestration.md).
+- **Veja o porquê e tente de novo.** O [raciocínio](docs/providers.md#reasoning) de um modelo aparece conforme chega; uma execução concluída pode ser [reproduzida em outro modelo](docs/runtime.md#replaying-a-run) sem rodar nada duas vezes; as [suítes](docs/evals.md#suites-and-regressions) pegam respostas que pioraram.
+- **Trabalho que roda sozinho e para quando precisa de você.** Os [fluxos](docs/workflows.md) juntam gatilhos (um horário, um webhook, um evento), agentes, condições e aprovações em um grafo que você desenha. Eles são
+  versionados, uma execução de teste pergunta antes de cada ação, um passo que envia algo sem perguntar é confirmado quando você publica, uma aprovação fica presa exatamente ao que você viu, e um orçamento por dia, semana ou mês impede que gastem mais.
+- **Tarefas que os seus agentes assumem.** Os [projetos](docs/projects.md) guardam tarefas para você e para os seus agentes em um quadro, uma lista e uma linha do tempo. Mover a tarefa de um agente para *Em andamento* inicia a execução dele, uma execução
+  concluída chega em *Revisão* com a sua resposta, os quadros aceitam colunas suas, as tarefas podem se repetir, e o gerente de um projeto planeja por ferramentas que perguntam antes de mudar qualquer coisa.
+- **Uma equipe de colaboradores com a rédea na sua mão.** Os [colaboradores](docs/workforce.md) são os seus agentes com um papel, um departamento e alguém a quem responder. Cinco níveis de autonomia, um orçamento semanal e um tempo para cada tarefa decidem
+  o que um colaborador faz sem perguntar; as ferramentas que sempre perguntam continuam perguntando. Um gerente virtual planeja a semana e escreve o relatório de sexta, num horário que fica desligado até você ligar.
+- **No seu idioma.** O app segue o idioma do seu sistema e fala inglês, [Português (Brasil), Español e 简体中文](docs/translating.md), com datas, números e valores escritos como o seu idioma os escreve. As correções de quem fala o idioma como língua nativa são bem-vindas.
+- **Uma base de código, três sistemas.** Núcleo em Rust, shell em Tauri, testado em macOS, Windows e Linux.
+- **Com limites.** Iterações, chamadas de ferramentas, tokens, custo, tempo, tamanho da saída: todo limite é explícito e falha com um motivo claro.
+
+## Capturas de tela
+
+| | |
+|---|---|
+| ![Uma execução esperando a sua aprovação](docs/screenshots-0.17.0/run-approval-pt-BR-light.png) | ![Um quadro de projeto](docs/screenshots-0.17.0/project-board-pt-BR-light.png) |
+| Uma execução esperando a sua aprovação. | Um quadro de projeto, com as tarefas suas e dos seus agentes. |
+| ![O organograma dos colaboradores](docs/screenshots-0.17.0/workforce-pt-BR-light.png) | ![O grafo da memória](docs/screenshots-0.17.0/memory-graph-pt-BR-light.png) |
+| O organograma dos colaboradores. | O grafo da memória: o que cada agente aprendeu e onde. |
+
+## Instalação
+
+Os instaladores prontos serão anexados a cada [versão](https://github.com/LuisPeixoto/zorix/releases). As primeiras versões
+não são assinadas (veja [distribuição](docs/distribution.md)). Para compilar a partir do código-fonte, você precisa do Rust 1.97 ou mais recente e, para o
+app desktop, do Node.js 22 ou mais recente:
+
+```bash
+git clone https://github.com/LuisPeixoto/zorix.git && cd zorix
+cargo build --release -p zorix-cli        # target/release/zorix
+cd apps/desktop && npm install && npm run tauri build
+```
+
+## Início rápido
+
+```bash
+export ZORIX_HOME=$(mktemp -d)/zorix                 # a throwaway data folder
+
+zorix run "What is 17*23 and save it as result" \
+  --allow math.evaluate --allow notes.put --approve never
+# runs math.evaluate, then stops: notes.put changes something and asks first (exit code 3)
+
+zorix list
+zorix approve <execution-id>                          # from another process; continues from the checkpoint
+zorix events  <execution-id>                          # the complete, ordered record
+```
+
+Com um modelo de verdade (a conversa vai para esse provedor, ou fica aqui com o Ollama):
+
+```bash
+zorix provider set-key anthropic                      # hidden prompt; kept in the system keychain
+zorix run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
+zorix run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
+```
+
+Mais em [primeiros passos](docs/getting-started.md). Para usar o runtime a partir do Rust:
+
+```bash
+cargo run -p zorix-runtime --example embed
+```
+
+## Documentação
+
+Os guias são escritos em inglês. Estes são os dez mais úteis para começar:
+
+- [Primeiros passos](docs/getting-started.md): compile o ZORIX e rode a primeira atividade.
+- [O runtime](docs/runtime.md): execuções, ciclo de vida, loop, limites e falhas.
+- [Permissões, política e aprovações](docs/permissions.md): o que uma IA pode fazer e como uma pessoa decide.
+- [Agentes](docs/agents.md): agentes reutilizáveis que você pode versionar e testar.
+- [Fluxos](docs/workflows.md): gatilhos, passos, pessoas, versões, o host e webhooks.
+- [Projetos](docs/projects.md): tarefas que os agentes assumem, o quadro, a linha do tempo e o gerente.
+- [Organização de colaboradores](docs/workforce.md): colaboradores, departamentos, autonomia, orçamentos e a semana do gerente.
+- [Linha de comando](docs/cli.md): cada comando, opção e código de saída.
+- [App desktop](docs/desktop.md): o app em Tauri.
+- [Solução de problemas](docs/troubleshooting.md): sintoma, causa e correção.
+
+Para saber como as traduções são feitas, veja [docs/translating.md](docs/translating.md). Correções de quem fala português como língua nativa são bem-vindas, por pull request ou nas [Discussions](https://github.com/LuisPeixoto/zorix/discussions).
+
+## Como contribuir
+
+Relatos de bugs, documentação, testes e código são bem-vindos. Leia o [CONTRIBUTING.md](CONTRIBUTING.md), as
+[diretrizes de engenharia](docs/engineering-guidelines.md) e o
+[código de conduta](CODE_OF_CONDUCT.md). Relate vulnerabilidades em particular, como descrito no [SECURITY.md](SECURITY.md).
+
+## Licença
+
+[MIT](LICENSE)

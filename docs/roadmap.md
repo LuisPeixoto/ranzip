@@ -5,7 +5,7 @@ plug into the rest. The order follows what depends on what: the runtime first, b
 
 Phases 1 to 9 built the product. Phases 10 to 14 made sure what was built meets the [engineering guidelines](engineering-guidelines.md),
 fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16 puts
-agents, their memory and what is kept under the person's control, Phase 17 finishes the interface and its languages, and the Command
+agents, their memory and what is kept under the person's control, Phase 17 finishes the interface and adds its languages, and the Command
 Center and the Marketplace come after them, on a base that has been audited.
 
 ## ✅ Phase 1 — Harness Runtime · v0.1.0
@@ -256,14 +256,18 @@ Found on the way and fixed: deleted text could stay readable in the free space o
 **What is left, each tracked:** learning, drafting and the new templates were never run against a real model ([#144](https://github.com/LuisPeixoto/zorix/issues/144)) ·
 parts of the new screens were not exercised by hand ([#145](https://github.com/LuisPeixoto/zorix/issues/145)).
 
-## Phase 17 — Interface and languages · v0.17.0
+## ✅ Phase 17 — Interface and languages · v0.17.0
 
-Every screen audited and finished, the screens added in Phases 15 and 16 included.
+Every screen audited and finished, and the app in three more languages.
 
-- **Layout:** responsive at the smallest window, 1280, 1440 and very large sizes, with nothing cut, overlapping or off screen.
-- **States:** loading, empty, error, success and disabled on every screen.
-- **Accessibility:** keyboard paths, visible focus, screen-reader labels and contrast, with a design critique and an accessibility review whose findings are fixed. Light and Dark screenshots beside the design system.
-- **Languages:** full translations into **Português (Brasil)**, **Español** and **简体中文**, with a language picker in Settings and each language's date and number formats; font fallback and text-width checks for Chinese; a CI check that every key is translated; a glossary per language; and an invitation to native speakers to review through Discussions.
+- **Languages:** **Português (Brasil)**, **Español** and **简体中文**, with the system's language followed until you choose one in *Settings › Appearance*, dates, numbers and money in each language's own format, Portuguese's plural of zero, system fonts for Chinese, and the macOS menu bar and file dialogs in the language. A check in CI fails on a missing key, a lost placeholder, a wrong plural form, a word the glossary forbids or a translation made from older English; the READMEs are translated too. A native speaker's corrections are welcome ([translating](translating.md)).
+- **Text:** every sentence of every screen is in the catalogue (a stricter lint fails on single words, plurals chosen by hand, labels built around values and tooltips), sentences made of pieces are whole messages with named values, and what was not text (classes, selectors, key names) is back in the code.
+- **What the backend says** (validation, why a call waits for approval, why a run failed, the shipped catalogues) is translated where it is shown, from a table generated from the Rust sources ([ADR-0088](adr/0088-translating-what-the-backend-says.md)), and what is made from a template is named in your language.
+- **Layout and states:** the screens were looked at in the real app at 960×600, 1280 and a large window, light and dark, with the longest language; an end-to-end scenario now checks every screen in every language at three sizes ([audit](audits/phase-17-interface.md)).
+
+Decisions: [ADR-0088](adr/0088-translating-what-the-backend-says.md) and [ADR-0089](adr/0089-languages.md). No schema change: 0.16.0 data opens as it is.
+
+**What is left, each tracked:** the sentences of the backend have no codes of their own, so a program cannot tell two apart ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) · the parts of the Phase 16 screens that were never exercised by hand, and a screen reader on any screen ([#145](https://github.com/LuisPeixoto/zorix/issues/145)) · the space under page titles is larger than the design's ([#156](https://github.com/LuisPeixoto/zorix/issues/156)) · a copy of the database before an upgrade ([#147](https://github.com/LuisPeixoto/zorix/issues/147)).
 
 ## Phase 18 — Command Center · v0.18.0
 

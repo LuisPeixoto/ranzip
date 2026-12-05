@@ -103,3 +103,16 @@ test("Portuguese counts nothing in the plural", () => {
   assert.equal(render(tasks, "pt-BR", { count: 1 }), "1 tarefa");
   assert.equal(render(tasks, "pt-BR", { count: 2 }), "2 tarefas");
 });
+
+test("every language of the program has a translation, and the interface speaks it", async () => {
+  const { available, t, said, useLocale } = await import("./index.ts");
+  assert.deepEqual(available(), ["en", "pt-BR", "es", "zh-CN"]);
+  useLocale("pt-BR");
+  assert.equal(t("common.cancel"), "Cancelar");
+  assert.equal(t("runsPage.selected", { count: 1 }), "1 selecionada");
+  assert.equal(said("The skill has more than 200 files."), "A habilidade tem mais de 200 arquivos.");
+  useLocale("zh-CN");
+  assert.match(t("common.cancel"), /\p{Script=Han}/u);
+  useLocale("en");
+  assert.equal(t("common.cancel"), "Cancel");
+});

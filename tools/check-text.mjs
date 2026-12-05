@@ -19,6 +19,12 @@ const src = join(root, "apps/desktop/src");
  */
 const ALLOW = [
   { file: "lib/nativeMenu.ts", reason: "the identifiers of macOS's standard menu items and the program's name; every word shown is a message" },
+  { file: "lib/i18n/messages.pt-BR.ts", reason: "a translation of the catalogue into Portuguese: the sentences have to be somewhere (ADR-0089)" },
+  { file: "lib/i18n/backend.pt-BR.ts", reason: "a translation of the catalogue into Portuguese: the sentences have to be somewhere (ADR-0089)" },
+  { file: "lib/i18n/messages.es.ts", reason: "a translation of the catalogue into Spanish: the sentences have to be somewhere (ADR-0089)" },
+  { file: "lib/i18n/backend.es.ts", reason: "a translation of the catalogue into Spanish: the sentences have to be somewhere (ADR-0089)" },
+  { file: "lib/i18n/messages.zh-CN.ts", reason: "a translation of the catalogue into Chinese: the sentences have to be somewhere (ADR-0089)" },
+  { file: "lib/i18n/backend.zh-CN.ts", reason: "a translation of the catalogue into Chinese: the sentences have to be somewhere (ADR-0089)" },
   { file: "lib/i18n/languages.ts", reason: "each language is named in itself, which is never translated" },
   { file: "lib/i18n/messages.en.ts", reason: "this is the catalogue: the sentences have to be somewhere" },
   { file: "lib/i18n/backend.en.ts", reason: "the generated table of the backend's sentences, a catalogue of its own (ADR-0088)" },
