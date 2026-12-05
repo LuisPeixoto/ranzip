@@ -653,6 +653,8 @@ pub struct Known {
     pub still_ask: Vec<String>,
     /// Whether the workflow is on.
     pub workflow_enabled: bool,
+    /// Whether the version to publish has steps that act without asking.
+    pub acts_without_asking: bool,
     /// Whether the agent has tools it uses without asking, whatever its level.
     pub always_allows: bool,
     /// Whether the task is In progress, so that giving it to an agent or a team starts a run.
@@ -732,7 +734,9 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         | Operation::RunWorkflow { .. }
         | Operation::MoveTask { state: TaskState::InProgress, .. } => found.push(S::Spends),
         Operation::EnableWorkflow { enabled: true, .. } => found.push(S::Unattended),
-        Operation::PublishWorkflow { .. } if now.workflow_enabled => found.push(S::Unattended),
+        Operation::PublishWorkflow { .. } if now.workflow_enabled || now.acts_without_asking => {
+            found.push(S::Unattended)
+        }
         Operation::HireWorker { autonomy, weekly_budget_micros, .. } => {
             if *autonomy > AutonomyLevel::Ask {
                 found.push(S::GrantsAutonomy);

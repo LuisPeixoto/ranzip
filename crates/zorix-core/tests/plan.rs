@@ -168,6 +168,12 @@ fn removing_connecting_spending_and_running_unwatched_always_ask() {
     let live = Known { workflow_enabled: true, ..Known::default() };
     let publish = op(json!({"op": "publish_workflow", "workflow": "w"}));
     assert_eq!(sensitivity(&publish, &live), vec![Sensitivity::Unattended], "publishing what runs on its own");
+    let alone = Known { acts_without_asking: true, ..Known::default() };
+    assert_eq!(
+        sensitivity(&publish, &alone),
+        vec![Sensitivity::Unattended],
+        "publishing steps that act without asking"
+    );
 }
 
 #[test]
