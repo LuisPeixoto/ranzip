@@ -10,6 +10,7 @@ use std::sync::{Arc, Weak};
 use async_trait::async_trait;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
+use zorix_agents::ModelResolver;
 use zorix_core::plan::{Plan, PlanFilter, PlanStore};
 use zorix_core::untrusted::wrap_data;
 use zorix_core::{
@@ -67,6 +68,8 @@ pub struct Platform {
     pub plans: Arc<dyn PlanStore>,
     /// Model providers.
     pub providers: ProviderList,
+    /// Which models can answer.
+    pub resolver: Arc<dyn ModelResolver>,
     /// The time.
     pub clock: Arc<dyn Clock>,
 }
@@ -180,6 +183,11 @@ impl Op {
     }
 }
 
+/// Whether the id is one of the read tools, which only the assistant can use.
+pub(crate) fn is_read_tool(id: &str) -> bool {
+    Op::ALL.iter().any(|op| op.id() == id)
+}
+
 /// What the assistant's run is allowed: these tools, and reading the platform.
 pub fn platform_grants() -> Grants {
     Op::ALL.into_iter().fold(Grants::none().with(Permission::new(Action::Read, PLATFORM)), |grants, op| {
@@ -234,12 +242,12 @@ impl Tool for ReadTool {
 }
 
 /// A refusal or a failure, with secrets taken out of what it quotes.
-fn failed(message: impl Into<String>) -> ToolError {
+pub(crate) fn failed(message: impl Into<String>) -> ToolError {
     ToolError::Failed(clean(&message.into(), LONG / 3))
 }
 
 /// A failure of one of the services, in its own sentence.
-fn because(error: impl std::fmt::Display) -> ToolError {
+pub(crate) fn because(error: impl std::fmt::Display) -> ToolError {
     failed(error.to_string())
 }
 
@@ -257,7 +265,7 @@ fn run_id(text: &str) -> Result<ExecutionId, ToolError> {
 
 /// Text with secrets and control characters taken out, cut to `most` bytes. Secrets go first, so a cut never leaves half
 /// of one.
-fn clean(text: &str, most: usize) -> String {
+pub(crate) fn clean(text: &str, most: usize) -> String {
     let text = match redact(Value::String(text.to_string())) {
         Value::String(text) => text,
         other => other.to_string(),

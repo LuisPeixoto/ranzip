@@ -2,4 +2,5 @@
 //! approved.
 
 pub mod catalogue;
+pub mod propose;
 pub mod tools;

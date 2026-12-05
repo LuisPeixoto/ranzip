@@ -13,6 +13,7 @@ publish.workspace = true
 zorix-core.workspace = true
 zorix-agents.workspace = true
 zorix-hub.workspace = true
+zorix-mcp.workspace = true
 zorix-projects.workspace = true
 zorix-providers.workspace = true
 zorix-workflows.workspace = true
@@ -22,7 +23,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-zorix-mcp.workspace = true
 zorix-runtime.workspace = true
 zorix-sim.workspace = true
 zorix-store.workspace = true
