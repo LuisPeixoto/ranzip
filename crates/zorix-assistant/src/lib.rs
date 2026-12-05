@@ -2,5 +2,7 @@
 //! approved.
 
 pub mod catalogue;
+pub mod executor;
 pub mod propose;
+mod shape;
 pub mod tools;
