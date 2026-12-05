@@ -153,6 +153,29 @@ pub struct KnowledgeSettings {
     pub ocr: bool,
 }
 
+/// The most model steps one answer of the assistant may take.
+pub const MAX_ASSISTANT_STEPS: u32 = 100;
+/// The longest the assistant's model may be named.
+const MAX_MODEL: usize = 200;
+
+/// What a person chooses about the assistant. What it may do is not a setting.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AssistantSettings {
+    /// The model it answers with; `None` uses the default model.
+    pub model: Option<String>,
+    /// The most model steps of one answer.
+    pub max_iterations: u32,
+    /// The most one answer may cost, in millionths of a dollar. `None` sets no limit of its own.
+    pub max_cost_micros: Option<u64>,
+}
+
+impl Default for AssistantSettings {
+    fn default() -> Self {
+        Self { model: None, max_iterations: 30, max_cost_micros: None }
+    }
+}
+
 /// All of them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -165,6 +188,8 @@ pub struct AppSettings {
     pub telemetry: TelemetrySettings,
     /// Reading documents.
     pub knowledge: KnowledgeSettings,
+    /// The assistant.
+    pub assistant: AssistantSettings,
 }
 
 impl AppSettings {
@@ -195,6 +220,19 @@ impl AppSettings {
             if name.is_empty() || name.len() > 64 || !name.chars().all(token) {
                 return bad("A header name has letters, digits and - only, and at most 64 characters.".into());
             }
+        }
+        if let Some(model) = &self.assistant.model
+            && (model.trim().is_empty() || model.len() > MAX_MODEL || model.chars().any(char::is_control))
+        {
+            return bad(
+                "The assistant's model is one name of at most 200 characters, or empty for the default model.".into()
+            );
+        }
+        if !(1..=MAX_ASSISTANT_STEPS).contains(&self.assistant.max_iterations) {
+            return bad("Give the assistant between 1 and 100 model steps for an answer.".into());
+        }
+        if self.assistant.max_cost_micros == Some(0) {
+            return bad("A cost limit for the assistant is more than zero, or empty.".into());
         }
         Ok(())
     }
@@ -295,5 +333,29 @@ mod tests {
         assert!(!other.get().knowledge.ocr);
         cell.set(AppSettings { knowledge: KnowledgeSettings { ocr: true }, ..AppSettings::default() });
         assert!(other.get().knowledge.ocr);
+    }
+
+    #[test]
+    fn settings_saved_before_the_assistant_load_with_its_defaults() {
+        let old: AppSettings = serde_json::from_str(r#"{"knowledge":{"ocr":true}}"#).unwrap();
+        assert_eq!(old.assistant, AssistantSettings::default());
+        assert!(old.validate().is_ok() && old.knowledge.ocr);
+    }
+
+    #[test]
+    fn the_assistant_s_choices_are_bounded() {
+        let with = |model: Option<&str>, steps: u32, cost: Option<u64>| {
+            let assistant =
+                AssistantSettings { model: model.map(String::from), max_iterations: steps, max_cost_micros: cost };
+            AppSettings { assistant, ..AppSettings::default() }.validate()
+        };
+        assert!(with(Some("local/small"), 1, Some(1)).is_ok());
+        assert!(with(None, MAX_ASSISTANT_STEPS, None).is_ok());
+        let long = "m".repeat(201);
+        for bad in [Some(""), Some("  "), Some("a\nb"), Some(long.as_str())] {
+            assert!(with(bad, 30, None).is_err(), "{bad:?}");
+        }
+        assert!(with(None, 0, None).is_err() && with(None, MAX_ASSISTANT_STEPS + 1, None).is_err());
+        assert!(with(None, 30, Some(0)).is_err());
     }
 }
