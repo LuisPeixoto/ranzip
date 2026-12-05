@@ -353,3 +353,12 @@ async fn the_editor_of_an_agent_does_not_offer_the_assistant_s_tools() {
     let review = w.hub.review_access(&spec, &[], &w.engine).await.unwrap();
     assert!(review.tools.iter().all(|t| !is_assistant_tool(&t.id)), "{:?}", review.tools);
 }
+
+#[tokio::test]
+async fn a_question_that_came_from_a_client_says_so() {
+    let w = world(vec![]).await;
+    let new = w.platform.prepare_ask(&using("demo"), Ask { client: Some("mcp".into()), ..asked("Hello") }).unwrap();
+    assert_eq!(new.request.metadata.get("client").map(String::as_str), Some("mcp"));
+    let own = w.platform.prepare_ask(&using("demo"), asked("Hello")).unwrap();
+    assert!(!own.request.metadata.contains_key("client"));
+}
