@@ -63,19 +63,19 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "create_agent",
                 "Makes a new agent.",
-                "its access writes or reaches outside ZORIX, its tools can change or reach things, or its level is above Careful",
+                "its access writes or reaches outside ZORIX, its tools can change or reach things, its level is above Careful, or a workflow that is on already names it",
                 r#"{"op":"create_agent","slug":"security-reviewer","name":"Security reviewer","description":"Looks for security problems in changes.","instructions":"Review each change for security problems. Name the file and line of each.","tools":["knowledge.search"],"access":["repo:acme/web"],"level":"careful"}"#,
             ),
             op(
                 "agent_from_template",
                 "Makes an agent from a ready-made one, with its skills.",
-                "what the template brings widens access or raises the level",
+                "what the template brings widens access or raises the level, or a workflow that is on already names it",
                 r#"{"op":"agent_from_template","template":"code-reviewer","slug":"web-reviewer"}"#,
             ),
             op(
                 "update_agent",
                 "Changes an agent. What is left out stays; lists replace the whole list.",
-                "it adds access or tools, raises the level, or rewrites the instructions of an agent that acts without asking",
+                "it adds access or tools, raises the level, rewrites the instructions of an agent that acts without asking (itself or through its team), or changes the instructions or model of one that a workflow that is on runs",
                 r#"{"op":"update_agent","agent":"code-reviewer","instructions":"Also look for secrets committed by mistake."}"#,
             ),
             op(
@@ -105,13 +105,13 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "create_team",
                 "Makes a team from agents that exist or that earlier steps make.",
-                "",
+                "a workflow that is on already names it",
                 r#"{"op":"create_team","slug":"web-team","name":"Web team","lead":"product-manager","members":["software-engineer","code-reviewer"]}"#,
             ),
             op(
                 "update_team",
                 "Changes a team. The list of members replaces the whole list.",
-                "",
+                "it changes the lead or adds a member",
                 r#"{"op":"update_team","team":"web-team","members":["software-engineer","code-reviewer","qa-engineer"]}"#,
             ),
             op("delete_team", "Deletes a team. Its agents stay.", ALWAYS, r#"{"op":"delete_team","team":"old-team"}"#),
@@ -148,7 +148,7 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "publish_workflow",
                 "Publishes the draft as the next version.",
-                "the workflow is on, or the version has steps that act without asking",
+                "the workflow is on or another that is on runs it, or the version has steps that act without asking",
                 r#"{"op":"publish_workflow","workflow":"morning-check","note":"First version"}"#,
             ),
             op(
@@ -173,13 +173,13 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "create_project",
                 "Makes a project. Its key starts the keys of its tasks and is never reused.",
-                "",
+                "its manager plans on a schedule",
                 r#"{"op":"create_project","key":"SAAS","name":"SaaS launch","manager":"product-manager","due":"2027-03-01"}"#,
             ),
             op(
                 "update_project",
                 "Changes a project. What is left out stays.",
-                "",
+                "it changes the manager",
                 r#"{"op":"update_project","project":"SAAS","description":"Ship the first paid plan."}"#,
             ),
         ],
@@ -197,7 +197,7 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "create_task",
                 "Makes a task in the Backlog.",
-                "",
+                "it starts a workflow that watches the project",
                 r#"{"op":"create_task","project":"SAAS","title":"Design the sign-up page","priority":"high","assignee":{"type":"agent","slug":"software-engineer"}}"#,
             ),
             op(
@@ -209,7 +209,7 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "move_task",
                 "Moves a task to another state.",
-                "it moves to In progress, which starts the run of an agent or a team, or lets a waiting run start",
+                "it moves to In progress, which starts the run of an agent or a team, lets a waiting run start, or starts a workflow that watches the project",
                 r#"{"op":"move_task","task":"SAAS-1","state":"in_progress"}"#,
             ),
             op(
@@ -231,7 +231,7 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "hire_worker",
                 "Makes an agent or a team a worker of the organisation.",
-                "its autonomy is above Ask, or it is given a weekly budget",
+                "its autonomy is above Ask or it is given a weekly budget, or a team gets more freedom or money than its lead had",
                 r#"{"op":"hire_worker","agent":"code-reviewer","role":"Reviewer","department":"engineering","autonomy":"ask"}"#,
             ),
             op(
