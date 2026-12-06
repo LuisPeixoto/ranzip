@@ -30,7 +30,7 @@
   import Toolbar from "./lib/components/shell/Toolbar.svelte";
   import { type Command, CommandPalette, Toasts } from "./lib/ui/index.ts";
   import { shorten } from "./lib/format.ts";
-  import { appReady, workflowRuns } from "./lib/api.ts";
+  import { appReady, onPlansChanged, workflowRuns } from "./lib/api.ts";
   import { nativeMenu } from "./lib/nativeMenu.ts";
   import { asks } from "./lib/stores/asks.svelte.ts";
 
@@ -38,6 +38,8 @@
   const PALETTE_OUTRO = 200;
 
   onMount(() => {
+    // An answer given to a plan, or a step that starts asking, shows in the Inbox and the bell at once, not at the next round.
+    void onPlansChanged(() => void store.refreshList());
     void nativeMenu().catch((error) => console.error(error));
     theme.init();
     void store.init().then(() => {
