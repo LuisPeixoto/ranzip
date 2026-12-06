@@ -212,10 +212,11 @@ async fn carry_on(
     let (earlier, new): (Vec<ExecutionId>, Vec<ExecutionId>) =
         started_runs(&plan).into_iter().partition(|id| earlier.contains(id));
     let mut left = still_going(&app, &tenant, earlier).await.len();
-    let new = still_going(&app, &tenant, new).await;
     if no_wait {
-        left += new.len();
+        left += still_going(&app, &tenant, new).await.len();
     } else {
+        // Every run this answer started is followed, one that already ended too: it may have ended before anyone looked, and
+        // its answer is what the person came for.
         exit = exit.worse(follow_each(&app, &tenant, new, default_mode(), printer).await?);
     }
     if left > 0 && !printer.json {
