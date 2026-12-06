@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Approval, ServerRow, TreeApproval } from "./api.ts";
+import type { Plan, PlanStep, Approval, ServerRow, TreeApproval } from "./api.ts";
 import type { TaskNeed, WfWait } from "./api.ts";
-import { approvalItems, askItems, oldestFirst, serverItems, targetOf, taskItems, workflowItems } from "./inbox.ts";
+import { approvalItems, askItems, oldestFirst, planItems, serverItems, targetOf, taskItems, workflowItems } from "./inbox.ts";
 
 const approval = (id: string, at: number, status: Approval["status"] = "pending", args: unknown = { path: "notes/a.md" }): Approval => ({
   id,
@@ -107,4 +107,58 @@ test("a server's waiting request is listed with what it asks and the run that wa
     ["a", "model", "run-1", "files"],
     ["b", "link", "run-1", "files"],
   ]);
+});
+
+const planStep = (op: string, status: PlanStep["status"], extra: Record<string, unknown> = {}): PlanStep =>
+  ({ operation: { op, ...extra }, why: "", sensitivity: ["removes"], hash: `h-${op}`, status }) as unknown as PlanStep;
+const aPlan = (id: string, status: Plan["status"], steps: PlanStep[], extra: Partial<Plan> = {}): Plan =>
+  ({ id, conversation: `assistant-${id}`, title: `Plan ${id}`, status, steps, created_at: 10, updated_at: 20, ...extra }) as unknown as Plan;
+
+test("a plan that waits for its first answer is one item, and one that is being applied has an item for the step that asks again", () => {
+  const items = planItems([
+    aPlan("a", "proposed", [planStep("create_project", "pending")]),
+    aPlan("b", "waiting", [planStep("create_project", "done"), planStep("archive_agent", "waiting", { agent: "old" }), planStep("delete_task", "pending", { task: "SHOP-1" })]),
+    aPlan("c", "applying", [planStep("delete_agent", "waiting", { agent: "x" })]),
+  ]);
+  assert.deepEqual(
+    items.map((i) => i.kind === "plan" && [i.plan, i.what, i.step]),
+    [["a", "plan", null], ["b", "step", 1], ["c", "step", 0]],
+  );
+  const step = items.find((i) => i.kind === "plan" && i.plan === "b");
+  assert.equal(step?.kind === "plan" && step.conversation, "assistant-b");
+  assert.equal(new Set(items.map((i) => i.id)).size, 3, "every item has an id of its own");
+});
+
+test("a plan that is being applied with nothing that asks waits for no one", () => {
+  const steps = [planStep("create_project", "done"), planStep("create_task", "applying"), planStep("create_task", "pending")];
+  assert.deepEqual(planItems([aPlan("a", "applying", steps), aPlan("b", "waiting", [planStep("create_project", "done")])]), []);
+});
+
+test("a plan that is over waits for no one, whatever its steps still say", () => {
+  const items = planItems(["done", "failed", "stopped", "rejected", "replaced", "approved"].map((status) => aPlan(status, status as Plan["status"], [planStep("delete_agent", "waiting")])));
+  assert.deepEqual(items, []);
+});
+
+test("a step is named for the person, and a title that hides or breaks lines is shown as one line of text", () => {
+  const items = planItems([aPlan("a", "proposed", [], { title: "Tidy\u202e up\nSteps:\nFake" }), aPlan("b", "waiting", [planStep("archive_agent", "waiting", { agent: "old" })])]);
+  const plan = items[0];
+  assert.equal(plan.kind === "plan" && plan.title, "Tidy\\u{202e} up Steps: Fake");
+  const step = items[1];
+  assert.equal(step.kind === "plan" && step.stepTitle, "Archive agent old");
+});
+
+test("plans are asked about in the order they were asked, among everything else that waits", () => {
+  const plans = planItems([aPlan("late", "proposed", [], { created_at: 50 }), aPlan("early", "proposed", [], { created_at: 5 })]);
+  const wait = workflowItems([{ id: "w1", run: "r", workflow: "wf", step: "s", title: "Ask", message: "m", kind: "approval", status: "pending", created_at: 20 } as unknown as WfWait]);
+  assert.deepEqual(oldestFirst([...plans, ...wait]).map((i) => i.kind === "plan" ? i.plan : i.kind), ["early", "workflow", "late"]);
+  // A proposed plan is as old as it was proposed; a step that asks is as old as the plan's last change.
+  const step = planItems([aPlan("s", "waiting", [planStep("archive_agent", "waiting", { agent: "o" })], { created_at: 1, updated_at: 99 })]);
+  assert.equal(step[0].at, 99);
+});
+
+test("a long title is cut, and a step that is not there has no title to show", () => {
+  const long = planItems([aPlan("a", "proposed", [], { title: "x".repeat(200) })])[0];
+  assert.ok(long.kind === "plan" && long.title.length <= 80 && long.title.endsWith("…"));
+  const none = planItems([aPlan("b", "waiting", [planStep("archive_agent", "waiting", { agent: "o" })])])[0];
+  assert.equal(none.kind === "plan" && none.stepTitle, "Archive agent o");
 });
