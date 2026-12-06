@@ -2,7 +2,7 @@
   import { t } from "../../i18n/index.ts";
   import type { Snippet } from "svelte";
 
-  import { Icon, cn } from "../../ui/index.ts";
+  import { Icon, Kbd, cn } from "../../ui/index.ts";
 
   /** One entry of the sidebar. Active is a tint with accent text, never a bar. A count in warn means something needs a person. */
   let {
@@ -10,9 +10,10 @@
     active = false,
     count,
     attention = false,
+    hint,
     onclick,
     children,
-  }: { icon: string; active?: boolean; count?: number; attention?: boolean; onclick: () => void; children: Snippet } = $props();
+  }: { icon: string; active?: boolean; count?: number; attention?: boolean; hint?: string; onclick: () => void; children: Snippet } = $props();
 </script>
 
 <button
@@ -26,6 +27,7 @@
 >
   <Icon name={icon} size={15} class={active ? "text-accent" : "text-faint group-hover:text-muted"} />
   <span class="min-w-0 flex-1 truncate text-left">{@render children()}</span>
+  {#if hint}<Kbd>{hint}</Kbd>{/if}
   {#if count !== undefined && count > 0}
     <span class={cn("tnum rounded-full px-1.5 text-2xs font-semibold", attention ? "bg-warn text-bg" : "bg-hover text-muted")}>
       {count}<span class="sr-only">{attention ? t("shell.navItem.needAttention") : ""}</span>

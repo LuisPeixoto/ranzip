@@ -18,7 +18,9 @@
   import Workflows from "./lib/components/workflows/Workflows.svelte";
   import { workflows } from "./lib/stores/workflows.svelte.ts";
   import { AGENT_TABS, type AgentTab, agents } from "./lib/stores/agents.svelte.ts";
+  import AssistantPanel from "./lib/components/assistant/AssistantPanel.svelte";
   import AssistantScreen from "./lib/components/assistant/AssistantScreen.svelte";
+  import { panelMayToggle } from "./lib/assistantWhere.ts";
   import Integrations from "./lib/components/integrations/Integrations.svelte";
   import { integrations } from "./lib/stores/integrations.svelte.ts";
   import Providers from "./lib/components/Providers.svelte";
@@ -32,6 +34,9 @@
   import { nativeMenu } from "./lib/nativeMenu.ts";
   import { asks } from "./lib/stores/asks.svelte.ts";
 
+  // The palette takes its focus back a moment after it closes; the panel opens after that, so that it keeps the focus it takes.
+  const PALETTE_OUTRO = 200;
+
   onMount(() => {
     void nativeMenu().catch((error) => console.error(error));
     theme.init();
@@ -44,7 +49,10 @@
       void projects.refreshIndex();
       void workforce.refresh();
       // For screenshots and reviews: open straight to a screen.
-      const [where, forced] = (store.info?.start_view || import.meta.env.VITE_START_VIEW || "").split("@");
+      const [asked, forced] = (store.info?.start_view || import.meta.env.VITE_START_VIEW || "").split("@");
+      // `…+panel` also opens the assistant's panel over the screen, for screenshots and reviews.
+      const where = asked.replace(/\+panel$/, "");
+      if (asked.endsWith("+panel")) store.assistantPanel = true;
       if (forced === "light" || forced === "dark") theme.preview(forced);
       const [start, tab] = where.split(":");
       if (start === "design") store.showDesign();
@@ -118,6 +126,7 @@
   const commands = $derived<Command[]>([
     { id: "new", label: tr("common.newRun"), group: tr("app.actions"), icon: "plus", keywords: tr("app.startCreate"), run: () => { store.continuing = null; store.showForm(); } },
     { id: "assistant", label: tr("assistant.name"), group: tr("app.goTo"), icon: "sparkles", keywords: tr("assistant.keywords"), run: () => store.showAssistant() },
+    ...(store.view === "assistant" ? [] : [{ id: "assistant-panel", label: tr("assistantPanel.open"), group: tr("app.actions"), icon: "sparkles", keywords: tr("assistant.keywords"), run: () => { setTimeout(() => (store.assistantPanel = true), PALETTE_OUTRO); } }]),
     { id: "inbox", label: tr("common.inbox"), group: tr("app.goTo"), icon: "bell", keywords: tr("app.approvalsWaitingReviewDecide"), run: () => store.showInbox() },
     { id: "runs", label: tr("common.runs"), group: tr("app.goTo"), icon: "history", keywords: tr("app.historyListAll"), run: () => store.showRuns() },
     { id: "workflows", label: tr("common.workflows"), group: tr("app.goTo"), icon: "workflow", keywords: tr("app.automationScheduleTriggerWebhook"), run: () => store.showWorkflows() },
@@ -212,6 +221,14 @@
       store.palette = !store.palette;
       return;
     }
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "j") {
+      event.preventDefault();
+      // A held key is one press, not a flicker of the panel.
+      if (event.repeat) return;
+      const dialogOpen = document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+      if (panelMayToggle(store.view, dialogOpen, store.assistantPanel, store.palette)) store.assistantPanel = !store.assistantPanel;
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "n") {
       event.preventDefault();
       store.continuing = null;
@@ -274,4 +291,5 @@
 </div>
 
 <CommandPalette bind:open={store.palette} {commands} />
+<AssistantPanel />
 <Toasts />
