@@ -23,6 +23,9 @@
 #                                  runs), through the real command line
 #   tools/live-tests.sh phase16    learning, the memory graph, permission levels, deleting for good, providers and agents, through
 #                                  the real command line, with a small model on this computer; nothing leaves the machine
+#   tools/live-tests.sh assistant  the assistant and its plans through the real command line (it proposes and changes nothing, only a person
+#                                  at a terminal approves, a step that asks again waits, MCP offers it only when asked); a script
+#                                  stands in for the model, so nothing leaves the computer
 #   tools/live-tests.sh embeddings embeddings and memory: Ollama (all-minilm, plus qwen3:1.7b for the run that cites a
 #                                  document) and, with a stored key, OpenAI and Gemini embeddings
 #
@@ -59,6 +62,10 @@ fi
 
 if [ "$filter" = workforce ]; then
   exec tools/live-workforce.sh
+fi
+
+if [ "$filter" = assistant ]; then
+  exec tools/live-assistant.sh
 fi
 
 if [ "$filter" = phase16 ]; then
