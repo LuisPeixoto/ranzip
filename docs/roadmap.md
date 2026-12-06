@@ -270,7 +270,7 @@ Decisions: [ADR-0088](adr/0088-translating-what-the-backend-says.md) and [ADR-00
 
 **What is left, each tracked:** the sentences of the backend have no codes of their own, so a program cannot tell two apart ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) · the parts of the Phase 16 screens that were never exercised by hand, and a screen reader on any screen ([#145](https://github.com/LuisPeixoto/zorix/issues/145)) · the space under page titles is larger than the design's ([#156](https://github.com/LuisPeixoto/zorix/issues/156)) · a copy of the database before an upgrade ([#147](https://github.com/LuisPeixoto/zorix/issues/147)).
 
-## Phase 18 — AI Command Center & Universal Orchestrator · v0.18.0
+## ✅ Phase 18 — AI Command Center & Universal Orchestrator · v0.18.0
 
 ZORIX stops being only a set of tools and becomes a place where you say what you want and an assistant arranges it. You talk to it in
 plain language; it reads what already exists, proposes a **plan**, and the platform carries out exactly what you approved.
@@ -290,6 +290,18 @@ ToolCallCard and the new PlanCard.
   you can stop a plan or change it while it runs.
 - **It knows itself:** a catalogue of what ZORIX can do, checked so a new capability cannot be added without the assistant learning it.
 - **Also from the command line and over MCP:** `zorix assistant` and `zorix plan`, and the same over `zorix mcp serve`.
+
+Guide: [the assistant](assistant.md) and [what it can do](assistant-capabilities.md). Decisions: [ADR-0090](adr/0090-the-assistant-and-its-plans.md) (the
+assistant and its plans, with the security review) and [ADR-0091](adr/0091-the-capability-catalogue.md) (the catalogue). Schema 26 adds the `plans`
+table: a program older than 0.18 refuses a database that has it. The [audit](audits/phase-18-assistant.md) lists what was found and fixed on the way.
+
+**What is left, each tracked:** the assistant was tried with scripted models, never a real one ([#161](https://github.com/LuisPeixoto/zorix/issues/161)) · the
+panel has no end-to-end scenario ([#158](https://github.com/LuisPeixoto/zorix/issues/158)), Ctrl+J is untried in WebView2
+([#159](https://github.com/LuisPeixoto/zorix/issues/159)) and 960×600 was not looked at in every language
+([#162](https://github.com/LuisPeixoto/zorix/issues/162)) · the list of conversations reads the newest 500 runs
+([#160](https://github.com/LuisPeixoto/zorix/issues/160)) · conversations cannot be renamed or deleted
+([#163](https://github.com/LuisPeixoto/zorix/issues/163)) · the catalogue's "asks again" is not compared with the sensitivity table by a test
+([#164](https://github.com/LuisPeixoto/zorix/issues/164)).
 
 ## Phase 19 — Command Center · v0.19.0
 
