@@ -16,7 +16,7 @@ A task adds no new way to run a model. Its run is an **ordinary run**, with its 
 - The **states** are *Backlog*, *In progress*, *Review* and *Done*. The rules below depend on them. The board shows them as four lanes, which a project can
   [change](#lanes).
 - **Priority** is urgent, high, normal or low, shown as a flag, a word and a tone.
-- **Who has it** is *you*, an agent, a team (through its lead), or nobody. There are no accounts until Phase 19, so *you* is the only person and there is no *Share*.
+- **Who has it** is *you*, an agent, a team (through its lead), or nobody. There are no accounts until Phase 20, so *you* is the only person and there is no *Share*.
 - **Dates** are days with no time zone. A late due date turns red and says *Today* or *2 days late*.
 
 ## Lanes
@@ -119,4 +119,4 @@ Schema 7: `projects` (with the counter that numbers tasks), `tasks` (with a revi
 
 ## Limits
 
-No *Share* or other people (Phase 19). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.
+No *Share* or other people (Phase 20). Weekly planning and the autonomy levels are in the [workforce](workforce.md) guide.
