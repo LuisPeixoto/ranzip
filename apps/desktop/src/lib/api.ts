@@ -1316,6 +1316,8 @@ export interface PlanStep {
 
 export interface Plan {
   id: string;
+  /** Goes up with every write. */
+  revision: number;
   conversation: string;
   proposed_by: string;
   title: string;
@@ -1366,6 +1368,12 @@ export interface AskAssistant {
   idempotency_key?: string;
 }
 
+/** Whether the assistant can answer now: the model it would use, or the sentence that says why not. */
+export interface AssistantReadiness {
+  model: string | null;
+  problem: string | null;
+}
+export const assistantReady = () => invoke<AssistantReadiness>("assistant_ready");
 export const assistantAsk = (request: AskAssistant) => invoke<Execution>("assistant_ask", { request });
 export const assistantConversations = () => invoke<AssistantConversation[]>("assistant_conversations");
 export const assistantThread = (conversation: string) => invoke<ThreadRun[]>("assistant_thread", { conversation });
