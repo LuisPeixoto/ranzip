@@ -74,6 +74,8 @@ class RunsStore {
   busy = $state(false);
   /** Which screen is showing. `runs` is the list of runs, or one run when `selectedId` is set; `new` is the form that starts one. */
   view = $state<"assistant" | "inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("assistant");
+  /** The panel of ⌘J, with the assistant, is open over the screen. */
+  assistantPanel = $state(false);
   /** A conversation with the assistant to open when its screen shows: set by a link or a start view, read once. */
   assistantConversation = $state<string | null>(null);
   /** The Integrations tab to open first. */
