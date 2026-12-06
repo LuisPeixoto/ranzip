@@ -79,6 +79,16 @@ everything. It is not tied to one model or provider, and the core does not know 
 
 | | |
 |---|---|
+| ![A plan from the assistant: steps in order, the ones that ask again, what only you can do, and Approve plan](docs/screenshots-0.18.0/assistant-plan-dark.png) | ![A plan the platform applied: every step done, with the fingerprint of what was approved](docs/screenshots-0.18.0/assistant-done-light.png) |
+| The assistant proposes; you read the plan, and steps that widen access or spend still ask you on their own. | An approved plan, applied step by step. |
+
+| | |
+|---|---|
+| ![The assistant's panel over the Runs screen, opened with ⌘J](docs/screenshots-0.18.0/assistant-panel-light.png) | |
+| ⌘J opens the same conversation over any screen. | |
+
+| | |
+|---|---|
 | ![The memory graph: who remembers what, the subjects, the conversations it was learned in and what waits for a person](docs/screenshots-0.16.0/memory-graph-dark.png) | ![How freely an agent works, and a summary of what it can do](docs/screenshots-0.16.0/agent-access-light.png) |
 | The memory graph: what each agent learned, where, and what still waits for you, with the weeks below. | What an agent may do is chosen, not typed: how freely it works, and a summary from the same policy that decides during a run. |
 | ![Starting a new agent from scratch, from a description or from a template](docs/screenshots-0.16.0/new-agent-light.png) | ![Deleting three runs, with what goes for good and what is kept](docs/screenshots-0.16.0/delete-runs-dark.png) |

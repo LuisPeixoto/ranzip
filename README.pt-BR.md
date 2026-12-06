@@ -80,6 +80,11 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
 
 | | |
 |---|---|
+| ![Um plano do assistente: os passos, os que ainda perguntam e o que só você pode fazer](docs/screenshots-0.18.0/assistant-plan-pt-BR-light.png) | ![O painel do assistente sobre a tela de Execuções, aberto com ⌘J](docs/screenshots-0.18.0/assistant-panel-pt-BR-dark.png) |
+| O assistente propõe; você lê o plano, e o que amplia acessos ou gasta ainda pergunta por conta própria. | ⌘J abre a mesma conversa sobre qualquer tela. |
+
+| | |
+|---|---|
 | ![Uma execução esperando a sua aprovação](docs/screenshots-0.17.0/run-approval-pt-BR-light.png) | ![Um quadro de projeto](docs/screenshots-0.17.0/project-board-pt-BR-light.png) |
 | Uma execução esperando a sua aprovação. | Um quadro de projeto, com as tarefas suas e dos seus agentes. |
 | ![O organograma dos colaboradores](docs/screenshots-0.17.0/workforce-pt-BR-light.png) | ![O grafo da memória](docs/screenshots-0.17.0/memory-graph-pt-BR-light.png) |

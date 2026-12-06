@@ -197,6 +197,8 @@ what it cannot do, what it will ask you again and what you have to do yourself. 
 step that asks again has its own buttons. An answer carries the fingerprint of the plan you are looking at, so a plan that changed meanwhile is
 refused instead of approved.
 
+![The assistant with a plan waiting for you](screenshots-0.18.0/assistant-plan-dark.png)
+
 **⌘J** (Ctrl+J on Windows and Linux) opens the same conversation in a panel over any screen, and tells the assistant the name of the screen and
 what is open on it, nothing more. The plans and steps that wait for you are also in the **Inbox** and in its count, and **Settings › Assistant**
 chooses the model and the limits of one answer. The assistant has an entry in the command palette (⌘K).
