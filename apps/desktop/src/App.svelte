@@ -18,6 +18,7 @@
   import Workflows from "./lib/components/workflows/Workflows.svelte";
   import { workflows } from "./lib/stores/workflows.svelte.ts";
   import { AGENT_TABS, type AgentTab, agents } from "./lib/stores/agents.svelte.ts";
+  import AssistantScreen from "./lib/components/assistant/AssistantScreen.svelte";
   import Integrations from "./lib/components/integrations/Integrations.svelte";
   import { integrations } from "./lib/stores/integrations.svelte.ts";
   import Providers from "./lib/components/Providers.svelte";
@@ -47,6 +48,8 @@
       if (forced === "light" || forced === "dark") theme.preview(forced);
       const [start, tab] = where.split(":");
       if (start === "design") store.showDesign();
+      // `assistant` is the screen; `assistant:CONVERSATION` opens that conversation.
+      if (start === "assistant") store.showAssistant(tab || null);
       if (start === "providers") {
         store.startTab = tab || "facts";
         store.showProviders();
@@ -114,6 +117,7 @@
   // The design system opens with Ctrl/⌘ + Shift + D in any build, so it is easy to show.
   const commands = $derived<Command[]>([
     { id: "new", label: tr("common.newRun"), group: tr("app.actions"), icon: "plus", keywords: tr("app.startCreate"), run: () => { store.continuing = null; store.showForm(); } },
+    { id: "assistant", label: tr("assistant.name"), group: tr("app.goTo"), icon: "sparkles", keywords: tr("assistant.keywords"), run: () => store.showAssistant() },
     { id: "inbox", label: tr("common.inbox"), group: tr("app.goTo"), icon: "bell", keywords: tr("app.approvalsWaitingReviewDecide"), run: () => store.showInbox() },
     { id: "runs", label: tr("common.runs"), group: tr("app.goTo"), icon: "history", keywords: tr("app.historyListAll"), run: () => store.showRuns() },
     { id: "workflows", label: tr("common.workflows"), group: tr("app.goTo"), icon: "workflow", keywords: tr("app.automationScheduleTriggerWebhook"), run: () => store.showWorkflows() },
@@ -233,6 +237,8 @@
           <h2 class="text-2xl font-semibold text-err">{tr("app.zorixCouldNotStart")}</h2>
           <p class="selectable mt-2">{store.info.error}</p>
         </div>
+      {:else if store.view === "assistant"}
+        <AssistantScreen />
       {:else if store.view === "design"}
         <DesignSystem />
       {:else if store.view === "agents"}

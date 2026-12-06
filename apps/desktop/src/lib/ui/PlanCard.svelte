@@ -149,17 +149,17 @@
     <p class="px-4 pt-3 text-sm text-muted">{t("ui.planCard.replacedLine")}</p>
   {/if}
 
-  <footer class="mt-2 flex flex-wrap items-center gap-2 border-t border-line-soft bg-panel-2 px-4 py-2.5">
-    <span class="mono text-xs text-faint" title={plan.hash}>{t("ui.planCard.fingerprint", { hash: shortHash(plan.hash) })}</span>
-    <span class="flex-1"></span>
+  <footer class="mt-2 flex items-center gap-2 border-t border-line-soft bg-panel-2 px-4 py-2.5">
+    <!-- The fingerprint gives way, so that the answers stay on one line beside each other. -->
+    <span class="mono min-w-0 flex-1 truncate text-xs text-faint" title={plan.hash}>{t("ui.planCard.fingerprint", { hash: shortHash(plan.hash) })}</span>
     {#if actions.stop}
-      <Button size="sm" disabled={busy} onclick={() => onstop?.()}>{t("common.stop")}</Button>
+      <Button size="sm" class="shrink-0" disabled={busy} onclick={() => onstop?.()}>{t("common.stop")}</Button>
     {/if}
     {#if actions.reject}
-      <Button size="sm" disabled={busy} onclick={() => onreject?.(plan.hash)}>{t("ui.planCard.reject")}</Button>
+      <Button size="sm" class="shrink-0" disabled={busy} onclick={() => onreject?.(plan.hash)}>{t("ui.planCard.reject")}</Button>
     {/if}
     {#if actions.approve}
-      <Button size="sm" variant="primary" icon="check" disabled={busy} onclick={() => onapprove?.(plan.hash)}>{t("ui.planCard.approvePlan")}</Button>
+      <Button size="sm" class="shrink-0" variant="primary" icon="check" disabled={busy} onclick={() => onapprove?.(plan.hash)}>{t("ui.planCard.approvePlan")}</Button>
     {/if}
   </footer>
   {#if actions.approve}

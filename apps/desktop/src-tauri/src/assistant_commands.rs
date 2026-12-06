@@ -80,6 +80,23 @@ pub async fn assistant_ask(state: State<'_, AppState>, request: AskAssistant) ->
     services.assistant.ask(ask).await.map_err(text)
 }
 
+/// Whether the assistant can answer: the model it would use, or the sentence that says why not. A screen shows that before the
+/// person types, instead of letting them find out by sending.
+#[derive(Serialize)]
+pub struct Readiness {
+    model: Option<String>,
+    problem: Option<String>,
+}
+
+#[tauri::command]
+pub fn assistant_ready(state: State<'_, AppState>) -> Result<Readiness, UiError> {
+    let services = state.services()?;
+    Ok(match services.assistant.ready() {
+        Ok(model) => Readiness { model: Some(model), problem: None },
+        Err(error) => Readiness { model: None, problem: Some(error.to_string()) },
+    })
+}
+
 /// The conversations with the assistant, newest first.
 #[tauri::command]
 pub async fn assistant_conversations(state: State<'_, AppState>) -> Result<Vec<ConversationSummary>, UiError> {

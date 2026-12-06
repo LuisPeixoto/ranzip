@@ -396,3 +396,19 @@ fn conversations_are_listed_newest_first_named_by_their_first_question() {
     assert!(!listed[1].going);
     assert_eq!(listed[1].last_at, zorix_core::Timestamp(30));
 }
+
+#[tokio::test]
+async fn whether_it_can_answer_is_known_before_anyone_asks() {
+    let w = world(Vec::new()).await;
+    assert_eq!(w.platform.ready(&using("demo")).unwrap(), "demo");
+    assert_eq!(w.platform.ready(&AssistantSettings::default()).unwrap(), "default");
+    // The sentence is the one asking would get, so the screen can say it first.
+    let refused = w.platform.ready(&using("refused-model")).unwrap_err().to_string();
+    assert!(refused.contains("The assistant cannot use refused-model"), "{refused}");
+    assert_eq!(w.platform.prepare_ask(&using("refused-model"), asked("Hi")).unwrap_err().to_string(), refused);
+
+    let bare = with_resolver(&w, Arc::new(Nothing));
+    let none = bare.ready(&AssistantSettings::default()).unwrap_err().to_string();
+    assert!(none.contains("No model is set for the assistant"), "{none}");
+    assert_eq!(bare.prepare_ask(&AssistantSettings::default(), asked("Hi")).unwrap_err().to_string(), none);
+}

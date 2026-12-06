@@ -22,6 +22,7 @@ export const scenarios = [
     async run(s) {
       await s.waitFor(nav("Runs"), { label: "the sidebar" });
       const pages = [
+        ["Assistant", "Assistant"],
         ["Inbox", "Inbox"],
         ["Runs", "Runs"],
         ["Workflows", "Workflows"],
@@ -429,6 +430,10 @@ export const scenarios = [
       zorix(home, "worker", "hire", "writer", "--role", "Technical writer", "--dept", "operations");
       zorix(home, "workflow", "import", resolve("crates/zorix-workflows/starters/incident-triage.workflow.json"));
       zorix(home, "mcp", "add", "probe", "--command", "some-server");
+      // A conversation with the assistant, answered by the demo model, so that its screen has a thread to lay out.
+      try {
+        zorix(home, "assistant", "What is waiting for me?", "--model", "demo");
+      } catch {}
     },
     async run(s) {
       const found = [];
@@ -437,13 +442,14 @@ export const scenarios = [
       const screens = [
         // The button above the sidebar opens New run.
         { xpath: "(//aside//button)[1]", name: "New run" },
-        // The entries of a built app: Inbox to Documents, then Settings (the design system is a developer build's).
-        ...Array.from({ length: 12 }, (_, i) => ({ nav: i + 1 })),
-        { nav: 2, open: "Draft a note" },
-        { nav: 2, open: "What is 17*23 and save it as result" },
-        { nav: 3, open: "Incident triage" },
-        { nav: 4, open: "Operations" },
-        { nav: 5, open: "writer" },
+        // The entries of a built app: Assistant to Documents, then Settings (the design system is a developer build's).
+        ...Array.from({ length: 13 }, (_, i) => ({ nav: i + 1 })),
+        { nav: 1, open: "What is waiting for me?" },
+        { nav: 3, open: "Draft a note" },
+        { nav: 3, open: "What is 17*23 and save it as result" },
+        { nav: 4, open: "Incident triage" },
+        { nav: 5, open: "Operations" },
+        { nav: 6, open: "writer" },
       ];
       for (const language of ["en", "en-XA", "pt-BR", "es", "zh-CN"]) {
         await s.execute(`localStorage.setItem("zorix.locale", ${JSON.stringify(language)}); location.reload();`);

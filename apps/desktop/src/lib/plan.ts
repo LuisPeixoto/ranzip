@@ -432,7 +432,8 @@ function rowOf(view: PlanView, index: number): PlanRow {
   const group = GROUP[op.op];
   const running = plan.status === "waiting" || plan.status === "applying";
   const sensitive = step.sensitivity.length > 0;
-  const verb = sensitive && group && group.section !== "needs" ? say(SECTION_LABEL[group.section]) : undefined;
+  // A creation is titled by what it makes ("Agent checker"), so it says what is done to it; the others already say it.
+  const verb = sensitive && group?.section === "create" ? say(SECTION_LABEL.create) : undefined;
   const place = asText(op.place) as NeedsPlace;
   return {
     key: `step:${index}`,
