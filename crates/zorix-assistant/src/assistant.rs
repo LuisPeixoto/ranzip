@@ -4,10 +4,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 use zorix_core::{
-    AssistantSettings, Attachment, ConversationId, Error, ExecutionId, Grants, Limits, MemoryOptions, NewExecution,
-    PERSON_LABEL, Permission, RecallMode, Result, TaskRequest, ToolRegistry,
+    AssistantSettings, Attachment, ConversationId, Error, Execution, ExecutionId, Grants, Limits, MemoryOptions,
+    NewExecution, PERSON_LABEL, Permission, RecallMode, Result, TaskRequest, Timestamp, ToolRegistry,
 };
 
 use crate::propose::{PROPOSE, plan_grants, plan_tool};
@@ -15,6 +16,61 @@ use crate::tools::{Platform, clean, is_read_tool, platform_grants, platform_tool
 
 /// How a conversation of the assistant is named, which tells it from the conversations of agents.
 pub const CONVERSATION: &str = "assistant-";
+/// One conversation with the assistant, for the list beside it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ConversationSummary {
+    /// Its id.
+    pub conversation: ConversationId,
+    /// The first thing that was asked in it.
+    pub title: String,
+    /// Whether one of its runs has not finished.
+    pub going: bool,
+    /// How many runs it has.
+    pub runs: u32,
+    /// When the newest run started.
+    pub last_at: Timestamp,
+}
+
+/// The longest a conversation's title, in characters.
+const TITLE: usize = 80;
+
+/// Whether a run is the assistant's: it carries the label only the assistant puts on its runs, and is in a conversation
+/// named as its own are. The name alone proves nothing, since any caller may choose a conversation's name.
+pub fn is_its_run(run: &Execution) -> bool {
+    run.request.metadata.get(LABEL).is_some_and(|v| v == "true")
+        && run.conversation.as_ref().is_some_and(|c| c.as_str().starts_with(CONVERSATION))
+}
+
+/// The conversations of the assistant among some runs, newest first. A conversation of an agent is not one of them, even
+/// when it was given a name that looks like one.
+pub fn conversations(runs: &[Execution]) -> Vec<ConversationSummary> {
+    let mut found: BTreeMap<&str, (ConversationSummary, Timestamp)> = BTreeMap::new();
+    for run in runs.iter().filter(|run| is_its_run(run)) {
+        let Some(conversation) = run.conversation.as_ref() else { continue };
+        let entry = found.entry(conversation.as_str()).or_insert_with(|| {
+            let summary = ConversationSummary {
+                conversation: conversation.clone(),
+                title: String::new(),
+                going: false,
+                runs: 0,
+                last_at: run.created_at,
+            };
+            (summary, Timestamp(i64::MAX))
+        });
+        let (summary, first) = (&mut entry.0, &mut entry.1);
+        summary.runs += 1;
+        summary.going |= !run.state.is_terminal();
+        summary.last_at = summary.last_at.max(run.created_at);
+        if run.created_at < *first || summary.title.is_empty() {
+            *first = run.created_at;
+            summary.title = run.request.prompt.trim().chars().take(TITLE).collect();
+        }
+    }
+    let mut out: Vec<ConversationSummary> = found.into_values().map(|(summary, _)| summary).collect();
+    out.sort_by_key(|c| std::cmp::Reverse(c.last_at));
+    out
+}
+
 /// The label of a run of the assistant.
 pub const LABEL: &str = "assistant";
 
