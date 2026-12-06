@@ -57,7 +57,7 @@
 <div class="grid h-full min-h-0 {workforce.selected ? 'grid-cols-[minmax(0,1fr)_22.5rem]' : 'grid-cols-1'}">
   <div class="min-w-0 overflow-y-auto">
     <div class="mx-auto flex max-w-[1100px] flex-col gap-4 p-6">
-      <PageHeader class="mb-0" title={t("common.workforce")} subtitle={t("workforce.workforcePage.virtualEmployeesAndManagers")} glow>
+      <PageHeader tight title={t("common.workforce")} subtitle={t("workforce.workforcePage.virtualEmployeesAndManagers")} glow>
         {#snippet actions()}
           <Button icon="arrow-up" onclick={() => (importing = true)}>{t("projects.import.import")}</Button>
           <Button icon="sliders" onclick={() => (settingsOpen = true)}>{t("workforce.workforcePage.orgSettings")}</Button>

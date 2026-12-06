@@ -9,7 +9,7 @@
     title={t("common.documents")}
     subtitle={t("documents.foldersZorixCanSearch")}
     glow
-    class="mb-1"
+    tight
   />
   <Knowledge />
 </div>
