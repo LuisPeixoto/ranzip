@@ -5,11 +5,42 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 18: the assistant. A conversation that knows ZORIX and sets things up through plans you approve.
+
+For an upgrade: **the database moves to schema 26** (one new table, `plans`) the first time 0.18.0 opens a data folder, and 0.17.0 and older refuse it afterwards.
+Nothing already there changes.
+
+### Added
+
+- **The assistant** ([the guide](docs/assistant.md), [ADR-0090](docs/adr/0090-the-assistant-and-its-plans.md)): say what you want in plain words; it reads your agents, teams, workflows,
+  projects, tasks, workers, integrations, runs and memory, and answers, or proposes a **plan**. It has **no tool that writes**: nothing it reads can change anything by itself.
+- **Plans you read before anything happens**: numbered steps from a closed list of operations, what is reused, what ZORIX cannot do yet, what will ask you again and what is left for you
+  (signing in never passes through the assistant). Only you approve a plan, bound to its fingerprint; a plan that was replaced is refused. A deterministic executor applies it, step by step,
+  and picks it up where it was after a crash without doing a step twice. You can stop it, or ask for changes, while it runs.
+- **Steps that still ask you**: deleting or archiving, widening access or a permission level, rewriting the instructions of an agent that acts without asking, adding a server, starting a run,
+  moving a task to *In progress*, turning on a workflow that starts by itself, and a worker's autonomy or budget. A table in the code decides, and it is worked out again when the step is applied.
+- **The Assistant screen**, now where the app starts, with your conversations and the plan card; **⌘J** (Ctrl+J elsewhere) opens the same conversation over any screen, aware of which screen
+  you are on; plans and steps that wait for you are in the **Inbox**; **Settings › Assistant** chooses its model and the limits of an answer.
+- **`zorix assistant` and `zorix plan`** (`list`, `show`, `approve`, `reject`, `stop`, `step approve|refuse`): approving needs you at a terminal, with no `--yes`. **`zorix mcp serve --allow-assistant`**
+  adds `zorix.assistant` and `zorix.plans`, and `zorix.answer_plan` with `--allow-approvals`, which puts the whole plan to you through the client.
+- **A catalogue of what ZORIX can do** ([ADR-0091](docs/adr/0091-the-capability-catalogue.md), [the reference](docs/assistant-capabilities.md)): a test fails when an operation or a read tool is not described.
+- **Tests for it**: the five scenarios of the phase, text planted to steer the assistant, evaluations of what a good plan has, the command line through the real binary, `tools/live-tests.sh assistant`,
+  and an end-to-end layout scenario ([the audit](docs/audits/phase-18-assistant.md)).
+- The assistant in **Português (Brasil)**, **Español** and **简体中文**, and what it and its plans say from the backend.
+
+### Changed
+
+- The app starts on **Assistant** instead of Runs.
+- A page header has a `tight` option, and Settings, Memory, Documents and Workforce use it, so the space under the title is the design's, not twice as much
+  ([#156](https://github.com/LuisPeixoto/zorix/issues/156)). The Drawer has a panel width.
+
 ### Fixed
 
 - **A call cancelled while you were being asked about it could still run** (`zorix mcp serve`): a cancellation sent while the question was open, or right behind the call, was ignored, and a later yes ran the tool. It is now never started.
 - **A run could go on after the client cancelled the call waiting for it** (`zorix.run`, `zorix.run_agent`): the call was dropped before it had stopped the run. The run is now stopped whenever the call is given up on.
 - A cancelled call that was waiting for your answer now takes its question back, and a second call cannot reuse the id of one still running.
+- `zorix assistant` now shows the answer of a run that ended before the command looked, and follows every run an answer started.
+- Text that could hide, reorder or draw on a terminal is written out before a plan reaches the screen.
 
 ## [0.17.0] - 2026-12-05
 

@@ -42,6 +42,12 @@ These notes grow with each feature that handles data, files, network or permissi
 
 - **Deny by default.** An execution only has the permissions it was created with. Tools are checked when they are
   *run*, not only when they are offered to the model, and the policy is evaluated again after an approval.
+- **The assistant reads and proposes; a person approves; the platform applies** ([ADR-0090](docs/adr/0090-the-assistant-and-its-plans.md)): it has no tool that
+  writes, so no text it reads can change anything. A plan is a list of typed steps with a SHA-256; only a person approves it, bound to that hash
+  (never automatic, never from a pipe or a flag, through MCP only with `--allow-approvals` and the whole plan put to the person), and steps that
+  delete, widen access, connect, spend, run unattended or give a worker autonomy or budget ask again on their own, as decided by a table in code and
+  worked out again when the step is applied. A step is written as being applied before it is, so a restart never does it twice. Text is bounded,
+  secrets never pass through it, and what could hide or draw text in a terminal is written out.
 - **A drafted agent is built by the code, not by the model** ([ADR-0087](docs/adr/0087-drafting-an-agent.md)): from a closed list
   that can read, run sandboxed Python, use MCP servers that are on and reach websites the person named; never trusted, never a write.
   The description leaves for the chosen model after redaction, and nothing is saved until a person creates the agent.

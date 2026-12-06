@@ -29,7 +29,7 @@ Every finding is an issue in the milestone [v0.17.0](https://github.com/LuisPeix
 | F7 | 4, 11 | At 960×600 the workflow canvas was a sliver, the agent header left no room for the chat, a waiting approval sat below the steps and page actions squeezed titles | Medium | [#153](https://github.com/LuisPeixoto/zorix/issues/153) | `fix/small-window-layouts`: an icon palette that keeps its names for tooltips and screen readers, a shorter header in short windows, the approval first, actions that wrap |
 | F8 | 4 | Model names broke across lines in the providers table | Low | [#154](https://github.com/LuisPeixoto/zorix/issues/154) | `fix/small-window-layouts` |
 | F9 | 4 | Names of the memory graph covered each other and shapes; run ages wrapped in longer languages | Low | [#155](https://github.com/LuisPeixoto/zorix/issues/155) | `fix/captions-and-times`, with a test of which names are drawn |
-| F10 | 4 | The space between a page header and its underline tabs (Settings, Memory) is about twice the design's | Low | [#156](https://github.com/LuisPeixoto/zorix/issues/156) | open: the design shows a segmented control there |
+| F10 | 4 | The space between a page header and its underline tabs (Settings, Memory) is about twice the design's | Low | [#156](https://github.com/LuisPeixoto/zorix/issues/156) | The space: `fix/page-title-gap` (0.18.0, [audit](phase-18-assistant.md)). The control stays the kit's underline tabs where the design draws a segmented control, listed in the [known differences](../design-system.md#known-differences) |
 | F11 | 2, 11 | Parts of the Phase 16 screens were never exercised by hand | — | [#145](https://github.com/LuisPeixoto/zorix/issues/145) | open, see below |
 
 ## Checked, nothing found

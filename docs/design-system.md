@@ -199,6 +199,7 @@ Where the app deliberately differs from `design/screens`, and why. Each line is 
 
 | Screen | Difference | Reason |
 |---|---|---|
+| Settings, Memory | The controls under the page header are the kit's underline tabs, not the design's segmented control | The screens already use the kit's `Tabs`; swapping the control changes how they read and is a design decision of its own (finding F10 of the [Phase 17 audit](audits/phase-17-interface.md)) |
 | Sidebar | Command Center and Marketplace are not listed | Their phases are not shipped; a link would lead nowhere |
 | Toolbar, sidebar | No account avatar, no daily budget beside "Spend today" | No accounts or budget setting yet ([roadmap](roadmap.md#across-phases), Command Center) |
 | Run | "This run" lists the model, who started it and the cost, not the grants, what asks first and the limits | The run record does not return its grants and limits yet; the roadmap lists them |

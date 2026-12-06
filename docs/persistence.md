@@ -165,6 +165,19 @@ rewrites the file once (`VACUUM`), builds the two search indexes that point at r
 needs free room of about the size of the file, and no other program holding it; when that is not so, the task stays and the next
 start tries again. A program older than 0.16 refuses the database. A test upgrades a schema-24 database.
 
+### Plans of the assistant (schema 26)
+
+| Table | Holds |
+|---|---|
+| `plans` | One row per plan the [assistant](assistant.md) proposed: its id, tenant, conversation, the run that proposed it, status, when, a `revision` for optimistic writes and the whole plan as JSON (steps, their answers, hash, results) |
+
+Three indexes serve the lists by time, by conversation and by the run. A plan holds text from the conversation it came from, so it goes with
+it: deleting a conversation or the run that proposed a plan [deletes the plan too](#deleting-runs), and a plan that looks like it holds a secret
+is not stored. A tenant keeps at most 2,000 plans: past that the oldest plan that is over is dropped, and with 2,000 open a new one is refused.
+A write goes through only for the revision it read, so a plan stopped in one place is not overwritten by another. Opening a schema-25 database
+upgrades it in one transaction, a test does it from the committed `schema25.sql`, and a program older than 0.18 refuses the database, because it
+would delete a run and leave its plans behind.
+
 ### Records an older program cannot read (schema 21)
 
 No table changes. Projects may now have their own lanes, tasks the run that made them, and workflows period budgets and steps that make

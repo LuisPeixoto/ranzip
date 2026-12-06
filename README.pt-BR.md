@@ -16,11 +16,11 @@ checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio
 
 ![ZORIX esperando a sua aprovação antes de uma ferramenta mudar qualquer coisa](docs/screenshots-0.17.0/run-approval-pt-BR-light.png)
 
-> **Status: em desenvolvimento inicial.** As fases 1 a 17 estão concluídas: o **runtime**, os **provedores**, a **memória**, as **ferramentas e integrações**, os **agentes**,
+> **Status: em desenvolvimento inicial.** As fases 1 a 18 estão concluídas: o **runtime**, os **provedores**, a **memória**, as **ferramentas e integrações**, os **agentes**,
 > a **orquestração**, os **fluxos**, os **projetos** e a **organização de colaboradores**; as fases 10 a 14 auditaram tudo isso segundo as
 > [diretrizes de engenharia](docs/engineering-guidelines.md) e concluíram o que havia ficado pendente; a fase 15 ampliou os
-> [caminhos até um modelo](docs/connections.md); a fase 16 colocou os agentes, a memória deles e o que fica guardado sob o seu controle; e a fase 17 revisou todas as telas e acrescentou
-> **Português (Brasil), Español e 简体中文**. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
+> [caminhos até um modelo](docs/connections.md); a fase 16 colocou os agentes, a memória deles e o que fica guardado sob o seu controle; a fase 17 revisou todas as telas e acrescentou
+> **Português (Brasil), Español e 简体中文**; e a fase 18 trouxe o [assistente](docs/assistant.md), uma conversa que prepara tudo por meio de planos que você aprova. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
 > **Um provedor na nuvem recebe a conversa de uma execução**; use `--local-only` para manter tudo no seu computador.
 
 Um modelo pode ser poderoso, mas a verdadeira força está na **integração, na orquestração e no controle**. O ZORIX é a
@@ -69,6 +69,9 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
   concluída chega em *Revisão* com a sua resposta, os quadros aceitam colunas suas, as tarefas podem se repetir, e o gerente de um projeto planeja por ferramentas que perguntam antes de mudar qualquer coisa.
 - **Uma equipe de colaboradores com a rédea na sua mão.** Os [colaboradores](docs/workforce.md) são os seus agentes com um papel, um departamento e alguém a quem responder. Cinco níveis de autonomia, um orçamento semanal e um tempo para cada tarefa decidem
   o que um colaborador faz sem perguntar; as ferramentas que sempre perguntam continuam perguntando. Um gerente virtual planeja a semana e escreve o relatório de sexta, num horário que fica desligado até você ligar.
+- **Diga o que quer; aprove o que será feito.** O [assistente](docs/assistant.md) lê os seus agentes, equipes, fluxos, projetos e execuções e, quando algo precisa mudar,
+  escreve um **plano** que você lê antes: o que cria, o que reaproveita, o que não consegue fazer e o que ainda vai perguntar. Ele não tem nenhuma ferramenta que escreve; só você aprova um plano, e apagar,
+  ampliar acessos, conectar, gastar e gatilhos sem ninguém olhando perguntam cada um de novo. Pelo app (⌘J em qualquer tela), por `zorix assistant` ou por MCP.
 - **No seu idioma.** O app segue o idioma do seu sistema e fala inglês, [Português (Brasil), Español e 简体中文](docs/translating.md), com datas, números e valores escritos como o seu idioma os escreve. As correções de quem fala o idioma como língua nativa são bem-vindas.
 - **Uma base de código, três sistemas.** Núcleo em Rust, shell em Tauri, testado em macOS, Windows e Linux.
 - **Com limites.** Iterações, chamadas de ferramentas, tokens, custo, tempo, tamanho da saída: todo limite é explícito e falha com um motivo claro.
@@ -133,6 +136,7 @@ Os guias são escritos em inglês. Estes são os dez mais úteis para começar:
 - [Fluxos](docs/workflows.md): gatilhos, passos, pessoas, versões, o host e webhooks.
 - [Projetos](docs/projects.md): tarefas que os agentes assumem, o quadro, a linha do tempo e o gerente.
 - [Organização de colaboradores](docs/workforce.md): colaboradores, departamentos, autonomia, orçamentos e a semana do gerente.
+- [O assistente](docs/assistant.md): planos que você aprova, o que ainda pergunta e [o que ele sabe fazer](docs/assistant-capabilities.md).
 - [Linha de comando](docs/cli.md): cada comando, opção e código de saída.
 - [App desktop](docs/desktop.md): o app em Tauri.
 - [Solução de problemas](docs/troubleshooting.md): sintoma, causa e correção.
