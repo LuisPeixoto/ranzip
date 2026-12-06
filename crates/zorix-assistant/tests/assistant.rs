@@ -362,3 +362,37 @@ async fn a_question_that_came_from_a_client_says_so() {
     let own = w.platform.prepare_ask(&using("demo"), asked("Hello")).unwrap();
     assert!(!own.request.metadata.contains_key("client"));
 }
+
+fn run_in(conversation: &str, prompt: &str, at: i64, state: ExecutionState) -> Execution {
+    let new = NewExecution {
+        conversation: Some(ConversationId::new(conversation).unwrap()),
+        request: TaskRequest { prompt: prompt.into(), model: "demo".into(), ..TaskRequest::default() },
+        ..NewExecution::default()
+    };
+    let mut run = Execution::new(ExecutionId::new(), new, zorix_core::Timestamp(at));
+    run.state = state;
+    // What the assistant's own runs carry: a name that only looks like its conversations is not enough.
+    if conversation.starts_with("assistant-") && !conversation.ends_with("-plain") {
+        run.request.metadata.insert(zorix_assistant::assistant::LABEL.into(), "true".into());
+    }
+    run
+}
+
+#[test]
+fn conversations_are_listed_newest_first_named_by_their_first_question() {
+    let runs = vec![
+        run_in("assistant-b", "Another thing, very long indeed ".repeat(10).as_str(), 40, ExecutionState::Running),
+        run_in("assistant-a", "What is waiting?", 10, ExecutionState::Completed),
+        run_in("assistant-a", "And then?", 30, ExecutionState::Completed),
+        run_in("chat-x", "Not the assistant's", 50, ExecutionState::Completed),
+        run_in("assistant-x-plain", "An agent run in a conversation named like one", 60, ExecutionState::Completed),
+    ];
+    let listed = zorix_assistant::assistant::conversations(&runs);
+    assert_eq!(listed.len(), 2, "a conversation of an agent is not listed, nor one that only has the name");
+    assert_eq!(listed[0].conversation.as_str(), "assistant-b");
+    assert!(listed[0].going && listed[0].title.chars().count() <= 80, "{:?}", listed[0]);
+    assert_eq!((listed[1].conversation.as_str(), listed[1].runs), ("assistant-a", 2));
+    assert_eq!(listed[1].title, "What is waiting?", "the first question, not the last");
+    assert!(!listed[1].going);
+    assert_eq!(listed[1].last_at, zorix_core::Timestamp(30));
+}
