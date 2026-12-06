@@ -10,6 +10,14 @@ use tokio_util::sync::CancellationToken;
 use zorix_core::{Action, Grants, Permission, TenantId, Tool, ToolAnnotations, ToolContext, ToolError, ToolSpec};
 use zorix_mcp::{MAX_IN_FLIGHT, MAX_REQUEST_BYTES, McpServer, ServerConfig};
 
+struct Dropped(Arc<AtomicUsize>);
+
+impl Drop for Dropped {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 struct Probe {
     spec: ToolSpec,
     calls: Arc<AtomicUsize>,
@@ -22,6 +30,8 @@ enum Behaviour {
     Fail,
     Long,
     Sleep(u64),
+    /// Counts that it was told to stop, if it started at all and was still being run.
+    Tidy(Arc<AtomicUsize>),
 }
 
 #[async_trait]
@@ -32,7 +42,7 @@ impl Tool for Probe {
 
     async fn call(&self, ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        match self.behaviour {
+        match &self.behaviour {
             Behaviour::Echo => Ok(json!({"echo": args["text"], "tenant": ctx.tenant.to_string()})),
             Behaviour::Hang => {
                 ctx.cancel.cancelled().await;
@@ -41,8 +51,14 @@ impl Tool for Probe {
             Behaviour::Fail => Err(ToolError::Failed("the thing is broken".into())),
             Behaviour::Long => Ok(json!("é".repeat(5000))),
             Behaviour::Sleep(ms) => {
-                tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+                tokio::time::sleep(std::time::Duration::from_millis(*ms)).await;
                 Ok(json!("late"))
+            }
+            Behaviour::Tidy(done) => {
+                // The server drops a cancelled call: that is when it counts, whatever the tool was waiting for.
+                let _told = Dropped(done.clone());
+                std::future::pending::<()>().await;
+                unreachable!()
             }
         }
     }
@@ -479,4 +495,137 @@ async fn after_a_no_the_same_call_can_be_asked_again_and_questions_do_not_pile_u
         }
     }
     assert_eq!((questions, refused), (MAX_IN_FLIGHT, 1));
+}
+
+/// A server with the one tool, confirmed by a question or not.
+fn serving(tool: Arc<dyn Tool>, ask: bool) -> Rig {
+    let id = tool.spec().id.clone();
+    let config = ServerConfig {
+        name: "zorix".into(),
+        version: "9.9.9".into(),
+        instructions: None,
+        tenant: TenantId::local(),
+        grants: Grants::none().with(Permission::use_tool(&id)),
+        workspace_root: None,
+    };
+    let server = McpServer::new(config, vec![tool]);
+    let server = if ask { server.confirming(&id, Arc::new(AskAbout)) } else { server };
+    let (to_server, server_in) = tokio::io::duplex(1 << 20);
+    let (server_out, from_server) = tokio::io::duplex(1 << 20);
+    let cancel = CancellationToken::new();
+    let done = tokio::spawn(Arc::new(server).serve(server_in, server_out, cancel.clone()));
+    Rig { to_server, from_server: BufReader::new(from_server), done, cancel, counters: Default::default() }
+}
+
+fn cancelled(id: i64) -> Value {
+    json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": id}})
+}
+
+async fn reaches(count: &AtomicUsize, wanted: usize) {
+    for _ in 0..300 {
+        if count.load(Ordering::SeqCst) == wanted {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("never reached {wanted}: {}", count.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn a_call_cancelled_while_the_person_is_asked_never_runs() {
+    let (tool, calls) = probe("test.confirmed", Behaviour::Echo, |_| {});
+    let mut rig = serving(tool, true);
+    rig.ask(1, "initialize", json!({"protocolVersion": "2025-11-25", "capabilities": {"elicitation": {}}})).await;
+    rig.send(json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "test.confirmed", "arguments": {"text": "x"}}})).await;
+    let question = rig.read().await;
+    assert_eq!(question["method"], "elicitation/create", "{question}");
+    rig.send(cancelled(3)).await;
+    // The server takes its question back.
+    let withdrawn = rig.read().await;
+    assert_eq!(withdrawn["method"], "notifications/cancelled", "{withdrawn}");
+    assert_eq!(withdrawn["params"]["requestId"], question["id"]);
+    // The yes comes late: the call it was for is gone, so nothing is run and nothing is said about it.
+    rig.send(
+        json!({"jsonrpc": "2.0", "id": question["id"], "result": {"action": "accept", "content": {"confirm": true}}}),
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let answer = rig.ask(4, "ping", json!({})).await;
+    assert_eq!(answer["id"], 4, "{answer}");
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_cancellation_sent_right_behind_its_call_is_not_lost() {
+    for _ in 0..20 {
+        let done = Arc::new(AtomicUsize::new(0));
+        let (tool, calls) = probe("test.tidy", Behaviour::Tidy(done.clone()), |s| s.timeout_ms = 60_000);
+        let mut rig = serving(tool, false);
+        let call = json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": modern(json!({"name": "test.tidy", "arguments": {}}))});
+        rig.to_server.write_all(format!("{call}\n{}\n", cancelled(7)).as_bytes()).await.unwrap();
+        assert_eq!(rig.ask(8, "ping", modern(json!({}))).await["id"], 8);
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        // Either it never started, or it was told to stop.
+        reaches(&done, calls.load(Ordering::SeqCst)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_call_cancelled_before_its_question_is_not_asked_about() {
+    for _ in 0..20 {
+        let (tool, calls) = probe("test.confirmed", Behaviour::Echo, |_| {});
+        let mut rig = serving(tool, true);
+        rig.ask(1, "initialize", json!({"protocolVersion": "2025-11-25", "capabilities": {"elicitation": {}}})).await;
+        let call = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "test.confirmed", "arguments": {}}});
+        rig.to_server.write_all(format!("{call}\n{}\n", cancelled(3)).as_bytes()).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        rig.send(json!({"jsonrpc": "2.0", "id": 4, "method": "ping"})).await;
+        let mut asked = 0;
+        loop {
+            let line = rig.read().await;
+            match line["method"].as_str() {
+                Some("elicitation/create") => asked += 1,
+                Some("notifications/cancelled") => asked -= 1,
+                _ => {
+                    assert_eq!(line["id"], 4, "{line}");
+                    break;
+                }
+            }
+        }
+        assert_eq!(asked, 0, "a question that was sent is taken back");
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+}
+
+#[tokio::test]
+async fn an_id_in_use_cannot_be_given_to_a_second_call() {
+    let done = Arc::new(AtomicUsize::new(0));
+    let (tool, calls) = probe("test.tidy", Behaviour::Tidy(done.clone()), |s| s.timeout_ms = 60_000);
+    let mut rig = serving(tool, false);
+    let call = |name: &str| json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": modern(json!({"name": name, "arguments": {}}))});
+    rig.send(call("test.tidy")).await;
+    reaches(&calls, 1).await;
+    rig.send(call("test.nothing")).await;
+    assert_eq!(rig.read().await["error"]["code"], -32600);
+    // The first is still known: it can be cancelled.
+    rig.send(cancelled(7)).await;
+    reaches(&done, 1).await;
+}
+
+#[tokio::test]
+async fn what_was_asked_before_the_input_closed_is_still_answered() {
+    for _ in 0..20 {
+        let (tool, _) = probe("test.echo", Behaviour::Echo, |_| {});
+        let mut rig = serving(tool, false);
+        for (id, method) in [(1, "ping"), (2, "tools/list"), (3, "server/discover")] {
+            rig.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": modern(json!({}))})).await;
+        }
+        rig.to_server.shutdown().await.unwrap();
+        let mut answered: Vec<i64> = Vec::new();
+        for _ in 0..3 {
+            answered.push(rig.read().await["id"].as_i64().unwrap());
+        }
+        answered.sort_unstable();
+        assert_eq!(answered, [1, 2, 3]);
+    }
 }

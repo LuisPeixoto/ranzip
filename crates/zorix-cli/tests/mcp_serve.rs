@@ -864,3 +864,65 @@ fn being_asked_to_terminate_ends_the_server_in_order() {
         assert!(status.success(), "{signal}: {status}");
     }
 }
+
+#[test]
+fn a_run_the_client_stops_waiting_for_is_stopped() {
+    let home = Home::new();
+    let script = home.dir.path().join("slow.json");
+    let turns: Vec<Value> = (0..8).map(|_| json!({"delay": {"ms": 600000, "then": {"say": "Never."}}})).collect();
+    std::fs::write(&script, Value::Array(turns).to_string()).unwrap();
+    let model = format!("script:{}", script.display());
+    let mut client = Raw::start(&home, &["--allow-runs", "--model", &model], json!({}));
+    for attempt in 0..8 {
+        client.next += 1;
+        let id = client.next;
+        client.send(json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+            "params": {"name": "zorix.run", "arguments": {"prompt": "Wait.", "wait_seconds": 60}}}));
+        let running = |client: &mut Raw| {
+            structured(&client.tool("zorix.runs", json!({})))["runs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|r| r["state"] != "cancelled")
+                .count()
+        };
+        wait_until(|| running(&mut client) == 1, "the run started");
+        client.send(json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": id}}));
+        wait_until(|| running(&mut client) == 0, &format!("attempt {attempt}: the run was stopped"));
+    }
+    client.stop();
+}
+
+fn wait_until(mut done: impl FnMut() -> bool, what: &str) {
+    for _ in 0..200 {
+        if done() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    panic!("{what}: not within five seconds");
+}
+
+#[test]
+fn a_run_being_waited_for_when_the_input_closes_is_cancelled_before_the_server_ends() {
+    let home = Home::new();
+    let script = home.dir.path().join("slow.json");
+    std::fs::write(&script, json!([{"delay": {"ms": 600000, "then": {"say": "Never."}}}]).to_string()).unwrap();
+    let model = format!("script:{}", script.display());
+    let mut client = Raw::start(&home, &["--allow-runs", "--model", &model], json!({}));
+    client.next += 1;
+    let id = client.next;
+    client.send(json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+        "params": {"name": "zorix.run", "arguments": {"prompt": "Wait.", "wait_seconds": 60}}}));
+    wait_until(
+        || structured(&client.tool("zorix.runs", json!({})))["runs"].as_array().unwrap().len() == 1,
+        "the run started",
+    );
+    // The client goes away with the call still waiting.
+    client.stop();
+    let listed = home.zorix(&["list", "--json"]);
+    let runs: Value =
+        serde_json::from_slice(&listed.stdout).unwrap_or_else(|e| panic!("{e}: {}", text(&listed.stderr)));
+    let states: Vec<&str> = runs.as_array().unwrap().iter().filter_map(|r| r["state"].as_str()).collect();
+    assert_eq!(states, ["cancelled"], "{runs}");
+}
