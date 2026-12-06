@@ -51,7 +51,7 @@ export function literals(source) {
 /** The ways a sentence a person reads is made, as the code right before its literal. */
 const CONTEXTS = [
   /(?:InvalidInput|Missing|Invalid|Unavailable|Refused|Failed|NotFound|Unreadable|Rejected|Permanent)\(\s*(?:format!\(\s*)?$/,
-  /\b(?:invalid|bad|refuse|refused|missing|failed|fail|deny|Err)\(\s*(?:format!\(\s*)?$/,
+  /\b(?:invalid|bad|refuse|refused|missing|failed|fail|deny|no|Err)\(\s*(?:format!\(\s*)?$/,
   /UiError::message\(\s*(?:format!\(\s*)?$/,
   /\.ok_or(?:_else)?\(\s*(?:\|\|\s*)?(?:format!\(\s*)?$/,
   /\.map_err\(\s*\|\w+\|\s*(?:[\w:]+\(\s*)?format!\(\s*$/,
