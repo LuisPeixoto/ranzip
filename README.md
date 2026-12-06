@@ -15,11 +15,11 @@ checkpoints and a complete record, whichever model does the thinking.</p>
 
 ![ZORIX waiting for your approval before a tool changes anything](docs/images/ui-approval.png)
 
-> **Status: early development.** Phases 1 to 17 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
+> **Status: early development.** Phases 1 to 18 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
 > **orchestration**, **workflows**, **projects** and the **workforce**; phases 10 to 14 audited them against the
 > [engineering guidelines](docs/engineering-guidelines.md) and finished what was deferred; phase 15 widened the
 > [ways to reach a model](docs/connections.md); phase 16 put agents, their memory and what is kept under your control; and phase 17 audited every screen and added
-> **Português (Brasil), Español and 简体中文**. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
+> **Português (Brasil), Español and 简体中文**; and phase 18 added the [assistant](docs/assistant.md), a conversation that sets things up through plans you approve. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
 > **A cloud provider receives the conversation of a run**; use `--local-only` to keep everything on your computer.
 
 A model can be powerful, but the real strength is in **integration, orchestration and control**. ZORIX is the
@@ -68,6 +68,9 @@ everything. It is not tied to one model or provider, and the core does not know 
   run lands in *Review* with its answer, boards take lanes of your own, tasks can repeat, and a project's manager plans through tools that ask before they change anything.
 - **A workforce with a leash you set.** [Workers](docs/workforce.md) are your agents with a role, a department and someone to answer to. Five levels of autonomy, a weekly budget and a time for each task decide
   what a worker does without asking; tools that always ask still ask. A virtual manager plans the week and writes the Friday report, on a schedule that is off until you turn it on.
+- **Say what you want; approve what it does.** The [assistant](docs/assistant.md) reads your agents, teams, workflows, projects and runs, and when something has to change it
+  writes a **plan** you read first: what it makes, what it reuses, what it cannot do and what will still ask you. It has no tool that writes; only you approve a plan, and deleting,
+  widening access, connecting, spending and unattended triggers each ask again. From the app (⌘J on any screen), `zorix assistant` or over MCP.
 - **In your language.** The app follows your system's language and speaks English, [Português (Brasil), Español and 简体中文](docs/translating.md), with dates, numbers and money written the way your language writes them. A native speaker's corrections are welcome.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
 - **Bounded.** Iterations, tool calls, tokens, cost, time, output size: every limit is explicit and fails with a clear reason.
@@ -138,7 +141,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 | ![Integrations](docs/screenshots-0.4.0/integrations-connected-light.png) | ![A database change waiting for approval](docs/screenshots-0.4.0/approval-db-light.png) |
 | Servers and services, live. Tools wait for your review. | What a change would do, with the SQL highlighted. |
 
-## What is in Phases 1 to 14
+## What is in Phases 1 to 18
 
 | Area | What it does | Guide |
 |---|---|---|
@@ -163,6 +166,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 | Workflows | Versioned graphs with schedules, webhooks, events and task changes, conditions, approvals, actions, sub-workflows and period budgets; `zorix serve` | [Workflows](docs/workflows.md) |
 | Projects | Tasks for you and your agents: board with your own lanes, list, timeline, deliverables, history, dependencies, repeating tasks, project files, and a manager that plans through tools that ask | [Projects](docs/projects.md) |
 | Workforce | Agents and teams as workers in departments, five levels of autonomy, weekly budgets, org chart import, a manager that plans and reports | [Workforce](docs/workforce.md) |
+| Assistant | A conversation that knows ZORIX and proposes plans of typed steps; you approve, a deterministic executor applies, sensitive steps ask again, in the app, on the command line and over MCP | [Assistant](docs/assistant.md) |
 
 ## Install
 
@@ -226,6 +230,7 @@ cargo run -p zorix-runtime --example embed
 | [Workflows](docs/workflows.md) | Triggers, steps, people, versions, the host and webhooks |
 | [Projects](docs/projects.md) | Tasks that agents pick up, the board, the timeline and the manager |
 | [Workforce](docs/workforce.md) | Workers, departments, autonomy, budgets and the manager's week |
+| [The assistant](docs/assistant.md) | Plans you approve, what still asks you, and [what it can do](docs/assistant-capabilities.md) |
 | [Command line](docs/cli.md) | Every command, option and exit code |
 | [Desktop app](docs/desktop.md) | The Tauri app |
 | [Design system](docs/design-system.md) | Tokens, themes and the component kit |
@@ -235,7 +240,7 @@ cargo run -p zorix-runtime --example embed
 | [Engineering guidelines](docs/engineering-guidelines.md) | The rules every change follows, and where ZORIX enforces them |
 | [Distribution](docs/distribution.md) | Installers, signing, releases |
 | [Troubleshooting](docs/troubleshooting.md) | Symptom, cause, fix |
-| [Roadmap](docs/roadmap.md) | What is done, and the nineteen phases |
+| [Roadmap](docs/roadmap.md) | What is done, and the twenty phases |
 
 ## Project layout
 
