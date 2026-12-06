@@ -6,8 +6,8 @@ plug into the rest. The order follows what depends on what: the runtime first, b
 Phases 1 to 9 built the product. Phases 10 to 14 made sure what was built meets the [engineering guidelines](engineering-guidelines.md),
 fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16 puts
 agents, their memory and what is kept under the person's control, and Phase 17 finishes the interface and adds its languages. Phase 18
-puts a conversational assistant over the whole platform; the dashboards of the Command Center and the Marketplace come after it, on a
-base that has been audited.
+puts a conversational assistant over the whole platform, and Phase 19 turns ZORIX into a place where agents do real work for you; the
+dashboards of the Command Center and the Marketplace come after it, on a base that has been audited.
 
 ## ✅ Phase 1 — Harness Runtime · v0.1.0
 
@@ -38,7 +38,7 @@ HTML and PDF folders, with citations) and **past work**, found by keyword search
 model, by meaning (Ollama, OpenAI, Gemini). What was retrieved is frozen per execution. Token counts are learned per model from the
 usage providers report. Scopes: global, project, conversation. Guides: [memory](memory.md), [knowledge](knowledge.md).
 
-Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 19.
+Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 20.
 
 ## ✅ Phase 4 — Tool & Integration Engine · v0.4.0
 
@@ -108,7 +108,7 @@ Decisions: [ADR-0033](adr/0033-workflows-are-versioned-graphs-that-create-execut
 The screens add *Workflow run* to the design system, logged in `design/local-additions.md`.
 
 The **pull request** action and the **new ticket** event arrived with Phase 12. Per-period budgets and sub-workflows arrived in Phase 14. Later: an
-**on-call rotation** as the approver (needs people and accounts, Phase 19).
+**on-call rotation** as the approver (needs people and accounts, Phase 20).
 
 ## ✅ Phase 8 — Task & Project Management · v0.8.0
 
@@ -125,9 +125,9 @@ Guide: [projects](projects.md). Shipped: the model and store (schema 7), `zorix-
 Decisions: [ADR-0036](adr/0036-projects-and-tasks-are-records-that-create-runs.md) (projects and tasks are records that create runs; fixed lanes; *Needs you* is derived)
 and [ADR-0037](adr/0037-project-tools-and-the-manager.md) (project tools and the manager; a move to Done always asks).
 The screens add *Projects*, the project's *List*, *Deliverables* and *History*, *Task* and *New project* to the design system, and dependency arrows to the timeline,
-logged in `design/local-additions.md`. Until accounts exist (Phase 19) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
+logged in `design/local-additions.md`. Until accounts exist (Phase 20) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
 
-Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 19).
+Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 20).
 
 ## ✅ Phase 9 — AI Workforce Management · v0.9.0
 
@@ -145,7 +145,7 @@ and [ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md) (autonomy is decid
 The screens add the Workforce *List* and *Activity* tabs, *Worker*, *Hire a worker* and *Org settings* to the design system, logged in `design/local-additions.md`.
 
 Moving workers between departments, teams as workers and importing an org chart arrived in Phase 14. Later: people other than you and
-hiring them, and a **daily** budget (Phase 19, with the Command Center).
+hiring them, and a **daily** budget (Phase 20, with the Command Center).
 
 ## How a quality phase works
 
@@ -215,7 +215,7 @@ Completed: **skills with packages**, pinned, approved and sandboxed, native code
 **custom lanes** ([ADR-0068](adr/0068-project-lanes.md), schema 21), **repeating tasks** ([ADR-0069](adr/0069-repeating-tasks.md)) and **project files** ([ADR-0070](adr/0070-project-files.md)) ·
 **teams as workers** ([ADR-0071](adr/0071-teams-as-workers.md)), moving workers between departments and **org chart import** ([ADR-0072](adr/0072-org-chart-import.md)) · the first Python run no longer times out.
 
-**What is left, each tracked:** an **on-call rotation** and people (Phase 19) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) ·
+**What is left, each tracked:** an **on-call rotation** and people (Phase 20) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/zorix/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) ·
 webhooks were not received from real GitHub or GitLab services.
 
 ## ✅ Phase 15 — Model connections · v0.15.0
@@ -303,7 +303,53 @@ panel has no end-to-end scenario ([#158](https://github.com/LuisPeixoto/zorix/is
 ([#163](https://github.com/LuisPeixoto/zorix/issues/163)) · the catalogue's "asks again" is not compared with the sensitivity table by a test
 ([#164](https://github.com/LuisPeixoto/zorix/issues/164)).
 
-## Phase 19 — Command Center · v0.19.0
+## Phase 19 — Autonomous AI Work Environment · v0.19.0
+
+You hand ZORIX a goal; it prepares the place to work, coordinates agents, does the work, follows it to the end and hands you
+something you can check. The assistant of Phase 18 plans and the platform applies what you approved; Phase 19 makes the platform a
+place where that work really happens, under limits you approved once and can change at any time.
+
+**Three things in one:** an *assistant* that understands, answers and looks things up; a *universal orchestrator* that manages
+ZORIX itself (agents, teams, workflows, tasks, integrations) and reuses what exists before it makes anything new; and an
+*autonomous work environment* where agents use tools to do real jobs and deliver results that can be verified.
+
+- **Work is a record.** A goal with its success criteria, a team, activities with owners and dependencies, the decisions that wait for
+  you, problems found, the deliverable and a journal. It lives across rounds, so you can stop it, close the app and say *continue from
+  where we left off*. Nothing is lost: context, decisions and progress are kept.
+- **An envelope, approved once.** A plan that starts work declares its limits: a budget of money and time, how many rounds and agents,
+  which agents, what they may reach and which commands they may run. Inside the envelope the coordinator acts without asking you at
+  every step; outside it, it asks. Deleting, connecting, sending anything out (push, pull request, messages, webhooks), fetching
+  dependencies from the network and spending more than the envelope all still ask you. An approved plan never becomes a licence
+  for something the plan did not list.
+- **Real work on a real repository, on a copy.** The agents work on an isolated copy (a git worktree on a branch of its own); your
+  folder is never touched. They read, search and edit code, and run commands and tests in the operating system's sandbox with the network off
+  by default. The result is a branch and a diff for you to review and merge. The evidence that the tests passed is taken by the platform from the
+  commands that ran, not from what a model says.
+- **Agents that work together.** The coordinator splits the goal, delegates the independent parts in parallel, shares findings in a notebook,
+  has one agent review another's work before delivering, notices conflicts and gathers one deliverable. It uses as many agents as the
+  job needs, and reuses the ones you have.
+- **Research and analysis.** Web search through a service you connect, reading pages as text, comparing alternatives and writing a
+  report, with the sources named.
+- **Following and continuing.** What is running, who is working, what is done, what is waiting, what went wrong, what needs you and what
+  is left, in a Work screen, in the assistant, in the Inbox and from the command line. When a round fails, the next one investigates
+  the cause, says what happened and, when it is within the envelope, tries a fix.
+- **Lessons that are reviewed.** What a job taught (a fix, a command that works, a decision) is proposed as a lesson with where it came from and waits
+  for your say before it is trusted; approved lessons are offered to later jobs on the same repository, with their age, and go stale.
+- **The assistant keeps up.** A catalogue of tools checked by a test, so a capability that is added later is known to the assistant and
+  to the coordinator; types of work are playbooks in code, so new kinds can be added.
+- **Left over from Phase 18:** rename and delete conversations ([#163](https://github.com/LuisPeixoto/zorix/issues/163)), a conversation list that reads
+  every conversation ([#160](https://github.com/LuisPeixoto/zorix/issues/160)), a test that compares what the catalogue says asks again
+  with the sensitivity table ([#164](https://github.com/LuisPeixoto/zorix/issues/164)), and the assistant tried with a real model
+  ([#161](https://github.com/LuisPeixoto/zorix/issues/161)).
+
+Screens: Work (list and detail), the work card in the conversation and a decision in the Inbox. Built from the new WorkCard, EnvelopeCard and
+ActivityList and from PlanCard, TreeView, TaskBoard, ApprovalCard and Callout. Faces: the desktop app, `zorix work …` and MCP.
+
+**Known limits, planned in the open:** on Windows the sandbox cannot confine files or the network, so commands there always ask
+you; a work starts from the last commit of the repository, not from your uncommitted changes; the list of allowed commands is not a security
+boundary (the operating system's sandbox is), because a test script runs whatever is in the project.
+
+## Phase 20 — Command Center · v0.20.0
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
 Screens: Overview, Logs and traces, Settings (permissions and policy, members, secrets, retention, updates). Built from MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow and KeyValue.
@@ -314,7 +360,7 @@ Screens: Overview, Logs and traces, Settings (permissions and policy, members, s
 - Per-provider latency (p95) and spend; today's budget in the sidebar.
 - **Accounts, people and roles** (Owner, Approver, Viewer), behind the existing repository trait (the tenant is already part of every record). They unlock what earlier phases deferred: *Share* on projects, hiring people as workers, on-call rotations as workflow approvers, memory shared between people, and the **daily budget**.
 
-## Phase 20 — Marketplace & Ecosystem · v0.20.0
+## Phase 21 — Marketplace & Ecosystem · v0.21.0
 
 Sharing agents, skills, integrations and workflows.
 Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callout and Modal.
@@ -323,12 +369,12 @@ Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callou
 - Every item lists the permissions it asks for before install, and nothing is granted until a person says so.
 - The listing page and the publish flow.
 
-**Numbering.** Phase 16 was added in December 2026, and the assistant took Phase 18 afterwards. Architecture decisions and audits written before call the interface phase 16 and the Command Center 17 or 18; the Command Center is now Phase 19 and the Marketplace Phase 20.
+**Numbering.** Phase 16 was added in December 2026, and the assistant took Phase 18 afterwards. Architecture decisions and audits written before call the interface phase 16 and the Command Center 17 or 18; the Autonomous AI Work Environment took Phase 19 in December 2026, so the Command Center is now Phase 20 and the Marketplace Phase 21.
 
 ## Across phases
 
 - **Signed releases and automatic updates** (see [distribution](distribution.md)).
-- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 19).
+- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 20).
 
 ## Ideas
 
