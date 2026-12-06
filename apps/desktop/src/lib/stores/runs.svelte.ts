@@ -42,6 +42,7 @@ import {
   treeApprovals,
   updateMemory,
   watchRun,
+  plans as listPlans,
   workflowWaits,
 } from "../api.ts";
 import { eraseSummary } from "../deletion.ts";
@@ -283,6 +284,8 @@ class RunsStore {
       this.needsYou = Object.fromEntries(holding.filter((r) => r.state === "waiting_for_children").map((r) => [r.id, (byRoot[r.id]?.length ?? 0) > 0]));
       inbox.setApprovals(this.runs, byRoot);
       inbox.setWaits(await workflowWaits().catch(() => []));
+      // A read that fails leaves the plans that were known: a plan waiting for an answer does not vanish for one failed read.
+      await listPlans(null, true).then((found) => inbox.setPlans(found), () => undefined);
       await projects.refreshNeeds();
       inbox.setTasks(projects.needs);
       await learning.refresh();
