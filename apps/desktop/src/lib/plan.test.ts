@@ -125,7 +125,7 @@ test("every step carries the number it has in the order it is applied, from 1, w
   assert.equal(reused.number, null);
 });
 
-test("a step that asks again keeps its verb, so a creation does not read as something that already exists", () => {
+test("a creation that asks again keeps its verb, so it does not read as something that already exists; the others say theirs", () => {
   const p = plan(
     [
       step({ op: "create_agent", slug: "checker", name: "Checker", access: ["repo:acme/web"] }, { sensitivity: ["widens_access"] }),
@@ -136,7 +136,8 @@ test("a step that asks again keeps its verb, so a creation does not read as some
   );
   const [reused, asks] = planSections(viewOf(p));
   assert.equal(reused.rows[0].verb, undefined);
-  assert.deepEqual(asks.rows.map((r) => r.verb), ["Create", "Run", "Remove"]);
+  assert.deepEqual(asks.rows.map((r) => r.verb), ["Create", undefined, undefined]);
+  assert.deepEqual(asks.rows.map((r) => r.title), ["Agent checker", "Ask agent checker", "Delete task SHOP-1"]);
 });
 
 test("what a person must see to say yes is on the row, and the rest says how much there is to read", () => {
