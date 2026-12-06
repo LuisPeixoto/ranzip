@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-06
+
 Phase 18: the assistant. A conversation that knows ZORIX and sets things up through plans you approve.
 
 For an upgrade: **the database moves to schema 26** (one new table, `plans`) the first time 0.18.0 opens a data folder, and 0.17.0 and older refuse it afterwards.
