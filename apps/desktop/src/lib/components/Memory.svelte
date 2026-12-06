@@ -139,7 +139,7 @@
     title={t("common.memory")}
     subtitle={t("memory.whatZorixRemembersBetween")}
     glow
-    class="mb-1"
+    tight
   >
     {#snippet actions()}
       {#if tab === "facts"}<Button variant="primary" icon="plus" onclick={openAdd}>{t("memory.rememberSomething")}</Button>{/if}

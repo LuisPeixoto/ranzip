@@ -64,7 +64,7 @@
 </script>
 
 <div class="mx-auto flex h-full max-w-4xl flex-col gap-5 overflow-y-auto p-6 [&>*]:shrink-0">
-  <PageHeader title={t("common.settings")} subtitle={t("settings.howZorixLooksAnd")} glow class="mb-1" />
+  <PageHeader title={t("common.settings")} subtitle={t("settings.howZorixLooksAnd")} glow tight />
 
   <Tabs
     tabs={[
