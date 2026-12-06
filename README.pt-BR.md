@@ -1,4 +1,4 @@
-<!-- zorix-readme-version: 0.17.0 -->
+<!-- zorix-readme-version: 0.18.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do ZORIX" /></p>
 
 <h1 align="center">ZORIX</h1>
