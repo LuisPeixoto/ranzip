@@ -5,6 +5,7 @@
 //! person's approval. The one thing it asks the client for is a person's yes, for a tool set up with a [`Confirmation`] (ADR-0052):
 //! through `elicitation/create`, or an `input_required` result in the modern revision. A client that cannot ask is refused.
 
+use std::collections::hash_map::Entry as Slot;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -216,8 +217,35 @@ impl McpServer {
                     let server = self.clone();
                     let session = session.clone();
                     let out = out.clone();
+                    // A call is known from the moment it is read, so that a cancellation sent right behind it, or while
+                    // the person is being asked about it, finds it.
+                    let token = session.cancel.child_token();
+                    let mut call = None;
+                    if method == "tools/call" {
+                        let key = id.to_string();
+                        let taken = match session.in_flight.lock().entry(key.clone()) {
+                            Slot::Occupied(_) => true,
+                            Slot::Vacant(free) => {
+                                free.insert(token.clone());
+                                false
+                            }
+                        };
+                        if taken {
+                            let why = "A call with this id is still running.";
+                            let _ = out.send(wire::error_line(&id, INVALID_REQUEST, why)).await;
+                            continue;
+                        }
+                        call = Some(key);
+                    }
                     tasks.spawn(async move {
-                        if let Some(line) = server.handle(&session, &id, &method, params).await {
+                        let line = server.handle(&session, &id, &method, params, &token).await;
+                        if let Some(key) = call {
+                            session.in_flight.lock().remove(&key);
+                        }
+                        // A call the client cancelled gets no answer. What was asked before the session ended still does.
+                        if let Some(line) = line
+                            && (session.cancel.is_cancelled() || !token.is_cancelled())
+                        {
                             let _ = out.send(line).await;
                         }
                     });
@@ -237,7 +265,14 @@ impl McpServer {
     }
 
     /// The answer line to one request, or `None` when the request was cancelled and gets no answer.
-    async fn handle(&self, session: &Session, id: &Value, method: &str, params: Value) -> Option<String> {
+    async fn handle(
+        &self,
+        session: &Session,
+        id: &Value,
+        method: &str,
+        params: Value,
+        token: &CancellationToken,
+    ) -> Option<String> {
         let modern = modern_meta_version(&params);
         if let Some(version) = &modern
             && version != MODERN_VERSION
@@ -309,7 +344,7 @@ impl McpServer {
                 if method == "tools/list" {
                     Some(wire::result_line(id, &complete(self.list(), is_modern)))
                 } else {
-                    self.call(session, id, params, is_modern).await
+                    self.call(session, id, params, is_modern, token).await
                 }
             }
             _ => Some(wire::error_line(id, METHOD_NOT_FOUND, "Method not found")),
@@ -366,7 +401,14 @@ impl McpServer {
         json!({ "tools": tools })
     }
 
-    async fn call(&self, session: &Session, id: &Value, params: Value, modern: bool) -> Option<String> {
+    async fn call(
+        &self,
+        session: &Session,
+        id: &Value,
+        params: Value,
+        modern: bool,
+        token: &CancellationToken,
+    ) -> Option<String> {
         let name = params.get("name").and_then(Value::as_str).unwrap_or("");
         let Some(entry) = self.tools.get(name) else {
             return Some(wire::error_line(id, INVALID_PARAMS, &format!("Unknown tool: {name}")));
@@ -405,7 +447,11 @@ impl McpServer {
                 Ok(question) => question,
                 Err(why) => return Some(tool_failure(id, modern, &why)),
             };
-            match self.confirmed(session, name, &args, &question, &params, modern).await {
+            // A call that was cancelled meanwhile is not asked about.
+            if token.is_cancelled() {
+                return Some(tool_failure(id, modern, REFUSED));
+            }
+            match self.confirmed(session, name, &args, &question, &params, token).await {
                 Confirmed::Yes => {}
                 Confirmed::Ask(result) => return Some(wire::result_line(id, &result)),
                 Confirmed::No(why) => return Some(tool_failure(id, modern, why)),
@@ -415,9 +461,11 @@ impl McpServer {
             return Some(wire::error_line(id, BUSY, "Too many calls are running; try again in a moment."));
         };
 
+        // Cancelled while it was being asked about, or before it got this far: it never starts.
+        if token.is_cancelled() {
+            return None;
+        }
         let key = id.to_string();
-        let token = session.cancel.child_token();
-        session.in_flight.lock().insert(key.clone(), token.clone());
         let ctx = ToolContext {
             execution_id: ExecutionId::new(),
             root: None,
@@ -435,7 +483,6 @@ impl McpServer {
             _ = token.cancelled() => None,
             result = tokio::time::timeout(timeout, entry.tool.call(&ctx, args)) => Some(result),
         };
-        session.in_flight.lock().remove(&key);
         drop(permit);
         // A cancelled call gets no answer, even when the tool noticed the cancellation first and returned.
         if token.is_cancelled() {
@@ -502,12 +549,12 @@ impl McpServer {
         args: &Value,
         question: &str,
         params: &Value,
-        modern: bool,
+        token: &CancellationToken,
     ) -> Confirmed {
         if self.secret == [0u8; 32] {
             return Confirmed::No("ZORIX could not make a secure question, so nothing was done.");
         }
-        if modern {
+        if modern_meta_version(params).is_some() {
             let can = params["_meta"]["io.modelcontextprotocol/clientCapabilities"].get("elicitation").is_some();
             if !can {
                 return Confirmed::No(CANNOT_ASK);
@@ -546,11 +593,17 @@ impl McpServer {
         if session.out.send(request.to_string()).await.is_err() {
             return Confirmed::No(REFUSED);
         }
+        // The call's own token: cancelled by the client, or with the whole session.
         let answer = tokio::select! {
-            _ = session.cancel.cancelled() => None,
+            _ = token.cancelled() => None,
             answer = tokio::time::timeout(CONFIRM_TIMEOUT, rx) => answer.ok().and_then(Result::ok),
         };
         session.asked.lock().remove(&id);
+        if answer.is_none() && token.is_cancelled() {
+            // The question is taken back, so that the client does not leave it in front of the person.
+            let withdrawn = json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": id}});
+            let _ = session.out.send(withdrawn.to_string()).await;
+        }
         match answer {
             Some(answer) if said_yes(&answer) => Confirmed::Yes,
             _ => Confirmed::No(REFUSED),
