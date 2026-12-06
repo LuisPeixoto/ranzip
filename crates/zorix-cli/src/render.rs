@@ -50,7 +50,8 @@ pub fn visible(text: &str) -> String {
     let mut before = ' ';
     for c in text.chars() {
         // The selector that makes the symbol before it an emoji stays; a row of selectors is where text is hidden.
-        let emoji = c == '\u{fe0f}' && !before.is_ascii() && !unseen(before);
+        // A control character is written out, so what it leaves is not a symbol the selector could belong to.
+        let emoji = c == '\u{fe0f}' && !before.is_ascii() && !unseen(before) && !before.is_control();
         if c == '\n' || emoji || !(c.is_control() || unseen(c)) {
             out.push(c);
         } else {
@@ -232,6 +233,15 @@ mod tests {
     use zorix_core::{EVENT_SCHEMA_VERSION, ExecutionId};
 
     use super::*;
+
+    #[test]
+    fn visible_does_what_the_shared_vectors_say() {
+        let file: Value = serde_json::from_str(include_str!("../../../tools/lib/visible-vectors.json")).unwrap();
+        for pair in file["vectors"].as_array().unwrap() {
+            let (input, expected) = (pair[0].as_str().unwrap(), pair[1].as_str().unwrap());
+            assert_eq!(visible(input), expected, "{input:?}");
+        }
+    }
 
     fn line(kind: EventKind, payload: Value) -> String {
         event_line(&ExecutionEvent {

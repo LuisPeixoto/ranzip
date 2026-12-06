@@ -1,0 +1,77 @@
+{
+ "about": "Text and what a screen shows of it, once what could hide, reorder or draw over text is written as its code. The command line (crates/zorix-cli/src/render.rs, visible) and the interface (apps/desktop/src/lib/plan.ts, visibleText) are both tested against these.",
+ "vectors": [
+  [
+   "plain\nline",
+   "plain\nline"
+  ],
+  [
+   "a\u202eb",
+   "a\\u{202e}b"
+  ],
+  [
+   "\u0085",
+   "\\u{85}"
+  ],
+  [
+   "\u007f",
+   "\\u{7f}"
+  ],
+  [
+   "a\tb",
+   "a\\u{9}b"
+  ],
+  [
+   "a\rb",
+   "a\\u{d}b"
+  ],
+  [
+   "\u2028",
+   "\\u{2028}"
+  ],
+  [
+   "\ud83d\ude00",
+   "\ud83d\ude00"
+  ],
+  [
+   "\u2764\ufe0f ok",
+   "\u2764\ufe0f ok"
+  ],
+  [
+   "x\ufe0f\ufe0f",
+   "x\\u{fe0f}\\u{fe0f}"
+  ],
+  [
+   "\u0085\ufe0f",
+   "\\u{85}\\u{fe0f}"
+  ],
+  [
+   "Sell.\udb40\udc41\u061c\u00ad\u3164\ufe01\udb40\udd00",
+   "Sell.\\u{e0041}\\u{61c}\\u{ad}\\u{3164}\\u{fe01}\\u{e0100}"
+  ],
+  [
+   "a\u001b[8m",
+   "a\\u{1b}[8m"
+  ],
+  [
+   "\u180e",
+   "\\u{180e}"
+  ],
+  [
+   "\u00a0",
+   "\u00a0"
+  ],
+  [
+   "\u200b\u200f\u2060\ufeff",
+   "\\u{200b}\\u{200f}\\u{2060}\\u{feff}"
+  ],
+  [
+   "\uffa0\u115f\u1160\u17b4",
+   "\\u{ffa0}\\u{115f}\\u{1160}\\u{17b4}"
+  ],
+  [
+   "\ud834\udd73\ud82f\udca0",
+   "\\u{1d173}\\u{1bca0}"
+  ]
+ ]
+}
