@@ -1,7 +1,8 @@
 // What is waiting for a person, in one list: tool approvals anywhere in a tree of runs, and tools or sign-ins MCP servers want a person to review.
 // Pure functions, tested in inbox.test.ts.
-import type { Approval, Execution, NeedsYou, PendingAsk, ServerRow, TaskNeed, TreeApproval, WfWait } from "./api.ts";
+import type { Approval, Execution, NeedsYou, PendingAsk, Plan, ServerRow, TaskNeed, TreeApproval, WfWait } from "./api.ts";
 import { shorten } from "./format.ts";
+import { oneLine, stepTitle } from "./plan.ts";
 
 export type InboxItem =
   | {
@@ -42,6 +43,21 @@ export type InboxItem =
       title: string;
       message: string;
       what: "approval" | "question" | "action";
+      at: number;
+    }
+  | {
+      /** A plan of the assistant that waits for your answer, or a step of one that asks again. */
+      kind: "plan";
+      id: string;
+      plan: string;
+      /** The conversation the plan is answered in. */
+      conversation: string;
+      title: string;
+      what: "plan" | "step";
+      /** The plan's own number for the step (from 0), for a step. */
+      step: number | null;
+      /** What the step does, for a step. */
+      stepTitle: string;
       at: number;
     }
   | {
@@ -128,6 +144,24 @@ export function askItems(asks: readonly PendingAsk[]): InboxItem[] {
     what: a.ask.kind === "model" ? "model" : a.ask.mode,
     at: a.asked_at,
   }));
+}
+
+/** What waits for a person in the assistant's plans: a plan that was proposed and not answered, and each step of a plan being applied
+ * that asks again. A plan that is over waits for no one, whatever its steps still say. */
+export function planItems(plans: readonly Plan[]): InboxItem[] {
+  return plans.flatMap((plan): InboxItem[] => {
+    const title = shorten(oneLine(plan.title), 80);
+    const base = { kind: "plan" as const, plan: plan.id, conversation: plan.conversation, title, at: plan.updated_at };
+    if (plan.status === "proposed") {
+      return [{ ...base, id: `plan:${plan.id}`, what: "plan", step: null, stepTitle: "", at: plan.created_at }];
+    }
+    if (plan.status !== "applying" && plan.status !== "waiting") return [];
+    return plan.steps.flatMap((step, index): InboxItem[] =>
+      step.status === "waiting"
+        ? [{ ...base, id: `plan:${plan.id}:${index}`, what: "step", step: index, stepTitle: shorten(stepTitle(plan, index), 80) }]
+        : [],
+    );
+  });
 }
 
 /** One item per task that needs a person. */

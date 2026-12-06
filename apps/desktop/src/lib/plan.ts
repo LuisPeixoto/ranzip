@@ -140,7 +140,7 @@ export function squeezeText(text: string): string {
 }
 
 /** Text from somewhere else as one line that says what it says, with nothing in it that hides or moves other text. */
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return squeezeText(visibleText(text).replace(/\s*\n\s*/g, " "));
 }
 
@@ -376,6 +376,12 @@ function fieldsOf(plan: Plan, step: PlanStep): [string, string][] {
   // The steps of a workflow that act without asking, by name: they run when it is turned on, and nobody is asked again.
   if (step.acts && step.acts.length > 0) out.push(["acts", step.acts.map(oneLine).join("; ")]);
   return out;
+}
+
+/** What a step does, in a line, as the card writes it: for a list that names the step that asks. */
+export function stepTitle(plan: Plan, index: number): string {
+  const step = plan.steps[index];
+  return step ? titleOf(plan, step.operation) : "";
 }
 
 function titleOf(plan: Plan, op: PlanOperation): string {
