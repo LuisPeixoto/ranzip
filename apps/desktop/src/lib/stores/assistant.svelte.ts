@@ -25,6 +25,7 @@ import {
   watchLive,
 } from "../api.ts";
 import { type AssistantItem, buildAssistantThread } from "../assistantThread.ts";
+import { Refs } from "../refs.ts";
 import { canSend, openRun } from "../thread.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -47,6 +48,8 @@ class AssistantStore {
   views = $state<PlanView[]>([]);
   live = $state<{ runId: string; text: string; reasoning: string } | null>(null);
   readiness = $state<AssistantReadiness | null>(null);
+  /** What is being written to the assistant, kept here so that closing the panel or going to the screen does not lose it. */
+  draft = $state("");
   /** The first load has not come back yet. */
   loading = $state(true);
   sending = $state(false);
@@ -55,8 +58,20 @@ class AssistantStore {
 
   #cache = new Map<string, PlanView>();
   #timer: ReturnType<typeof setTimeout> | null = null;
-  /** A screen shows the conversation: nothing is read in the background otherwise. */
-  #attached = false;
+  /** The places that show the conversation (the screen, the panel): nothing is read in the background when there is none. */
+  #places = new Refs(
+    () => {
+      this.#delay = FIRST;
+      // A model may have been connected since the last time the conversation was shown.
+      void this.checkReady();
+      void this.refresh();
+    },
+    () => {
+      if (this.#timer) clearTimeout(this.#timer);
+      this.#timer = null;
+      this.#follow(null);
+    },
+  );
   /** How long to wait before reading again: it grows while nothing changes, and starts over when something does. */
   #delay = FIRST;
   #failures = 0;
@@ -107,21 +122,10 @@ class AssistantStore {
     this.loading = false;
   }
 
-  /** A screen shows the conversation: read it now, check that the assistant can answer, and keep it fresh while it is shown. */
-  attach(): void {
-    this.#attached = true;
-    this.#delay = FIRST;
-    // A model may have been connected since the last time the screen was shown.
-    void this.checkReady();
-    void this.refresh();
-  }
-
-  /** The screen is gone: stop reading in the background and stop following the text. */
-  detach(): void {
-    this.#attached = false;
-    if (this.#timer) clearTimeout(this.#timer);
-    this.#timer = null;
-    this.#follow(null);
+  /** A screen or the panel shows the conversation: it is read now, kept fresh while shown, and checked for whether the assistant can answer.
+   * Returns the way to say it is no longer shown. That may be called at any time, even before the first reading came back. */
+  acquire(): () => void {
+    return this.#places.take(this.init());
   }
 
   /** Stop listening: the app is closing, or the store is being replaced in a test. */
@@ -202,7 +206,7 @@ class AssistantStore {
   #schedule(): void {
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = null;
-    if (!this.#attached) return;
+    if (this.#places.count === 0) return;
     const applying = this.views.some((v) => v.plan.status === "applying" || v.plan.status === "approved");
     if (this.ready && !applying) {
       void this.loadConversations();
