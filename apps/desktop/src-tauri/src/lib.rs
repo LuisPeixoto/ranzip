@@ -3,6 +3,7 @@
 mod agent_commands;
 mod app_settings_commands;
 mod ask_commands;
+mod assistant_commands;
 mod attachment_commands;
 mod commands;
 mod integration_commands;
@@ -234,6 +235,14 @@ pub fn run() {
             agent_commands::conversation_rename,
             agent_commands::conversations_delete,
             agent_commands::thread_runs,
+            assistant_commands::assistant_ask,
+            assistant_commands::assistant_conversations,
+            assistant_commands::assistant_thread,
+            assistant_commands::plans,
+            assistant_commands::plan_get,
+            assistant_commands::plan_decide,
+            assistant_commands::plan_step_decide,
+            assistant_commands::plan_stop,
             agent_commands::watch_live,
             agent_commands::stop_live,
             agent_commands::open_external,

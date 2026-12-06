@@ -465,3 +465,37 @@ async fn adding_a_team_never_writes_over_one_that_is_here() {
     assert!(error.contains("already"), "{error}");
     assert_eq!(store.team(&local, &made.slug).await.unwrap().unwrap().lead.as_str(), "lead");
 }
+
+#[tokio::test]
+async fn a_list_can_be_limited_to_the_conversations_that_start_with_a_prefix() {
+    let dir = tempfile::tempdir().unwrap();
+    let repository = SqliteRepository::open(&dir.path().join("zorix.sqlite")).unwrap();
+    let who = TenantId::local();
+    for (conversation, at) in [("chat_a", 10), ("chatXb", 20), ("chat_c", 30), ("other", 40), ("chat-d", 50)] {
+        let new = NewExecution {
+            conversation: Some(ConversationId::new(conversation).unwrap()),
+            request: TaskRequest { prompt: conversation.into(), model: "demo".into(), ..TaskRequest::default() },
+            ..NewExecution::default()
+        };
+        repository.create(Execution::new(ExecutionId::new(), new, Timestamp(at)), vec![]).await.unwrap();
+    }
+    let prefixed = |prefix: &str| ListFilter { conversation_prefix: Some(prefix.into()), ..ListFilter::default() };
+    let names = |found: Vec<Execution>| -> Vec<String> {
+        found.iter().map(|e| e.conversation.as_ref().unwrap().to_string()).collect()
+    };
+    // `_` and `%` are characters, never wildcards.
+    assert_eq!(names(repository.list(&who, &prefixed("chat_")).await.unwrap()), ["chat_c", "chat_a"]);
+    assert!(repository.list(&who, &prefixed("chat%")).await.unwrap().is_empty());
+    // The range a prefix makes ends at the character after it: `chat-` takes `chat-d`, not `chat.`, `chat0` or `chat`.
+    for (conversation, at) in [("chat", 60), ("chat0", 61), ("chat-", 62)] {
+        let new = NewExecution {
+            conversation: Some(ConversationId::new(conversation).unwrap()),
+            request: TaskRequest { prompt: conversation.into(), model: "demo".into(), ..TaskRequest::default() },
+            ..NewExecution::default()
+        };
+        repository.create(Execution::new(ExecutionId::new(), new, Timestamp(at)), vec![]).await.unwrap();
+    }
+    assert_eq!(names(repository.list(&who, &prefixed("chat-")).await.unwrap()), ["chat-", "chat-d"]);
+    assert!(repository.list(&who, &prefixed("zzz")).await.unwrap().is_empty());
+    assert_eq!(repository.list(&who, &prefixed("")).await.unwrap().len(), 8, "an empty prefix is every conversation");
+}

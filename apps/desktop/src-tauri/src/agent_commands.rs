@@ -749,6 +749,12 @@ pub struct ThreadRun {
     approvals: Vec<Approval>,
 }
 
+impl ThreadRun {
+    pub fn new(execution: Execution, tool_calls: Vec<ToolCallRecord>, approvals: Vec<Approval>) -> Self {
+        Self { execution, tool_calls, approvals }
+    }
+}
+
 #[tauri::command]
 pub async fn thread_runs(
     state: State<'_, AppState>,

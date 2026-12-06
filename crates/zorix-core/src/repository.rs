@@ -171,6 +171,8 @@ pub struct ListFilter {
     pub states: Vec<ExecutionState>,
     /// Only this conversation.
     pub conversation: Option<ConversationId>,
+    /// Only the conversations whose id starts with this, taken letter for letter. Runs that belong to none are left out.
+    pub conversation_prefix: Option<String>,
     /// Only runs of this agent.
     pub agent: Option<crate::ids::AgentId>,
     /// Only the executions this one started.

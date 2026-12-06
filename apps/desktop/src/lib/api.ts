@@ -1257,6 +1257,131 @@ export const conversationsDelete = (slug: string, conversations: string[], all: 
   invoke<EraseReport>("conversations_delete", { slug, conversations, all, stop, forget });
 export const threadRuns = (slug: string, conversation: string) => invoke<ThreadRun[]>("thread_runs", { slug, conversation });
 export const stopLive = (id: string) => invoke<void>("stop_live", { id });
+
+// The assistant and its plans (ADR-0090).
+
+export type PlanStatus =
+  | "proposed"
+  | "approved"
+  | "applying"
+  | "waiting"
+  | "done"
+  | "failed"
+  | "stopped"
+  | "rejected"
+  | "replaced";
+
+export type StepStatus =
+  | "pending"
+  | "waiting"
+  | "cleared"
+  | "applying"
+  | "done"
+  | "failed"
+  | "skipped"
+  | "refused"
+  | "needs_you";
+
+/** Why a step asks again on its own, whatever the answer to the plan. */
+export type Sensitivity =
+  | "removes"
+  | "widens_access"
+  | "elevates_level"
+  | "changes_trusted"
+  | "connects"
+  | "spends"
+  | "unattended"
+  | "grants_autonomy"
+  | "sets_budget";
+
+export type ResourceKind = "agent" | "team" | "workflow" | "project" | "task" | "worker" | "server" | "connection";
+
+/** One thing the platform does. `op` says which; the other fields are its own. A step may point at another with `{ step }`,
+ * counted from 0. */
+export type PlanOperation = { op: string } & Record<string, unknown>;
+
+export interface PlanStep {
+  operation: PlanOperation;
+  why: string;
+  sensitivity: Sensitivity[];
+  hash: string;
+  /** The steps of a workflow this one publishes that will act without asking. */
+  acts?: string[];
+  status: StepStatus;
+  result?: string;
+  /** Why it failed or was skipped, or what it waits for. */
+  error?: string;
+  decided_by?: string;
+}
+
+export interface Plan {
+  id: string;
+  conversation: string;
+  proposed_by: string;
+  title: string;
+  summary: string;
+  reused: { kind: ResourceKind; name: string; note: string }[];
+  not_possible: string[];
+  steps: PlanStep[];
+  status: PlanStatus;
+  /** The fingerprint an answer must carry: what was read is what is approved. */
+  hash: string;
+  created_at: number;
+  decided_at?: number | null;
+  decided_by?: string | null;
+  updated_at: number;
+  replaced_by?: string;
+}
+
+/** What stands behind a step: `brings` is what a ready-made agent or workflow would install, `definition` the workflow a
+ * step publishes, turns on or runs, or a sentence naming the earlier step that writes it. */
+export interface PlanBehind {
+  label: "brings" | "definition";
+  value: unknown;
+}
+
+export interface PlanView {
+  plan: Plan;
+  /** One entry per step, in order. */
+  behind: (PlanBehind | null)[];
+}
+
+export interface AssistantConversation {
+  conversation: string;
+  title: string;
+  going: boolean;
+  runs: number;
+  last_at: number;
+}
+
+export interface AskAssistant {
+  prompt: string;
+  /** Goes on with this conversation; empty starts a new one. */
+  conversation?: string;
+  model?: string;
+  /** Where the person is: the assistant is told, and nothing more. */
+  screen?: { name: string; subject?: string };
+  /** Paths of files to attach. */
+  attachments?: string[];
+  idempotency_key?: string;
+}
+
+export const assistantAsk = (request: AskAssistant) => invoke<Execution>("assistant_ask", { request });
+export const assistantConversations = () => invoke<AssistantConversation[]>("assistant_conversations");
+export const assistantThread = (conversation: string) => invoke<ThreadRun[]>("assistant_thread", { conversation });
+export const plans = (conversation: string | null, open: boolean) => invoke<Plan[]>("plans", { conversation, open });
+export const planGet = (id: string) => invoke<PlanView>("plan_get", { id });
+/** Approve or refuse a plan with the fingerprint that was shown. A yes is applied in the background: wait for `plans-changed`. */
+export const planDecide = (id: string, hash: string, approve: boolean) =>
+  invoke<Plan>("plan_decide", { id, hash, approve });
+/** Answer a step that asks again, with the step's own fingerprint. `step` is the plan's number for it, counted from 0. */
+export const planStepDecide = (id: string, step: number, hash: string, approve: boolean) =>
+  invoke<Plan>("plan_step_decide", { id, step, hash, approve });
+export const planStop = (id: string) => invoke<Plan>("plan_stop", { id });
+/** Be told when a plan changes: answered, applied a step further, stopped. Read it again then. */
+export function onPlansChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen<null>("plans-changed", () => handler());
+}
 export const openExternal = (url: string) => invoke<void>("open_external", { url });
 
 export interface LiveBatch {
