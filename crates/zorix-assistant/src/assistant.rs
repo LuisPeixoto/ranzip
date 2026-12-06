@@ -199,6 +199,12 @@ impl Platform {
         }
     }
 
+    /// The model a question would be answered with now, or the sentence that says why none can: what a screen shows before the
+    /// person types, so that it is not found out only when they send.
+    pub fn ready(&self, settings: &AssistantSettings) -> Result<String> {
+        self.assistant_model(settings, None)
+    }
+
     /// The run that answers a question. The caller creates and starts it.
     pub fn prepare_ask(&self, settings: &AssistantSettings, ask: Ask) -> Result<NewExecution> {
         let prompt = ask.prompt.trim();

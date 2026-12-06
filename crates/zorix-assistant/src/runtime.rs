@@ -83,6 +83,11 @@ pub fn open(parts: Parts<'_>) -> Result<Assistant> {
 }
 
 impl Assistant {
+    /// The model it would answer with now, or why it cannot answer.
+    pub fn ready(&self) -> Result<String> {
+        self.platform.ready(&self.settings.get().assistant)
+    }
+
     /// Ask a question: make the run that answers it and start it. Asked again with the same key, the run that was made
     /// the first time is returned as it is.
     pub async fn ask(&self, ask: Ask) -> Result<Execution> {
