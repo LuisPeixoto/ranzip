@@ -7,6 +7,7 @@
   import IconButton from "./IconButton.svelte";
   import { cn } from "./cn.ts";
   import { trapFocus } from "./actions.ts";
+  import { place } from "./stack.ts";
 
   /** A sheet that slides in from the right, for looking at one thing next to the list it came from. */
   let {
@@ -15,6 +16,7 @@
     subtitle,
     icon,
     width = "md",
+    below = false,
     onclose,
     leading,
     actions,
@@ -25,7 +27,9 @@
     title: string;
     subtitle?: string;
     icon?: string;
-    width?: "md" | "lg";
+    width?: "md" | "lg" | "panel";
+    /** Start under the top bar instead of over it, so the bar and its search stay in reach. */
+    below?: boolean;
     onclose?: () => void;
     leading?: Snippet;
     actions?: Snippet;
@@ -34,18 +38,30 @@
   } = $props();
 
   const uid = $props.id();
-  const widths = { md: "w-[480px]", lg: "w-[640px]" };
+  const widths = { md: "w-[480px]", lg: "w-[640px]", panel: "w-[460px]" };
 
   function close() {
     open = false;
     onclose?.();
   }
+
+  // Escape closes what is on top and nothing under it: a dialog over this sheet, or the command palette, answers it first.
+  const here = place();
+  $effect(() => {
+    if (!open) return;
+    here.enter();
+    return here.leave;
+  });
+  function escape(e: KeyboardEvent) {
+    if (!open || e.key !== "Escape" || e.defaultPrevented || !here.isTop()) return;
+    close();
+  }
 </script>
 
-<svelte:window onkeydown={(e) => open && e.key === "Escape" && close()} />
+<svelte:window onkeydown={escape} />
 
 {#if open}
-  <div class="fixed inset-0 z-40 m-0!" transition:fade={{ duration: 140 }}>
+  <div class={cn("fixed inset-x-0 bottom-0 z-40 m-0!", below ? "top-13" : "top-0")} transition:fade={{ duration: 140 }}>
     <button type="button" class="absolute inset-0 cursor-default bg-black/35" aria-label={t("common.close")} tabindex="-1" onclick={close}></button>
   </div>
   <div
@@ -54,7 +70,7 @@
     aria-labelledby="{uid}-title"
     use:trapFocus
     transition:fly={{ x: 40, duration: 200, opacity: 0.4 }}
-    class={cn("fixed inset-y-0 right-0 z-50 m-0! flex max-w-full flex-col border-l border-line bg-elevated shadow-3", widths[width])}
+    class={cn("fixed right-0 bottom-0 z-50 m-0! flex max-w-full flex-col border-l border-line bg-elevated shadow-3", below ? "top-13" : "top-0", widths[width])}
   >
     <header class="flex items-start gap-3 border-b border-line px-5 py-4">
       {#if leading}{@render leading()}{:else if icon}<Icon name={icon} size={18} class="mt-0.5 text-accent" />{/if}

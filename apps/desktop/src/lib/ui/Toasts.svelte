@@ -3,6 +3,7 @@
   import { fly } from "svelte/transition";
 
   import { toast } from "../stores/toast.svelte.ts";
+  import { store } from "../stores/runs.svelte.ts";
   import Icon from "./Icon.svelte";
   import { cn } from "./cn.ts";
 
@@ -10,7 +11,8 @@
   const tone = { ok: "text-ok", err: "text-err", info: "text-accent" } as const;
 </script>
 
-<div class="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
+<!-- With the assistant's panel open the toasts stay beside it, so that none covers the box where the person is writing. -->
+<div class={cn("pointer-events-none fixed bottom-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2", store.assistantPanel ? "right-[476px]" : "right-4")} aria-live="polite">
   {#each toast.items as item (item.id)}
     <div
       transition:fly={{ y: 12, duration: 180 }}
