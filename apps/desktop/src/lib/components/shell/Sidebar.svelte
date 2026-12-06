@@ -32,6 +32,7 @@
   <nav class="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3" aria-label={t("shell.sidebar.main")}>
     <div>
       <p class="px-2.5 pb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase">{t("shell.sidebar.work")}</p>
+      <NavItem icon="sparkles" active={store.view === "assistant"} onclick={() => store.showAssistant()}>{t("assistant.name")}</NavItem>
       <NavItem icon="bell" active={store.view === "inbox"} count={inbox.count} attention onclick={() => store.showInbox()}>{t("common.inbox")}</NavItem>
       <NavItem icon="history" active={store.view === "runs"} onclick={() => store.showRuns()}>{t("common.runs")}</NavItem>
       <NavItem icon="workflow" active={store.view === "workflows"} onclick={() => store.showWorkflows()}>{t("common.workflows")}</NavItem>

@@ -73,7 +73,9 @@ class RunsStore {
   error = $state<string | null>(null);
   busy = $state(false);
   /** Which screen is showing. `runs` is the list of runs, or one run when `selectedId` is set; `new` is the form that starts one. */
-  view = $state<"inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("runs");
+  view = $state<"assistant" | "inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("assistant");
+  /** A conversation with the assistant to open when its screen shows: set by a link or a start view, read once. */
+  assistantConversation = $state<string | null>(null);
   /** The Integrations tab to open first. */
   integrationsTab = $state("connected");
   /** The command palette (⌘K) is open. */
@@ -188,6 +190,13 @@ class RunsStore {
 
   showDesign(): void {
     this.view = "design";
+  }
+
+  /** The Assistant: the screen the app starts on. With a conversation, that one is opened. */
+  showAssistant(conversation: string | null = null): void {
+    this.assistantConversation = conversation;
+    this.view = "assistant";
+    this.#leaveRun();
   }
 
   /** Everything waiting for a person. */

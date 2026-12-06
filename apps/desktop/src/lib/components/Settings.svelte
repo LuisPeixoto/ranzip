@@ -10,6 +10,7 @@
   import KeepRuns from "./settings/KeepRuns.svelte";
   import Telemetry from "./settings/Telemetry.svelte";
   import OtherTools from "./settings/OtherTools.svelte";
+  import AssistantSettings from "./settings/AssistantSettings.svelte";
   import LongConversations from "./settings/LongConversations.svelte";
   import { BrandMark, Button, Callout, Card, Field, Input, KeyValue, PageHeader, Segmented, Select, Tabs, ToggleRow } from "../ui/index.ts";
 
@@ -85,6 +86,7 @@
       />
       <p class="mt-3 text-sm text-muted">{t("settings.runsMemoryAgentsAnd")}</p>
     </Card>
+    <AssistantSettings />
     <LongConversations />
     <KeepRuns />
     <Telemetry />
