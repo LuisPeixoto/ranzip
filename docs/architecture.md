@@ -199,6 +199,16 @@ imports and exports the org chart, and starts a manager's plan and report. The l
 `DefaultPolicy` answers `Allow`, `AllowUnattended` or `Suggest` besides `Deny` and `RequireApproval`. A `WorkforceTicker` on the host's beat reads finished plans and reports, runs due schedules and
 records budget notices. See [workforce](workforce.md) and ADR-0038 and ADR-0039.
 
+## The assistant (zorix-assistant)
+
+`zorix-core` holds the plan model (`plan.rs`): the closed enum `Operation`, `Plan` and its steps, the canonical hash, the limits, the table of
+sensitivity (`sensitivity`) and the rules of approval (`Plan::decide`, `decide_step`), with the `PlanStore` trait that `zorix-store` implements
+(schema 26). `zorix-assistant` holds what depends on the services: the **catalogue** of what ZORIX can do, the **read tools** (`Platform`, one
+tool per question, bounded and wrapping untrusted text), **`plan.propose`** and its validation, the **executor** that applies an approved plan
+through `Hub`, `WorkflowService`, `ProjectService`, `WorkforceService` and the engine, and the built-in **assistant** (its instructions, fixed tools
+and grants, and the run of one answer in a conversation). The command line, the MCP server and the desktop shell are thin over it. See
+[the assistant](assistant.md), [ADR-0090](adr/0090-the-assistant-and-its-plans.md) and [ADR-0091](adr/0091-the-capability-catalogue.md).
+
 ## Quality tooling (zorix-bench, fuzz, zorix-sim)
 
 Not part of the product, but part of how it is kept honest ([testing](testing.md), ADR-0042):
@@ -213,12 +223,7 @@ Not part of the product, but part of how it is kept honest ([testing](testing.md
 
 | Phase | Plugs into |
 |---|---|
-| 2 AI Provider Engine | `ModelGateway` implementations, model catalogue, routing |
-| 3 Context & Memory ✅ | New `ContextSource`s; memory stores |
-| 4 Tool & Integration ✅ | `ToolRegistry` sources: MCP, HTTP, integrations, the sandbox; credentials |
-| 5 AI Agent Engine | Agent definitions that create executions with instructions, tools, grants |
-| 6 Multi-Agent ✅ | Executions that create child executions through `agents.delegate`; teams |
-| 7 Workflows | A scheduler of executions with conditions; uses events as triggers |
-| 8–9 Tasks, Workforce | Clients of `ExecutionEngine` |
-| 10 Command Center | The full interface over events and queries |
-| 11 Marketplace | Packaging of agents, skills and workflows |
+| 19 Command Center | The full interface over events and queries: dashboards, logs, reports, settings and permissions |
+| 20 Marketplace | Packaging of agents, skills and workflows |
+
+Phases 1 to 18 are shipped; each is a section of the [roadmap](roadmap.md).

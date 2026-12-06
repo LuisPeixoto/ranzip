@@ -82,6 +82,32 @@ seed that fails the same calls every time) and a rule-based demo model.
 | Teams and trees as real programs, a sub-run's approval answered from the root, MCP with `team` | `zorix-cli/tests/orchestration.rs`, `tests/mcp_serve.rs` |
 | The tree builder, totals and cost shares; the card rows of a delegation | `apps/desktop/src/lib/tree.test.ts`, `src/lib/delegation.test.ts` |
 
+## The assistant
+
+The assistant and its plans ([ADR-0090](adr/0090-the-assistant-and-its-plans.md)) are tested where the risk is: that nothing changes without a person,
+and that what a person approved is what happens.
+
+| Concern | Where |
+|---|---|
+| The plan model: sensitivity of every operation, hashes, limits, an approval that cannot be automatic, anonymous, stale or for another plan | `zorix-core` `plan` tests; `crates/zorix-core/tests` |
+| The store: bounds, tenants, revisions, secrets, deleted with their conversation, upgrade from `schema25.sql` | `crates/zorix-store/tests/plans.rs` and the upgrade test in `schema.rs` |
+| The catalogue: every operation described once, every example accepted, the reference in `docs/assistant-capabilities.md` fresh (`UPDATE_CAPABILITIES=1` rewrites it) | `crates/zorix-assistant/tests/catalogue.rs` |
+| Read tools: what they return, refuse and never change, bounded and wrapping untrusted text | `tests/read_tools.rs` |
+| Proposing: what a plan refuses before a person reads it, what still asks, what it replaces | `tests/propose.rs` |
+| Applying: ordering, refusals, an interrupted step, `recover`, a repository that fails the Nth write | `tests/executor.rs`, `tests/assistant.rs` |
+| **The five scenarios** the phase was asked for (a team for a SaaS, reviewing pull requests, ordering tasks, watching repositories, adding a security agent), each checked in the database, and text planted in an agent or a task that tries to steer the assistant | `tests/scenarios.rs` |
+| **Evaluations**: six cases of what a good plan has and lacks, each with a plan that must pass and one that must fail, so a case cannot stop judging; the same grader reads a plan a real model proposed | `tests/evals.rs`, `evals/assistant/cases.json` |
+| The command line through the real binary (no `--yes`, no pipe, a terminal that approves what it was shown) | `crates/zorix-cli/tests/assistant.rs` |
+| MCP through a scripted client: no flag, no elicitation, a no, another hash, cancellation | `crates/zorix-cli/tests/mcp_serve.rs`, `crates/zorix-mcp/tests/server.rs` |
+| The window: the thread, settings, the plan card's rows and verbs, which plans wait for a person, the place counter | `apps/desktop/src/lib/*.test.ts` |
+| Layout: the Assistant with the other screens in every language at three sizes | `tools/e2e/scenarios.mjs` |
+
+The scenarios and evaluations use **scripted models**. Nobody has run them with a real one ([#161](https://github.com/LuisPeixoto/zorix/issues/161)).
+`tools/live-tests.sh assistant` runs the real command line in a throwaway data folder with a script for the model: the assistant proposes and
+changes nothing, a plan cannot be approved from a pipe or with a flag, a person at a terminal approves what they were shown, a step that asks again
+waits for its own answer, and `zorix mcp serve` offers the assistant only when asked. `ZORIX_TEST_TERMINAL=1` makes typed text count as typed by a
+person; only a debug build honours it.
+
 ## Security cases
 
 | Concern | Tests |

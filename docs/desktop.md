@@ -189,6 +189,21 @@ An agent's definition says [how freely it works](agents.md#what-it-may-do-withou
 
 ![The memory graph](screenshots-0.16.0/memory-graph-dark.png)
 
+## The assistant (version 0.18)
+
+The app starts on **Assistant**, a conversation that knows ZORIX and proposes **plans** you approve ([the guide](assistant.md)). The list of your
+conversations is on the left, the thread in the middle, and each plan is a card: numbered steps in the order they will be applied, what it reuses,
+what it cannot do, what it will ask you again and what you have to do yourself. **Approve plan**, **Refuse** and **Stop** answer the plan; a
+step that asks again has its own buttons. An answer carries the fingerprint of the plan you are looking at, so a plan that changed meanwhile is
+refused instead of approved.
+
+**⌘J** (Ctrl+J on Windows and Linux) opens the same conversation in a panel over any screen, and tells the assistant the name of the screen and
+what is open on it, nothing more. The plans and steps that wait for you are also in the **Inbox** and in its count, and **Settings › Assistant**
+chooses the model and the limits of one answer. The assistant has an entry in the command palette (⌘K).
+
+For reviews, `ZORIX_START_VIEW` accepts `assistant`, `assistant:CONVERSATION` and a `+panel` ending that opens the panel (`assistant+panel`,
+`runs+panel`), with `@light` or `@dark`.
+
 ## Text and languages
 
 Every sentence a person reads is in one catalogue, `apps/desktop/src/lib/i18n/messages.en.ts`, and reaches the screen through `t("key")`; no component holds a sentence of its own. English is the source, and the fallback for any key
