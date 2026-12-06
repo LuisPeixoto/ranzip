@@ -178,12 +178,21 @@ impl Tool for AssistantTool {
             from_person: false,
             client: Some("mcp".into()),
         };
-        let run = shared.app.assistant.ask(ask).await.map_err(message)?;
-        shared.started.lock().insert(run.id);
-        if let Some(conversation) = &run.conversation {
-            shared.conversations.lock().insert(conversation.clone());
-        }
-        let mut out = shared.wait_for(ctx, run.id, wait).await?;
+        // On a task of its own: a client that gives up here must not leave a run half made. The guard is made where the run
+        // is, so that a run never exists without one, and it reaches this call, or is dropped, with the task's result.
+        let asking = {
+            let shared = shared.clone();
+            tokio::spawn(async move {
+                let run = shared.app.assistant.ask(ask).await?;
+                shared.started.lock().insert(run.id);
+                if let Some(conversation) = &run.conversation {
+                    shared.conversations.lock().insert(conversation.clone());
+                }
+                Ok::<_, zorix_core::Error>((shared.stopped_if_given_up(run.id), run))
+            })
+        };
+        let (guard, run) = asking.await.map_err(message)?.map_err(message)?;
+        let mut out = shared.wait_for(ctx, guard, wait).await?;
         if let Some(answer) = out["result"].as_str() {
             out["result"] = json!(cut(answer, MAX_ANSWER));
         }

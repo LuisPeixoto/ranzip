@@ -5,6 +5,12 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A call cancelled while you were being asked about it could still run** (`zorix mcp serve`): a cancellation sent while the question was open, or right behind the call, was ignored, and a later yes ran the tool. It is now never started.
+- **A run could go on after the client cancelled the call waiting for it** (`zorix.run`, `zorix.run_agent`): the call was dropped before it had stopped the run. The run is now stopped whenever the call is given up on.
+- A cancelled call that was waiting for your answer now takes its question back, and a second call cannot reuse the id of one still running.
+
 ## [0.17.0] - 2026-12-05
 
 Phase 17: interface and languages. Every screen audited and finished, and the app in three more languages.

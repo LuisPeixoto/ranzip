@@ -49,6 +49,7 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
     let mut tools: Vec<Arc<dyn Tool>> = Vec::new();
     let mut app: Option<Arc<App>> = None;
     let mut runs: Option<Arc<RunShared>> = None;
+    let mut stopping: Option<Stopping> = None;
     let agent_store: Arc<SqliteAgentStore>;
     let mut grants = Grants::none();
     let mut instructions = String::from(
@@ -72,7 +73,9 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
             read_all_runs: args.allow_read_runs,
             answers: args.allow_approvals,
             conversations: parking_lot::Mutex::new(std::collections::HashSet::new()),
+            stopping: Stopping::default(),
         });
+        stopping = Some(shared.stopping.clone());
         tools.extend(run_tools(shared.clone()));
         if args.allow_assistant {
             let model = args.model.as_ref().map(ModelChoice::label);
@@ -160,6 +163,10 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
     let cancel = CancellationToken::new();
     cancel_when_asked_to_stop(cancel.clone())?;
     let outcome = server.serve(tokio::io::stdin(), tokio::io::stdout(), cancel).await;
+    if let Some(stopping) = stopping {
+        // Runs whose client gave up are stopped for good before the engine goes down, not left to a task nobody awaits.
+        finish_stopping(&stopping).await;
+    }
     if let Some(app) = app {
         // A plan step in hand is finished before the engine stops.
         app.assistant.executor.close().await;
@@ -252,6 +259,50 @@ struct RunShared {
     answers: bool,
     /// The conversations with the assistant this server started: what a client may read and continue.
     conversations: parking_lot::Mutex<std::collections::HashSet<ConversationId>>,
+    /// Runs being stopped because their client gave up.
+    stopping: Stopping,
+}
+
+/// A run a call is waiting for. The server drops a call the moment its client cancels it, so what stops the run cannot be
+/// something the call does afterwards: it happens when this is dropped before the waiting was over.
+struct StopIfGivenUp {
+    app: Arc<App>,
+    tenant: TenantId,
+    id: ExecutionId,
+    given_up: bool,
+    /// Where the stopping is kept, so that the server can wait for it before it shuts the engine down.
+    stopping: Stopping,
+}
+
+/// The runs being stopped because a client gave up on them.
+type Stopping = Arc<parking_lot::Mutex<Vec<tokio::task::JoinHandle<()>>>>;
+
+/// Wait until every run a client gave up on has been stopped.
+async fn finish_stopping(stopping: &Stopping) {
+    let handles: Vec<_> = std::mem::take(&mut *stopping.lock());
+    for handle in handles {
+        let _ = handle.await;
+    }
+}
+
+impl StopIfGivenUp {
+    /// The call waited as long as it meant to: the run goes on.
+    fn waited(&mut self) {
+        self.given_up = false;
+    }
+}
+
+impl Drop for StopIfGivenUp {
+    fn drop(&mut self) {
+        if self.given_up {
+            let (app, tenant, id) = (self.app.clone(), self.tenant.clone(), self.id);
+            let handle = tokio::spawn(async move {
+                // Nothing to tell: the client is gone from this call. A run already over refuses, which is as good.
+                let _ = app.engine.cancel(&tenant, id, Some("the MCP client cancelled".into())).await;
+            });
+            self.stopping.lock().push(handle);
+        }
+    }
 }
 
 fn failed(message: impl Into<String>) -> ToolError {
@@ -409,25 +460,31 @@ impl Tool for RunTool {
 impl RunShared {
     /// Start a created execution and wait for it for a while; if the client gives up, so does the run.
     async fn start_and_wait(&self, ctx: &ToolContext, id: ExecutionId, wait: u64) -> Result<Value, ToolError> {
-        let engine = &self.app.engine;
+        let waiting = self.stopped_if_given_up(id);
         self.started.lock().insert(id);
-        engine.start(&self.tenant, id).await.map_err(|e| failed(e.to_string()))?;
-        self.wait_for(ctx, id, wait).await
+        self.app.engine.start(&self.tenant, id).await.map_err(|e| failed(e.to_string()))?;
+        self.wait_for(ctx, waiting, wait).await
     }
 
     /// Wait for a started execution for a while; if the client gives up, so does the run.
-    async fn wait_for(&self, ctx: &ToolContext, id: ExecutionId, wait: u64) -> Result<Value, ToolError> {
-        let engine = &self.app.engine;
-        let settled = tokio::select! {
-            _ = ctx.cancel.cancelled() => None,
-            r = tokio::time::timeout(Duration::from_secs(wait), engine.settle(&self.tenant, id)) => Some(r),
-        };
-        if settled.is_none() {
-            // The client gave up: stop the work too, so nothing runs unseen.
-            let _ = engine.cancel(&self.tenant, id, Some("the MCP client cancelled".into())).await;
-            return Err(failed("The call was cancelled, and so was the run."));
+    async fn wait_for(&self, ctx: &ToolContext, mut waiting: StopIfGivenUp, wait: u64) -> Result<Value, ToolError> {
+        let id = waiting.id;
+        tokio::select! {
+            _ = ctx.cancel.cancelled() => return Err(failed("The call was cancelled, and so was the run.")),
+            _ = tokio::time::timeout(Duration::from_secs(wait), self.app.engine.settle(&self.tenant, id)) => {}
         }
+        waiting.waited();
         self.snapshot(id, true).await
+    }
+
+    fn stopped_if_given_up(&self, id: ExecutionId) -> StopIfGivenUp {
+        StopIfGivenUp {
+            app: self.app.clone(),
+            tenant: self.tenant.clone(),
+            id,
+            given_up: true,
+            stopping: self.stopping.clone(),
+        }
     }
 }
 
