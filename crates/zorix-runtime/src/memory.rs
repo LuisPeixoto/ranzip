@@ -129,6 +129,11 @@ impl ExecutionRepository for MemoryRepository {
             .filter(|e| &e.tenant == tenant)
             .filter(|e| filter.states.is_empty() || filter.states.contains(&e.state))
             .filter(|e| filter.conversation.is_none() || e.conversation == filter.conversation)
+            .filter(|e| {
+                filter.conversation_prefix.as_ref().is_none_or(|prefix| {
+                    e.conversation.as_ref().is_some_and(|c| c.as_str().starts_with(prefix.as_str()))
+                })
+            })
             .filter(|e| filter.agent.is_none() || e.agent.as_ref().map(|a| a.agent) == filter.agent)
             .filter(|e| filter.parent.is_none() || e.parent == filter.parent)
             .filter(|e| !filter.roots_only || e.parent.is_none())

@@ -402,6 +402,16 @@ impl ExecutionRepository for SqliteRepository {
                 sql.push_str(" AND conversation = ?");
                 args.push(conversation.as_str().to_string());
             }
+            if let Some(prefix) = filter.conversation_prefix.as_deref().filter(|p| !p.is_empty()) {
+                // Every string that starts with the prefix lies between it and the prefix with its last character raised
+                // by one. A range compares text as it is (so `_` and `%` mean themselves) and can use the index.
+                sql.push_str(" AND conversation >= ?");
+                args.push(prefix.to_string());
+                if let Some(end) = prefix_end(prefix) {
+                    sql.push_str(" AND conversation < ?");
+                    args.push(end);
+                }
+            }
             if let Some(agent) = &filter.agent {
                 sql.push_str(" AND agent = ?");
                 args.push(agent.to_string());
@@ -565,4 +575,16 @@ impl ExecutionRepository for SqliteRepository {
     async fn release_all_leases(&self) -> Result<u64> {
         self.run(|conn| Ok(conn.execute("DELETE FROM leases", []).map_err(storage)? as u64)).await
     }
+}
+
+/// The first string after every string that starts with `prefix`, or `None` when nothing is after them.
+fn prefix_end(prefix: &str) -> Option<String> {
+    let mut chars: Vec<char> = prefix.chars().collect();
+    while let Some(last) = chars.pop() {
+        if let Some(next) = (last as u32 + 1..=char::MAX as u32).find_map(char::from_u32) {
+            chars.push(next);
+            return Some(chars.into_iter().collect());
+        }
+    }
+    None
 }
