@@ -168,6 +168,16 @@
     "components/ScreenCatalogueUpdate/preview.html",
     "components/PlanCard/README.md",
     "components/PlanCard/preview.html",
+    "components/WorkCard/README.md",
+    "components/WorkCard/preview.html",
+    "components/EnvelopeCard/README.md",
+    "components/EnvelopeCard/preview.html",
+    "components/ActivityList/README.md",
+    "components/ActivityList/preview.html",
+    "components/ScreenWork/README.md",
+    "components/ScreenWork/preview.html",
+    "components/ScreenWorkDecision/README.md",
+    "components/ScreenWorkDecision/preview.html",
     "components/ScreenAssistant/README.md",
     "components/ScreenAssistant/preview.html",
     "components/ScreenAssistantPanel/README.md",
@@ -264,6 +274,21 @@
       "name": "PlanCard",
       "group": "Runs",
       "summary": "A change the assistant proposes: reused, created, changed, what still asks, and one answer bound to its fingerprint."
+    },
+    {
+      "name": "WorkCard",
+      "group": "Runs",
+      "summary": "A piece of work the agents do in rounds: where it stands, what it used of its envelope, who is on it."
+    },
+    {
+      "name": "EnvelopeCard",
+      "group": "Runs",
+      "summary": "What a person approved for a piece of work: limits, agents, what they may reach and run without asking, and what always asks."
+    },
+    {
+      "name": "ActivityList",
+      "group": "Runs",
+      "summary": "The parts a piece of work was divided into, who has each and where it stands."
     },
     {
       "name": "DiffView",
@@ -394,6 +419,18 @@
       "name": "ScreenAssistantPanel",
       "group": "Screens",
       "summary": "The assistant in a drawer from any screen, knowing where you are.",
+      "page": true
+    },
+    {
+      "name": "ScreenWork",
+      "group": "Screens",
+      "summary": "Work done in rounds: the list, and one piece of work with its use, activities, rounds, result and envelope.",
+      "page": true
+    },
+    {
+      "name": "ScreenWorkDecision",
+      "group": "Screens",
+      "summary": "The two things only a person decides about work: answering its question and widening its envelope.",
       "page": true
     },
     {
