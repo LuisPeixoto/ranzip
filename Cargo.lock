@@ -8510,6 +8510,7 @@ dependencies = [
  "base64 0.22.1",
  "futures-util",
  "hmac 0.12.1",
+ "html2text",
  "parking_lot",
  "reqwest",
  "rusqlite",

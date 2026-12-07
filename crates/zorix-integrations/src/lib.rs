@@ -9,6 +9,7 @@ pub mod discord;
 pub mod forge;
 pub mod http_tools;
 pub mod jira;
+mod web_tools;
 /// The network guard moved to `zorix-net`, which the MCP client uses too; this path keeps working.
 pub use zorix_net as net;
 pub mod postgres_db;
@@ -27,6 +28,7 @@ pub use forge::forge_tools;
 pub use http_tools::{http_tools, signature};
 pub use jira::jira_tools;
 pub use slack::slack_tools;
+pub use web_tools::web_tools;
 
 /// The keychain entry that holds the secret of a connection (a token, a password, a signing key).
 pub fn secret_name(id: ConnectionId) -> String {

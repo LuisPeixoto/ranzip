@@ -35,7 +35,7 @@ pub const MAX_CHARS: usize = 100_000;
 pub const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 const MAX_HEADERS: usize = 20;
 
-fn failed(message: impl Into<String>) -> ToolError {
+pub(crate) fn failed(message: impl Into<String>) -> ToolError {
     ToolError::Failed(message.into())
 }
 
@@ -43,6 +43,18 @@ fn failed(message: impl Into<String>) -> ToolError {
 pub struct Env {
     store: Arc<dyn IntegrationStore>,
     secrets: Arc<dyn SecretStore>,
+}
+
+impl Env {
+    /// What the tools need.
+    pub(crate) fn new(store: Arc<dyn IntegrationStore>, secrets: Arc<dyn SecretStore>) -> Self {
+        Self { store, secrets }
+    }
+
+    /// The connections of a tenant.
+    pub(crate) async fn connections(&self, tenant: &zorix_core::TenantId) -> Result<Vec<Connection>, ToolError> {
+        self.store.connections(tenant).await.map_err(|e| failed(e.to_string()))
+    }
 }
 
 fn args_error(error: &str) -> ToolError {
@@ -192,15 +204,15 @@ fn is_text(content_type: &str) -> bool {
         || kind == "application/x-www-form-urlencoded"
 }
 
-struct Request {
-    method: Method,
-    url: Url,
-    headers: Vec<(String, String)>,
-    body: Option<Vec<u8>>,
+pub(crate) struct Request {
+    pub(crate) method: Method,
+    pub(crate) url: Url,
+    pub(crate) headers: Vec<(String, String)>,
+    pub(crate) body: Option<Vec<u8>>,
 }
 
 /// Send a request, following redirects of GET and HEAD by hand, each hop checked again.
-async fn fetch(
+pub(crate) async fn fetch(
     env: &Env,
     ctx: &ToolContext,
     request: Request,
@@ -345,7 +357,7 @@ async fn fetch(
     Err(failed(format!("The server redirected more than {MAX_REDIRECTS} times.")))
 }
 
-fn parse_url(args: &Value) -> Result<Url, ToolError> {
+pub(crate) fn parse_url(args: &Value) -> Result<Url, ToolError> {
     let text = args.get("url").and_then(Value::as_str).ok_or_else(|| args_error("url is missing"))?;
     Url::parse(text).map_err(|_| failed(format!("“{text}” is not a valid address.")))
 }
@@ -354,7 +366,7 @@ fn chars(args: &Value) -> usize {
     args.get("max_chars").and_then(Value::as_u64).map(|n| (n as usize).clamp(1, MAX_CHARS)).unwrap_or(DEFAULT_CHARS)
 }
 
-fn short(url: &Url) -> String {
+pub(crate) fn short(url: &Url) -> String {
     format!("{}{}", url.host_str().unwrap_or(""), url.path())
 }
 
@@ -362,7 +374,7 @@ fn headers_schema() -> Value {
     json!({"type": "object", "additionalProperties": {"type": "string"}, "description": "Extra request headers (Accept, Content-Type…). Credentials cannot be set here: they come from a connection a person set up for the host."})
 }
 
-fn base_spec(id: &str, name: &str, description: &str, schema: Value) -> ToolSpec {
+pub(crate) fn base_spec(id: &str, name: &str, description: &str, schema: Value) -> ToolSpec {
     let mut spec = ToolSpec::new(id, name, description, schema);
     spec.source = ToolSource::Integration { connection: None };
     spec.timeout_ms = TIMEOUT.as_millis() as u64 + 5_000;
