@@ -3,8 +3,8 @@
 // Every row is written here from the plan's data, in the person's language, so no model can phrase it. The only words of a model
 // that reach a row are the ones the plan itself carries (a name, a note on what is reused, what a person has to do), and they are
 // written out first: what could hide, reorder or draw over text is shown as its code, never as itself.
-import type { Plan, PlanBehind, PlanOperation, PlanStatus, PlanStep, PlanView, ResourceKind, Sensitivity, StepStatus } from "./api.ts";
-import { type Key, said, t } from "./i18n/index.ts";
+import type { Envelope, Plan, PlanBehind, PlanOperation, PlanStatus, PlanStep, PlanView, ResourceKind, Sensitivity, StepStatus } from "./api.ts";
+import { type Key, fmt, said, t } from "./i18n/index.ts";
 import type { IconName } from "./ui/icons.ts";
 import type { UiTone } from "./ui/tone.ts";
 
@@ -37,6 +37,8 @@ export interface PlanRow {
   fields: [string, string][];
   /** What a ready-made agent or workflow brings, or the workflow a step publishes or runs. */
   behind?: { label: PlanBehind["label"]; text: string };
+  /** The envelope a step starts work with, or widens it to: approving the step is approving this, whole. */
+  envelope?: Envelope | null;
   /** The step asks for its own answer now: Approve and Refuse go on its row. */
   waiting: boolean;
   stepHash?: string;
@@ -144,6 +146,37 @@ export function oneLine(text: string): string {
   return squeezeText(visibleText(text).replace(/\s*\n\s*/g, " "));
 }
 
+/** What an envelope allows, in one line, for a plan row. */
+export function envelopeLine(e: Envelope): string {
+  const parts = [fmt.usd(e.max_cost_micros), t("work.minutes", { count: e.max_active_minutes }), t("work.roundsCount", { count: e.max_rounds })];
+  if (e.agents.length > 0) parts.push(fmt.series(e.agents.map(oneLine)));
+  return parts.join(" · ");
+}
+
+/** An envelope read from the plan's own data, or null when it is not one. */
+export function asEnvelope(value: unknown): Envelope | null {
+  if (typeof value !== "object" || value === null) return null;
+  const e = value as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  const list = (v: unknown) => (Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : null);
+  const commands = Array.isArray(e.commands) && e.commands.every((c) => Array.isArray(c) && c.every((x) => typeof x === "string")) ? (e.commands as string[][]) : null;
+  const [cost, minutesMax, rounds, agentsMax, disk] = [num(e.max_cost_micros), num(e.max_active_minutes), num(e.max_rounds), num(e.max_agents), num(e.disk_mb)];
+  const [agents, access, hosts] = [list(e.agents), list(e.access), list(e.hosts)];
+  if ([cost, minutesMax, rounds, agentsMax, disk].some((n) => n === null) || !agents || !access || !hosts || !commands) return null;
+  return {
+    max_cost_micros: cost!,
+    max_active_minutes: minutesMax!,
+    max_rounds: rounds!,
+    max_agents: agentsMax!,
+    agents,
+    access,
+    commands,
+    hosts,
+    disk_mb: disk!,
+  };
+}
+
+
 /** The fingerprint as the footer shows it. */
 export function shortHash(hash: string): string {
   return hash.length > 12 ? `${hash.slice(0, 4)}…${hash.slice(-4)}` : hash;
@@ -239,6 +272,10 @@ const OP_TITLE: Record<string, Key> = {
   run_agent: "plan.op.run_agent",
   run_team: "plan.op.run_team",
   run_workflow: "plan.op.run_workflow",
+  start_work: "plan.op.start_work",
+  continue_work: "plan.op.continue_work",
+  extend_work: "plan.op.extend_work",
+  stop_work: "plan.op.stop_work",
   needs_you: "plan.op.needs_you",
 };
 
@@ -299,6 +336,10 @@ const GROUP: Record<string, { section: SectionId; icon: IconName }> = {
   run_agent: { section: "run", icon: "play" },
   run_team: { section: "run", icon: "play" },
   run_workflow: { section: "run", icon: "play" },
+  start_work: { section: "run", icon: "target" },
+  continue_work: { section: "run", icon: "play" },
+  extend_work: { section: "change", icon: "sliders" },
+  stop_work: { section: "change", icon: "stop" },
   needs_you: { section: "needs", icon: "link" },
 };
 
@@ -327,6 +368,10 @@ const SUBJECT: Record<string, (op: PlanOperation) => unknown> = {
   run_agent: (o) => o.agent,
   run_team: (o) => o.team,
   run_workflow: (o) => o.workflow,
+  start_work: (o) => o.title,
+  continue_work: (o) => o.work,
+  extend_work: (o) => o.work,
+  stop_work: (o) => o.work,
   needs_you: (o) => o.what,
 };
 
@@ -417,6 +462,11 @@ function detailOf(step: PlanStep): string {
     parts.push(say("plan.fromTemplate", { template: oneLine(asText(op.template)) }));
   }
   for (const name of FACTS) if (op[name] != null) parts.push(`${name}: ${oneLine(valueText(op[name]))}`);
+  if (op.op === "start_work" || op.op === "extend_work") {
+    if (op.op === "start_work" && typeof op.kind === "string") parts.push(oneLine(op.kind));
+    const envelope = asEnvelope(op.envelope);
+    if (envelope) parts.push(say("plan.envelopeLine", { line: envelopeLine(envelope) }));
+  }
   for (const reason of step.sensitivity) if (REASON[reason]) parts.push(say(REASON[reason]));
   if (step.acts && step.acts.length > 0) parts.push(say("plan.acts", { count: step.acts.length }));
   if (step.error && (step.status === "failed" || step.status === "skipped" || step.status === "needs_you" || step.status === "waiting")) {
@@ -454,6 +504,7 @@ function rowOf(view: PlanView, index: number): PlanRow {
     // The assistant chooses where the button goes, and only these places exist: any other goes to the settings.
     place: op.op === "needs_you" ? (PLACES.includes(place) ? place : "settings") : undefined,
     fields: fieldsOf(plan, step),
+    envelope: op.op === "start_work" || op.op === "extend_work" ? asEnvelope(op.envelope) : undefined,
     behind: behindOf(view.behind[index]),
     waiting: step.status === "waiting" && running,
     stepHash: step.hash,
