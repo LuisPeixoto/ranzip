@@ -5456,7 +5456,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-agents"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -5485,7 +5485,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-core"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -5520,7 +5520,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-hub"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
@@ -5550,12 +5550,13 @@ dependencies = [
 
 [[package]]
 name = "zorix-integrations"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
  "futures-util",
  "hmac 0.12.1",
+ "html2text",
  "parking_lot",
  "reqwest",
  "rusqlite",
@@ -5579,7 +5580,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-mcp"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -5587,12 +5588,10 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "jsonschema",
- "landlock",
  "libc",
  "parking_lot",
  "reqwest",
  "rustls",
- "seccompiler",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -5600,7 +5599,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
- "windows-sys 0.61.2",
  "zorix-core",
  "zorix-net",
  "zorix-oauth",
@@ -5610,7 +5608,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-memory"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "globset",
@@ -5636,7 +5634,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-net"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "reqwest",
  "rustls",
@@ -5647,7 +5645,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-oauth"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -5666,7 +5664,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-projects"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "parking_lot",
@@ -5687,7 +5685,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-providers"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -5711,7 +5709,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-runtime"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -5728,10 +5726,13 @@ dependencies = [
 
 [[package]]
 name = "zorix-sandbox"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
+ "landlock",
+ "libc",
  "parking_lot",
+ "seccompiler",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
@@ -5741,6 +5742,7 @@ dependencies = [
  "tracing",
  "wasmtime",
  "wasmtime-wasi",
+ "windows-sys 0.61.2",
  "zorix-core",
  "zorix-net",
  "zorix-providers",
@@ -5748,7 +5750,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-store"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "dirs",
@@ -5765,10 +5767,13 @@ dependencies = [
 
 [[package]]
 name = "zorix-tools"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
+ "globset",
+ "ignore",
  "parking_lot",
+ "regex",
  "serde_json",
  "tokio",
  "tokio-util",
@@ -5777,7 +5782,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-workflows"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -5805,7 +5810,7 @@ dependencies = [
 
 [[package]]
 name = "zorix-workforce"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "async-trait",
  "parking_lot",
