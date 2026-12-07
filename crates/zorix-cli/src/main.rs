@@ -18,6 +18,7 @@ mod providers;
 mod render;
 mod serve;
 mod settings;
+mod work;
 mod workflows;
 mod workforce;
 

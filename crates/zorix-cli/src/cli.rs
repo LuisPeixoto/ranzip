@@ -54,6 +54,9 @@ pub enum Command {
     Recover(RecoverArgs),
     /// Ask the assistant, which reads your ZORIX and proposes a plan for whatever would change it.
     Assistant(AssistantArgs),
+    /// Work the agents do in rounds, inside an envelope a person approved: read it, keep it going, answer it, take its branch.
+    #[command(subcommand)]
+    Work(WorkCommand),
     /// Plans the assistant proposed: read them, approve or refuse them, and follow what they do.
     #[command(subcommand)]
     Plan(PlanCommand),
@@ -2274,6 +2277,99 @@ pub struct AssistantArgs {
     /// Asking again with the same key returns the same run instead of making a new one.
     #[arg(long, value_name = "KEY", value_parser = parse_key)]
     pub idempotency_key: Option<String>,
+}
+
+/// What `zorix work` does.
+#[derive(Debug, Subcommand)]
+pub enum WorkCommand {
+    /// List work, newest first.
+    List(WorkListArgs),
+    /// Show a piece of work: where it stands, what it spent, what it did and what waits for you.
+    Show(WorkIdArg),
+    /// Go on with a piece of work that is paused, stopped or ended, from where it stopped, inside its envelope.
+    Continue(WorkGoArgs),
+    /// Stop the round that is going and keep the work for later.
+    Pause(WorkIdArg),
+    /// End a piece of work. Its copy is kept.
+    Stop(WorkIdArg),
+    /// Widen the envelope from a JSON file, after reading it. Needs you at a terminal.
+    Extend(WorkExtendArgs),
+    /// Answer a question the work asked, after reading it. Needs you at a terminal.
+    Answer(WorkAnswerArgs),
+    /// What the work changed: the files, or the patch of one file.
+    Diff(WorkDiffArgs),
+    /// Add the work's branch to your repository, after reading what it handed over. Needs you at a terminal.
+    Deliver(WorkIdArg),
+    /// Delete the copy of the repository and what a build made there. Needs you at a terminal.
+    Discard(WorkIdArg),
+}
+
+/// A piece of work.
+#[derive(Debug, Args)]
+pub struct WorkIdArg {
+    /// The work's id.
+    pub id: zorix_core::WorkId,
+}
+
+/// Options for `work list`.
+#[derive(Debug, Args)]
+pub struct WorkListArgs {
+    /// Only those of this conversation.
+    #[arg(long, value_parser = parse_conversation, value_name = "ID")]
+    pub conversation: Option<zorix_core::ConversationId>,
+    /// Only those that are not over.
+    #[arg(long)]
+    pub open: bool,
+}
+
+/// Options for `work continue`.
+#[derive(Debug, Args)]
+pub struct WorkGoArgs {
+    /// The work's id.
+    pub id: zorix_core::WorkId,
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// Keep the rounds moving here until the work is over or needs you.
+    #[arg(long)]
+    pub wait: bool,
+}
+
+/// Options for `work extend`.
+#[derive(Debug, Args)]
+pub struct WorkExtendArgs {
+    /// The work's id.
+    pub id: zorix_core::WorkId,
+    /// A JSON file with the whole envelope it will have.
+    #[arg(long, value_name = "FILE")]
+    pub envelope: PathBuf,
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// Keep the rounds moving here afterwards.
+    #[arg(long)]
+    pub wait: bool,
+}
+
+/// Options for `work answer`.
+#[derive(Debug, Args)]
+pub struct WorkAnswerArgs {
+    /// The work's id.
+    pub id: zorix_core::WorkId,
+    /// The number of the question, as `work show` writes it.
+    #[arg(value_parser = clap::value_parser!(u32).range(1..))]
+    pub question: u32,
+    /// Your answer.
+    pub text: String,
+    #[command(flatten)]
+    pub model: ModelArgs,
+}
+
+/// Options for `work diff`.
+#[derive(Debug, Args)]
+pub struct WorkDiffArgs {
+    /// The work's id.
+    pub id: zorix_core::WorkId,
+    /// The patch of this file, from the top of the repository, instead of the list of files.
+    pub file: Option<String>,
 }
 
 /// What `zorix plan` does.
