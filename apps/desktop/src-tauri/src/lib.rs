@@ -16,6 +16,7 @@ mod provider_commands;
 mod settings;
 mod state;
 mod ui_error;
+mod work_commands;
 mod workflow_commands;
 mod workforce_commands;
 
@@ -237,6 +238,18 @@ pub fn run() {
             agent_commands::thread_runs,
             assistant_commands::assistant_ask,
             assistant_commands::assistant_conversations,
+            work_commands::works,
+            work_commands::work_get,
+            work_commands::work_events,
+            work_commands::work_pause,
+            work_commands::work_stop,
+            work_commands::work_continue,
+            work_commands::work_answer,
+            work_commands::work_extend,
+            work_commands::work_discard,
+            work_commands::work_changes,
+            work_commands::work_patch,
+            work_commands::work_deliver,
             assistant_commands::assistant_conversation_rename,
             assistant_commands::assistant_conversation_delete,
             assistant_commands::assistant_ready,
