@@ -209,6 +209,12 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     let workforce =
         zorix_workforce::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone(), &projects)?;
     let work = zorix_work::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone())?;
+    // What work learns waits in memory for a person, and what a person approved is offered to later work.
+    work.set_lessons(Arc::new(zorix_work::MemoryLessons::new(
+        memory.clone(),
+        tenant.clone(),
+        Arc::new(zorix_core::SystemClock),
+    )));
     // A command's `--model` also decides what the runs that tasks and managers start use.
     if args.model.is_some() {
         projects.set_model(Some(model.clone()));
