@@ -442,7 +442,8 @@ fn text(what: &str, value: &str, max: usize) -> Result<String> {
     if value.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\t')) {
         return invalid(format!("{what} has a control character."));
     }
-    Ok(value.to_string())
+    // A secret never goes into the record, whoever wrote the text.
+    Ok(crate::redact::redact_text(value))
 }
 
 impl Work {
@@ -606,8 +607,10 @@ impl Work {
         round.finished_at = Some(now);
         round.cost_micros = outcome.cost_micros;
         round.active_ms = outcome.active_ms;
-        round.summary = outcome.summary.map(|s| s.chars().take(MAX_SUMMARY).collect());
-        round.failure = outcome.failure.map(|s| s.chars().take(MAX_TEXT).collect());
+        round.summary =
+            outcome.summary.map(|s| crate::redact::redact_text(&s.chars().take(MAX_SUMMARY).collect::<String>()));
+        round.failure =
+            outcome.failure.map(|s| crate::redact::redact_text(&s.chars().take(MAX_TEXT).collect::<String>()));
         self.updated_at = now;
         Ok(())
     }
@@ -1181,6 +1184,24 @@ mod tests {
         assert!(w.set_deliverable(deliverable("done", MAX_EVIDENCE + 1), Timestamp(5)).is_err());
         w.set_deliverable(deliverable("done", 2), Timestamp(5)).unwrap();
         assert_eq!(w.deliverable.as_ref().unwrap().evidence.len(), 2);
+    }
+
+    #[test]
+    fn a_secret_in_what_is_written_never_gets_into_the_record() {
+        let mut w = work();
+        w.begin_round(Timestamp(10)).unwrap();
+        let token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+        w.report_problem(1, &format!("it printed {token}"), Timestamp(11)).unwrap();
+        w.ask(1, &format!("Use {token}?"), &[], Timestamp(12)).unwrap();
+        let failed = RoundOutcome {
+            state: RoundState::Failed,
+            summary: Some(format!("saw {token}")),
+            failure: Some(format!("because of {token}")),
+            ..outcome(1, 1)
+        };
+        w.finish_round(1, failed, Timestamp(13)).unwrap();
+        let stored = serde_json::to_string(&w).unwrap();
+        assert!(!stored.contains("ghp_abcdefghij"), "{stored}");
     }
 
     #[test]

@@ -19,6 +19,7 @@ pub mod settings;
 mod sqlite;
 pub mod vindex;
 pub mod workflows;
+pub mod works;
 
 pub use accounts::{Account, SqliteAccountStore};
 pub use agents::SqliteAgentStore;
@@ -34,6 +35,7 @@ pub use schema::LATEST as SCHEMA_VERSION;
 pub use settings::SqliteSettingsStore;
 pub use sqlite::SqliteRepository;
 pub use workflows::SqliteWorkflowStore;
+pub use works::SqliteWorkStore;
 
 #[cfg(test)]
 mod contract {

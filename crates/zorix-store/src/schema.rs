@@ -704,6 +704,31 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX plans_by_conversation ON plans (tenant, conversation, created_at DESC);
     CREATE INDEX plans_by_run ON plans (proposed_by);
     ",
+    // 27: the pieces of work agents do for a person (ADR-0092): a goal, the envelope that was approved, the rounds, the questions and
+    // the deliverable, and a journal that is only ever added to. A piece of work outlives the conversation that started it. Older
+    // builds must not open the database: they would not know to wait for a round.
+    "
+    CREATE TABLE works (
+        id TEXT PRIMARY KEY,
+        tenant TEXT NOT NULL,
+        conversation TEXT,
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        revision INTEGER NOT NULL,
+        doc TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX works_by_time ON works (tenant, created_at DESC);
+    CREATE INDEX works_by_status ON works (tenant, status);
+    CREATE INDEX works_by_conversation ON works (tenant, conversation);
+    CREATE TABLE work_events (
+        work TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        at INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        text TEXT NOT NULL,
+        PRIMARY KEY (work, seq)
+    ) STRICT, WITHOUT ROWID;
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -1440,18 +1465,20 @@ mod real_data {
     use zorix_core::plan::{PlanFilter, PlanStore};
     use zorix_core::{
         AgentSlug, AgentStore, AutonomyLevel, ExecutionRepository, ListFilter, OrgStore, ProjectKey, ProjectStore,
-        RunState, StepKind, TaskState, TenantId, WorkflowStore,
+        RunState, StepKind, TaskState, TenantId, WorkFilter, WorkStore, WorkflowStore,
     };
 
     use super::*;
     use crate::{
-        SqliteAgentStore, SqliteOrgStore, SqlitePlanStore, SqliteProjectStore, SqliteRepository, SqliteWorkflowStore,
+        SqliteAgentStore, SqliteOrgStore, SqlitePlanStore, SqliteProjectStore, SqliteRepository, SqliteWorkStore,
+        SqliteWorkflowStore,
     };
 
     const SCHEMA_6: &str = include_str!("../tests/fixtures/schema6.sql");
     const SCHEMA_7: &str = include_str!("../tests/fixtures/schema7.sql");
     const SCHEMA_8: &str = include_str!("../tests/fixtures/schema8.sql");
     const SCHEMA_25: &str = include_str!("../tests/fixtures/schema25.sql");
+    const SCHEMA_26: &str = include_str!("../tests/fixtures/schema26.sql");
 
     /// A database at `schema` holding the rows of `fixture`, as the old release left it.
     fn old_database(schema: usize, fixture: &str) -> (tempfile::TempDir, PathBuf) {
@@ -1582,5 +1609,27 @@ mod real_data {
         let conn = Connection::open(&path).unwrap();
         let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(applied, LATEST);
+    }
+
+    #[tokio::test]
+    async fn data_written_by_0_18_0_is_read_after_the_upgrade_and_work_can_be_kept() {
+        let (_dir, path) = old_database(26, SCHEMA_26);
+        let tenant = TenantId::local();
+        let projects = SqliteProjectStore::open(&path).unwrap();
+        let project = &projects.projects(&tenant).await.unwrap()[0];
+        assert_eq!(project.key.as_str(), "OPS");
+        let agents = SqliteAgentStore::open(&path).unwrap().agents(&tenant, false).await.unwrap();
+        assert_eq!(agents.len(), 1);
+        let plans = SqlitePlanStore::open(&path).unwrap().plans(&tenant, &PlanFilter::default()).await.unwrap();
+        assert_eq!(plans.len(), 1, "the plan the assistant made and a person approved is still there");
+        assert_eq!(plans[0].status.as_str(), "done");
+        let runs = SqliteRepository::open(&path).unwrap().list(&tenant, &ListFilter::default()).await.unwrap();
+        assert_eq!(runs.len(), 1);
+        let works = SqliteWorkStore::open(&path).unwrap();
+        assert!(works.works(&tenant, &WorkFilter::default()).await.unwrap().is_empty());
+        let conn = Connection::open(&path).unwrap();
+        let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(applied, LATEST);
+        assert_eq!(LATEST, 27);
     }
 }
