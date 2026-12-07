@@ -14,7 +14,7 @@
 
   const surfaces = ["bg", "panel", "panel-2", "elevated", "hover"];
   const textTokens = ["fg", "muted", "faint"];
-  const accents = ["accent", "accent-2", "ok", "warn", "err", "info"];
+  const accents = ["accent", "accent-ink", "accent-2", "ok", "warn", "err", "info"];
   const lines = ["line", "line-strong"];
   // Added in design system v3 for charts, workflow steps and task priorities (design/tokens.json).
   const series = ["series-1", "series-2", "series-3", "series-4", "series-5"];
@@ -150,7 +150,7 @@
 
     <div class="space-y-6">
       <Card title="Colour" icon="sparkles">
-        <p class="mb-4 text-base text-muted">Surfaces stack from the window to dialogs. Accent is a tint for the selected thing and a solid fill only for the main button. Every text token passes WCAG AA on every surface; the number is the contrast ratio.</p>
+        <p class="mb-4 text-base text-muted">Surfaces stack from the window to dialogs. The accent is a fill, for the main button and the current item; accent-ink carries it where it is read. Text tokens pass WCAG AA on every surface (faint is for icons and hints, at least 3:1); the number is the contrast ratio.</p>
         <div class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
           {#each [...surfaces, ...lines] as name}{@render swatch(name)}{/each}
         </div>
@@ -163,7 +163,7 @@
               <tr><th class="px-3 py-2 font-medium">Text on →</th>{#each ["bg", "panel", "panel-2", "elevated"] as s}<th class="px-3 py-2 font-medium">{s}</th>{/each}</tr>
             </thead>
             <tbody>
-              {#each [...textTokens, "accent", "ok", "warn", "err", "info"] as t}
+              {#each [...textTokens, "accent-ink", "ok", "warn", "err", "info"] as t}
                 <tr class="border-t border-line">
                   <td class="px-3 py-2 font-medium" style:color="var(--{t})">--{t}</td>
                   {#each ["bg", "panel", "panel-2", "elevated"] as s}
