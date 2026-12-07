@@ -154,6 +154,7 @@
  "sameAsEnglish": [
   "agents.agentDefinition.alias",
   "agents.avatarPicker.emoji",
+  "colour.accent",
   "agents.cropPicture.zoom",
   "connect.commandPlaceholder",
   "connect.method.entra",
