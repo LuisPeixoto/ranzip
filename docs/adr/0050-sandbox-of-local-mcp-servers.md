@@ -38,6 +38,17 @@ limits what a *run* asks of it, not what the program itself does, and most serve
 
 ## Security review
 
+- **Found in Phase 20:** Landlock only adds to what is allowed, and a container is given whole folders, so a folder that *held* a
+  credential folder or Ranzip's data (the home, `~/.config`, `~/.local/share`) opened it to a confined server on Linux, and in a
+  container on any system. The store refuses only a folder with a credential folder in its own path, and the test of this case ran on
+  macOS only. Such a folder now stops the server from starting, with the reason; macOS keeps accepting it and refuses the private
+  part inside. The review of that fix found that on macOS too a credential folder that is a link was refused by its name only, so the
+  folder it led to could be given and read: every private place is now refused by its name and by where it leads. A container is also
+  refused the folders where local services listen. Tests hold each refusal.
+- **Still open after Phase 20:** on Linux, a data folder or a linked key folder placed under a system folder the sandbox reads
+  (`/usr`, `/etc`, `/opt`, `/run`, `/nix`, `/snap`) is readable by a confined server. A link on a single file *inside* a credential
+  folder is not followed. A given folder is resolved at each start, so a server that may write above one can point it elsewhere for the
+  next start (credential places stay refused).
 - **One folder, one rule:** folders are stored by their real path, each once with the last choice (audit F35).
 
 - **Escapes tried in tests** (`ranzip-mcp/tests/sandbox.rs`, macOS and Linux in CI): reading keys, notes, Ranzip's database and

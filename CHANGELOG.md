@@ -18,6 +18,13 @@ If you used an earlier version, do these four things:
 3. **Delete the keychain entries under the earlier name**, and revoke the sign-ins you no longer use. They are left as they were.
 4. **Update scripts, MCP client configurations and webhook receivers** that use the earlier variables, tool names or headers. A script that still sets the earlier variable for the data folder now uses the default one.
 
+### Security
+
+- **A sandboxed local server could read credentials through a wide folder, on Linux and in containers.** Giving it a folder that held your keys or Ranzip's data, such as your home, opened them to it, against what the guide said
+  (versions 0.12.0 to 0.19.0 under the earlier name). Such a server no longer starts: give it a narrower folder ([ADR-0050](docs/adr/0050-sandbox-of-local-mcp-servers.md)).
+- **On macOS too, when a credential folder is a link** (`~/.ssh` kept among your dotfiles): a server given the folder it leads to could read the keys. The place it leads to is now refused as well.
+- **A container is no longer given a folder where a local service listens** (the SSH agent, the session's keyring, Docker).
+
 ## [0.19.0] - 2026-12-07
 
 Phase 19: work. You give Ranzip a goal; agents do it in rounds, on a copy of your repository, inside limits you approved once, and hand you something you can check.
