@@ -63,7 +63,7 @@ pub use delegation::{
     MAX_WEIGHT, PlanContext, PlannedChild, child_key,
 };
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
-pub use envelope::Envelope;
+pub use envelope::{EXEC_TOOL, Envelope, FETCH_TOOL, LIFTED_BY_ENVELOPE, NEVER_UNATTENDED, command_line};
 pub use error::{Error, Result};
 pub use estimate::{EstimateBasis, EstimateInput, MAX_SAMPLES, MIN_SAMPLES, RunEstimate, RunSample, estimate_run};
 pub use event::{EVENT_SCHEMA_VERSION, EventKind, ExecutionEvent, NewEvent};

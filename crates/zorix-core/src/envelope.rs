@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::access::compile_entry;
 use crate::agent::AgentSlug;
@@ -43,6 +43,68 @@ pub const MAX_HOSTS: usize = 32;
 pub const MIN_DISK_MB: u32 = 64;
 /// The largest disk an envelope may allow, in megabytes.
 pub const MAX_DISK_MB: u32 = 100_000;
+
+/// The tool that runs a command in the copy of a repository. Its arguments are `{"program": "cargo", "args": ["test"]}`.
+pub const EXEC_TOOL: &str = "exec.run";
+/// The tool that prepares the dependencies of a build with the network on. It reaches outside the computer, so it always asks.
+pub const FETCH_TOOL: &str = "exec.fetch";
+
+/// The tools an envelope may let run without asking a person, when the call is otherwise inside it. A tool that is not here asks as it
+/// always did, so a tool added later is held until someone decides it belongs. A pattern ending in `*` is a prefix.
+pub const LIFTED_BY_ENVELOPE: &[&str] = &[
+    "workspace.write",
+    "workspace.edit",
+    EXEC_TOOL,
+    "git.branch",
+    "git.commit",
+    "code.run",
+    "code.run_in_workspace",
+    "tasks.create",
+    "tasks.update",
+    "tasks.comment",
+    "scratch.write",
+    "notes.put",
+    "skill.run",
+    "work.*",
+];
+
+/// The tools an envelope never lets run without asking, whatever the tool says about itself: everything that sends something out of the
+/// computer or changes what lives elsewhere, a person's own say, and the way to reach the network. A pattern ending in `*` is a prefix.
+/// This is a second line: such tools are also marked as reaching outside, or as only a person may approve them, and the envelope's own
+/// access cannot name them.
+pub const NEVER_UNATTENDED: &[&str] = &[
+    "git.push",
+    FETCH_TOOL,
+    "http.request",
+    "webhook.send",
+    "db.execute",
+    "github.*",
+    "gitlab.*",
+    "jira.*",
+    "slack.*",
+    "discord.*",
+    "mcp.*",
+    "memory.remember",
+    "tasks.move",
+];
+
+/// The command line a call to [`EXEC_TOOL`] carries: the program and then its arguments, or `None` when the arguments are not that.
+pub fn command_line(arguments: &Value) -> Option<Vec<String>> {
+    let object = arguments.as_object()?;
+    if object.keys().any(|k| !matches!(k.as_str(), "program" | "args" | "cwd" | "timeout_seconds" | "max_output_bytes"))
+    {
+        return None;
+    }
+    let program = object.get("program")?.as_str()?.to_string();
+    let rest = match object.get("args") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => {
+            items.iter().map(|v| v.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()?
+        }
+        Some(_) => return None,
+    };
+    Some(std::iter::once(program).chain(rest).collect())
+}
 
 /// The families of access an envelope may hold. Everything that reaches outside the computer, or that a command could use to write
 /// elsewhere, is left out on purpose: `git-push`, `chat`, `db`, `jira`, `mcp` and `http` (hosts have their own list), and `repo` only
@@ -107,13 +169,96 @@ const DENIED_PROGRAMS: &[&str] = &[
     "bunx",
     "pnpx",
     "uvx",
+    "gh",
+    "glab",
+    "aws",
+    "gcloud",
+    "az",
+    "terraform",
+    "time",
+    "command",
+    "stdbuf",
+    "setsid",
+    "flock",
+    "unshare",
+    "chroot",
+    "parallel",
+    "find",
+    "sed",
+    "gdb",
+    "lldb",
+    "strace",
+    "ltrace",
+    "wscript",
+    "cscript",
+    "mshta",
+    "rundll32",
+    "regsvr32",
+    "certutil",
+    "msiexec",
+    "start",
+    "bitsadmin",
+    "schtasks",
+    "wmic",
+    "reg",
 ];
 
-/// Programs that run the text they are given when asked to: they may be named, but never with a flag that carries code.
+/// Programs that run the text they are given when asked to: they may be named, but never with a flag that carries code. A name is
+/// compared without its version (`python3.12` is `python`, `node18` is `node`).
 const INTERPRETERS: &[&str] = &[
-    "node", "nodejs", "deno", "bun", "python", "python2", "python3", "pythonw", "py", "ruby", "perl", "php", "lua",
-    "luajit",
+    "node", "nodejs", "deno", "bun", "python", "pythonw", "py", "pypy", "ruby", "perl", "php", "lua", "luajit",
+    "rscript", "julia", "tclsh", "java", "groovy", "ts-node", "tsx",
 ];
+
+/// Package managers and build tools whose first word chooses what they do: a rule names that word as well, so `cargo` alone cannot be
+/// allowed, and the words that fetch, install, publish or run what was fetched are never allowed.
+const SUBCOMMAND_TOOLS: &[&str] =
+    &["npm", "pnpm", "yarn", "cargo", "pip", "pip3", "go", "uv", "poetry", "gradle", "mvn"];
+
+/// What a package manager does with the network or with what it fetched, which an envelope never allows: the commands that prepare
+/// dependencies go through [`FETCH_TOOL`], with a person's yes.
+const NETWORK_SUBCOMMANDS: &[&str] = &[
+    "install",
+    "i",
+    "add",
+    "publish",
+    "exec",
+    "x",
+    "dlx",
+    "login",
+    "logout",
+    "adduser",
+    "token",
+    "owner",
+    "update",
+    "upgrade",
+    "uninstall",
+    "fetch",
+    "get",
+    "ci",
+    "create",
+    "init",
+    "yank",
+    "search",
+    "download",
+    "sync",
+    "lock",
+];
+
+/// Whether `host` names one site on the internet: a name with at least two labels, never a pattern with a `*`, an address, `localhost`
+/// or a name only a local network knows.
+fn public_host(host: &str) -> bool {
+    let name = host.to_ascii_lowercase();
+    let local = name == "localhost"
+        || [".localhost", ".local", ".internal", ".lan", ".home", ".corp", ".intranet"]
+            .iter()
+            .any(|s| name.ends_with(s));
+    name.split('.').count() >= 2
+        && !name.contains('*')
+        && !local
+        && name.parse::<std::net::IpAddr>().is_err()
+        && !name.chars().all(|c| c.is_ascii_digit() || c == '.')
+}
 
 /// What a person approved for a piece of work.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,18 +295,117 @@ fn program_name(program: &str) -> String {
     name
 }
 
+/// The name of an interpreter without its version: `python3.12` is `python`.
+fn base_name(name: &str) -> &str {
+    name.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.')
+}
+
+fn is_interpreter(name: &str) -> bool {
+    INTERPRETERS.contains(&name) || INTERPRETERS.contains(&base_name(name))
+}
+
+/// A program named as a person would type it: letters, digits and `. _ + -`, with no trailing dot (Windows ignores one).
+fn plain_program(program: &str) -> bool {
+    !program.is_empty()
+        && !program.ends_with('.')
+        && program.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+}
+
 /// A word of a command: no control characters, not too long.
 fn plain_word(word: &str) -> bool {
     !word.is_empty() && word.chars().count() <= MAX_WORD && !word.chars().any(char::is_control)
 }
 
-/// Whether `arg` asks an interpreter to run code it is given on the command line (`-c`, `-e`, `-p`, `-pe`, `--eval`, `--print`).
-fn carries_code(arg: &str) -> bool {
+/// Whether one flag asks an interpreter to run code it is given on the command line, or to load code from somewhere else
+/// (`-c`, `-e`, `-p`, `-pe`, `-M`, `--eval`, `--print`, `--require`, `--import`, `--loader`).
+fn flag_carries_code(arg: &str) -> bool {
     if let Some(long) = arg.strip_prefix("--") {
         let name = long.split('=').next().unwrap_or(long);
-        return matches!(name, "eval" | "print" | "exec" | "command" | "execute");
+        return matches!(
+            name,
+            "eval"
+                | "print"
+                | "exec"
+                | "command"
+                | "execute"
+                | "require"
+                | "import"
+                | "loader"
+                | "experimental-loader"
+                | "run"
+        );
     }
-    arg.strip_prefix('-').is_some_and(|short| short.chars().any(|c| matches!(c, 'c' | 'e' | 'E' | 'p' | 'x' | 'r')))
+    arg.strip_prefix('-').is_some_and(|short| {
+        short.chars().any(|c| matches!(c, 'c' | 'e' | 'E' | 'p' | 'x' | 'r' | 'M' | 'B' | 'R' | 'F'))
+    })
+}
+
+/// Whether the arguments of an interpreter carry code: a flag that does, or a subcommand that evaluates (`deno eval`, `bun x`), looked
+/// for in what comes before the first word that is not a flag (after it, the words belong to the script that runs). The module a
+/// `-m` runs ends the flags too, as `python -m timeit` would take its code from what follows.
+fn interpreter_carries_code(name: &str, args: &[String]) -> bool {
+    let mut previous_runs_module = false;
+    for arg in args {
+        if arg == "--" {
+            return false;
+        }
+        if !arg.starts_with('-') {
+            let subcommand = matches!(base_name(name), "deno" | "bun")
+                && matches!(arg.as_str(), "eval" | "repl" | "x" | "create" | "install" | "add" | "upgrade" | "run");
+            let module = previous_runs_module
+                && matches!(
+                    arg.as_str(),
+                    "timeit"
+                        | "code"
+                        | "pdb"
+                        | "runpy"
+                        | "cProfile"
+                        | "profile"
+                        | "trace"
+                        | "pydoc"
+                        | "idlelib"
+                        | "pip"
+                        | "ensurepip"
+                        | "venv"
+                );
+            return subcommand || module;
+        }
+        previous_runs_module = arg == "-m";
+        if flag_carries_code(arg) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Why this program, with these arguments, is not allowed, when it is not.
+fn refuses_program(name: &str, args: &[String]) -> Option<String> {
+    if DENIED_PROGRAMS.contains(&name) {
+        return Some(format!(
+            "“{name}” cannot be allowed to run on its own: it runs, reaches or changes what it is given"
+        ));
+    }
+    if is_interpreter(name) && interpreter_carries_code(name, args) {
+        return Some(format!(
+            "“{name}” would run code written in the command; allow a script or a test command instead"
+        ));
+    }
+    if SUBCOMMAND_TOOLS.contains(&name) {
+        let Some(first) = args.first() else {
+            return Some(format!("“{name}” needs the command it runs, such as “{name} test”"));
+        };
+        if NETWORK_SUBCOMMANDS.contains(&first.as_str()) {
+            return Some(format!(
+                "“{name} {first}” fetches or publishes; preparing dependencies is a separate step that asks a person"
+            ));
+        }
+        if args.iter().any(|a| {
+            a.starts_with("--config") || a.starts_with("-Z") || a == "--registry" || a.starts_with("--registry=")
+        }) {
+            return Some(format!("“{name}” would be told to change its own settings"));
+        }
+    }
+    None
 }
 
 impl Envelope {
@@ -202,6 +446,12 @@ impl Envelope {
                 return Err(format!("“{entry}” writes to a forge, which an envelope cannot allow"));
             }
             compile_entry(entry)?;
+            if family == "agent" {
+                let slug = entry.strip_prefix("agent:").unwrap_or_default();
+                if !self.agents.iter().any(|a| a == slug) {
+                    return Err(format!("“{entry}” asks an agent the envelope does not name"));
+                }
+            }
         }
         if self.commands.len() > MAX_COMMANDS {
             return Err(format!("the envelope has more than {MAX_COMMANDS} commands"));
@@ -214,6 +464,9 @@ impl Envelope {
         }
         for host in &self.hosts {
             network_grant(host)?;
+            if !public_host(host) {
+                return Err(format!("“{host}” is not a public host: name the site in full, such as docs.rs"));
+            }
         }
         Ok(())
     }
@@ -229,18 +482,13 @@ impl Envelope {
         if program.contains(['/', '\\']) {
             return Err(format!("“{shown}” names a program by its place; name it by its name, such as cargo or npm"));
         }
-        let name = program_name(program);
-        if DENIED_PROGRAMS.contains(&name.as_str()) {
-            return Err(format!(
-                "“{name}” cannot be allowed to run on its own: it runs, reaches or changes what it is given"
-            ));
+        if !plain_program(program) {
+            return Err(format!("“{program}” is not the name of a program"));
         }
-        if INTERPRETERS.contains(&name.as_str()) && rule[1..].iter().any(|w| carries_code(w)) {
-            return Err(format!(
-                "“{shown}” would run code written in the command; allow a script or a test command instead"
-            ));
+        match refuses_program(&program_name(program), &rule[1..]) {
+            Some(why) => Err(why),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// The same envelope in one order and without repeats, so two that mean the same thing are equal and hash the same.
@@ -273,17 +521,37 @@ impl Envelope {
     /// command line, whatever the rule says: a rule may allow `node`, but not `node -e …`.
     pub fn allows_command(&self, argv: &[String]) -> bool {
         let Some(program) = argv.first() else { return false };
-        if program.contains(['/', '\\']) || !argv.iter().all(|w| plain_word(w)) || argv.len() > MAX_LINE_WORDS {
+        if !plain_program(program) || !argv.iter().all(|w| plain_word(w)) || argv.len() > MAX_LINE_WORDS {
             return false;
         }
-        let name = program_name(program);
-        if DENIED_PROGRAMS.contains(&name.as_str()) {
-            return false;
-        }
-        if INTERPRETERS.contains(&name.as_str()) && argv[1..].iter().any(|w| carries_code(w)) {
+        if refuses_program(&program_name(program), &argv[1..]).is_some() {
             return false;
         }
         self.commands.iter().any(|rule| !rule.is_empty() && argv.starts_with(rule))
+    }
+
+    /// Whether the envelope lets this very call run without asking a person: only a tool in [`LIFTED_BY_ENVELOPE`], never one in
+    /// [`NEVER_UNATTENDED`], and a command only when [`allows_command`](Self::allows_command) says so. What the work may reach is bounded
+    /// by the grants that [`grants`](Self::grants) gives it, and the policy keeps every other reason to ask.
+    ///
+    /// `exec.run` also reads `cwd`, `timeout_seconds` and `max_output_bytes`, which this does not judge: the tool itself keeps the folder
+    /// inside the copy of the repository (no `..`, no links), clamps the limits and never looks for the program in the folder it runs in.
+    pub fn covers_call(&self, tool_id: &str, arguments: &Value) -> bool {
+        let never = NEVER_UNATTENDED.iter().any(|pattern| match pattern.strip_suffix('*') {
+            Some(prefix) => tool_id.starts_with(prefix),
+            None => *pattern == tool_id,
+        });
+        let lifted = LIFTED_BY_ENVELOPE.iter().any(|pattern| match pattern.strip_suffix('*') {
+            Some(prefix) => tool_id.starts_with(prefix),
+            None => *pattern == tool_id,
+        });
+        if never || !lifted {
+            return false;
+        }
+        if tool_id == EXEC_TOOL {
+            return command_line(arguments).is_some_and(|argv| self.allows_command(&argv));
+        }
+        true
     }
 
     /// The grants the work gets: its access, the right to ask each of its agents and to reach its hosts. Never more than that.
@@ -423,6 +691,91 @@ mod tests {
     }
 
     #[test]
+    fn the_programs_and_flags_that_run_text_are_found_whatever_their_spelling() {
+        for rule in [
+            vec!["python3.12", "-c", "1"],
+            vec!["node18", "-e", "1"],
+            vec!["pypy3", "-c", "1"],
+            vec!["Rscript", "-e", "1"],
+            vec!["deno", "eval", "1"],
+            vec!["bun", "x", "tool"],
+            vec!["python3", "-m", "timeit", "1"],
+            vec!["node", "--require", "evil.js"],
+            vec!["node", "--import=evil.mjs"],
+            vec!["perl", "-MO=Deparse"],
+            vec!["php", "-r", "1"],
+            vec!["gh", "pr", "create"],
+            vec!["aws", "s3", "ls"],
+            vec!["find", ".", "-exec", "x"],
+            vec!["sed", "-i", "s/a/b/", "f"],
+            vec!["cargo"],
+            vec!["npm"],
+            vec!["npm", "install"],
+            vec!["cargo", "install", "x"],
+            vec!["cargo", "run", "--config", "x=1"],
+            vec!["cargo", "test", "-Zunstable-options"],
+            vec!["pip", "download", "x"],
+            vec!["wscript", "x.js"],
+            vec!["cmd.exe."],
+        ] {
+            let envelope = Envelope { commands: vec![words(&rule)], ..good() };
+            assert!(envelope.validate().is_err(), "{rule:?} must be refused");
+        }
+        // A flag that means something else, and words that belong to the script, are not mistaken for code.
+        let envelope = Envelope {
+            commands: vec![words(&["python3"]), words(&["node"]), words(&["pytest"]), words(&["cargo", "test"])],
+            ..good()
+        };
+        assert_eq!(envelope.validate(), Ok(()));
+        for line in [
+            "python3 tools/run.py -p 80",
+            "python3 -m pytest -x",
+            "node --test",
+            "node build.js --print",
+            "pytest -x -p no:cacheprovider",
+            "cargo test -- --nocapture",
+        ] {
+            assert!(envelope.allows_command(&argv(line)), "{line}");
+        }
+        for line in [
+            "python3 -c 1",
+            "python3.11 -c 1",
+            "node -e 1",
+            "node --require x tests.js",
+            "python3 -m timeit x",
+            "cargo test --config a=b",
+            "cargo test -Zbuild-std",
+        ] {
+            assert!(!envelope.allows_command(&argv(line)), "{line}");
+        }
+    }
+
+    #[test]
+    fn an_envelope_cannot_ask_an_agent_it_does_not_name_or_reach_a_host_that_is_not_a_site() {
+        for entry in ["agent:*", "agent:writer"] {
+            assert!(Envelope { access: vec![entry.into()], ..good() }.validate().is_err(), "{entry}");
+        }
+        assert_eq!(Envelope { access: vec!["agent:coder".into()], ..good() }.validate(), Ok(()));
+        for host in [
+            "*",
+            "localhost",
+            "127.0.0.1",
+            "10.0.0.5",
+            "169.254.169.254",
+            "service.internal",
+            "printer.local",
+            "[::1]",
+            "a",
+            "*.com.*",
+        ] {
+            assert!(Envelope { hosts: vec![host.into()], ..good() }.validate().is_err(), "{host}");
+        }
+        for host in ["docs.rs", "crates.io", "api.example.org"] {
+            assert_eq!(Envelope { hosts: vec![host.into()], ..good() }.validate(), Ok(()), "{host}");
+        }
+    }
+
+    #[test]
     fn a_command_line_is_allowed_only_when_a_rule_starts_it() {
         let envelope = good();
         for line in ["cargo test", "cargo test --lib -- --nocapture", "npm test", "node script.js"] {
@@ -447,6 +800,9 @@ mod tests {
             assert!(!envelope.allows_command(&words), "{line:?} must not be allowed");
         }
         assert!(!envelope.allows_command(&words(&["cargo", "test", "a\nb"])), "a control character in a word");
+        for program in ["cargo.", "cargo ", "cаrgo", "car\u{200b}go"] {
+            assert!(!envelope.allows_command(&words(&[program, "test"])), "{program:?}: not a program name as typed");
+        }
         assert!(!Envelope::default().allows_command(&argv("cargo test")), "nothing is allowed by default");
     }
 
@@ -506,5 +862,54 @@ mod tests {
         let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
         value["allow_everything"] = json!(true);
         assert!(serde_json::from_value::<Envelope>(value).is_err());
+    }
+
+    #[test]
+    fn a_call_is_covered_unless_it_reaches_out_or_is_a_command_the_envelope_does_not_name() {
+        let envelope = good();
+        assert!(envelope.covers_call("workspace.write", &json!({"path": "src/a.rs"})));
+        assert!(!envelope.covers_call("something.new", &json!({})), "a tool nobody listed asks until someone decides");
+        assert!(!envelope.covers_call("files.write", &json!({})), "only the tools of a piece of work are listed");
+        assert!(envelope.covers_call(EXEC_TOOL, &json!({"program": "cargo", "args": ["test", "--lib"]})));
+        assert!(!envelope.covers_call(EXEC_TOOL, &json!({"program": "cargo", "args": ["publish"]})));
+        assert!(
+            !envelope.covers_call(EXEC_TOOL, &json!({"program": "cargo", "args": ["test"], "extra": 1})),
+            "an argument it does not know"
+        );
+        assert!(!envelope.covers_call(EXEC_TOOL, &json!({"args": ["test"]})));
+        for tool in [
+            "git.push",
+            FETCH_TOOL,
+            "github.create_issue",
+            "gitlab.comment",
+            "slack.send_message",
+            "mcp.x.y",
+            "db.execute",
+            "memory.remember",
+            "tasks.move",
+        ] {
+            assert!(!envelope.covers_call(tool, &json!({})), "{tool}");
+        }
+    }
+
+    #[test]
+    fn the_command_line_of_a_call_is_read_only_from_the_arguments_it_expects() {
+        assert_eq!(command_line(&json!({"program": "cargo", "args": ["test", "-q"]})), Some(argv("cargo test -q")));
+        assert_eq!(command_line(&json!({"program": "make"})), Some(argv("make")));
+        assert_eq!(
+            command_line(&json!({"program": "make", "args": null, "cwd": "sub", "timeout_seconds": 60})),
+            Some(argv("make"))
+        );
+        for bad in [
+            json!(null),
+            json!([]),
+            json!({"args": []}),
+            json!({"program": 1}),
+            json!({"program": "x", "args": [1]}),
+            json!({"program": "x", "args": "y"}),
+            json!({"program": "x", "shell": true}),
+        ] {
+            assert_eq!(command_line(&bad), None, "{bad}");
+        }
     }
 }
