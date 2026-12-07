@@ -1376,12 +1376,6 @@ export interface AssistantReadiness {
 export const assistantReady = () => invoke<AssistantReadiness>("assistant_ready");
 export const assistantAsk = (request: AskAssistant) => invoke<Execution>("assistant_ask", { request });
 export const assistantConversations = () => invoke<AssistantConversation[]>("assistant_conversations");
-/** Name a conversation with the assistant; an empty name goes back to its first question. */
-export const assistantConversationRename = (conversation: string, title: string) =>
-  invoke<void>("assistant_conversation_rename", { conversation, title });
-/** Delete a conversation with the assistant, with its runs and plans. Refused while one of its plans is being applied. */
-export const assistantConversationDelete = (conversation: string, stop: boolean) =>
-  invoke<EraseReport>("assistant_conversation_delete", { conversation, stop });
 export const assistantThread = (conversation: string) => invoke<ThreadRun[]>("assistant_thread", { conversation });
 export const plans = (conversation: string | null, open: boolean) => invoke<Plan[]>("plans", { conversation, open });
 export const planGet = (id: string) => invoke<PlanView>("plan_get", { id });
@@ -1396,6 +1390,169 @@ export const planStop = (id: string) => invoke<Plan>("plan_stop", { id });
 export function onPlansChanged(handler: () => void): Promise<UnlistenFn> {
   return listen<null>("plans-changed", () => handler());
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Work the agents do in rounds, inside an envelope a person approved (ADR-0092)
+
+export type WorkStatus = "planned" | "running" | "waiting_you" | "paused" | "done" | "failed" | "stopped";
+export type WorkKind = "software" | "research" | "automation" | "other";
+
+/** What a person approved for a piece of work: it is the same document everywhere, and a limit is changed by writing a new one. */
+export interface Envelope {
+  max_cost_micros: number;
+  max_active_minutes: number;
+  max_rounds: number;
+  max_agents: number;
+  agents: string[];
+  access: string[];
+  commands: string[][];
+  hosts: string[];
+  disk_mb: number;
+}
+
+/** A piece of work as the list reads it. */
+export interface WorkRow {
+  id: string;
+  title: string;
+  kind: WorkKind;
+  status: WorkStatus;
+  note: string | null;
+  conversation: string | null;
+  rounds: number;
+  max_rounds: number;
+  cost_micros: number;
+  max_cost_micros: number;
+  active_ms: number;
+  max_active_minutes: number;
+  open_questions: number;
+  agents: string[];
+  updated_at: number;
+  handed_over: boolean;
+  files_changed: number;
+}
+
+export type RoundState = "running" | "done" | "failed" | "cancelled";
+export type ActivityStatus = "todo" | "doing" | "blocked" | "done" | "failed";
+
+export interface WorkRound {
+  number: number;
+  execution: string | null;
+  started_at: number;
+  finished_at: number | null;
+  state: RoundState;
+  cost_micros: number;
+  active_ms: number;
+  summary: string | null;
+  failure: string | null;
+  progress: boolean;
+}
+
+export interface WorkActivity {
+  id: number;
+  title: string;
+  owner: string | null;
+  status: ActivityStatus;
+  depends_on: number[];
+  note: string | null;
+}
+
+export interface WorkDecision {
+  id: number;
+  round: number;
+  question: string;
+  options: string[];
+  hash: string;
+  asked_at: number;
+  answer: string | null;
+  answered_by: string | null;
+  answered_at: number | null;
+}
+
+export interface WorkEvidence {
+  call_id: string;
+  command: string[];
+  exit_code: number;
+  at: number;
+}
+
+export interface WorkDeliverable {
+  summary: string;
+  evidence: WorkEvidence[];
+  tip: string | null;
+  files_changed: number;
+  added: number;
+  removed: number;
+  at: number;
+  delivered_at: number | null;
+}
+
+export interface Work {
+  id: string;
+  title: string;
+  goal: string;
+  criteria: string[];
+  kind: WorkKind;
+  conversation: string | null;
+  plan: string | null;
+  status: WorkStatus;
+  note: string | null;
+  envelope: Envelope;
+  envelope_hash: string;
+  approved_by: string;
+  approved_at: number;
+  extensions: { at: number; by: string; from: string; to: string }[];
+  workspace: { repository: string; copy: string; branch: string; base: string; dirty: boolean } | null;
+  rounds: WorkRound[];
+  activities: WorkActivity[];
+  decisions: WorkDecision[];
+  problems: { round: number; text: string; at: number }[];
+  deliverable: WorkDeliverable | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface WorkView {
+  work: Work;
+  left_cost_micros: number;
+  left_active_ms: number;
+  left_rounds: number;
+  copy: string | null;
+}
+
+export interface WorkEvent {
+  work: string;
+  seq: number;
+  at: number;
+  kind: string;
+  text: string;
+}
+
+export interface WorkChanges {
+  files: { path: string; added: number | null; removed: number | null }[];
+  total_files: number;
+  added: number;
+  removed: number;
+  truncated: boolean;
+}
+
+export const works = (open: boolean, conversation: string | null = null) => invoke<WorkRow[]>("works", { open, conversation });
+export const workGet = (id: string) => invoke<WorkView>("work_get", { id });
+export const workEvents = (id: string, after = 0) => invoke<WorkEvent[]>("work_events", { id, after });
+export const workPause = (id: string) => invoke<WorkRow>("work_pause", { id });
+export const workStop = (id: string) => invoke<WorkRow>("work_stop", { id });
+export const workContinue = (id: string) => invoke<WorkRow>("work_continue", { id });
+/** A person's answer, bound to the fingerprint of the question that was shown. */
+export const workAnswer = (id: string, question: number, hash: string, answer: string) => invoke<WorkRow>("work_answer", { id, question, hash, answer });
+export const workExtend = (id: string, envelope: Envelope) => invoke<WorkRow>("work_extend", { id, envelope });
+export const workDiscard = (id: string) => invoke<WorkRow>("work_discard", { id });
+export const workChanges = (id: string) => invoke<WorkChanges>("work_changes", { id });
+export const workPatch = (id: string, file: string | null) => invoke<{ text: string; truncated: boolean }>("work_patch", { id, file });
+/** Add the branch to the person's repository. Nothing is merged or pushed. Resolves with the branch's name. */
+export const workDeliver = (id: string) => invoke<string>("work_deliver", { id });
+
+// Conversations with the assistant: named and deleted by a person.
+export const assistantConversationRename = (conversation: string, title: string) => invoke<void>("assistant_conversation_rename", { conversation, title });
+export const assistantConversationDelete = (conversation: string, stop: boolean) => invoke<EraseReport>("assistant_conversation_delete", { conversation, stop });
 export const openExternal = (url: string) => invoke<void>("open_external", { url });
 
 export interface LiveBatch {

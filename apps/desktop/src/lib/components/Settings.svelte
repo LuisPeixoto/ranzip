@@ -10,6 +10,7 @@
   import KeepRuns from "./settings/KeepRuns.svelte";
   import Telemetry from "./settings/Telemetry.svelte";
   import OtherTools from "./settings/OtherTools.svelte";
+  import WebSearch from "./settings/WebSearch.svelte";
   import AssistantSettings from "./settings/AssistantSettings.svelte";
   import LongConversations from "./settings/LongConversations.svelte";
   import { BrandMark, Button, Callout, Card, Field, Input, KeyValue, PageHeader, Segmented, Select, Tabs, ToggleRow } from "../ui/index.ts";
@@ -90,6 +91,7 @@
     <LongConversations />
     <KeepRuns />
     <Telemetry />
+    <WebSearch />
     <OtherTools />
     <Card title={t("settings.webhooks")} icon="webhook">
       <p class="mb-3 text-base text-muted"><Rich id="settings.aWorkflowCanStart">{#snippet command()}<code class="mono">zorix serve</code>{/snippet}</Rich></p>

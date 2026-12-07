@@ -151,6 +151,9 @@
   "settings.bearerPlaceholder",
   "workflow.stepsOutputTextContains",
   "workflows.stepInspector.actionLabeledAndLabel",
-  "workflows.stepInspector.titleContainsCrash"
+  "workflows.stepInspector.titleContainsCrash",
+  "settings.webSearch.brave",
+  "settings.webSearch.tavily",
+  "settings.webSearch.host"
  ]
 }

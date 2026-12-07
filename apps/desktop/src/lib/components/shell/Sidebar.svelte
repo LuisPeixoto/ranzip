@@ -2,6 +2,7 @@
   import { t } from "../../i18n/index.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { inbox } from "../../stores/inbox.svelte.ts";
+  import { work } from "../../stores/work.svelte.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
   import { workforce } from "../../stores/workforce.svelte.ts";
@@ -34,6 +35,7 @@
     <div>
       <p class="px-2.5 pb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase">{t("shell.sidebar.work")}</p>
       <NavItem icon="sparkles" active={store.view === "assistant"} hint={panelShortcut} onclick={() => store.showAssistant()}>{t("assistant.name")}</NavItem>
+      <NavItem icon="target" active={store.view === "work"} count={work.waiting} attention={work.waiting > 0} onclick={() => store.showWork()}>{t("work.name")}</NavItem>
       <NavItem icon="bell" active={store.view === "inbox"} count={inbox.count} attention onclick={() => store.showInbox()}>{t("common.inbox")}</NavItem>
       <NavItem icon="history" active={store.view === "runs"} onclick={() => store.showRuns()}>{t("common.runs")}</NavItem>
       <NavItem icon="workflow" active={store.view === "workflows"} onclick={() => store.showWorkflows()}>{t("common.workflows")}</NavItem>

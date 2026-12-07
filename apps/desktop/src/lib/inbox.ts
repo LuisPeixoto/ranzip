@@ -1,6 +1,6 @@
 // What is waiting for a person, in one list: tool approvals anywhere in a tree of runs, and tools or sign-ins MCP servers want a person to review.
 // Pure functions, tested in inbox.test.ts.
-import type { Approval, Execution, NeedsYou, PendingAsk, Plan, ServerRow, TaskNeed, TreeApproval, WfWait } from "./api.ts";
+import type { Approval, Execution, NeedsYou, PendingAsk, Plan, ServerRow, TaskNeed, TreeApproval, WfWait, WorkRow } from "./api.ts";
 import { shorten } from "./format.ts";
 import { oneLine, stepTitle } from "./plan.ts";
 
@@ -43,6 +43,17 @@ export type InboxItem =
       title: string;
       message: string;
       what: "approval" | "question" | "action";
+      at: number;
+    }
+  | {
+      /** A piece of work waits for a person: a question to answer, or an envelope that is spent. */
+      kind: "work";
+      id: string;
+      work: string;
+      title: string;
+      what: "question" | "limit";
+      /** How many questions wait. */
+      questions: number;
       at: number;
     }
   | {
@@ -162,6 +173,13 @@ export function planItems(plans: readonly Plan[]): InboxItem[] {
         : [],
     );
   });
+}
+
+/** One item per piece of work that waits for a person: a question, or an envelope that is spent. */
+export function workItems(rows: readonly WorkRow[]): InboxItem[] {
+  return rows
+    .filter((r) => r.status === "waiting_you")
+    .map((r): InboxItem => ({ kind: "work", id: `work:${r.id}`, work: r.id, title: shorten(oneLine(r.title), 80), what: r.open_questions > 0 ? "question" : "limit", questions: r.open_questions, at: r.updated_at }));
 }
 
 /** One item per task that needs a person. */

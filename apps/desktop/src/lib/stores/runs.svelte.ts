@@ -53,6 +53,7 @@ import { type AgentTab, agents } from "./agents.svelte.ts";
 import { inbox } from "./inbox.svelte.ts";
 import { learning } from "./learning.svelte.ts";
 import { type ProjectTab, projects } from "./projects.svelte.ts";
+import { work } from "./work.svelte.ts";
 import { type WorkforceTab, workforce } from "./workforce.svelte.ts";
 import { type WorkflowSection, workflows } from "./workflows.svelte.ts";
 import { toast } from "./toast.svelte.ts";
@@ -74,7 +75,7 @@ class RunsStore {
   error = $state<string | null>(null);
   busy = $state(false);
   /** Which screen is showing. `runs` is the list of runs, or one run when `selectedId` is set; `new` is the form that starts one. */
-  view = $state<"assistant" | "inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("assistant");
+  view = $state<"assistant" | "work" | "inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("assistant");
   /** The panel of ⌘J, with the assistant, is open over the screen. */
   assistantPanel = $state(false);
   /** A conversation with the assistant to open when its screen shows: set by a link or a start view, read once. */
@@ -200,6 +201,13 @@ class RunsStore {
     this.assistantConversation = conversation;
     this.view = "assistant";
     this.#leaveRun();
+  }
+
+  /** The Work screen: the list, or one piece of work. */
+  showWork(id: string | null = null): void {
+    this.view = "work";
+    this.#leaveRun();
+    void work.select(id);
   }
 
   /** Everything waiting for a person. */

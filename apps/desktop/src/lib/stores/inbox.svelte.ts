@@ -1,9 +1,10 @@
 // What waits for a person. Approvals are fed by the runs store each time it refreshes; servers that want a review come from the Integrations store.
 import type { Execution, Plan, TaskNeed, TreeApproval, WfWait } from "../api.ts";
-import { type InboxItem, approvalItems, askItems, oldestFirst, planItems, serverItems, taskItems, workflowItems } from "../inbox.ts";
+import { type InboxItem, approvalItems, askItems, oldestFirst, planItems, serverItems, taskItems, workItems, workflowItems } from "../inbox.ts";
 import { asks } from "./asks.svelte.ts";
 import { integrations } from "./integrations.svelte.ts";
 import { learning } from "./learning.svelte.ts";
+import { work } from "./work.svelte.ts";
 import { workflows } from "./workflows.svelte.ts";
 
 class InboxStore {
@@ -17,11 +18,11 @@ class InboxStore {
 
   /** Oldest ask first. */
   get all(): InboxItem[] {
-    return oldestFirst([...this.approvals, ...askItems(asks.list), ...this.waits, ...this.tasks, ...this.plans, ...serverItems(integrations.servers)]);
+    return oldestFirst([...this.approvals, ...askItems(asks.list), ...this.waits, ...this.tasks, ...this.plans, ...workItems(work.rows), ...serverItems(integrations.servers)]);
   }
 
   get count(): number {
-    return this.approvals.length + asks.list.length + this.waits.length + this.tasks.length + this.plans.length + serverItems(integrations.servers).length + learning.waiting.length;
+    return this.approvals.length + asks.list.length + this.waits.length + this.tasks.length + this.plans.length + work.waiting + serverItems(integrations.servers).length + learning.waiting.length;
   }
 
   setWaits(waits: readonly WfWait[]): void {
