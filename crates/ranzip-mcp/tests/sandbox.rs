@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use ranzip_mcp::sandbox::ContainerPlan;
 use ranzip_mcp::{Confinement, McpClient, StdioConfig, StdioTransport};
 use ranzip_sandbox::confine::Native;
 use serde_json::{Value, json};
@@ -170,8 +171,7 @@ async fn the_network_is_a_choice_and_local_unix_sockets_stay_refused_either_way(
 async fn a_credential_folder_stays_refused_even_inside_a_folder_that_was_given() {
     let world = world();
     let mut confinement = world.confinement(false);
-    // A person gave the whole home for reading: its keys are still not readable (macOS; on Linux the sandbox is chosen folder by
-    // folder and the store refuses such a folder before it gets here).
+    // A person gave the whole home. macOS refuses its keys again inside it.
     if cfg!(target_os = "macos") {
         confinement.native.folders.push((world.root.join("home"), true));
         // And the whole of everything, Ranzip's data included.
@@ -188,5 +188,42 @@ async fn a_credential_folder_stays_refused_even_inside_a_folder_that_was_given()
                 ("write", "data/server/new", "ok"),
             ],
         );
+    } else {
+        // Linux cannot close a part of a folder it opened, so the server does not start.
+        confinement.native.folders.push((world.root.join("home"), false));
+        let refused = confinement.command(Path::new("/bin/true"), &[], &[]).expect_err("the home holds keys");
+        assert!(refused.to_string().contains("narrower folder"), "{refused}");
     }
+}
+
+#[tokio::test]
+async fn a_credential_folder_that_is_a_link_stays_refused_where_it_leads() {
+    let world = world();
+    // The credential folder is only a link, and what it leads to is a folder the server was given. It is read there, by its own name:
+    // reading through the link is refused anyway, because the home that holds the link is not readable.
+    std::fs::remove_dir_all(world.root.join("home/.ssh")).unwrap();
+    std::os::unix::fs::symlink(world.root.join("ro"), world.root.join("home/.ssh")).unwrap();
+    let confinement = world.confinement(false);
+    if cfg!(target_os = "macos") {
+        let lines = world.tried(Some(confinement)).await;
+        check(&lines, &world, &[("read", "ro/data.txt", "denied"), ("write", "rw/new", "ok")]);
+    } else {
+        assert!(confinement.command(Path::new("/bin/true"), &[], &[]).is_err());
+    }
+}
+
+#[test]
+fn a_container_is_never_given_a_folder_that_holds_private_places() {
+    let world = world();
+    let mut confinement = world.confinement(false);
+    confinement.container = Some(ContainerPlan {
+        runtime: "docker".into(),
+        program: "node".into(),
+        image: ranzip_mcp::sandbox::NODE_IMAGE,
+        name: "ranzip-test".into(),
+    });
+    assert!(confinement.command(Path::new("node"), &[], &[]).is_ok());
+    confinement.native.folders.push((world.root.join("home"), false));
+    let refused = confinement.command(Path::new("node"), &[], &[]).expect_err("the home holds keys");
+    assert!(refused.to_string().contains("narrower folder"), "{refused}");
 }
