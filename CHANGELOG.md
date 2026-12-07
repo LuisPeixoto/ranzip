@@ -37,6 +37,10 @@ Nothing already there changes.
 - The sandbox of local MCP servers moved to `zorix-sandbox`, with the same behaviour; the commands of work use it too.
 - The roadmap: the Command Center is now Phase 20 and the Marketplace Phase 21.
 
+### Security
+
+- `serde_json` is updated to 1.0.157, for two advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650: unchecked `RawValue`, and a stack overflow when parsing untrusted input).
+
 ### Known limits
 
 - On Windows the sandbox cannot limit files or the network, so a command always asks you.
