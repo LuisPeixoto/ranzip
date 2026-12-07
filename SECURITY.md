@@ -22,6 +22,8 @@ release notes unless you prefer to stay anonymous.
   required approval
 - An approval that can be forged, replayed, or applied to a different tool call than the one shown to the user
 - A built-in tool reaching files outside its workspace root
+- A piece of work doing something outside the envelope a person approved, escaping its copy of the repository or the operating system's confinement,
+  getting a model's text accepted as a person's answer, or proving itself with something other than a command that ran
 - Something a file, a website or a server said being saved as a memory without a person's review
 - The text of something a person deleted still readable in the database file
 - Secrets (API keys, tokens) appearing in logs, events, traces, the database, `providers.toml` or the interface
@@ -48,6 +50,15 @@ These notes grow with each feature that handles data, files, network or permissi
   delete, widen access, connect, spend, run unattended or give a worker autonomy or budget ask again on their own, as decided by a table in code and
   worked out again when the step is applied. A step is written as being applied before it is, so a restart never does it twice. Text is bounded,
   secrets never pass through it, and what could hide or draw text in a terminal is written out.
+- **Work runs inside an envelope a person approved once** ([ADR-0092](docs/adr/0092-work-and-its-rounds.md), [ADR-0093](docs/adr/0093-the-envelope-and-the-policy.md),
+  [ADR-0094](docs/adr/0094-commands-and-the-isolated-copy.md), [ADR-0095](docs/adr/0095-looking-things-up-on-the-web.md)). The envelope is frozen with a hash, carried on every run and
+  only ever narrowed by children; the policy lifts the approval of a few listed tools inside it, and never one that reaches the world, that only a person may call or that a rule always asks
+  about. Pushing, pull requests, messages, deleting, connecting and fetching dependencies are outside every envelope. Commands are a program and arguments, never a shell, run in the
+  operating system's confinement with the network off, in a clone of the repository (no shared config, hooks or objects, and refused when it has alternates, grafts, a nested `.git` or a
+  dangerous key), with a cleared environment and a process group that dies with them. The proof of a deliverable is read from the record of the commands that ran, never from the model's text.
+  Questions and widening are answered only by a person, bound to a fingerprint, never through a tool, MCP or a plan step; what a model wrote into the record is shown on one line and is
+  never part of the prompt as if it were a section of its own. Lessons a model proposes wait in memory, used nowhere until a person approves them. On Windows the confinement cannot limit files or the
+  network, so a command always asks; the limits that remain are listed in the ADRs and tracked in issues.
 - **A drafted agent is built by the code, not by the model** ([ADR-0087](docs/adr/0087-drafting-an-agent.md)): from a closed list
   that can read, run sandboxed Python, use MCP servers that are on and reach websites the person named; never trusted, never a write.
   The description leaves for the chosen model after redaction, and nothing is saved until a person creates the agent.

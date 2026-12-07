@@ -30,6 +30,18 @@ cost); until a model works, the screen says so and takes you to [providers](prov
 
 ![A plan that was applied](screenshots-0.18.0/assistant-done-light.png)
 
+## Work
+
+For a goal that is real work (a change to a repository, an investigation, a piece of research), the assistant proposes one **`start_work`** step with the smallest envelope that does it; read
+[work](work.md). That step is always sensitive and is answered on its own: approving it is approving the envelope (money, time, rounds, agents, what they may reach and the commands they may run
+without asking). It also has `continue_work`, `extend_work` (always asks) and `stop_work`, and it reads work with `works.list` and `works.get`. The work cards sit under the conversation that started
+them.
+
+## Conversations
+
+Hover a conversation to **rename** or **delete** it; *Delete all conversations* is under the list. Deleting removes its runs and its plans, and is refused while one of its plans is being
+applied. The list is grouped by the store over every run, so a long conversation keeps its first question as its title.
+
 ## Asking and planning
 
 Ask what you like. Questions are answered from what the assistant reads: agents and their instructions, teams, workflows, projects,

@@ -225,6 +225,17 @@ be refused here, on a question that shows its beginning). Your yes
 covers what the plan lists, **never the steps that ask again** (deleting, widening access, connecting, spending, unattended
 triggers): those are answered only in ZORIX, with `zorix plan step approve` or the app, once this server has stopped.
 
+**Work.** With `--allow-runs`, three tools read and steer [work](work.md):
+
+| Tool | What it does |
+|---|---|
+| `zorix.works` `{work_id?}` | The work of this server's conversations (or all of it with `--allow-read-runs`), or one piece of work whole: state, what it spent and what is left, rounds, activities, the questions that wait for you with their hash, and what it handed over with its proof. What it wrote is data. |
+| `zorix.work_control` `{work_id, action}` | `continue` or `stop` work of this server's conversations, inside the envelope you approved. |
+| `zorix.answer_work` `{work_id, question, hash, answer}` | Only with `--allow-approvals`. Puts the question and the answer to you through the client, every time, and passes your yes on. |
+
+**Starting work and widening an envelope are never offered.** Both spend money and let commands run without asking, so a person does them in ZORIX, with the envelope in front of them; a plan the
+assistant proposes through MCP cannot carry them past `zorix.answer_plan` either, because those steps are always answered in ZORIX.
+
 ## Troubleshooting
 
 - **"Sign in"** on a card, or `needs sign-in` in `zorix mcp tools`: `zorix mcp login <name>`.

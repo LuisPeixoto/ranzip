@@ -189,6 +189,13 @@ An agent's definition says [how freely it works](agents.md#what-it-may-do-withou
 
 ![The memory graph](screenshots-0.16.0/memory-graph-dark.png)
 
+## Work (version 0.19)
+
+**Work**, under Assistant in the sidebar, lists the work the agents do in rounds and opens one: its goal, money, time and rounds used, activities, rounds, journal, what it made and its envelope
+([the guide](work.md)). A question or a spent envelope waits in a dialog, bound to the fingerprint that was shown; the Inbox and the bell count them. *See changes* shows the files and the patch
+of one; *Take the branch* adds the branch to your repository after you read what was handed over and what proved it. Work started from a conversation also has a card under it. **Settings › Web search**
+connects Brave Search or Tavily, with the key in the keychain. Conversations with the assistant can be renamed and deleted.
+
 ## The assistant (version 0.18)
 
 The app starts on **Assistant**, a conversation that knows ZORIX and proposes **plans** you approve ([the guide](assistant.md)). The list of your

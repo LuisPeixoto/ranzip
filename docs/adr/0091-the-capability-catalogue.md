@@ -27,7 +27,8 @@ exists. Two earlier pieces already showed the way to keep a description honest: 
   - the whole catalogue fits in one tool result.
 - The "asks again" text of an operation is written by hand next to it. The sensitivity table in `zorix-core` (`plan::sensitivity`) is what
   the executor obeys, so the text is documentation of it, not its source. The two are kept together by review and by the plan card, which
-  shows the table's answer for each real step; no test yet compares them ([#164](https://github.com/LuisPeixoto/zorix/issues/164)).
+  shows the table's answer for each real step; a test (`what_the_catalogue_says_about_asking_again_is_what_the_sensitivity_table_does`) compares them for every example: an operation the catalogue says
+  always asks must be sensitive in the table, and one it says never asks must not be ([#164](https://github.com/LuisPeixoto/zorix/issues/164), closed in Phase 19). An operation that asks only in some state says so in words.
 
 ## Consequences
 

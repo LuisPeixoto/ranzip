@@ -176,6 +176,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 | Workflows | Versioned graphs with schedules, webhooks, events and task changes, conditions, approvals, actions, sub-workflows and period budgets; `zorix serve` | [Workflows](docs/workflows.md) |
 | Projects | Tasks for you and your agents: board with your own lanes, list, timeline, deliverables, history, dependencies, repeating tasks, project files, and a manager that plans through tools that ask | [Projects](docs/projects.md) |
 | Workforce | Agents and teams as workers in departments, five levels of autonomy, weekly budgets, org chart import, a manager that plans and reports | [Workforce](docs/workforce.md) |
+| Work | Agents work on a copy of your repository in rounds, inside an envelope you approve once (money, time, agents, commands); proof is read from what ran, you take a branch to review; research through a search service you connect | [Work](docs/work.md) |
 | Assistant | A conversation that knows ZORIX and proposes plans of typed steps; you approve, a deterministic executor applies, sensitive steps ask again, in the app, on the command line and over MCP | [Assistant](docs/assistant.md) |
 
 ## Install

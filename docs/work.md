@@ -1,0 +1,69 @@
+# Work
+
+You give ZORIX a goal. It prepares a place to work, coordinates agents, does the work, follows it to the end and hands you something you can
+check. This page is the guide; the decisions behind it are [ADR-0092](adr/0092-work-and-its-rounds.md) (work and its rounds),
+[ADR-0093](adr/0093-the-envelope-and-the-policy.md) (the envelope and the policy), [ADR-0094](adr/0094-commands-and-the-isolated-copy.md)
+(commands and the copy) and [ADR-0095](adr/0095-looking-things-up-on-the-web.md) (the web).
+
+## Start work
+
+Work starts from a **plan step**. Tell the [assistant](assistant.md) what you want (*make the rate limit count per user, with tests*, or *compare
+three queue libraries and recommend one*); it proposes one `start_work` step with the smallest envelope that does it. The step is always sensitive:
+approving it **is** approving the envelope, and the card shows the envelope whole.
+
+## The envelope
+
+| Part | What it limits |
+| --- | --- |
+| Money, time, rounds | The most the work may spend. A spent limit stops it and asks you. |
+| Agents, agents at once | Which agents it may ask, and how many in one call. |
+| May reach | The folders and services its agents may use (the same entries an agent has). |
+| Commands | The start of a command line it may run without asking, such as `cargo test`. A shell, an interpreter with inline code and commands that fetch or publish are refused. |
+| Web | The hosts it may reach. With none, it has no web at all. |
+| Disk | The size its copy may grow to. |
+
+Always asked, whatever the envelope says: pushing, opening a pull request, sending a message, deleting, connecting something and fetching dependencies
+(`exec.fetch`). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. The wall is the operating system's confinement.
+
+## What happens
+
+1. For a repository, ZORIX makes **a copy** (a clone, on a branch of its own, from the last commit; your uncommitted changes are not in it) and never touches your folder.
+2. A **coordinator** works in **rounds**: it splits the goal into activities, asks the agents of the envelope (in parallel when the parts are independent), has one review another's
+   work, runs commands in the sandbox with the network off, and hands over. After each round the copy is committed as a checkpoint.
+3. A **question** ends the round and waits for you. A **failure** is tried again after a pause with the reason; three failed rounds, or two that change nothing, ask you.
+4. **Software is handed over with proof**: a command that ran and exited 0, read by ZORIX from what ran, plus the diff worked out from the copy.
+5. You see a **branch** and a diff. **Take the branch** adds it to your repository as a new branch (nothing is merged or pushed); then merge it yourself.
+
+## Follow it
+
+- **Work screen** (sidebar, under Assistant): the list, and for one piece of work the goal, money, time and rounds used, activities, rounds, journal, what it made and the envelope. Questions
+  and a spent envelope appear in the **Inbox** and on the bell; the **assistant** shows a work card under the conversation that started it.
+- **Command line:** `zorix work list|show|continue [--wait]|pause|stop|extend|answer|diff|deliver|discard` ([the reference](cli.md#zorix-work)).
+  `answer`, `extend`, `deliver` and `discard` need you at a terminal and have no `--yes`.
+- **MCP:** `zorix.works` reads, `zorix.work_control` continues or stops, `zorix.answer_work` passes on your answer after asking you. Starting work and widening an envelope are never offered ([MCP](mcp.md)).
+- **Settings › Web search** connects Brave Search or Tavily, with the key in the keychain, so that work can look things up.
+
+## Pause, stop, continue, widen, discard
+
+*Pause* ends the round that is going and keeps the work; *Stop* ends it (the copy is kept); *Continue* starts the next round from the record, so the work goes on from where it stopped,
+also after you closed the app. *Widen the envelope* shows each limit before and after and counts from the next round; a limit cannot go below what was used. *Delete the copy* removes the
+copy and what builds made there and keeps the record.
+
+## Lessons
+
+A round may propose a **lesson** (a command that works, a decision). It waits in **Memory** for your say and is used nowhere until you approve it; approved lessons are offered to later work on the
+same repository, with their age.
+
+## Limits
+
+- On Windows the sandbox cannot limit files or the network, so a command there always asks you.
+- A copy starts from the last commit.
+- The proof says a command exited 0, not that it covers every criterion: read the diff.
+- The network is on only for `exec.fetch`, all or nothing, and what the project's files and caches say decides some of what it runs.
+- A round may use a lot of disk before it is stopped; the envelope's disk limit is checked while a round runs and between rounds.
+- Retention does not know which work a run belongs to; a work whose run was deleted is marked failed, not stuck.
+- Translations of the new screens were written by the project's assistant and have not been read by native speakers.
+
+## Troubleshooting
+
+See [troubleshooting](troubleshooting.md#work-does-not-start-or-stops).
