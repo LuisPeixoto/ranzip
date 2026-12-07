@@ -125,7 +125,8 @@ async fn a_step_that_names_what_does_not_exist_or_cannot_be_done_is_refused_befo
     let said = propose(&w, &[stranger]).await.unwrap_err();
     assert!(said.contains("nobody"), "{said}");
     let mut elsewhere = start(&w);
-    elsewhere["repository"] = json!("/no/such/folder");
+    // A full path of this system that nothing is at.
+    elsewhere["repository"] = json!(std::env::temp_dir().join("zorix-no-such-folder").display().to_string());
     assert!(propose(&w, &[elsewhere]).await.unwrap_err().contains("not a folder"));
     let mut shell = start(&w);
     shell["envelope"]["commands"] = json!([["sh", "-c", "anything"]]);
