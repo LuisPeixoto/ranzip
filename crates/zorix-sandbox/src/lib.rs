@@ -3,6 +3,7 @@
 //! afterwards and, when a person allows it, a folder mounted read-only. Memory, time and output are limited.
 
 pub mod confine;
+pub mod exec;
 pub mod install;
 #[cfg(windows)]
 pub mod job;

@@ -18,6 +18,8 @@ use tokio::process::Command;
 use tokio::sync::{Notify, broadcast, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use zorix_core::redact_text;
+#[cfg(unix)]
+use zorix_sandbox::exec::{TERMINATE_GRACE, kill_group, terminate_group};
 
 use crate::error::{METHOD_NOT_FOUND, McpError};
 use crate::sandbox::Confinement;
@@ -200,30 +202,6 @@ fn resolve(command: &str) -> String {
 fn resolve(command: &str) -> String {
     command.to_string()
 }
-
-/// Send `signal` to the server's process group. The server leads its own group (see `process_group(0)` below), so this reaches what
-/// it started too, and it can still be done after the leader has gone: a group lives as long as one process is in it.
-#[cfg(unix)]
-fn signal_group(pid: u32, signal: libc::c_int) {
-    // SAFETY: `kill` takes plain integers and has no memory effects; a negative pid addresses a process group.
-    unsafe {
-        libc::kill(-(pid as i32), signal);
-    }
-}
-
-#[cfg(unix)]
-fn kill_group(pid: u32) {
-    signal_group(pid, libc::SIGKILL);
-}
-
-#[cfg(unix)]
-fn terminate_group(pid: u32) {
-    signal_group(pid, libc::SIGTERM);
-}
-
-/// How long a server and what it started get to leave after they are asked to, before they are made to.
-#[cfg(unix)]
-const TERMINATE_GRACE: Duration = Duration::from_secs(2);
 
 impl StdioTransport {
     /// Start the server.
