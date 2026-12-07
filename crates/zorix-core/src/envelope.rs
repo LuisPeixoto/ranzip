@@ -65,7 +65,10 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "scratch.write",
     "notes.put",
     "skill.run",
-    "work.*",
+    "work.progress",
+    "work.ask",
+    "work.deliver",
+    "work.lesson",
 ];
 
 /// The tools an envelope never lets run without asking, whatever the tool says about itself: everything that sends something out of the

@@ -180,6 +180,10 @@ pub struct Round {
     pub summary: Option<String>,
     /// Why it failed, when it did.
     pub failure: Option<String>,
+    /// The round changed something: files of the copy, or what the work lists as done. Rounds that change nothing, two in a row, stop
+    /// the work and ask a person.
+    #[serde(default)]
+    pub progress: bool,
 }
 
 /// What an activity of the work is doing.
@@ -424,6 +428,8 @@ pub struct RoundOutcome {
     pub summary: Option<String>,
     /// Why it failed.
     pub failure: Option<String>,
+    /// The round changed something.
+    pub progress: bool,
 }
 
 fn invalid<T>(what: impl Into<String>) -> Result<T> {
@@ -546,9 +552,20 @@ impl Work {
         Ok(())
     }
 
-    /// Start the next round. Refused while a round runs, when a question is unanswered, when the envelope has been tampered with, and
-    /// when a limit is spent. The round gets the next number.
+    /// Start the next round from whatever state the work is in.
     pub fn begin_round(&mut self, now: Timestamp) -> Result<u32> {
+        use WorkStatus::*;
+        self.begin_round_from(&[Planned, Running, WaitingYou, Paused, Done, Failed, Stopped], now)
+    }
+
+    /// Start the next round, only if the work is in one of the states `from`: a person who paused or stopped it a moment ago is not
+    /// overruled by a decision that was made before. Refused while a round runs, when a question is unanswered, when the envelope has
+    /// been tampered with, and when a limit is spent. The round gets the next number, and what was handed over before is not the
+    /// deliverable of this round.
+    pub fn begin_round_from(&mut self, from: &[WorkStatus], now: Timestamp) -> Result<u32> {
+        if !from.contains(&self.status) {
+            return invalid(format!("A piece of work that is {} does not go on this way.", self.status.as_str()));
+        }
         if !self.envelope_is_approved() {
             return invalid("The envelope of this work is not the one that was approved.");
         }
@@ -562,6 +579,7 @@ impl Work {
             return invalid(format!("The envelope is spent ({spent:?}).").to_lowercase());
         }
         self.become_(WorkStatus::Running, None, now)?;
+        self.deliverable = None;
         let number = self.rounds.len() as u32 + 1;
         self.rounds.push(Round {
             number,
@@ -573,6 +591,7 @@ impl Work {
             active_ms: 0,
             summary: None,
             failure: None,
+            progress: false,
         });
         Ok(number)
     }
@@ -580,6 +599,9 @@ impl Work {
     /// Say which run does a round.
     pub fn attach_execution(&mut self, number: u32, execution: ExecutionId) -> Result<()> {
         let round = self.round_mut(number)?;
+        if round.state != RoundState::Running {
+            return invalid("That round is over, so it has no run to make.");
+        }
         if round.execution.is_some_and(|e| e != execution) {
             return invalid("That round already has a run.");
         }
@@ -607,6 +629,7 @@ impl Work {
         round.finished_at = Some(now);
         round.cost_micros = outcome.cost_micros;
         round.active_ms = outcome.active_ms;
+        round.progress = outcome.progress;
         round.summary =
             outcome.summary.map(|s| crate::redact::redact_text(&s.chars().take(MAX_SUMMARY).collect::<String>()));
         round.failure =
@@ -936,6 +959,7 @@ mod tests {
             active_ms: ms,
             summary: Some("did it".into()),
             failure: None,
+            progress: true,
         }
     }
 
@@ -1184,6 +1208,43 @@ mod tests {
         assert!(w.set_deliverable(deliverable("done", MAX_EVIDENCE + 1), Timestamp(5)).is_err());
         w.set_deliverable(deliverable("done", 2), Timestamp(5)).unwrap();
         assert_eq!(w.deliverable.as_ref().unwrap().evidence.len(), 2);
+    }
+
+    #[test]
+    fn a_round_starts_only_from_a_state_the_caller_expected_and_only_for_a_round_that_is_running() {
+        let mut w = work();
+        w.become_(WorkStatus::Paused, None, Timestamp(2)).unwrap_err();
+        w.begin_round(Timestamp(3)).unwrap();
+        w.finish_round(1, outcome(1, 1), Timestamp(4)).unwrap();
+        // A person paused it while the next round was being decided: that decision does not overrule the pause.
+        w.become_(WorkStatus::Paused, None, Timestamp(5)).unwrap();
+        assert!(w.begin_round_from(&[WorkStatus::Running], Timestamp(6)).is_err());
+        assert_eq!(w.status, WorkStatus::Paused);
+        assert!(w.begin_round_from(&[WorkStatus::Paused, WorkStatus::Stopped], Timestamp(7)).is_ok());
+        // The run of a round that already ended is not attached.
+        w.finish_round(2, outcome(1, 1), Timestamp(8)).unwrap();
+        assert!(w.attach_execution(2, ExecutionId::new()).unwrap_err().to_string().contains("over"));
+    }
+
+    #[test]
+    fn what_was_handed_over_is_not_the_deliverable_of_the_next_round() {
+        let mut w = work();
+        w.begin_round(Timestamp(3)).unwrap();
+        let handed = WorkDeliverable {
+            summary: "first".into(),
+            evidence: vec![],
+            tip: None,
+            files_changed: 0,
+            added: 0,
+            removed: 0,
+            at: Timestamp(4),
+            delivered_at: None,
+        };
+        w.set_deliverable(handed, Timestamp(4)).unwrap();
+        w.finish_round(1, outcome(1, 1), Timestamp(5)).unwrap();
+        w.become_(WorkStatus::Done, None, Timestamp(6)).unwrap();
+        w.begin_round(Timestamp(7)).unwrap();
+        assert!(w.deliverable.is_none(), "a work that is continued has to hand over again");
     }
 
     #[test]
