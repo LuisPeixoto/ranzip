@@ -31,8 +31,8 @@ preview and `index.d.ts`), the **surfaces** of the product (`design/surfaces.md`
 ## Principles
 
 - **Calm surfaces, one accent.** Surfaces stack from the window to dialogs (`bg` → `panel-2` → `panel` → `elevated`),
-  separated by 1px lines. The violet accent is a *tint with accent text* for what is selected or active, and a *solid fill*
-  only for the one main action of a screen.
+  separated by 1px lines. The magenta accent, taken from the mark, is a *tint* for what is selected and a *solid fill*
+  only for the one main action of a screen. Where the accent is read or seen against a surface (links, focus, marks) it is `accent-ink`.
 - **Colour is never the only signal.** A state has a word and an icon or dot as well as a colour.
 - **Readable by rule.** Text tokens must pass WCAG AA on every surface in both themes; a test enforces it.
 - **A desktop app, not a page.** Compact type (13px body), `user-select: none` by default, slim scrollbars, real focus rings.
@@ -45,19 +45,21 @@ Tokens are CSS variables chosen by `data-theme="light" | "dark"` on `<html>` and
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `bg` | `#f5f6fa` | `#14161d` | The window |
-| `panel` | `#ffffff` | `#1b1e27` | Cards, toolbar, inputs when focused |
-| `panel-2` | `#f9fafc` | `#20242f` | Sidebar, headers of cards, wells, input background |
-| `elevated` | `#ffffff` | `#262a36` | Dialogs, menus, toasts |
-| `hover` | `#eff1f6` | `#2a2f3c` | Hovered rows and buttons |
-| `line` / `line-strong` | `#e5e8f0` / `#d4d9e4` | `#2f3442` / `#3c4253` | Borders, dividers |
-| `fg` | `#121621` | `#eceef4` | Text |
-| `muted` | `#566074` | `#a5adbf` | Secondary text |
-| `faint` | `#7d879b` | `#7f889e` | Hints and icons, never body text |
-| `accent` / `accent-2` | `#5b45f5` / `#0891b2` | `#9d87ff` / `#2dd4ee` | Brand, selection, primary actions |
-| `accent-fg` | `#ffffff` | `#14161d` | Text on a solid accent |
-| `accent-soft` / `select` | accent at 10% / 14% | accent at 16% / 24% | Tints for active and selected |
-| `ok` `warn` `err` `info` | `#047857` `#b45309` `#d12020` `#2563eb` | `#34d399` `#fbbf24` `#f87171` `#60a5fa` | Status |
+| `bg` | `#f5f6fa` | `#35373f` | The window |
+| `panel` | `#ffffff` | `#3f424b` | Cards, toolbar, inputs when focused |
+| `panel-2` | `#f9fafc` | `#3a3d45` | Sidebar, headers of cards, wells, input background |
+| `elevated` | `#ffffff` | `#474a54` | Dialogs, menus, toasts |
+| `hover` | `#eff1f6` | `#4b4f5a` | Hovered rows and buttons |
+| `line` / `line-strong` | `#e5e8f0` / `#d4d9e4` | `#535762` / `#696e7b` | Borders, dividers |
+| `fg` | `#121621` | `#f7f8fa` | Text |
+| `muted` | `#566074` | `#cdd1db` | Secondary text |
+| `faint` | `#7d879b` | `#b0b6c5` | Hints and icons, never body text |
+| `accent` / `accent-2` | `#960756` / `#5e0452` | `#b41a51` / `#cd274f` | Brand and the primary action; `accent` is a fill |
+| `accent-ink` | the accent | white (`fg`) | Links, focus, tab underline, selected borders, dots and bars |
+| `active` / `active-fg` | accent at 10% / accent | accent / `#ffffff` | The current item of a menu |
+| `accent-fg` | `#ffffff` | `#ffffff` | Text on a solid accent |
+| `accent-soft` / `select` | accent at 10% / 14% | accent at 35% / 45% | Tints for active and selected |
+| `ok` `warn` `err` `info` | `#047857` `#b45309` `#d12020` `#2563eb` | `#5ee0ae` `#fcd34d` `#ffb0b0` `#a5ccff` | Status |
 
 **Type.** Inter Variable for text and JetBrains Mono for ids, paths, keys and numbers (both bundled, see
 `apps/desktop/THIRD-PARTY.md`). The scale replaces Tailwind's: `2xs` 10.5 · `xs` 11.5 · `sm` 12 · `base` 13 (body) · `md` 13.5 ·
