@@ -195,13 +195,14 @@ A screen uses its window. It is built in `Page`, which has no maximum width, and
 The design system is owned by the package in `design/`; the app does not edit it.
 
 1. Change the design system (its artifact), export the package, and replace the contents of `design/` (`tokens.json`, `tokens.css`,
-   `components/`, `api/`, `surfaces.md`, `manifest.json`, `README.md`, `assets/`). Re-render `design/screens/*.png` from the screens
-   bundle when the screens changed. Fonts are not vendored twice: the app bundles them.
+   `components/`, `api/`, `surfaces.md`, `manifest.json`, `README.md`, `assets/`). Re-render `design/screens/*.png` with
+   `node tools/render-screens.mjs` when the screens changed: it draws every `Screen*/preview.html` in a headless browser, with
+   the fonts the app bundles (they are not vendored twice).
 2. Run `node tools/design-tokens.mjs` to regenerate the token block of `app.css`, then `npm test` (the token test and the contrast
    test say if a value drifted or a pair became unreadable).
 3. Update the kit components the change touches, open the **Design system** screen in both themes, and look.
-4. Retake the two screenshots of that screen: serve with `VITE_START_VIEW=design VITE_START_THEME=light npx vite` (and `dark`) and
-   capture the full page with a headless browser.
+4. Retake the two screenshots of that screen (`docs/images/ds-light.png`, `ds-dark.png`): open the app with
+   `RANZIP_START_VIEW=design` on a throwaway `RANZIP_HOME`, in each theme, and capture its window.
 
 When the artifact cannot be reached, a screen the phase needs is specified in `design/` in the same form (README, preview,
 `manifest.json`, `surfaces.md`, a PNG in `design/screens/`) and logged in `design/local-additions.md`, to be ported back into the
