@@ -499,6 +499,34 @@ impl Executor {
             Operation::EditWorker { agent, .. } => {
                 platform.in_effect(operation).await?.then(|| Some(agent.to_string()))
             }
+            Operation::StartWork { title, .. } => {
+                let filter = zorix_core::WorkFilter {
+                    conversation: Some(plan.conversation.clone()),
+                    limit: Some(500),
+                    ..zorix_core::WorkFilter::default()
+                };
+                platform
+                    .work
+                    .list(&filter)
+                    .await?
+                    .into_iter()
+                    .find(|w| w.plan == Some(plan.id) && w.title == title.trim())
+                    .map(|w| Some(w.id.to_string()))
+            }
+            Operation::ExtendWork { work, envelope } => platform
+                .work
+                .get(*work)
+                .await
+                .ok()
+                .filter(|w| w.envelope_hash == envelope.hash())
+                .map(|_| Some(work.to_string())),
+            Operation::StopWork { work } => platform
+                .work
+                .get(*work)
+                .await
+                .ok()
+                .filter(|w| w.status == zorix_core::WorkStatus::Stopped)
+                .map(|_| Some(work.to_string())),
             // Nothing else can be told from what the person or a trigger did, so it is not claimed.
             _ => None,
         })
@@ -733,6 +761,37 @@ impl Executor {
                 let id = flows.find(workflow.as_str()).await.map_err(said)?.id;
                 let run = self.flows.start(StartRequest::manual(id, payload(input))).await.map_err(said)?;
                 made(&run.id)
+            }
+            Operation::StartWork { title, goal, criteria, kind, repository, envelope } => {
+                let work = platform
+                    .work
+                    .create(zorix_work::CreateWork {
+                        title: title.clone(),
+                        goal: goal.clone(),
+                        criteria: criteria.clone(),
+                        kind: *kind,
+                        conversation: Some(plan.conversation.clone()),
+                        plan: Some(plan.id),
+                        envelope: envelope.clone(),
+                        approved_by: by,
+                        repository: repository.as_ref().map(std::path::PathBuf::from),
+                    })
+                    .await
+                    .map_err(said)?;
+                platform.work.start_round(work.id).await.map_err(said)?;
+                made(&work.id)
+            }
+            Operation::ContinueWork { work } => {
+                platform.work.resume(*work).await.map_err(said)?;
+                made(work)
+            }
+            Operation::ExtendWork { work, envelope } => {
+                platform.work.extend(*work, envelope.clone(), &by).await.map_err(said)?;
+                made(work)
+            }
+            Operation::StopWork { work } => {
+                platform.work.stop(*work).await.map_err(said)?;
+                made(work)
             }
             Operation::NeedsYou { .. } => Err("Only you can do this step.".to_string()),
         }

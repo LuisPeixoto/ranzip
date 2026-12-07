@@ -488,6 +488,7 @@ fn with_store(w: &World, plans: Arc<dyn PlanStore>) -> Executor {
         projects: p.projects.clone(),
         workflows: p.workflows.clone(),
         workforce: p.workforce.clone(),
+        work: p.work.clone(),
         executions: p.executions.clone(),
         plans,
         providers: p.providers.clone(),

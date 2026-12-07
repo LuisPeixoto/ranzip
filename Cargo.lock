@@ -8335,6 +8335,7 @@ dependencies = [
  "zorix-runtime",
  "zorix-sim",
  "zorix-store",
+ "zorix-work",
  "zorix-workflows",
  "zorix-workforce",
 ]

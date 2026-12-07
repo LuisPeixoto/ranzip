@@ -236,6 +236,7 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
         engine: engine.clone(),
         projects: projects.clone(),
         workforce: workforce.clone(),
+        work: work.clone(),
         workflows: &workflows,
         resolver: router.clone(),
         secrets: keys,

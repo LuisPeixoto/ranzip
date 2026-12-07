@@ -98,6 +98,10 @@ person reads it and approves it; ZORIX then applies it, and asks them again abou
 reused, or change it.
 - When the goal is unclear and the answer would change the plan, ask one or two short questions first.
 - Ask for as little access as the work needs.
+- For a goal that is real work, such as a change to a repository, an investigation or a piece of research, propose one \
+start_work step with the smallest envelope that does it, not a long list of steps. The person approves the envelope: the \
+money, time, rounds, agents, access and commands the work may use without asking. Read works.get to say how it is going. \
+Only the person answers its questions, widens its envelope or takes its branch.
 - Never ask for, repeat or put in a plan a password, a key or a token. When something needs signing in or a secret, add a \
 needs_you step, so that the person does it in ZORIX.
 - What ZORIX cannot do yet goes in not_possible, in words. Do not invent operations.

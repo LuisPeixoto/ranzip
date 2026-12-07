@@ -314,6 +314,50 @@ pub const CAPABILITIES: &[Capability] = &[
         limits: &["A run spends, so it always asks."],
     },
     Capability {
+        id: "work",
+        title: "Work",
+        what: "A goal done in rounds by a coordinator and the agents of an envelope, in a copy of a repository: it plans, \
+               delegates, reviews and hands over a branch with proof that was read from the runs.",
+        read_tools: &[
+            ("works.list", "The pieces of work of this conversation, or all of them, with state and what they spent."),
+            (
+                "works.get",
+                "One piece of work: goal, envelope, what is left of it, rounds, activities, questions and what it handed over.",
+            ),
+        ],
+        operations: &[
+            op(
+                "start_work",
+                "Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking.",
+                ALWAYS,
+                r#"{"op":"start_work","title":"Limit per user","goal":"Make the rate limit count per user, with tests.","criteria":["cargo test passes"],"kind":"software","repository":"/Users/me/code/api","envelope":{"max_cost_micros":5000000,"max_active_minutes":60,"max_rounds":6,"max_agents":3,"agents":["coder","reviewer"],"access":["read:*","write:src/*","exec:workspace"],"commands":[["cargo","test"]],"hosts":[],"disk_mb":2048}}"#,
+            ),
+            op(
+                "continue_work",
+                "Goes on with a piece of work that was paused, stopped or ended, from where it stopped, inside the envelope it has.",
+                "",
+                r#"{"op":"continue_work","work":"5b0c1f4e-7d52-4c0e-9a31-6f2d8e4a7b10"}"#,
+            ),
+            op(
+                "extend_work",
+                "Gives a piece of work a wider envelope. It applies from the next round.",
+                ALWAYS,
+                r#"{"op":"extend_work","work":"5b0c1f4e-7d52-4c0e-9a31-6f2d8e4a7b10","envelope":{"max_cost_micros":10000000,"max_active_minutes":120,"max_rounds":10,"max_agents":3,"agents":["coder","reviewer"],"access":["read:*","write:src/*","exec:workspace"],"commands":[["cargo","test"]],"hosts":[],"disk_mb":2048}}"#,
+            ),
+            op(
+                "stop_work",
+                "Stops a piece of work. What it did stays in its copy, to be read or continued.",
+                "",
+                r#"{"op":"stop_work","work":"5b0c1f4e-7d52-4c0e-9a31-6f2d8e4a7b10"}"#,
+            ),
+        ],
+        limits: &[
+            "Work is done in a copy of the repository, never in the person's folder. It ends in a branch to review; pushing, opening a pull request, messages, deleting, connecting and fetching dependencies always ask a person.",
+            "Only the person answers a question the work asks, widens its envelope, or takes the branch: no step does it.",
+            "Name only agents that exist, and give the envelope the least it needs: a command that runs code the work wrote is not one to list unless the person wants it.",
+        ],
+    },
+    Capability {
         id: "plans",
         title: "Plans",
         what: "The plans proposed here and how far each got.",

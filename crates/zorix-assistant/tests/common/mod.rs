@@ -71,6 +71,7 @@ pub async fn world_with(turns: Vec<Turn>, providers: ProviderList) -> World {
     let workflows =
         Workflows::open(home, me.clone(), hub.clone(), engine.clone(), resolver, workforce.clone(), projects.clone())
             .unwrap();
+    let work = zorix_work::runtime::open(home, me.clone(), hub.clone(), engine.clone(), Arc::new(Anything)).unwrap();
     let plans = Arc::new(SqlitePlanStore::open(&database_path(home)).unwrap());
     let memory = Arc::new(SqliteMemoryStore::open(&database_path(home)).unwrap());
     let executions: Arc<dyn ExecutionEngine> = Arc::new(engine.clone());
@@ -81,6 +82,7 @@ pub async fn world_with(turns: Vec<Turn>, providers: ProviderList) -> World {
         projects: projects.clone(),
         workflows: workflows.service.clone(),
         workforce,
+        work,
         executions,
         plans: plans.clone(),
         providers,
