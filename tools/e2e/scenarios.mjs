@@ -443,13 +443,13 @@ export const scenarios = [
         // The button above the sidebar opens New run.
         { xpath: "(//aside//button)[1]", name: "New run" },
         // The entries of a built app: Assistant to Documents, then Settings (the design system is a developer build's).
-        ...Array.from({ length: 13 }, (_, i) => ({ nav: i + 1 })),
+        ...Array.from({ length: 14 }, (_, i) => ({ nav: i + 1 })),
         { nav: 1, open: "What is waiting for me?" },
-        { nav: 3, open: "Draft a note" },
-        { nav: 3, open: "What is 17*23 and save it as result" },
-        { nav: 4, open: "Incident triage" },
-        { nav: 5, open: "Operations" },
-        { nav: 6, open: "writer" },
+        { nav: 4, open: "Draft a note" },
+        { nav: 4, open: "What is 17*23 and save it as result" },
+        { nav: 5, open: "Incident triage" },
+        { nav: 6, open: "Operations" },
+        { nav: 7, open: "writer" },
       ];
       for (const language of ["en", "en-XA", "pt-BR", "es", "zh-CN"]) {
         await s.execute(`localStorage.setItem("zorix.locale", ${JSON.stringify(language)}); location.reload();`);

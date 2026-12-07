@@ -43,7 +43,8 @@ jobs:
           echo "e5dc5a398b07b54ea8fdb503bf68fb583d533f10ec3f930963e02b9505f7a763  $RUNNER_TEMP/python.wasm" | sha256sum -c -
           echo "ZORIX_PYTHON_WASM=$RUNNER_TEMP/python.wasm" >> "$GITHUB_ENV"
       - name: Test
-        run: cargo test --workspace --exclude zorix-desktop
+        # Every failing test binary is reported: the first one would hide the rest, on the system where only CI looks.
+        run: cargo test --workspace --exclude zorix-desktop --no-fail-fast
         env:
           # The Linux runner has Docker, so the container sandbox is tried for real there (it pulls a pinned image).
           ZORIX_TEST_CONTAINER: ${{ runner.os == 'Linux' && '1' || '' }}
