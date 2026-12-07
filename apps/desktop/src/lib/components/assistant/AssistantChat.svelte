@@ -6,8 +6,9 @@
   import { said, t } from "../../i18n/index.ts";
   import { assistant, type Where } from "../../stores/assistant.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
+  import { work } from "../../stores/work.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, ChatBubble, Chip, Composer, EmptyState, Icon, Markdown, PlanCard, ReasoningBlock, ToolCallCard } from "../../ui/index.ts";
+  import { Badge, Button, Callout, ChatBubble, Chip, Composer, EmptyState, Icon, Markdown, PlanCard, ReasoningBlock, ToolCallCard, WorkCard } from "../../ui/index.ts";
   import type { ToolStatus } from "../../ui/ToolCallCard.svelte";
 
   /** The conversation itself: what was said, the plans and the box to say more. The Assistant screen and the panel of ⌘J both show it,
@@ -47,6 +48,8 @@
 
   const toolStatus = (status: string): ToolStatus => status as ToolStatus;
   const open = (href: string) => void openExternal(href).catch((error) => toast.err(errorText(error)));
+  // The work this conversation started: its cards sit under the thread, where the plan that started it was approved.
+  const started = $derived(assistant.active ? work.rows.filter((r) => r.conversation === assistant.active) : []);
   const planOf = (id: string) => assistant.views.find((v) => v.plan.id === id);
   // Going somewhere else from the panel leaves the panel, which would otherwise stay over the screen the person was sent to.
   const goTo = (place: string) => {
@@ -131,6 +134,14 @@
           <p class="text-sm text-muted {compact ? 'pl-0' : 'pl-11'}"><Badge tone="warn" dot>{t("agents.agentChat.waiting")}</Badge> <span class="ml-1.5">{item.text}</span></p>
         {/if}
       {/each}
+
+      {#if started.length > 0}
+        <div class="space-y-3 {compact ? 'pl-0' : 'pl-11'}" aria-label={t("assistant.workStarted")}>
+          {#each started as row (row.id)}
+            <WorkCard {row} busy={work.busy} onopen={() => { store.assistantPanel = false; store.showWork(row.id); }} onpause={() => void work.pause(row.id, t("work.paused"))} oncontinue={() => void work.resume(row.id, t("work.continued"))} />
+          {/each}
+        </div>
+      {/if}
     </div>
   </div>
 
