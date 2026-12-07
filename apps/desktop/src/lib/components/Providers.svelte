@@ -111,6 +111,10 @@
   const contextText = (tokens: number) => (tokens >= 1_000_000 ? `${tokens / 1_000_000}M` : `${Math.round(tokens / 1000)}k`);
 </script>
 
+{#snippet variants(names: string[])}
+  {#each names.slice(0, 4) as v (v)}<Chip><span class="mono">#{v}</span></Chip>{/each}
+{/snippet}
+
 <Page>
   <PageHeader title={t("providers.providers")} subtitle={t("providers.whereModelsComeFrom")} glow>
     {#snippet actions()}
@@ -188,7 +192,8 @@
           {#if providerModels.length === 0}
             <p class="px-4 py-6 text-center text-base text-muted">{t("providers.noModelsAreListed", { provider: providerName(p.name) })}</p>
           {:else}
-            <div class="overflow-x-auto">
+            <!-- Where the card is narrow, the variants and the use of a model sit under its name, so every column stays in view. -->
+            <div class="@container overflow-x-auto">
               <table class="w-full text-left text-base">
                 <caption class="sr-only">{t("providers.modelsOf", { provider: providerName(p.name) })}</caption>
                 <thead>
@@ -197,20 +202,31 @@
                     <th scope="col" class="px-3 py-2">{t("providers.context")}</th>
                     <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.inPerMillion")}</th>
                     <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.outPerMillion")}</th>
-                    <th scope="col" class="px-3 py-2">{t("connect.variants")}</th>
-                    <th scope="col" class="px-4 py-2 whitespace-nowrap">{t("providers.usedBy")}</th>
+                    <th scope="col" class="hidden px-3 py-2 @4xl:table-cell">{t("connect.variants")}</th>
+                    <th scope="col" class="hidden px-4 py-2 whitespace-nowrap @4xl:table-cell">{t("providers.usedBy")}</th>
                     <th scope="col" class="px-4 py-2">{t("connect.modelOn")}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-line-soft">
                   {#each providerModels as m (m.id)}
+                    {@const users = usedBy(`${p.name}/${m.id}`)}
                     <tr class={m.enabled ? "" : "opacity-60"}>
-                      <td class="mono px-4 py-2.5 text-sm font-medium whitespace-nowrap">{m.id}</td>
+                      <td class="px-4 py-2.5">
+                        <span class="mono text-sm font-medium break-all">{m.id}</span>
+                        {#if m.variants.length || users}
+                          <span class="mt-1 flex flex-wrap items-center gap-1 @4xl:hidden">
+                            {@render variants(m.variants)}
+                            {#if users}<span class="text-xs text-muted">{t("connect.usedByAgents", { count: users })}</span>{/if}
+                          </span>
+                        {/if}
+                      </td>
                       <td class="mono tnum px-3 py-2.5 text-sm text-muted">{contextText(m.context_window)}</td>
                       <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.input_price)}</td>
                       <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.output_price)}</td>
-                      <td class="px-3 py-2.5 text-sm"><span class="flex flex-wrap gap-1">{#each m.variants.slice(0, 4) as v (v)}<Chip><span class="mono">#{v}</span></Chip>{:else}<span class="text-muted">—</span>{/each}</span></td>
-                      <td class="px-4 py-2.5 text-sm text-muted">{usedBy(`${p.name}/${m.id}`) ? t("connect.usedByAgents", { count: usedBy(`${p.name}/${m.id}`) }) : t("connect.noOne")}</td>
+                      <td class="hidden px-3 py-2.5 text-sm @4xl:table-cell">
+                        <span class="flex flex-wrap gap-1">{#if m.variants.length}{@render variants(m.variants)}{:else}<span class="text-muted">—</span>{/if}</span>
+                      </td>
+                      <td class="hidden px-4 py-2.5 text-sm text-muted @4xl:table-cell">{users ? t("connect.usedByAgents", { count: users }) : t("connect.noOne")}</td>
                       <td class="px-4 py-2.5"><Switch checked={m.enabled} aria-label={t("connect.modelIsOn", { name: m.id })} onchange={() => toggleModel(p.name, m)} /></td>
                     </tr>
                   {/each}
