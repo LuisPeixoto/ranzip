@@ -10,5 +10,7 @@ pub mod runtime;
 pub mod service;
 pub mod tools;
 
+mod lessons;
+pub use lessons::MemoryLessons;
 pub use service::{CreateWork, Lessons, Next, NoLessons, WorkService, WorkSettings, branch_name, next_step};
 pub use tools::{WorkTicker, work_tools};

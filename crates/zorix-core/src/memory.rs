@@ -217,6 +217,9 @@ pub enum MemoryOrigin {
     },
 }
 
+/// The most proposals that wait in one scope.
+pub const MAX_WAITING_PER_SCOPE: u64 = 50;
+
 /// One long-term fact or preference.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MemoryItem {
@@ -746,6 +749,12 @@ pub trait MemoryStore: Send + Sync {
         agent: Option<AgentId>,
         since: Timestamp,
     ) -> Result<Vec<LearningRun>>;
+    /// Keep something a model proposed, out of force: it waits for a person and is used nowhere until they approve it. It must come
+    /// from `MemoryOrigin::Learned`. The same text already waiting or in force in that scope changes nothing, and a scope holds at most
+    /// [`MAX_WAITING_PER_SCOPE`] proposals, so that a run cannot fill the queue.
+    async fn propose_memory(&self, _tenant: &TenantId, _new: NewMemory, _now: Timestamp) -> Result<MemoryItem> {
+        Err(crate::error::Error::InvalidInput("This store keeps no proposals.".into()))
+    }
     /// What waits for a person, oldest first.
     async fn waiting_memory(&self, tenant: &TenantId) -> Result<Vec<MemoryItem>>;
     /// A person approves or refuses something that waits. Refusing removes it. `None` when nothing of that id waits.

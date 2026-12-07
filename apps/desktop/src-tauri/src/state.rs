@@ -281,6 +281,12 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
             .map_err(ui)?;
     let work =
         zorix_work::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone()).map_err(ui)?;
+    // What work learns waits in memory for a person, and what a person approved is offered to later work.
+    work.set_lessons(Arc::new(zorix_work::MemoryLessons::new(
+        memory_store.clone(),
+        TenantId::local(),
+        Arc::new(zorix_core::SystemClock),
+    )));
     // After the workforce: every agent run a workflow starts is held to what the workers may do.
     let workflows = zorix_workflows::Workflows::open(
         home,
