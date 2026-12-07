@@ -28,7 +28,7 @@ pub const MAX_ENTRIES: usize = 200;
 pub const MAX_COMMITS: usize = 50;
 /// The most paths one call names.
 const MAX_PATHS: usize = 100;
-const LOCAL_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const LOCAL_TIMEOUT: Duration = Duration::from_secs(30);
 const PUSH_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// What of the environment git is not given: variables that point it elsewhere or make it run something.
@@ -49,7 +49,7 @@ const REMOVED_ENV: [&str; 14] = [
     "GIT_EDITOR",
 ];
 
-fn failed(message: impl Into<String>) -> ToolError {
+pub(crate) fn failed(message: impl Into<String>) -> ToolError {
     ToolError::Failed(message.into())
 }
 
@@ -64,12 +64,24 @@ fn dangerous(key: &str) -> bool {
         "merge" => last == "driver",
         "credential" => last == "helper",
         "gpg" => last == "program",
-        "remote" => matches!(last, "receivepack" | "uploadpack" | "vcs"),
+        "remote" => matches!(last, "receivepack" | "uploadpack" | "vcs" | "promisor" | "partialclonefilter"),
+        // A command that rewrites files on their way in, named by an extension of Git LFS.
+        "lfs" => rest.starts_with("extension"),
         "url" => matches!(last, "insteadof" | "pushinsteadof"),
         "include" | "includeif" | "protocol" => true,
         "core" => matches!(
             rest,
-            "sshcommand" | "gitproxy" | "fsmonitor" | "hookspath" | "askpass" | "editor" | "pager" | "worktree"
+            "sshcommand"
+                | "gitproxy"
+                | "fsmonitor"
+                | "hookspath"
+                | "askpass"
+                | "editor"
+                | "pager"
+                | "worktree"
+                | "attributesfile"
+                | "excludesfile"
+                | "alternaterefscommand"
         ),
         "sequence" => rest == "editor",
         _ => false,
@@ -77,11 +89,11 @@ fn dangerous(key: &str) -> bool {
 }
 
 /// What a run of git came to.
-struct Output {
-    ok: bool,
-    stdout: String,
-    stderr: String,
-    cut: bool,
+pub(crate) struct Output {
+    pub(crate) ok: bool,
+    pub(crate) stdout: String,
+    pub(crate) stderr: String,
+    pub(crate) cut: bool,
 }
 
 async fn capped(reader: Option<impl AsyncReadExt + Unpin>, cap: usize) -> (Vec<u8>, bool) {
@@ -101,7 +113,7 @@ async fn capped(reader: Option<impl AsyncReadExt + Unpin>, cap: usize) -> (Vec<u
 }
 
 /// Windows' canonical paths start with `\\?\`, which git and `CreateProcess` do not take as a working folder.
-fn for_git(path: &Path) -> PathBuf {
+pub(crate) fn for_git(path: &Path) -> PathBuf {
     match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
         // A network path written that way (`\\?\UNC\…`) is left alone.
         Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
@@ -112,15 +124,31 @@ fn for_git(path: &Path) -> PathBuf {
 /// The repository whose top folder is the workspace.
 pub struct Repo {
     root: PathBuf,
+    /// The repository is one an agent could have written in (the copy of a piece of work): git is given no configuration of the
+    /// person's own, and no file of attributes, so nothing the agent writes can pick a program from it.
+    isolated: bool,
 }
 
 impl Repo {
-    fn command(root: &Path) -> Command {
+    /// A repository whose top folder is `root`, not yet checked. Only to run git where nothing exists yet (a clone's parent folder).
+    pub(crate) fn at(root: PathBuf) -> Self {
+        Self { root, isolated: false }
+    }
+
+    /// The null device, which git reads as an empty file.
+    const NOTHING: &'static str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+
+    pub(crate) fn command(root: &Path, isolated: bool) -> Command {
         let mut command = Command::new("git");
         for name in REMOVED_ENV {
             command.env_remove(name);
         }
         command
+            // A repository that uses Git LFS is checked out without fetching its large files over the network.
+            .env("GIT_LFS_SKIP_SMUDGE", "1")
+            // What a replacement ref could show instead of what an object holds, and objects fetched on demand, are not wanted.
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
+            .env("GIT_NO_LAZY_FETCH", "1")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_OPTIONAL_LOCKS", "0")
             .env("GIT_LITERAL_PATHSPECS", "1")
@@ -137,13 +165,19 @@ impl Repo {
             "core.quotePath=false",
             "protocol.ext.allow=never",
             "submodule.recurse=false",
+            "core.useReplaceRefs=false",
         ] {
             command.arg("-c").arg(setting);
+        }
+        if isolated {
+            command.env("GIT_CONFIG_GLOBAL", Self::NOTHING).env("GIT_CONFIG_NOSYSTEM", "1");
+            command.arg("-c").arg(format!("core.attributesFile={}", Self::NOTHING));
+            command.arg("-c").arg(format!("core.excludesFile={}", Self::NOTHING));
         }
         command
     }
 
-    async fn run<I, S>(
+    pub(crate) async fn run<I, S>(
         &self,
         args: I,
         input: Option<&str>,
@@ -154,7 +188,7 @@ impl Repo {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
-        let mut command = Self::command(&self.root);
+        let mut command = Self::command(&self.root, self.isolated);
         command
             .args(args)
             .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
@@ -192,7 +226,7 @@ impl Repo {
     }
 
     /// Run and expect success.
-    async fn ok<I, S>(&self, args: I, cancel: &CancellationToken) -> Result<Output, ToolError>
+    pub(crate) async fn ok<I, S>(&self, args: I, cancel: &CancellationToken) -> Result<Output, ToolError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
@@ -204,10 +238,19 @@ impl Repo {
     /// The repository of the workspace, refused unless its top folder is the workspace, its git folder is inside it and its own
     /// configuration cannot run anything.
     pub async fn open(root: Option<&Path>, cancel: &CancellationToken) -> Result<Self, ToolError> {
+        Self::open_as(root, cancel, false).await
+    }
+
+    /// The same, for a repository an agent could have written in: git is also given none of the person's own configuration.
+    pub(crate) async fn open_isolated(root: &Path, cancel: &CancellationToken) -> Result<Self, ToolError> {
+        Self::open_as(Some(root), cancel, true).await
+    }
+
+    async fn open_as(root: Option<&Path>, cancel: &CancellationToken, isolated: bool) -> Result<Self, ToolError> {
         let root = root.ok_or_else(|| failed("No workspace folder is configured for this execution."))?;
         let root =
             std::fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
-        let repo = Self { root };
+        let repo = Self { root, isolated };
         let found = repo
             .run(
                 ["rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"],
@@ -290,7 +333,7 @@ fn readable(grants: &Grants, path: &str) -> bool {
 }
 
 /// A branch or remote name a model gave: nothing git could take for an option or a refspec.
-fn plain_name(what: &str, name: &str) -> Result<(), ToolError> {
+pub(crate) fn plain_name(what: &str, name: &str) -> Result<(), ToolError> {
     let ok = !name.is_empty()
         && name.len() <= 200
         && !name.starts_with(['-', '/', '.', '+'])
@@ -749,6 +792,12 @@ mod tests {
             "url.ssh://evil/.insteadOf",
             "protocol.file.allow",
             "core.worktree",
+            "lfs.extension.x.clean",
+            "core.attributesFile",
+            "core.excludesFile",
+            "core.alternateRefsCommand",
+            "remote.origin.promisor",
+            "remote.origin.partialclonefilter",
         ] {
             assert!(dangerous(bad), "{bad}");
         }
