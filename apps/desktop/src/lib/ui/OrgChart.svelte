@@ -17,6 +17,8 @@
 
   const chart = $derived(layoutChart(nodes.map((n) => ({ id: n.id, parent: n.parent }))));
   const byId = $derived(new Map(nodes.map((n) => [n.id, n])));
+  /** The height the zoom bar takes at the bottom, kept free so it never covers a card. */
+  const BAR = 44;
   let room = $state(0);
   let roomHeight = $state(0);
   let box: HTMLElement | undefined = $state();
@@ -31,15 +33,15 @@
     if (!box) return;
     const observer = new ResizeObserver(([entry]) => {
       room = entry.contentRect.width - 8;
-      roomHeight = entry.contentRect.height;
+      roomHeight = entry.contentRect.height - BAR;
     });
     observer.observe(box);
     return () => observer.disconnect();
   });
 </script>
 
-<div bind:this={box} class={cn("relative flex-1", klass)} style:min-height="{least}px">
-  <div class="absolute inset-0 overflow-auto" role="group" aria-label={t("ui.orgChart.organisationChart")}>
+<div bind:this={box} class={cn("relative flex-1", klass)} style:min-height="{least + BAR}px">
+  <div class="absolute inset-x-0 top-0 bottom-11 overflow-auto" role="group" aria-label={t("ui.orgChart.organisationChart")}>
   <div class="relative mx-auto" style:width="{chart.width * scale}px" style:height="{chart.height * scale}px">
     <div class="absolute top-0 left-0 origin-top-left" style:width="{chart.width}px" style:height="{chart.height}px" style:transform="scale({scale})">
       <svg class="absolute inset-0" width={chart.width} height={chart.height} fill="none" stroke="var(--line-strong)" stroke-width="1.5" aria-hidden="true">

@@ -12,13 +12,14 @@
   let { fill = false, class: klass = "", children, footer }: { fill?: boolean; class?: string; children: Snippet; footer?: Snippet } = $props();
 </script>
 
-<div class="@container h-full min-h-0 overflow-y-auto">
+<div class={cn("@container h-full min-h-0 overflow-y-auto", footer && "flex flex-col")}>
   <div
     data-page
     class={cn(
       "p-6 @page-md:px-8 @page-md:py-7 @page-lg:px-10 @page-lg:py-8",
       fill && "flex min-h-full flex-col",
-      footer && "pb-28 @page-md:pb-28 @page-lg:pb-28",
+      // Grown to the window, so the bar is at the bottom of a short screen too.
+      footer && "grow shrink-0 pb-28 @page-md:pb-28 @page-lg:pb-28",
       klass,
     )}
   >
