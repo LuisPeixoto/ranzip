@@ -20,9 +20,9 @@ use serde_json::Value;
 use zorix_core::{
     AgentId, ChunkView, ConversationId, Corpus, DocState, DocStatus, DocumentWrite, Error, ExecutionId, KnowledgeRoot,
     KnowledgeRootId, LearningPass, LearningRun, MemoryChange, MemoryFilter, MemoryId, MemoryItem, MemoryKind,
-    MemoryPatch, MemorySettings, MemoryStatus, MemoryStore, NewMemory, NewRoot, OCR_KIND, OperationRecord,
-    RecallSnapshot, Remembered, Result, SCAN_NOTE, SCAN_UNREAD_NOTE, ScanCounts, Scope, TenantId, TextHit, Timestamp,
-    VectorHit, Visibility, chunk_key, memory_key, operation_key, text_hash,
+    MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus, MemoryStore, NewMemory, NewRoot, OCR_KIND,
+    OperationRecord, RecallSnapshot, Remembered, Result, SCAN_NOTE, SCAN_UNREAD_NOTE, ScanCounts, Scope, TenantId,
+    TextHit, Timestamp, VectorHit, Visibility, chunk_key, memory_key, operation_key, text_hash,
 };
 
 /// Most active long-term items per tenant.
@@ -713,6 +713,65 @@ impl MemoryStore for SqliteMemoryStore {
             let item = load_item(&tx, &tenant, id)?.ok_or_else(|| Error::Storage("the new item vanished".into()))?;
             tx.commit().map_err(storage)?;
             Ok(if old.is_empty() { Remembered::Added(item) } else { Remembered::Replaced { new: item, old } })
+        })
+        .await
+    }
+
+    async fn propose_memory(&self, tenant: &TenantId, new: NewMemory, now: Timestamp) -> Result<MemoryItem> {
+        new.validate()?;
+        if !matches!(new.origin, MemoryOrigin::Learned { .. }) {
+            return Err(invalid("Only something learned waits for approval."));
+        }
+        let tenant = tenant.clone();
+        self.run(move |conn| {
+            let tx = immediate(conn)?;
+            let content = new.content.trim().to_string();
+            let hash = text_hash(&content);
+            let (scope, scope_key) = new.scope.parts();
+            // The same text, waiting or in force, in this scope is not asked again.
+            let existing: Option<String> = tx
+                .query_row(
+                    "SELECT id FROM memory_items WHERE tenant = ?1 AND scope = ?2 AND scope_key = ?3 AND content_hash = ?4 AND status IN ('active', 'waiting')",
+                    params![tenant.as_str(), scope, scope_key, hash],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(storage)?;
+            if let Some(id) = existing {
+                let id: MemoryId = id.parse().map_err(|_| Error::Storage("a stored id is not valid".into()))?;
+                return load_item(&tx, &tenant, id)?.ok_or_else(|| Error::Storage("an item vanished".into()));
+            }
+            let waiting: i64 = tx
+                .query_row(
+                    "SELECT COUNT(*) FROM memory_items WHERE tenant = ?1 AND scope = ?2 AND scope_key = ?3 AND status = 'waiting'",
+                    params![tenant.as_str(), scope, scope_key],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            if waiting as u64 >= zorix_core::MAX_WAITING_PER_SCOPE {
+                return Err(invalid("Too many proposals already wait for a person here. Review them first."));
+            }
+            let id = MemoryId::new();
+            tx.execute(
+                "INSERT INTO memory_items (id, tenant, scope, scope_key, kind, subject, content, content_hash, status, superseded_by, origin, created_at, updated_at, confirmed_at, valid_until, use_count)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', NULL, ?9, ?10, ?10, ?10, NULL, 0)",
+                params![
+                    id.to_string(),
+                    tenant.as_str(),
+                    scope,
+                    scope_key,
+                    new.kind.as_str(),
+                    new.subject.as_deref().map(str::trim),
+                    content,
+                    hash,
+                    encode(&new.origin)?,
+                    now.millis(),
+                ],
+            )
+            .map_err(storage)?;
+            let item = load_item(&tx, &tenant, id)?.ok_or_else(|| Error::Storage("the new item vanished".into()))?;
+            tx.commit().map_err(storage)?;
+            Ok(item)
         })
         .await
     }

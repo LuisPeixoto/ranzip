@@ -84,11 +84,11 @@ pub use integrations::{
 };
 pub use learning::{LearnChange, LearnedItem, Learning, LearningMode, LearningPass, LearningRun, PERSON_LABEL};
 pub use memory::{
-    ChunkView, Corpus, DocState, DocStatus, DocumentWrite, KnowledgeRoot, MemoryChange, MemoryFilter, MemoryItem,
-    MemoryKind, MemoryOptions, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus, MemoryStore, NewChunk,
-    NewMemory, NewRoot, OCR_KIND, OperationRecord, RecallMode, RecallSnapshot, Remembered, SCAN_NOTE, SCAN_UNREAD_NOTE,
-    ScanCounts, Scope, TextHit, VectorHit, Visibility, bytes_hash, chunk_key, exchange_key, memory_key, operation_key,
-    text_hash,
+    ChunkView, Corpus, DocState, DocStatus, DocumentWrite, KnowledgeRoot, MAX_WAITING_PER_SCOPE, MemoryChange,
+    MemoryFilter, MemoryItem, MemoryKind, MemoryOptions, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus,
+    MemoryStore, NewChunk, NewMemory, NewRoot, OCR_KIND, OperationRecord, RecallMode, RecallSnapshot, Remembered,
+    SCAN_NOTE, SCAN_UNREAD_NOTE, ScanCounts, Scope, TextHit, VectorHit, Visibility, bytes_hash, chunk_key,
+    exchange_key, memory_key, operation_key, text_hash,
 };
 pub use message::{Message, NativeTurn, Provenance, Role, ToolCallRequest};
 pub use model::{
