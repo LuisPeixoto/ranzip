@@ -282,7 +282,7 @@ impl StdioTransport {
                 command.current_dir(cwd);
             }
             (None, Some(confinement)) => {
-                command.current_dir(&confinement.server_dir);
+                command.current_dir(confinement.server_dir());
             }
             (None, None) => {}
         }
@@ -393,7 +393,7 @@ impl StdioTransport {
 
         // On Windows the server and everything it starts go in one job, so ending the server ends all of it (and so does ZORIX ending).
         #[cfg(windows)]
-        let job = match (child.raw_handle(), crate::job::Job::new(confinement.is_some())) {
+        let job = match (child.raw_handle(), zorix_sandbox::job::Job::new(confinement.is_some())) {
             (Some(handle), Ok(job)) => match job.add(handle) {
                 Ok(()) => Some(job),
                 Err(e) => {

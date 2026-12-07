@@ -2,7 +2,10 @@
 //! system. A run has no network, no environment variables and no clock beyond WASI's; it sees a scratch folder that is deleted
 //! afterwards and, when a person allows it, a folder mounted read-only. Memory, time and output are limited.
 
+pub mod confine;
 pub mod install;
+#[cfg(windows)]
+pub mod job;
 pub mod runner;
 pub mod tool;
 

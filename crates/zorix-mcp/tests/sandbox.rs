@@ -12,6 +12,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zorix_mcp::{Confinement, McpClient, StdioConfig, StdioTransport};
+use zorix_sandbox::confine::Native;
 
 /// A pretend computer: a home with a secret and a note, a folder given for reading, one given for writing, and somewhere else.
 struct World {
@@ -50,12 +51,14 @@ impl World {
 
     fn confinement(&self, network: bool) -> Confinement {
         Confinement {
-            server_dir: self.root.join("data/server"),
-            folders: vec![(self.root.join("ro"), false), (self.root.join("rw"), true)],
-            network,
-            private: vec![self.root.join("home/.ssh"), self.root.join("data")],
-            user_data: vec![self.root.clone()],
-            home: Some(self.root.join("home")),
+            native: Native {
+                own_dir: self.root.join("data/server"),
+                folders: vec![(self.root.join("ro"), false), (self.root.join("rw"), true)],
+                network,
+                private: vec![self.root.join("home/.ssh"), self.root.join("data")],
+                user_data: vec![self.root.clone()],
+                home: Some(self.root.join("home")),
+            },
             container: None,
         }
     }
@@ -168,9 +171,9 @@ async fn a_credential_folder_stays_refused_even_inside_a_folder_that_was_given()
     // A person gave the whole home for reading: its keys are still not readable (macOS; on Linux the sandbox is chosen folder by
     // folder and the store refuses such a folder before it gets here).
     if cfg!(target_os = "macos") {
-        confinement.folders.push((world.root.join("home"), true));
+        confinement.native.folders.push((world.root.join("home"), true));
         // And the whole of everything, ZORIX's data included.
-        confinement.folders.push((world.root.clone(), true));
+        confinement.native.folders.push((world.root.clone(), true));
         let lines = world.tried(Some(confinement)).await;
         check(
             &lines,
