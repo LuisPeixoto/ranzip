@@ -79,3 +79,10 @@ export function trapFocus(node: HTMLElement) {
     },
   };
 }
+
+/** Moves what is laid over the window to the body. Written inside a screen, a `fixed` element can be held and clipped by it (the box
+ * of a container query does that in some engines). Svelte keeps handling its events there. */
+export function portal(node: HTMLElement) {
+  document.body.appendChild(node);
+  return { destroy: () => node.remove() };
+}
