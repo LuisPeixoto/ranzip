@@ -4,16 +4,16 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use ranzip_core::{
+    Corpus, DocStatus, EmbedPurpose, EmbeddingRequest, ExecutionId, KnowledgeRoot, KnowledgeRootId, MemorySettings,
+    MemoryStore, ModelGateway, Scope, Visibility,
+};
+use ranzip_memory::retrieve::hybrid_search;
+use ranzip_providers::embedding_choices;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, State};
 use tokio_util::sync::CancellationToken;
-use zorix_core::{
-    Corpus, DocStatus, EmbedPurpose, EmbeddingRequest, ExecutionId, KnowledgeRoot, KnowledgeRootId, MemorySettings,
-    MemoryStore, ModelGateway, Scope, Visibility,
-};
-use zorix_memory::retrieve::hybrid_search;
-use zorix_providers::embedding_choices;
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{UiError, ui};
@@ -97,7 +97,7 @@ pub struct Watching {
     pub mode: &'static str,
     /// Why it is polled.
     pub note: Option<String>,
-    watch: Option<zorix_memory::index::watch::FolderWatch>,
+    watch: Option<ranzip_memory::index::watch::FolderWatch>,
     timer: Option<CancellationToken>,
 }
 
@@ -133,10 +133,10 @@ fn start_watch(app: AppHandle, services: &Arc<Services>, root: &KnowledgeRoot) {
             }
         });
     };
-    let watching = match zorix_memory::index::watch::watch(
+    let watching = match ranzip_memory::index::watch::watch(
         std::path::Path::new(&root.path),
-        zorix_memory::index::watch::QUIET,
-        zorix_memory::index::watch::AT_MOST,
+        ranzip_memory::index::watch::QUIET,
+        ranzip_memory::index::watch::AT_MOST,
         wake.clone(),
     ) {
         Ok(watch) => Watching { mode: "watching", note: None, watch: Some(watch), timer: None },
@@ -201,7 +201,7 @@ pub(crate) fn spawn_sync(app: AppHandle, services: &Arc<Services>, root: Knowled
         let id = root.id.to_string();
         let sink = app.clone();
         let progress_id = id.clone();
-        let progress = move |p: zorix_memory::index::Progress| {
+        let progress = move |p: ranzip_memory::index::Progress| {
             let _ = sink.emit("knowledge://progress", json!({ "root": progress_id, "progress": p }));
         };
         let outcome = indexer.sync(&root, &progress, &token).await;
@@ -387,7 +387,7 @@ pub struct Found {
 }
 
 fn cut(text: &str, max: usize) -> String {
-    zorix_memory::text::cut(&text.replace('\n', " "), max)
+    ranzip_memory::text::cut(&text.replace('\n', " "), max)
 }
 
 /// Search the documents or past work the way a run would, and say which list found each hit.
@@ -439,7 +439,7 @@ pub async fn try_query(
                 };
                 match record {
                     Some(r) => (
-                        zorix_memory::text::cut(r.doc["prompt"].as_str().unwrap_or(""), 120),
+                        ranzip_memory::text::cut(r.doc["prompt"].as_str().unwrap_or(""), 120),
                         cut(&r.text, 260),
                         Some(r.execution_id.to_string()),
                         Some(r.state.clone()),
@@ -603,7 +603,7 @@ pub async fn reembed(app: AppHandle, state: State<'_, AppState>) -> Result<bool,
     }
     tokio::spawn(async move {
         let sink = app.clone();
-        let progress = move |root: &KnowledgeRoot, p: zorix_memory::index::Progress| {
+        let progress = move |root: &KnowledgeRoot, p: ranzip_memory::index::Progress| {
             let _ = sink.emit("knowledge://progress", json!({ "root": root.id.to_string(), "progress": p }));
         };
         let outcome = services.memory.reembed(&services.tenant, &progress, &token).await;

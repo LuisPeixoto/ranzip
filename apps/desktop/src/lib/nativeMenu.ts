@@ -18,7 +18,7 @@ export async function nativeMenu(): Promise<void> {
   const separator = () => standard("Separator");
   const menu = await Menu.new({
     items: [
-      await submenu("ZORIX", [
+      await submenu("Ranzip", [
         await standard({ About: null }, t("menu.about")),
         await separator(),
         await standard("Services", t("menu.services")),

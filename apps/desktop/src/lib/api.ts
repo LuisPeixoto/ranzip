@@ -614,7 +614,7 @@ export const removeProviderKey = (name: string) => invoke<boolean>("remove_provi
 export const testProvider = (name: string) => invoke<number>("test_provider", { name });
 export const appInfo = () => invoke<AppInfo>("app_info");
 
-/** Tell the shell the interface has loaded (it only does something when a check asked for it with ZORIX_SMOKE). */
+/** Tell the shell the interface has loaded (it only does something when a check asked for it with RANZIP_SMOKE). */
 export const appReady = () => invoke<void>("app_ready");
 export const listTools = () => invoke<ToolSpec[]>("list_tools");
 /** The latest work asked of a team. */
@@ -1855,7 +1855,7 @@ export interface WfWebhook {
   listening: boolean;
 }
 
-/** The settings of the program that are kept in the database (`AppSettings` in `zorix-core`). */
+/** The settings of the program that are kept in the database (`AppSettings` in `ranzip-core`). */
 export interface AppSettings {
   context: { summaries: boolean };
   /** Finished runs older than `days` are compacted or deleted; `null` keeps everything for ever. */

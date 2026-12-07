@@ -418,7 +418,7 @@ export function defaultKind(kind: StepKindName, known: Known, previous?: string)
     case "question":
       return { type: "question", question: tr("workflow.whatShouldIKnow"), then: "refuse" };
     case "send":
-      return { type: "send", service: "slack", channel: "#general", text: tr("workflow.helloFromZorix"), ask: "always" };
+      return { type: "send", service: "slack", channel: "#general", text: tr("workflow.helloFromRanzip"), ask: "always" };
     case "http":
       return { type: "http", method: "POST", url: "https://example.com/hook", ask: "always" };
     case "pull_request":

@@ -247,7 +247,7 @@
   /** Dropping a kind from the palette puts the step where it was dropped. */
   function ondrop(event: DragEvent) {
     event.preventDefault();
-    const kind = event.dataTransfer?.getData("application/x-zorix-step");
+    const kind = event.dataTransfer?.getData("application/x-ranzip-step");
     if (!kind || readonly) return;
     const box = host?.getBoundingClientRect();
     const x = (event.clientX - (box?.left ?? 0) - view.panX) / view.zoom - NODE_W / 2;

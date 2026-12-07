@@ -3,7 +3,7 @@
   import { type Args, type Key, parts } from "./index.ts";
 
   /**
-   * A message with parts the screen draws: `<Rich id="x.y">{#snippet command()}<code>zorix serve</code>{/snippet}</Rich>` puts the
+   * A message with parts the screen draws: `<Rich id="x.y">{#snippet command()}<code>ranzip serve</code>{/snippet}</Rich>` puts the
    * snippet where the sentence says `{command}`. The whole sentence stays one message, so a translation orders it as its language does.
    */
   let { id, args, ...slots }: { id: Key; args?: Args; [slot: string]: unknown } = $props();

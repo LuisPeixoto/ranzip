@@ -54,11 +54,11 @@ pub async fn workflow_settings_set(
     if let Some(old) = host.take() {
         old.shutdown().await;
     }
-    let tickers = || -> Vec<Arc<dyn zorix_workflows::host::Ticker>> {
+    let tickers = || -> Vec<Arc<dyn ranzip_workflows::host::Ticker>> {
         vec![
-            zorix_projects::runtime::ticker(&services.projects),
-            zorix_workforce::runtime::ticker(&services.workforce),
-            zorix_work::runtime::ticker(&services.work),
+            ranzip_projects::runtime::ticker(&services.projects),
+            ranzip_workforce::runtime::ticker(&services.workforce),
+            ranzip_work::runtime::ticker(&services.work),
         ]
     };
     let started = services.workflows.start_host_with(services.secrets.clone(), listen, tickers()).await;
@@ -83,15 +83,15 @@ pub async fn workflow_settings_set(
 // ---------------------------------------------------------------------------------------------------------------------
 // The workflows screens
 
-use serde::Deserialize;
-use zorix_core::TemplateWords;
-use zorix_core::{
+use ranzip_core::TemplateWords;
+use ranzip_core::{
     Confirm, Timestamp, WaitId, Workflow, WorkflowErase, WorkflowId, WorkflowRun, WorkflowRunId, WorkflowSlug,
     WorkflowSpec, WorkflowStore, WorkflowWait,
 };
-use zorix_workflows::{
+use ranzip_workflows::{
     Card, Decision, DiffLine, Figures, Imported, Missing, StartRequest, StepHistory, Template, Verdict, WorkflowUses,
 };
+use serde::Deserialize;
 
 fn text(error: impl IntoUi) -> UiError {
     error.into_ui()
@@ -310,7 +310,7 @@ pub async fn workflow_import(state: State<'_, AppState>, contents: String) -> Re
 
 #[tauri::command]
 pub async fn workflow_templates() -> Result<Vec<Template>, UiError> {
-    Ok(zorix_workflows::WorkflowService::templates())
+    Ok(ranzip_workflows::WorkflowService::templates())
 }
 
 /// A starter added, with what it needs that is not here yet.
@@ -365,14 +365,17 @@ pub async fn workflow_diff(
 ) -> Result<Vec<DiffLine>, UiError> {
     let services = state.services()?;
     let id = id_of(&id)?;
-    Ok(zorix_workflows::WorkflowService::diff(&spec_of(services, id, &from).await?, &spec_of(services, id, &to).await?))
+    Ok(ranzip_workflows::WorkflowService::diff(
+        &spec_of(services, id, &from).await?,
+        &spec_of(services, id, &to).await?,
+    ))
 }
 
 /// A definition as readable lines, for the two sides of a comparison.
 #[tauri::command]
 pub async fn workflow_outline(state: State<'_, AppState>, id: String, which: String) -> Result<String, UiError> {
     let services = state.services()?;
-    Ok(zorix_workflows::WorkflowService::outline(&spec_of(services, id_of(&id)?, &which).await?))
+    Ok(ranzip_workflows::WorkflowService::outline(&spec_of(services, id_of(&id)?, &which).await?))
 }
 
 /// What starts a run by hand.
@@ -517,7 +520,7 @@ pub async fn workflow_webhook(state: State<'_, AppState>, id: String, reset: boo
     let host = host.as_ref().ok_or("The workflow host is not running.")?;
     let secret = if reset { host.reset_webhook_token(id).await } else { host.webhook_token(id).await }.map_err(text)?;
     let signed =
-        workflow.draft.triggers().any(|t| matches!(t.kind, zorix_core::StepKind::Webhook { signed: true, .. }));
+        workflow.draft.triggers().any(|t| matches!(t.kind, ranzip_core::StepKind::Webhook { signed: true, .. }));
     let signing_secret = if signed { Some(host.signing_secret(id).await.map_err(text)?) } else { None };
     let settings = Settings::load(&state.home);
     let address = host.webhook_addr().map(|a| a.to_string()).unwrap_or(settings.webhook_address);

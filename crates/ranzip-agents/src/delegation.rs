@@ -1,0 +1,337 @@
+//! The planner behind `agents.delegate` (ADR-0029 to ADR-0031): who may be asked, what the child may do and spend, and what it is
+//! told. The runtime only runs what is planned here.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use ranzip_core::{
+    Action, AgentStore, DelegateRequest, DelegateTask, DelegationPlanner, EVAL_LABEL, Execution, Grants, Limits,
+    MAX_DEPTH, Permission, PlanContext, PlannedChild, workspace_grant,
+};
+use serde_json::json;
+
+use crate::runner::{AgentAsk, ModelResolver, RunnerError, prepare};
+
+/// Plans delegation to the agents in a store.
+pub struct AgentPlanner {
+    store: Arc<dyn AgentStore>,
+    resolver: Arc<dyn ModelResolver>,
+}
+
+impl AgentPlanner {
+    /// A planner that finds agents in `store` and resolves models with `resolver`.
+    pub fn new(store: Arc<dyn AgentStore>, resolver: Arc<dyn ModelResolver>) -> Self {
+        Self { store, resolver }
+    }
+}
+
+/// The agents a run may ask, from its grants (`Execute agent:SLUG` and `agent:*`).
+fn askable(grants: &Grants) -> Vec<String> {
+    let mut names: Vec<String> = grants
+        .iter()
+        .filter(|p| p.action == Action::Execute)
+        .filter_map(|p| p.resource.strip_prefix("agent:").map(str::to_string))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The share of one task: what is left of a limit once `used` is gone, split by weight. `None` when there is no limit. Nothing
+/// is shared out that is not there: when a task would get nothing, the delegation is refused.
+fn share(limit: Option<u64>, used: u64, weight: u64, total: u64) -> Result<Option<u64>, String> {
+    let Some(limit) = limit else { return Ok(None) };
+    let left = limit.saturating_sub(used);
+    if left == 0 {
+        return Err("The budget for this work is used up, so nothing more can be delegated.".into());
+    }
+    let each = (u128::from(left) * u128::from(weight) / u128::from(total.max(1))) as u64;
+    if each == 0 {
+        return Err("There is not enough budget left to share between these tasks. Ask for fewer.".into());
+    }
+    Ok(Some(each))
+}
+
+/// The limits each child gets (ADR-0030, ADR-0058): its share, by the weight of its task, of the tool calls, tokens and money
+/// the parent has left, and the parent's remaining steps and time. Time is not split because children run side by side; what the
+/// longest of them used is taken from the parent's when they finish. The agent's own limits still apply on top.
+pub fn child_limits(parent: &Execution, weights: &[u32]) -> Result<Vec<Limits>, String> {
+    let n = weights.len().max(1);
+    let total: u64 = weights.iter().map(|w| u64::from(*w)).sum();
+    let own = &parent.limits;
+    let tool_calls_left = u64::from(own.max_tool_calls.saturating_sub(parent.tool_calls_requested));
+    if tool_calls_left == 0 {
+        return Err("This run has used all its tool calls, so nothing more can be delegated.".into());
+    }
+    let steps_left = own.max_iterations.saturating_sub(parent.iteration);
+    if steps_left == 0 {
+        return Err("This run has used all its steps, so nothing more can be delegated.".into());
+    }
+    let active_left = own.max_active_ms.saturating_sub(parent.active_ms);
+    if active_left == 0 {
+        return Err("This run has used all its time, so nothing more can be delegated.".into());
+    }
+    weights
+        .iter()
+        .map(|weight| {
+            let weight = u64::from(*weight);
+            let tool_calls = share(Some(tool_calls_left), 0, weight, total)
+                .map_err(|_| {
+                    format!("This run has {tool_calls_left} tool calls left, not enough to share between {n} tasks. Ask for fewer.")
+                })?
+                .unwrap_or(0);
+            Ok(Limits {
+                max_iterations: steps_left,
+                max_tool_calls: tool_calls.min(u64::from(u32::MAX)) as u32,
+                max_total_tokens: share(own.max_total_tokens, parent.usage.total_tokens(), weight, total)?,
+                max_cost_micros: share(own.max_cost_micros, parent.usage.cost_micros, weight, total)?,
+                max_active_ms: active_left,
+                model_timeout_ms: own.model_timeout_ms,
+                max_model_attempts: own.max_model_attempts,
+                max_validation_retries: own.max_validation_retries,
+            })
+        })
+        .collect()
+}
+
+/// Narrow the workspace reads of `grants` to the patterns the task named: each read stays only as far as a pattern covers it.
+pub fn narrow_reads(grants: Grants, files: &[String]) -> Result<Grants, String> {
+    if files.is_empty() {
+        return Ok(grants);
+    }
+    let wanted: Vec<Permission> = files.iter().map(|f| workspace_grant(Action::Read, f)).collect::<Result<_, _>>()?;
+    let mut kept: Vec<Permission> = Vec::new();
+    for permission in grants.iter() {
+        if permission.action != Action::Read || !permission.resource.starts_with("workspace:") {
+            kept.push(permission.clone());
+            continue;
+        }
+        for narrower in &wanted {
+            if narrower.covers(permission) {
+                kept.push(permission.clone());
+            } else if permission.covers(narrower) {
+                kept.push(narrower.clone());
+            }
+        }
+    }
+    Ok(Grants::new(kept))
+}
+
+#[async_trait]
+impl DelegationPlanner for AgentPlanner {
+    async fn plan(&self, context: PlanContext<'_>, request: &DelegateRequest) -> Result<Vec<PlannedChild>, String> {
+        let parent = context.parent;
+        let tenant = &parent.tenant;
+        let weights: Vec<u32> = request.tasks.iter().map(|t| t.weight.unwrap_or(1)).collect();
+        let limits = child_limits(parent, &weights)?;
+        if let Some(envelope) = &parent.envelope
+            && request.tasks.len() > envelope.max_agents as usize
+        {
+            return Err(format!(
+                "This work allows {} agents at once, and {} were asked for. Ask fewer at a time.",
+                envelope.max_agents,
+                request.tasks.len()
+            ));
+        }
+        let allowed_to_ask = askable(&parent.grants);
+        // The agents already in this chain of work: asking one of them again would loop.
+        let mut chain: Vec<String> = parent.agent.iter().map(|a| a.slug.to_string()).collect();
+        chain.extend(context.ancestors.iter().filter_map(|e| e.agent.as_ref()).map(|a| a.slug.to_string()));
+
+        let mut planned = Vec::with_capacity(request.tasks.len());
+        for (task, limits) in request.tasks.iter().zip(limits) {
+            let slug = task.agent.trim();
+            let may = parent.grants.allows(&Permission::new(Action::Execute, format!("agent:{slug}")));
+            if !may {
+                return Err(if allowed_to_ask.is_empty() {
+                    format!("You may not ask {slug}: no agent is open to you in this run.")
+                } else {
+                    format!("You may not ask {slug}. You may ask: {}.", allowed_to_ask.join(", "))
+                });
+            }
+            if let Some(envelope) = &parent.envelope
+                && !envelope.allows_agent(slug)
+            {
+                return Err(format!("{slug} is not one of the agents this work may use."));
+            }
+            if chain.iter().any(|c| c == slug) {
+                return Err(format!(
+                    "{slug} is already part of this chain of work ({}), so asking it again would loop.",
+                    chain.join(" → ")
+                ));
+            }
+            let parsed = ranzip_core::AgentSlug::new(slug).map_err(|_| format!("“{slug}” is not an agent's name."))?;
+            let agent = self
+                .store
+                .agent_by_slug(tenant, &parsed)
+                .await
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| format!("There is no agent called {slug}."))?;
+            if agent.archived {
+                return Err(format!("{slug} is archived and cannot be asked."));
+            }
+            let version = self
+                .store
+                .version(tenant, agent.id, agent.current_version)
+                .await
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| format!("The newest version of {slug} is missing."))?;
+
+            // The parent's own list of models holds for everything below it, so every model the child might fall back to is checked.
+            let model = version.spec.models.default.clone();
+            if let Some(binding) = &parent.agent {
+                let candidates = self.resolver.candidates(&model).map_err(|e| e.to_string())?;
+                if let Some((provider, name)) = candidates.iter().find(|(p, n)| !binding.allows_model(p.as_deref(), n))
+                {
+                    return Err(format!(
+                        "{slug} would use {}{name}, which {} is not allowed to use, so the work cannot be handed over.",
+                        provider.as_ref().map(|p| format!("{p}/")).unwrap_or_default(),
+                        binding.slug
+                    ));
+                }
+            }
+
+            let mut metadata = std::collections::BTreeMap::new();
+            if let Some(by) = &parent.agent {
+                metadata.insert("delegated_by".to_string(), by.slug.to_string());
+            }
+            // An evaluation's label is inherited, so a sub-run is never recorded as past work either.
+            if let Some(label) = parent.request.metadata.get(EVAL_LABEL) {
+                metadata.insert(EVAL_LABEL.to_string(), label.clone());
+            }
+            let ask = AgentAsk {
+                prompt: task.task.clone(),
+                input: handoff(task),
+                // The parent's grants, memory and limits only narrow what the child agent has.
+                narrow: Some(parent.grants.clone()),
+                limits: Some(limits),
+                // It may take back what its siblings leave, up to what its agent allows.
+                borrows: true,
+                memory: Some(parent.memory),
+                models: parent.agent.as_ref().map(|a| a.allowed_models.clone()),
+                workspace: parent.workspace.clone(),
+                // The envelope goes down unchanged: a child can never be freer than the work it belongs to.
+                envelope: parent.envelope.clone(),
+                metadata,
+                parent: Some(parent.id),
+                root: Some(parent.root.unwrap_or(parent.id)),
+                depth: parent.depth + 1,
+                // An evaluation is isolated from what agents remember, all the way down.
+                agent_memory: parent.request.metadata.contains_key(EVAL_LABEL).then_some(false),
+                // A delegated child runs at the level of the run that asked it, never freer (ADR-0039, ADR-0083). A run that
+                // is no agent's asks as an agent with no permissions does.
+                autonomy: parent.agent.as_ref().and_then(|a| a.autonomy.clone()),
+                bounds: parent.agent.as_ref().map(|a| a.bounds_below()).unwrap_or_else(|| vec![None]),
+                ..AgentAsk::default()
+            };
+            let mut new = prepare(&agent, &version, ask, &*self.store, &*self.resolver).await.map_err(|e| match e {
+                RunnerError::Refused(why) | RunnerError::Store(why) => why,
+            })?;
+            new.grants = narrow_reads(new.grants, &task.files)?;
+            if task.expected_output.is_some() {
+                new.request.expected_output = task.expected_output.clone();
+            }
+            if new.depth > MAX_DEPTH {
+                return Err("Delegation is nested too deep.".into());
+            }
+            planned.push(PlannedChild { task: task.clone(), new });
+        }
+        Ok(planned)
+    }
+}
+
+/// The data that goes with a task: the input the caller sent, and its notes.
+fn handoff(task: &DelegateTask) -> Option<serde_json::Value> {
+    match (&task.input, task.context.is_empty()) {
+        (None, true) => None,
+        (input, true) => input.clone(),
+        (input, false) => Some(json!({ "input": input, "notes": task.context })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_are_narrowed_to_the_patterns_a_task_names() {
+        let wide = Grants::none()
+            .with(workspace_grant(Action::Read, "*").unwrap())
+            .with(Permission::use_tool("files.read"))
+            .with(workspace_grant(Action::Write, "out/*").unwrap());
+        let narrowed = narrow_reads(wide.clone(), &["docs/*".into()]).unwrap();
+        assert!(narrowed.allows(&workspace_grant(Action::Read, "docs/a.md").unwrap()));
+        assert!(!narrowed.allows(&workspace_grant(Action::Read, "src/a.rs").unwrap()), "outside the named pattern");
+        assert!(narrowed.allows(&Permission::use_tool("files.read")), "other grants are untouched");
+        assert!(narrowed.allows(&workspace_grant(Action::Write, "out/x").unwrap()));
+        // No patterns named: nothing changes. A pattern the parent never had adds nothing.
+        assert_eq!(narrow_reads(wide.clone(), &[]).unwrap().iter().count(), wide.iter().count());
+        let tight = Grants::none().with(workspace_grant(Action::Read, "docs/*").unwrap());
+        let still = narrow_reads(tight, &["src/*".into()]).unwrap();
+        assert!(!still.allows(&workspace_grant(Action::Read, "src/a.rs").unwrap()));
+        assert!(!still.allows(&workspace_grant(Action::Read, "docs/a.md").unwrap()));
+    }
+
+    #[test]
+    fn a_limit_is_shared_by_weight_and_the_budget_cannot_be_spent_twice() {
+        assert_eq!(share(Some(1_000), 200, 1, 4), Ok(Some(200)));
+        assert_eq!(share(Some(1_000), 200, 3, 4), Ok(Some(600)));
+        assert!(share(Some(3), 0, 1, 8).unwrap_err().contains("not enough"));
+        assert_eq!(share(Some(8), 0, 1, 8), Ok(Some(1)));
+        assert_eq!(share(None, 500, 1, 4), Ok(None));
+        assert!(share(Some(100), 100, 1, 2).unwrap_err().contains("used up"));
+        // Whatever the weights, the shares never add up to more than there is.
+        for weights in [[1, 1, 1], [10, 1, 1], [3, 7, 9]] {
+            let total: u64 = weights.iter().sum();
+            for left in [27_u64, 100, 1_001] {
+                let given: u64 = weights.iter().filter_map(|w| share(Some(left), 0, *w, total).ok().flatten()).sum();
+                assert!(given <= left, "{weights:?} of {left} gave {given}");
+            }
+        }
+    }
+
+    #[test]
+    fn what_is_left_is_never_shared_out_twice() {
+        let new = ranzip_core::NewExecution::default();
+        let mut parent = Execution::new(ranzip_core::ExecutionId::new(), new, ranzip_core::Timestamp(0));
+        parent.limits = Limits { max_iterations: 10, max_tool_calls: 5, max_active_ms: 1_000, ..Limits::default() };
+        parent.limits.max_cost_micros = Some(3);
+        parent.iteration = 4;
+        parent.active_ms = 400;
+        parent.tool_calls_requested = 1;
+        let each = child_limits(&parent, &[1, 1]).unwrap().remove(0);
+        assert_eq!(
+            (each.max_iterations, each.max_active_ms),
+            (6, 600),
+            "what the parent has left, not its whole limits"
+        );
+        assert_eq!((each.max_tool_calls, each.max_cost_micros), (2, Some(1)));
+        // Four tool calls cannot be shared by eight children without giving out eight.
+        let why = child_limits(&parent, &[1; 8]).unwrap_err();
+        assert!(why.contains("tool calls") && why.contains('8'), "{why}");
+        parent.tool_calls_requested = 0;
+        parent.limits.max_tool_calls = 100;
+        let why = child_limits(&parent, &[1; 4]).unwrap_err();
+        assert!(why.contains("budget"), "3 micro-dollars cannot be shared by 4: {why}");
+        parent.limits.max_cost_micros = None;
+        parent.iteration = 10;
+        assert!(child_limits(&parent, &[1]).unwrap_err().contains("steps"));
+    }
+
+    #[test]
+    fn the_handoff_carries_input_and_notes_only_when_there_are_some() {
+        let task = |input: Option<serde_json::Value>, notes: &[&str]| DelegateTask {
+            agent: "a".into(),
+            task: "t".into(),
+            input,
+            expected_output: None,
+            context: notes.iter().map(|n| n.to_string()).collect(),
+            files: vec![],
+            weight: None,
+        };
+        assert_eq!(handoff(&task(None, &[])), None);
+        assert_eq!(handoff(&task(Some(json!({"a": 1})), &[])), Some(json!({"a": 1})));
+        assert_eq!(handoff(&task(Some(json!(1)), &["note"])), Some(json!({"input": 1, "notes": ["note"]})));
+        assert_eq!(handoff(&task(None, &["only a note"])), Some(json!({"input": null, "notes": ["only a note"]})));
+    }
+}

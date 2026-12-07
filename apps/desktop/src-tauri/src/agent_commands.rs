@@ -8,23 +8,23 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::StreamExt;
-use serde::{Deserialize, Serialize};
-use tauri::State;
-use tauri::ipc::Channel;
-use tokio_util::sync::CancellationToken;
-use zorix_agents::diff::Change as Line;
-use zorix_agents::evals::{EvalOptions, Evaluator, compare};
-use zorix_agents::{AgentAsk, AgentCard};
-use zorix_core::TemplateWords;
-use zorix_core::{
+use ranzip_agents::diff::Change as Line;
+use ranzip_agents::evals::{EvalOptions, Evaluator, compare};
+use ranzip_agents::{AgentAsk, AgentCard};
+use ranzip_core::TemplateWords;
+use ranzip_core::{
     Agent, AgentConversation, AgentSlug, AgentSpec, AgentStore, AgentVersion, Approval, ConversationId, EraseReport,
     EvalCase, EvalRun, EvalRunId, Execution, ExecutionEngine, ExecutionId, ListFilter, LiveEvent, SkillRecord,
     StoredCase, ToolCallRecord, conversation_title,
 };
-use zorix_hub::access::{AccessCatalog, AccessReview};
-use zorix_hub::agents::{AgentDeleted, AgentPlaces, AgentUses, DeleteAgent};
-use zorix_hub::draft::DraftedAgent;
-use zorix_store::EraseOptions;
+use ranzip_hub::access::{AccessCatalog, AccessReview};
+use ranzip_hub::agents::{AgentDeleted, AgentPlaces, AgentUses, DeleteAgent};
+use ranzip_hub::draft::DraftedAgent;
+use ranzip_store::EraseOptions;
+use serde::{Deserialize, Serialize};
+use tauri::State;
+use tauri::ipc::Channel;
+use tokio_util::sync::CancellationToken;
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{IntoUi, UiError};
@@ -82,8 +82,8 @@ pub struct Saved {
     changed: bool,
 }
 
-impl From<zorix_hub::agents::Imported> for Saved {
-    fn from(i: zorix_hub::agents::Imported) -> Self {
+impl From<ranzip_hub::agents::Imported> for Saved {
+    fn from(i: ranzip_hub::agents::Imported) -> Self {
         Saved { slug: i.agent.slug.to_string(), version: i.version.version, created: i.created, changed: i.changed }
     }
 }
@@ -130,17 +130,17 @@ pub async fn agent_duplicate(
 pub async fn picture_put(state: State<'_, AppState>, data: String) -> Result<String, UiError> {
     let services = services(&state)?;
     let too_large = || {
-        zorix_core::Error::Refused(Box::new(zorix_core::Reason::new(
+        ranzip_core::Error::Refused(Box::new(ranzip_core::Reason::new(
             "picture.too_large",
-            [("max", (zorix_core::MAX_PICTURE_BYTES / 1024).to_string())],
+            [("max", (ranzip_core::MAX_PICTURE_BYTES / 1024).to_string())],
         )))
     };
-    if data.len() > zorix_core::MAX_PICTURE_BYTES.div_ceil(3) * 4 {
+    if data.len() > ranzip_core::MAX_PICTURE_BYTES.div_ceil(3) * 4 {
         return Err(text(too_large()));
     }
     let bytes = STANDARD
         .decode(data)
-        .map_err(|_| text(zorix_core::Error::Refused(Box::new(zorix_core::Reason::new("picture.kind", [])))))?;
+        .map_err(|_| text(ranzip_core::Error::Refused(Box::new(ranzip_core::Reason::new("picture.kind", [])))))?;
     services.hub.put_picture(bytes).await.map_err(text)
 }
 
@@ -162,7 +162,7 @@ pub struct Choice {
 #[derive(Serialize)]
 pub struct ConnectionChoice {
     name: String,
-    kind: zorix_core::ConnectionKind,
+    kind: ranzip_core::ConnectionKind,
 }
 
 /// Everything the access editor offers to choose from.
@@ -203,7 +203,7 @@ pub async fn agent_access_review(state: State<'_, AppState>, spec: AgentSpec) ->
 /// How to write an access entry that cannot be read, or nothing when it can.
 #[tauri::command]
 pub fn agent_access_check(entry: String) -> Option<String> {
-    zorix_core::access::compile_entry(&entry).err()
+    ranzip_core::access::compile_entry(&entry).err()
 }
 
 #[tauri::command]
@@ -376,7 +376,7 @@ pub struct SkillPackagesView {
     present: bool,
 }
 
-fn packages_view(state: zorix_hub::agents::SkillPackagesState) -> SkillPackagesView {
+fn packages_view(state: ranzip_hub::agents::SkillPackagesState) -> SkillPackagesView {
     SkillPackagesView {
         approved_at: state.approval.as_ref().map(|a| a.at.millis()),
         approved_by: state.approval.map(|a| a.by),
@@ -435,7 +435,7 @@ pub async fn eval_put_case(state: State<'_, AppState>, slug: String, case: EvalC
     let services = services(&state)?;
     case.validate().map_err(text)?;
     let (agent, _) = services.hub.agent(&slug).await.map_err(text)?;
-    let now = zorix_core::Clock::now(&zorix_core::SystemClock);
+    let now = ranzip_core::Clock::now(&ranzip_core::SystemClock);
     services.hub.agents.put_eval_case(&services.tenant, agent.id, case, now).await.map_err(text)
 }
 
@@ -454,7 +454,7 @@ pub async fn eval_remove_case(state: State<'_, AppState>, slug: String, name: St
 #[tauri::command]
 pub async fn eval_collect(state: State<'_, AppState>, id: String) -> Result<EvalRun, UiError> {
     let services = services(&state)?;
-    let id: zorix_core::EvalRunId = id.parse().map_err(text)?;
+    let id: ranzip_core::EvalRunId = id.parse().map_err(text)?;
     let evaluator = Evaluator {
         engine: std::sync::Arc::new(services.engine.clone()),
         store: services.hub.agents.clone(),
@@ -519,7 +519,7 @@ pub async fn eval_start(state: State<'_, AppState>, request: StartEval) -> Resul
         }
         running.insert(request.slug.clone(), cancel.clone());
     }
-    let judge: Arc<dyn zorix_core::ModelGateway> = services.router.clone();
+    let judge: Arc<dyn ranzip_core::ModelGateway> = services.router.clone();
     let engine: Arc<dyn ExecutionEngine> = Arc::new(services.engine.clone());
     let evaluator =
         Evaluator { engine, store: services.hub.agents.clone(), resolver: services.router.clone(), judge: Some(judge) };
@@ -648,12 +648,12 @@ pub struct AskMemory {
 pub async fn agent_ask(state: State<'_, AppState>, request: AskAgent) -> Result<Execution, UiError> {
     let services = services(&state)?;
     let conversation = match request.conversation.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
-        Some(id) => zorix_core::ConversationId::new(id).map_err(text)?,
+        Some(id) => ranzip_core::ConversationId::new(id).map_err(text)?,
         None => {
-            zorix_core::ConversationId::new(format!("chat-{}", &ExecutionId::new().to_string()[24..])).map_err(text)?
+            ranzip_core::ConversationId::new(format!("chat-{}", &ExecutionId::new().to_string()[24..])).map_err(text)?
         }
     };
-    let mut narrower = zorix_core::Limits::default();
+    let mut narrower = ranzip_core::Limits::default();
     let mut limited = false;
     if let Some(micros) = request.max_cost_micros.filter(|m| *m > 0) {
         narrower.max_cost_micros = Some(micros);
@@ -679,11 +679,11 @@ pub async fn agent_ask(state: State<'_, AppState>, request: AskAgent) -> Result<
         model: request.model.map(|m| m.trim().to_string()).filter(|m| !m.is_empty()),
         conversation: Some(conversation),
         from_person: true,
-        memory: request.memory.map(|m| zorix_core::MemoryOptions {
+        memory: request.memory.map(|m| ranzip_core::MemoryOptions {
             conversation: m.conversation,
             long_term: m.long_term,
-            knowledge: if m.knowledge { zorix_core::RecallMode::Auto } else { zorix_core::RecallMode::Off },
-            operations: if m.operations { zorix_core::RecallMode::Auto } else { zorix_core::RecallMode::Off },
+            knowledge: if m.knowledge { ranzip_core::RecallMode::Auto } else { ranzip_core::RecallMode::Off },
+            operations: if m.operations { ranzip_core::RecallMode::Auto } else { ranzip_core::RecallMode::Off },
         }),
         ..AgentAsk::default()
     };
@@ -764,7 +764,7 @@ pub async fn thread_runs(
     let services = services(&state)?;
     let (agent, _) = services.hub.agent(&slug).await.map_err(text)?;
     let filter = ListFilter {
-        conversation: Some(zorix_core::ConversationId::new(conversation).map_err(text)?),
+        conversation: Some(ranzip_core::ConversationId::new(conversation).map_err(text)?),
         agent: Some(agent.id),
         limit: 100,
         ..ListFilter::default()
@@ -852,8 +852,8 @@ pub async fn run_tree(state: State<'_, AppState>, id: String) -> Result<Vec<Exec
 
 /// The notes the runs of this run's tree share.
 #[tauri::command]
-pub async fn tree_notes(state: State<'_, AppState>, id: String) -> Result<Vec<zorix_core::TreeNote>, UiError> {
-    use zorix_core::ScratchStore;
+pub async fn tree_notes(state: State<'_, AppState>, id: String) -> Result<Vec<ranzip_core::TreeNote>, UiError> {
+    use ranzip_core::ScratchStore;
     let services = services(&state)?;
     let id: ExecutionId = id.parse().map_err(text)?;
     let run = services.engine.get(&services.tenant, id).await.map_err(text)?;
@@ -862,7 +862,7 @@ pub async fn tree_notes(state: State<'_, AppState>, id: String) -> Result<Vec<zo
 
 /// The approvals that wait for a person anywhere below an execution, with the execution that asked.
 #[tauri::command]
-pub async fn tree_approvals(state: State<'_, AppState>, id: String) -> Result<Vec<zorix_core::TreeApproval>, UiError> {
+pub async fn tree_approvals(state: State<'_, AppState>, id: String) -> Result<Vec<ranzip_core::TreeApproval>, UiError> {
     let services = services(&state)?;
     services.engine.pending_in_tree(&services.tenant, id.parse::<ExecutionId>().map_err(text)?).await.map_err(text)
 }
@@ -889,14 +889,14 @@ pub async fn sub_run_counts(
 /// A team with the agents it names, as the screens show it.
 #[derive(Serialize)]
 pub struct TeamView {
-    team: zorix_core::Team,
+    team: ranzip_core::Team,
     lead: Option<AgentCard>,
     members: Vec<AgentCard>,
     missing: Vec<String>,
 }
 
-impl From<zorix_hub::teams::TeamCard> for TeamView {
-    fn from(c: zorix_hub::teams::TeamCard) -> Self {
+impl From<ranzip_hub::teams::TeamCard> for TeamView {
+    fn from(c: ranzip_hub::teams::TeamCard) -> Self {
         TeamView { team: c.team, lead: c.lead, members: c.members, missing: c.missing }
     }
 }
@@ -928,10 +928,10 @@ pub struct SaveTeam {
 pub async fn team_save(state: State<'_, AppState>, team: SaveTeam) -> Result<TeamView, UiError> {
     let services = services(&state)?;
     let slug = |s: &str| {
-        zorix_core::AgentSlug::new(s)
-            .map_err(|_| text(zorix_hub::HubError::coded("agent.slug_invalid", [("value", s.to_string())])))
+        ranzip_core::AgentSlug::new(s)
+            .map_err(|_| text(ranzip_hub::HubError::coded("agent.slug_invalid", [("value", s.to_string())])))
     };
-    let mut avatar = zorix_core::Avatar::default();
+    let mut avatar = ranzip_core::Avatar::default();
     if let Some(emoji) = team.emoji.filter(|e| !e.trim().is_empty()) {
         avatar.emoji = emoji;
     }
@@ -939,7 +939,7 @@ pub async fn team_save(state: State<'_, AppState>, team: SaveTeam) -> Result<Tea
         avatar.color = color;
     }
     avatar.image = team.image.filter(|hash| !hash.is_empty());
-    let record = zorix_core::Team {
+    let record = ranzip_core::Team {
         tenant: services.tenant.clone(),
         slug: slug(&team.slug)?,
         name: team.name,
@@ -947,14 +947,14 @@ pub async fn team_save(state: State<'_, AppState>, team: SaveTeam) -> Result<Tea
         avatar,
         lead: slug(&team.lead)?,
         members: team.members.iter().map(|m| slug(m)).collect::<Result<_, _>>()?,
-        updated_at: zorix_core::Timestamp(0),
+        updated_at: ranzip_core::Timestamp(0),
         version: 1,
     };
     services.hub.save_team(record).await.map(Into::into).map_err(text)
 }
 
 #[tauri::command]
-pub async fn team_versions(state: State<'_, AppState>, slug: String) -> Result<Vec<zorix_core::TeamVersion>, UiError> {
+pub async fn team_versions(state: State<'_, AppState>, slug: String) -> Result<Vec<ranzip_core::TeamVersion>, UiError> {
     services(&state)?.hub.team_history(&slug).await.map_err(text)
 }
 

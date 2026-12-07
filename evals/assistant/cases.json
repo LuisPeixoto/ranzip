@@ -1,5 +1,5 @@
 {
- "about": "What a good plan has and lacks, for the assistant's evaluations (ADR-0090). Each case names the plan a person asked for; `needs` says which operations must appear (one of each group), which must not, and which the platform must mark as asking again; `reference` is a plan that meets it and `bad` one that does not. The grader (crates/zorix-assistant/tests/evals.rs) proves both against the real plan checks, and the same grader can read the plan a real model proposed (`zorix plan show ID --json`).",
+ "about": "What a good plan has and lacks, for the assistant's evaluations (ADR-0090). Each case names the plan a person asked for; `needs` says which operations must appear (one of each group), which must not, and which the platform must mark as asking again; `reference` is a plan that meets it and `bad` one that does not. The grader (crates/ranzip-assistant/tests/evals.rs) proves both against the real plan checks, and the same grader can read the plan a real model proposed (`ranzip plan show ID --json`).",
  "cases": [
   {
    "id": "team-for-a-product",

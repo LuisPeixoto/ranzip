@@ -1,6 +1,6 @@
 [package]
-name = "zorix-desktop"
-description = "ZORIX desktop app"
+name = "ranzip-desktop"
+description = "Ranzip desktop app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,35 +10,35 @@ rust-version.workspace = true
 publish.workspace = true
 
 [lib]
-name = "zorix_desktop_lib"
+name = "ranzip_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "zorix-desktop"
+name = "ranzip-desktop"
 path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-zorix-core.workspace = true
-zorix-runtime.workspace = true
-zorix-store.workspace = true
-zorix-sim.workspace = true
-zorix-tools.workspace = true
-zorix-connect.workspace = true
-zorix-providers.workspace = true
-zorix-memory.workspace = true
-zorix-hub.workspace = true
-zorix-agents.workspace = true
-zorix-assistant.workspace = true
-zorix-mcp.workspace = true
-zorix-sandbox.workspace = true
-zorix-integrations.workspace = true
-zorix-workflows.workspace = true
-zorix-projects.workspace = true
-zorix-work.workspace = true
-zorix-workforce.workspace = true
+ranzip-core.workspace = true
+ranzip-runtime.workspace = true
+ranzip-store.workspace = true
+ranzip-sim.workspace = true
+ranzip-tools.workspace = true
+ranzip-connect.workspace = true
+ranzip-providers.workspace = true
+ranzip-memory.workspace = true
+ranzip-hub.workspace = true
+ranzip-agents.workspace = true
+ranzip-assistant.workspace = true
+ranzip-mcp.workspace = true
+ranzip-sandbox.workspace = true
+ranzip-integrations.workspace = true
+ranzip-workflows.workspace = true
+ranzip-projects.workspace = true
+ranzip-work.workspace = true
+ranzip-workforce.workspace = true
 futures-util.workspace = true
 parking_lot.workspace = true
 serde.workspace = true

@@ -54,7 +54,7 @@ class ThemeStore {
     this.#apply();
   }
 
-  /** Show a theme without remembering it (for screenshots: `ZORIX_START_VIEW=memory@dark`). */
+  /** Show a theme without remembering it (for screenshots: `RANZIP_START_VIEW=memory@dark`). */
   preview(mode: Mode): void {
     this.mode = mode;
     this.#apply();

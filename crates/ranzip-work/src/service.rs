@@ -1,0 +1,1012 @@
+//! The service of the work: it makes a piece of work and its copy of the repository, runs it in rounds, follows each round to its end,
+//! decides what comes next inside the envelope, and takes questions, answers, pauses and a wider envelope from a person (ADR-0092).
+//!
+//! Every change to a piece of work is made on a fresh read and written with its revision, so the app and `ranzip serve` can both have it
+//! open, and a tool that records progress while the ticker settles a round never loses either. What a model says about its own work
+//! is a claim; what is kept as proof is read from the record of the runs.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use parking_lot::Mutex;
+use ranzip_agents::ModelResolver;
+use ranzip_core::{
+    Activity, Clock, ConversationId, Envelope, Error, Evidence, ExecutionEngine, ExecutionId, ExecutionState,
+    FailureKind, Limits, MemoryOptions, NewExecution, NewWork, PlanId, RecallMode, Result, RoundOutcome, RoundState,
+    TaskRequest, TenantId, Timestamp, ToolCallStatus, ToolError, Work, WorkDeliverable, WorkEvent, WorkEventKind,
+    WorkFilter, WorkId, WorkKind, WorkStatus, WorkStore, Workspace,
+};
+use ranzip_sandbox::ExecConfig;
+use ranzip_tools::copy;
+use serde_json::{Value, json};
+use tokio_util::sync::CancellationToken;
+
+use crate::coordinator;
+
+/// The most time a single round may work, in milliseconds, whatever the envelope has left.
+const ROUND_MS: u64 = 2 * 60 * 60 * 1000;
+/// How long one model call may take, in milliseconds.
+const MODEL_MS: u64 = 180_000;
+/// Rounds that fail one after the other before a person is asked.
+const FAILURES_IN_A_ROW: usize = 3;
+/// Rounds that change nothing one after the other before a person is asked.
+const IDLE_IN_A_ROW: usize = 2;
+/// How many times a write is tried again when somebody else wrote first.
+const TRIES: u32 = 6;
+/// How long the first retry of a failed round waits, in milliseconds; each one waits twice as long, up to ten minutes.
+const BACKOFF_MS: u64 = 30_000;
+const MAX_BACKOFF_MS: u64 = 600_000;
+
+/// What the person chose for the coordinator.
+#[derive(Clone, Debug)]
+pub struct WorkSettings {
+    /// The model the coordinator runs on. The default model when there is none.
+    pub model: Option<String>,
+    /// The most steps of a round.
+    pub max_iterations: u32,
+}
+
+impl Default for WorkSettings {
+    fn default() -> Self {
+        Self { model: None, max_iterations: 200 }
+    }
+}
+
+/// Where lessons of earlier work come from and go to. A lesson is proposed and waits for a person.
+#[async_trait::async_trait]
+pub trait Lessons: Send + Sync {
+    /// The lessons a person approved for work on this repository, with their age, oldest information last.
+    async fn approved(&self, repository: Option<&str>) -> Vec<String>;
+    /// Propose a lesson. It is kept for a person to review and is not trusted until then.
+    async fn propose(&self, work: &Work, round: u32, text: &str, global: bool) -> Result<()>;
+}
+
+/// No memory: nothing is offered and nothing is kept.
+pub struct NoLessons;
+
+#[async_trait::async_trait]
+impl Lessons for NoLessons {
+    async fn approved(&self, _: Option<&str>) -> Vec<String> {
+        Vec::new()
+    }
+
+    async fn propose(&self, _: &Work, _: u32, _: &str, _: bool) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// What it takes to make a piece of work.
+#[derive(Clone, Debug)]
+pub struct CreateWork {
+    /// A short name.
+    pub title: String,
+    /// What was asked for.
+    pub goal: String,
+    /// How to tell it was met.
+    pub criteria: Vec<String>,
+    /// What kind of job.
+    pub kind: WorkKind,
+    /// The conversation it came from.
+    pub conversation: Option<ConversationId>,
+    /// The plan whose approval started it.
+    pub plan: Option<PlanId>,
+    /// What the person approved.
+    pub envelope: Envelope,
+    /// Who approved it.
+    pub approved_by: String,
+    /// The repository to make a copy of, when the work is on code.
+    pub repository: Option<PathBuf>,
+}
+
+/// What comes after a round.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Next {
+    /// The deliverable is in: the work is done.
+    Finish,
+    /// A person has to decide something, and why.
+    Ask(String),
+    /// A round failed: the next one waits until this moment.
+    Wait(Timestamp),
+    /// The next round starts now.
+    Begin,
+}
+
+/// The milliseconds a retry waits after `failures` rounds failed in a row.
+fn backoff_ms(failures: usize) -> u64 {
+    let doubled = BACKOFF_MS.saturating_mul(1u64 << failures.saturating_sub(1).min(10));
+    doubled.min(MAX_BACKOFF_MS)
+}
+
+/// What to do after the last round that ended. A pure rule: it reads only the record and the time.
+pub fn next_step(work: &Work, now: Timestamp) -> Next {
+    if !work.open_decisions().is_empty() {
+        return Next::Ask("A question is waiting for you.".into());
+    }
+    if work.deliverable.is_some() {
+        return Next::Finish;
+    }
+    if let Some(spent) = work.exhausted() {
+        let what = match spent {
+            ranzip_core::Spent::Cost => "the money",
+            ranzip_core::Spent::Time => "the time",
+            ranzip_core::Spent::Rounds => "the rounds",
+        };
+        return Next::Ask(format!("The envelope has no more of {what}. Widen it to go on, or stop here."));
+    }
+    let ended: Vec<_> = work.rounds.iter().filter(|r| r.state != RoundState::Running).collect();
+    let failures = ended.iter().rev().take_while(|r| r.state == RoundState::Failed).count();
+    if failures >= FAILURES_IN_A_ROW {
+        let why = ended.last().and_then(|r| r.failure.clone()).unwrap_or_default();
+        return Next::Ask(format!("{FAILURES_IN_A_ROW} rounds in a row failed. The last said: {why}"));
+    }
+    if failures > 0 {
+        let at = ended.last().and_then(|r| r.finished_at).unwrap_or(now).plus_millis(backoff_ms(failures));
+        if now < at {
+            return Next::Wait(at);
+        }
+    }
+    let idle = ended.iter().rev().take_while(|r| r.state == RoundState::Done && !r.progress).count();
+    if idle >= IDLE_IN_A_ROW {
+        return Next::Ask(format!(
+            "{IDLE_IN_A_ROW} rounds in a row changed nothing. Say what is in the way, or stop here."
+        ));
+    }
+    Next::Begin
+}
+
+fn tool_error(error: ToolError) -> Error {
+    match error {
+        ToolError::Failed(text) | ToolError::Retryable(text) => Error::InvalidInput(text),
+    }
+}
+
+/// A word safe in the name of a branch.
+fn slug(title: &str) -> String {
+    let cleaned: String = title
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect::<String>()
+        .split('-')
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    let cut: String = cleaned.chars().take(30).collect();
+    if cut.is_empty() { "work".into() } else { cut.trim_end_matches('-').to_string() }
+}
+
+/// The name of the branch a piece of work is done on.
+pub fn branch_name(work: &Work) -> String {
+    let id = work.id.to_string().replace('-', "");
+    format!("ranzip/work-{}-{}", slug(&work.title), &id[id.len() - 8..])
+}
+
+/// The service.
+pub struct WorkService {
+    store: Arc<dyn WorkStore>,
+    engine: Arc<dyn ExecutionEngine>,
+    resolver: Arc<dyn ModelResolver>,
+    tenant: TenantId,
+    clock: Arc<dyn Clock>,
+    home: PathBuf,
+    exec: ExecConfig,
+    settings: Mutex<WorkSettings>,
+    lessons: Mutex<Arc<dyn Lessons>>,
+}
+
+impl WorkService {
+    /// A service. `home` is Ranzip's data folder: the copies are made in `home/work`.
+    pub fn new(
+        store: Arc<dyn WorkStore>,
+        engine: Arc<dyn ExecutionEngine>,
+        resolver: Arc<dyn ModelResolver>,
+        tenant: TenantId,
+        clock: Arc<dyn Clock>,
+        home: &Path,
+    ) -> Self {
+        Self {
+            store,
+            engine,
+            resolver,
+            tenant,
+            clock,
+            home: home.to_path_buf(),
+            exec: ExecConfig { state_dir: home.join("exec"), data_home: home.to_path_buf() },
+            settings: Mutex::new(WorkSettings::default()),
+            lessons: Mutex::new(Arc::new(NoLessons)),
+        }
+    }
+
+    /// Where lessons come from and go to.
+    pub fn set_lessons(&self, lessons: Arc<dyn Lessons>) {
+        *self.lessons.lock() = lessons;
+    }
+
+    /// What the person chose for the coordinator.
+    pub fn set_settings(&self, settings: WorkSettings) {
+        *self.settings.lock() = settings;
+    }
+
+    /// The tenant it works for.
+    pub fn tenant(&self) -> &TenantId {
+        &self.tenant
+    }
+
+    fn now(&self) -> Timestamp {
+        self.clock.now()
+    }
+
+    /// The folder all copies are made in.
+    pub fn copies_dir(&self) -> PathBuf {
+        self.home.join("work")
+    }
+
+    /// The folder a piece of work happens in: its copy, or a folder of files when it has no repository.
+    pub fn workspace_dir(&self, work: &Work) -> PathBuf {
+        match &work.workspace {
+            Some(space) => PathBuf::from(&space.copy),
+            None => self.copies_dir().join(work.id.to_string()).join("files"),
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Reading
+
+    /// One piece of work.
+    pub async fn get(&self, id: WorkId) -> Result<Work> {
+        self.store
+            .work(&self.tenant, id)
+            .await?
+            .ok_or_else(|| Error::Missing(format!("There is no piece of work {id}.")))
+    }
+
+    /// Pieces of work, newest first.
+    pub async fn list(&self, filter: &WorkFilter) -> Result<Vec<Work>> {
+        self.store.works(&self.tenant, filter).await
+    }
+
+    /// The journal of a piece of work.
+    pub async fn events(&self, id: WorkId, after: u64, limit: u32) -> Result<Vec<WorkEvent>> {
+        self.store.events(&self.tenant, id, after, limit).await
+    }
+
+    async fn note(&self, id: WorkId, kind: WorkEventKind, text: &str) {
+        if let Err(e) = self.store.append_event(WorkEvent::new(id, self.now(), kind, text)).await {
+            tracing::warn!(work = %id, "the journal could not be written: {e}");
+        }
+    }
+
+    /// Change a piece of work on a fresh read and write it with its revision; try again when somebody wrote first. `change` is run
+    /// again on the new read, so it must not have effects of its own.
+    async fn update<T>(&self, id: WorkId, change: impl Fn(&mut Work) -> Result<T>) -> Result<(Work, T)> {
+        for _ in 0..TRIES {
+            let mut work = self.get(id).await?;
+            let out = change(&mut work)?;
+            match self.store.save_work(&mut work).await {
+                Ok(()) => return Ok((work, out)),
+                Err(Error::Refused(_)) => tokio::task::yield_now().await,
+                Err(e) => return Err(e),
+            }
+        }
+        Err(Error::Internal("The piece of work kept changing while it was being written.".into()))
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Making
+
+    /// Make a piece of work the person approved, with its copy of the repository when it has one. Nothing is left behind when it fails.
+    pub async fn create(&self, request: CreateWork) -> Result<Work> {
+        let now = self.now();
+        let mut work = Work::new(
+            NewWork {
+                tenant: self.tenant.clone(),
+                title: request.title,
+                goal: request.goal,
+                criteria: request.criteria,
+                kind: request.kind,
+                conversation: request.conversation,
+                plan: request.plan,
+                envelope: request.envelope,
+                approved_by: request.approved_by,
+            },
+            now,
+        )?;
+        let dir = self.copies_dir().join(work.id.to_string());
+        if let Some(repository) = &request.repository {
+            let copy = copy::make_copy(repository, &dir.join("tree"), &branch_name(&work), &CancellationToken::new())
+                .await
+                .map_err(tool_error)?;
+            work.set_workspace(
+                Workspace {
+                    repository: repository.display().to_string(),
+                    copy: copy.dir.display().to_string(),
+                    branch: copy.branch,
+                    base: copy.base,
+                    dirty: copy.dirty,
+                },
+                now,
+            )?;
+        } else {
+            std::fs::create_dir_all(dir.join("files"))
+                .map_err(|e| Error::Storage(format!("The folder of the work could not be made: {e}")))?;
+        }
+        if let Err(e) = self.store.insert_work(&work).await {
+            let _ = self.remove_files(&work);
+            return Err(e);
+        }
+        self.note(work.id, WorkEventKind::Created, &format!("Approved by {}.", work.approved_by)).await;
+        if let Some(space) = &work.workspace {
+            let dirty = if space.dirty { " Changes not committed in the repository are not in it." } else { "" };
+            self.note(work.id, WorkEventKind::CopyMade, &format!("A copy on {}.{dirty}", space.branch)).await;
+        }
+        Ok(work)
+    }
+
+    fn remove_files(&self, work: &Work) -> Result<()> {
+        let dir = self.copies_dir().join(work.id.to_string());
+        if let Some(space) = &work.workspace {
+            let copy_dir = PathBuf::from(&space.copy);
+            let _ = std::fs::remove_dir_all(self.exec.state_for(&copy_dir));
+            if copy_dir.exists() {
+                copy::remove_copy(&copy_dir, &self.copies_dir().join(work.id.to_string())).map_err(tool_error)?;
+            }
+        }
+        if dir.exists() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        Ok(())
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Rounds
+
+    fn model(&self) -> Result<String> {
+        let settings = self.settings.lock().clone();
+        let named = settings.model.as_deref().map(str::trim).filter(|m| !m.is_empty());
+        let model = named.unwrap_or("default");
+        self.resolver
+            .candidates(model)
+            .map_err(|why| Error::InvalidInput(format!("The coordinator cannot use {model}: {why}")))?;
+        Ok(model.to_string())
+    }
+
+    /// The run that does a round. The caller creates and starts it.
+    pub async fn round_request(&self, work: &Work, number: u32) -> Result<NewExecution> {
+        let settings = self.settings.lock().clone();
+        let left = work.remaining();
+        let source = self.lessons.lock().clone();
+        let lessons = source.approved(work.workspace.as_ref().map(|w| w.repository.as_str())).await;
+        let mut metadata = std::collections::BTreeMap::new();
+        metadata.insert(coordinator::LABEL.to_string(), work.id.to_string());
+        metadata.insert("work_round".to_string(), number.to_string());
+        let workspace = self.workspace_dir(work);
+        std::fs::create_dir_all(&workspace)
+            .map_err(|e| Error::Storage(format!("The folder of the work is missing: {e}")))?;
+        let grants = coordinator::grants(work).map_err(Error::InvalidInput)?;
+        Ok(NewExecution {
+            tenant: Some(self.tenant.clone()),
+            request: TaskRequest {
+                instructions: Some(coordinator::INSTRUCTIONS.to_string()),
+                prompt: coordinator::prompt(work, number, &lessons),
+                model: self.model()?,
+                metadata,
+                ..TaskRequest::default()
+            },
+            limits: Limits {
+                max_iterations: settings.max_iterations.clamp(1, 1000),
+                max_tool_calls: settings.max_iterations.saturating_mul(5).clamp(1, 10_000),
+                max_cost_micros: Some(left.cost_micros),
+                max_active_ms: left.active_ms.min(ROUND_MS),
+                model_timeout_ms: MODEL_MS,
+                ..Limits::default()
+            },
+            grants,
+            workspace: Some(std::fs::canonicalize(&workspace).unwrap_or(workspace)),
+            idempotency_key: Some(format!("work:{}:round:{number}", work.id)),
+            memory: MemoryOptions {
+                conversation: false,
+                long_term: true,
+                knowledge: RecallMode::Off,
+                operations: RecallMode::Off,
+            },
+            envelope: Some(work.envelope.clone()),
+            ..NewExecution::default()
+        })
+    }
+
+    /// Start the first round of a piece of work that was just made.
+    pub async fn start_round(&self, id: WorkId) -> Result<Work> {
+        self.begin(id, &[WorkStatus::Planned]).await
+    }
+
+    /// Start the next round, only from one of these states. It is refused when the envelope is spent, a question is open or a round is
+    /// running.
+    async fn begin(&self, id: WorkId, from: &[WorkStatus]) -> Result<Work> {
+        let now = self.now();
+        let (work, number) = self.update(id, |w| w.begin_round_from(from, now)).await?;
+        self.note(id, WorkEventKind::RoundStarted, &format!("Round {number} started.")).await;
+        self.launch(&work, number).await;
+        self.get(id).await
+    }
+
+    /// Make and start the run of a round. When that cannot be done the round fails, and a person is told why, so nothing is left
+    /// running with nothing running it.
+    async fn launch(&self, work: &Work, number: u32) {
+        let launched = async {
+            let new = self.round_request(work, number).await?;
+            let created = self.engine.create(new).await?;
+            if let Err(e) = self.update(work.id, |w| w.attach_execution(number, created.id)).await {
+                // The round was ended while its run was being made (a person stopped it): the run must not go on.
+                let _ = self.engine.cancel(&self.tenant, created.id, Some("The round was ended.".into())).await;
+                return Err(e);
+            }
+            if created.state == ExecutionState::Created {
+                self.engine.start(&self.tenant, created.id).await?;
+            }
+            Ok::<(), Error>(())
+        }
+        .await;
+        if let Err(e) = launched {
+            tracing::warn!(work = %work.id, "a round could not be started: {e}");
+            self.fail_round(work.id, number, &format!("The round could not be started: {e}")).await;
+        }
+    }
+
+    /// End a round as failed and ask a person, when its run cannot be followed any more.
+    async fn fail_round(&self, id: WorkId, number: u32, why: &str) {
+        let now = self.now();
+        let why = why.to_string();
+        let ended = self
+            .update(id, |w| {
+                if w.rounds.iter().any(|r| r.number == number && r.state == RoundState::Running) {
+                    w.finish_round(
+                        number,
+                        RoundOutcome {
+                            state: RoundState::Failed,
+                            cost_micros: 0,
+                            active_ms: 0,
+                            summary: None,
+                            failure: Some(why.clone()),
+                            progress: false,
+                        },
+                        now,
+                    )?;
+                    w.report_problem(number, &why, now)?;
+                }
+                if w.status == WorkStatus::Running {
+                    w.become_(WorkStatus::WaitingYou, Some(why.clone()), now)?;
+                }
+                Ok(())
+            })
+            .await;
+        if let Err(e) = ended {
+            tracing::warn!(work = %id, "a failed round could not be recorded: {e}");
+        }
+        self.note(id, WorkEventKind::Failed, &why).await;
+    }
+
+    /// One look at every piece of work that is running: the rounds that ended are settled and the next steps taken. It never fails
+    /// loudly.
+    pub async fn tick(&self) {
+        let running = match self.store.running(&self.tenant).await {
+            Ok(running) => running,
+            Err(e) => {
+                tracing::warn!("the work that is running could not be read: {e}");
+                return;
+            }
+        };
+        for work in running {
+            if let Err(e) = self.reconcile(work.id).await {
+                tracing::warn!(work = %work.id, "a piece of work could not be followed: {e}");
+            }
+        }
+    }
+
+    /// Follow one piece of work that is running.
+    pub async fn reconcile(&self, id: WorkId) -> Result<()> {
+        let work = self.get(id).await?;
+        if work.status != WorkStatus::Running {
+            return Ok(());
+        }
+        let Some(round) = work.running_round().cloned() else {
+            return self.after_round(id).await;
+        };
+        let Some(execution) = round.execution else {
+            // The round was written before its run was made (the program stopped between the two): make it now.
+            self.launch(&work, round.number).await;
+            return Ok(());
+        };
+        let run = match self.engine.get(&self.tenant, execution).await {
+            Ok(run) => run,
+            Err(Error::Missing(_) | Error::NotFound(_)) => {
+                self.fail_round(id, round.number, "The run of this round is gone.").await;
+                return Ok(());
+            }
+            Err(e) => return Err(e),
+        };
+        if !run.state.is_terminal() {
+            if let Some(over) = self.over_disk(&work) {
+                self.end_round(&work, &over).await?;
+                let now = self.now();
+                let _ = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(over.clone()), now)).await;
+                self.note(id, WorkEventKind::Failed, &over).await;
+            }
+            return Ok(());
+        }
+        let (state, failure) = match run.state {
+            ExecutionState::Completed => (RoundState::Done, None),
+            ExecutionState::Cancelled => (RoundState::Cancelled, run.cancel_reason.clone()),
+            _ => (
+                RoundState::Failed,
+                Some(run.failure.as_ref().map_or_else(|| "The round failed.".to_string(), |f| f.message.clone())),
+            ),
+        };
+        let limit_only = run.failure.as_ref().is_some_and(|f| f.kind == FailureKind::LimitExceeded);
+        let progress = self.checkpoint(&work, round.number).await;
+        // What the round handed over is kept in its summary: a deliverable belongs to the round that made it, and a round that goes on
+        // from here starts from the record, not from a deliverable that is no longer this round's.
+        let summary = match (run.result.as_ref().map(|r| r.text.clone()), work.deliverable.as_ref()) {
+            (said, Some(handed)) => {
+                let mut text = format!("Handed over: {}", handed.summary);
+                if let Some(said) = said.filter(|s| !s.trim().is_empty()) {
+                    text.push_str(&format!(" {said}"));
+                }
+                Some(text)
+            }
+            (said, None) => said,
+        };
+        let now = self.now();
+        let outcome = RoundOutcome {
+            state: if limit_only { RoundState::Done } else { state },
+            cost_micros: run.usage.cost_micros,
+            active_ms: run.active_ms,
+            summary: summary.or_else(|| failure.clone().filter(|_| limit_only)),
+            failure: failure.filter(|_| !limit_only),
+            progress,
+        };
+        let number = round.number;
+        let kept = self
+            .update(id, |w| {
+                if w.rounds.iter().any(|r| r.number == number && r.state == RoundState::Running) {
+                    w.finish_round(number, outcome.clone(), now)?;
+                }
+                Ok(())
+            })
+            .await;
+        kept?;
+        self.note(
+            id,
+            WorkEventKind::RoundEnded,
+            &format!("Round {number} ended ({:?}), {} micro-units spent.", outcome.state, outcome.cost_micros),
+        )
+        .await;
+        self.after_round(id).await
+    }
+
+    /// Commit what a round changed in the copy. Says whether the round changed anything, in the copy or in what the work lists.
+    async fn checkpoint(&self, work: &Work, number: u32) -> bool {
+        let Some(space) = &work.workspace else { return !work.activities.is_empty() };
+        let dir = PathBuf::from(&space.copy);
+        let message = format!("Round {number}: {}", work.title);
+        match copy::checkpoint(&dir, &space.branch, &message, &CancellationToken::new()).await {
+            Ok(Some(tip)) => {
+                self.note(
+                    work.id,
+                    WorkEventKind::Checkpoint,
+                    &format!("Committed {}.", tip.chars().take(12).collect::<String>()),
+                )
+                .await;
+                true
+            }
+            Ok(None) => false,
+            Err(e) => {
+                let why = match e {
+                    ToolError::Failed(text) | ToolError::Retryable(text) => text,
+                };
+                let now = self.now();
+                let said = format!("The copy could not be committed: {why}");
+                let _ = self.update(work.id, |w| w.report_problem(number, &said, now)).await;
+                false
+            }
+        }
+    }
+
+    /// Decide what comes after a round that ended, and do it.
+    async fn after_round(&self, id: WorkId) -> Result<()> {
+        let work = self.get(id).await?;
+        if work.status != WorkStatus::Running || work.running_round().is_some() {
+            return Ok(());
+        }
+        let now = self.now();
+        if let Some(over) = self.over_disk(&work) {
+            let _ = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(over.clone()), now)).await;
+            self.note(id, WorkEventKind::Failed, &over).await;
+            return Ok(());
+        }
+        match next_step(&work, now) {
+            Next::Finish => self.finish(id).await,
+            Next::Ask(why) => {
+                let (_, _) = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(why.clone()), now)).await?;
+                self.note(id, WorkEventKind::Note, &why).await;
+                Ok(())
+            }
+            Next::Wait(_) => Ok(()),
+            Next::Begin => self.begin(id, &[WorkStatus::Running]).await.map(|_| ()),
+        }
+    }
+
+    fn over_disk(&self, work: &Work) -> Option<String> {
+        let space = work.workspace.as_ref()?;
+        let cap = u64::from(work.envelope.disk_mb) * 1024 * 1024;
+        let copy_dir = PathBuf::from(&space.copy);
+        let used = copy::size_of(&copy_dir, cap).saturating_add(copy::size_of(&self.exec.state_for(&copy_dir), cap));
+        (used > cap).then(|| format!("The copy and what a build made are larger than the {} MB the envelope allows. Widen it, or clear what is not needed.", work.envelope.disk_mb))
+    }
+
+    /// The work is done: what it changed is taken from the copy, by the platform and not by the coordinator, and a person is told.
+    async fn finish(&self, id: WorkId) -> Result<()> {
+        let work = self.get(id).await?;
+        let mut figures = (None, 0u32, 0u64, 0u64);
+        if let Some(space) = &work.workspace {
+            let dir = PathBuf::from(&space.copy);
+            let cancel = CancellationToken::new();
+            // What is handed over is what the copy holds now: the last changes are committed, or the work does not end.
+            let read = async {
+                copy::checkpoint(&dir, &space.branch, &format!("Done: {}", work.title), &cancel).await?;
+                let summary = copy::summary(&dir, &space.base, &space.branch, &cancel).await?;
+                let tip = copy::branch_tip(&dir, &space.branch, &cancel).await?;
+                Ok::<_, ToolError>((tip, summary))
+            }
+            .await;
+            match read {
+                Ok((tip, summary)) => figures = (Some(tip), summary.total_files as u32, summary.added, summary.removed),
+                Err(e) => {
+                    let (ToolError::Failed(why) | ToolError::Retryable(why)) = e;
+                    let now = self.now();
+                    let said = format!("The work could not be closed: the copy could not be read ({why}).");
+                    let _ = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(said.clone()), now)).await;
+                    self.note(id, WorkEventKind::Failed, &said).await;
+                    return Ok(());
+                }
+            }
+        }
+        let now = self.now();
+        let (tip, files, added, removed) = figures;
+        self.update(id, |w| {
+            if let Some(d) = w.deliverable.as_mut() {
+                d.tip = tip.clone();
+                d.files_changed = files;
+                d.added = added;
+                d.removed = removed;
+            }
+            w.become_(WorkStatus::Done, None, now)
+        })
+        .await?;
+        self.note(id, WorkEventKind::Done, "The work is done.").await;
+        Ok(())
+    }
+}
+
+/// What a person does with a piece of work, and what the coordinator's tools do to it.
+impl WorkService {
+    /// Stop the run of the round that is going, and everything it started. Says what the run had spent, so that ending a round never
+    /// gives the budget back.
+    async fn cancel_round(&self, work: &Work, why: &str) -> (u64, u64) {
+        let Some(round) = work.running_round() else { return (0, 0) };
+        let Some(execution) = round.execution else { return (0, 0) };
+        if let Ok(run) = self.engine.get(&self.tenant, execution).await
+            && !run.state.is_terminal()
+            && let Err(e) = self.engine.cancel(&self.tenant, execution, Some(why.to_string())).await
+        {
+            tracing::warn!(work = %work.id, "the run of a round could not be cancelled: {e}");
+        }
+        match self.engine.get(&self.tenant, execution).await {
+            Ok(run) => (run.usage.cost_micros, run.active_ms),
+            Err(_) => (0, 0),
+        }
+    }
+
+    /// End the round that is going, whatever state its run is in, and leave what it did in the copy.
+    async fn end_round(&self, work: &Work, why: &str) -> Result<()> {
+        let Some(round) = work.running_round().cloned() else { return Ok(()) };
+        let (cost_micros, active_ms) = self.cancel_round(work, why).await;
+        let progress = self.checkpoint(work, round.number).await;
+        let (now, why) = (self.now(), why.to_string());
+        self.update(work.id, |w| {
+            if w.rounds.iter().any(|r| r.number == round.number && r.state == RoundState::Running) {
+                w.finish_round(
+                    round.number,
+                    RoundOutcome {
+                        state: RoundState::Cancelled,
+                        cost_micros,
+                        active_ms,
+                        summary: None,
+                        failure: Some(why.clone()),
+                        progress,
+                    },
+                    now,
+                )?;
+            }
+            Ok(())
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Stop it for now. The round that is going ends; what it did stays in the copy, and a person can continue later.
+    pub async fn pause(&self, id: WorkId) -> Result<Work> {
+        let work = self.get(id).await?;
+        self.end_round(&work, "Paused by a person.").await?;
+        let now = self.now();
+        let (work, ()) = self.update(id, |w| w.become_(WorkStatus::Paused, None, now)).await?;
+        self.note(id, WorkEventKind::Paused, "Paused.").await;
+        Ok(work)
+    }
+
+    /// End it. What it did stays in the copy until it is discarded.
+    pub async fn stop(&self, id: WorkId) -> Result<Work> {
+        let work = self.get(id).await?;
+        self.end_round(&work, "Stopped by a person.").await?;
+        let now = self.now();
+        let (work, ()) = self.update(id, |w| w.become_(WorkStatus::Stopped, None, now)).await?;
+        self.note(id, WorkEventKind::Stopped, "Stopped.").await;
+        Ok(work)
+    }
+
+    /// Go on from where it was: the next round starts with the record as it stands. A piece of work that ended is continued the same way,
+    /// while the envelope has what a round needs.
+    pub async fn resume(&self, id: WorkId) -> Result<Work> {
+        self.note(id, WorkEventKind::Resumed, "Continued by a person.").await;
+        use WorkStatus::*;
+        self.begin(id, &[Paused, Stopped, Done, Failed, WaitingYou]).await
+    }
+
+    /// A person answers a question the work asked. When it was the last one open, the next round starts with the answer.
+    pub async fn answer(
+        &self,
+        id: WorkId,
+        decision: u32,
+        hash: &str,
+        answer: &str,
+        by: &str,
+        automatic: bool,
+    ) -> Result<Work> {
+        let now = self.now();
+        let (work, ()) = self.update(id, |w| w.answer(decision, hash, answer, by, automatic, now)).await?;
+        self.note(id, WorkEventKind::Answer, &format!("{by} answered question {decision}.")).await;
+        if work.open_decisions().is_empty() && work.status == WorkStatus::WaitingYou {
+            return self.begin(id, &[WorkStatus::WaitingYou]).await;
+        }
+        Ok(work)
+    }
+
+    /// A person widens the envelope. When the work was waiting only for that, it goes on.
+    pub async fn extend(&self, id: WorkId, envelope: Envelope, by: &str) -> Result<Work> {
+        let now = self.now();
+        let (work, ()) = self.update(id, |w| w.extend(envelope.clone(), by, now)).await?;
+        self.note(id, WorkEventKind::Extended, &format!("{by} changed the envelope.")).await;
+        if work.status == WorkStatus::WaitingYou && work.open_decisions().is_empty() && work.exhausted().is_none() {
+            return self.begin(id, &[WorkStatus::WaitingYou]).await;
+        }
+        Ok(work)
+    }
+
+    /// Remove the copy and what a build made, and keep the record. The branch is not removed from the person's repository.
+    pub async fn discard(&self, id: WorkId) -> Result<Work> {
+        let work = self.get(id).await?;
+        if work.status == WorkStatus::Running {
+            self.stop(id).await?;
+        }
+        let work = self.get(id).await?;
+        self.remove_files(&work)?;
+        let now = self.now();
+        let (work, ()) = self
+            .update(id, |w| {
+                w.workspace = None;
+                w.updated_at = now;
+                Ok(())
+            })
+            .await?;
+        self.note(id, WorkEventKind::Note, "The copy was removed.").await;
+        Ok(work)
+    }
+
+    /// What the work changed, file by file.
+    pub async fn changes(&self, id: WorkId) -> Result<copy::Summary> {
+        let work = self.get(id).await?;
+        let space =
+            work.workspace.ok_or_else(|| Error::InvalidInput("This work has no copy of a repository.".into()))?;
+        copy::summary(Path::new(&space.copy), &space.base, &space.branch, &CancellationToken::new())
+            .await
+            .map_err(tool_error)
+    }
+
+    /// The patch the work made, of one file or of all of it.
+    pub async fn patch(&self, id: WorkId, file: Option<&str>) -> Result<(String, bool)> {
+        let work = self.get(id).await?;
+        let space =
+            work.workspace.ok_or_else(|| Error::InvalidInput("This work has no copy of a repository.".into()))?;
+        copy::patch(Path::new(&space.copy), &space.base, &space.branch, file, &CancellationToken::new())
+            .await
+            .map_err(tool_error)
+    }
+
+    /// Put the work's branch in the person's repository, as a new branch. Only what was handed over and looked at: the commit that
+    /// was delivered.
+    pub async fn deliver_branch(&self, id: WorkId) -> Result<String> {
+        let work = self.get(id).await?;
+        let space = work
+            .workspace
+            .clone()
+            .ok_or_else(|| Error::InvalidInput("This work has no copy of a repository.".into()))?;
+        let deliverable =
+            work.deliverable.as_ref().ok_or_else(|| Error::InvalidInput("Nothing was handed over yet.".into()))?;
+        let tip =
+            deliverable.tip.clone().ok_or_else(|| Error::InvalidInput("The deliverable has no commit.".into()))?;
+        let cancel = CancellationToken::new();
+        let got = copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, &cancel)
+            .await
+            .map_err(tool_error)?;
+        let now = self.now();
+        self.update(id, |w| {
+            if let Some(d) = w.deliverable.as_mut() {
+                d.delivered_at = Some(now);
+            }
+            w.updated_at = now;
+            Ok(())
+        })
+        .await?;
+        self.note(id, WorkEventKind::Branch, &format!("The branch {} is in the repository.", space.branch)).await;
+        Ok(got)
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // What the coordinator's tools do
+
+    /// The piece of work a run belongs to, from the run at the top of its tree.
+    pub async fn work_of_run(&self, execution: ExecutionId, root: Option<ExecutionId>) -> Result<WorkId> {
+        let top = self.engine.get(&self.tenant, root.unwrap_or(execution)).await?;
+        let id: WorkId = top
+            .request
+            .metadata
+            .get(coordinator::LABEL)
+            .ok_or_else(|| Error::InvalidInput("This run is not part of a piece of work.".into()))?
+            .parse()
+            .map_err(|_| Error::InvalidInput("This run names a piece of work that is not valid.".into()))?;
+        // Only the run of the round that is going speaks for the work: a late call of a round that was ended changes nothing.
+        let work = self.get(id).await?;
+        if work.running_round().and_then(|r| r.execution) != Some(top.id) {
+            return Err(Error::InvalidInput("This round is over, so it can no longer change the work.".into()));
+        }
+        Ok(id)
+    }
+
+    /// The round that is going.
+    pub async fn running_round(&self, id: WorkId) -> Result<(Work, u32)> {
+        let work = self.get(id).await?;
+        let number =
+            work.running_round().map(|r| r.number).ok_or_else(|| Error::InvalidInput("No round is running.".into()))?;
+        Ok((work, number))
+    }
+
+    /// The coordinator lists the activities, with owners and what they wait for.
+    pub async fn record_activities(&self, id: WorkId, activities: Vec<Activity>) -> Result<usize> {
+        let now = self.now();
+        let count = activities.len();
+        self.update(id, |w| w.set_activities(activities.clone(), now)).await?;
+        self.note(id, WorkEventKind::Activities, &format!("{count} activities.")).await;
+        Ok(count)
+    }
+
+    /// The coordinator asks a person. The question waits; when the round ends, the work waits for the answer.
+    pub async fn ask_person(&self, id: WorkId, question: &str, options: &[String]) -> Result<u32> {
+        let (_, number) = self.running_round(id).await?;
+        let now = self.now();
+        let (_, asked) = self.update(id, |w| w.ask(number, question, options, now)).await?;
+        self.note(id, WorkEventKind::Question, question).await;
+        Ok(asked)
+    }
+
+    /// The coordinator proposes a lesson. It waits for a person.
+    pub async fn propose_lesson(&self, id: WorkId, text: &str, global: bool) -> Result<()> {
+        let (work, number) = self.running_round(id).await?;
+        let lessons = self.lessons.lock().clone();
+        lessons.propose(&work, number, text, global).await?;
+        self.note(id, WorkEventKind::Lesson, text).await;
+        Ok(())
+    }
+
+    /// Every record of a tool call in the run of the round that is going and everything it started, by call.
+    async fn calls_of(&self, execution: ExecutionId) -> Result<Vec<ranzip_core::ToolCallRecord>> {
+        let mut calls = Vec::new();
+        for run in self.engine.tree(&self.tenant, execution).await? {
+            calls.extend(self.engine.detail(&self.tenant, run.id).await?.tool_calls);
+        }
+        Ok(calls)
+    }
+
+    /// The proof of a deliverable, read from the record of the runs: each call named must be a command that ran in this round, as
+    /// the platform recorded it. What a model says about a command is never taken in its place.
+    async fn evidence(&self, work: &Work, execution: ExecutionId, call_ids: &[String]) -> Result<Vec<Evidence>> {
+        let calls = self.calls_of(execution).await?;
+        let mut proof = Vec::new();
+        for id in call_ids {
+            if proof.iter().any(|e: &Evidence| &e.call_id == id) {
+                continue;
+            }
+            let call = calls
+                .iter()
+                .find(|c| c.call_id.0 == *id)
+                .ok_or_else(|| Error::InvalidInput(format!("The call {id} is not one of this round's.")))?;
+            if call.tool != ranzip_core::EXEC_TOOL {
+                return Err(Error::InvalidInput(format!("The call {id} is not a command that ran.")));
+            }
+            if call.status != ToolCallStatus::Succeeded {
+                return Err(Error::InvalidInput(format!("The call {id} did not run.")));
+            }
+            let exit = call
+                .result
+                .as_ref()
+                .and_then(|r| r.get("exit_code"))
+                .and_then(Value::as_i64)
+                .and_then(|n| i32::try_from(n).ok())
+                .ok_or_else(|| {
+                    Error::InvalidInput(format!("The call {id} did not end by itself, so it proves nothing."))
+                })?;
+            proof.push(Evidence {
+                call_id: id.clone(),
+                command: ranzip_core::command_line(&call.arguments).unwrap_or_default(),
+                exit_code: exit,
+                at: call.finished_at.unwrap_or(call.requested_at),
+            });
+        }
+        if work.kind == WorkKind::Software && !proof.iter().any(|e| e.exit_code == 0) {
+            return Err(Error::InvalidInput(
+                "Software is handed over with proof: run the checks (the tests, the build) with exec.run, and pass the call ids of the ones that passed.".into(),
+            ));
+        }
+        Ok(proof)
+    }
+
+    /// The coordinator hands the work over, with the call ids of the commands that prove it.
+    pub async fn hand_over(&self, id: WorkId, summary: &str, call_ids: &[String]) -> Result<WorkDeliverable> {
+        let (work, number) = self.running_round(id).await?;
+        let execution = work
+            .rounds
+            .iter()
+            .find(|r| r.number == number)
+            .and_then(|r| r.execution)
+            .ok_or_else(|| Error::InvalidInput("The round has no run.".into()))?;
+        let evidence = self.evidence(&work, execution, call_ids).await?;
+        let now = self.now();
+        let deliverable = WorkDeliverable {
+            summary: summary.to_string(),
+            evidence,
+            tip: None,
+            files_changed: 0,
+            added: 0,
+            removed: 0,
+            at: now,
+            delivered_at: None,
+        };
+        let (saved, ()) = self.update(id, |w| w.set_deliverable(deliverable.clone(), now)).await?;
+        self.note(id, WorkEventKind::Delivered, "A deliverable was handed over.").await;
+        saved.deliverable.ok_or_else(|| Error::Internal("The deliverable was not kept.".into()))
+    }
+
+    /// A line about where a piece of work stands, as JSON, for a tool or a screen.
+    pub fn brief(work: &Work) -> Value {
+        let (cost, time, rounds) = work.spent();
+        json!({
+            "id": work.id.to_string(),
+            "title": work.title,
+            "status": work.status.as_str(),
+            "note": work.note,
+            "rounds": rounds,
+            "spent": {"cost_micros": cost, "active_ms": time},
+            "open_questions": work.open_decisions().len(),
+            "activities": work.activities.len(),
+            "delivered": work.deliverable.is_some(),
+        })
+    }
+}

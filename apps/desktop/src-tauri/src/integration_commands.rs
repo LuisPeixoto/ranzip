@@ -3,22 +3,24 @@
 
 use std::collections::HashMap;
 
+use ranzip_core::{
+    Clock, ConnectionKind, EnvValue, EnvVar, HttpAuth, IntegrationStore, McpServer, McpTransport, NewMcpServer,
+    PinAction, PinStatus, Secret, ServerSandbox, SystemClock, ToolTrust,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, State};
 use tokio_util::sync::CancellationToken;
-use zorix_core::{
-    Clock, ConnectionKind, EnvValue, EnvVar, HttpAuth, IntegrationStore, McpServer, McpTransport, NewMcpServer,
-    PinAction, PinStatus, Secret, ServerSandbox, SystemClock, ToolTrust,
-};
 
 use parking_lot::Mutex;
-use zorix_hub::connections::{ConnectRequest, SignInApp};
-use zorix_integrations::signin::{self, SignInUi};
-use zorix_mcp::catalog::{CatalogTransport, SecretNeeded};
-use zorix_mcp::{BrowserOpener, McpManager, ServerState, SystemBrowser, Vault, import, secret_base, token_secret_name};
+use ranzip_hub::connections::{ConnectRequest, SignInApp};
+use ranzip_integrations::signin::{self, SignInUi};
+use ranzip_mcp::catalog::{CatalogTransport, SecretNeeded};
+use ranzip_mcp::{
+    BrowserOpener, McpManager, ServerState, SystemBrowser, Vault, import, secret_base, token_secret_name,
+};
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{IntoUi, UiError};
@@ -117,7 +119,7 @@ async fn row(services: &Services, server: &McpServer) -> Result<ServerRow, UiErr
     let listed = pins.iter().filter(|p| p.listed).count();
     let ready = pins.iter().filter(|p| p.usable()).count();
     let review = pins.iter().filter(|p| p.listed && matches!(p.status, PinStatus::New | PinStatus::Changed)).count();
-    let entry = zorix_mcp::catalog().entry_for(&server.transport);
+    let entry = ranzip_mcp::catalog().entry_for(&server.transport);
     Ok(ServerRow {
         name: server.name.clone(),
         kind: match server.transport {
@@ -215,10 +217,10 @@ pub struct EnforcedHere {
 }
 
 fn enforced_here() -> EnforcedHere {
-    let here = zorix_mcp::enforced();
+    let here = ranzip_mcp::enforced();
     EnforcedHere {
         os: std::env::consts::OS,
-        container: zorix_mcp::container_runtime()
+        container: ranzip_mcp::container_runtime()
             .and_then(|p| p.file_stem().and_then(|n| n.to_str()).map(str::to_string)),
         files: here.files,
         network: here.network,
@@ -238,7 +240,7 @@ pub async fn mcp_set_sandbox(state: State<'_, AppState>, name: String, sandbox: 
     services.hub.set_sandbox(&name, chosen).await.map(|_| ()).map_err(text)
 }
 
-fn tool_row(pin: &zorix_core::McpToolPin) -> ToolRow {
+fn tool_row(pin: &ranzip_core::McpToolPin) -> ToolRow {
     let seen = &pin.seen;
     let annotations = &seen["annotations"];
     let flag = |key: &str, default: bool| annotations[key].as_bool().unwrap_or(default);
@@ -325,7 +327,7 @@ pub async fn mcp_server(state: State<'_, AppState>, name: String) -> Result<Serv
 /// The catalogue as the interface needs it.
 #[tauri::command]
 pub fn mcp_catalog() -> Value {
-    serde_json::to_value(zorix_mcp::catalog()).unwrap_or(Value::Null)
+    serde_json::to_value(ranzip_mcp::catalog()).unwrap_or(Value::Null)
 }
 
 /// What the Add server form sends. Secrets travel here once, into the keychain.
@@ -380,7 +382,7 @@ pub async fn mcp_add(state: State<'_, AppState>, request: AddServer) -> Result<S
     let services = services(&state)?;
     let mut secrets: Vec<(Option<String>, Secret)> = Vec::new();
     let new = if let Some(id) = &request.catalog {
-        let entry = zorix_mcp::catalog()
+        let entry = ranzip_mcp::catalog()
             .entries
             .iter()
             .find(|e| &e.id == id)
@@ -435,7 +437,7 @@ pub async fn mcp_add(state: State<'_, AppState>, request: AddServer) -> Result<S
         }
     } else if let Some(url) = &request.url {
         let name = request.name.clone().ok_or("Give the server a name.")?;
-        zorix_mcp::http::validate_url(url).map_err(text)?;
+        ranzip_mcp::http::validate_url(url).map_err(text)?;
         let auth = match request.auth.as_deref().unwrap_or("none") {
             "none" => HttpAuth::None,
             "bearer" => {
@@ -652,7 +654,7 @@ pub async fn mcp_import_apply(
 // Connections
 
 #[tauri::command]
-pub async fn connections_list(state: State<'_, AppState>) -> Result<Vec<zorix_core::Connection>, UiError> {
+pub async fn connections_list(state: State<'_, AppState>) -> Result<Vec<ranzip_core::Connection>, UiError> {
     services(&state)?.hub.connections().await.map_err(text)
 }
 
@@ -670,7 +672,7 @@ pub struct AddConnection {
 pub async fn connection_add(
     state: State<'_, AppState>,
     request: AddConnection,
-) -> Result<zorix_core::Connection, UiError> {
+) -> Result<ranzip_core::Connection, UiError> {
     let services = services(&state)?;
     let kind = ConnectionKind::parse(&request.kind)
         .ok_or_else(|| UiError::message(format!("“{}” is not a kind of connection.", request.kind)))?;
@@ -685,7 +687,7 @@ pub async fn connection_add(
 /// What signing in to a kind of connection needs, or `None` when it is given a token only.
 #[derive(Serialize)]
 pub struct SignInInfo {
-    /// ZORIX has an app of its own for it, so a client id is optional.
+    /// Ranzip has an app of its own for it, so a client id is optional.
     builtin: bool,
     /// What is asked for.
     scopes: String,
@@ -739,7 +741,7 @@ pub async fn connection_sign_in(
     client_id: Option<String>,
     client_secret: Option<String>,
     steps: Channel<DeviceStep>,
-) -> Result<zorix_core::Connection, UiError> {
+) -> Result<ranzip_core::Connection, UiError> {
     let services = services(&state)?;
     let kind = ConnectionKind::parse(&request.kind)
         .ok_or_else(|| UiError::message(format!("“{}” is not a kind of connection.", request.kind)))?;
@@ -815,7 +817,7 @@ pub fn sandbox_status(state: State<'_, AppState>) -> Result<SandboxStatus, UiErr
     Ok(SandboxStatus {
         javascript: true,
         python: services.hub.sandbox.python_installed(),
-        python_megabytes: zorix_sandbox::runner::PYTHON_BYTES / 1_000_000,
+        python_megabytes: ranzip_sandbox::runner::PYTHON_BYTES / 1_000_000,
     })
 }
 

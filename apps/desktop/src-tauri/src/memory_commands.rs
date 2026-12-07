@@ -1,16 +1,16 @@
 //! The commands behind the memory screens. Like every command, they return plain text errors and decide nothing the
 //! engine or the store does not decide.
 
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use tauri::State;
-use zorix_core::{
+use ranzip_core::{
     AgentId, AgentStore, Clock, ConversationId, ExecutionId, MemoryFilter, MemoryId, MemoryItem, MemoryKind,
     MemoryOrigin, MemoryPatch, MemoryStatus, MemoryStore, NewMemory, Remembered, Scope, SystemClock, Timestamp,
     memory_key, redact_text,
 };
-use zorix_memory::graph::{Graph, gather};
-use zorix_memory::tools::end_of_day;
+use ranzip_memory::graph::{Graph, gather};
+use ranzip_memory::tools::end_of_day;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tauri::State;
 
 use crate::state::AppState;
 use crate::ui_error::{UiError, ui};
@@ -250,7 +250,7 @@ pub async fn forget_memory(state: State<'_, AppState>, id: String) -> Result<boo
 #[tauri::command]
 pub async fn forget_work(state: State<'_, AppState>, execution: String) -> Result<bool, UiError> {
     let services = state.services()?;
-    let id: ExecutionId = execution.parse().map_err(|e: zorix_core::IdError| e.to_string())?;
+    let id: ExecutionId = execution.parse().map_err(|e: ranzip_core::IdError| e.to_string())?;
     let removed = services.memory_store.forget_operation(&services.tenant, id).await.map_err(ui)?;
     services.memory.recall().invalidate_all();
     Ok(removed)
@@ -339,7 +339,7 @@ pub async fn undo_learned(state: State<'_, AppState>, id: String) -> Result<bool
 }
 
 fn agent_id(text: &str) -> Result<AgentId, UiError> {
-    text.parse().map_err(|e: zorix_core::IdError| UiError::message(e.to_string()))
+    text.parse().map_err(|e: ranzip_core::IdError| UiError::message(e.to_string()))
 }
 
 /// Take back everything an agent learned since a moment.
@@ -398,8 +398,8 @@ pub async fn learning_summary(
 #[tauri::command]
 pub async fn run_context(state: State<'_, AppState>, id: String) -> Result<Value, UiError> {
     let services = state.services()?;
-    let id: ExecutionId = id.parse().map_err(|e: zorix_core::IdError| e.to_string())?;
-    let events = zorix_core::ExecutionEngine::events(&services.engine, &services.tenant, id, 0).await.map_err(ui)?;
+    let id: ExecutionId = id.parse().map_err(|e: ranzip_core::IdError| e.to_string())?;
+    let events = ranzip_core::ExecutionEngine::events(&services.engine, &services.tenant, id, 0).await.map_err(ui)?;
     let snapshot = services.memory_store.snapshot(id).await.map_err(ui)?;
     let requested = events.iter().find(|e| e.kind.name() == "execution.model.requested");
     Ok(json!({

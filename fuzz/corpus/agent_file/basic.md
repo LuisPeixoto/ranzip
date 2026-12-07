@@ -1,5 +1,5 @@
 ---
-zorix: agent/1
+ranzip: agent/1
 slug: researcher
 name: Researcher
 description: Finds facts.

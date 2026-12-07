@@ -32,7 +32,7 @@
 
 <div class="h-full overflow-y-auto">
   <div class="mx-auto max-w-[1100px] p-6">
-    <PageHeader title={t("common.runs")} subtitle={t("runsPage.everythingYouAskedZorix")} glow>
+    <PageHeader title={t("common.runs")} subtitle={t("runsPage.everythingYouAskedRanzip")} glow>
       {#snippet actions()}
         {#if count("finished") > 0}<Button variant="ghost" icon="trash" onclick={() => ask([], true)}>{t("runsPage.deleteAllFinished")}</Button>{/if}
         <Button variant="primary" icon="plus" onclick={() => { store.continuing = null; store.showForm(); }}>{t("common.newRun")}</Button>

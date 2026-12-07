@@ -1,16 +1,16 @@
 {
-  "name": "zorix-desktop",
+  "name": "ranzip-desktop",
   "private": true,
   "version": "0.19.0",
-  "description": "ZORIX desktop app: run AI activities under control",
+  "description": "Ranzip desktop app: run AI activities under control",
   "author": "Luis Peixoto",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LuisPeixoto/zorix.git",
+    "url": "git+https://github.com/LuisPeixoto/ranzip.git",
     "directory": "apps/desktop"
   },
-  "homepage": "https://github.com/LuisPeixoto/zorix",
+  "homepage": "https://github.com/LuisPeixoto/ranzip",
   "type": "module",
   "scripts": {
     "dev": "vite",

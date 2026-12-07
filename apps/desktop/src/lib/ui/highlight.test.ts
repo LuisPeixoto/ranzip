@@ -41,9 +41,9 @@ test("python and javascript tell keywords, functions, numbers and comments apart
 });
 
 test("json keys are marked apart from string values", () => {
-  const tokens = markJsonKeys(highlight('{"name": "zorix", "n": 1}', "json"));
+  const tokens = markJsonKeys(highlight('{"name": "ranzip", "n": 1}', "json"));
   assert.equal(tokens.find((t) => t.text === '"name"')?.kind, "fn");
-  assert.equal(tokens.find((t) => t.text === '"zorix"')?.kind, "str");
+  assert.equal(tokens.find((t) => t.text === '"ranzip"')?.kind, "str");
 });
 
 test("a very long line does not take long", () => {

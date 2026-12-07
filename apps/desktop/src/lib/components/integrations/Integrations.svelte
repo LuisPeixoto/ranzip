@@ -77,7 +77,7 @@
 
 <div class="flex h-full flex-col overflow-y-auto">
   <div class="mx-auto w-full max-w-5xl shrink-0 p-8">
-    <PageHeader title={t("common.integrations")} subtitle={t("integrations.integrations.connectZorixToTools")} glow>
+    <PageHeader title={t("common.integrations")} subtitle={t("integrations.integrations.connectRanzipToTools")} glow>
       {#snippet actions()}
         <Button icon="download" onclick={() => (importOpen = true)}>{t("integrations.integrations.import")}</Button>
         <Button variant="primary" icon="plus" onclick={() => addFrom(null)}>{t("integrations.integrations.addAServer")}</Button>

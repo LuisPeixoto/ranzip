@@ -57,7 +57,7 @@
                 <span class="grid size-7.5 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-muted"><Icon name={icon(d)} size={15} /></span>
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-base font-medium">{d.title}</p>
-                  <p class="text-xs text-muted">{kindWord(d)} · {d.by ? projects.face(d.by).label : "ZORIX"} · {when(d.at)}</p>
+                  <p class="text-xs text-muted">{kindWord(d)} · {d.by ? projects.face(d.by).label : "Ranzip"} · {when(d.at)}</p>
                 </div>
                 {#if d.kind === "answer"}
                   <Button variant="ghost" size="sm" iconRight={openId === d.id ? "chevron-up" : "chevron-down"} onclick={() => (openId = openId === d.id ? null : d.id)}>{openId === d.id ? t("projects.projectDeliverables.hide") : t("common.open")}</Button>

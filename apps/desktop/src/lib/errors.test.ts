@@ -28,7 +28,7 @@ test("the pseudo-locale writes an error too", () => {
 });
 
 test("the catalogue has a message for every code the backend can send, word for word", () => {
-  const list: [string, string][] = JSON.parse(readFileSync(join(here, "../../../../crates/zorix-core/reasons.json"), "utf8"));
+  const list: [string, string][] = JSON.parse(readFileSync(join(here, "../../../../crates/ranzip-core/reasons.json"), "utf8"));
   assert.ok(list.length >= 20);
   for (const [code, template] of list) {
     assert.equal((en as Record<string, unknown>)[`reason.${code}`], template, `reason.${code} differs from the backend's sentence`);

@@ -2,7 +2,7 @@
 //! the same events whatever the cuts.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use zorix_providers::sse::SseParser;
+use ranzip_providers::sse::SseParser;
 
 fuzz_target!(|input: (&[u8], Vec<u8>)| {
     let (bytes, cuts) = input;

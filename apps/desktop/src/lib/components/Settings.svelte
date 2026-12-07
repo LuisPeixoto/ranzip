@@ -65,7 +65,7 @@
 </script>
 
 <div class="mx-auto flex h-full max-w-4xl flex-col gap-5 overflow-y-auto p-6 [&>*]:shrink-0">
-  <PageHeader title={t("common.settings")} subtitle={t("settings.howZorixLooksAnd")} glow tight />
+  <PageHeader title={t("common.settings")} subtitle={t("settings.howRanzipLooksAnd")} glow tight />
 
   <Tabs
     tabs={[
@@ -94,8 +94,8 @@
     <WebSearch />
     <OtherTools />
     <Card title={t("settings.webhooks")} icon="webhook">
-      <p class="mb-3 text-base text-muted"><Rich id="settings.aWorkflowCanStart">{#snippet command()}<code class="mono">zorix serve</code>{/snippet}</Rich></p>
-      <ToggleRow label={t("settings.receiveWebhooks")} description={webhooks ? t("settings.zorixListensForRequests") : t("settings.nothingListens")} bind:checked={webhooks} />
+      <p class="mb-3 text-base text-muted"><Rich id="settings.aWorkflowCanStart">{#snippet command()}<code class="mono">ranzip serve</code>{/snippet}</Rich></p>
+      <ToggleRow label={t("settings.receiveWebhooks")} description={webhooks ? t("settings.ranzipListensForRequests") : t("settings.nothingListens")} bind:checked={webhooks} />
       {#if webhooks}
         <div class="mt-3 max-w-sm">
           <Field label={t("common.address")} hint={t("settings.127001")}>
@@ -140,7 +140,7 @@
     <Card>
       <div class="flex flex-col items-center gap-3 px-4 py-8 text-center">
         <BrandMark size="lg" />
-        <p class="text-2xl font-semibold tracking-tight">ZORIX</p>
+        <p class="text-2xl font-semibold tracking-tight">Ranzip</p>
         <p class="max-w-[46ch] text-base text-muted">{t("settings.aHarnessForAi")}</p>
         <p class="mono text-sm text-muted">{t("settings.version", { version: store.info?.version ?? "" })}</p>
         <p class="text-xs text-muted">{t("settings.mitLicenceFontsAnd")}</p>

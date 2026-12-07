@@ -1,5 +1,5 @@
 //! The commands behind connecting to model providers (ADR-0073 to 0078): the catalogue, the ways to sign in, the accounts of
-//! a provider, the local servers, and what a person turns off. The rules are in `zorix-connect`; these only ask and answer.
+//! a provider, the local servers, and what a person turns off. The rules are in `ranzip-connect`; these only ask and answer.
 //!
 //! A change to `providers.toml`, to a key or to an account is used from the next call on: the router reads the
 //! configuration again, and calls under way finish as they started. A secret goes from the field to the keychain and is
@@ -7,14 +7,14 @@
 
 use std::collections::BTreeMap;
 
+use ranzip_connect::flow::{ConnectRequest, Outcome, SignIn, put_provider};
+use ranzip_connect::{ConnectError, Services as Catalogue};
+use ranzip_core::{MemoryStore, Secret};
+use ranzip_hub::providers::agents_using;
+use ranzip_providers::sigv4::AwsCredentials;
+use ranzip_providers::{ProvidersConfig, config_path, is_built_in};
 use serde::{Deserialize, Serialize};
 use tauri::State;
-use zorix_connect::flow::{ConnectRequest, Outcome, SignIn, put_provider};
-use zorix_connect::{ConnectError, Services as Catalogue};
-use zorix_core::{MemoryStore, Secret};
-use zorix_hub::providers::agents_using;
-use zorix_providers::sigv4::AwsCredentials;
-use zorix_providers::{ProvidersConfig, config_path, is_built_in};
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{UiError, ui};
@@ -32,7 +32,7 @@ fn change(services: &Services, edit: impl FnOnce(&mut ProvidersConfig) -> Result
     let _one = services.providers_file.lock();
     let mut config = load(services)?;
     edit(&mut config)?;
-    zorix_connect::apply_config(
+    ranzip_connect::apply_config(
         &services.router,
         &config,
         &services.accounts,
@@ -46,7 +46,7 @@ fn change(services: &Services, edit: impl FnOnce(&mut ProvidersConfig) -> Result
 pub(crate) fn reread(services: &Services) -> Result<(), UiError> {
     let _one = services.providers_file.lock();
     let config = load(services)?;
-    zorix_connect::reload_router(&services.router, &config, &services.accounts, Some(services.sim.clone()))
+    ranzip_connect::reload_router(&services.router, &config, &services.accounts, Some(services.sim.clone()))
         .map_err(UiError::message)
 }
 
@@ -114,7 +114,7 @@ fn methods_for(kind: &str) -> Vec<&'static str> {
     }
 }
 
-fn row(service: &zorix_connect::Service) -> ServiceRow {
+fn row(service: &ranzip_connect::Service) -> ServiceRow {
     let reason = service.unsupported_reason();
     ServiceRow {
         id: service.id.clone(),
@@ -204,7 +204,7 @@ pub async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountRow>
                         method: a.method,
                         active: a.active,
                         last_used_at: a.last_used_at,
-                        command: argv.map(|argv| zorix_connect::command::display(&argv)),
+                        command: argv.map(|argv| ranzip_connect::command::display(&argv)),
                         approved,
                     }
                 })
@@ -351,14 +351,14 @@ pub async fn connect_provider(state: State<'_, AppState>, input: ConnectInput) -
 /// A local server added without a credential.
 fn local_provider(request: &ConnectRequest) -> Result<Outcome, ConnectError> {
     let kind = match request.service.as_str() {
-        "ollama" => zorix_providers::ProviderKind::Ollama,
-        "lmstudio" => zorix_providers::ProviderKind::Lmstudio,
-        "vllm" => zorix_providers::ProviderKind::Vllm,
+        "ollama" => ranzip_providers::ProviderKind::Ollama,
+        "lmstudio" => ranzip_providers::ProviderKind::Lmstudio,
+        "vllm" => ranzip_providers::ProviderKind::Vllm,
         other => return Err(ConnectError::Invalid(format!("“{other}” needs a way to sign in."))),
     };
-    let provider = zorix_providers::ProviderConfig {
+    let provider = ranzip_providers::ProviderConfig {
         name: request.name.clone().unwrap_or_else(|| request.service.clone()),
-        ..zorix_providers::ProviderConfig::builtin(kind)
+        ..ranzip_providers::ProviderConfig::builtin(kind)
     };
     Ok(Outcome::Connected { provider, account: None })
 }
@@ -401,7 +401,7 @@ pub async fn set_provider_enabled(state: State<'_, AppState>, name: String, enab
                 .into_iter()
                 .find(|p| p.name == name)
                 .ok_or_else(|| UiError::message(format!("There is no provider called “{name}”.")))?;
-            put_provider(config, zorix_providers::ProviderConfig { enabled, ..instance });
+            put_provider(config, ranzip_providers::ProviderConfig { enabled, ..instance });
             Ok(())
         })
     })
@@ -419,7 +419,7 @@ pub async fn set_model_enabled(
         let mut info = services
             .router
             .model_info(&provider, &model)
-            .ok_or_else(|| UiError::message(format!("ZORIX does not know the model “{provider}/{model}”.")))?;
+            .ok_or_else(|| UiError::message(format!("Ranzip does not know the model “{provider}/{model}”.")))?;
         info.disabled = !enabled;
         change(services, |config| {
             config.models.retain(|m| !(m.provider == provider && m.id == model));
@@ -548,7 +548,7 @@ pub fn list_provider_models(state: State<'_, AppState>, provider: String) -> Res
         .router
         .known_models()
         .into_iter()
-        .filter(|m| m.provider == provider && m.kind == zorix_providers::ModelKind::Chat)
+        .filter(|m| m.provider == provider && m.kind == ranzip_providers::ModelKind::Chat)
         .map(|m| {
             let mut variants: Vec<String> = if m.thinking {
                 ["low", "medium", "high", "xhigh", "max"].map(String::from).to_vec()
@@ -589,7 +589,7 @@ pub struct DetectedRow {
 pub async fn detect_local(state: State<'_, AppState>) -> Result<Vec<DetectedRow>, UiError> {
     let services = services(&state)?;
     let config = load(services)?;
-    let found = zorix_connect::detect(&tokio_util::sync::CancellationToken::new()).await;
+    let found = ranzip_connect::detect(&tokio_util::sync::CancellationToken::new()).await;
     Ok(found
         .into_iter()
         .map(|d| DetectedRow {
@@ -607,18 +607,18 @@ pub async fn detect_local(state: State<'_, AppState>) -> Result<Vec<DetectedRow>
 #[tauri::command]
 pub async fn add_local(state: State<'_, AppState>, kind: String, url: String) -> Result<(), UiError> {
     let kind = match kind.as_str() {
-        "ollama" => zorix_providers::ProviderKind::Ollama,
-        "lmstudio" => zorix_providers::ProviderKind::Lmstudio,
-        "vllm" => zorix_providers::ProviderKind::Vllm,
-        other => return Err(UiError::message(format!("“{other}” is not a local server ZORIX looks for."))),
+        "ollama" => ranzip_providers::ProviderKind::Ollama,
+        "lmstudio" => ranzip_providers::ProviderKind::Lmstudio,
+        "vllm" => ranzip_providers::ProviderKind::Vllm,
+        other => return Err(UiError::message(format!("“{other}” is not a local server Ranzip looks for."))),
     };
     in_background(&state, move |services| {
         change(services, |config| {
             put_provider(
                 config,
-                zorix_providers::ProviderConfig {
+                ranzip_providers::ProviderConfig {
                     base_url: Some(url),
-                    ..zorix_providers::ProviderConfig::builtin(kind)
+                    ..ranzip_providers::ProviderConfig::builtin(kind)
                 },
             );
             Ok(())
@@ -652,7 +652,7 @@ pub async fn check_catalogue(state: State<'_, AppState>) -> Result<Option<Catalo
     let services = services(&state)?;
     let pending = Catalogue::check_for_update(
         &services.home,
-        zorix_connect::update::DEFAULT_SOURCE,
+        ranzip_connect::update::DEFAULT_SOURCE,
         &tokio_util::sync::CancellationToken::new(),
     )
     .await

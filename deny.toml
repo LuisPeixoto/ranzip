@@ -5,7 +5,7 @@ all-features = true
 
 [advisories]
 # Known vulnerabilities and unmaintained crates fail the check. An ignore needs an id and the reason it is safe.
-# Each entry is an advisory that was read and judged not to affect ZORIX, with the reason.
+# Each entry is an advisory that was read and judged not to affect Ranzip, with the reason.
 ignore = [
   # Pulled in by Tauri's GTK and D-Bus layers (Linux only), which the project does not control.
   { id = "RUSTSEC-2024-0370", reason = "proc-macro-error is unmaintained, build-time only, comes from Tauri's GTK bindings" },

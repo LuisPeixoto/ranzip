@@ -1,12 +1,12 @@
 //! Work the agents do in rounds (ADR-0092): the screens' commands. They hold no rules. What a round may do, what the envelope covers
-//! and what only a person decides are in `zorix-work` and `zorix-core`; these pass a person's click to them.
+//! and what only a person decides are in `ranzip-work` and `ranzip-core`; these pass a person's click to them.
 //!
 //! Every answer given here is a person's: the window is theirs, and no tool or model can call a command. Starting work is not here:
 //! it is a step of a plan, approved with its envelope in front of the person (ADR-0090).
 
+use ranzip_core::{ConversationId, Envelope, Work, WorkEvent, WorkFilter, WorkId, WorkStatus};
 use serde::Serialize;
 use tauri::State;
-use zorix_core::{ConversationId, Envelope, Work, WorkEvent, WorkFilter, WorkId, WorkStatus};
 
 use crate::state::AppState;
 use crate::ui_error::{IntoUi, UiError};
@@ -29,7 +29,7 @@ fn id_of(text_: &str) -> Result<WorkId, UiError> {
 pub struct WorkRow {
     id: String,
     title: String,
-    kind: zorix_core::WorkKind,
+    kind: ranzip_core::WorkKind,
     status: WorkStatus,
     note: Option<String>,
     conversation: Option<String>,
@@ -124,7 +124,7 @@ pub async fn work_events(state: State<'_, AppState>, id: String, after: u64) -> 
 async fn control(
     state: &State<'_, AppState>,
     id: &str,
-    act: impl AsyncFnOnce(&zorix_work::WorkService, WorkId) -> zorix_core::Result<Work>,
+    act: impl AsyncFnOnce(&ranzip_work::WorkService, WorkId) -> ranzip_core::Result<Work>,
 ) -> Result<WorkRow, UiError> {
     let services = state.services()?;
     let work = act(&services.work, id_of(id)?).await.map_err(text)?;

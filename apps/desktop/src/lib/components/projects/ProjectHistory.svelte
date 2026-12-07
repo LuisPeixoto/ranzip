@@ -62,7 +62,7 @@
               {#if event.by}
                 <WhoAvatar who={event.by} size="md" />
               {:else}
-                <span class="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-panel-2 text-muted" title="ZORIX"><Icon name="activity" size={16} /></span>
+                <span class="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-panel-2 text-muted" title="Ranzip"><Icon name="activity" size={16} /></span>
               {/if}
               <div class="min-w-0 flex-1">
                 <p class="text-base">

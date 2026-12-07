@@ -1,12 +1,12 @@
-//! Projects: the screens' commands. They hold no rules; the rules are in `zorix-projects` (ADR-0036, ADR-0037).
+//! Projects: the screens' commands. They hold no rules; the rules are in `ranzip-projects` (ADR-0036, ADR-0037).
 
-use serde::Serialize;
-use tauri::State;
-use zorix_core::{AgentStore, DeliverableKind, ExecutionId, Project, ProjectEvent, ProjectKey, Task, TaskKey};
-use zorix_projects::{
+use ranzip_core::{AgentStore, DeliverableKind, ExecutionId, Project, ProjectEvent, ProjectKey, Task, TaskKey};
+use ranzip_projects::{
     Board, Directory, ImportPreview, LaneDraft, LinkState, Move, NewProject, NewTask, ProjectCard, ProjectFields,
     TaskDetail, TaskFields, TaskIndexRow, TaskNeed,
 };
+use serde::Serialize;
+use tauri::State;
 
 use crate::state::AppState;
 use crate::ui_error::{IntoUi, UiError, ui};
@@ -189,7 +189,7 @@ pub async fn task_deliver(
     state
         .services()?
         .projects
-        .add_deliverable(&task_key(&key)?, kind, &title, &body, Some(zorix_core::Who::You), None)
+        .add_deliverable(&task_key(&key)?, kind, &title, &body, Some(ranzip_core::Who::You), None)
         .await
         .map_err(text)
 }

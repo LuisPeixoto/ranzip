@@ -2,7 +2,7 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use serde_json::json;
-use zorix_workflows::expr::{Expr, parse_path};
+use ranzip_workflows::expr::{Expr, parse_path};
 
 fuzz_target!(|text: &str| {
     let _ = parse_path(text);

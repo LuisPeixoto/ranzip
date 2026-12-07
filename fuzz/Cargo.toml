@@ -2,7 +2,7 @@
 # nightly Rust and `cargo install cargo-fuzz`. Run one with `cargo +nightly fuzz run <target>` from this folder.
 
 [package]
-name = "zorix-fuzz"
+name = "ranzip-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -16,15 +16,15 @@ arbitrary = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
-zorix-core = { path = "../crates/zorix-core" }
-zorix-agents = { path = "../crates/zorix-agents" }
-zorix-mcp = { path = "../crates/zorix-mcp" }
-zorix-memory = { path = "../crates/zorix-memory" }
-zorix-projects = { path = "../crates/zorix-projects" }
-zorix-providers = { path = "../crates/zorix-providers" }
-zorix-tools = { path = "../crates/zorix-tools" }
-zorix-workforce = { path = "../crates/zorix-workforce" }
-zorix-workflows = { path = "../crates/zorix-workflows" }
+ranzip-core = { path = "../crates/ranzip-core" }
+ranzip-agents = { path = "../crates/ranzip-agents" }
+ranzip-mcp = { path = "../crates/ranzip-mcp" }
+ranzip-memory = { path = "../crates/ranzip-memory" }
+ranzip-projects = { path = "../crates/ranzip-projects" }
+ranzip-providers = { path = "../crates/ranzip-providers" }
+ranzip-tools = { path = "../crates/ranzip-tools" }
+ranzip-workforce = { path = "../crates/ranzip-workforce" }
+ranzip-workflows = { path = "../crates/ranzip-workflows" }
 
 # Its own workspace, so the main one does not build it and cargo-deny does not audit its tooling.
 [workspace]

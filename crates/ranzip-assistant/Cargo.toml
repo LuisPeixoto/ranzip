@@ -1,0 +1,33 @@
+[package]
+name = "ranzip-assistant"
+description = "Ranzip assistant: what it knows about the platform, the plans it proposes and how an approved plan is applied."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ranzip-core.workspace = true
+ranzip-agents.workspace = true
+ranzip-hub.workspace = true
+ranzip-mcp.workspace = true
+ranzip-projects.workspace = true
+ranzip-providers.workspace = true
+ranzip-runtime.workspace = true
+ranzip-store.workspace = true
+ranzip-workflows.workspace = true
+ranzip-work.workspace = true
+ranzip-workforce.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+ranzip-sim.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true

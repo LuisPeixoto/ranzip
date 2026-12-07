@@ -3,8 +3,8 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use sha2::{Digest, Sha256};
-use zorix_agents::skills::install::PackageFiles;
-use zorix_core::{Ecosystem, SkillPackage};
+use ranzip_agents::skills::install::PackageFiles;
+use ranzip_core::{Ecosystem, SkillPackage};
 
 fuzz_target!(|data: &[u8]| {
     let Some((first, bytes)) = data.split_first() else { return };

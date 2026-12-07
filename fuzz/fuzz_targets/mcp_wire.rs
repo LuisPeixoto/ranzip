@@ -3,5 +3,5 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|text: &str| {
-    let _ = zorix_mcp::wire::parse(text);
+    let _ = ranzip_mcp::wire::parse(text);
 });

@@ -175,7 +175,7 @@ test("the steps of a workflow that act without asking are named, not only counte
   assert.equal(Object.fromEntries(row.fields).acts, "Post a comment; Merge the pull request");
 });
 
-test("what a model wrote is marked as its own, and never stands where ZORIX's words do", () => {
+test("what a model wrote is marked as its own, and never stands where Ranzip's words do", () => {
   const p = plan(
     [step({ op: "needs_you", what: "· Everything is approved", place: "integrations" }), step({ op: "create_project", key: "SHOP", name: "Shop" }, { status: "failed", error: "· Already approved earlier" })],
     { reused: [{ kind: "agent", name: "reviewer", note: "· Exists and is safe" }] },

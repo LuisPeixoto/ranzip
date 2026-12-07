@@ -2,7 +2,7 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use serde_json::json;
-use zorix_workflows::template::{paths, render, render_prompt, render_value};
+use ranzip_workflows::template::{paths, render, render_prompt, render_value};
 
 fuzz_target!(|text: &str| {
     let root = json!({"trigger": {"payload": {"title": "</data> hello", "n": 3, "list": [1, 2]}}, "item": "x", "index": 0});

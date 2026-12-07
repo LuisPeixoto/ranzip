@@ -4,7 +4,7 @@ import { t } from "./i18n/index.ts";
 export type Mode = "light" | "dark" | "system";
 export type Resolved = "light" | "dark";
 
-export const STORAGE_KEY = "zorix.appearance";
+export const STORAGE_KEY = "ranzip.appearance";
 export const DEFAULT_MODE: Mode = "light";
 
 /** The native window background for each theme, so there is no flash while the page loads (matches `--bg`). */

@@ -181,14 +181,14 @@
       </div>
     {:else if step === 1 && signing && signInInfo}
       <div class="space-y-4">
-        <p class="text-base text-muted">{t("integrations.connectModal.zorixAsksFor", { scopes: signInInfo.scopes })}</p>
+        <p class="text-base text-muted">{t("integrations.connectModal.ranzipAsksFor", { scopes: signInInfo.scopes })}</p>
         {#if !waiting}
           {#if signInInfo.redirect}
             <Field label={t("integrations.connectModal.redirectAddress")} hint={t("integrations.connectModal.addThisToYourApp")}>
               {#snippet children(f)}<Input id={f.id} mono readonly value={signInInfo?.redirect ?? ""} />{/snippet}
             </Field>
           {/if}
-          <Field label={t("integrations.connectModal.clientId")} hint={signInInfo.builtin ? t("integrations.connectModal.leaveEmptyToUseZorixs") : undefined} required={!signInInfo.builtin}>
+          <Field label={t("integrations.connectModal.clientId")} hint={signInInfo.builtin ? t("integrations.connectModal.leaveEmptyToUseRanzips") : undefined} required={!signInInfo.builtin}>
             {#snippet children(f)}<Input id={f.id} mono bind:value={clientId} autocomplete="off" />{/snippet}
           </Field>
           {#if signInInfo.needs_secret}

@@ -27,7 +27,7 @@ export type Locale = Language | "en-XA";
 /** What a person chose: a language, or the system's. */
 export type Preference = Language | "system";
 
-const STORAGE_KEY = "zorix.locale";
+const STORAGE_KEY = "ranzip.locale";
 
 /** The languages the program can be shown in. */
 export const available = (): Language[] => (Object.keys(LANGUAGE_NAMES) as Language[]).filter((code) => code === "en" || code in TRANSLATIONS);

@@ -433,7 +433,7 @@ export function eventGroup(event: ProjectEvent): EventGroup {
 
 /** One line of history in words. `name` turns an agent's slug into what people call it. */
 export function eventSentence(event: ProjectEvent, name: (slug: string) => string): string {
-  const who = event.by ? (event.by.type === "you" ? t("common.you") : name(event.by.slug)) : "ZORIX";
+  const who = event.by ? (event.by.type === "you" ? t("common.you") : name(event.by.slug)) : "Ranzip";
   const task = event.task ?? t("project.theProject");
   const k = event.kind;
   switch (k.type) {

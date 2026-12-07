@@ -13,8 +13,8 @@ const fields: AskField[] = [
 ];
 
 test("empty optional fields are left out and booleans are always sent", () => {
-  const typed = { ...emptyForm(fields), repo: "zorix" };
-  assert.deepEqual(formValues(fields, typed), { values: { repo: "zorix", sure: false }, problem: null });
+  const typed = { ...emptyForm(fields), repo: "ranzip" };
+  assert.deepEqual(formValues(fields, typed), { values: { repo: "ranzip", sure: false }, problem: null });
 });
 
 test("numbers and choices are converted and checked", () => {

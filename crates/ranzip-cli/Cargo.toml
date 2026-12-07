@@ -1,0 +1,51 @@
+[package]
+name = "ranzip-cli"
+description = "The ranzip command line."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ranzip"
+path = "src/main.rs"
+
+[dependencies]
+ranzip-core.workspace = true
+ranzip-runtime.workspace = true
+ranzip-sim.workspace = true
+ranzip-store.workspace = true
+ranzip-tools.workspace = true
+ranzip-connect.workspace = true
+ranzip-providers.workspace = true
+ranzip-memory.workspace = true
+ranzip-mcp.workspace = true
+ranzip-hub.workspace = true
+ranzip-integrations.workspace = true
+ranzip-agents.workspace = true
+ranzip-assistant.workspace = true
+ranzip-sandbox.workspace = true
+ranzip-workflows.workspace = true
+ranzip-projects.workspace = true
+ranzip-work.workspace = true
+ranzip-workforce.workspace = true
+serde.workspace = true
+getrandom = "0.3"
+async-trait.workspace = true
+parking_lot.workspace = true
+tokio-util.workspace = true
+rpassword.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-std"] }
+tempfile.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+tempfile.workspace = true
+rusqlite.workspace = true

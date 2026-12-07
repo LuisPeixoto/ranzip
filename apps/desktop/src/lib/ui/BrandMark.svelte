@@ -3,8 +3,8 @@
   import { cn } from "./cn.ts";
 
   /**
-   * The ZORIX mark: an icon (`layers` by default) on a tile filled with the brand gradient. `sm` is 28 px and sits beside the wordmark in the
-   * toolbar, `lg` is 56 px for empty states and the About screen. Pass `wordmark` to set ZORIX beside the small tile. Never recolour the tile.
+   * The Ranzip mark: an icon (`layers` by default) on a tile filled with the brand gradient. `sm` is 28 px and sits beside the wordmark in the
+   * toolbar, `lg` is 56 px for empty states and the About screen. Pass `wordmark` to set Ranzip beside the small tile. Never recolour the tile.
    */
   let {
     size = "sm",
@@ -21,5 +21,5 @@
   >
     <Icon name={icon} size={size === "sm" ? 15 : 26} stroke={size === "sm" ? 2 : 1.8} />
   </span>
-  {#if wordmark}<span class="text-lg font-semibold tracking-tight">ZORIX</span>{/if}
+  {#if wordmark}<span class="text-lg font-semibold tracking-tight">Ranzip</span>{/if}
 </span>

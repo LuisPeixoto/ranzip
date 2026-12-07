@@ -1,8 +1,8 @@
 //! The settings of the program that are kept in the database: long conversations, how long runs are kept, telemetry and scanned pages.
 //! A change is saved and takes effect at once, because the parts that act on it read the same cell.
 
+use ranzip_core::{AppSettings, Clock, RetentionMode, RetentionReport, RetentionSettings, SettingsStore, SystemClock};
 use tauri::State;
-use zorix_core::{AppSettings, Clock, RetentionMode, RetentionReport, RetentionSettings, SettingsStore, SystemClock};
 
 use crate::state::AppState;
 use crate::ui_error::{UiError, ui};
@@ -29,10 +29,10 @@ pub async fn app_settings_set(state: State<'_, AppState>, settings: AppSettings)
 
 /// Start, change or stop the export of spans to match `settings`. A bad address is refused here, before anything is saved.
 async fn apply_telemetry(services: &crate::state::Services, settings: &AppSettings) -> Result<(), UiError> {
-    let Some(switch) = zorix_hub::telemetry::switch() else { return Ok(()) };
+    let Some(switch) = ranzip_hub::telemetry::switch() else { return Ok(()) };
     let header = match &settings.telemetry.header {
         Some(name) => {
-            zorix_providers::secrets::get_async(services.secrets.clone(), zorix_hub::telemetry::HEADER_SECRET.into())
+            ranzip_providers::secrets::get_async(services.secrets.clone(), ranzip_hub::telemetry::HEADER_SECRET.into())
                 .await
                 .ok()
                 .flatten()
@@ -59,10 +59,10 @@ pub async fn telemetry_set_header(
         value.as_deref().map(str::trim).filter(|v| !v.is_empty()),
     ) {
         (Some(name), Some(value)) => {
-            zorix_hub::telemetry::check_header(name, value).map_err(|e| UiError::message(e.to_string()))?;
-            let secret = zorix_core::Secret::new(value);
+            ranzip_hub::telemetry::check_header(name, value).map_err(|e| UiError::message(e.to_string()))?;
+            let secret = ranzip_core::Secret::new(value);
             let store = secrets.clone();
-            tokio::task::spawn_blocking(move || store.set(zorix_hub::telemetry::HEADER_SECRET, &secret))
+            tokio::task::spawn_blocking(move || store.set(ranzip_hub::telemetry::HEADER_SECRET, &secret))
                 .await
                 .map_err(|e| UiError::message(e.to_string()))?
                 .map_err(|e| UiError::message(format!("The value could not be kept in {}: {e}", secrets.describe())))?;
@@ -70,7 +70,7 @@ pub async fn telemetry_set_header(
         }
         _ => {
             let store = secrets.clone();
-            let _ = tokio::task::spawn_blocking(move || store.remove(zorix_hub::telemetry::HEADER_SECRET)).await;
+            let _ = tokio::task::spawn_blocking(move || store.remove(ranzip_hub::telemetry::HEADER_SECRET)).await;
             settings.telemetry.header = None;
         }
     }
@@ -112,8 +112,8 @@ pub async fn estimate_run(
     attached_chars: usize,
     model: Option<String>,
     agent: Option<String>,
-) -> Result<zorix_core::RunEstimate, UiError> {
-    use zorix_core::{AgentSlug, AgentStore, StepPhase};
+) -> Result<ranzip_core::RunEstimate, UiError> {
+    use ranzip_core::{AgentSlug, AgentStore, StepPhase};
     let services = state.services()?;
     let agent_id = match agent.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
         Some(slug) => {
@@ -130,8 +130,8 @@ pub async fn estimate_run(
         (None, None) => Some("demo".to_string()),
     };
     let planned =
-        zorix_hub::estimate::Planned { agent: agent_id, model: model.as_deref(), prompt_chars, attached_chars };
-    zorix_hub::estimate::estimate(&services.runs, &services.router, &services.tenant, &planned)
+        ranzip_hub::estimate::Planned { agent: agent_id, model: model.as_deref(), prompt_chars, attached_chars };
+    ranzip_hub::estimate::estimate(&services.runs, &services.router, &services.tenant, &planned)
         .await
         .map_err(|e| UiError::message(e.to_string()))
 }

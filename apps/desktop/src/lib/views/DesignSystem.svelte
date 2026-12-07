@@ -134,7 +134,7 @@
 
 <div class="selectable h-full overflow-y-auto">
   <div class="mx-auto max-w-[1100px] p-8">
-    <PageHeader title="Design system" subtitle="Version 3: the tokens and components every ZORIX screen is built from, as specified in design/. Showing the {MODE_LABEL[theme.mode].toLowerCase()} theme." glow>
+    <PageHeader title="Design system" subtitle="Version 3: the tokens and components every Ranzip screen is built from, as specified in design/. Showing the {MODE_LABEL[theme.mode].toLowerCase()} theme." glow>
       {#snippet actions()}
         <Segmented
           label="Theme"
@@ -459,7 +459,7 @@
         </div>
       </Card>
 
-      <EmptyState icon="bot" title="No runs yet" text="Describe an activity and ZORIX runs it under your rules, with every step recorded.">{#snippet actions()}<Button variant="primary" icon="plus">New run</Button><Button>Read the docs</Button>{/snippet}</EmptyState>
+      <EmptyState icon="bot" title="No runs yet" text="Describe an activity and Ranzip runs it under your rules, with every step recorded.">{#snippet actions()}<Button variant="primary" icon="plus">New run</Button><Button>Read the docs</Button>{/snippet}</EmptyState>
     </div>
   </div>
 </div>

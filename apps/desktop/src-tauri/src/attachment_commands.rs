@@ -3,18 +3,18 @@
 
 use std::path::{Path, PathBuf};
 
+use ranzip_core::{DocStatus, MAX_ATTACHMENTS, MemoryStore};
+use ranzip_memory::attach::look;
+use ranzip_memory::index::walk::{DEFAULT_MAX_FILE_BYTES, walk};
 use serde::Serialize;
 use tauri::State;
-use zorix_core::{DocStatus, MAX_ATTACHMENTS, MemoryStore};
-use zorix_memory::attach::look;
-use zorix_memory::index::walk::{DEFAULT_MAX_FILE_BYTES, walk};
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{UiError, ui};
 
 /// Read the files a run is started with. Blocking work (disk, PDFs, the OCR engine) is done off the async threads. The first refused file is the
 /// answer, named.
-pub async fn read(services: &Services, paths: &[String]) -> Result<Vec<zorix_core::Attachment>, UiError> {
+pub async fn read(services: &Services, paths: &[String]) -> Result<Vec<ranzip_core::Attachment>, UiError> {
     if paths.is_empty() {
         return Ok(Vec::new());
     }
