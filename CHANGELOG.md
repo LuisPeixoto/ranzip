@@ -39,6 +39,10 @@ If you used an earlier version, do these four things:
 - **On macOS too, when a credential folder is a link** (`~/.ssh` kept among your dotfiles): a server given the folder it leads to could read the keys. The place it leads to is now refused as well.
 - **A container is no longer given a folder where a local service listens** (the SSH agent, the session's keyring, Docker).
 
+### Fixed
+
+- The table of models in **Providers** keeps every column in view in a window of the default size: the variants and the use of a model move under its name when the panel is narrow.
+
 ## [0.19.0] - 2026-12-07
 
 Phase 19: work. You give Ranzip a goal; agents do it in rounds, on a copy of your repository, inside limits you approved once, and hand you something you can check.
