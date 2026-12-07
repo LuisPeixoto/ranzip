@@ -553,6 +553,10 @@ pub fn edit(root: &Path, grants: &Grants, path: &str, change: Edit<'_>) -> Resul
     let file = resolve_existing(&root, grants, Action::Read, &relative)?;
     resolve_existing(&root, grants, Action::Write, &relative)?;
     let cannot = |e: std::io::Error| failed(format!("Cannot read {}: {e}", relative.display()));
+    // Asked before opening: Windows refuses to open a folder as a file, with an error that says nothing about it.
+    if ask_again(Result::is_ok, || fs::metadata(&file)).map_err(cannot)?.is_dir() {
+        return Err(failed(format!("{} is not a file.", relative.display())));
+    }
     let opened = ask_again(Result::is_ok, || fs::File::open(&file)).map_err(cannot)?;
     let meta = opened.metadata().map_err(cannot)?;
     if !meta.is_file() {
