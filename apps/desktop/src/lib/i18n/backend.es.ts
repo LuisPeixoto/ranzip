@@ -1438,4 +1438,6 @@ export const esBackend = {
   "said.wouldMakeRunSomethingOther_3014df": "{file} haría que {kind} ejecutara algo distinto de una descarga, así que ZORIX no descarga dependencias para este proyecto. Prepáralo a mano, o elimina eso.",
   "said.wouldRunCodeWrittenIn_18f82a": "«{name}» ejecutaría código escrito en el comando; permite un script o un comando de pruebas",
   "said.writesToAForgeWhich_498a5c": "«{entry}» escribe en un servidor de repositorios, lo que un sobre no puede permitir",
+  "said.thisStoreKeepsNoProposals_afb8ba": "Este almacén no guarda propuestas.",
+  "said.tooManyProposalsAlreadyWait_43d01c": "Ya hay demasiadas propuestas esperando a una persona aquí. Revísalas primero.",
 } as const;

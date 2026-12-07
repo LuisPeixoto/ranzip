@@ -1438,4 +1438,6 @@ export const zhCNBackend = {
   "said.wouldMakeRunSomethingOther_3014df": "{file} 会让 {kind} 运行下载之外的内容，因此 ZORIX 不会为这个项目下载依赖。请手动准备，或移除它。",
   "said.wouldRunCodeWrittenIn_18f82a": "“{name}”会运行写在命令里的代码；请改为允许脚本或测试命令",
   "said.writesToAForgeWhich_498a5c": "“{entry}”会写入代码托管平台，范围无法允许这一点",
+  "said.thisStoreKeepsNoProposals_afb8ba": "此存储不保存提案。",
+  "said.tooManyProposalsAlreadyWait_43d01c": "这里已有太多提案在等人处理。请先审阅它们。",
 } as const;
