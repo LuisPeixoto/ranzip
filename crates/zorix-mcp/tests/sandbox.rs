@@ -59,6 +59,7 @@ impl World {
                 user_data: vec![self.root.clone()],
                 home: Some(self.root.join("home")),
                 own: Vec::new(),
+                sealed: Vec::new(),
             },
             container: None,
         }
