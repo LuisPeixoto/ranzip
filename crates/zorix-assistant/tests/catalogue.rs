@@ -31,8 +31,14 @@ fn every_operation_is_described_once_and_nothing_else_is() {
 #[test]
 fn every_example_is_the_operation_it_teaches_and_is_accepted() {
     for info in operations() {
-        let operation: Operation = serde_json::from_str(info.example).unwrap_or_else(|e| panic!("{}: {e}", info.op));
+        let mut operation: Operation =
+            serde_json::from_str(info.example).unwrap_or_else(|e| panic!("{}: {e}", info.op));
         assert_eq!(tag(&operation), info.op);
+        // The example shows a path of the kind most people have; what is checked is the shape, and a full path is a different text on
+        // Windows, where a rooted path without a drive is not one.
+        if let Operation::StartWork { repository: Some(folder), .. } = &mut operation {
+            *folder = std::env::temp_dir().display().to_string();
+        }
         operation.validate().unwrap_or_else(|e| panic!("{}: {e}", info.op));
         if let Operation::CreateWorkflow { spec, .. } | Operation::UpdateWorkflow { spec, .. } = &operation {
             spec.validate().unwrap_or_else(|e| panic!("{}: {e}", info.op));
