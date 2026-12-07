@@ -19,7 +19,7 @@
   {#if glow}<span class="glow -top-20 -left-16 size-56" aria-hidden="true"></span>{/if}
   <div class="relative min-w-0 grow basis-80">
     <h1 class="text-3xl font-semibold tracking-tight">{title}</h1>
-    {#if subtitle}<p class="mt-1 text-base text-muted">{subtitle}</p>{/if}
+    {#if subtitle}<p class="mt-1 max-w-[62ch] text-base text-muted">{subtitle}</p>{/if}
   </div>
   {#if actions}<div class="relative flex items-center gap-2">{@render actions()}</div>{/if}
 </header>
