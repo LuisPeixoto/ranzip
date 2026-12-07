@@ -4,6 +4,7 @@
 
 mod common;
 
+#[cfg(not(windows))]
 use std::path::Path;
 
 use common::*;
@@ -11,6 +12,8 @@ use serde_json::json;
 use zorix_core::{RoundState, WorkStatus};
 use zorix_sim::Turn;
 
+// Windows cannot hold a command in its sandbox, so there it asks: the test after this one.
+#[cfg(not(windows))]
 #[tokio::test]
 async fn a_piece_of_work_is_done_in_a_round_and_its_proof_is_read_from_the_record_of_the_runs() {
     let w = world(the_round_that_works()).await;
@@ -56,6 +59,30 @@ async fn a_piece_of_work_is_done_in_a_round_and_its_proof_is_read_from_the_recor
     assert!(!w.original.join("src/two.rs").exists(), "the person's files are as they were");
     assert!(w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_some());
     assert!(w.service.deliver_branch(work.id).await.is_err(), "not twice");
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn on_windows_a_command_waits_for_a_person_even_inside_the_envelope() {
+    use zorix_core::{ExecutionEngine, ExecutionState};
+
+    let w = world(the_round_that_works()).await;
+    let work = w.service.create(request(&w)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let started = std::time::Instant::now();
+    loop {
+        w.service.tick().await;
+        let now = w.service.get(work.id).await.unwrap();
+        let run = w.engine.get(&now.tenant, now.rounds[0].execution.unwrap()).await.unwrap();
+        if run.state == ExecutionState::WaitingForApproval {
+            assert_eq!(now.status, WorkStatus::Running);
+            assert!(now.deliverable.is_none());
+            break;
+        }
+        assert!(!run.state.is_terminal(), "the round ended without asking: {:?}", run.state);
+        assert!(started.elapsed() < std::time::Duration::from_secs(60), "nothing asked: {:?}", run.state);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
 }
 
 #[tokio::test]
