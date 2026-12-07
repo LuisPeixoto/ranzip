@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.19.0 -->
+<!-- ranzip-readme-version: 0.20.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -14,7 +14,7 @@
   <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
 </p>
 
-![Ranzip 在工具改动任何内容之前等待你的批准](docs/screenshots-0.17.0/run-approval-zh-CN-light.png)
+![Ranzip 在工具改动任何内容之前等待你的批准](docs/screenshots/run-approval-zh-CN-light.png)
 
 > **状态：早期开发阶段。** 第 1 到 18 阶段已完成：**运行时**、**提供商**、**记忆**、**工具与集成**、**智能体**、
 > **编排**、**工作流**、**项目**和**员工团队**；第 10 到 14 阶段对照
@@ -74,9 +74,9 @@
 
 | | |
 |---|---|
-| ![一次运行正在等待审批](docs/screenshots-0.17.0/run-approval-zh-CN-light.png) | ![一个项目看板](docs/screenshots-0.17.0/project-board-zh-CN-light.png) |
+| ![一次运行正在等待审批](docs/screenshots/run-approval-zh-CN-light.png) | ![一个项目看板](docs/screenshots/projects-board-zh-CN-light.png) |
 | 一次运行正在等待你的审批，才会让工具改动任何内容。 | 项目看板：你和智能体的任务，一目了然。 |
-| ![员工团队的组织架构图](docs/screenshots-0.17.0/workforce-zh-CN-light.png) | ![记忆图谱](docs/screenshots-0.17.0/memory-graph-zh-CN-light.png) |
+| ![员工团队的组织架构图](docs/screenshots/workforce-chart-zh-CN-light.png) | ![记忆图谱](docs/screenshots/memory-graph-zh-CN-light.png) |
 | 员工团队的组织架构图：你在最上面，向你汇报的员工在下面。 | 记忆图谱：谁记住了什么，又是在哪里学到的。 |
 
 ## 安装

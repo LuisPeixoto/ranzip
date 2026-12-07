@@ -82,66 +82,66 @@ everything. It is not tied to one model or provider, and the core does not know 
 
 | | |
 |---|---|
-| ![A plan from the assistant: steps in order, the ones that ask again, what only you can do, and Approve plan](docs/screenshots-0.18.0/assistant-plan-dark.png) | ![A plan the platform applied: every step done, with the fingerprint of what was approved](docs/screenshots-0.18.0/assistant-done-light.png) |
+| ![A plan from the assistant: steps in order, the ones that ask again, what only you can do, and Approve plan](docs/screenshots/assistant-plan-dark.png) | ![A plan the platform applied: every step done, with the fingerprint of what was approved](docs/screenshots/assistant-done-light.png) |
 | The assistant proposes; you read the plan, and steps that widen access or spend still ask you on their own. | An approved plan, applied step by step. |
 
 | | |
 |---|---|
-| ![The assistant's panel over the Runs screen, opened with ⌘J](docs/screenshots-0.18.0/assistant-panel-light.png) | |
+| ![The assistant's panel over the Runs screen, opened with ⌘J](docs/screenshots/assistant-panel-light.png) | |
 | ⌘J opens the same conversation over any screen. | |
 
 | | |
 |---|---|
-| ![The memory graph: who remembers what, the subjects, the conversations it was learned in and what waits for a person](docs/screenshots-0.16.0/memory-graph-dark.png) | ![How freely an agent works, and a summary of what it can do](docs/screenshots-0.16.0/agent-access-light.png) |
+| ![The memory graph: who remembers what, the subjects, the conversations it was learned in and what waits for a person](docs/screenshots/memory-graph-dark.png) | ![How freely an agent works, and a summary of what it can do](docs/screenshots/agent-access-light.png) |
 | The memory graph: what each agent learned, where, and what still waits for you, with the weeks below. | What an agent may do is chosen, not typed: how freely it works, and a summary from the same policy that decides during a run. |
-| ![Starting a new agent from scratch, from a description or from a template](docs/screenshots-0.16.0/new-agent-light.png) | ![Deleting three runs, with what goes for good and what is kept](docs/screenshots-0.16.0/delete-runs-dark.png) |
+| ![Starting a new agent from scratch, from a description or from a template](docs/screenshots/agents-new-light.png) | ![Deleting three runs, with what goes for good and what is kept](docs/screenshots/runs-delete-dark.png) |
 | A new agent from scratch, from a description or from one of the ready-made ones. | Deleting says what goes for good and what stays: the cost, so spend and budgets do not change. |
 
 | | |
 |---|---|
-| ![A project board with its own lanes](docs/screenshots-0.14.0/board-lanes-light.png) | ![A workflow that starts when a task is done, runs another workflow and makes a task, within a weekly budget](docs/screenshots-0.14.0/workflow-budget-dark.png) |
+| ![A project board with its own lanes](docs/screenshots/projects-lanes-light.png) | ![A workflow that starts when a task is done, runs another workflow and makes a task, within a weekly budget](docs/screenshots/workflow-budget-dark.png) |
 | A board with lanes of your own, each counting as one of four states. | A workflow that starts when a task is shipped, runs another and plans the follow-up, within a weekly budget. |
-| ![Workers grouped by department, one of them a team](docs/screenshots-0.14.0/departments-light.png) | ![The packages a skill needs, waiting for approval](docs/screenshots-0.14.0/skill-packages-light.png) |
+| ![Workers grouped by department, one of them a team](docs/screenshots/workforce-departments-light.png) | ![The packages a skill needs, waiting for approval](docs/screenshots/agent-skill-packages-light.png) |
 | Agents and teams as workers, moved between departments. | A skill's packages, pinned by hash and approved before anything runs. |
 
 | | |
 |---|---|
-| ![A replay compared with the original run, side by side](docs/screenshots-0.13.0/replay-compare-light.png) | ![A run with the notes its agents share and the reasoning of each step](docs/screenshots-0.13.0/run-notes-reasoning-dark.png) |
+| ![A replay compared with the original run, side by side](docs/screenshots/replay-compare-light.png) | ![A run with the notes its agents share and the reasoning of each step](docs/screenshots/run-notes-reasoning-dark.png) |
 | A finished run replayed on another model, its tools answered from the record, beside the original. | The notes the agents of a task share, and what the model thought at each step. |
-| ![A team: its lead, the members it asks and its versions](docs/screenshots-0.13.0/team-dark.png) | ![An agent's evaluations, with judging in a batch](docs/screenshots-0.13.0/evals-batch-light.png) |
+| ![A team: its lead, the members it asks and its versions](docs/screenshots/team-page-dark.png) | ![An agent's evaluations, with judging in a batch](docs/screenshots/agent-evals-light.png) |
 | A team says who leads and who may be asked, and keeps every version. | Evaluation cases, with the judge's work sent in a batch at half the price. |
 
 | | |
 |---|---|
-| ![A git push waiting for approval, with the remote, branch, commit and diff](docs/screenshots-0.12.0/approval-git-push-light.png) | ![The sandbox of a local MCP server](docs/screenshots-0.12.0/server-sandbox-light.png) |
+| ![A git push waiting for approval, with the remote, branch, commit and diff](docs/screenshots/approval-git-push-light.png) | ![The sandbox of a local MCP server](docs/screenshots/server-sandbox-light.png) |
 | A push asks with the exact commit and its diff, and never forces. | A local MCP server starts sandboxed: its folders, the network, and what this computer enforces. |
-| ![A workflow that starts on a new ticket and opens a pull request](docs/screenshots-0.12.0/workflow-new-ticket-dark.png) | ![The command that lets other MCP clients use Ranzip](docs/screenshots-0.12.0/settings-mcp-serve-dark.png) |
+| ![A workflow that starts on a new ticket and opens a pull request](docs/screenshots/workflow-new-ticket-dark.png) | ![The command that lets other MCP clients use Ranzip](docs/screenshots/settings-mcp-serve-dark.png) |
 | A workflow that starts when an issue is created and opens a pull request. | Other MCP clients can use Ranzip; starting runs and answering approvals are off until you choose. |
 
 | | |
 |---|---|
-| ![Documents: folders that are watched, with scanned PDFs read on this computer](docs/screenshots-0.11.0/documents-light.png) | ![New run with files attached and what it is expected to cost](docs/screenshots-0.11.0/new-run-attachments-dark.png) |
+| ![Documents: folders that are watched, with scanned PDFs read on this computer](docs/screenshots/documents-light.png) | ![New run with files attached and what it is expected to cost](docs/screenshots/new-run-attachments-dark.png) |
 | Documents: folders kept up to date as they change, files read from scans (*2 via OCR*) and a scan that could not be read. | New run: files attached with `@` or by dropping them, and what the run is expected to cost, from your last similar runs. |
-| ![Settings: long conversations, how long runs are kept, and telemetry](docs/screenshots-0.11.0/settings-dark.png) | |
+| ![Settings: long conversations, how long runs are kept, and telemetry](docs/screenshots/settings-general-dark.png) | |
 | Settings: summaries of long conversations, how long runs are kept (with a preview), and telemetry that is off until you give an address. | |
 
 | | |
 |---|---|
-| ![The workflow editor](docs/screenshots-0.7.0/workflows-editor-light.png) | ![A workflow run waiting for an approval](docs/screenshots-0.7.0/workflows-run-dark.png) |
+| ![The workflow editor](docs/screenshots/workflow-editor-light.png) | ![A workflow run waiting for an approval](docs/screenshots/workflow-run-dark.png) |
 | A workflow on its canvas: triggers, an agent, a condition, an approval and actions. | A run stopped for a person: the card shows exactly what is being approved. |
-| ![The org chart](docs/screenshots-0.9.0/workforce-chart-light.png) | ![A worker](docs/screenshots-0.9.0/worker-page-dark.png) |
+| ![The org chart](docs/screenshots/workforce-chart-light.png) | ![A worker](docs/screenshots/worker-page-dark.png) |
 | The workforce: you at the top, who answers to you below, and each worker's figures. | A worker: autonomy, limits, schedule, tasks and what it did this week. |
-| ![A project board](docs/screenshots-0.8.0/projects-board-light.png) | ![A project timeline](docs/screenshots-0.8.0/projects-timeline-dark.png) |
+| ![A project board](docs/screenshots/projects-board-light.png) | ![A project timeline](docs/screenshots/projects-timeline-dark.png) |
 | The board: tasks for you and your agents, with what needs you. | The timeline: bars by progress, today, and arrows between tasks. |
 
 | | |
 |---|---|
-| ![A run and the agents it asked](docs/screenshots-0.6.1/run-tree-light.png) | ![The Inbox](docs/screenshots-0.6.1/inbox-dark.png) |
+| ![A run and the agents it asked](docs/screenshots/run-tree-light.png) | ![The Inbox](docs/screenshots/inbox-dark.png) |
 | The work tree: who was asked, what each cost, how it ended. | Everything waiting for a decision, oldest first, in one place. |
 
 | | |
 |---|---|
-| ![An agent's chat](docs/screenshots-0.5.0/agents-chat-light.png) | ![Versions of an agent](docs/screenshots-0.5.0/agents-versions-light.png) |
+| ![An agent's chat](docs/screenshots/agent-chat-light.png) | ![Versions of an agent](docs/screenshots/agent-versions-light.png) |
 | Talk to an agent: tool calls and approvals sit in the conversation. | Every change is a version you can compare and roll back. |
 
 | | |
@@ -151,7 +151,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 
 | | |
 |---|---|
-| ![Integrations](docs/screenshots-0.4.0/integrations-connected-light.png) | ![A database change waiting for approval](docs/screenshots-0.4.0/approval-db-light.png) |
+| ![Integrations](docs/screenshots/integrations-connected-light.png) | ![A database change waiting for approval](docs/screenshots/approval-db-light.png) |
 | Servers and services, live. Tools wait for your review. | What a change would do, with the SQL highlighted. |
 
 ## What is in Phases 1 to 18

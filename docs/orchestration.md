@@ -8,7 +8,7 @@ wait without holding a worker, and rules that keep a tree inside what the person
 and [0031](adr/0031-teams-and-the-handoff-format.md); the survey that led to it is
 [research/orchestration-landscape.md](research/orchestration-landscape.md).
 
-![A run and the agents it asked](screenshots-0.6.0/run-tree-light.png)
+![A run and the agents it asked](screenshots/run-tree-light.png)
 
 ## Asking: the `agents.delegate` tool
 
@@ -113,7 +113,7 @@ handing work over is not lost: its children are not started, and any that were c
 - The run view has a **Work tree** card with state, steps, time and a share of the cost for each run; click a run to open it.
 - The chat shows each delegate call as a card: who was asked, what each is doing right now, and each answer.
 
-![A team chat with a delegation card](screenshots-0.6.0/team-chat-light.png)
+![A team chat with a delegation card](screenshots/team-chat-light.png)
 
 ## Events
 

@@ -4,7 +4,7 @@ A **team** is a lead and the agents it may ask. It is a convenient way to say "t
 from one place, and to see it as a unit. It is a plain record, not a new kind of agent: running a team runs its lead, with permission to
 ask the members. How asking works is in [orchestration](orchestration.md).
 
-![The Teams gallery](screenshots-0.6.0/teams-gallery-light.png)
+![The Teams gallery](screenshots/teams-light.png)
 
 ## What a team is made of
 
@@ -28,7 +28,7 @@ What changes for the lead: it gets permission to ask each member (`execute agent
 grant by the lead's own), and its instructions end with an `<available_agents>` index, one line per agent it may ask: name, slug and
 description. Descriptions are the only thing a model reads to choose, so write them for that.
 
-![A team page](screenshots-0.6.0/team-page-light.png)
+![A team page](screenshots/team-page-light.png)
 
 ## The ready-made team
 

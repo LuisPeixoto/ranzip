@@ -4,7 +4,7 @@ The workforce puts your agents in an organisation: each **worker** is an agent w
 **virtual manager** plans the week and writes the report on Fridays. The design is in [ADR-0038](adr/0038-workers-are-records-over-agents.md) and
 [ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md).
 
-![The org chart](screenshots-0.9.0/workforce-chart-light.png)
+![The org chart](screenshots/workforce-chart-light.png)
 
 ## Workers and departments
 
@@ -74,7 +74,7 @@ The *Workforce* entry of the sidebar opens the org chart, a list and the activit
 its open tasks and its week. *Hire a worker* and *Org settings* are modals. The Inbox has a section for what the workers did that is worth a look (plans and reports, proposals, calls that ran
 without asking at Notify, budget warnings); it does not count in the bell, because nothing waits for an answer.
 
-![A worker](screenshots-0.9.0/worker-page-light.png)
+![A worker](screenshots/worker-page-light.png)
 
 ## The command line
 

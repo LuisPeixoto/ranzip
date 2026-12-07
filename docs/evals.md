@@ -4,7 +4,7 @@ An **evaluation** answers "did this change make the agent worse?". An agent has 
 meet. A **run** tries every case on one version of the agent with one model, and keeps the results, so two runs can be compared case by
 case. The design is in ADR [0028](adr/0028-evals.md).
 
-![Evaluation results across runs](screenshots-0.5.0/agents-evals-light.png)
+![Evaluation results across runs](screenshots/agent-evals-light.png)
 
 ## A case
 
