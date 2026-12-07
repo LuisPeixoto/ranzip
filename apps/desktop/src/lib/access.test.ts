@@ -18,7 +18,7 @@ import {
   withoutFolder,
 } from "./access.ts";
 
-const KNOWN = ["clock.now", "scratch.read", "scratch.write", "workspace.list", "workspace.read", "workspace.write", "mcp.desk.get", "mcp.desk.comment", "mcp.wiki.read"];
+const KNOWN = ["clock.now", "scratch.read", "scratch.write", "workspace.list", "workspace.read", "workspace.search", "workspace.write", "workspace.edit", "mcp.desk.get", "mcp.desk.comment", "mcp.wiki.read"];
 const DESK = ["mcp.desk.get", "mcp.desk.comment"];
 const spec = (over: Partial<Lists> = {}): Lists => ({ tools: ["clock.now"], access: [], ...over });
 const same = (a: Lists, b: Lists) => assert.equal(JSON.stringify(a), JSON.stringify(b));
@@ -87,12 +87,12 @@ test("the order of entries that did not change is the saved one", () => {
 test("a folder brings the tools that reach it and takes them when the last one goes", () => {
   const before = spec();
   const read = withFolder(before, "docs/*", false, KNOWN);
-  assert.deepEqual([read.access, read.tools], [["read:docs/*"], ["clock.now", "workspace.list", "workspace.read"]]);
+  assert.deepEqual([read.access, read.tools], [["read:docs/*"], ["clock.now", "workspace.list", "workspace.read", "workspace.search"]]);
   const both = withFolder(read, "reports/*", true, KNOWN);
   assert.deepEqual(folders(both), [{ pattern: "docs/*", write: false }, { pattern: "reports/*", write: true }]);
-  assert.ok(both.tools.includes("workspace.write"));
+  assert.ok(both.tools.includes("workspace.write") && both.tools.includes("workspace.edit"));
   const one = withoutFolder(both, "reports/*", KNOWN);
-  assert.ok(!one.tools.includes("workspace.write") && one.tools.includes("workspace.read"));
+  assert.ok(!one.tools.includes("workspace.write") && !one.tools.includes("workspace.edit") && one.tools.includes("workspace.read"));
   same(settle(withoutFolder(one, "docs/*", KNOWN), before), before);
 });
 

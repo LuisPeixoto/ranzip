@@ -61,7 +61,9 @@ They exist to prove the architecture. Use `zorix tools` to list them.
 | `scratch.list`, `scratch.read`, `scratch.write` | The notebook the agents of one task share (64 notes, 8 KB each, 256 KB per tree; see [orchestration](orchestration.md#shared-notes)) | runs without asking |
 | `workspace.list` | Lists a folder of the workspace (200 entries at most) | read-only |
 | `workspace.read` | Reads a text file: the first 64 KiB, or from a byte `offset`, or `lines` lines from `start_line` (2000 at most, 400 if not said). A reply says where to go on (`next_offset`, `next_line`) and, for lines, how many the file has when it is under 32 MiB | read-only |
+| `workspace.search` | Finds files by name (`glob`) and lines of text in them (`pattern`, as text or a regular expression), only in files the run may read. It leaves out what git ignores, `.git`, links and files that are not text, reads at most 1 MiB of a file, and says when it stopped early (200 results, 20,000 files, 8 seconds) | read-only |
 | `workspace.write` | Creates or replaces a file (256 KiB at most) | **asks first** |
+| `workspace.edit` | Changes a text file (UTF-8, 1 MiB at most) by replacing a piece of text that is in it exactly once, or every one with `replace_all`; keeps the file's permissions and refuses to overwrite a change made meanwhile | **asks first** |
 | `git.status`, `git.diff`, `git.log` | The repository of the workspace: branch, changed files, diff, latest commits | read-only |
 | `git.branch`, `git.commit` | Creates or switches a branch; commits the named files | **asks first** |
 | `git.push` | Sends one commit to a configured remote, never forced | **asks a person** |
