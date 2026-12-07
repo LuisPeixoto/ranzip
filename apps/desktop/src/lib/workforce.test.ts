@@ -12,7 +12,11 @@ import {
   duration,
   evalText,
   filterLines,
+  FIT_MAX,
   fitScale,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  zoomStep,
   layoutChart,
   levelsUnder,
   limitsSentence,
@@ -167,10 +171,30 @@ test("there is one connector for each parent that has children, and an empty cha
   assert.equal(alone.paths.length, 0);
 });
 
-test("a chart is scaled down to the room it has and never up", () => {
+test("a chart that does not fit is scaled down to the width it has", () => {
   assert.equal(fitScale(900, 450), 0.5);
-  assert.equal(fitScale(400, 800), 1);
+  assert.equal(fitScale(900, 450, 200, 4000), 0.5);
   assert.equal(fitScale(0, 800), 1);
+  assert.equal(fitScale(400, 0), 1);
+});
+
+test("a small chart grows to use the room, up to a quarter more", () => {
+  assert.equal(fitScale(400, 800), FIT_MAX);
+  assert.equal(fitScale(400, 440), 1.1);
+  assert.equal(fitScale(400, 800, 300, 330), 1.1);
+});
+
+test("a chart taller than its room is not shrunk for that, it scrolls", () => {
+  assert.equal(fitScale(400, 800, 900, 300), 1);
+});
+
+test("zooming moves a quarter at a time and stays between half and double", () => {
+  assert.equal(zoomStep(1, 1), 1.25);
+  assert.equal(zoomStep(1.1, 1), 1.25);
+  assert.equal(zoomStep(1.1, -1), 1);
+  assert.equal(zoomStep(0.37, -1), ZOOM_MIN);
+  assert.equal(zoomStep(0.37, 1), 0.5);
+  assert.equal(zoomStep(2, 1), ZOOM_MAX);
 });
 
 const line = (level: ActivityLine["level"], at = 0): ActivityLine => ({ id: String(Math.random()), at, level, source: "forge", text: "x", kind: "org", run: null });

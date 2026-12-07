@@ -132,6 +132,7 @@ Import from `src/lib/ui/index.ts`. All accept `class`; interactive ones have hov
 | `Segmented` · `Tabs` | `options`/`tabs`, `bind:value`; arrow keys move in `Segmented` |
 | `Badge` | `tone` ok · warn · err · info · muted · accent; `variant` soft · outline · solid; `dot`, `live` |
 | `Chip` | `selected`, `onclick`, `onremove` |
+| `Page` | The scrolling body of every screen. `fill` for a column as tall as the window; snippet `footer` for a bar that stays at the bottom |
 | `Card` | `title`, `icon`, `padding`, `interactive`; snippets `actions`, `footer` |
 | `Callout` | `tone`, `title`, `icon`; snippet `actions`. Errors use `role="alert"` |
 | `Stat` | `label`, `value`, `detail`, `icon` |
@@ -159,6 +160,16 @@ Import from `src/lib/ui/index.ts`. All accept `class`; interactive ones have hov
 **Icons.** A Lucide-style path on a 24px grid in `src/lib/ui/icons.ts`; add one line to add an icon. They are static
 markup written in that file and never come from user input.
 
+## Layout
+
+A screen uses its window. It is built in `Page`, which has no maximum width, and its blocks are as wide as it is; an end-to-end check
+(`tools/e2e/layout.mjs`) fails on a screen that is a narrow column in a wide window, at 960 to 2560 pixels.
+
+- Ask about the room of the screen, not of the window: `@page-md:` (800px), `@page-wide:` (900px), `@page-lg:` (1400px). The sidebar takes part of the window.
+- `card-grid` for lists of cards, `tile-grid` for rows of figures, `card-columns` for cards of uneven height.
+- An empty state or a canvas that is all a screen has takes what is left (`flex-1` inside `Page fill`).
+- Only running text keeps its measure (about 62 characters): paragraphs and conversations.
+
 ## Do and don't
 
 - **Do** use `Field` around every control so labels and errors are connected.
@@ -167,6 +178,7 @@ markup written in that file and never come from user input.
 - **Don't** invent colours or sizes in a screen; add a token or use a scale step.
 - **Don't** use `faint` for text people must read.
 - **Don't** rely on colour alone to say a state.
+- **Don't** give a screen a maximum width, or centre it.
 
 ## Accessibility
 

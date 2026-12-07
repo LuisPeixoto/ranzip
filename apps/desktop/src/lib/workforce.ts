@@ -230,8 +230,30 @@ export function layoutChart(input: ChartNode[]): Chart {
   return { nodes, paths, width: totalRoots, height };
 }
 
-/** The scale that makes a chart of this width fit the room it has, never above 1. */
-export const fitScale = (width: number, room: number): number => (width <= 0 || room <= 0 ? 1 : Math.min(1, room / width));
+/** The most a small chart is enlarged to use its room, and the limits of zooming by hand. */
+export const FIT_MAX = 1.25;
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 2;
+const ZOOM_STEP = 0.25;
+
+/**
+ * The scale a chart is shown at before anyone zooms: as small as its width needs, or up to `FIT_MAX` when both its width and its height
+ * leave room. A chart that is only too tall keeps its size and scrolls.
+ */
+export function fitScale(width: number, room: number, height = 0, roomHeight = 0): number {
+  if (width <= 0 || room <= 0) return 1;
+  const across = room / width;
+  if (across < 1) return across;
+  const down = height > 0 && roomHeight > 0 ? roomHeight / height : FIT_MAX;
+  return Math.max(1, Math.min(FIT_MAX, across, down));
+}
+
+/** The next quarter step above (`1`) or below (`-1`) a scale, within the limits. */
+export function zoomStep(scale: number, direction: 1 | -1): number {
+  const steps = scale / ZOOM_STEP;
+  const next = direction > 0 ? Math.floor(steps + 1e-9) + 1 : Math.ceil(steps - 1e-9) - 1;
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next * ZOOM_STEP));
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Activity and notices

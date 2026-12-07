@@ -8,7 +8,7 @@
   import { workforce } from "../../stores/workforce.svelte.ts";
   import { usdToMicros } from "../../project.ts";
   import { usd } from "../../shell.ts";
-  import { Avatar, AutonomyDial, Badge, Button, Callout, Chip, EmptyState, Icon, Input, LogStream, Markdown, MetricTile, ToggleRow, ConfirmDelete } from "../../ui/index.ts";
+  import { AutonomyDial, Avatar, Badge, Button, Callout, Chip, ConfirmDelete, EmptyState, Icon, Input, LogStream, Markdown, MetricTile, Page, ToggleRow } from "../../ui/index.ts";
   import { STATUS_TEXT, evalText, levelsUnder, limitsSentence, money, onTimeText, spendDelta, levelLabel } from "../../workforce.ts";
   import AssignTaskModal from "./AssignTaskModal.svelte";
   import HireWorkerModal from "./HireWorkerModal.svelte";
@@ -129,148 +129,146 @@
   }
 </script>
 
-<div class="h-full overflow-y-auto">
-  <div class="mx-auto max-w-[1100px] p-6">
-    {#if !view}
-      {#if workforce.error}
-        <Callout tone="err" title={tr("workforce.workerPage.theWorkerCouldNot")}>{workforce.error}</Callout>
-        <Button class="mt-3" icon="chevron-left" onclick={() => store.showWorkforce("chart")}>{tr("workforce.workerPage.backToTheWorkforce")}</Button>
-      {:else}
-        <p class="text-muted" role="status"><Icon name="loader" size={14} class="mr-1.5 inline animate-spin" />{tr("workforce.workerPage.readingTheWorker")}</p>
-      {/if}
+<Page>
+  {#if !view}
+    {#if workforce.error}
+      <Callout tone="err" title={tr("workforce.workerPage.theWorkerCouldNot")}>{workforce.error}</Callout>
+      <Button class="mt-3" icon="chevron-left" onclick={() => store.showWorkforce("chart")}>{tr("workforce.workerPage.backToTheWorkforce")}</Button>
     {:else}
-      {@const w = view.worker}
-      <nav aria-label={tr("workforce.workerPage.whereYouAre")} class="mb-1 flex items-center gap-1.5 text-sm text-muted">
-        <button type="button" class="inline-flex items-center gap-1.5 rounded outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => store.showWorkforce("chart")}><Icon name="building" size={13} />{tr("common.workforce")}</button>
-        <Icon name="chevron-right" size={12} /><span aria-current="page" class="text-fg">{view.name}</span>
-      </nav>
-      <header class="mb-5 flex flex-wrap items-start gap-4">
-        <Avatar emoji={view.avatar.emoji} color={view.avatar.color} image={view.avatar.image} status={view.status} size="lg" label={view.name} />
-        <div class="min-w-0 flex-1">
-          <h1 class="flex flex-wrap items-center gap-2.5 text-3xl font-semibold tracking-tight">
-            {view.name}
-            {#if view.status}<Badge tone={view.status === "ok" ? "ok" : view.status === "warn" ? "warn" : "err"} dot live={view.status === "ok"}>{STATUS_TEXT[view.status]}</Badge>{/if}
-          </h1>
-          <p class="mt-1 text-base text-muted">{[tr("workforce.workerPage.headline", { role: w.manager ? tr("workforce.workerPage.virtualManager") : w.role, department: dept, boss: boss ? boss.name : tr("workforce.you") }), view.description].filter(Boolean).join(". ")}</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <Button icon="edit" onclick={() => (editing = true)}>{tr("workforce.workerPage.edit")}</Button>
-          {#if w.kind !== "team"}<Button icon="message" onclick={() => store.showAgents(w.agent, "chat")}>{tr("workforce.workerPage.openChat")}</Button>{/if}
-          <Button variant="primary" icon="plus" onclick={() => (assigning = true)}>{tr("common.assignATask")}</Button>
-        </div>
-      </header>
+      <p class="text-muted" role="status"><Icon name="loader" size={14} class="mr-1.5 inline animate-spin" />{tr("workforce.workerPage.readingTheWorker")}</p>
+    {/if}
+  {:else}
+    {@const w = view.worker}
+    <nav aria-label={tr("workforce.workerPage.whereYouAre")} class="mb-1 flex items-center gap-1.5 text-sm text-muted">
+      <button type="button" class="inline-flex items-center gap-1.5 rounded outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => store.showWorkforce("chart")}><Icon name="building" size={13} />{tr("common.workforce")}</button>
+      <Icon name="chevron-right" size={12} /><span aria-current="page" class="text-fg">{view.name}</span>
+    </nav>
+    <header class="mb-5 flex flex-wrap items-start gap-4">
+      <Avatar emoji={view.avatar.emoji} color={view.avatar.color} image={view.avatar.image} status={view.status} size="lg" label={view.name} />
+      <div class="min-w-0 flex-1">
+        <h1 class="flex flex-wrap items-center gap-2.5 text-3xl font-semibold tracking-tight">
+          {view.name}
+          {#if view.status}<Badge tone={view.status === "ok" ? "ok" : view.status === "warn" ? "warn" : "err"} dot live={view.status === "ok"}>{STATUS_TEXT[view.status]}</Badge>{/if}
+        </h1>
+        <p class="mt-1 text-base text-muted">{[tr("workforce.workerPage.headline", { role: w.manager ? tr("workforce.workerPage.virtualManager") : w.role, department: dept, boss: boss ? boss.name : tr("workforce.you") }), view.description].filter(Boolean).join(". ")}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button icon="edit" onclick={() => (editing = true)}>{tr("workforce.workerPage.edit")}</Button>
+        {#if w.kind !== "team"}<Button icon="message" onclick={() => store.showAgents(w.agent, "chat")}>{tr("workforce.workerPage.openChat")}</Button>{/if}
+        <Button variant="primary" icon="plus" onclick={() => (assigning = true)}>{tr("common.assignATask")}</Button>
+      </div>
+    </header>
 
-      <div class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile icon="kanban" label={tr("common.tasks")} value={String(view.figures.tasks)} detail={tr("workforce.workerPage.itsOwn", { count: view.own.tasks })} color={1} />
-        <MetricTile icon="clock" label={tr("common.onTime")} value={onTimeText(view.figures.on_time_done, view.figures.on_time_all).replace("%", "")} unit={view.figures.on_time_all > 0 ? "%" : undefined} detail={view.figures.on_time_all > 0 ? tr("workforce.workerPage.lastThirtyDays", { done: view.figures.on_time_done, all: view.figures.on_time_all }) : tr("workforce.workerPage.noDueTask")} color={2} />
-        <MetricTile icon="flask" label={tr("workforce.workerPage.evalScore")} value={evalText(view.own.eval)} detail={view.own.eval === null ? tr("workforce.workerPage.noEvaluation", { name: view.name }) : tr("workforce.workerPage.latestEvaluation")} color={3} />
-        <MetricTile icon="dollar" label={tr("workforce.workerPage.spendThisWeek")} value={fmt.dollars(view.own.week_micros / 1_000_000)} {delta} detail={w.weekly_budget_micros !== null ? tr("workforce.workerPage.ofBudget", { budget: money(w.weekly_budget_micros) }) : tr("workforce.workerPage.noBudget")} series={detail?.spend_days} seriesLabel={tr("workforce.workerPage.spendSeries")} color={4} />
+    <div class="tile-grid mb-4">
+      <MetricTile icon="kanban" label={tr("common.tasks")} value={String(view.figures.tasks)} detail={tr("workforce.workerPage.itsOwn", { count: view.own.tasks })} color={1} />
+      <MetricTile icon="clock" label={tr("common.onTime")} value={onTimeText(view.figures.on_time_done, view.figures.on_time_all).replace("%", "")} unit={view.figures.on_time_all > 0 ? "%" : undefined} detail={view.figures.on_time_all > 0 ? tr("workforce.workerPage.lastThirtyDays", { done: view.figures.on_time_done, all: view.figures.on_time_all }) : tr("workforce.workerPage.noDueTask")} color={2} />
+      <MetricTile icon="flask" label={tr("workforce.workerPage.evalScore")} value={evalText(view.own.eval)} detail={view.own.eval === null ? tr("workforce.workerPage.noEvaluation", { name: view.name }) : tr("workforce.workerPage.latestEvaluation")} color={3} />
+      <MetricTile icon="dollar" label={tr("workforce.workerPage.spendThisWeek")} value={fmt.dollars(view.own.week_micros / 1_000_000)} {delta} detail={w.weekly_budget_micros !== null ? tr("workforce.workerPage.ofBudget", { budget: money(w.weekly_budget_micros) }) : tr("workforce.workerPage.noBudget")} series={detail?.spend_days} seriesLabel={tr("workforce.workerPage.spendSeries")} color={4} />
+    </div>
+
+    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div class="flex min-w-0 flex-col gap-4">
+        <section class="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("common.autonomy")}>
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("common.autonomy")}</h2>
+            <span class="text-xs text-muted">{boss ? tr("workforce.workerPage.itCanOnlyBe", { name: boss.name }) : tr("workforce.workerPage.itAnswersToYou")}</span>
+          </div>
+          <AutonomyDial bind:level max={top} label={tr("workforce.workerPage.autonomyFor", { name: view.name })} />
+          <p class="text-sm text-muted">{tr("workforce.workerPage.callsThatAskOnly", { limits: limitsSentence({ autonomy: level, weekly_budget_micros: micros ?? null, task_time_ms: Math.round(time) * 60_000 || w.task_time_ms, still_ask: patterns }) })}</p>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1 text-sm font-medium">{tr("common.budgetPerWeek")}
+              <Input bind:value={budget} icon="dollar" inputmode="decimal" placeholder={tr("workforce.workerPage.noLimit")} invalid={capError !== null} />
+              {#if capError}<span class="text-xs font-normal text-err" role="alert">{capError}</span>{/if}
+            </label>
+            <label class="flex flex-col gap-1 text-sm font-medium">{tr("workforce.workerPage.timePerTask")}
+              <Input bind:value={minutes} inputmode="numeric" invalid={timeError !== null} />
+              <span class="text-xs font-normal {timeError ? 'text-err' : 'text-faint'}">{timeError ?? tr("workforce.workerPage.minutesOfWork")}</span>
+            </label>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-sm font-medium">{tr("workforce.workerPage.stillAsksWhateverThe")}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              {#each patterns as p (p)}<Chip selected onremove={() => (patterns = patterns.filter((x) => x !== p))}><span class="mono text-xs">{p}</span></Chip>{/each}
+              <span class="flex items-center gap-1.5">
+                <Input size="sm" class="w-44" bind:value={pattern} placeholder="repo:acme/web:write" aria-label={tr("workforce.workerPage.anAccessThatAlways")} onkeydown={(e) => e.key === "Enter" && addPattern()} />
+                <Button size="sm" variant="ghost" icon="plus" disabled={pattern.trim() === ""} onclick={addPattern}>{tr("common.add")}</Button>
+              </span>
+            </div>
+            <span class="text-xs text-faint">{tr("workforce.workerPage.accessPatternsLikeThe")}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 border-t border-line-soft pt-3">
+            <Button variant="ghost" icon="trash" onclick={() => (confirmFire = true)}>{tr("workforce.workerPage.letGo2")}</Button>
+            <Button variant="primary" icon="check" disabled={!dirty || capError !== null || timeError !== null || busy} onclick={() => void save()}>{tr("common.save")}</Button>
+          </div>
+        </section>
+
+        <section aria-label={tr("workforce.workerPage.thisWeek")} class="flex flex-col gap-2">
+          <h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.thisWeek")}</h2>
+          <LogStream {lines} now={store.now} scope={view.name} empty={tr("workforce.workerPage.nothingYetThisWeek")} onopen={openRun} />
+        </section>
       </div>
 
-      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div class="flex min-w-0 flex-col gap-4">
-          <section class="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("common.autonomy")}>
-            <div class="flex items-baseline justify-between gap-3">
-              <h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("common.autonomy")}</h2>
-              <span class="text-xs text-muted">{boss ? tr("workforce.workerPage.itCanOnlyBe", { name: boss.name }) : tr("workforce.workerPage.itAnswersToYou")}</span>
-            </div>
-            <AutonomyDial bind:level max={top} label={tr("workforce.workerPage.autonomyFor", { name: view.name })} />
-            <p class="text-sm text-muted">{tr("workforce.workerPage.callsThatAskOnly", { limits: limitsSentence({ autonomy: level, weekly_budget_micros: micros ?? null, task_time_ms: Math.round(time) * 60_000 || w.task_time_ms, still_ask: patterns }) })}</p>
-            <div class="grid grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1 text-sm font-medium">{tr("common.budgetPerWeek")}
-                <Input bind:value={budget} icon="dollar" inputmode="decimal" placeholder={tr("workforce.workerPage.noLimit")} invalid={capError !== null} />
-                {#if capError}<span class="text-xs font-normal text-err" role="alert">{capError}</span>{/if}
-              </label>
-              <label class="flex flex-col gap-1 text-sm font-medium">{tr("workforce.workerPage.timePerTask")}
-                <Input bind:value={minutes} inputmode="numeric" invalid={timeError !== null} />
-                <span class="text-xs font-normal {timeError ? 'text-err' : 'text-faint'}">{timeError ?? tr("workforce.workerPage.minutesOfWork")}</span>
-              </label>
-            </div>
-            <div class="flex flex-col gap-1.5">
-              <span class="text-sm font-medium">{tr("workforce.workerPage.stillAsksWhateverThe")}</span>
-              <div class="flex flex-wrap items-center gap-2">
-                {#each patterns as p (p)}<Chip selected onremove={() => (patterns = patterns.filter((x) => x !== p))}><span class="mono text-xs">{p}</span></Chip>{/each}
-                <span class="flex items-center gap-1.5">
-                  <Input size="sm" class="w-44" bind:value={pattern} placeholder="repo:acme/web:write" aria-label={tr("workforce.workerPage.anAccessThatAlways")} onkeydown={(e) => e.key === "Enter" && addPattern()} />
-                  <Button size="sm" variant="ghost" icon="plus" disabled={pattern.trim() === ""} onclick={addPattern}>{tr("common.add")}</Button>
-                </span>
-              </div>
-              <span class="text-xs text-faint">{tr("workforce.workerPage.accessPatternsLikeThe")}</span>
-            </div>
-            <div class="flex items-center justify-between gap-2 border-t border-line-soft pt-3">
-              <Button variant="ghost" icon="trash" onclick={() => (confirmFire = true)}>{tr("workforce.workerPage.letGo2")}</Button>
-              <Button variant="primary" icon="check" disabled={!dirty || capError !== null || timeError !== null || busy} onclick={() => void save()}>{tr("common.save")}</Button>
+      <div class="flex min-w-0 flex-col gap-4">
+        {#if w.manager}
+          <section class="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.schedule")}>
+            <h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.schedule")}</h2>
+            <ToggleRow class="-mx-4 border-b border-line-soft" checked={w.schedule.enabled} label={tr("workforce.workerPage.planOnMondaysAt")} description={tr("workforce.workerPage.assignsTasksThroughThe")} onchange={(on) => void toggleSchedule(on)} />
+            <div class="flex flex-wrap gap-2 pt-1">
+              <Button size="sm" icon="calendar" disabled={busy || detail?.busy_with === "plan"} onclick={() => void ask("plan")}>{detail?.busy_with === "plan" ? tr("workforce.workerPage.planning") : tr("workforce.workerPage.planTheWeek")}</Button>
+              <Button size="sm" icon="book" disabled={busy || detail?.busy_with === "report"} onclick={() => void ask("report")}>{detail?.busy_with === "report" ? tr("workforce.workerPage.writing") : tr("workforce.workerPage.writeTheReport")}</Button>
             </div>
           </section>
+        {/if}
 
-          <section aria-label={tr("workforce.workerPage.thisWeek")} class="flex flex-col gap-2">
-            <h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.thisWeek")}</h2>
-            <LogStream {lines} now={store.now} scope={view.name} empty={tr("workforce.workerPage.nothingYetThisWeek")} onopen={openRun} />
-          </section>
-        </div>
-
-        <div class="flex min-w-0 flex-col gap-4">
-          {#if w.manager}
-            <section class="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.schedule")}>
-              <h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.schedule")}</h2>
-              <ToggleRow class="-mx-4 border-b border-line-soft" checked={w.schedule.enabled} label={tr("workforce.workerPage.planOnMondaysAt")} description={tr("workforce.workerPage.assignsTasksThroughThe")} onchange={(on) => void toggleSchedule(on)} />
-              <div class="flex flex-wrap gap-2 pt-1">
-                <Button size="sm" icon="calendar" disabled={busy || detail?.busy_with === "plan"} onclick={() => void ask("plan")}>{detail?.busy_with === "plan" ? tr("workforce.workerPage.planning") : tr("workforce.workerPage.planTheWeek")}</Button>
-                <Button size="sm" icon="book" disabled={busy || detail?.busy_with === "report"} onclick={() => void ask("report")}>{detail?.busy_with === "report" ? tr("workforce.workerPage.writing") : tr("workforce.workerPage.writeTheReport")}</Button>
-              </div>
-            </section>
+        <section class="flex flex-col rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.openTasks")}>
+          <div class="mb-1.5 flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.openTasks")}</h2><span class="text-xs text-muted tnum">{detail?.tasks.length ?? 0}</span></div>
+          {#if (detail?.tasks.length ?? 0) === 0}
+            <p class="py-2 text-sm text-muted">{tr("workforce.workerPage.noOpenTasks")}</p>
+          {:else}
+            <ul>
+              {#each detail?.tasks ?? [] as t (t.key)}
+                <li class="border-t border-line-soft first:border-t-0">
+                  <button type="button" class="flex w-full items-center gap-2 py-2 text-left text-sm outline-none hover:text-accent-ink focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => store.showProjects(t.key.slice(0, t.key.lastIndexOf("-")), "board", t.key)}>
+                    <span class="mono text-xs text-faint">{t.key}</span>
+                    <span class="min-w-0 flex-1 truncate">{t.title}</span>
+                    {#if t.due}<span class="inline-flex items-center gap-1 text-xs {t.late ? 'font-medium text-err' : 'text-muted'}"><Icon name={t.late ? "clock" : "calendar"} size={12} />{dayName(t.due)}</span>{/if}
+                  </button>
+                </li>
+              {/each}
+            </ul>
           {/if}
+        </section>
 
-          <section class="flex flex-col rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.openTasks")}>
-            <div class="mb-1.5 flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.openTasks")}</h2><span class="text-xs text-muted tnum">{detail?.tasks.length ?? 0}</span></div>
-            {#if (detail?.tasks.length ?? 0) === 0}
-              <p class="py-2 text-sm text-muted">{tr("workforce.workerPage.noOpenTasks")}</p>
+        {#if view.reports.length > 0}
+          <section class="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.reportsTo2", { name: view.name })}>
+            <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.reportsTo2", { name: view.name })}</h2><span class="text-xs text-muted">{tr("workforce.orgSettingsModal.workers", { count: view.reports.length })}</span></div>
+            {#each view.reports as slug (slug)}
+              {@const r = overview?.workers.find((o) => o.worker.agent === slug)}
+              {#if r}
+                <button type="button" class="flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => workforce.openWorker(slug)}>
+                  <Avatar emoji={r.avatar.emoji} color={r.avatar.color} image={r.avatar.image} status={r.status} size="sm" />
+                  <span class="min-w-0 flex-1 text-sm"><b class="font-medium">{r.name}</b> <span class="text-muted">{r.worker.role}</span></span>
+                  <Badge tone={r.worker.autonomy === "suggest" ? "muted" : r.worker.autonomy === "ask" ? "info" : "accent"}>{levelLabel(r.worker.autonomy)}</Badge>
+                </button>
+              {/if}
+            {/each}
+          </section>
+        {/if}
+
+        {#if w.manager}
+          <section class="flex flex-col gap-1.5 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.latestReport")}>
+            <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{latest?.kind === "plan" ? tr("workforce.workerPage.latestPlanTitle") : tr("workforce.workerPage.latestReport")}</h2>{#if latest}<span class="text-xs text-muted">{tr("workforce.workerPage.weekOf", { week: dayName(latest.week) })}</span>{/if}</div>
+            {#if latest}
+              <div class="selectable max-h-72 overflow-y-auto text-sm"><Markdown text={latest.body.trim()} /></div>
             {:else}
-              <ul>
-                {#each detail?.tasks ?? [] as t (t.key)}
-                  <li class="border-t border-line-soft first:border-t-0">
-                    <button type="button" class="flex w-full items-center gap-2 py-2 text-left text-sm outline-none hover:text-accent-ink focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => store.showProjects(t.key.slice(0, t.key.lastIndexOf("-")), "board", t.key)}>
-                      <span class="mono text-xs text-faint">{t.key}</span>
-                      <span class="min-w-0 flex-1 truncate">{t.title}</span>
-                      {#if t.due}<span class="inline-flex items-center gap-1 text-xs {t.late ? 'font-medium text-err' : 'text-muted'}"><Icon name={t.late ? "clock" : "calendar"} size={12} />{dayName(t.due)}</span>{/if}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
+              <EmptyState icon="book" title={tr("workforce.workerPage.noPlanOrReport")} text={tr("workforce.workerPage.askToPlanThe", { name: view.name })} />
             {/if}
           </section>
-
-          {#if view.reports.length > 0}
-            <section class="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.reportsTo2", { name: view.name })}>
-              <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.reportsTo2", { name: view.name })}</h2><span class="text-xs text-muted">{tr("workforce.orgSettingsModal.workers", { count: view.reports.length })}</span></div>
-              {#each view.reports as slug (slug)}
-                {@const r = overview?.workers.find((o) => o.worker.agent === slug)}
-                {#if r}
-                  <button type="button" class="flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => workforce.openWorker(slug)}>
-                    <Avatar emoji={r.avatar.emoji} color={r.avatar.color} image={r.avatar.image} status={r.status} size="sm" />
-                    <span class="min-w-0 flex-1 text-sm"><b class="font-medium">{r.name}</b> <span class="text-muted">{r.worker.role}</span></span>
-                    <Badge tone={r.worker.autonomy === "suggest" ? "muted" : r.worker.autonomy === "ask" ? "info" : "accent"}>{levelLabel(r.worker.autonomy)}</Badge>
-                  </button>
-                {/if}
-              {/each}
-            </section>
-          {/if}
-
-          {#if w.manager}
-            <section class="flex flex-col gap-1.5 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={tr("workforce.workerPage.latestReport")}>
-              <div class="flex items-baseline justify-between"><h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{latest?.kind === "plan" ? tr("workforce.workerPage.latestPlanTitle") : tr("workforce.workerPage.latestReport")}</h2>{#if latest}<span class="text-xs text-muted">{tr("workforce.workerPage.weekOf", { week: dayName(latest.week) })}</span>{/if}</div>
-              {#if latest}
-                <div class="selectable max-h-72 overflow-y-auto text-sm"><Markdown text={latest.body.trim()} /></div>
-              {:else}
-                <EmptyState icon="book" title={tr("workforce.workerPage.noPlanOrReport")} text={tr("workforce.workerPage.askToPlanThe", { name: view.name })} />
-              {/if}
-            </section>
-          {/if}
-        </div>
+        {/if}
       </div>
-    {/if}
-  </div>
-</div>
+    </div>
+  {/if}
+</Page>
 
 {#if view}
   <HireWorkerModal bind:open={editing} worker={view} />

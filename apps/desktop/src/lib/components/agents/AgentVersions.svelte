@@ -5,7 +5,7 @@
   import { ago } from "../../format.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Button, Callout, Card, DiffView, EmptyState, VersionTimeline } from "../../ui/index.ts";
+  import { Button, Callout, Card, DiffView, EmptyState, Page, VersionTimeline } from "../../ui/index.ts";
 
   let { detail }: { detail: AgentDetail } = $props();
   const slug = $derived(detail.agent.slug);
@@ -73,33 +73,31 @@
   const older = $derived(versions[versions.findIndex((v) => v.version === picked) + 1]);
 </script>
 
-<div class="h-full overflow-y-auto">
-  <div class="mx-auto grid max-w-5xl gap-6 p-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
-    {#if error}<div class="lg:col-span-2"><Callout tone="err" title={t("agents.agentVersions.versionsCouldNotBe")}>{error}</Callout></div>{/if}
-    <section aria-labelledby="versions-title">
-      <h2 id="versions-title" class="mb-3 text-lg font-semibold">{t("agents.agentVersions.history")}</h2>
-      {#if items.length}
-        <VersionTimeline {items} selected={picked} onselect={(v) => (picked = v)}>
-          {#snippet actions(item)}
-            {#if !item.current}<Button size="sm" icon="undo" loading={busy === item.version} onclick={() => rollback(item.version)} aria-label={t("agents.agentVersions.rollBackToVersion", { version: item.version })}>{t("agents.agentVersions.rollBack")}</Button>{/if}
-          {/snippet}
-        </VersionTimeline>
-        <p class="mt-3 text-xs text-faint">{t("agents.agentVersions.aVersionIsNever")}</p>
+<Page class="grid items-start gap-6 @page-wide:grid-cols-[22rem_minmax(0,1fr)]">
+  {#if error}<div class="lg:col-span-2"><Callout tone="err" title={t("agents.agentVersions.versionsCouldNotBe")}>{error}</Callout></div>{/if}
+  <section aria-labelledby="versions-title">
+    <h2 id="versions-title" class="mb-3 text-lg font-semibold">{t("agents.agentVersions.history")}</h2>
+    {#if items.length}
+      <VersionTimeline {items} selected={picked} onselect={(v) => (picked = v)}>
+        {#snippet actions(item)}
+          {#if !item.current}<Button size="sm" icon="undo" loading={busy === item.version} onclick={() => rollback(item.version)} aria-label={t("agents.agentVersions.rollBackToVersion", { version: item.version })}>{t("agents.agentVersions.rollBack")}</Button>{/if}
+        {/snippet}
+      </VersionTimeline>
+      <p class="mt-3 text-xs text-faint">{t("agents.agentVersions.aVersionIsNever")}</p>
+    {:else}
+      <EmptyState icon="history" title={t("agents.agentVersions.noVersions")} />
+    {/if}
+  </section>
+  <section aria-labelledby="changes-title">
+    <h2 id="changes-title" class="mb-3 text-lg font-semibold">
+      {#if pickedVersion}{t("agents.agentVersions.whatChangedInV", { version: pickedVersion.version })}{:else}{t("agents.agentVersions.changes")}{/if}
+    </h2>
+    {#if pickedVersion}
+      {#if older}
+        <DiffView before={shortPicture(before)} after={shortPicture(after)} beforeLabel={`v${older.version}`} afterLabel={`v${pickedVersion.version}`} />
       {:else}
-        <EmptyState icon="history" title={t("agents.agentVersions.noVersions")} />
+        <Callout tone="muted" title={t("agents.agentVersions.theFirstVersion")}>{t("agents.agentVersions.everythingInItIs")}</Callout>
       {/if}
-    </section>
-    <section aria-labelledby="changes-title">
-      <h2 id="changes-title" class="mb-3 text-lg font-semibold">
-        {#if pickedVersion}{t("agents.agentVersions.whatChangedInV", { version: pickedVersion.version })}{:else}{t("agents.agentVersions.changes")}{/if}
-      </h2>
-      {#if pickedVersion}
-        {#if older}
-          <DiffView before={shortPicture(before)} after={shortPicture(after)} beforeLabel={`v${older.version}`} afterLabel={`v${pickedVersion.version}`} />
-        {:else}
-          <Callout tone="muted" title={t("agents.agentVersions.theFirstVersion")}>{t("agents.agentVersions.everythingInItIs")}</Callout>
-        {/if}
-      {/if}
-    </section>
-  </div>
-</div>
+    {/if}
+  </section>
+</Page>

@@ -4,6 +4,7 @@ export { default as AvatarStack } from "./AvatarStack.svelte";
 export { default as AutonomyDial } from "./AutonomyDial.svelte";
 export { default as BrandLogo } from "./BrandLogo.svelte";
 export { default as BrandMark } from "./BrandMark.svelte";
+export { default as Page } from "./Page.svelte";
 export { default as ChatBubble } from "./ChatBubble.svelte";
 export { default as CodeBlock } from "./CodeBlock.svelte";
 export { default as CommandPalette, type Command } from "./CommandPalette.svelte";

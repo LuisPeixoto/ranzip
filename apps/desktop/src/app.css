@@ -79,6 +79,11 @@
   --text-4xl: 28px;
 
   --radius-card: 16px;
+
+  /* The room a screen has, asked of its container and not of the window: the sidebar takes part of it. */
+  --container-page-md: 50rem;
+  --container-page-wide: 56.25rem;
+  --container-page-lg: 87.5rem;
 }
 
 /* Chinese has no slanted face of its own, and breaks lines by its own rules. */
@@ -348,6 +353,32 @@ button:disabled {
 }
 .tnum {
   font-variant-numeric: tabular-nums;
+}
+/* Grids that add columns as the room grows. Cards keep their column when there are few of them; tiles stretch to share the row. */
+.card-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+/* Cards of different heights that flow into as many columns as fit, without being cut between them. */
+.card-columns {
+  columns: 26.25rem;
+  column-gap: var(--space-4);
+}
+.card-columns > * {
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
+}
+.card-grid-centred {
+  display: grid;
+  gap: var(--space-4);
+  justify-content: center;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22.5rem), 32.5rem));
+}
+.tile-grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.75rem), 1fr));
 }
 .hairline {
   border-color: var(--line-soft);

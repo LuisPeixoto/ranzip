@@ -6,7 +6,7 @@
   import { ago } from "../../format.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { Badge, BrandLogo, Button, Callout, Card, Chip, EmptyState, Icon, IconButton, Input, List, ListRow, PageHeader, Segmented, Tabs, ConfirmDelete } from "../../ui/index.ts";
+  import { Badge, BrandLogo, Button, Callout, Card, Chip, ConfirmDelete, EmptyState, Icon, IconButton, Input, List, ListRow, Page, PageHeader, Segmented, Tabs } from "../../ui/index.ts";
   import AddServerModal from "./AddServerModal.svelte";
   import ConnectModal from "./ConnectModal.svelte";
   import { KINDS } from "./kinds.ts";
@@ -75,157 +75,155 @@
   }
 </script>
 
-<div class="flex h-full flex-col overflow-y-auto">
-  <div class="mx-auto w-full max-w-5xl shrink-0 p-8">
-    <PageHeader title={t("common.integrations")} subtitle={t("integrations.integrations.connectRanzipToTools")} glow>
-      {#snippet actions()}
-        <Button icon="download" onclick={() => (importOpen = true)}>{t("integrations.integrations.import")}</Button>
-        <Button variant="primary" icon="plus" onclick={() => addFrom(null)}>{t("integrations.integrations.addAServer")}</Button>
-      {/snippet}
-    </PageHeader>
+<Page fill>
+  <PageHeader title={t("common.integrations")} subtitle={t("integrations.integrations.connectRanzipToTools")} glow>
+    {#snippet actions()}
+      <Button icon="download" onclick={() => (importOpen = true)}>{t("integrations.integrations.import")}</Button>
+      <Button variant="primary" icon="plus" onclick={() => addFrom(null)}>{t("integrations.integrations.addAServer")}</Button>
+    {/snippet}
+  </PageHeader>
 
-    {#if integrations.error}<Callout tone="err" class="mb-4">{integrations.error}</Callout>{/if}
-    <Tabs {tabs} bind:value={tab} label={t("common.integrations")} class="mb-5" />
+  {#if integrations.error}<Callout tone="err" class="mb-4">{integrations.error}</Callout>{/if}
+  <Tabs {tabs} bind:value={tab} label={t("common.integrations")} class="mb-5" />
 
-    {#if tab === "connected"}
-      {#if !integrations.loaded}
-        <div class="grid gap-4 sm:grid-cols-2" aria-busy="true" aria-label={t("common.loading")}><div class="skeleton h-28"></div><div class="skeleton h-28"></div></div>
-      {:else if integrations.servers.length === 0}
-        <EmptyState icon="plug" title={t("integrations.integrations.noServersYet")} text={t("integrations.integrations.mcpServersGiveA")}>
-            {#snippet actions()}
-              <Button variant="primary" icon="grid" onclick={() => (tab = "catalogue")}>{t("integrations.integrations.browseTheCatalogue")}</Button>
-              <Button icon="download" onclick={() => (importOpen = true)}>{t("integrations.integrations.importFromAnotherApp")}</Button>
-            {/snippet}
-          </EmptyState>
-      {:else}
-        {#each failed as server (server.name)}
-          <Callout tone="err" title="{server.name} failed" class="mb-4">
-            {#snippet actions()}<Button size="sm" onclick={() => integrations.open(server.name)}>{t("integrations.integrations.open", { name: server.name })}</Button>{/snippet}
-            <span class="selectable">{server.reason ? said(server.reason) : t("integrations.integrations.theServerStoppedAnswering")}</span> {t("integrations.integrations.fixItOrSwitch")}
-          </Callout>
-        {/each}
-        <div class="mb-4 flex">
-          <Segmented
-            label={t("common.show")}
-            bind:value={show}
-            options={[
-              { value: "all", label: t("integrations.integrations.allCount", { count: integrations.servers.length }) },
-              { value: "attention", label: t("integrations.integrations.attention", { count: attention.length }) },
-            ]}
-          />
-        </div>
-        {#if listed.length === 0}
-          <p class="rounded-2xl border border-dashed border-line-strong bg-panel px-6 py-8 text-center text-base text-muted">{t("integrations.integrations.nothingNeedsAttention")}</p>
-        {:else}
-          <div class="grid gap-4 md:grid-cols-2">
-            {#each listed as server (server.name)}
-              <ServerCard {server} onopen={() => integrations.open(server.name)} onremove={() => { doomedServer = server.name; confirmingServer = true; }} />
-            {/each}
-          </div>
-        {/if}
-      {/if}
-    {:else if tab === "catalogue"}
-      <div class="mb-4 flex flex-wrap items-center gap-3">
-        <Input class="w-72" icon="search" bind:value={query} placeholder={t("integrations.integrations.searchTheCatalogue")} aria-label={t("integrations.integrations.searchTheCatalogue")} />
-        <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("integrations.integrations.category")}>
-          {#each categories as name (name)}<Chip selected={category === name} onclick={() => (category = name)}>{name === ANY_CATEGORY ? t("integrations.integrations.all") : name}</Chip>{/each}
-        </div>
-      </div>
-      <div class="grid gap-4 md:grid-cols-2">
-        {#each shown as entry (entry.id)}
-          <div class="shadow-card flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4">
-            <div class="flex items-start gap-3">
-              <BrandLogo name={entry.logo} size={40} />
-              <div class="min-w-0 flex-1">
-                <p class="text-lg font-semibold">{entry.name}</p>
-                <p class="mt-0.5 text-sm text-muted">{entry.summary}</p>
-              </div>
-            </div>
-            <div class="mt-auto flex items-center gap-2">
-              <Badge tone="muted">{entry.category}</Badge>
-              <Badge tone="muted">{entry.transport.kind === "stdio" ? t("integrations.integrations.runsHere") : t("integrations.facts.remoteBadge")}</Badge>
-              <span class="ml-auto">
-                {#if added(entry)}
-                  <Badge tone="ok" dot>{t("integrations.integrations.added")}</Badge>
-                {:else}
-                  <Button size="sm" icon="plus" aria-label={t("common.addNamed", { name: entry.name })} onclick={() => addFrom(entry)}>{t("common.add")}</Button>
-                {/if}
-              </span>
-            </div>
-          </div>
-        {:else}
-          <p class="col-span-full py-10 text-center text-base text-muted"><Rich id="integrations.integrations.nothingInTheCatalogue">{#snippet add()}<button type="button" class="text-accent-ink underline" onclick={() => addFrom(null)}>{t("integrations.integrations.addYourOwnServer")}</button>{/snippet}</Rich></p>
-        {/each}
-      </div>
-      <p class="mt-4 text-xs text-muted">{integrations.catalog.length ? t("integrations.integrations.theCatalogueChecked") : t("integrations.integrations.theCatalogue")}</p>
+  {#if tab === "connected"}
+    {#if !integrations.loaded}
+      <div class="card-grid" aria-busy="true" aria-label={t("common.loading")}><div class="skeleton h-28"></div><div class="skeleton h-28"></div></div>
+    {:else if integrations.servers.length === 0}
+      <EmptyState class="flex-1" icon="plug" title={t("integrations.integrations.noServersYet")} text={t("integrations.integrations.mcpServersGiveA")}>
+          {#snippet actions()}
+            <Button variant="primary" icon="grid" onclick={() => (tab = "catalogue")}>{t("integrations.integrations.browseTheCatalogue")}</Button>
+            <Button icon="download" onclick={() => (importOpen = true)}>{t("integrations.integrations.importFromAnotherApp")}</Button>
+          {/snippet}
+        </EmptyState>
     {:else}
-      <div class="grid gap-3 sm:grid-cols-3">
-        {#each kindKeys as kind (kind)}
-          <button
-            type="button"
-            onclick={() => connect(kind)}
-            class="shadow-card group flex items-center gap-3 rounded-2xl border border-line bg-panel p-3 text-left transition duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-3"
-          >
-            <BrandLogo name={KINDS[kind].logo} size={36} />
-            <span class="min-w-0 flex-1"><span class="block text-md font-medium">{KINDS[kind].title}</span><span class="block truncate text-xs text-muted">{KINDS[kind].summary}</span></span>
-            <Icon name="plus" size={15} class="text-faint group-hover:text-accent-ink" />
-          </button>
-        {/each}
+      {#each failed as server (server.name)}
+        <Callout tone="err" title="{server.name} failed" class="mb-4">
+          {#snippet actions()}<Button size="sm" onclick={() => integrations.open(server.name)}>{t("integrations.integrations.open", { name: server.name })}</Button>{/snippet}
+          <span class="selectable">{server.reason ? said(server.reason) : t("integrations.integrations.theServerStoppedAnswering")}</span> {t("integrations.integrations.fixItOrSwitch")}
+        </Callout>
+      {/each}
+      <div class="mb-4 flex">
+        <Segmented
+          label={t("common.show")}
+          bind:value={show}
+          options={[
+            { value: "all", label: t("integrations.integrations.allCount", { count: integrations.servers.length }) },
+            { value: "attention", label: t("integrations.integrations.attention", { count: attention.length }) },
+          ]}
+        />
       </div>
-
-      <h2 class="mt-8 mb-2 text-lg font-semibold">{t("integrations.integrations.yourConnections")}</h2>
-      {#if integrations.connections.length === 0}
-        <Card padding="none"><p class="px-4 py-8 text-center text-base text-muted">{t("integrations.integrations.noneYetPickA")}</p></Card>
+      {#if listed.length === 0}
+        <p class="rounded-2xl border border-dashed border-line-strong bg-panel px-6 py-8 text-center text-base text-muted">{t("integrations.integrations.nothingNeedsAttention")}</p>
       {:else}
-        <Card padding="none">
-          <List class="rounded-none border-0 shadow-none" label={t("integrations.integrations.connections")}>
-            {#each integrations.connections as c (c.id)}
-              {@const spec = KINDS[c.kind]}
-              <ListRow>
-                <BrandLogo name={spec.logo} size={34} />
-                <span class="min-w-0 flex-1">
-                  <span class="block text-md font-medium">{c.name} <span class="ml-1 text-xs font-normal text-muted">{spec.title}</span></span>
-                  <span class="block truncate text-xs text-muted">
-                    {#if c.last_test}{c.last_test.ok ? t("integrations.integrations.worked") : t("common.failed")} {ago(c.last_test.at, store.now)} · {said(c.last_test.note)}{:else}{t("integrations.integrations.notTestedYet")}{/if}
-                  </span>
-                </span>
-                {#if c.last_test}<Badge tone={c.last_test.ok ? "ok" : "err"} dot>{c.last_test.ok ? t("integrations.integrations.ok") : t("words.ended.failed")}</Badge>{/if}
-                {#if c.has_secret}<Badge tone="muted"><Icon name="lock" size={11} /> {t("integrations.integrations.secret")}</Badge>{/if}
-                <Button size="sm" aria-label={t("integrations.integrations.test", { name: c.name })} onclick={() => integrations.testConnection(c.name)}>{t("common.test")}</Button>
-                <IconButton label={t("integrations.integrations.remove", { name: c.name })} icon="trash" variant="danger" size="sm" onclick={() => { doomed = c.name; confirming = true; }} />
-              </ListRow>
-            {/each}
-          </List>
-        </Card>
+        <div class="card-grid">
+          {#each listed as server (server.name)}
+            <ServerCard {server} onopen={() => integrations.open(server.name)} onremove={() => { doomedServer = server.name; confirmingServer = true; }} />
+          {/each}
+        </div>
       {/if}
-
-      <h2 class="mt-8 mb-2 text-lg font-semibold">{t("integrations.integrations.codeSandbox")}</h2>
-      <Card>
-        <div class="flex flex-wrap items-center gap-4">
-          <span class="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="code" size={20} /></span>
-          <div class="min-w-0 flex-1">
-            <p class="text-md font-medium">{t("integrations.integrations.runShortProgramsSafely")}</p>
-            <p class="text-sm text-muted">{t("integrations.integrations.javascriptAndPythonRun")}</p>
+    {/if}
+  {:else if tab === "catalogue"}
+    <div class="mb-4 flex flex-wrap items-center gap-3">
+      <Input class="w-72" icon="search" bind:value={query} placeholder={t("integrations.integrations.searchTheCatalogue")} aria-label={t("integrations.integrations.searchTheCatalogue")} />
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("integrations.integrations.category")}>
+        {#each categories as name (name)}<Chip selected={category === name} onclick={() => (category = name)}>{name === ANY_CATEGORY ? t("integrations.integrations.all") : name}</Chip>{/each}
+      </div>
+    </div>
+    <div class="card-grid">
+      {#each shown as entry (entry.id)}
+        <div class="shadow-card flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4">
+          <div class="flex items-start gap-3">
+            <BrandLogo name={entry.logo} size={40} />
+            <div class="min-w-0 flex-1">
+              <p class="text-lg font-semibold">{entry.name}</p>
+              <p class="mt-0.5 text-sm text-muted">{entry.summary}</p>
+            </div>
+          </div>
+          <div class="mt-auto flex items-center gap-2">
+            <Badge tone="muted">{entry.category}</Badge>
+            <Badge tone="muted">{entry.transport.kind === "stdio" ? t("integrations.integrations.runsHere") : t("integrations.facts.remoteBadge")}</Badge>
+            <span class="ml-auto">
+              {#if added(entry)}
+                <Badge tone="ok" dot>{t("integrations.integrations.added")}</Badge>
+              {:else}
+                <Button size="sm" icon="plus" aria-label={t("common.addNamed", { name: entry.name })} onclick={() => addFrom(entry)}>{t("common.add")}</Button>
+              {/if}
+            </span>
           </div>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
-          <Badge tone="ok" dot>{t("integrations.integrations.javascriptReady")}</Badge>
-          {#if python}
-            <Badge tone="ok" dot>{t("integrations.integrations.pythonReady")}</Badge>
-          {:else if integrations.installing}
-            <div class="flex min-w-48 flex-1 items-center gap-3" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("integrations.integrations.downloadingPython")}>
-              <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent-ink transition-[width] duration-200" style:width="{pct}%"></div></div>
-              <span class="tnum text-xs text-muted">{fmt.percent(pct / 100)}</span>
-            </div>
-          {:else}
-            <Button size="sm" icon="download" onclick={() => integrations.installPython()}>{t("integrations.integrations.installPythonAboutMb", { megabytes: integrations.sandbox?.python_megabytes ?? 26 })}</Button>
-          {/if}
-        </div>
-        <p class="mt-3 text-xs text-muted"><Rich id="integrations.integrations.pythonIsDownloadedOnce">{#snippet python()}<code class="mono">code:python</code>{/snippet}{#snippet javascript()}<code class="mono">code:javascript</code>{/snippet}</Rich></p>
+      {:else}
+        <p class="col-span-full py-10 text-center text-base text-muted"><Rich id="integrations.integrations.nothingInTheCatalogue">{#snippet add()}<button type="button" class="text-accent-ink underline" onclick={() => addFrom(null)}>{t("integrations.integrations.addYourOwnServer")}</button>{/snippet}</Rich></p>
+      {/each}
+    </div>
+    <p class="mt-4 text-xs text-muted">{integrations.catalog.length ? t("integrations.integrations.theCatalogueChecked") : t("integrations.integrations.theCatalogue")}</p>
+  {:else}
+    <div class="grid gap-3 sm:grid-cols-3">
+      {#each kindKeys as kind (kind)}
+        <button
+          type="button"
+          onclick={() => connect(kind)}
+          class="shadow-card group flex items-center gap-3 rounded-2xl border border-line bg-panel p-3 text-left transition duration-150 hover:-translate-y-px hover:border-line-strong hover:shadow-3"
+        >
+          <BrandLogo name={KINDS[kind].logo} size={36} />
+          <span class="min-w-0 flex-1"><span class="block text-md font-medium">{KINDS[kind].title}</span><span class="block truncate text-xs text-muted">{KINDS[kind].summary}</span></span>
+          <Icon name="plus" size={15} class="text-faint group-hover:text-accent-ink" />
+        </button>
+      {/each}
+    </div>
+
+    <h2 class="mt-8 mb-2 text-lg font-semibold">{t("integrations.integrations.yourConnections")}</h2>
+    {#if integrations.connections.length === 0}
+      <Card padding="none"><p class="px-4 py-8 text-center text-base text-muted">{t("integrations.integrations.noneYetPickA")}</p></Card>
+    {:else}
+      <Card padding="none">
+        <List class="rounded-none border-0 shadow-none" label={t("integrations.integrations.connections")}>
+          {#each integrations.connections as c (c.id)}
+            {@const spec = KINDS[c.kind]}
+            <ListRow>
+              <BrandLogo name={spec.logo} size={34} />
+              <span class="min-w-0 flex-1">
+                <span class="block text-md font-medium">{c.name} <span class="ml-1 text-xs font-normal text-muted">{spec.title}</span></span>
+                <span class="block truncate text-xs text-muted">
+                  {#if c.last_test}{c.last_test.ok ? t("integrations.integrations.worked") : t("common.failed")} {ago(c.last_test.at, store.now)} · {said(c.last_test.note)}{:else}{t("integrations.integrations.notTestedYet")}{/if}
+                </span>
+              </span>
+              {#if c.last_test}<Badge tone={c.last_test.ok ? "ok" : "err"} dot>{c.last_test.ok ? t("integrations.integrations.ok") : t("words.ended.failed")}</Badge>{/if}
+              {#if c.has_secret}<Badge tone="muted"><Icon name="lock" size={11} /> {t("integrations.integrations.secret")}</Badge>{/if}
+              <Button size="sm" aria-label={t("integrations.integrations.test", { name: c.name })} onclick={() => integrations.testConnection(c.name)}>{t("common.test")}</Button>
+              <IconButton label={t("integrations.integrations.remove", { name: c.name })} icon="trash" variant="danger" size="sm" onclick={() => { doomed = c.name; confirming = true; }} />
+            </ListRow>
+          {/each}
+        </List>
       </Card>
     {/if}
-  </div>
-</div>
+
+    <h2 class="mt-8 mb-2 text-lg font-semibold">{t("integrations.integrations.codeSandbox")}</h2>
+    <Card>
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="code" size={20} /></span>
+        <div class="min-w-0 flex-1">
+          <p class="text-md font-medium">{t("integrations.integrations.runShortProgramsSafely")}</p>
+          <p class="text-sm text-muted">{t("integrations.integrations.javascriptAndPythonRun")}</p>
+        </div>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <Badge tone="ok" dot>{t("integrations.integrations.javascriptReady")}</Badge>
+        {#if python}
+          <Badge tone="ok" dot>{t("integrations.integrations.pythonReady")}</Badge>
+        {:else if integrations.installing}
+          <div class="flex min-w-48 flex-1 items-center gap-3" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("integrations.integrations.downloadingPython")}>
+            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent-ink transition-[width] duration-200" style:width="{pct}%"></div></div>
+            <span class="tnum text-xs text-muted">{fmt.percent(pct / 100)}</span>
+          </div>
+        {:else}
+          <Button size="sm" icon="download" onclick={() => integrations.installPython()}>{t("integrations.integrations.installPythonAboutMb", { megabytes: integrations.sandbox?.python_megabytes ?? 26 })}</Button>
+        {/if}
+      </div>
+      <p class="mt-3 text-xs text-muted"><Rich id="integrations.integrations.pythonIsDownloadedOnce">{#snippet python()}<code class="mono">code:python</code>{/snippet}{#snippet javascript()}<code class="mono">code:javascript</code>{/snippet}</Rich></p>
+    </Card>
+  {/if}
+</Page>
 
 {#if integrations.openName}<ServerDrawer />{/if}
 <AddServerModal bind:open={addOpen} entry={addEntry} />

@@ -60,6 +60,22 @@ export function layoutProblems() {
       problems.push(`cut at the bottom: ${describe(el)}`);
     }
   }
+  // A screen uses its window (docs/design-system.md): its body is as wide as its scroller, and every block in it as wide as the body.
+  // Text that is read, and controls that are as wide as their words, are left as they are.
+  for (const body of document.querySelectorAll("[data-page]")) {
+    const style = getComputedStyle(body);
+    const room = body.parentElement.clientWidth;
+    if (room === 0) continue;
+    if (body.getBoundingClientRect().width < room - 1) problems.push(`wasted space: the screen is ${Math.round(body.getBoundingClientRect().width)} wide in ${room}`);
+    const inner = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    for (const block of body.children) {
+      const its = getComputedStyle(block);
+      const box = block.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      if (its.display.startsWith("inline") || ["absolute", "fixed"].includes(its.position) || block.matches("p, button, a, label, dialog")) continue;
+      if (box.width < inner * 0.9) problems.push(`wasted space: ${block.tagName.toLowerCase()} “${block.innerText.replace(/\s+/g, " ").trim().slice(0, 40)}” is ${Math.round(box.width)} wide in ${Math.round(inner)}`);
+    }
+  }
   const text = document.body.innerText;
   // `{{…}}` is a workflow template written for the person; a single pair of braces around a name is a placeholder left unfilled.
   const raw = text.replace(/\{\{[^}]*\}\}/g, "").match(/\{[A-Za-z_]\w*\}/);

@@ -14,7 +14,7 @@
   import { inbox } from "../stores/inbox.svelte.ts";
   import { learning } from "../stores/learning.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
-  import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Tabs, Textarea } from "../ui/index.ts";
+  import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, Input, Modal, Page, PageHeader, Segmented, Select, Tabs, Textarea } from "../ui/index.ts";
   import { SvelteSet } from "svelte/reactivity";
 
   let tab = $state(store.startTab);
@@ -134,7 +134,7 @@
   };
 </script>
 
-<div class="mx-auto flex h-full flex-col gap-5 overflow-y-auto p-8 [&>*]:shrink-0 {tab === 'graph' ? 'w-full max-w-6xl' : 'max-w-4xl'}">
+<Page fill class="gap-5">
   <PageHeader
     title={t("common.memory")}
     subtitle={t("memory.whatRanzipRemembersBetween")}
@@ -185,6 +185,7 @@
 
     {#if rows.length === 0}
       <EmptyState
+        class="flex-1"
           icon="book"
           title={store.memory.length ? t("memory.nothingMatches") : t("memory.nothingIsRememberedYet")}
           text={store.memory.length
@@ -239,7 +240,7 @@
       {/each}
     </div>
   {/if}
-</div>
+</Page>
 
 <Modal bind:open={dialog} title={editing ? t("memory.editMemory") : t("memory.rememberSomething")} icon="book" size="lg">
   <div class="space-y-4">
