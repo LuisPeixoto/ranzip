@@ -216,7 +216,7 @@
                         {#if m.variants.length || users}
                           <span class="mt-1 flex flex-wrap items-center gap-1 @4xl:hidden">
                             {@render variants(m.variants)}
-                            {#if users}<span class="text-xs text-muted">{t("connect.usedByAgents", { count: users })}</span>{/if}
+                            {#if users}<span class="text-xs text-muted">{t("providers.usedByCount", { count: users })}</span>{/if}
                           </span>
                         {/if}
                       </td>

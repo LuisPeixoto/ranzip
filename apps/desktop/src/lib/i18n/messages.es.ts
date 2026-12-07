@@ -2041,6 +2041,7 @@ export const es = {
   "providers.saveKey": "Guardar clave",
   "providers.storedInTheSystem": "Se guarda en el llavero del sistema, nunca en un archivo ni en un evento.",
   "providers.usedBy": "Usado por",
+  "providers.usedByCount": { one: "Usado por {count} agente", other: "Usado por {count} agentes" },
   "providers.whereModelsComeFrom": "De dónde vienen los modelos. Las claves viven en el llavero del sistema; las rutas pasan al respaldo cuando un proveedor falla.",
   "providers.local": "local",
   "providers.cloud": "nube",
