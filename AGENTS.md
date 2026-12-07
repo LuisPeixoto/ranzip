@@ -1,4 +1,4 @@
-# Working on ZORIX
+# Working on Ranzip
 
 This file is the entry point for anyone who changes this repository, human or automated. Read it before you start.
 
@@ -34,18 +34,18 @@ apply are met. Say plainly what was not verified; never claim a test ran when it
 Run them chained, so a failure stops the chain, and read the real exit status:
 
 ```bash
-CARGO_INCREMENTAL=0 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --exclude zorix-desktop
+CARGO_INCREMENTAL=0 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --exclude ranzip-desktop
 ```
 
 For interface work, in `apps/desktop`: `npm run check && npm test && npm run build`. From the root:
-`node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node --experimental-strip-types --no-warnings tools/check-translations.mjs && node tools/check-docs.mjs`.
+`node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node --experimental-strip-types --no-warnings tools/check-translations.mjs && node tools/check-docs.mjs && node tools/check-name.mjs`.
 Interface text goes in the catalogue, never in a component (see [Text and languages](docs/desktop.md#text-and-languages)).
 
 The crates and the app must build and test on macOS, Windows and Linux. CI runs all three; wait for it before a release.
 
 ## Safety
 
-- Try things with a throwaway `ZORIX_HOME`. Never touch the user's own data, processes or settings.
+- Try things with a throwaway `RANZIP_HOME`. Never touch the user's own data, processes or settings.
 - Never commit a secret, and never write one to a log, an event or an error message.
 - A change to permissions, tools, agents, approvals, code execution or integrations needs its own security review
   ([section 6](docs/engineering-guidelines.md#6-security-and-privacy)), written in the change's ADR or guide, with tests

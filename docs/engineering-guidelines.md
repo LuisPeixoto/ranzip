@@ -1,6 +1,6 @@
 # Engineering guidelines
 
-These guidelines are mandatory for anyone, human or automated, who works on ZORIX. The goal is open-source software of
+These guidelines are mandatory for anyone, human or automated, who works on Ranzip. The goal is open-source software of
 excellent quality: sustainable architecture, an excellent experience, high reliability, and the ability to compete with the
 best tools on the market.
 
@@ -9,7 +9,7 @@ documentation, quality and maintenance.
 
 **The main rule: never put speed of implementation ahead of quality, security, stability or the user's experience.**
 
-[How ZORIX applies them](#how-zorix-applies-them) and the [known gaps](#known-gaps) are at the end. The day-to-day
+[How Ranzip applies them](#how-ranzip-applies-them) and the [known gaps](#known-gaps) are at the end. The day-to-day
 commands are in [CONTRIBUTING.md](../CONTRIBUTING.md), and the entry point for contributors is [AGENTS.md](../AGENTS.md).
 
 ---
@@ -58,13 +58,13 @@ No implementation is complete without adequate validation.
 - Aim for high coverage, especially in critical modules, without chasing artificial numbers.
 - Make tests reproducible: no random or unstable results.
 
-**Cross-platform tests.** ZORIX must work correctly on macOS, Windows and Linux. Any change that can affect
+**Cross-platform tests.** Ranzip must work correctly on macOS, Windows and Linux. Any change that can affect
 operating-system-specific behaviour must be validated on the matching platforms. The pipeline covers all three whenever it
 is technically possible.
 
 ## 3. Software quality and product excellence
 
-ZORIX aims to be one of the most complete and reliable tools on the market.
+Ranzip aims to be one of the most complete and reliable tools on the market.
 
 - Implement complete features, not superficial ones.
 - Think about the user's experience from the planning stage.
@@ -109,7 +109,7 @@ finishing.
 
 ## 5. Architecture and code organisation
 
-Preserve and respect the architecture defined for ZORIX.
+Preserve and respect the architecture defined for Ranzip.
 
 - Respect the separation of responsibilities between crates and modules.
 - Keep coupling low and cohesion high.
@@ -132,7 +132,7 @@ which features may be affected.**
 
 ## 6. Security and privacy
 
-Security is a fundamental requirement of ZORIX, not an optional improvement.
+Security is a fundamental requirement of Ranzip, not an optional improvement.
 
 - Apply the principle of least privilege.
 - Do not grant permissions implicitly.
@@ -158,7 +158,7 @@ analysis.
 
 ## 7. Performance and efficiency
 
-ZORIX performs well even in intensive use.
+Ranzip performs well even in intensive use.
 
 - Avoid blocking operations in the interface.
 - Do not run heavy operations on the main thread.
@@ -213,7 +213,7 @@ Every relevant change has matching documentation.
 
 ## 10. Compatibility and evolution
 
-ZORIX evolves without needlessly breaking existing projects and data.
+Ranzip evolves without needlessly breaking existing projects and data.
 
 - Preserve compatibility whenever possible.
 - Assess the impact of changes on public APIs.
@@ -242,7 +242,7 @@ ZORIX evolves without needlessly breaking existing projects and data.
 
 ## 12. Observability and traceability
 
-ZORIX makes it possible to understand what happened in every execution.
+Ranzip makes it possible to understand what happened in every execution.
 
 - Keep structured logs.
 - Record relevant events.
@@ -257,7 +257,7 @@ ZORIX makes it possible to understand what happened in every execution.
 
 ## 13. AI quality and harness engineering
 
-ZORIX is a harness-engineering platform, so its execution mechanisms need special care.
+Ranzip is a harness-engineering platform, so its execution mechanisms need special care.
 
 - Do not trust model responses blindly.
 - Validate tool arguments against their schemas.
@@ -344,12 +344,12 @@ An implementation is complete only when the criteria below that apply are met:
 - [ ] Performance was considered.
 - [ ] The result was reviewed before delivery.
 
-**The definitive principle: the goal is not simply to make ZORIX work. It is to build exceptional software: reliable,
+**The definitive principle: the goal is not simply to make Ranzip work. It is to build exceptional software: reliable,
 secure, complete, sustainable, and able to compete worldwide with the best solutions on the market.**
 
 ---
 
-## How ZORIX applies them
+## How Ranzip applies them
 
 Where the project already enforces a section, this is where. A guideline with no enforcement here is listed under
 [Known gaps](#known-gaps).
@@ -360,7 +360,7 @@ Where the project already enforces a section, this is where. A guideline with no
 | 2. Tests | `cargo test --workspace`, the interface tests and the live scripts in `tools/` ([testing](testing.md)). CI runs the Rust and desktop jobs on Linux, macOS and Windows, plus the Postgres tools |
 | 3. Product | The [roadmap](roadmap.md) phases, each with acceptance criteria and a release |
 | 4. UX/UI | The design system is the contract ([ADR-0032](adr/0032-design-system-v3-is-the-contract.md), [design-system.md](design-system.md)). `tools/check-design.mjs` and `tools/design-tokens.mjs` fail the build; Light and Dark screenshots are compared with the design |
-| 5. Architecture | One job per crate ([architecture](architecture.md)); the contracts live in `zorix-core`; decisions are recorded as [ADRs](adr) |
+| 5. Architecture | One job per crate ([architecture](architecture.md)); the contracts live in `ranzip-core`; decisions are recorded as [ADRs](adr) |
 | 6. Security | Least-privilege grants and approvals ([permissions](permissions.md), [ADR-0006](adr/0006-permissions-approvals.md), [ADR-0030](adr/0030-budgets-permissions-and-approvals-down-the-tree.md)), the [sandbox](sandbox.md), the autonomy rules ([ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md)), secret redaction, and [SECURITY.md](../SECURITY.md) |
 | 7. Performance | Bounded sizes, counts and times on every tool and loop; limits are stated in each guide |
 | 8. Errors | Small error enums with human sentences, limits and timeouts on every run, recovery of interrupted executions ([persistence](persistence.md)) |
@@ -380,29 +380,29 @@ Rules that decide how the guidelines are used in practice:
   works.
 - A change to permissions, tools, agents, approvals or integrations gets a security review of its own, written in the
   change's ADR or guide.
-- Work on the user's data is done only in a throwaway data folder (`ZORIX_HOME`), never in the user's own.
+- Work on the user's data is done only in a throwaway data folder (`RANZIP_HOME`), never in the user's own.
 - If a guideline and a deadline conflict, the guideline wins.
 
 ## Known gaps
 
-These guidelines ask for things ZORIX does not have yet. Each one is tracked, and none is hidden.
+These guidelines ask for things Ranzip does not have yet. Each one is tracked, and none is hidden.
 
 | Gap | Section | Tracked in |
 |---|---|---|
-| The end-to-end flows are driven only on Linux; macOS and Windows start the app and check that it loads | 2 | [#27](https://github.com/LuisPeixoto/zorix/issues/27) |
-| GitHub Sponsors have not been evaluated | 1 | [#4](https://github.com/LuisPeixoto/zorix/issues/4) |
-| Learning, drafting and the newer ready-made agents were not run against a real model | 13 | [#144](https://github.com/LuisPeixoto/zorix/issues/144) |
-| Parts of the screens of Phase 16 were not exercised by hand, a screen reader included | 2, 11 | [#145](https://github.com/LuisPeixoto/zorix/issues/145) |
-| The backend's validation errors are English sentences recognised by the interface, not codes, so a program cannot tell two apart | 11 | [#26](https://github.com/LuisPeixoto/zorix/issues/26) |
-| Opening a data folder with a newer ZORIX upgrades its database with no copy to go back to | 10 | [#147](https://github.com/LuisPeixoto/zorix/issues/147) |
-| Work was run with a real model once, on one small task and one free model; larger tasks, several agents and other models were not tried ([the audit](audits/phase-19-work.md)) | 13 | [#161](https://github.com/LuisPeixoto/zorix/issues/161) |
-| A round started by a short-lived program is left running, and taking it up again has no automated test | 13 | [#177](https://github.com/LuisPeixoto/zorix/issues/177) |
-| The assistant was run only with scripted models, never a real one (the plan of the live work run was scripted too) | 13 | [#161](https://github.com/LuisPeixoto/zorix/issues/161) |
-| The assistant's panel has no end-to-end scenario, Ctrl+J is untried in WebView2, and 960×600 was not looked at in every language | 2, 4 | [#158](https://github.com/LuisPeixoto/zorix/issues/158), [#159](https://github.com/LuisPeixoto/zorix/issues/159), [#162](https://github.com/LuisPeixoto/zorix/issues/162) |
-| The assistant's list of conversations reads the newest 500 runs, and conversations cannot be renamed or deleted | 7 | [#160](https://github.com/LuisPeixoto/zorix/issues/160), [#163](https://github.com/LuisPeixoto/zorix/issues/163) |
-| Nothing compares the catalogue's "asks again" text with the sensitivity table the executor obeys | 6 | [#164](https://github.com/LuisPeixoto/zorix/issues/164) |
-| Long conversations are summarised within one run; the exchanges of earlier runs of a conversation are still dropped when the window is full | 7 | [#49](https://github.com/LuisPeixoto/zorix/issues/49) |
-| The webhook settings are in `settings.json`, the rest of the program's settings in the database | 10 | [#50](https://github.com/LuisPeixoto/zorix/issues/50) |
-| Skills that need packages from PyPI or npm cannot run their scripts | 3 | [#113](https://github.com/LuisPeixoto/zorix/issues/113) |
-| The sampling end-to-end scenario sometimes leaves its run unfinished | 2 | [#112](https://github.com/LuisPeixoto/zorix/issues/112) |
-| A failing telemetry export is not shown to the person who turned it on | 12 | [#51](https://github.com/LuisPeixoto/zorix/issues/51) |
+| The end-to-end flows are driven only on Linux; macOS and Windows start the app and check that it loads | 2 | [#27](https://github.com/LuisPeixoto/ranzip/issues/27) |
+| GitHub Sponsors have not been evaluated | 1 | [#4](https://github.com/LuisPeixoto/ranzip/issues/4) |
+| Learning, drafting and the newer ready-made agents were not run against a real model | 13 | [#144](https://github.com/LuisPeixoto/ranzip/issues/144) |
+| Parts of the screens of Phase 16 were not exercised by hand, a screen reader included | 2, 11 | [#145](https://github.com/LuisPeixoto/ranzip/issues/145) |
+| The backend's validation errors are English sentences recognised by the interface, not codes, so a program cannot tell two apart | 11 | [#26](https://github.com/LuisPeixoto/ranzip/issues/26) |
+| Opening a data folder with a newer Ranzip upgrades its database with no copy to go back to | 10 | [#147](https://github.com/LuisPeixoto/ranzip/issues/147) |
+| Work was run with a real model once, on one small task and one free model; larger tasks, several agents and other models were not tried ([the audit](audits/phase-19-work.md)) | 13 | [#161](https://github.com/LuisPeixoto/ranzip/issues/161) |
+| A round started by a short-lived program is left running, and taking it up again has no automated test | 13 | [#177](https://github.com/LuisPeixoto/ranzip/issues/177) |
+| The assistant was run only with scripted models, never a real one (the plan of the live work run was scripted too) | 13 | [#161](https://github.com/LuisPeixoto/ranzip/issues/161) |
+| The assistant's panel has no end-to-end scenario, Ctrl+J is untried in WebView2, and 960×600 was not looked at in every language | 2, 4 | [#158](https://github.com/LuisPeixoto/ranzip/issues/158), [#159](https://github.com/LuisPeixoto/ranzip/issues/159), [#162](https://github.com/LuisPeixoto/ranzip/issues/162) |
+| The assistant's list of conversations reads the newest 500 runs, and conversations cannot be renamed or deleted | 7 | [#160](https://github.com/LuisPeixoto/ranzip/issues/160), [#163](https://github.com/LuisPeixoto/ranzip/issues/163) |
+| Nothing compares the catalogue's "asks again" text with the sensitivity table the executor obeys | 6 | [#164](https://github.com/LuisPeixoto/ranzip/issues/164) |
+| Long conversations are summarised within one run; the exchanges of earlier runs of a conversation are still dropped when the window is full | 7 | [#49](https://github.com/LuisPeixoto/ranzip/issues/49) |
+| The webhook settings are in `settings.json`, the rest of the program's settings in the database | 10 | [#50](https://github.com/LuisPeixoto/ranzip/issues/50) |
+| Skills that need packages from PyPI or npm cannot run their scripts | 3 | [#113](https://github.com/LuisPeixoto/ranzip/issues/113) |
+| The sampling end-to-end scenario sometimes leaves its run unfinished | 2 | [#112](https://github.com/LuisPeixoto/ranzip/issues/112) |
+| A failing telemetry export is not shown to the person who turned it on | 12 | [#51](https://github.com/LuisPeixoto/ranzip/issues/51) |

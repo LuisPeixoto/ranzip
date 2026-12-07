@@ -75,7 +75,7 @@
 <Modal bind:open={importOpen} title={tr("agents.teamsGallery.importTitle")} icon="download" size="md">
   <div class="space-y-4">
     <Field label={tr("agents.teamsGallery.file")} required>
-      {#snippet children(f)}<Textarea id={f.id} rows={10} mono bind:value={file} placeholder={"---\nzorix: team/1\nslug: my-team\n..."} />{/snippet}
+      {#snippet children(f)}<Textarea id={f.id} rows={10} mono bind:value={file} placeholder={"---\nranzip: team/1\nslug: my-team\n..."} />{/snippet}
     </Field>
     {#if wider}<Callout tone="warn" title={tr("agents.teamsGallery.widensTitle")}>{wider}</Callout>{/if}
   </div>

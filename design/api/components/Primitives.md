@@ -3,16 +3,16 @@
 
 The small parts: Spinner, Dot, Kbd, Skeleton and Divider.
 
-`Zorix.Primitives` · Status
+`Ranzip.Primitives` · Status
 
 ## Use
 
 ```jsx
-<Zorix.Primitives />
+<Ranzip.Primitives />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Primitives"></x-import>
+<x-import component-from-global-scope="Ranzip.Primitives"></x-import>
 ```
 
 ## Props

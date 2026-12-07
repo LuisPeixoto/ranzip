@@ -3,16 +3,16 @@
 
 A word or two of state, in a tone: ok, warn, err, info, muted, accent.
 
-`Zorix.Badge` · Status
+`Ranzip.Badge` · Status
 
 ## Use
 
 ```jsx
-<Zorix.Badge />
+<Ranzip.Badge />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Badge"></x-import>
+<x-import component-from-global-scope="Ranzip.Badge"></x-import>
 ```
 
 ## Props (BadgeProps)

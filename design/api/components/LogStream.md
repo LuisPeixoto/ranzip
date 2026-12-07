@@ -3,16 +3,16 @@
 
 Events and logs as they happen: time, level, source and message, one line each.
 
-`Zorix.LogStream` · Command Center
+`Ranzip.LogStream` · Command Center
 
 ## Use
 
 ```jsx
-<Zorix.LogStream />
+<Ranzip.LogStream />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.LogStream"></x-import>
+<x-import component-from-global-scope="Ranzip.LogStream"></x-import>
 ```
 
 ## Props

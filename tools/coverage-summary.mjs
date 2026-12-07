@@ -11,7 +11,7 @@ const data = JSON.parse(readFileSync(file, "utf8")).data[0];
 const crates = new Map();
 for (const entry of data.files) {
   const match = entry.filename.match(/\/(?:crates\/([^/]+)|apps\/desktop\/(src-tauri))\//);
-  const name = match ? (match[1] ?? "zorix-desktop") : "other";
+  const name = match ? (match[1] ?? "ranzip-desktop") : "other";
   const sum = crates.get(name) ?? { lines: { count: 0, covered: 0 }, functions: { count: 0, covered: 0 }, regions: { count: 0, covered: 0 } };
   for (const kind of ["lines", "functions", "regions"]) {
     sum[kind].count += entry.summary[kind].count;

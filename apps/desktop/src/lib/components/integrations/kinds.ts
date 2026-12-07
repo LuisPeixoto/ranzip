@@ -91,7 +91,7 @@ export const KINDS: Record<ConnectionKind, KindSpec> = {
     title: t("integrations.kinds.webhook"),
     summary: t("integrations.kinds.postSignedEventsTo"),
     logo: "webhook",
-    fields: [{ key: "url", label: t("common.address"), placeholder: "https://hooks.example.com/zorix", required: true }],
+    fields: [{ key: "url", label: t("common.address"), placeholder: "https://hooks.example.com/ranzip", required: true }],
     secret: { label: t("integrations.kinds.signingKey"), hint: t("integrations.kinds.theReceiverUsesIt"), required: true },
     grant: "--allow-http host",
   },

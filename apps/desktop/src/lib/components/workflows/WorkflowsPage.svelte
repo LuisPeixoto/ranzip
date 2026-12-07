@@ -110,7 +110,7 @@
     {#if workflows.error && !overview}
       <Callout tone="err" title={tr("workflows.workflowsPage.workflowsCouldNotBe")}>{workflows.error}</Callout>
     {:else if overview && !overview.host.running}
-      <Callout tone="warn" title={tr("workflows.workflowsPage.schedulesAndWebhooksAre")} class="mb-5">{tr("workflows.workflowsPage.thePartOfZorix")}</Callout>
+      <Callout tone="warn" title={tr("workflows.workflowsPage.schedulesAndWebhooksAre")} class="mb-5">{tr("workflows.workflowsPage.thePartOfRanzip")}</Callout>
     {/if}
 
     {#if overview && cards.length === 0}
@@ -171,7 +171,7 @@
                       <span class="block truncate font-medium">{card.workflow.draft.name}</span>
                       <span class="block truncate text-xs text-muted">{card.workflow.draft.group || tr("workflows.workflowsPage.noGroup")}{card.unpublished_changes && card.workflow.live_version ? tr("workflows.workflowsPage.unpublishedChanges") : ""}</span>
                     </button>
-                    {#if card.missed > 0}<p class="mt-0.5 text-xs text-warn">{tr("workflows.workflowsPage.missedRunsWhileZorix", { count: card.missed })}</p>{/if}
+                    {#if card.missed > 0}<p class="mt-0.5 text-xs text-warn">{tr("workflows.workflowsPage.missedRunsWhileRanzip", { count: card.missed })}</p>{/if}
                   </td>
                   <td class="px-3 py-3">
                     <div class="flex flex-wrap gap-1.5">
@@ -221,7 +221,7 @@
           </table>
         </div>
         <footer class="border-t border-line-soft bg-panel-2 px-4 py-2.5 text-xs text-muted">
-          <Rich id="workflows.workflowsPage.schedulesAndWebhooksRun">{#snippet command()}<code class="mono">zorix serve</code>{/snippet}</Rich>
+          <Rich id="workflows.workflowsPage.schedulesAndWebhooksRun">{#snippet command()}<code class="mono">ranzip serve</code>{/snippet}</Rich>
           {#if cards.length > 0 && figures.waiting > 0}<span class="text-warn"> {tr("workflows.workflowsPage.runsAreWaitingFor", { count: figures.waiting })}</span>{/if}
         </footer>
       </section>

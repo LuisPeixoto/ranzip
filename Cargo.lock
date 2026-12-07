@@ -4600,6 +4600,581 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a611d15b50743feb4c76b7d03edcb0e64f399c26961e4efe6975bc398be6aa3d"
 
 [[package]]
+name = "ranzip-agents"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "flate2",
+ "futures-util",
+ "jsonschema",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-memory",
+ "ranzip-net",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sandbox",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-tools",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "similar",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "url",
+ "wiremock",
+ "yaml-rust2",
+ "zip",
+]
+
+[[package]]
+name = "ranzip-assistant"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "ranzip-agents",
+ "ranzip-core",
+ "ranzip-hub",
+ "ranzip-mcp",
+ "ranzip-projects",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-work",
+ "ranzip-workflows",
+ "ranzip-workforce",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "ranzip-bench"
+version = "0.19.0"
+dependencies = [
+ "clap",
+ "ranzip-core",
+ "ranzip-runtime",
+ "ranzip-sim",
+ "ranzip-store",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "ranzip-cli"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "clap",
+ "futures-util",
+ "getrandom 0.3.4",
+ "parking_lot",
+ "ranzip-agents",
+ "ranzip-assistant",
+ "ranzip-connect",
+ "ranzip-core",
+ "ranzip-hub",
+ "ranzip-integrations",
+ "ranzip-mcp",
+ "ranzip-memory",
+ "ranzip-projects",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sandbox",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-tools",
+ "ranzip-work",
+ "ranzip-workflows",
+ "ranzip-workforce",
+ "rpassword",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "ranzip-connect"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "dirs 6.0.0",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-oauth",
+ "ranzip-providers",
+ "ranzip-store",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-util",
+ "wiremock",
+]
+
+[[package]]
+name = "ranzip-core"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "proptest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "time",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
+name = "ranzip-desktop"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "parking_lot",
+ "ranzip-agents",
+ "ranzip-assistant",
+ "ranzip-connect",
+ "ranzip-core",
+ "ranzip-hub",
+ "ranzip-integrations",
+ "ranzip-mcp",
+ "ranzip-memory",
+ "ranzip-projects",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sandbox",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-tools",
+ "ranzip-work",
+ "ranzip-workflows",
+ "ranzip-workforce",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "ranzip-hub"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "opentelemetry",
+ "opentelemetry-otlp",
+ "opentelemetry-proto",
+ "opentelemetry_sdk",
+ "parking_lot",
+ "prost",
+ "ranzip-agents",
+ "ranzip-core",
+ "ranzip-integrations",
+ "ranzip-mcp",
+ "ranzip-memory",
+ "ranzip-net",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sandbox",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-tools",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-opentelemetry",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
+name = "ranzip-integrations"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "futures-util",
+ "hmac 0.12.1",
+ "html2text",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-net",
+ "ranzip-oauth",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-store",
+ "reqwest",
+ "rusqlite",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-postgres",
+ "tokio-postgres-rustls-improved",
+ "tokio-util",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "ranzip-mcp"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "getrandom 0.3.4",
+ "jsonschema",
+ "libc",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-net",
+ "ranzip-oauth",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sandbox",
+ "ranzip-sim",
+ "ranzip-store",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "ranzip-memory"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "globset",
+ "html2text",
+ "ignore",
+ "lopdf",
+ "notify",
+ "ocrs",
+ "parking_lot",
+ "pdf-extract",
+ "ranzip-core",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-tools",
+ "rten",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "ranzip-net"
+version = "0.19.0"
+dependencies = [
+ "reqwest",
+ "rustls",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "ranzip-oauth"
+version = "0.19.0"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "ranzip-core",
+ "ranzip-net",
+ "ranzip-providers",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "ranzip-projects"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "ranzip-agents",
+ "ranzip-core",
+ "ranzip-hub",
+ "ranzip-runtime",
+ "ranzip-store",
+ "ranzip-workflows",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ranzip-providers"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "crc32fast",
+ "futures-util",
+ "hmac 0.12.1",
+ "keyring",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-runtime",
+ "ranzip-sim",
+ "ranzip-tools",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "toml 1.2.1+spec-1.1.0",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
+name = "ranzip-runtime"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "jsonschema",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-runtime",
+ "ranzip-sim",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "ranzip-sandbox"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "landlock",
+ "libc",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-net",
+ "ranzip-providers",
+ "seccompiler",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "wasmtime",
+ "wasmtime-wasi",
+ "windows-sys 0.61.2",
+ "wiremock",
+]
+
+[[package]]
+name = "ranzip-sim"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "ranzip-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "ranzip-store"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "dirs 6.0.0",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-runtime",
+ "ranzip-sim",
+ "ranzip-tools",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "ranzip-tools"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "globset",
+ "ignore",
+ "parking_lot",
+ "ranzip-core",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "ranzip-work"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "ranzip-agents",
+ "ranzip-core",
+ "ranzip-hub",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-sandbox",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-tools",
+ "ranzip-workflows",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "ranzip-workflows"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "getrandom 0.3.4",
+ "hmac 0.12.1",
+ "jiff",
+ "parking_lot",
+ "ranzip-agents",
+ "ranzip-core",
+ "ranzip-hub",
+ "ranzip-integrations",
+ "ranzip-providers",
+ "ranzip-runtime",
+ "ranzip-store",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "similar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ranzip-workforce"
+version = "0.19.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "ranzip-agents",
+ "ranzip-core",
+ "ranzip-hub",
+ "ranzip-projects",
+ "ranzip-runtime",
+ "ranzip-sim",
+ "ranzip-store",
+ "ranzip-workflows",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "raw-window-handle"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8279,581 +8854,6 @@ dependencies = [
  "crc32fast",
  "log",
  "simd-adler32",
-]
-
-[[package]]
-name = "zorix-agents"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "flate2",
- "futures-util",
- "jsonschema",
- "parking_lot",
- "regex",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "similar",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "url",
- "wiremock",
- "yaml-rust2",
- "zip",
- "zorix-core",
- "zorix-memory",
- "zorix-net",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sandbox",
- "zorix-sim",
- "zorix-store",
- "zorix-tools",
-]
-
-[[package]]
-name = "zorix-assistant"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "zorix-agents",
- "zorix-core",
- "zorix-hub",
- "zorix-mcp",
- "zorix-projects",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sim",
- "zorix-store",
- "zorix-work",
- "zorix-workflows",
- "zorix-workforce",
-]
-
-[[package]]
-name = "zorix-bench"
-version = "0.19.0"
-dependencies = [
- "clap",
- "serde_json",
- "tempfile",
- "tokio",
- "zorix-core",
- "zorix-runtime",
- "zorix-sim",
- "zorix-store",
-]
-
-[[package]]
-name = "zorix-cli"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "clap",
- "futures-util",
- "getrandom 0.3.4",
- "parking_lot",
- "rpassword",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "zorix-agents",
- "zorix-assistant",
- "zorix-connect",
- "zorix-core",
- "zorix-hub",
- "zorix-integrations",
- "zorix-mcp",
- "zorix-memory",
- "zorix-projects",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sandbox",
- "zorix-sim",
- "zorix-store",
- "zorix-tools",
- "zorix-work",
- "zorix-workflows",
- "zorix-workforce",
-]
-
-[[package]]
-name = "zorix-connect"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "dirs 6.0.0",
- "parking_lot",
- "reqwest",
- "ring",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tokio-util",
- "wiremock",
- "zorix-core",
- "zorix-oauth",
- "zorix-providers",
- "zorix-store",
-]
-
-[[package]]
-name = "zorix-core"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "futures-util",
- "proptest",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
- "time",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
-name = "zorix-desktop"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "futures-util",
- "parking_lot",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "zorix-agents",
- "zorix-assistant",
- "zorix-connect",
- "zorix-core",
- "zorix-hub",
- "zorix-integrations",
- "zorix-mcp",
- "zorix-memory",
- "zorix-projects",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sandbox",
- "zorix-sim",
- "zorix-store",
- "zorix-tools",
- "zorix-work",
- "zorix-workflows",
- "zorix-workforce",
-]
-
-[[package]]
-name = "zorix-hub"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "opentelemetry",
- "opentelemetry-otlp",
- "opentelemetry-proto",
- "opentelemetry_sdk",
- "parking_lot",
- "prost",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-opentelemetry",
- "tracing-subscriber",
- "url",
- "zorix-agents",
- "zorix-core",
- "zorix-integrations",
- "zorix-mcp",
- "zorix-memory",
- "zorix-net",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sandbox",
- "zorix-sim",
- "zorix-store",
- "zorix-tools",
-]
-
-[[package]]
-name = "zorix-integrations"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "futures-util",
- "hmac 0.12.1",
- "html2text",
- "parking_lot",
- "reqwest",
- "rusqlite",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tokio-postgres",
- "tokio-postgres-rustls-improved",
- "tokio-util",
- "tracing",
- "wiremock",
- "zorix-core",
- "zorix-net",
- "zorix-oauth",
- "zorix-providers",
- "zorix-runtime",
- "zorix-store",
-]
-
-[[package]]
-name = "zorix-mcp"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "bytes",
- "futures-util",
- "getrandom 0.3.4",
- "jsonschema",
- "libc",
- "parking_lot",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "wiremock",
- "zorix-core",
- "zorix-net",
- "zorix-oauth",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sandbox",
- "zorix-sim",
- "zorix-store",
-]
-
-[[package]]
-name = "zorix-memory"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "globset",
- "html2text",
- "ignore",
- "lopdf",
- "notify",
- "ocrs",
- "parking_lot",
- "pdf-extract",
- "rten",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "zorix-core",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sim",
- "zorix-store",
- "zorix-tools",
- "zune-core",
- "zune-jpeg",
-]
-
-[[package]]
-name = "zorix-net"
-version = "0.19.0"
-dependencies = [
- "reqwest",
- "rustls",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "wiremock",
-]
-
-[[package]]
-name = "zorix-oauth"
-version = "0.19.0"
-dependencies = [
- "base64 0.22.1",
- "getrandom 0.3.4",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "zorix-core",
- "zorix-net",
- "zorix-providers",
-]
-
-[[package]]
-name = "zorix-projects"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "parking_lot",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "url",
- "zorix-agents",
- "zorix-core",
- "zorix-hub",
- "zorix-runtime",
- "zorix-store",
- "zorix-workflows",
-]
-
-[[package]]
-name = "zorix-providers"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "bytes",
- "crc32fast",
- "futures-util",
- "hmac 0.12.1",
- "keyring",
- "parking_lot",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "toml 1.2.1+spec-1.1.0",
- "tracing",
- "wiremock",
- "zorix-core",
- "zorix-runtime",
- "zorix-sim",
- "zorix-tools",
-]
-
-[[package]]
-name = "zorix-runtime"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "futures-util",
- "jsonschema",
- "parking_lot",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "zorix-core",
- "zorix-runtime",
- "zorix-sim",
-]
-
-[[package]]
-name = "zorix-sandbox"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "landlock",
- "libc",
- "parking_lot",
- "seccompiler",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "wasmtime",
- "wasmtime-wasi",
- "windows-sys 0.61.2",
- "wiremock",
- "zorix-core",
- "zorix-net",
- "zorix-providers",
-]
-
-[[package]]
-name = "zorix-sim"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "parking_lot",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "zorix-core",
-]
-
-[[package]]
-name = "zorix-store"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "dirs 6.0.0",
- "parking_lot",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "zorix-core",
- "zorix-runtime",
- "zorix-sim",
- "zorix-tools",
-]
-
-[[package]]
-name = "zorix-tools"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "globset",
- "ignore",
- "parking_lot",
- "regex",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "zorix-core",
-]
-
-[[package]]
-name = "zorix-work"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "parking_lot",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "zorix-agents",
- "zorix-core",
- "zorix-hub",
- "zorix-providers",
- "zorix-runtime",
- "zorix-sandbox",
- "zorix-sim",
- "zorix-store",
- "zorix-tools",
- "zorix-workflows",
-]
-
-[[package]]
-name = "zorix-workflows"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "axum",
- "getrandom 0.3.4",
- "hmac 0.12.1",
- "jiff",
- "parking_lot",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "similar",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "url",
- "zorix-agents",
- "zorix-core",
- "zorix-hub",
- "zorix-integrations",
- "zorix-providers",
- "zorix-runtime",
- "zorix-store",
-]
-
-[[package]]
-name = "zorix-workforce"
-version = "0.19.0"
-dependencies = [
- "async-trait",
- "parking_lot",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "tracing",
- "zorix-agents",
- "zorix-core",
- "zorix-hub",
- "zorix-projects",
- "zorix-runtime",
- "zorix-sim",
- "zorix-store",
- "zorix-workflows",
 ]
 
 [[package]]

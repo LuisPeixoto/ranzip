@@ -1,0 +1,30 @@
+[package]
+name = "ranzip-projects"
+description = "Ranzip projects: tasks that start runs, a manager that plans through tools, deliverables and history."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ranzip-core.workspace = true
+ranzip-agents.workspace = true
+ranzip-hub.workspace = true
+ranzip-runtime.workspace = true
+ranzip-store.workspace = true
+ranzip-workflows.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url = "2"
+
+[dev-dependencies]
+tempfile.workspace = true

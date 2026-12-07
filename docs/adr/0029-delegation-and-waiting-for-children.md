@@ -13,7 +13,7 @@ nothing could make progress. The runtime already has a pattern for a run that mu
 - Delegation is the tool **`agents.delegate`** `{tasks: [{agent, task, input?, expected_output?, context?, files?}]}` with 1 to 8 tasks.
   It goes through the normal checks (pins, argument validation, policy, approval) like any tool, and is then handled by the runtime
   itself, because it must change the parent's state.
-- The runtime asks a **`DelegationPlanner`** (a port in `zorix-core`, implemented in `zorix-agents`) to turn each task into a
+- The runtime asks a **`DelegationPlanner`** (a port in `ranzip-core`, implemented in `ranzip-agents`) to turn each task into a
   `NewExecution`, creates the children with the idempotency key `delegate:{parent}:{call}:{index}`, marks the call **`Delegated`** with
   the children's ids, commits the new state **`WaitingForChildren`** with a checkpoint, starts the children and releases the worker.
 - When a child reaches a terminal state, the engine looks at its parent. When every child of the pending call is terminal, the engine

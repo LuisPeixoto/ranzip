@@ -11,7 +11,7 @@ The access section of an agent's definition. A person gives an agent what it nee
 - **MCP servers** (a card per server): a switch gives all its tools, including those added later; **Choose tools** opens the list,
   each with what it does (reads or changes), what will happen (Runs, Asks, Proposes, Off) and its exception (As the level says,
   Always allow, Always ask, Never). Tools waiting for review are counted and offered to nobody.
-- **ZORIX tools**: chips by group. **What happens with each** opens the same rows as a server's tools for every tool of ZORIX the
+- **Ranzip tools**: chips by group. **What happens with each** opens the same rows as a server's tools for every tool of Ranzip the
   agent reaches, those a connection gives included.
 - **Connections and resources**: validated fields with chips for websites and folders; pickers for repositories, databases, other
   agents and projects; switches for code. An entry that is wrong says how to write it, under the field, before it is added.

@@ -27,6 +27,6 @@ carries those, and want to know exactly which definition produced a result.
 ## Consequences
 
 - A run is reproducible from its binding: the version and the skill hashes are recorded.
-- A client of the same tenant could send a forged binding. Acceptable while ZORIX is local; engine-side validation against the
+- A client of the same tenant could send a forged binding. Acceptable while Ranzip is local; engine-side validation against the
   store comes with multi-user.
 - Database schema 4 adds the tables; an older binary refuses the newer database.

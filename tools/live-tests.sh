@@ -9,10 +9,10 @@
 #                                  and, when Ollama runs, a real local model
 #   tools/live-tests.sh orchestration teams and delegation through the real command line (parallel, nested, approvals up the tree,
 #                                  cancel, budgets) and, only when Ollama already runs, a real local model
-#   tools/live-tests.sh workflows  workflows through the real command line (publish, approvals, versions, `zorix serve` and a signed
+#   tools/live-tests.sh workflows  workflows through the real command line (publish, approvals, versions, `ranzip serve` and a signed
 #                                  webhook); the demo model only
 #   tools/live-tests.sh projects   projects and tasks through the real command line (a task runs when it moves to In progress, a
-#                                  dependency waits, `zorix serve` starts it, the manager is asked); the demo model only
+#                                  dependency waits, `ranzip serve` starts it, the manager is asked); the demo model only
 #   tools/live-tests.sh workforce  the workforce through the real command line (workers in departments, levels and budgets,
 #                                  the manager's plan and report, the schedule); the demo model only
 #   tools/live-tests.sh phase11    reading scans (downloads the real OCR models), a watched folder, attached files and OpenTelemetry export
@@ -30,8 +30,8 @@
 #                                  document) and, with a stored key, OpenAI and Gemini embeddings
 #
 # Embeddings: `ollama pull all-minilm`.
-# Ollama: start it (`ollama serve`) and `ollama pull qwen3:1.7b`, or set ZORIX_LIVE_OLLAMA_MODEL to a model that
-# supports tools. Cloud: store a key with `zorix provider set-key <name>` (or set ANTHROPIC_API_KEY, OPENAI_API_KEY,
+# Ollama: start it (`ollama serve`) and `ollama pull qwen3:1.7b`, or set RANZIP_LIVE_OLLAMA_MODEL to a model that
+# supports tools. Cloud: store a key with `ranzip provider set-key <name>` (or set ANTHROPIC_API_KEY, OPENAI_API_KEY,
 # GEMINI_API_KEY); a provider without a key is skipped. Cloud tests cost a few cents. Keys are never printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -93,8 +93,8 @@ if [ "$filter" = embeddings ]; then
     echo "Ollama is not running here. Start it with 'ollama serve' (and 'ollama pull all-minilm')." >&2
     exit 1
   fi
-  cargo test -p zorix-memory --test live -- --ignored --nocapture --test-threads=1
-  exec cargo test -p zorix-providers --test live -- --ignored --nocapture --test-threads=1 embeddings
+  cargo test -p ranzip-memory --test live -- --ignored --nocapture --test-threads=1
+  exec cargo test -p ranzip-providers --test live -- --ignored --nocapture --test-threads=1 embeddings
 fi
 
 if [ -z "$filter" ] || [ "$filter" = ollama ]; then
@@ -104,4 +104,4 @@ if [ -z "$filter" ] || [ "$filter" = ollama ]; then
   fi
 fi
 
-exec cargo test -p zorix-providers "${args[@]}"
+exec cargo test -p ranzip-providers "${args[@]}"

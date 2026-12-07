@@ -9,10 +9,10 @@ Linux from one code base. Microservices would add distributed-systems cost with 
 
 ## Decision
 
-A Cargo workspace of small crates with one job each: `zorix-core` (model and contracts, no I/O), `zorix-runtime`
-(engine and default components), `zorix-store` (SQLite), `zorix-sim` (simulated models), `zorix-tools` (demo tools),
-`zorix-cli`, plus the Tauri shell in `apps/desktop`. Dependencies point inwards: everything depends on `zorix-core`;
-`zorix-core` depends on nothing of ours. The CLI and the desktop shell are thin faces over the same `Engine`.
+A Cargo workspace of small crates with one job each: `ranzip-core` (model and contracts, no I/O), `ranzip-runtime`
+(engine and default components), `ranzip-store` (SQLite), `ranzip-sim` (simulated models), `ranzip-tools` (demo tools),
+`ranzip-cli`, plus the Tauri shell in `apps/desktop`. Dependencies point inwards: everything depends on `ranzip-core`;
+`ranzip-core` depends on nothing of ours. The CLI and the desktop shell are thin faces over the same `Engine`.
 
 ## Consequences
 

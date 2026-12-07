@@ -3,16 +3,16 @@
 
 The one way to start an action: primary, secondary, ghost, danger and subtle, in three sizes.
 
-`Zorix.Button` · Actions
+`Ranzip.Button` · Actions
 
 ## Use
 
 ```jsx
-<Zorix.Button />
+<Ranzip.Button />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Button"></x-import>
+<x-import component-from-global-scope="Ranzip.Button"></x-import>
 ```
 
 ## Props (ButtonProps)

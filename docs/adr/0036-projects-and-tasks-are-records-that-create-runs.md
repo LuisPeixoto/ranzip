@@ -5,9 +5,9 @@ Status: accepted (Phase 8)
 ## Context
 
 Phase 8 adds projects and tasks: a key (`OPS-38`), a priority, an assignee that is a person or an agent, progress, dates, dependencies,
-links, deliverables and a history. A task given to an agent should make that agent work. ZORIX already has one way to run a model, the
+links, deliverables and a history. A task given to an agent should make that agent work. Ranzip already has one way to run a model, the
 execution, and workflows ([ADR-0033](0033-workflows-are-versioned-graphs-that-create-executions.md)) set the pattern: a record that
-creates ordinary executions and follows them. There are no accounts yet (Phase 17), so the only person is the one using ZORIX.
+creates ordinary executions and follows them. There are no accounts yet (Phase 17), so the only person is the one using Ranzip.
 
 ## Decision
 
@@ -31,7 +31,7 @@ creates ordinary executions and follows them. There are no accounts yet (Phase 1
   person. The same facts put an item in the Inbox.
 - **Reconciling.** One function, `reconcile`, reads the runs of tasks and starts, finishes or unblocks them. It runs on every read and on
   the host's beat ([ADR-0034](0034-the-workflow-host-and-triggers.md)), so the command line works with no host and an open app or
-  `zorix serve` keeps tasks moving. It is idempotent.
+  `ranzip serve` keeps tasks moving. It is idempotent.
 - **Deliverables** are the final answer of a run, items an agent adds with its own task tools, and links or files a person attaches.
 - **Links** are URLs. A pull request on GitHub or GitLab shows its number, and its state when a matching connection can read it.
 

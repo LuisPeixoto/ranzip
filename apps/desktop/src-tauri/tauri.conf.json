@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ZORIX",
+  "productName": "Ranzip",
   "version": "0.19.0",
-  "identifier": "dev.zorix.app",
+  "identifier": "dev.ranzip.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "ZORIX",
+        "title": "Ranzip",
         "width": 1280,
         "height": 820,
         "minWidth": 960,
@@ -34,8 +34,8 @@
     "targets": "all",
     "category": "DeveloperTool",
     "shortDescription": "Run AI activities under control",
-    "longDescription": "ZORIX is an open-source harness for AI: it runs activities with explicit permissions, human approval, limits, checkpoints and a complete record, whichever model does the thinking.",
-    "copyright": "MIT License - ZORIX contributors",
+    "longDescription": "Ranzip is an open-source harness for AI: it runs activities with explicit permissions, human approval, limits, checkpoints and a complete record, whichever model does the thinking.",
+    "copyright": "MIT License - Ranzip contributors",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }

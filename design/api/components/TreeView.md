@@ -3,16 +3,16 @@
 
 The work tree of a run: who was asked, by whom, what each cost and how it ended.
 
-`Zorix.TreeView` · Runs
+`Ranzip.TreeView` · Runs
 
 ## Use
 
 ```jsx
-<Zorix.TreeView root={…} />
+<Ranzip.TreeView root={…} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.TreeView" root="{{…}}"></x-import>
+<x-import component-from-global-scope="Ranzip.TreeView" root="{{…}}"></x-import>
 ```
 
 ## Props (TreeViewProps)

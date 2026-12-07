@@ -1,7 +1,7 @@
 # Connecting to model providers
 
 [Providers](providers.md) explains how a run turns a model name into a call. This guide is about the other side: **getting
-connected**. ZORIX knows about three hundred services by name, signs in to them in the way each one allows, keeps several accounts
+connected**. Ranzip knows about three hundred services by name, signs in to them in the way each one allows, keeps several accounts
 per provider, finds the servers on your own computer and lets you turn off what you do not want. Everything a run does after that
 is unchanged: the same grants, approvals, limits, routes, fallback and events.
 
@@ -11,9 +11,9 @@ is unchanged: the same grants, approvals, limits, routes, fallback and events.
 ## Connect to a service
 
 ```
-zorix provider catalogue groq            # find a service by name: its id, its protocol, how many models it has
-zorix provider connect groq              # asks for the key (hidden), adds the provider and an account for it
-zorix provider test groq                 # asks the provider which models it has; sends no conversation
+ranzip provider catalogue groq            # find a service by name: its id, its protocol, how many models it has
+ranzip provider connect groq              # asks for the key (hidden), adds the provider and an account for it
+ranzip provider test groq                 # asks the provider which models it has; sends no conversation
 ```
 
 In the desktop app it is **Providers → Add provider**: search the catalogue, choose how to sign in, fill in what the service asks
@@ -38,12 +38,12 @@ follows the usual rules: HTTPS, or HTTP to this computer, never a name and passw
 
 The catalogue comes from a public registry of services and models (MIT licence) and ships with the release, pinned by size and
 SHA-256: its notice is in the data file. Prices are US dollars per million tokens; **a model with price tiers carries the highest
-tier**, so an estimate is never lower than the bill, and a model with no price has none. `zorix provider catalogue --update` (or
+tier**, so an estimate is never lower than the bill, and a model with no price has none. `ranzip provider catalogue --update` (or
 **Update catalogue** in the app) downloads a newer one **when you ask**, checks it, shows what changes and keeps it beside your data
 only when you agree. Nothing is fetched during a run.
 
 A few services are listed but cannot be connected yet, and say why: **Claude on Vertex AI** (Vertex's own prediction protocol),
-**SAP AI Core**, **IBM watsonx.ai** and **GitLab Duo** (their own protocols). `zorix provider catalogue` marks them *not in this
+**SAP AI Core**, **IBM watsonx.ai** and **GitLab Duo** (their own protocols). `ranzip provider catalogue` marks them *not in this
 version*.
 
 ![Connect a provider](screenshots-0.15.0/connect-a-provider.png)
@@ -72,10 +72,10 @@ Amazon Bedrock also takes a **Bedrock key** (an API key) with `--method key`.
 For keys that live in a password manager or a company vault (`op read op://vault/anthropic/key`, `pass show anthropic`):
 
 ```
-zorix provider connect anthropic --label vault --method command -- op read op://vault/anthropic/key
+ranzip provider connect anthropic --label vault --method command -- op read op://vault/anthropic/key
 ```
 
-This runs code, so it is bound tightly ([ADR-0074](adr/0074-key-printed-by-a-command.md)): ZORIX shows the command and asks; the
+This runs code, so it is bound tightly ([ADR-0074](adr/0074-key-printed-by-a-command.md)): Ranzip shows the command and asks; the
 approval is for **those exact arguments** (change one character and it asks again); it runs **without a shell**, with no input, a
 minimal environment, a 10-second limit and 4 KiB of output; only the first line is used and it never reaches a log or an event.
 There is no way to put a command in `providers.toml` or in a project: it exists only in the account you made.
@@ -93,11 +93,11 @@ A provider can have several accounts, each with a label (`work`, `personal`); on
 used (the label, never a secret) in its events, and `last_used_at` is noted.
 
 ```
-zorix provider accounts                    # * marks the account in use
-zorix provider connect anthropic --label home --stdin
-zorix provider use anthropic/home          # switch
-zorix provider rename anthropic/home personal
-zorix provider disconnect anthropic/personal   # removes the account and its secret
+ranzip provider accounts                    # * marks the account in use
+ranzip provider connect anthropic --label home --stdin
+ranzip provider use anthropic/home          # switch
+ranzip provider rename anthropic/home personal
+ranzip provider disconnect anthropic/personal   # removes the account and its secret
 ```
 
 **A saved account beats the environment** ([ADR-0073](adr/0073-accounts-of-model-providers.md)). A key saved with `set-key` before
@@ -107,11 +107,11 @@ This is a change from earlier versions, where the environment came first.
 
 ## Local servers
 
-**LM Studio** and **vLLM** join Ollama. ZORIX asks the usual port of each (11434, 1234, 8000) on this computer only:
+**LM Studio** and **vLLM** join Ollama. Ranzip asks the usual port of each (11434, 1234, 8000) on this computer only:
 
 ```
-zorix provider detect          # what answered
-zorix provider detect --add    # add what answered to providers.toml
+ranzip provider detect          # what answered
+ranzip provider detect --add    # add what answered to providers.toml
 ```
 
 Models that only embed are left out of the chat list; LM Studio's real *loaded* context and vLLM's `max_model_len` are read;
@@ -122,18 +122,18 @@ computer takes an address and an optional key.
 ## Claude Code on this computer
 
 ```
-zorix provider connect claude-code
+ranzip provider connect claude-code
 ```
 
-ZORIX finds the `claude` program you installed, shows its path and version, and asks. It then runs **that exact program** to answer in
+Ranzip finds the `claude` program you installed, shows its path and version, and asks. It then runs **that exact program** to answer in
 **text**, in an empty folder made for the call, with its own tools, plugins, skills, servers and settings switched off, a minimal
 environment and a time limit ([ADR-0078](adr/0078-claude-code-as-a-provider.md)). It uses your own sign-in and your subscription;
-ZORIX never sees them. It cannot use ZORIX's tools, so a route that needs tools skips it; it is meant for conversations, summaries and
+Ranzip never sees them. It cannot use Ranzip's tools, so a route that needs tools skips it; it is meant for conversations, summaries and
 judgements. Its cost is the subscription's, so no price is known and a cost limit refuses it.
 
 ## Signing in with a subscription
 
-ZORIX does **not** sign in with a ChatGPT, GitHub Copilot or Grok subscription: those sign-ins work only by presenting the client id of
+Ranzip does **not** sign in with a ChatGPT, GitHub Copilot or Grok subscription: those sign-ins work only by presenting the client id of
 the service's own app, which is pretending to be another program ([ADR-0080](adr/0080-no-sign-in-with-a-subscription-of-another-service.md)).
 Each of those services has an API key or a token that connects by name, and a Claude subscription is used through Claude Code, above.
 
@@ -153,7 +153,7 @@ x-team = "blue"
 x-gateway-token = "{secret:gateway}"     # a header that holds a credential must be {env:NAME} or {secret:NAME}
 
 [provider.body]
-safety_identifier = "zorix"              # extra top-level fields; model, messages and stream cannot be overridden
+safety_identifier = "ranzip"              # extra top-level fields; model, messages and stream cannot be overridden
 
 [provider.timeout]
 first_answer_ms = 20000                  # until the answer starts
@@ -162,7 +162,7 @@ total_ms = 300000                        # for the whole call
 ```
 
 A `{secret:NAME}` or `{env:NAME}` that is missing fails that provider's calls with a message that names it and holds no value.
-Provider names cannot start with `acct-`, `conn.` or `mcp.`, which the keychain keeps for ZORIX's own entries.
+Provider names cannot start with `acct-`, `conn.` or `mcp.`, which the keychain keeps for Ranzip's own entries.
 
 Per model, in `[[model]]`: `name`, `kind` (`chat` or `embeddings`), `tools`, `vision`, `thinking`, the limits, prices (`input`,
 `output`, `cache_read`, `cache_write`), `cache_ttl`, `disabled = true`, and variants.
@@ -200,13 +200,13 @@ deny_providers = ["gateway"]             # never used
 allow_providers = ["anthropic", "ollama"]  # when not empty, only these
 ```
 
-`zorix provider disable NAME` / `enable NAME` turns a provider off and on; `zorix models disable provider/model` keeps one model out
+`ranzip provider disable NAME` / `enable NAME` turns a provider off and on; `ranzip models disable provider/model` keeps one model out
 of routes and out of reach by name. All of it adds to `local_only` and to [the model allow-list of an agent](agents.md); a call
 that is refused says which rule refused it.
 
 ## Removing a provider
 
-Any provider can be removed, the built-in ones included: **Providers → Remove provider**, or `zorix provider remove <name>`. Before
+Any provider can be removed, the built-in ones included: **Providers → Remove provider**, or `ranzip provider remove <name>`. Before
 it asks, it says what goes and where the provider is used. What goes:
 
 - its entry in `providers.toml`, and the numbers written for its models;
@@ -218,7 +218,7 @@ saying there is no such provider, until they are given another model. The `deny_
 they are, so removing a provider never allows another one.
 
 A removed built-in provider is written as `removed = ["gemini"]` in `providers.toml`. **Add provider** offers to bring it back, and so
-does `zorix provider enable gemini`; connecting a service under that name brings it back too.
+does `ranzip provider enable gemini`; connecting a service under that name brings it back too.
 
 ## When a change is used
 
@@ -232,7 +232,7 @@ when it started.
 
 ## Limits of this version
 
-- Claude Code answers in text only; there is no bridge that gives it ZORIX's tools.
+- Claude Code answers in text only; there is no bridge that gives it Ranzip's tools.
 - Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo are not connected yet (see above).
 - A profile that runs a program, and a role that is assumed from another profile, are not used.
 - A command that starts background processes may leave them running; the command itself is stopped.

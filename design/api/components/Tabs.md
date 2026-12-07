@@ -3,16 +3,16 @@
 
 Segmented control and tabs: switch between views of the same thing.
 
-`Zorix.Tabs` · Actions
+`Ranzip.Tabs` · Actions
 
 ## Use
 
 ```jsx
-<Zorix.Tabs />
+<Ranzip.Tabs />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Tabs"></x-import>
+<x-import component-from-global-scope="Ranzip.Tabs"></x-import>
 ```
 
 ## Props (TabsProps)

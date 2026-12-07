@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Checks of what Phase 13 added, through the real `zorix` command line in a throwaway data folder. Nothing here uses your
+# Checks of what Phase 13 added, through the real `ranzip` command line in a throwaway data folder. Nothing here uses your
 # accounts, your keychain or your data folder. Run it with `tools/live-tests.sh phase13`.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 pass=0; fail=0
@@ -32,7 +32,7 @@ if has "not in the recording"; then ok "a call the original never made ran nothi
 echo "== a team as a file, with versions"
 run "$Z" team add --template research-desk
 run "$Z" team export research-desk -o "$WORK/desk.md"
-if [ $RC -eq 0 ] && grep -q "zorix: team/1" "$WORK/desk.md"; then ok "the team was written as team/1"; else bad "team export" "$OUT"; fi
+if [ $RC -eq 0 ] && grep -q "ranzip: team/1" "$WORK/desk.md"; then ok "the team was written as team/1"; else bad "team export" "$OUT"; fi
 run "$Z" agent create extra --name Extra --model demo --instructions x
 python3 - "$WORK/desk.md" <<'PY'
 import sys

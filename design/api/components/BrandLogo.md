@@ -3,16 +3,16 @@
 
 A service's mark (Simple Icons, CC0) on a quiet tile; a plug for anything without one.
 
-`Zorix.BrandLogo` · Agents
+`Ranzip.BrandLogo` · Agents
 
 ## Use
 
 ```jsx
-<Zorix.BrandLogo brand="…" />
+<Ranzip.BrandLogo brand="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.BrandLogo" brand="…"></x-import>
+<x-import component-from-global-scope="Ranzip.BrandLogo" brand="…"></x-import>
 ```
 
 ## Props (BrandLogoProps)

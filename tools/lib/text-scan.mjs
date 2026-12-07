@@ -35,10 +35,13 @@ const VERBATIM = new Set(["script", "style", "code", "pre", "kbd", "title", "Kbd
 
 const LETTERS = /\p{L}{2,}/u;
 
+/** The product's name, written the same in every language. Alone it needs no translation; inside a sentence the sentence does. */
+const PRODUCT = "Ranzip";
+
 /** Does this string read as something a person reads? */
 export function isProse(text) {
   const t = text.trim();
-  if (!LETTERS.test(t) || isCode(t)) return false;
+  if (!LETTERS.test(t) || isCode(t) || t === PRODUCT) return false;
   if (/^(https?:|\/|\.\/|#|--|[a-z]+:\/\/)/.test(t)) return false; // an address, a path, a token
   if (/^[\w.\-:/@%$#{}()[\]<>=+*,;|&^!~?'"` ]*$/.test(t) && !/\s/.test(t) && !/^[A-Z]/.test(t)) return false; // one lower-case word: an identifier
   if (!/\s/.test(t) && /^[a-z0-9_.\-/:]+$/i.test(t) && !/^[A-Z][a-z]/.test(t)) return false; // snake, kebab, dotted, upper-case constants

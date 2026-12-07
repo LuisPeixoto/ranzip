@@ -3,16 +3,16 @@
 
 Facts about one thing as label and value (items).
 
-`Zorix.KeyValue` · Data
+`Ranzip.KeyValue` · Data
 
 ## Use
 
 ```jsx
-<Zorix.KeyValue />
+<Ranzip.KeyValue />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.KeyValue"></x-import>
+<x-import component-from-global-scope="Ranzip.KeyValue"></x-import>
 ```
 
 ## Props (KeyValueProps)

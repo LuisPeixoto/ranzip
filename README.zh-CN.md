@@ -1,7 +1,7 @@
-<!-- zorix-readme-version: 0.19.0 -->
-<p align="center"><img src="docs/images/icon.png" width="96" alt="ZORIX logo" /></p>
+<!-- ranzip-readme-version: 0.19.0 -->
+<p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
-<h1 align="center">ZORIX</h1>
+<h1 align="center">Ranzip</h1>
 
 <p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
@@ -9,12 +9,12 @@
 检查点和完整记录之下运行。</p>
 
 <p align="center">
-  <a href="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/LuisPeixoto/ranzip/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/ranzip/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
   <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
 </p>
 
-![ZORIX 在工具改动任何内容之前等待你的批准](docs/screenshots-0.17.0/run-approval-zh-CN-light.png)
+![Ranzip 在工具改动任何内容之前等待你的批准](docs/screenshots-0.17.0/run-approval-zh-CN-light.png)
 
 > **状态：早期开发阶段。** 第 1 到 18 阶段已完成：**运行时**、**提供商**、**记忆**、**工具与集成**、**智能体**、
 > **编排**、**工作流**、**项目**和**员工团队**；第 10 到 14 阶段对照
@@ -23,7 +23,7 @@
 > **Português (Brasil)、Español 和 简体中文**；第 18 阶段加入了[助手](docs/assistant.md)，一个通过你批准的计划来完成配置的对话；第 19 阶段加入了[工作](docs/work.md)：智能体分多轮完成一项任务，限度由你一次批准。接下来是指挥中心（Command Center）和应用市场（Marketplace），详见[路线图](docs/roadmap.md)。
 > **云端提供商会收到一次运行的对话内容**；使用 `--local-only` 可以让一切都留在你的电脑上。
 
-模型可以很强大，但真正的力量在于**集成、编排和控制**。ZORIX 就是支撑这一切的基础设施：它决定模型能看到什么、能做什么、
+模型可以很强大，但真正的力量在于**集成、编排和控制**。Ranzip 就是支撑这一切的基础设施：它决定模型能看到什么、能做什么、
 什么时候必须有人点头，并且记录下所有过程。它不绑定任何一个模型或提供商，核心也不知道背后是哪一个。
 
 ## 亮点
@@ -49,7 +49,7 @@
 - **按你的规则连接外部世界。** [MCP 客户端](docs/mcp.md)（stdio 和 HTTP，支持 OAuth），其工具会被固定并由你审核；本地服务器运行在[沙箱](docs/mcp.md#the-sandbox-of-a-local-server)中，它们提出的任何请求都会交给你；
   [原生集成](docs/integrations.md)（HTTP、GitHub、GitLab、Jira、Slack、Discord、SQLite、Postgres）按资源逐项授权，
   支持登录和 pull request；[git 工具](docs/tools.md#git)不会让仓库执行任何东西；用于运行代码的
-  [WebAssembly 沙箱](docs/sandbox.md)；还有 `zorix mcp serve`，可以把你的记忆分享给其他工具，或者从那些工具中发起运行并
+  [WebAssembly 沙箱](docs/sandbox.md)；还有 `ranzip mcp serve`，可以把你的记忆分享给其他工具，或者从那些工具中发起运行并
   审批。
 - **可以放心让它不断演进的智能体。** 可复用的[智能体](docs/agents.md)，包含指令、[技能](docs/skills.md)（需要时可附带固定版本、沙箱隔离的[软件包](docs/skills.md#packages)）、工具、自己的记忆，以及
   允许使用的模型列表。每次修改都是一个版本，每次运行都会记录用的是哪个版本，[评估](docs/evals.md)会告诉你某次修改是否让
@@ -64,8 +64,8 @@
   运行会带着答案进入*待审核*；看板可以添加你自己的泳道，任务可以重复，项目经理通过那些在改动前会先询问的工具来做计划。
 - **你拴着缰绳的员工团队。** [员工](docs/workforce.md)就是你的智能体，有职位、部门，以及要向谁汇报。五个自主级别、每周预算和每个任务的时限，决定
   员工无需询问就能做什么；总是需要询问的工具仍然会询问。虚拟经理会制定本周计划并撰写周五报告，按计划运行，在你开启之前默认关闭。
-- **说出想要的，批准要做的。** [助手](docs/assistant.md)会读取你的智能体、团队、工作流、项目和运行；需要改动时，它会写出一份你先阅读的**计划**：要创建什么、复用什么、做不到什么，以及哪些步骤仍会再问你。它没有任何能写入的工具；只有你能批准计划，删除、扩大访问、连接、花费和无人值守的触发器各自还会再问一次。可在应用中（任何界面按 ⌘J）、用 `zorix assistant` 或通过 MCP 使用。
-- **交出一个目标，检查带回的成果。**[工作](docs/work.md)由智能体分多轮完成，在你仓库的副本上进行，范围由你一次批准：费用、时间、智能体，以及它们无需询问就能运行的命令。命令在操作系统沙箱中运行，没有网络；测试通过的证明取自实际运行的命令，你取走一个分支来审阅。推送、拉取请求、消息、删除和下载依赖始终会询问你。可以关闭应用稍后继续；在应用中、用 `zorix work` 或通过 MCP 使用。
+- **说出想要的，批准要做的。** [助手](docs/assistant.md)会读取你的智能体、团队、工作流、项目和运行；需要改动时，它会写出一份你先阅读的**计划**：要创建什么、复用什么、做不到什么，以及哪些步骤仍会再问你。它没有任何能写入的工具；只有你能批准计划，删除、扩大访问、连接、花费和无人值守的触发器各自还会再问一次。可在应用中（任何界面按 ⌘J）、用 `ranzip assistant` 或通过 MCP 使用。
+- **交出一个目标，检查带回的成果。**[工作](docs/work.md)由智能体分多轮完成，在你仓库的副本上进行，范围由你一次批准：费用、时间、智能体，以及它们无需询问就能运行的命令。命令在操作系统沙箱中运行，没有网络；测试通过的证明取自实际运行的命令，你取走一个分支来审阅。推送、拉取请求、消息、删除和下载依赖始终会询问你。可以关闭应用稍后继续；在应用中、用 `ranzip work` 或通过 MCP 使用。
 - **说你的语言。** 应用会跟随系统语言，支持英语、[Português (Brasil)、Español 和 简体中文](docs/translating.md)，日期、数字和金额都按你的语言习惯书写。欢迎母语者来纠正翻译。
 - **一套代码，三大系统。** Rust 核心，Tauri 外壳，在 macOS、Windows 和 Linux 上测试。
 - **处处有界。** 迭代次数、工具调用、token、费用、时间、输出大小：每一项限制都是明确的，超出时会给出清楚的原因。
@@ -81,13 +81,13 @@
 
 ## 安装
 
-预构建的安装包会附在每个[发布版本](https://github.com/LuisPeixoto/zorix/releases)中。最初的几个版本
+预构建的安装包会附在每个[发布版本](https://github.com/LuisPeixoto/ranzip/releases)中。最初的几个版本
 尚未签名（见[分发](docs/distribution.md)）。如果要从源码构建，你需要 Rust 1.97 或更新版本；构建
 桌面应用还需要 Node.js 22 或更新版本：
 
 ```bash
-git clone https://github.com/LuisPeixoto/zorix.git && cd zorix
-cargo build --release -p zorix-cli        # target/release/zorix
+git clone https://github.com/LuisPeixoto/ranzip.git && cd ranzip
+cargo build --release -p ranzip-cli        # target/release/ranzip
 cd apps/desktop && npm install && npm run tauri build
 ```
 
@@ -96,29 +96,29 @@ cd apps/desktop && npm install && npm run tauri build
 先用一个临时的数据文件夹试用，不会动你自己的数据：
 
 ```bash
-export ZORIX_HOME=$(mktemp -d)/zorix                 # a throwaway data folder
+export RANZIP_HOME=$(mktemp -d)/ranzip                 # a throwaway data folder
 
-zorix run "What is 17*23 and save it as result" \
+ranzip run "What is 17*23 and save it as result" \
   --allow math.evaluate --allow notes.put --approve never
 # runs math.evaluate, then stops: notes.put changes something and asks first (exit code 3)
 
-zorix list
-zorix approve <execution-id>                          # from another process; continues from the checkpoint
-zorix events  <execution-id>                          # the complete, ordered record
+ranzip list
+ranzip approve <execution-id>                          # from another process; continues from the checkpoint
+ranzip events  <execution-id>                          # the complete, ordered record
 ```
 
 使用真实的模型时（对话会发送给该提供商；如果用 Ollama，则留在本机）：
 
 ```bash
-zorix provider set-key anthropic                      # hidden prompt; kept in the system keychain
-zorix run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
-zorix run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
+ranzip provider set-key anthropic                      # hidden prompt; kept in the system keychain
+ranzip run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
+ranzip run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
 ```
 
 更多内容见[入门指南](docs/getting-started.md)。如果要在 Rust 中使用这个运行时：
 
 ```bash
-cargo run -p zorix-runtime --example embed
+cargo run -p ranzip-runtime --example embed
 ```
 
 ## 文档
@@ -138,7 +138,7 @@ cargo run -p zorix-runtime --example embed
 - [桌面应用](docs/desktop.md)：Tauri 应用
 - [故障排查](docs/troubleshooting.md)：症状、原因、解决办法
 
-界面的翻译是怎么做的，见 [docs/translating.md](docs/translating.md)。欢迎母语者来纠正：可以提交 pull request，也可以到 [Discussions](https://github.com/LuisPeixoto/zorix/discussions) 里告诉我们。
+界面的翻译是怎么做的，见 [docs/translating.md](docs/translating.md)。欢迎母语者来纠正：可以提交 pull request，也可以到 [Discussions](https://github.com/LuisPeixoto/ranzip/discussions) 里告诉我们。
 
 ## 参与贡献
 

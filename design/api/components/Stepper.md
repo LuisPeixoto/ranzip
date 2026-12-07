@@ -3,16 +3,16 @@
 
 A short flow of three to five steps (steps, current).
 
-`Zorix.Stepper` · Status
+`Ranzip.Stepper` · Status
 
 ## Use
 
 ```jsx
-<Zorix.Stepper steps={…} current={0} />
+<Ranzip.Stepper steps={…} current={0} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Stepper" steps="{{…}}" current="{{0}}"></x-import>
+<x-import component-from-global-scope="Ranzip.Stepper" steps="{{…}}" current="{{0}}"></x-import>
 ```
 
 ## Props (StepperProps)

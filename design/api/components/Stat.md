@@ -3,16 +3,16 @@
 
 A figure with a label, an icon and a detail line (label, value, detail, icon).
 
-`Zorix.Stat` · Data
+`Ranzip.Stat` · Data
 
 ## Use
 
 ```jsx
-<Zorix.Stat label="…" value={…} />
+<Ranzip.Stat label="…" value={…} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Stat" label="…" value="{{…}}"></x-import>
+<x-import component-from-global-scope="Ranzip.Stat" label="…" value="{{…}}"></x-import>
 ```
 
 ## Props (StatProps)

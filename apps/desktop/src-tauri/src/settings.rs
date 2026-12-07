@@ -17,7 +17,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { webhooks: false, webhook_address: zorix_workflows::DEFAULT_WEBHOOK_ADDRESS.into() }
+        Self { webhooks: false, webhook_address: ranzip_workflows::DEFAULT_WEBHOOK_ADDRESS.into() }
     }
 }
 
@@ -42,7 +42,7 @@ impl Settings {
         if !self.webhooks {
             return Ok(None);
         }
-        zorix_workflows::parse_address(&self.webhook_address).map(Some).map_err(ui)
+        ranzip_workflows::parse_address(&self.webhook_address).map(Some).map_err(ui)
     }
 }
 

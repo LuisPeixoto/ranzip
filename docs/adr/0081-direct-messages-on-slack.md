@@ -41,4 +41,4 @@ messages in it, so a run could not find a conversation it was allowed to read.
 ## Not done
 
 - No trigger that starts a workflow when a message arrives: a workflow looks at a schedule (every five minutes at the fastest).
-- A message received while ZORIX is closed is not seen later unless the schedule's window covers it.
+- A message received while Ranzip is closed is not seen later unless the schedule's window covers it.

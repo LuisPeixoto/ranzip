@@ -1,17 +1,17 @@
 //! The assistant: the screens' commands (ADR-0090). They hold no rules. What a plan may do, which steps ask again and what
-//! a yes is bound to are decided in `zorix-assistant`; these only pass a person's click to it.
+//! a yes is bound to are decided in `ranzip-assistant`; these only pass a person's click to it.
 //!
 //! Every answer given here is a person's: the window is theirs, and no tool or model can call a command. An approval carries the
 //! fingerprint of the plan the person was shown, and a plan that changed since is refused.
 
+use ranzip_assistant::assistant::{Ask, ConversationSummary, Screen};
+use ranzip_assistant::view::behind;
+use ranzip_core::plan::{Decision, Plan, PlanFilter};
+use ranzip_core::{ConversationId, EraseReport, Execution, ExecutionEngine, ListFilter, PlanId};
+use ranzip_store::EraseOptions;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
-use zorix_assistant::assistant::{Ask, ConversationSummary, Screen};
-use zorix_assistant::view::behind;
-use zorix_core::plan::{Decision, Plan, PlanFilter};
-use zorix_core::{ConversationId, EraseReport, Execution, ExecutionEngine, ListFilter, PlanId};
-use zorix_store::EraseOptions;
 
 use crate::agent_commands::ThreadRun;
 use crate::state::{AppState, Services};
@@ -70,7 +70,7 @@ pub async fn assistant_ask(state: State<'_, AppState>, request: AskAssistant) ->
         model: request.model.map(|m| m.trim().to_string()).filter(|m| !m.is_empty()),
         screen: request.screen.map(|s| Screen { name: s.name, subject: s.subject }),
         attachments,
-        // Keys of runs made by other parts of ZORIX are `plan:…`, and a key that matched one would hand back that run.
+        // Keys of runs made by other parts of Ranzip are `plan:…`, and a key that matched one would hand back that run.
         idempotency_key: request.idempotency_key.map(|key| format!("{KEY_PREFIX}{key}")),
         // The window is the person's.
         from_person: true,
@@ -100,7 +100,7 @@ pub fn assistant_ready(state: State<'_, AppState>) -> Result<Readiness, UiError>
 #[tauri::command]
 pub async fn assistant_conversations(state: State<'_, AppState>) -> Result<Vec<ConversationSummary>, UiError> {
     let services = state.services()?;
-    zorix_assistant::conversations::list(&services.assistant.platform, &services.retention).await.map_err(text)
+    ranzip_assistant::conversations::list(&services.assistant.platform, &services.retention).await.map_err(text)
 }
 
 /// Name a conversation with the assistant, or with an empty name go back to its first question.
@@ -111,7 +111,7 @@ pub async fn assistant_conversation_rename(
     title: String,
 ) -> Result<(), UiError> {
     let services = state.services()?;
-    zorix_assistant::conversations::rename(&services.assistant.platform, &conversation, &title).await.map_err(text)
+    ranzip_assistant::conversations::rename(&services.assistant.platform, &conversation, &title).await.map_err(text)
 }
 
 /// Delete a conversation with the assistant: its runs, and its plans with them (ADR-0086). It is refused while one of its plans is
@@ -124,7 +124,7 @@ pub async fn assistant_conversation_delete(
 ) -> Result<EraseReport, UiError> {
     let services = state.services()?;
     let ids =
-        zorix_assistant::conversations::deletable(&services.assistant.platform, &conversation).await.map_err(text)?;
+        ranzip_assistant::conversations::deletable(&services.assistant.platform, &conversation).await.map_err(text)?;
     crate::commands::erase(services, ids, stop, EraseOptions::default()).await
 }
 
@@ -136,7 +136,7 @@ pub async fn assistant_thread(state: State<'_, AppState>, conversation: String) 
     let filter = ListFilter { conversation: Some(conversation), limit: 100, ..ListFilter::default() };
     let mut runs = services.engine.list(&services.tenant, &filter).await.map_err(text)?;
     // A conversation of an agent that was given a name like these is not read here: its runs are not the assistant's.
-    runs.retain(zorix_assistant::assistant::is_its_run);
+    runs.retain(ranzip_assistant::assistant::is_its_run);
     runs.reverse();
     let mut out = Vec::new();
     for run in runs {
@@ -149,7 +149,7 @@ pub async fn assistant_thread(state: State<'_, AppState>, conversation: String) 
 /// A conversation id that is the assistant's: the other conversations belong to agents and are read there.
 fn assistant_conversation(text_of: &str) -> Result<ConversationId, UiError> {
     let given = ConversationId::new(text_of.trim()).map_err(text)?;
-    if !given.as_str().starts_with(zorix_assistant::assistant::CONVERSATION) {
+    if !given.as_str().starts_with(ranzip_assistant::assistant::CONVERSATION) {
         return Err(UiError::message(format!("{given} is not a conversation of the assistant.")));
     }
     Ok(given)
@@ -254,7 +254,7 @@ pub async fn plan_step_decide(
 
 /// Apply what was answered. The plan itself says how it went; an error here is a plan that could not be taken up now, and it
 /// is taken up again when the app starts, so it is written down instead of lost.
-async fn applied(executor: &zorix_assistant::executor::Executor, id: PlanId) {
+async fn applied(executor: &ranzip_assistant::executor::Executor, id: PlanId) {
     if let Err(error) = executor.apply(id).await {
         tracing::warn!(%error, plan = %id, "a plan could not be applied just now");
     }
@@ -281,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn a_key_from_the_window_cannot_be_one_another_part_of_zorix_gave() {
+    fn a_key_from_the_window_cannot_be_one_another_part_of_ranzip_gave() {
         assert!(format!("{KEY_PREFIX}plan:0:1").starts_with("window:"));
         assert!(!"plan:0:1".starts_with(KEY_PREFIX));
     }

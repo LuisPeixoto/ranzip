@@ -1,8 +1,8 @@
 //! Schedules: any cron expression and any time zone name, no panic, and a next fire is always after the moment asked from.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use zorix_core::{Timestamp, When};
-use zorix_workflows::schedule::next_fire;
+use ranzip_core::{Timestamp, When};
+use ranzip_workflows::schedule::next_fire;
 
 fuzz_target!(|input: (&str, &str, i64)| {
     let (expr, zone, at) = input;

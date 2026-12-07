@@ -1,6 +1,6 @@
 # Provider landscape
 
-How the model APIs ZORIX targets in Phase 2 differ, what the adapters must handle, and why the adapters are written
+How the model APIs Ranzip targets in Phase 2 differ, what the adapters must handle, and why the adapters are written
 over raw HTTP. Researched in November 2026 from the providers' official documentation; items marked *(verify)* came from
 secondary sources or could not be confirmed from a primary page.
 
@@ -35,7 +35,7 @@ secondary sources or could not be confirmed from a primary page.
   run of thinking blocks. Consequence: keep the provider's raw assistant turn and replay it unchanged to the same model.
 - Safety classifiers can decline with HTTP 200 and `stop_reason: "refusal"`. The server-side `fallbacks` parameter
   (beta `server-side-fallback-2026-07-01`) re-runs the request on a fallback model; the adapter opts in and also maps a
-  remaining refusal to a typed error so ZORIX's own router can fall back.
+  remaining refusal to a typed error so Ranzip's own router can fall back.
 - Long outputs need streaming. Prompt caching: a top-level `cache_control` marks the stable prefix; `usage` reports cache
   reads and writes.
 - Prices (cached 2026-11-03): Opus 5.5 $4 / $20 per million tokens, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50 (up to
@@ -46,7 +46,7 @@ secondary sources or could not be confirmed from a primary page.
 - Current models **require the Responses API for tool calling**; Chat Completions stays supported mainly for older and
   compatible use *(verify the exact model list on OpenAI's page, which names it only for some models)*. Reasoning items
   returned next to tool calls must be passed back with the tool outputs.
-- `strict: true` needs every property in `required` and `additionalProperties: false`; ZORIX's tool schemas are written
+- `strict: true` needs every property in `required` and `additionalProperties: false`; Ranzip's tool schemas are written
   that way, but the adapter does not force strictness on schemas it cannot prove are compatible.
 - Arguments arrive as a JSON **string**; the adapter parses it and treats a parse failure as a model mistake (an error
   result the model sees), not as a crash.
@@ -65,7 +65,7 @@ secondary sources or could not be confirmed from a primary page.
 - Gemini 3 and newer **require `thoughtSignature` to be returned** on function-call turns; a missing signature is a 4xx.
   With parallel calls only the first `functionCall` part carries one. The adapter replays the raw model turn.
 - Function declarations use an OpenAPI-subset schema: no `additionalProperties`, a limited set of keywords. The adapter
-  translates ZORIX's JSON Schemas and rejects what it cannot express instead of sending something different.
+  translates Ranzip's JSON Schemas and rejects what it cannot express instead of sending something different.
 - Calls carry no ids; the adapter derives stable ids from position and name for the runtime.
 
 ## Rust crates considered
@@ -81,7 +81,7 @@ secondary sources or could not be confirmed from a primary page.
 ## Prices and capabilities
 
 Providers do not publish prices in their APIs (only the Models API of one provider reports context windows and
-capabilities). ZORIX ships a **curated catalogue** with an "as of" date and lets users override it. Where a price is
+capabilities). Ranzip ships a **curated catalogue** with an "as of" date and lets users override it. Where a price is
 unknown the cost stays unknown, and a cost limit then warns instead of guessing.
 
 ## Sources

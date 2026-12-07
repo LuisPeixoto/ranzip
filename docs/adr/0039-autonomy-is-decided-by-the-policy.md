@@ -28,7 +28,7 @@ holds for approval waits for a person. The level has to change that answer for t
 - **Reporting follows the level.** Notify tells you at each unattended call; Budgeted lists them in the worker's week and tells you when
   the budget is near or spent; Full reports in the weekly report.
 - **A manager's week.** *Plan the week* and *Write the report* run on demand. A worker that is a manager has a schedule (plan on Mondays,
-  report on Fridays) that is off until it is turned on and that runs only while the app or `zorix serve` is open; a missed slot is recorded,
+  report on Fridays) that is off until it is turned on and that runs only while the app or `ranzip serve` is open; a missed slot is recorded,
   not caught up.
 
 ## Consequences

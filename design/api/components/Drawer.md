@@ -3,16 +3,16 @@
 
 A sheet from the right for looking at one thing beside its list.
 
-`Zorix.Drawer` · Surfaces
+`Ranzip.Drawer` · Surfaces
 
 ## Use
 
 ```jsx
-<Zorix.Drawer open title="…" />
+<Ranzip.Drawer open title="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Drawer" open="{{yes}}" title="…"></x-import>
+<x-import component-from-global-scope="Ranzip.Drawer" open="{{yes}}" title="…"></x-import>
 ```
 
 ## Props (DrawerProps)

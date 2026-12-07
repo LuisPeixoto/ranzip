@@ -21,7 +21,7 @@ the run, again and again, and the only control over it was in the server's setti
 | Reads freely | a read runs and is recorded; a change asks | runs |
 | Trusted | runs and is recorded | runs |
 
-- **A new agent reads freely:** the ready-made ones and `zorix agent create`. A file that says nothing stays careful.
+- **A new agent reads freely:** the ready-made ones and `ranzip agent create`. A file that says nothing stays careful.
 - **What no level or exception loosens:** the grants (a level never adds access), a deny rule or a rule that requires approval, and
   a tool only a person may approve.
 - **The strictest answer wins** between the agent's permissions and a worker's level. In a run a workflow starts, which otherwise
@@ -59,4 +59,4 @@ the run, again and again, and the only control over it was in the server's setti
 ## Consequences
 
 A worker made from a new agent at *Notify*, *Budgeted* or *Full* still asks before a change until the agent's own level is
-*trusted*: two settings, and the stricter wins. A ZORIX before 0.16 refuses an agent file with `permissions`.
+*trusted*: two settings, and the stricter wins. A Ranzip before 0.16 refuses an agent file with `permissions`.

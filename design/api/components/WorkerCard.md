@@ -3,16 +3,16 @@
 
 A virtual employee: face, name, role, status and three figures that matter for the role.
 
-`Zorix.WorkerCard` · Workforce
+`Ranzip.WorkerCard` · Workforce
 
 ## Use
 
 ```jsx
-<Zorix.WorkerCard />
+<Ranzip.WorkerCard />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.WorkerCard"></x-import>
+<x-import component-from-global-scope="Ranzip.WorkerCard"></x-import>
 ```
 
 ## Props

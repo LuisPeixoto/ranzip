@@ -3,16 +3,16 @@
 
 A square button with only an icon, for toolbar and row actions.
 
-`Zorix.IconButton` · Actions
+`Ranzip.IconButton` · Actions
 
 ## Use
 
 ```jsx
-<Zorix.IconButton icon="…" label="…" />
+<Ranzip.IconButton icon="…" label="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.IconButton" icon="…" label="…"></x-import>
+<x-import component-from-global-scope="Ranzip.IconButton" icon="…" label="…"></x-import>
 ```
 
 ## Props (IconButtonProps)

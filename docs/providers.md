@@ -1,6 +1,6 @@
 # Providers, models and routing
 
-ZORIX talks to real AI models through **providers**. A run names a model; the **router** turns that name into a provider
+Ranzip talks to real AI models through **providers**. A run names a model; the **router** turns that name into a provider
 call and, if you asked for it, tries another model when one fails. The runtime does not change: the same grants,
 approvals, limits, checkpoints and events apply whichever model answers.
 
@@ -18,7 +18,7 @@ approvals, limits, checkpoints and events apply whichever model answers.
 | `ollama` | `ollama` | the local server, `http://127.0.0.1:11434` | no |
 
 They exist without any configuration, and any of them can be [removed](connections.md#removing-a-provider), with its keys, and
-added back. **Many more are one command away**: `zorix provider connect <service>` adds any of about
+added back. **Many more are one command away**: `ranzip provider connect <service>` adds any of about
 three hundred services by name, the large clouds (Azure, Amazon Bedrock, Google Vertex AI), the servers on this computer (Ollama,
 LM Studio, vLLM) and the Claude Code you installed. See [Connecting to model providers](connections.md). The kinds a provider can
 be, in `providers.toml`:
@@ -35,8 +35,8 @@ be, in `providers.toml`:
 | `claude-code` | the Claude Code program on this computer, for text |
 
 ```
-zorix provider list          # where each is, cloud or local, and whether it has a key
-zorix provider test ollama   # asks the provider which models it offers; sends no conversation
+ranzip provider list          # where each is, cloud or local, and whether it has a key
+ranzip provider test ollama   # asks the provider which models it offers; sends no conversation
 ```
 
 ## Credentials
@@ -46,16 +46,16 @@ the provider's name or, for an [account](connections.md#accounts), under the acc
 `providers.toml`, the database, events, logs or traces.
 
 ```
-zorix provider set-key anthropic     # asks on the terminal with hidden input
-echo "$KEY" | zorix provider set-key anthropic --stdin    # for scripts
-zorix provider remove-key anthropic
+ranzip provider set-key anthropic     # asks on the terminal with hidden input
+echo "$KEY" | ranzip provider set-key anthropic --stdin    # for scripts
+ranzip provider remove-key anthropic
 ```
 
 The desktop app has the same in **Providers & keys**: the key goes from the field to the keychain and is never shown again.
 
 An environment variable also works: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, or the variable named by
 `api_key_env` for a custom provider. **A saved account, and a key saved with `set-key`, win over the environment** (this changed in
-0.15; see [ADR-0073](adr/0073-accounts-of-model-providers.md)). Set `ZORIX_SECRETS=env` to leave the keychain out (servers, CI).
+0.15; see [ADR-0073](adr/0073-accounts-of-model-providers.md)). Set `RANZIP_SECRETS=env` to leave the keychain out (servers, CI).
 `providers.toml` is refused if it contains anything that looks like a key, and a header that looks like a credential must be written
 as `{env:NAME}` or `{secret:NAME}`.
 
@@ -70,13 +70,13 @@ as `{env:NAME}` or `{secret:NAME}`.
 | `default` | the alias `default` if you set one; otherwise `anthropic/claude-opus-5-5` when Anthropic has a key; otherwise `demo` |
 | `demo`, `script:<file>` | the simulated models of Phase 1 |
 
-`zorix models` lists what is known; `zorix models --available` asks each provider that has a key (or runs here);
-`zorix models disable provider/model` keeps a model out.
-The model of every step, and every switch, is recorded in the events and shown in `zorix show` and the desktop run view.
+`ranzip models` lists what is known; `ranzip models --available` asks each provider that has a key (or runs here);
+`ranzip models disable provider/model` keeps a model out.
+The model of every step, and every switch, is recorded in the events and shown in `ranzip show` and the desktop run view.
 
 ## `providers.toml`
 
-It lives in the data folder (`zorix data-dir`). Every part is optional.
+It lives in the data folder (`ranzip data-dir`). Every part is optional.
 
 ```toml
 local_only = false              # true: never use a provider that is not on this computer
@@ -88,7 +88,7 @@ kind = "openai-chat"
 base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
 
-[[model]]                       # tell ZORIX about a model it does not know (or correct its numbers)
+[[model]]                       # tell Ranzip about a model it does not know (or correct its numbers)
 provider = "openrouter"
 id = "some/model"
 context_window = 128000
@@ -129,11 +129,11 @@ long to wait) and goes last. Each switch is an `execution.model.fallback` event 
 [catalogue of services](connections.md#what-is-in-the-catalogue-and-what-is-not) adds the models of every service that is connected.
 Providers do not publish prices through their APIs, so an unknown price stays **unknown**: the run is not billed
 by guess. A **cost limit** needs a price: a run with one is refused before anything is sent when its model has none (a model on this computer costs nothing and is always priced), with a sentence that says to add the price to `providers.toml` or to run without the limit. Without that, every call would count as zero and the limit would never trip. Discovery fills in the models a provider reports; for Ollama it
-reads the real context length and capabilities, and ZORIX asks Ollama for at most 32 768 tokens of context.
+reads the real context length and capabilities, and Ranzip asks Ollama for at most 32 768 tokens of context.
 
 ## Reasoning
 
-When a provider gives a readable account of what its model thought, ZORIX shows it as it arrives (folded under the answer in the
+When a provider gives a readable account of what its model thought, Ranzip shows it as it arrives (folded under the answer in the
 chat) and keeps it with the record of the model call, which the run view shows step by step.
 
 | Provider | Where it comes from |
@@ -151,7 +151,7 @@ providers need replayed are separate (below).
 ## Replaying a model's own turn
 
 Some providers bind a model's reasoning to the exact conversation that produced it (Anthropic's thinking blocks, Gemini's
-thought signatures, OpenAI's encrypted reasoning items). ZORIX keeps each assistant turn as the provider sent it and sends
+thought signatures, OpenAI's encrypted reasoning items). Ranzip keeps each assistant turn as the provider sent it and sends
 it back unchanged when the next call goes to the same model. If it has to drop old turns to fit a smaller window, or the
 next step goes to another model, it sends the portable form instead. See [ADR-0012](adr/0012-native-turns-append-only.md).
 

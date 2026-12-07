@@ -4,7 +4,7 @@ The runtime is tested without any external service: models are simulated, and te
 writing there are **1,172** Rust tests (and 11 that need a real service and run only when asked) plus **154** for the interface.
 
 ```bash
-cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --exclude zorix-desktop
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --exclude ranzip-desktop
 cd apps/desktop && npm run check && npm test && npm run build
 ```
 
@@ -13,27 +13,27 @@ cd apps/desktop && npm run check && npm test && npm run build
 | Kind | Where | What it proves |
 |---|---|---|
 | Unit | next to the code | The lifecycle table, permission matching, the calculator parser, path rules, redaction, budgeting, retry backoff… |
-| Schedules | `zorix-workflows/src/cron.rs` and `schedule.rs` tests, `tests/cron_golden.rs` | The cron grammar and what is refused, a day of month and a day of week together, the clocks going forward and back, leap days, a search a minute at a time on random expressions, and 2,300 answers kept from the library that was replaced (the new evaluator gives every one of them, except the forms it now refuses on purpose) |
-| Workflows | `zorix-workflows/tests`, `tools/live-workflows.sh` | Expressions, templates and schedules (across daylight saving); the engine with a scripted launcher and a manual clock (joins, skips, budgets, time-outs, restarts); the host and a webhook over a real socket; and the command line end to end |
-| Projects | `zorix-store/tests/projects.rs`, `zorix-projects/tests`, `lib/project.test.ts`, `tools/live-projects.sh` | Keys and numbers that are never reused, writes that race on separate connections, a task's run through a scripted launcher (a move starts it, a finish sends it to Review, a failure, a dependency, a stop that asks first), the manager's tools and what each grant reaches, the board's pure rules, and the command line end to end including `zorix serve` |
-| Workforce | `zorix-runtime/src/policy.rs` and `tests/autonomy.rs`, `zorix-store/tests/org.rs`, `zorix-workforce/tests`, `lib/workforce.test.ts`, `tools/live-workforce.sh` | Every level against every kind of call (read, held by default, asks by itself, person-only, rule, the worker's list), the run recording a call that ran without asking and a proposal, a child never freer than its parent, the organisation's rules (loops, trees that shrink, departments), spend that counts each cost once, budgets as narrowings, a spent week starting at Ask, a manager's plan and report, a schedule that is off, runs once and records what it missed, `org.team` confined to the caller's reports, the chart's layout, and the command line end to end |
-| Model faults | `zorix-sim` tests, `zorix-runtime/tests/model_faults.rs` | A model that fails like a real provider (every kind of error with its pause, a stream cut part-way, an empty, cut-off or refused answer, calls that make no sense, failures that come and go by seed) and how the loop copes: retries, what is shown live, and a tool that never runs twice |
-| Faults in storage | `zorix-runtime/tests/faults.rs` (a `FaultyRepository` that breaks the Nth call of a method, before or after it is written), `zorix-store/tests/disk_full.rs`, `tests/concurrency.rs`, `zorix-cli/tests/cli.rs` (`kill -9`) | A commit that fails anywhere in a run and a restart that finishes it without repeating an unsafe tool; a file that cannot grow, told in words, with the work continuing when there is room; four connections writing at once without a lost update or a repeated event number; a real crash of the command line |
-| Adversarial | `zorix-runtime/tests/adversarial.rs`, `zorix-agents/tests/delegation.rs`, `zorix-tools` and `zorix-agents` path tables, `zorix-mcp` tool tests, `zorix-integrations` address tables | Text that tries to give itself powers (a result that says the person approved, a child's answer that closes and opens wrappers, a delegation that invents fields to get more, a tool description of a million characters) and paths that try to leave a folder (`..`, drive letters, UNC, reserved names, `.ZORIX`, zip entries) |
+| Schedules | `ranzip-workflows/src/cron.rs` and `schedule.rs` tests, `tests/cron_golden.rs` | The cron grammar and what is refused, a day of month and a day of week together, the clocks going forward and back, leap days, a search a minute at a time on random expressions, and 2,300 answers kept from the library that was replaced (the new evaluator gives every one of them, except the forms it now refuses on purpose) |
+| Workflows | `ranzip-workflows/tests`, `tools/live-workflows.sh` | Expressions, templates and schedules (across daylight saving); the engine with a scripted launcher and a manual clock (joins, skips, budgets, time-outs, restarts); the host and a webhook over a real socket; and the command line end to end |
+| Projects | `ranzip-store/tests/projects.rs`, `ranzip-projects/tests`, `lib/project.test.ts`, `tools/live-projects.sh` | Keys and numbers that are never reused, writes that race on separate connections, a task's run through a scripted launcher (a move starts it, a finish sends it to Review, a failure, a dependency, a stop that asks first), the manager's tools and what each grant reaches, the board's pure rules, and the command line end to end including `ranzip serve` |
+| Workforce | `ranzip-runtime/src/policy.rs` and `tests/autonomy.rs`, `ranzip-store/tests/org.rs`, `ranzip-workforce/tests`, `lib/workforce.test.ts`, `tools/live-workforce.sh` | Every level against every kind of call (read, held by default, asks by itself, person-only, rule, the worker's list), the run recording a call that ran without asking and a proposal, a child never freer than its parent, the organisation's rules (loops, trees that shrink, departments), spend that counts each cost once, budgets as narrowings, a spent week starting at Ask, a manager's plan and report, a schedule that is off, runs once and records what it missed, `org.team` confined to the caller's reports, the chart's layout, and the command line end to end |
+| Model faults | `ranzip-sim` tests, `ranzip-runtime/tests/model_faults.rs` | A model that fails like a real provider (every kind of error with its pause, a stream cut part-way, an empty, cut-off or refused answer, calls that make no sense, failures that come and go by seed) and how the loop copes: retries, what is shown live, and a tool that never runs twice |
+| Faults in storage | `ranzip-runtime/tests/faults.rs` (a `FaultyRepository` that breaks the Nth call of a method, before or after it is written), `ranzip-store/tests/disk_full.rs`, `tests/concurrency.rs`, `ranzip-cli/tests/cli.rs` (`kill -9`) | A commit that fails anywhere in a run and a restart that finishes it without repeating an unsafe tool; a file that cannot grow, told in words, with the work continuing when there is room; four connections writing at once without a lost update or a repeated event number; a real crash of the command line |
+| Adversarial | `ranzip-runtime/tests/adversarial.rs`, `ranzip-agents/tests/delegation.rs`, `ranzip-tools` and `ranzip-agents` path tables, `ranzip-mcp` tool tests, `ranzip-integrations` address tables | Text that tries to give itself powers (a result that says the person approved, a child's answer that closes and opens wrappers, a delegation that invents fields to get more, a tool description of a million characters) and paths that try to leave a folder (`..`, drive letters, UNC, reserved names, `.RANZIP`, zip entries) |
 | Coverage | the **Coverage** CI job, `tools/coverage-summary.mjs` | What the tests run, per crate, and which files nothing tests |
-| End-to-end | `tools/e2e/` (a WebDriver client of our own, the scenarios, the smoke check), the **End-to-end** workflow | The built app on a throwaway data folder: every part of it opens, a run with the demo model finishes, a change waits at an approval and carries on after Approve and after Refuse, a project is created, the workforce shows you, Settings shows its cards for long conversations, kept runs and telemetry, Documents offers reading scans, and New run offers limits, a way to attach files and an estimate. Linux drives it through tauri-driver; macOS and Windows only start the app and wait for it to say it has loaded (`ZORIX_SMOKE`; the reasons are under the limits below) |
+| End-to-end | `tools/e2e/` (a WebDriver client of our own, the scenarios, the smoke check), the **End-to-end** workflow | The built app on a throwaway data folder: every part of it opens, a run with the demo model finishes, a change waits at an approval and carries on after Approve and after Refuse, a project is created, the workforce shows you, Settings shows its cards for long conversations, kept runs and telemetry, Documents offers reading scans, and New run offers limits, a way to attach files and an estimate. Linux drives it through tauri-driver; macOS and Windows only start the app and wait for it to say it has loaded (`RANZIP_SMOKE`; the reasons are under the limits below) |
 | Layout in every language | `tools/e2e` (Linux) | Every screen, in every language and the pseudo-locale, at 960×600, 1280×820 and 1440×900: the page never scrolls sideways, nothing is outside the window or cut without dots, and no placeholder or message key reaches the screen |
 | Interface text | `lib/i18n/*.test.ts`, `tools/check-text.mjs` | Messages are filled in, plurals follow the language, a key that does not exist is a type error, no message is dead, the pseudo-locale touches every message, formats are right in English, German and Portuguese, and the lint fails on a sentence in a component (proved with a probe file) |
-| Benchmarks | `crates/zorix-bench`, the **Benchmarks** CI job | The paths people wait for, at 10,000 runs, a million events and 50,000 pieces of documents, with limits that fail a large regression |
+| Benchmarks | `crates/ranzip-bench`, the **Benchmarks** CI job | The paths people wait for, at 10,000 runs, a million events and 50,000 pieces of documents, with limits that fail a large regression |
 | Fuzzing | `fuzz/` (17 targets, a seed corpus each), `.github/workflows/fuzz.yml` | Every reader of text or bytes from outside (the agent file and its YAML, `SKILL.md`, server-sent events cut anywhere, MCP messages and other clients' configs, workflow files, project files, org charts, skill package files, conditions, templates, cron expressions and zones, documents, access patterns, file paths, the data wrappers) takes any input without a panic or a hang, and keeps the property it promises |
-| Untrusted text | `zorix-core/src/untrusted.rs` (with property tests), `zorix-store/tests/tampering.rs` | Text from outside cannot close or open a wrapper of ours in any spelling, and a call or approval edited on disk never runs on the answer given to the original |
-| Contract | `zorix-runtime/src/testing.rs` | Every `ExecutionRepository` behaves the same. The in-memory and the SQLite repositories run the **same** cases |
-| Integration | `zorix-runtime/tests` | The engine with a scripted model and small tools: lifecycle, tools, approvals, failures, recovery, observability |
-| Durability | `zorix-store/tests/durability.rs` | What only a real file shows: reopening, concurrent writers, crash recovery |
-| Acceptance | `zorix-store/tests/acceptance.rs` | The scenario of the Phase 1 brief, with the real tools and a database file |
-| Program | `zorix-cli/tests/cli.rs` | The `zorix` binary as a real program, with a throwaway data folder, across separate processes |
+| Untrusted text | `ranzip-core/src/untrusted.rs` (with property tests), `ranzip-store/tests/tampering.rs` | Text from outside cannot close or open a wrapper of ours in any spelling, and a call or approval edited on disk never runs on the answer given to the original |
+| Contract | `ranzip-runtime/src/testing.rs` | Every `ExecutionRepository` behaves the same. The in-memory and the SQLite repositories run the **same** cases |
+| Integration | `ranzip-runtime/tests` | The engine with a scripted model and small tools: lifecycle, tools, approvals, failures, recovery, observability |
+| Durability | `ranzip-store/tests/durability.rs` | What only a real file shows: reopening, concurrent writers, crash recovery |
+| Acceptance | `ranzip-store/tests/acceptance.rs` | The scenario of the Phase 1 brief, with the real tools and a database file |
+| Program | `ranzip-cli/tests/cli.rs` | The `ranzip` binary as a real program, with a throwaway data folder, across separate processes |
 
-Models are **simulated** by `zorix-sim`: a scripted model (exact turns, delays, hangs, failures of every kind with a `retry_after`, streams that
+Models are **simulated** by `ranzip-sim`: a scripted model (exact turns, delays, hangs, failures of every kind with a `retry_after`, streams that
 write piece by piece and can be cut, and responses with any finish reason), a failure-injecting wrapper (the first calls, a chosen error, or a
 seed that fails the same calls every time) and a rule-based demo model.
 
@@ -61,25 +61,25 @@ seed that fails the same calls every time) and a rule-based demo model.
 
 | What | Where |
 |---|---|
-| The agent file round trip, the strict YAML subset (aliases, size, depth), agent versions and hashes | `zorix-agents` unit and `tests/runner.rs`, `zorix-store/tests/agents.rs` |
-| Skill import limits (zip-slip, symlinks, sizes), hashes that do not depend on the platform, the three skill tools and the sandbox | `zorix-agents/tests/skills.rs`, `zorix-hub/tests/agents.rs` |
-| The router never calls a model outside the allow-list; live text resets before a fallback | `zorix-providers/tests/router.rs`, `tests/live_text.rs` |
-| A run records its agent; the live stream is per execution and per tenant | `zorix-runtime/tests/agent_runs.rs`, `tests/live_text.rs` |
-| Agent memory is invisible to other agents and plain runs; a proposal still waits for a person | `zorix-memory/tests/agent_memory.rs` |
-| Every check, the judge, refused approvals, dropped writes, comparison | `zorix-agents/tests/evals.rs` |
-| The four starter agents parse, import, pin their skills and have valid cases | `zorix-agents/tests/starters.rs` |
-| The commands as real programs; agents over MCP with only what the server allows | `zorix-cli/tests/agents.rs`, `tests/mcp_serve.rs` |
+| The agent file round trip, the strict YAML subset (aliases, size, depth), agent versions and hashes | `ranzip-agents` unit and `tests/runner.rs`, `ranzip-store/tests/agents.rs` |
+| Skill import limits (zip-slip, symlinks, sizes), hashes that do not depend on the platform, the three skill tools and the sandbox | `ranzip-agents/tests/skills.rs`, `ranzip-hub/tests/agents.rs` |
+| The router never calls a model outside the allow-list; live text resets before a fallback | `ranzip-providers/tests/router.rs`, `tests/live_text.rs` |
+| A run records its agent; the live stream is per execution and per tenant | `ranzip-runtime/tests/agent_runs.rs`, `tests/live_text.rs` |
+| Agent memory is invisible to other agents and plain runs; a proposal still waits for a person | `ranzip-memory/tests/agent_memory.rs` |
+| Every check, the judge, refused approvals, dropped writes, comparison | `ranzip-agents/tests/evals.rs` |
+| The four starter agents parse, import, pin their skills and have valid cases | `ranzip-agents/tests/starters.rs` |
+| The commands as real programs; agents over MCP with only what the server allows | `ranzip-cli/tests/agents.rs`, `tests/mcp_serve.rs` |
 | The Markdown renderer cannot produce markup or unsafe links; the thread builder | `apps/desktop/src/lib/ui/markdown.test.ts`, `src/lib/thread.test.ts` |
 
 ## Orchestration
 
 | What | Where |
 |---|---|
-| The new state and triggers, every pair, every state still reachable | `zorix-core` `state::` tests |
-| Parallel results in order, no deadlock with one worker and four parents, failures reported, cascading cancel, a child cancelled alone, an approval below decided from the root, depth and descendant limits, a refused plan, the same call after a restart, recovery, roots listing | `zorix-runtime/tests/delegation.rs`, and `trees_are_queries` in the repository contract (both repositories) |
-| Grants only shrink, the budget split, loops, archived agents, the parent's model list, the `<available_agents>` index, the `delegated` check, tree-wide approval refusal | `zorix-agents/tests/delegation.rs`, `tests/evals.rs` |
-| A 0.5 database upgrades to schema 5; teams; children and roots queries | `zorix-store` schema and `tests/agents.rs` |
-| Teams and trees as real programs, a sub-run's approval answered from the root, MCP with `team` | `zorix-cli/tests/orchestration.rs`, `tests/mcp_serve.rs` |
+| The new state and triggers, every pair, every state still reachable | `ranzip-core` `state::` tests |
+| Parallel results in order, no deadlock with one worker and four parents, failures reported, cascading cancel, a child cancelled alone, an approval below decided from the root, depth and descendant limits, a refused plan, the same call after a restart, recovery, roots listing | `ranzip-runtime/tests/delegation.rs`, and `trees_are_queries` in the repository contract (both repositories) |
+| Grants only shrink, the budget split, loops, archived agents, the parent's model list, the `<available_agents>` index, the `delegated` check, tree-wide approval refusal | `ranzip-agents/tests/delegation.rs`, `tests/evals.rs` |
+| A 0.5 database upgrades to schema 5; teams; children and roots queries | `ranzip-store` schema and `tests/agents.rs` |
+| Teams and trees as real programs, a sub-run's approval answered from the root, MCP with `team` | `ranzip-cli/tests/orchestration.rs`, `tests/mcp_serve.rs` |
 | The tree builder, totals and cost shares; the card rows of a delegation | `apps/desktop/src/lib/tree.test.ts`, `src/lib/delegation.test.ts` |
 
 ## The assistant
@@ -89,23 +89,23 @@ and that what a person approved is what happens.
 
 | Concern | Where |
 |---|---|
-| The plan model: sensitivity of every operation, hashes, limits, an approval that cannot be automatic, anonymous, stale or for another plan | `zorix-core` `plan` tests; `crates/zorix-core/tests` |
-| The store: bounds, tenants, revisions, secrets, deleted with their conversation, upgrade from `schema25.sql` | `crates/zorix-store/tests/plans.rs` and the upgrade test in `schema.rs` |
-| The catalogue: every operation described once, every example accepted, the reference in `docs/assistant-capabilities.md` fresh (`UPDATE_CAPABILITIES=1` rewrites it) | `crates/zorix-assistant/tests/catalogue.rs` |
+| The plan model: sensitivity of every operation, hashes, limits, an approval that cannot be automatic, anonymous, stale or for another plan | `ranzip-core` `plan` tests; `crates/ranzip-core/tests` |
+| The store: bounds, tenants, revisions, secrets, deleted with their conversation, upgrade from `schema25.sql` | `crates/ranzip-store/tests/plans.rs` and the upgrade test in `schema.rs` |
+| The catalogue: every operation described once, every example accepted, the reference in `docs/assistant-capabilities.md` fresh (`UPDATE_CAPABILITIES=1` rewrites it) | `crates/ranzip-assistant/tests/catalogue.rs` |
 | Read tools: what they return, refuse and never change, bounded and wrapping untrusted text | `tests/read_tools.rs` |
 | Proposing: what a plan refuses before a person reads it, what still asks, what it replaces | `tests/propose.rs` |
 | Applying: ordering, refusals, an interrupted step, `recover`, a repository that fails the Nth write | `tests/executor.rs`, `tests/assistant.rs` |
 | **The five scenarios** the phase was asked for (a team for a SaaS, reviewing pull requests, ordering tasks, watching repositories, adding a security agent), each checked in the database, and text planted in an agent or a task that tries to steer the assistant | `tests/scenarios.rs` |
 | **Evaluations**: six cases of what a good plan has and lacks, each with a plan that must pass and one that must fail, so a case cannot stop judging; the same grader reads a plan a real model proposed | `tests/evals.rs`, `evals/assistant/cases.json` |
-| The command line through the real binary (no `--yes`, no pipe, a terminal that approves what it was shown) | `crates/zorix-cli/tests/assistant.rs` |
-| MCP through a scripted client: no flag, no elicitation, a no, another hash, cancellation | `crates/zorix-cli/tests/mcp_serve.rs`, `crates/zorix-mcp/tests/server.rs` |
+| The command line through the real binary (no `--yes`, no pipe, a terminal that approves what it was shown) | `crates/ranzip-cli/tests/assistant.rs` |
+| MCP through a scripted client: no flag, no elicitation, a no, another hash, cancellation | `crates/ranzip-cli/tests/mcp_serve.rs`, `crates/ranzip-mcp/tests/server.rs` |
 | The window: the thread, settings, the plan card's rows and verbs, which plans wait for a person, the place counter | `apps/desktop/src/lib/*.test.ts` |
 | Layout: the Assistant with the other screens in every language at three sizes | `tools/e2e/scenarios.mjs` |
 
-The scenarios and evaluations use **scripted models**. Nobody has run them with a real one ([#161](https://github.com/LuisPeixoto/zorix/issues/161)).
+The scenarios and evaluations use **scripted models**. Nobody has run them with a real one ([#161](https://github.com/LuisPeixoto/ranzip/issues/161)).
 `tools/live-tests.sh assistant` runs the real command line in a throwaway data folder with a script for the model: the assistant proposes and
 changes nothing, a plan cannot be approved from a pipe or with a flag, a person at a terminal approves what they were shown, a step that asks again
-waits for its own answer, and `zorix mcp serve` offers the assistant only when asked. `ZORIX_TEST_TERMINAL=1` makes typed text count as typed by a
+waits for its own answer, and `ranzip mcp serve` offers the assistant only when asked. `RANZIP_TEST_TERMINAL=1` makes typed text count as typed by a
 person; only a debug build honours it.
 
 ## Security cases
@@ -116,13 +116,13 @@ person; only a debug build honours it.
 | Tenant isolation | `lifecycle::another_tenant_cannot_see_or_touch_an_execution`, `contract::tenants_are_isolated`, notes per tenant |
 | Forged approvals | `approvals::an_approval_applies_to_the_call_it_names_and_cannot_be_forged_or_repeated` |
 | Secrets in logs | `tracing_output::spans_follow_the_genai_names_and_nothing_secret_reaches_the_logs`, `tools::secrets_in_arguments_are_kept_out_of_events…`, the `redact::` tests |
-| Two programs on one folder | `paths::only_one_holder_at_a_time`, CLI `only_one_zorix_program_works_on_a_data_folder_at_a_time` |
+| Two programs on one folder | `paths::only_one_holder_at_a_time`, CLI `only_one_ranzip_program_works_on_a_data_folder_at_a_time` |
 
 ## Coverage
 
 ```bash
 cargo install cargo-llvm-cov            # once, and: rustup component add llvm-tools-preview
-cargo llvm-cov --workspace --exclude zorix-desktop --exclude zorix-bench --json --summary-only --output-path cov.json
+cargo llvm-cov --workspace --exclude ranzip-desktop --exclude ranzip-bench --json --summary-only --output-path cov.json
 node tools/coverage-summary.mjs cov.json            # a table per crate (add --markdown for a Markdown table)
 ```
 
@@ -131,32 +131,32 @@ the table says where an audit ([roadmap](roadmap.md#how-a-quality-phase-works)) 
 
 | Crate | Lines | Functions | Regions |
 |---|---|---|---|
-| `zorix-agents` | 92.9 % (1824/1963) | 88.8 % | 90.5 % |
-| `zorix-cli` | 51.0 % (2862/5608) | 47.2 % | 49.0 % |
-| `zorix-core` | 94.8 % (3654/3856) | 94.9 % | 95.3 % |
-| `zorix-hub` | 85.5 % (655/766) | 81.4 % | 80.4 % |
-| `zorix-integrations` | 82.5 % (2354/2854) | 72.9 % | 79.7 % |
-| `zorix-mcp` | 84.4 % (2757/3268) | 81.6 % | 82.5 % |
-| `zorix-memory` | 91.5 % (2242/2451) | 88.8 % | 91.5 % |
-| `zorix-projects` | 79.6 % (1083/1361) | 73.6 % | 76.8 % |
-| `zorix-providers` | 92.2 % (3375/3662) | 87.7 % | 92.3 % |
-| `zorix-runtime` | 94.2 % (3112/3304) | 93.1 % | 94.4 % |
-| `zorix-sandbox` | 83.7 % (319/381) | 83.0 % | 81.8 % |
-| `zorix-sim` | 97.9 % (749/765) | 96.3 % | 96.9 % |
-| `zorix-store` | 97.2 % (3984/4098) | 90.8 % | 88.1 % |
-| `zorix-tools` | 95.0 % (805/847) | 84.0 % | 94.2 % |
-| `zorix-workflows` | 87.6 % (2715/3101) | 83.1 % | 84.2 % |
-| `zorix-workforce` | 91.1 % (1111/1219) | 81.4 % | 89.3 % |
+| `ranzip-agents` | 92.9 % (1824/1963) | 88.8 % | 90.5 % |
+| `ranzip-cli` | 51.0 % (2862/5608) | 47.2 % | 49.0 % |
+| `ranzip-core` | 94.8 % (3654/3856) | 94.9 % | 95.3 % |
+| `ranzip-hub` | 85.5 % (655/766) | 81.4 % | 80.4 % |
+| `ranzip-integrations` | 82.5 % (2354/2854) | 72.9 % | 79.7 % |
+| `ranzip-mcp` | 84.4 % (2757/3268) | 81.6 % | 82.5 % |
+| `ranzip-memory` | 91.5 % (2242/2451) | 88.8 % | 91.5 % |
+| `ranzip-projects` | 79.6 % (1083/1361) | 73.6 % | 76.8 % |
+| `ranzip-providers` | 92.2 % (3375/3662) | 87.7 % | 92.3 % |
+| `ranzip-runtime` | 94.2 % (3112/3304) | 93.1 % | 94.4 % |
+| `ranzip-sandbox` | 83.7 % (319/381) | 83.0 % | 81.8 % |
+| `ranzip-sim` | 97.9 % (749/765) | 96.3 % | 96.9 % |
+| `ranzip-store` | 97.2 % (3984/4098) | 90.8 % | 88.1 % |
+| `ranzip-tools` | 95.0 % (805/847) | 84.0 % | 94.2 % |
+| `ranzip-workflows` | 87.6 % (2715/3101) | 83.1 % | 84.2 % |
+| `ranzip-workforce` | 91.1 % (1111/1219) | 81.4 % | 89.3 % |
 | **all** | **85.1 %** (33601/39504) | **81.6 %** | **82.7 %** |
 
 What the numbers say, so the audits start from them:
 
-- **The command line is the least covered (51 %).** Its project, workflow and workforce commands (`zorix-cli/src/projects.rs`, `workflows.rs`, `workforce.rs`) show 0 %: they are exercised end to end by `tools/live-projects.sh`, `live-workflows.sh` and `live-workforce.sh`, which
+- **The command line is the least covered (51 %).** Its project, workflow and workforce commands (`ranzip-cli/src/projects.rs`, `workflows.rs`, `workforce.rs`) show 0 %: they are exercised end to end by `tools/live-projects.sh`, `live-workflows.sh` and `live-workforce.sh`, which
   run the real program, but not by `cargo test`, so a change to them is not caught by the gates. Phase 14 brings them into the test suite. `mcp_serve.rs` is at 21 % for the same reason.
 - **`postgres_db.rs` (30 %)** is covered only by the **Postgres tools** job, which runs against a real server and is not part of this measurement.
-- **Below 80 %** among the code that people's data goes through: `zorix-projects/src/rules.rs` (73 %), `zorix-workflows/src/service.rs` (75 %), `zorix-providers/src/secrets.rs` (79 %, the keychain paths that need a real keychain), `zorix-hub/src/lib.rs` (72 %).
-- This measurement was made without the Python module of the sandbox tests, so `zorix-sandbox` (84 %) is lower here than in the CI job, which downloads it.
-- The core of the product is well covered: `zorix-core` 95 %, `zorix-runtime` 94 %, `zorix-store` 97 %, `zorix-sim` 98 %.
+- **Below 80 %** among the code that people's data goes through: `ranzip-projects/src/rules.rs` (73 %), `ranzip-workflows/src/service.rs` (75 %), `ranzip-providers/src/secrets.rs` (79 %, the keychain paths that need a real keychain), `ranzip-hub/src/lib.rs` (72 %).
+- This measurement was made without the Python module of the sandbox tests, so `ranzip-sandbox` (84 %) is lower here than in the CI job, which downloads it.
+- The core of the product is well covered: `ranzip-core` 95 %, `ranzip-runtime` 94 %, `ranzip-store` 97 %, `ranzip-sim` 98 %.
 
 Coverage counts lines that ran, not whether the test would notice a wrong answer; it finds what nothing tests, and says nothing about the rest.
 
@@ -164,23 +164,23 @@ Coverage counts lines that ran, not whether the test would notice a wrong answer
 
 ```bash
 cd apps/desktop && npx tauri build --debug --no-bundle     # build the app once
-node tools/e2e/smoke.mjs target/debug/zorix-desktop        # any system: starts it and waits for "ZORIX ready"
+node tools/e2e/smoke.mjs target/debug/ranzip-desktop        # any system: starts it and waits for "Ranzip ready"
 cargo install tauri-driver --locked                        # Linux only, then:
-node tools/e2e/run.mjs target/debug/zorix-desktop          # drives it through tauri-driver (needs a display; xvfb-run on a server)
+node tools/e2e/run.mjs target/debug/ranzip-desktop          # drives it through tauri-driver (needs a display; xvfb-run on a server)
 ```
 
 `tools/e2e/webdriver.mjs` is a small client for the W3C WebDriver protocol (just `fetch`), `scenarios.mjs` holds the flows, and `run.mjs` gives each scenario a fresh data folder and a fresh app. A failing scenario leaves a screenshot and the
 page's source in `e2e-artifacts/`, which the **End-to-end** workflow uploads. Scenarios use what a person sees (a button's text, a page's title), so they break when the interface's words change: that is on purpose, and the fix is one line.
 
-**The limits.** Only Linux drives the flows. WebKit's web view on macOS has no WebDriver, so macOS only checks that the built app starts and loads its interface (`ZORIX_SMOKE`, the `app_ready` command). On Windows the app starts and loads, but `msedgedriver` never finds the web view's debugging port on the runner, so Windows has the same launch check until [#27](https://github.com/LuisPeixoto/zorix/issues/27) is solved. The interface code is the same on all three.
+**The limits.** Only Linux drives the flows. WebKit's web view on macOS has no WebDriver, so macOS only checks that the built app starts and loads its interface (`RANZIP_SMOKE`, the `app_ready` command). On Windows the app starts and loads, but `msedgedriver` never finds the web view's debugging port on the runner, so Windows has the same launch check until [#27](https://github.com/LuisPeixoto/ranzip/issues/27) is solved. The interface code is the same on all three.
 
 ## Benchmarks
 
-`zorix-bench` builds a data folder through the real stores and times what a person waits for. It is a program, not a test:
+`ranzip-bench` builds a data folder through the real stores and times what a person waits for. It is a program, not a test:
 
 ```bash
-cargo run --release -p zorix-bench -- --scale 1 --json bench.json    # the full size; --scale 0.1 is a tenth
-cargo run --release -p zorix-bench -- --scale 0.1 --check crates/zorix-bench/limits.json
+cargo run --release -p ranzip-bench -- --scale 1 --json bench.json    # the full size; --scale 0.1 is a tenth
+cargo run --release -p ranzip-bench -- --scale 0.1 --check crates/ranzip-bench/limits.json
 ```
 
 The full size is 10,000 runs with 1,000,000 events, 200 agents (the most a tenant keeps), 5,000 facts (the most a tenant keeps) and 50,000 pieces of documents with a vector each. A tenth of it runs in CI
@@ -261,8 +261,8 @@ real providers are `#[ignore]`d and run with `tools/live-tests.sh`:
 
 - **Ollama** (`ollama serve` and `ollama pull qwen3:1.7b`): discovery, a plain answer, a tool call and a whole execution with
   a real tool loop. A real `/api/show` answer is kept as a fixture.
-- **Anthropic, OpenAI, Gemini**: the same, when a key is stored (`zorix provider set-key <name>`); without one the test is
-  skipped. They cost a few cents. Models come from `ZORIX_LIVE_<NAME>_MODEL`.
+- **Anthropic, OpenAI, Gemini**: the same, when a key is stored (`ranzip provider set-key <name>`); without one the test is
+  skipped. They cost a few cents. Models come from `RANZIP_LIVE_<NAME>_MODEL`.
 
 - **Embeddings and memory** (`tools/live-tests.sh embeddings`; `ollama pull all-minilm`): stable dimensions and similar text
   scoring higher; this repository's `docs/` indexed, with differently worded questions finding the right file and an unrelated
@@ -273,15 +273,15 @@ The tests print lengths, tool names and token counts, never a key or an answer.
 
 ### Integrations
 
-The MCP client is tested against `zorix-fake-mcp`, a server in the repository that can play a well-behaved server of either
+The MCP client is tested against `ranzip-fake-mcp`, a server in the repository that can play a well-behaved server of either
 era or a hostile one (changes definitions, floods, never answers, asks for sampling, sends oversized messages, crashes), and
 against mock HTTP servers for transports and OAuth (wiremock). The native tools are tested against mock APIs that check exact
 requests, that credentials never appear in URLs or logs, and the SSRF cases (loopback, `169.254.169.254`, a name that resolves to
 a private address, a redirect to an ungranted host). SQLite is tested on real files; Postgres runs against a real server in the
-CI job `Postgres tools` (the tests skip when `ZORIX_TEST_POSTGRES` is not set). The sandbox is tested with an infinite loop, a
-memory bomb, reading `/etc/passwd`, a network attempt and an output flood; the Python tests run where `ZORIX_PYTHON_WASM` points at
-the module (CI fetches it on Linux). `zorix mcp serve` is driven by ZORIX's own client over a real process. The CLI has process
-tests for `mcp`, `connect` and `sandbox`, using `zorix mcp serve` as the server under test.
+CI job `Postgres tools` (the tests skip when `RANZIP_TEST_POSTGRES` is not set). The sandbox is tested with an infinite loop, a
+memory bomb, reading `/etc/passwd`, a network attempt and an output flood; the Python tests run where `RANZIP_PYTHON_WASM` points at
+the module (CI fetches it on Linux). `ranzip mcp serve` is driven by Ranzip's own client over a real process. The CLI has process
+tests for `mcp`, `connect` and `sandbox`, using `ranzip mcp serve` as the server under test.
 
 `tools/live-tests.sh integrations` runs the real command line against real servers: DeepWiki and Cloudflare docs, the
 `server-everything` and `server-filesystem` packages through `npx`, a public GitHub read with no token, and Python in the
@@ -296,7 +296,7 @@ Podman runs, runs a wheel with native code in a container with no network. It ne
 `tools/live-tests.sh phase16` runs the real command line on a throwaway data folder against a small model on this computer that
 answers as it is told to. It checks that an agent saves what a person typed and keeps waiting what a script said or what came
 after reading a file, never keeps a credential, gives the next run only what is in force, and that learning can be refused and
-undone; the memory graph; the permission levels against ZORIX's own MCP server, and that a file raising them needs
+undone; the memory graph; the permission levels against Ranzip's own MCP server, and that a file raising them needs
 `--accept-wider`; that a deleted run leaves no trace in the database or its journal; conversations; removing a provider and
 bringing it back; and copying, picturing and removing agents. It sends nothing off the machine. It needs `python3`.
 
@@ -312,5 +312,5 @@ lead and its sub-runs in the order they are used. When Ollama **already** runs h
 `tools/live-tests.sh agents` runs the real command line on a throwaway data folder (your data and keychain are not touched). It always checks, with a
 scripted model, that an agent loads a skill and **runs its JavaScript script in the sandbox**, that a run records its agent and version, that a model outside
 an agent's list is refused with a reason, that a template installs, answers, exports with its skill and imports somewhere else, and that an evaluation runs
-and passes. When Ollama runs here and `ZORIX_LIVE_OLLAMA_MODEL` (default `qwen3:1.7b`) is pulled, the `writer` template answers with the real model and its
+and passes. When Ollama runs here and `RANZIP_LIVE_OLLAMA_MODEL` (default `qwen3:1.7b`) is pulled, the `writer` template answers with the real model and its
 smoke cases are tried; the result is shown and not asserted, because it depends on the model. No cloud provider is used.

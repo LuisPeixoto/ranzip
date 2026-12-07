@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use ranzip_core::{Coded, Error, ModelError, ToolError};
 use serde::Serialize;
-use zorix_core::{Coded, Error, ModelError, ToolError};
 
 /// What a command rejects with.
 #[derive(Clone, Debug, Serialize)]
@@ -58,7 +58,7 @@ macro_rules! coded {
     };
 }
 
-coded!(Error, ModelError, ToolError, zorix_core::IdError, zorix_hub::HubError);
+coded!(Error, ModelError, ToolError, ranzip_core::IdError, ranzip_hub::HubError);
 
 /// Errors of libraries and of the other crates whose own sentence is what a person reads: the code is `message` and the sentence is its value.
 macro_rules! sentence {
@@ -72,13 +72,13 @@ macro_rules! sentence {
 }
 
 sentence!(
-    zorix_providers::SecretError,
-    zorix_connect::ConnectError,
-    zorix_mcp::McpError,
-    zorix_agents::SkillError,
-    zorix_sandbox::SandboxError,
-    zorix_memory::MemoryError,
-    zorix_store::LockError,
+    ranzip_providers::SecretError,
+    ranzip_connect::ConnectError,
+    ranzip_mcp::McpError,
+    ranzip_agents::SkillError,
+    ranzip_sandbox::SandboxError,
+    ranzip_memory::MemoryError,
+    ranzip_store::LockError,
     tokio::task::JoinError,
     serde_json::Error,
 );
@@ -126,7 +126,7 @@ pub fn ui<E: IntoUi>(error: E) -> UiError {
 
 #[cfg(test)]
 mod tests {
-    use zorix_core::ExecutionId;
+    use ranzip_core::ExecutionId;
 
     use super::*;
 

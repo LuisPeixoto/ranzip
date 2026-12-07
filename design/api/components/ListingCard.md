@@ -3,16 +3,16 @@
 
 An agent, team, skill, integration or workflow offered in the Marketplace.
 
-`Zorix.ListingCard` · Marketplace
+`Ranzip.ListingCard` · Marketplace
 
 ## Use
 
 ```jsx
-<Zorix.ListingCard />
+<Ranzip.ListingCard />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.ListingCard"></x-import>
+<x-import component-from-global-scope="Ranzip.ListingCard"></x-import>
 ```
 
 ## Props

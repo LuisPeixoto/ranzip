@@ -209,7 +209,7 @@
     <div class="space-y-4">
       <p class="text-sm text-muted"><Rich id="agents.agents.pasteTheContentsOf">{#snippet marker()}<code class="mono">---</code>{/snippet}</Rich></p>
       <Field label={tr("agents.agents.agentFile")} required>
-        {#snippet children(f)}<Textarea id={f.id} rows={12} mono bind:value={file} placeholder={"---\nzorix: agent/1\nslug: my-agent\nname: \"My agent\"\n..."} />{/snippet}
+        {#snippet children(f)}<Textarea id={f.id} rows={12} mono bind:value={file} placeholder={"---\nranzip: agent/1\nslug: my-agent\nname: \"My agent\"\n..."} />{/snippet}
       </Field>
       <Field label={tr("agents.agents.importUnderAnotherName")} hint={tr("agents.agents.optionalLowercaseLettersDigits")}>
         {#snippet children(f)}<Input id={f.id} bind:value={rename} placeholder="my-agent-copy" />{/snippet}

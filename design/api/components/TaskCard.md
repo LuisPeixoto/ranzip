@@ -3,16 +3,16 @@
 
 One task: key, priority, title, progress, due date, dependencies and who has it.
 
-`Zorix.TaskCard` · Projects
+`Ranzip.TaskCard` · Projects
 
 ## Use
 
 ```jsx
-<Zorix.TaskCard />
+<Ranzip.TaskCard />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.TaskCard"></x-import>
+<x-import component-from-global-scope="Ranzip.TaskCard"></x-import>
 ```
 
 ## Props

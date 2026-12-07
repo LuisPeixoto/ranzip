@@ -3,16 +3,16 @@
 
 Label, control, hint and error as one unit.
 
-`Zorix.Field` · Forms
+`Ranzip.Field` · Forms
 
 ## Use
 
 ```jsx
-<Zorix.Field label="…" />
+<Ranzip.Field label="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Field" label="…"></x-import>
+<x-import component-from-global-scope="Ranzip.Field" label="…"></x-import>
 ```
 
 ## Props (FieldProps)

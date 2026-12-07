@@ -3,16 +3,16 @@
 
 What changed between two texts: word by word for a sentence, line by line for more.
 
-`Zorix.DiffView` · Data
+`Ranzip.DiffView` · Data
 
 ## Use
 
 ```jsx
-<Zorix.DiffView before="…" after="…" />
+<Ranzip.DiffView before="…" after="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.DiffView" before="…" after="…"></x-import>
+<x-import component-from-global-scope="Ranzip.DiffView" before="…" after="…"></x-import>
 ```
 
 ## Props (DiffViewProps)

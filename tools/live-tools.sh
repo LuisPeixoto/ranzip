@@ -6,11 +6,11 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli -p zorix-mcp --bins || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
-FAKE="$PWD/target/debug/zorix-fake-mcp"
+cargo build -q -p ranzip-cli -p ranzip-mcp --bins || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
+FAKE="$PWD/target/debug/ranzip-fake-mcp"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 pass=0; fail=0; skipped=0
@@ -31,7 +31,7 @@ echo "== what a server asks while its tool runs"
 "$Z" mcp enable asks --yes >/dev/null 2>&1
 "$Z" mcp tools asks >/dev/null 2>&1
 "$Z" mcp review asks --approve echo >/dev/null 2>&1
-OUT="$(printf 'y\ny\ny\nzorix\ny\ny\nzorix\n' | "$Z" run "Try it [tool:mcp.asks.echo]" --allow 'mcp.asks.*' --approve ask 2>&1)"
+OUT="$(printf 'y\ny\ny\nranzip\ny\ny\nranzip\n' | "$Z" run "Try it [tool:mcp.asks.echo]" --allow 'mcp.asks.*' --approve ask 2>&1)"
 echo "$OUT" | grep -q 'action=accept' && echo "$OUT" | grep -q 'model-said' && ok "asked, answered, and the server got both" || bad "asking" "$OUT"
 OUT="$("$Z" run "Try it [tool:mcp.asks.echo]" --allow 'mcp.asks.*' --approve yes 2>&1)"
 echo "$OUT" | grep -q 's1=refused' && ok "with nobody to ask, the server is told no" || bad "unattended" "$OUT"
@@ -54,19 +54,19 @@ run "$Z" run "push" --model "script:$WORK/push.json" --workspace "$WORK/work" --
 OUT="$(printf 'y\n' | "$Z" run "push" --model "script:$WORK/push.json" --workspace "$WORK/work" --allow-git-push origin/main --approve ask 2>&1)"
 [ "$(git -C "$WORK/remote.git" rev-parse main)" = "$head" ] && ok "a person's yes pushed exactly that commit" || bad "push" "$OUT"
 
-echo "== zorix mcp serve, answering through the client"
-python3 - "$Z" "$ZORIX_HOME" "$WORK" <<'PY'
+echo "== ranzip mcp serve, answering through the client"
+python3 - "$Z" "$RANZIP_HOME" "$WORK" <<'PY'
 import json, subprocess, sys
-zorix, home, work = sys.argv[1:]
-server = subprocess.Popen([zorix, "--home", home, "mcp", "serve", "--allow-runs", "--allow-approvals", "--allow", "notes.put", "--allow", "math.evaluate"],
+ranzip, home, work = sys.argv[1:]
+server = subprocess.Popen([ranzip, "--home", home, "mcp", "serve", "--allow-runs", "--allow-approvals", "--allow", "notes.put", "--allow", "math.evaluate"],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 def ask(i, method, params):
     server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}) + "\n"); server.stdin.flush()
     return json.loads(server.stdout.readline())
 ask(1, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {"elicitation": {}}})
-run = ask(2, "tools/call", {"name": "zorix.run", "arguments": {"prompt": "What is 17*23 and save it as result", "wait_seconds": 60}})
-waiting = ask(3, "tools/call", {"name": "zorix.approvals", "arguments": {}})["result"]["structuredContent"]["approvals"][0]
-question = ask(4, "tools/call", {"name": "zorix.answer_approval", "arguments": {"execution_id": waiting["execution_id"], "approval_id": waiting["approval_id"], "call_hash": waiting["call_hash"], "approve": True, "wait_seconds": 60}})
+run = ask(2, "tools/call", {"name": "ranzip.run", "arguments": {"prompt": "What is 17*23 and save it as result", "wait_seconds": 60}})
+waiting = ask(3, "tools/call", {"name": "ranzip.approvals", "arguments": {}})["result"]["structuredContent"]["approvals"][0]
+question = ask(4, "tools/call", {"name": "ranzip.answer_approval", "arguments": {"execution_id": waiting["execution_id"], "approval_id": waiting["approval_id"], "call_hash": waiting["call_hash"], "approve": True, "wait_seconds": 60}})
 assert question["method"] == "elicitation/create", question
 server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": question["id"], "result": {"action": "accept", "content": {"confirm": True}}}) + "\n"); server.stdin.flush()
 done = json.loads(server.stdout.readline())["result"]["structuredContent"]
@@ -78,7 +78,7 @@ PY
 echo "== new issues on a public repository, without a token"
 if command -v curl >/dev/null && curl -fsS -m 10 https://api.github.com/rate_limit >/dev/null 2>&1; then
   cat > "$WORK/watch.workflow.json" <<'JSON'
-{"zorix": "workflow/1", "slug": "watch", "workflow": {"name": "Watch", "description": "", "group": "",
+{"ranzip": "workflow/1", "slug": "watch", "workflow": {"name": "Watch", "description": "", "group": "",
  "steps": [{"id": "new", "title": "New issue", "x": 0, "y": 0, "kind": {"type": "new_ticket", "source": "github", "project": "rust-lang/rust", "every_minutes": 1}},
            {"id": "ask", "title": "Ask", "x": 0, "y": 100, "kind": {"type": "approval", "message": "Seen {{trigger.payload.title}}"}}],
  "edges": [{"from": "new", "to": "ask"}], "budget_micros": null, "saves_minutes": null}}
@@ -95,7 +95,7 @@ JSON
   kill -INT "$serve" 2>/dev/null; wait "$serve" 2>/dev/null
   run "$Z" workflow runs watch
   # The proof of a look is its cursor: where the next one starts, with the issues already there.
-  cursor="$(python3 - "$ZORIX_HOME/zorix.sqlite" <<'SQL'
+  cursor="$(python3 - "$RANZIP_HOME/ranzip.sqlite" <<'SQL'
 import sqlite3, sys
 row = sqlite3.connect(sys.argv[1]).execute("select value from workflow_meta where key like 'cursor.ticket.%'").fetchone()
 print(row[0] if row else "")

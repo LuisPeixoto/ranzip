@@ -27,9 +27,9 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | Webhook | Starts when a request arrives. A *filter* (a condition over the body) ignores requests; *signed* requires `X-Hub-Signature-256` |
 | Event | An agent or team run ended well, failed, or either, optionally one agent. Runs that workflows started do not start workflows |
 | After workflow | Another workflow finished, failed or ended. A chain is cut at 4, and a workflow never follows itself |
-| New ticket | An issue was created in a GitHub or GitLab repository or a Jira project, looked for every few minutes while the app or `zorix serve` runs ([below](#new-tickets)) |
+| New ticket | An issue was created in a GitHub or GitLab repository or a Jira project, looked for every few minutes while the app or `ranzip serve` runs ([below](#new-tickets)) |
 | Task changes | A task of a project is made, or moves (into one lane or any), by anyone ([below](#tasks)) |
-| Manual | `zorix workflow run`, *Test run*, the list, or *Run as › Workflow* in New run. What you write there arrives as `trigger.payload.prompt` |
+| Manual | `ranzip workflow run`, *Test run*, the list, or *Run as › Workflow* in New run. What you write there arrives as `trigger.payload.prompt` |
 | Agent, Team | Ask an agent (a version, a model and a cost limit are optional) or a team through its lead |
 | Run a workflow | Runs another workflow's published version and waits for it ([below](#a-workflow-inside-a-workflow)) |
 | Condition | A yes/no expression |
@@ -50,7 +50,7 @@ Not yet: an on-call rotation as the approver.
 when it has one), and waits. Its steps' outputs arrive as `{{steps.NAME.output.steps.STEP.…}}`, its cost counts in the step, and
 the step's cost limit and this run's budget narrow it. The other workflow's own confirmations apply to what it sends. Cancelling
 this run cancels it; a test run tests it too, so nothing goes out without asking. A workflow cannot run itself, directly or through
-others (checked when publishing), and at most four may start one another. If ZORIX stops in the middle, the step takes up the
+others (checked when publishing), and at most four may start one another. If Ranzip stops in the middle, the step takes up the
 run it had started instead of starting a second one.
 
 ## Tasks
@@ -61,7 +61,7 @@ may cost money, so publishing asks you to confirm it, like an action that runs a
 asks before making any. The run the task starts is the task's own: its cost counts in the project, not in the workflow, and it is
 held to what the workers may do.
 
-*Task changes* starts a run when a task is made or moves, looked at every beat while the app or `zorix serve` runs, at most 20
+*Task changes* starts a run when a task is made or moves, looked at every beat while the app or `ranzip serve` runs, at most 20
 changes a trigger at a time. The payload has `task`, `title`, `project`, `event` (`created` or `moved`), `from` and `to`. Turning
 a workflow on starts from then: what happened while it was off does not start it. To stop loops, the runs of a task a workflow made
 never start *Event* triggers, a workflow does not start on its own tasks, and workflows making each other's tasks are cut at 4.
@@ -79,7 +79,7 @@ and takes the first of a time that happens twice. A date that never comes (`0 0 
 ## Values and expressions
 
 Steps pass values with `{{path}}`: `{{trigger.payload.issue.title}}`, `{{steps.triage.output.text}}`, `{{run.cost_micros}}`, and inside a loop `{{item}}` and `{{index}}`.
-A path that points at nothing is an **error, never an empty string**, so a typo cannot send an empty message. A step can only read steps that run before it, and ZORIX checks
+A path that points at nothing is an **error, never an empty string**, so a typo cannot send an empty message. A step can only read steps that run before it, and Ranzip checks
 this when you save.
 
 What a step writes as `output`: an agent or team, `text` and `structured`; a loop, `items`; a condition, `value`; an approval, `approved` and `by`; a question, `answer`.
@@ -110,15 +110,15 @@ asking* (`ask: never`) needs a **confirmation when publishing**: the version rec
 sends alone: a version whose record lost it asks instead.
 A reminder in Slack on an approval counts as unattended too. Resource grants still apply: the message goes only to the channel the step names, a pull request only to the repository it names ([ADR-0055](adr/0055-pull-requests.md)), and a request only to the host in its address. **That host is written in the step** (with its port, if it has one: `https://api.example.com:8443/x` is granted for that port only): `https://api.example.com/{{trigger.payload.id}}` is fine, but `https://{{trigger.payload.host}}/…` is refused when you save or run it, because a payload that could name the host would aim a published step at any machine, this computer's own services and your local network included. An action is also held to what a run's tool calls are held to: its arguments are checked against the tool's schema (a channel that is not an id never reaches Discord), and the policy's refusals (forbidden actions, blocked tools, tools that reach outside this computer where that is not allowed) apply.
 
-If ZORIX stops while an action is running, the action is **not repeated**: it becomes a wait that says it may already have happened and asks what to do.
+If Ranzip stops while an action is running, the action is **not repeated**: it becomes a wait that says it may already have happened and asks what to do.
 
 ## The host
 
-Schedules, events, webhooks, timers and runs that were waiting need something awake. That is **the desktop app while it is open**, or **`zorix serve`** (headless, for a server). Only
+Schedules, events, webhooks, timers and runs that were waiting need something awake. That is **the desktop app while it is open**, or **`ranzip serve`** (headless, for a server). Only
 one program owns the data folder, so only one host exists.
 
-- A schedule that fires while nothing runs is **skipped and recorded** ("Missed 3 runs while ZORIX was closed"), not replayed: a morning report is not sent at night.
-- Webhooks are **off** until you turn them on (Settings › General, or `zorix serve --webhooks`). They listen on `127.0.0.1:7788` unless you give another address.
+- A schedule that fires while nothing runs is **skipped and recorded** ("Missed 3 runs while Ranzip was closed"), not replayed: a morning report is not sent at night.
+- Webhooks are **off** until you turn them on (Settings › General, or `ranzip serve --webhooks`). They listen on `127.0.0.1:7788` unless you give another address.
 
 ### New tickets
 
@@ -130,7 +130,7 @@ none), keeps within the service's rate limits and waits longer after failures.
 
 ### Webhooks
 
-`POST /hooks/<workflow>/<secret>`. The secret is made per workflow and kept in the keychain; `zorix workflow webhook NAME` and the editor show the address, and *make a new one*
+`POST /hooks/<workflow>/<secret>`. The secret is made per workflow and kept in the keychain; `ranzip workflow webhook NAME` and the editor show the address, and *make a new one*
 replaces it. A wrong secret, an unknown workflow and a workflow that is off all answer the same `404`. A body over 1 MB answers `413`. With *signed*, a request needs a valid
 `X-Hub-Signature-256` (HMAC-SHA256 of the body with the signing secret, as GitHub sends) or it answers `401`. The body is JSON (anything else arrives as `{"body": "…"}`) and
 reaches steps only through templates: it is data, never an instruction: in an agent's prompt every value a template puts in is wrapped as `<data … untrusted="true">`, so what a payload says cannot pose as the workflow's own words. **A repeated delivery is recognised.** When the sender names each delivery (`X-GitHub-Delivery`, `X-Gitlab-Event-UUID`, `Webhook-Id` or `Idempotency-Key`), an id
@@ -138,21 +138,21 @@ that was already received in the last 24 hours answers `200 {"duplicate": true}`
 request cannot use up an id. The id is not covered by the signature, so a **signed** request that names its delivery is also remembered by its signature: the same
 signed body sent again, with another id or none, is a duplicate for 24 hours (a sender that legitimately repeats a body should put something that changes in it, such as a
 time). A sender that sends no id cannot be told apart from a new delivery (a timer may legitimately post the same body again and again), so each one starts a run: a signed
-request from such a sender captured on the way can be sent again until the signing secret is replaced. To receive from the internet, put a tunnel or a reverse proxy in front: ZORIX does not open itself to it.
+request from such a sender captured on the way can be sent again until the signing secret is replaced. To receive from the internet, put a tunnel or a reverse proxy in front: Ranzip does not open itself to it.
 
 ## The command line
 
 ```
-zorix workflow list | show NAME | create NAME | edit NAME | import FILE | export NAME [--version N] [-o FILE]
-zorix workflow versions NAME | diff NAME FROM TO | publish NAME [--note TEXT] [--confirm-unattended] | rollback NAME N
-zorix workflow enable NAME | disable NAME | remove NAME --yes [--stop] | templates | add TEMPLATE | webhook NAME [--reset]
-zorix workflow run NAME [--input JSON] [--test] [--trigger STEP]     follows the run; exit 3 when it waits for a person
-zorix workflow runs [NAME] | run-show RUN | cancel RUN | run-delete RUN --yes [--stop] | waits | answer WAIT --approve | --refuse | --text "…"
-zorix serve [--webhooks] [--bind ADDRESS]
+ranzip workflow list | show NAME | create NAME | edit NAME | import FILE | export NAME [--version N] [-o FILE]
+ranzip workflow versions NAME | diff NAME FROM TO | publish NAME [--note TEXT] [--confirm-unattended] | rollback NAME N
+ranzip workflow enable NAME | disable NAME | remove NAME --yes [--stop] | templates | add TEMPLATE | webhook NAME [--reset]
+ranzip workflow run NAME [--input JSON] [--test] [--trigger STEP]     follows the run; exit 3 when it waits for a person
+ranzip workflow runs [NAME] | run-show RUN | cancel RUN | run-delete RUN --yes [--stop] | waits | answer WAIT --approve | --refuse | --text "…"
+ranzip serve [--webhooks] [--bind ADDRESS]
 ```
 
 Managing needs no engine, so it works while the desktop app is open. `run`, `answer` and `cancel` need the engine and so the data folder: close the app, or use the app or
-`zorix serve` for them. A workflow is a file, `<name>.workflow.json` (`"zorix": "workflow/1"`), strict about unknown keys and written the same way every time. Three starters add
+`ranzip serve` for them. A workflow is a file, `<name>.workflow.json` (`"ranzip": "workflow/1"`), strict about unknown keys and written the same way every time. Three starters add
 as drafts that are off: `daily-digest`, `incident-triage` and `weekly-report`.
 
 ## In the app

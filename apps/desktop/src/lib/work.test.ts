@@ -139,5 +139,5 @@ test("the comparison says what grew, and what stays is not shown as a change", (
 });
 
 test("the command that merges a branch is typed by the person, not run", () => {
-  assert.equal(mergeCommand("zorix/work-x-4f9c"), "git merge --no-ff zorix/work-x-4f9c");
+  assert.equal(mergeCommand("ranzip/work-x-4f9c"), "git merge --no-ff ranzip/work-x-4f9c");
 });

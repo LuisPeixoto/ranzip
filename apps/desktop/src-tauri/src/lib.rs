@@ -25,7 +25,7 @@ use tauri::{Manager, RunEvent};
 use crate::state::AppState;
 
 pub fn run() {
-    zorix_hub::telemetry::init_tracing("info", false);
+    ranzip_hub::telemetry::init_tracing("info", false);
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -305,13 +305,13 @@ pub fn run() {
             knowledge_commands::reembedding,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building the ZORIX app");
+        .expect("error while building the Ranzip app");
 
     app.run(|handle, event| {
         if let RunEvent::ExitRequested { .. } = event
             && let Some(state) = handle.try_state::<AppState>()
         {
-            // Leave work in its last checkpoint; it continues the next time ZORIX starts.
+            // Leave work in its last checkpoint; it continues the next time Ranzip starts.
             tauri::async_runtime::block_on(state.shutdown());
         }
     });

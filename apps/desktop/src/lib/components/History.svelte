@@ -56,7 +56,7 @@
 
 <div class="space-y-5">
   <Callout tone="info" icon="history">
-    <Rich id="history.zorixKeepsAShort">{#snippet tool()}<code class="mono">history.search</code>{/snippet}</Rich>
+    <Rich id="history.ranzipKeepsAShort">{#snippet tool()}<code class="mono">history.search</code>{/snippet}</Rich>
   </Callout>
   {#if error}<Callout tone="err">{error}</Callout>{/if}
   <form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void search(); }}>

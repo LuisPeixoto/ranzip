@@ -3,5 +3,5 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|text: &str| {
-    let _ = zorix_agents::yaml::parse(text);
+    let _ = ranzip_agents::yaml::parse(text);
 });

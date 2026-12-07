@@ -16,7 +16,7 @@
 ## Checklist
 
 - [ ] `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass
-- [ ] `cargo test --workspace --exclude zorix-desktop` passes
+- [ ] `cargo test --workspace --exclude ranzip-desktop` passes
 - [ ] `npm run check` passes in `apps/desktop` (for UI changes)
 - [ ] Tests added or updated, including failure and edge cases (empty, invalid, limits, interruptions)
 - [ ] Security review written down when permissions, tools, agents, approvals or integrations change

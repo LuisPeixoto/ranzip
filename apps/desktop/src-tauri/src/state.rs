@@ -6,23 +6,23 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use tokio_util::sync::CancellationToken;
-use zorix_core::{ExecutionId, SettingsCell, SettingsStore, TenantId};
-use zorix_hub::Hub;
-use zorix_memory::MemoryStack;
-use zorix_providers::{ProvidersConfig, Router, SecretStore, config_path};
-use zorix_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
-use zorix_sim::DemoModel;
-use zorix_store::{
+use ranzip_core::{ExecutionId, SettingsCell, SettingsStore, TenantId};
+use ranzip_hub::Hub;
+use ranzip_memory::MemoryStack;
+use ranzip_providers::{ProvidersConfig, Router, SecretStore, config_path};
+use ranzip_runtime::{Engine, EngineConfig, InMemoryToolRegistry};
+use ranzip_sim::DemoModel;
+use ranzip_store::{
     DataDirLock, SqliteCalibration, SqliteMemoryStore, SqliteRepository, SqliteRetention, SqliteSettingsStore,
     database_path,
 };
-use zorix_tools::{BuiltinConfig, register_builtin};
+use ranzip_tools::{BuiltinConfig, register_builtin};
+use tokio_util::sync::CancellationToken;
 
 /// The running engine.
 pub struct Services {
     /// The assistant: its tools, its runs and what applies the plans a person approved.
-    pub assistant: zorix_assistant::runtime::Assistant,
+    pub assistant: ranzip_assistant::runtime::Assistant,
     /// The engine.
     pub engine: Engine,
     /// Watching a server's requests since before anything resumed, so that somebody can answer them (taken by the window).
@@ -34,15 +34,15 @@ pub struct Services {
     /// Where keys are kept.
     pub secrets: Arc<dyn SecretStore>,
     /// The accounts of the model providers, and how each signs in.
-    pub accounts: zorix_connect::Connect,
+    pub accounts: ranzip_connect::Connect,
     /// The data folder.
     pub home: PathBuf,
     /// A newer catalogue of services that was downloaded and is waiting for a person to keep it.
-    pub pending_catalogue: Mutex<Option<zorix_connect::update::Pending>>,
+    pub pending_catalogue: Mutex<Option<ranzip_connect::update::Pending>>,
     /// Held while `providers.toml` is read, changed and put to use, so that no change is lost.
     pub providers_file: Mutex<()>,
     /// The simulated models, kept so that reading the configuration again does not start them over.
-    pub sim: Arc<dyn zorix_core::ModelGateway>,
+    pub sim: Arc<dyn ranzip_core::ModelGateway>,
     /// Memory: tools, context sources, the recorder and the indexer.
     pub memory: Arc<MemoryStack>,
     /// Where runs are kept, for what an estimate learns from them.
@@ -56,29 +56,29 @@ pub struct Services {
     /// Retention: what is done to old runs.
     pub retention: SqliteRetention,
     /// How far the download of the OCR models has come, while one is going on.
-    pub ocr_installing: Mutex<Option<zorix_hub::ocr::Progress>>,
+    pub ocr_installing: Mutex<Option<ranzip_hub::ocr::Progress>>,
     /// Ends the jobs that run while the app is open (retention).
     pub stop_background: CancellationToken,
     /// Connections: MCP servers, integrations and the sandbox.
     pub hub: Arc<Hub>,
     /// Workflows: their store and the engine that runs them.
-    pub workflows: zorix_workflows::Workflows,
+    pub workflows: ranzip_workflows::Workflows,
     /// Projects and tasks: the rules, and the tools a manager and a task's run use.
-    pub projects: Arc<zorix_projects::ProjectService>,
+    pub projects: Arc<ranzip_projects::ProjectService>,
     /// Workers, their levels and budgets, and the manager's week.
-    pub workforce: Arc<zorix_workforce::WorkforceService>,
+    pub workforce: Arc<ranzip_workforce::WorkforceService>,
     /// The work agents do in rounds, inside an envelope a person approved.
-    pub work: Arc<zorix_work::WorkService>,
+    pub work: Arc<ranzip_work::WorkService>,
     /// What starts workflows by itself while the app is open: schedules, events and (when on) webhooks.
-    pub host: tokio::sync::Mutex<Option<Arc<zorix_workflows::WorkflowHost>>>,
+    pub host: tokio::sync::Mutex<Option<Arc<ranzip_workflows::WorkflowHost>>>,
     /// Sign-ins that are waiting for the browser, so they can be cancelled.
     pub logins: Mutex<HashMap<String, CancellationToken>>,
     /// The page of each connection's sign-in that is waiting for a code, by connection name.
     pub sign_in_pages: Arc<Mutex<HashMap<String, String>>>,
     /// Knowledge syncs that are running, so they can be cancelled.
-    pub syncs: Mutex<HashMap<zorix_core::KnowledgeRootId, CancellationToken>>,
+    pub syncs: Mutex<HashMap<ranzip_core::KnowledgeRootId, CancellationToken>>,
     /// How each folder of documents is kept up to date while the app runs: watched by the system, or checked on a timer.
-    pub watches: Mutex<HashMap<zorix_core::KnowledgeRootId, crate::knowledge_commands::Watching>>,
+    pub watches: Mutex<HashMap<ranzip_core::KnowledgeRootId, crate::knowledge_commands::Watching>>,
     /// The job that embeds everything again, when one is running.
     pub reembed_job: Mutex<Option<CancellationToken>>,
     /// Evaluations that are running, by agent, so they can be cancelled and not started twice.
@@ -90,7 +90,7 @@ pub struct Services {
 pub struct AppState {
     /// The data folder.
     pub home: PathBuf,
-    /// The engine, or why it could not start (for example another ZORIX program holds the data folder).
+    /// The engine, or why it could not start (for example another Ranzip program holds the data folder).
     pub services: Result<Arc<Services>, UiError>,
     watchers: Mutex<HashMap<ExecutionId, CancellationToken>>,
     live: Mutex<HashMap<ExecutionId, CancellationToken>>,
@@ -99,7 +99,7 @@ pub struct AppState {
 impl AppState {
     /// Open the store, start the engine and continue what a crash or a closed window left half done.
     pub async fn start() -> Self {
-        let home = zorix_store::data_dir();
+        let home = ranzip_store::data_dir();
         let services = open(&home).await;
         if let Err(error) = &services {
             tracing::error!(%error, "the engine did not start");
@@ -162,7 +162,7 @@ impl AppState {
             for (_, watching) in services.watches.lock().drain() {
                 watching.stop();
             }
-            if let Some(switch) = zorix_hub::telemetry::switch() {
+            if let Some(switch) = ranzip_hub::telemetry::switch() {
                 switch.stop().await;
             }
             for (_, token) in services.syncs.lock().drain() {
@@ -187,29 +187,29 @@ impl AppState {
 }
 
 async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
-    use zorix_core::ExecutionEngine;
+    use ranzip_core::ExecutionEngine;
     let lock = DataDirLock::acquire(home).map_err(ui)?;
     let repository = Arc::new(SqliteRepository::open(&database_path(home)).map_err(ui)?);
     let registry = Arc::new(InMemoryToolRegistry::new());
     register_builtin(&*registry, &BuiltinConfig { notes_file: home.join("notes.json") }).map_err(ui)?;
-    for tool in zorix_tools::scratch_tools(repository.clone()) {
-        zorix_core::ToolRegistry::register(&*registry, tool).map_err(ui)?;
+    for tool in ranzip_tools::scratch_tools(repository.clone()) {
+        ranzip_core::ToolRegistry::register(&*registry, tool).map_err(ui)?;
     }
     let config = EngineConfig { sole_owner: true, ..EngineConfig::default() };
     let providers = ProvidersConfig::load(&config_path(home))?;
-    let keychain: Arc<dyn zorix_providers::SecretStore> =
-        if std::env::var("ZORIX_SECRETS").map(|v| v == "env").unwrap_or(false) {
-            Arc::new(zorix_providers::NoKeychain)
+    let keychain: Arc<dyn ranzip_providers::SecretStore> =
+        if std::env::var("RANZIP_SECRETS").map(|v| v == "env").unwrap_or(false) {
+            Arc::new(ranzip_providers::NoKeychain)
         } else {
-            Arc::new(zorix_providers::KeychainStore::new())
+            Arc::new(ranzip_providers::KeychainStore::new())
         };
-    let accounts = zorix_connect::Connect::standard(&database_path(home), &providers, keychain).map_err(ui)?;
+    let accounts = ranzip_connect::Connect::standard(&database_path(home), &providers, keychain).map_err(ui)?;
     let secrets = accounts.secrets();
-    let sim: Arc<dyn zorix_core::ModelGateway> = Arc::new(DemoModel::new());
-    let router = Arc::new(zorix_connect::build_router(&providers, &accounts, Some(sim.clone()), false)?);
+    let sim: Arc<dyn ranzip_core::ModelGateway> = Arc::new(DemoModel::new());
+    let router = Arc::new(ranzip_connect::build_router(&providers, &accounts, Some(sim.clone()), false)?);
     let database = database_path(home);
     let memory_store = Arc::new(SqliteMemoryStore::open(&database).map_err(ui)?);
-    let gateway: Arc<dyn zorix_core::ModelGateway> = router.clone();
+    let gateway: Arc<dyn ranzip_core::ModelGateway> = router.clone();
     let runs = repository.clone();
     let memory = Arc::new(MemoryStack::new(memory_store.clone(), repository.clone(), Some(gateway.clone())));
     memory.register_tools(&*registry).map_err(ui)?;
@@ -218,14 +218,14 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     let calibration = Arc::new(SqliteCalibration::open(&database).map_err(ui)?);
     let app_store = Arc::new(SqliteSettingsStore::open(&database).map_err(ui)?);
     let saved = app_store.settings(&TenantId::local()).await.map_err(ui)?;
-    if let Some(switch) = zorix_hub::telemetry::switch()
+    if let Some(switch) = ranzip_hub::telemetry::switch()
         && let Err(error) = switch.apply_at_start(&saved.telemetry, &*secrets)
     {
         tracing::warn!(%error, "telemetry stays off");
     }
     // Scanned pages are read when the setting is on and the models are there; a missing model leaves it off and the Documents screen says so.
-    match zorix_hub::ocr::attach(&memory, home, saved.knowledge.ocr).await {
-        Ok(zorix_hub::ocr::State::Missing) => {
+    match ranzip_hub::ocr::attach(&memory, home, saved.knowledge.ocr).await {
+        Ok(ranzip_hub::ocr::State::Missing) => {
             tracing::warn!(
                 "reading scans is on but its models are not there; scans stay unread until they are downloaded"
             );
@@ -239,7 +239,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     retention.run_daily(
         TenantId::local(),
         app_settings.clone(),
-        Arc::new(zorix_core::SystemClock),
+        Arc::new(ranzip_core::SystemClock),
         stop_background.clone(),
     );
     let engine = memory
@@ -274,21 +274,27 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         tracing::warn!(%error, "webhooks stay off");
         None
     });
-    let projects = zorix_projects::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone())
+    let projects = ranzip_projects::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone())
         .map_err(ui)?;
-    let workforce =
-        zorix_workforce::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone(), &projects)
-            .map_err(ui)?;
+    let workforce = ranzip_workforce::runtime::open(
+        home,
+        TenantId::local(),
+        hub.clone(),
+        engine.clone(),
+        router.clone(),
+        &projects,
+    )
+    .map_err(ui)?;
     let work =
-        zorix_work::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone()).map_err(ui)?;
+        ranzip_work::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone()).map_err(ui)?;
     // What work learns waits in memory for a person, and what a person approved is offered to later work.
-    work.set_lessons(Arc::new(zorix_work::MemoryLessons::new(
+    work.set_lessons(Arc::new(ranzip_work::MemoryLessons::new(
         memory_store.clone(),
         TenantId::local(),
-        Arc::new(zorix_core::SystemClock),
+        Arc::new(ranzip_core::SystemClock),
     )));
     // After the workforce: every agent run a workflow starts is held to what the workers may do.
-    let workflows = zorix_workflows::Workflows::open(
+    let workflows = ranzip_workflows::Workflows::open(
         home,
         TenantId::local(),
         hub.clone(),
@@ -298,7 +304,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         projects.clone(),
     )
     .map_err(ui)?;
-    let assistant = zorix_assistant::runtime::open(zorix_assistant::runtime::Parts {
+    let assistant = ranzip_assistant::runtime::open(ranzip_assistant::runtime::Parts {
         home,
         tenant: TenantId::local(),
         hub: hub.clone(),
@@ -323,10 +329,10 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         Ok(_) => {}
         Err(error) => tracing::warn!(%error, "recovery failed"),
     }
-    let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> = vec![
-        zorix_projects::runtime::ticker(&projects),
-        zorix_workforce::runtime::ticker(&workforce),
-        zorix_work::runtime::ticker(&work),
+    let tickers: Vec<Arc<dyn ranzip_workflows::host::Ticker>> = vec![
+        ranzip_projects::runtime::ticker(&projects),
+        ranzip_workforce::runtime::ticker(&workforce),
+        ranzip_work::runtime::ticker(&work),
     ];
     let host = match workflows.start_host_with(secrets.clone(), webhook, tickers).await {
         Ok(host) => Some(Arc::new(host)),

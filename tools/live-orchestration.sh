@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Checks of multi-agent orchestration through the real `zorix` command line in a throwaway data folder. Nothing here uses your
+# Checks of multi-agent orchestration through the real `ranzip` command line in a throwaway data folder. Nothing here uses your
 # accounts, your keychain or your data folder. Run it with `tools/live-tests.sh orchestration`.
 #
 #   scripted   always: a team installs, a lead asks two members at once, delegation nests, an approval asked by a sub-run is
 #              answered from the run you started, cancelling the root stops the whole tree, and a budget stops the parent
 #   Ollama     only when it already runs here (this script never starts it): the research desk answers with a real local model.
-#              Quality is reported, not asserted. Set ZORIX_LIVE_OLLAMA_MODEL (default qwen3:1.7b; it must support tools).
+#              Quality is reported, not asserted. Set RANZIP_LIVE_OLLAMA_MODEL (default qwen3:1.7b; it must support tools).
 #
 # The scripted model is shared by the whole run, lead and sub-runs alike, so each script lists the turns in the order they are used.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 pass=0; fail=0; skipped=0
@@ -26,7 +26,7 @@ run()  { OUT="$("$@" 2>&1)"; RC=$?; }
 root_id() { "$Z" --json list 2>/dev/null | python3 -c 'import json,sys; print(json.loads(sys.stdin.read().splitlines()[-1])[0]["id"])'; }
 count()   { "$Z" --json "$@" 2>/dev/null | python3 -c 'import json,sys; print(len(json.loads(sys.stdin.read().splitlines()[-1])))'; }
 script()  { printf '%s' "$2" > "$WORK/$1.json"; echo "script:$WORK/$1.json"; }
-fresh()   { rm -rf "${ZORIX_HOME:?}"; }
+fresh()   { rm -rf "${RANZIP_HOME:?}"; }
 
 DELEGATE_TWO='{"call":{"calls":[{"tool":"agents.delegate","arguments":{"tasks":[{"agent":"researcher","task":"Find sources."},{"agent":"writer","task":"Draft an opening."}]}}]}}'
 
@@ -87,7 +87,7 @@ fresh
 "$Z" team create duo --lead boss --member helper >/dev/null 2>&1
 M=$(script ask '[{"call":{"calls":[{"tool":"agents.delegate","arguments":{"tasks":[{"agent":"helper","task":"Save a note."}]}}]}},{"call":{"calls":[{"tool":"notes.put","arguments":{"key":"k","value":"v"}}]}}]')
 run "$Z" run --team duo --model "$M" --approve never "Save a note."
-if [ $RC -eq 3 ] && echo "$OUT" | grep -q "zorix approve"; then ok "the run stopped and said how to answer"; else bad "waiting" "$OUT"; fi
+if [ $RC -eq 3 ] && echo "$OUT" | grep -q "ranzip approve"; then ok "the run stopped and said how to answer"; else bad "waiting" "$OUT"; fi
 ROOT=$(root_id)
 M=$(script answer '[{"say":"Saved it."},{"say":"Final: saved."}]')
 run "$Z" approve "$ROOT" --model "$M"
@@ -118,7 +118,7 @@ if [ $RC -ne 0 ] && echo "$OUT" | grep -qi "tool call"; then ok "the sub-run's t
 
 echo "== the research desk with a real local model (Ollama, only if it already runs)"
 HOST="${OLLAMA_HOST:-http://localhost:11434}"
-MODEL="${ZORIX_LIVE_OLLAMA_MODEL:-qwen3:1.7b}"
+MODEL="${RANZIP_LIVE_OLLAMA_MODEL:-qwen3:1.7b}"
 if curl -fsS -m 3 "$HOST/api/tags" 2>/dev/null | grep -q "\"$MODEL\""; then
   fresh
   "$Z" team add --template research-desk >/dev/null 2>&1

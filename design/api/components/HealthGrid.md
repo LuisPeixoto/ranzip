@@ -3,16 +3,16 @@
 
 The health of every provider, integration and server at a glance: a state and 24 hours of history.
 
-`Zorix.HealthGrid` · Command Center
+`Ranzip.HealthGrid` · Command Center
 
 ## Use
 
 ```jsx
-<Zorix.HealthGrid />
+<Ranzip.HealthGrid />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.HealthGrid"></x-import>
+<x-import component-from-global-scope="Ranzip.HealthGrid"></x-import>
 ```
 
 ## Props

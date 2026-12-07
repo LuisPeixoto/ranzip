@@ -19,8 +19,8 @@ a number that looks precise and is invented teaches people to ignore it.
   for a remote model with no price, shown as *cost unknown*, never as $0.
 - **It is a guess, not a limit.** The limits are separate fields of the run (budget in dollars, minutes of work, steps); an agent's can only be
   narrowed. A budget on a model with no known price is refused before the run starts ([providers](../providers.md#models-and-numbers)).
-- **One implementation, three faces.** `zorix_core::estimate_run` is a pure function of the samples; `zorix_hub::estimate` reads the samples from the store
-  and the price from the router; the command line (`zorix run --estimate`) and the desktop app (the `estimate_run` command, shown in New run) call it.
+- **One implementation, three faces.** `ranzip_core::estimate_run` is a pure function of the samples; `ranzip_hub::estimate` reads the samples from the store
+  and the price from the router; the command line (`ranzip run --estimate`) and the desktop app (the `estimate_run` command, shown in New run) call it.
   Estimating starts nothing and locks nothing.
 
 ## Consequences

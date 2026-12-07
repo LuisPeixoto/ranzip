@@ -1,7 +1,7 @@
 //! The wrappers around text from outside: whatever arrives, the wrapped text has one opening, one closing, and nothing of ours live inside.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use zorix_core::untrusted::{DATA_TAGS, wrap_data};
+use ranzip_core::untrusted::{DATA_TAGS, wrap_data};
 
 fuzz_target!(|input: (&str, &str)| {
     let (source, text) = input;

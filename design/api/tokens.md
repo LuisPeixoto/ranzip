@@ -69,7 +69,7 @@ color: #f5f6fa;
 | `--line-soft` | #edeff5 | #292d3a | The hairline between rows inside a card. Softer than line, which frames the card. |
 | `--muted` | #566074 | #a5adbf | Secondary text: subtitles, hints, metadata. Passes 4.5:1 on every surface in both themes. |
 | `--faint` | #7d879b | #7f889e | Icons, placeholders and decorative counts only. 3:1, never text people must read. |
-| `--accent` | #5b45f5 | #9d87ff | ZORIX violet. Selection, links, focus, and the one solid primary action of a screen. Text on it is accent-fg. |
+| `--accent` | #5b45f5 | #9d87ff | Ranzip violet. Selection, links, focus, and the one solid primary action of a screen. Text on it is accent-fg. |
 | `--select` | #5b45f524 | #9d87ff3d | Selected rows, text selection and the pressed state of a subtle button. |
 | `--ok` | #047857 | #34d399 | Completed, connected, saved, approved. Always next to a word or a check icon. |
 | `--warn` | #b45309 | #fbbf24 | Waiting for a person: approvals, review, a budget near its limit. |

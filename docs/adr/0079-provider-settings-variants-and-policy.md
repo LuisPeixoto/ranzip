@@ -12,7 +12,7 @@ way to turn a model off or to deny a provider.
 - **Per provider, in `providers.toml`:** extra **headers** and **body fields**, **timeouts** (to the first answer, between pieces of the
   answer, for the whole call), a **cache lifetime**, a **region** (Bedrock), and a **command** (Claude Code). A header value is text,
   `{env:NAME}` (read when the call is made) or `{secret:NAME}` (a key in the keychain). **A header that looks like a credential must be
-  one of the two references**, and the keys the file already refuses (`api_key`, `token`, `authorization`…) stay refused. Fields ZORIX sets
+  one of the two references**, and the keys the file already refuses (`api_key`, `token`, `authorization`…) stay refused. Fields Ranzip sets
   (`model`, `messages`, `stream`) and headers it owns (`host`, `content-type`…) cannot be overridden.
 - **Per model:** a name, a kind (chat or embeddings), capabilities, limits, prices, a cache lifetime, `disabled` and variants.
 - **Variants.** `provider/model#variant` lays a named set of settings (effort, a thinking budget, extra body fields) over the call: the

@@ -80,7 +80,7 @@ a project's budget are sums over runs. A person who tidies a list should not fre
 
 ## Security review
 
-- **Who can delete.** A person, in the app or with `zorix delete`. No tool, no agent and no server offers it, so a model cannot cover its
+- **Who can delete.** A person, in the app or with `ranzip delete`. No tool, no agent and no server offers it, so a model cannot cover its
   own tracks.
 - **What is lost on purpose.** The record of what a deleted run did, including who approved what. That is what the person asked for; the
   row left behind still says that a run happened, when, and what it cost.

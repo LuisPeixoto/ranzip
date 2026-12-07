@@ -1,4 +1,4 @@
-ZORIX is a harness for AI: it decides what a model may see and do, stops to ask a person before anything changes, and records every step. The interface exists to make that control visible and calm. This system covers the whole product: runs and approvals, providers, memory, integrations, agents and teams, and the workflows, projects, AI workforce, Command Center and Marketplace that complete it.
+Ranzip is a harness for AI: it decides what a model may see and do, stops to ask a person before anything changes, and records every step. The interface exists to make that control visible and calm. This system covers the whole product: runs and approvals, providers, memory, integrations, agents and teams, and the workflows, projects, AI workforce, Command Center and Marketplace that complete it.
 
 Tokens marked **v3** in their usage note were added for workflows, projects, the workforce, the Command Center and the Marketplace. Every other value is copied from `apps/desktop/src/app.css`.
 
@@ -14,12 +14,12 @@ Tokens marked **v3** in their usage note were added for workflows, projects, the
 ## Voice and copy
 
 - Plain words, short sentences, active voice. Write from the person's side: "Notify me when a run needs approval", not "Enable approval webhook events".
-- Sentence case everywhere: buttons, titles, menus. ZORIX is always in capitals.
+- Sentence case everywhere: buttons, titles, menus. Ranzip is written with a capital R and the rest in lower case.
 - Buttons are verbs that say what happens: **Start run**, **Approve**, **Publish workflow**, **Delete agent**. Never "OK" or "Submit".
 - Say what happened in the past tense: "Key saved", "Workflow published".
 - Errors state the fact, then the fix, with no apology: "The provider answered 401: the key was refused. Replace it in Providers."
 - Name the consequence before the action: "Changes things, so it asks first." "A cloud provider receives the conversation of a run."
-- "You" is the person; agents are named by their name ("researcher asked data-analyst"). Agents never speak for ZORIX.
+- "You" is the person; agents are named by their name ("researcher asked data-analyst"). Agents never speak for Ranzip.
 - No emoji in interface copy. Agent avatars may carry an emoji or an icon chosen by their author.
 - Numbers keep their units and real precision: `12 408` tokens (thin space groups), `8.4 s`, `$0.42`, `98.6%`.
 

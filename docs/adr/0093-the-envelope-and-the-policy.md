@@ -9,14 +9,14 @@ something the plan did not list, a model must not widen what it was given, and w
 
 ## Decision
 
-- **The envelope** (`zorix_core::Envelope`) is what a person approves once, as part of the plan step that starts the work: money, minutes of work,
+- **The envelope** (`ranzip_core::Envelope`) is what a person approves once, as part of the plan step that starts the work: money, minutes of work,
   rounds, agents at once, the **agents** that may be asked, **access** entries (the same ones an agent has), **commands** (the start of a command line,
   such as `cargo test`), **hosts** for the web, and disk. It is frozen on the work with a hash, carried on the execution (`Execution.envelope`), copied
   unchanged to every child and dropped when a run is replayed.
 - **Validation refuses** an interpreter that runs code written in the command (`sh -c`, `bash`, `node -e`, `python -c`, `npx`, `env`, `xargs`…), a command that fetches or
   publishes, an `agent:` entry for an agent it does not name, a private or non-public host, and access that writes to a forge or reaches outside the work. What is
   refused is refused when the plan is checked, before anyone is asked.
-- **The policy** (`zorix-runtime`) gets one new step, after "the strictest wins" and the explicit rules: it turns "ask" into "run" only for a tool in
+- **The policy** (`ranzip-runtime`) gets one new step, after "the strictest wins" and the explicit rules: it turns "ask" into "run" only for a tool in
   `LIFTED_BY_ENVELOPE` (an allow-list, so a tool added later is held until someone decides it belongs), only when the envelope covers the call and its
   arguments, and never for a tool that is `open_world`, that only a person may call, that a rule always asks about, or that is in `NEVER_UNATTENDED`
   (a second line). Pushing, pull requests, messages, webhooks, `http.request`, MCP tools that write, `exec.fetch`, deleting and connecting are structurally outside it.

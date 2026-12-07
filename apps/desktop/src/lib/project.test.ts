@@ -208,7 +208,7 @@ test("history is told in sentences, grouped, and the filters know what an approv
   assert.equal(eventSentence(failed, name), "The run on OPS-33 failed: refused");
   assert.equal(eventGroup(failed), "runs");
   assert.equal(eventGroup(event({ type: "comment", text: "hi" }, { type: "you" }, 0)), "other");
-  assert.equal(eventSentence(event({ type: "project_created" }, null, 0, null), name), "ZORIX made the project");
+  assert.equal(eventSentence(event({ type: "project_created" }, null, 0, null), name), "Ranzip made the project");
   const groups = groupByDay([asked, moved, failed], "2026-11-21");
   assert.deepEqual(groups.map((g) => [g.label, g.events.length]), [["Today", 1], ["Yesterday", 2]]);
 });

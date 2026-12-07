@@ -3,16 +3,16 @@
 
 A setting as a sentence and a switch, stacked inside a Card.
 
-`Zorix.ToggleRow` · Forms
+`Ranzip.ToggleRow` · Forms
 
 ## Use
 
 ```jsx
-<Zorix.ToggleRow title="…" checked />
+<Ranzip.ToggleRow title="…" checked />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.ToggleRow" title="…" checked="{{yes}}"></x-import>
+<x-import component-from-global-scope="Ranzip.ToggleRow" title="…" checked="{{yes}}"></x-import>
 ```
 
 ## Props (ToggleRowProps)

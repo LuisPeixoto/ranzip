@@ -5,7 +5,7 @@ Status: accepted (Phase 14). Amends [ADR-0038](0038-workers-are-records-over-age
 ## Context
 
 A task or a workflow step given to a team counted in nobody's figures, and a team could not have a level or a budget of its own
-([#132](https://github.com/LuisPeixoto/zorix/issues/132)).
+([#132](https://github.com/LuisPeixoto/ranzip/issues/132)).
 
 ## Decision
 

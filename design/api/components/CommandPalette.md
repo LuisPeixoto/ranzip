@@ -3,16 +3,16 @@
 
 ⌘K / Ctrl K: go anywhere, start anything, by typing.
 
-`Zorix.CommandPalette` · Surfaces
+`Ranzip.CommandPalette` · Surfaces
 
 ## Use
 
 ```jsx
-<Zorix.CommandPalette />
+<Ranzip.CommandPalette />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.CommandPalette"></x-import>
+<x-import component-from-global-scope="Ranzip.CommandPalette"></x-import>
 ```
 
 ## Props (CommandPaletteProps)

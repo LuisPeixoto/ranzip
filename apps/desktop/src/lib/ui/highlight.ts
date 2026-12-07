@@ -1,4 +1,4 @@
-// A tiny syntax highlighter for the code ZORIX shows people: SQL, JSON, JavaScript and Python. It turns text into tokens;
+// A tiny syntax highlighter for the code Ranzip shows people: SQL, JSON, JavaScript and Python. It turns text into tokens;
 // the component decides how to paint them. No network, no dependency, and never HTML: the text is always rendered as text.
 
 export type TokenKind = "kw" | "str" | "num" | "com" | "fn" | "punct" | "plain";

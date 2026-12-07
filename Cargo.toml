@@ -7,36 +7,36 @@ default-members = ["crates/*"]
 version = "0.19.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/LuisPeixoto/zorix"
-homepage = "https://github.com/LuisPeixoto/zorix"
+repository = "https://github.com/LuisPeixoto/ranzip"
+homepage = "https://github.com/LuisPeixoto/ranzip"
 readme = "README.md"
 authors = ["Luis Peixoto"]
 rust-version = "1.97"
-# Nothing here is published to crates.io; ZORIX ships as installers and CLI archives.
+# Nothing here is published to crates.io; Ranzip ships as installers and CLI archives.
 publish = false
 
 [workspace.dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
-zorix-core = { path = "crates/zorix-core" }
-zorix-oauth = { path = "crates/zorix-oauth" }
-zorix-net = { path = "crates/zorix-net" }
-zorix-runtime = { path = "crates/zorix-runtime" }
-zorix-connect = { path = "crates/zorix-connect" }
-zorix-store = { path = "crates/zorix-store" }
-zorix-sim = { path = "crates/zorix-sim" }
-zorix-tools = { path = "crates/zorix-tools" }
-zorix-providers = { path = "crates/zorix-providers" }
-zorix-mcp = { path = "crates/zorix-mcp" }
-zorix-integrations = { path = "crates/zorix-integrations" }
-zorix-sandbox = { path = "crates/zorix-sandbox" }
-zorix-hub = { path = "crates/zorix-hub" }
-zorix-agents = { path = "crates/zorix-agents" }
-zorix-memory = { path = "crates/zorix-memory" }
-zorix-assistant = { path = "crates/zorix-assistant" }
-zorix-workflows = { path = "crates/zorix-workflows" }
-zorix-projects = { path = "crates/zorix-projects" }
-zorix-workforce = { path = "crates/zorix-workforce" }
-zorix-work = { path = "crates/zorix-work" }
+ranzip-core = { path = "crates/ranzip-core" }
+ranzip-oauth = { path = "crates/ranzip-oauth" }
+ranzip-net = { path = "crates/ranzip-net" }
+ranzip-runtime = { path = "crates/ranzip-runtime" }
+ranzip-connect = { path = "crates/ranzip-connect" }
+ranzip-store = { path = "crates/ranzip-store" }
+ranzip-sim = { path = "crates/ranzip-sim" }
+ranzip-tools = { path = "crates/ranzip-tools" }
+ranzip-providers = { path = "crates/ranzip-providers" }
+ranzip-mcp = { path = "crates/ranzip-mcp" }
+ranzip-integrations = { path = "crates/ranzip-integrations" }
+ranzip-sandbox = { path = "crates/ranzip-sandbox" }
+ranzip-hub = { path = "crates/ranzip-hub" }
+ranzip-agents = { path = "crates/ranzip-agents" }
+ranzip-memory = { path = "crates/ranzip-memory" }
+ranzip-assistant = { path = "crates/ranzip-assistant" }
+ranzip-workflows = { path = "crates/ranzip-workflows" }
+ranzip-projects = { path = "crates/ranzip-projects" }
+ranzip-workforce = { path = "crates/ranzip-workforce" }
+ranzip-work = { path = "crates/ranzip-work" }
 
 async-trait = "0.1"
 globset = "0.4"

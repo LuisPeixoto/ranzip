@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks of the workforce through the real `zorix` command line in a throwaway data folder. Nothing here uses your accounts, your
+# Checks of the workforce through the real `ranzip` command line in a throwaway data folder. Nothing here uses your accounts, your
 # keychain or your data folder, and every model is the built-in demo. Run it with `tools/live-tests.sh workforce`.
 #
 #   scripted   always: agents become workers in departments under a chain that ends at you; a worker cannot be freer or spend more
@@ -9,10 +9,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 pass=0; fail=0

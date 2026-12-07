@@ -260,7 +260,7 @@
     <main class="page-wash min-w-0 flex-1 overflow-hidden bg-bg">
       {#if store.info?.error}
         <div class="mx-auto max-w-xl p-10" role="alert">
-          <h2 class="text-2xl font-semibold text-err">{tr("app.zorixCouldNotStart")}</h2>
+          <h2 class="text-2xl font-semibold text-err">{tr("app.ranzipCouldNotStart")}</h2>
           <p class="selectable mt-2">{store.info.error}</p>
         </div>
       {:else if store.view === "assistant"}

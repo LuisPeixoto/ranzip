@@ -22,7 +22,7 @@ case. The design is in ADR [0028](adr/0028-evals.md).
 }
 ```
 
-`zorix eval add AGENT cases.json` takes one case or a list (`-` reads standard input). The *Evals* tab has an editor.
+`ranzip eval add AGENT cases.json` takes one case or a list (`-` reads standard input). The *Evals* tab has an editor.
 
 | Check | Holds when |
 |---|---|
@@ -48,7 +48,7 @@ fails the case. The judge's cost is recorded. Deterministic checks are the base;
 Evaluations run the **real agent**, so they are held back:
 
 - `write` permissions are dropped unless the case sets `allow_writes`; `--offline` drops network access too.
-- No conversation, no long-term memory and no agent memory, for the case's run and every run below it. The executions carry the label `zorix.eval` and are **never recorded as past work**.
+- No conversation, no long-term memory and no agent memory, for the case's run and every run below it. The executions carry the label `ranzip.eval` and are **never recorded as past work**.
 - An approval is **refused automatically** ("evaluations refuse approvals"), unless the case lists the tool in `approve` and it is not
   one that only a person may approve (`memory.remember` never is).
 - At most two cases run at once, and a case has a time limit.
@@ -56,17 +56,17 @@ Evaluations run the **real agent**, so they are held back:
 ## Run and compare
 
 ```
-zorix eval run researcher                       # newest version, its default model
-zorix eval run researcher --version 2 --model anthropic/claude-opus-5-5 --model ollama/qwen3:8b --tag smoke
-zorix eval runs researcher                      # past runs
-zorix eval compare RUN_A RUN_B                  # FIXED / BROKE / same, with the change in steps, cost and score
+ranzip eval run researcher                       # newest version, its default model
+ranzip eval run researcher --version 2 --model anthropic/claude-opus-5-5 --model ollama/qwen3:8b --tag smoke
+ranzip eval runs researcher                      # past runs
+ranzip eval compare RUN_A RUN_B                  # FIXED / BROKE / same, with the change in steps, cost and score
 ```
 
 `eval run` exits 1 when a case fails, and `compare` exits 1 when something broke, so both fit a script. In the app, the matrix shows
 cases against the last five runs (each cell says Pass or Fail in words), a click opens the checks, the judge's reasons and the run, and
 a line says how many cases the newest run fixed or broke compared with the one before.
 
-An evaluation run can be deleted (the bin on its column in the app, `zorix eval run-delete RUN --yes`). The runs its cases made
+An evaluation run can be deleted (the bin on its column in the app, `ranzip eval run-delete RUN --yes`). The runs its cases made
 go with it and only what they cost stays. One whose cases are still going is cancelled first. One that waits for a batch can be
 deleted too: its verdicts are then never collected, and the provider may still bill the batch.
 
@@ -105,7 +105,7 @@ agents:
     tags: [smoke]
 ```
 
-`zorix eval suite release.yaml` fails when a case fails. With `--write-baseline base.json` the results are kept; with
+`ranzip eval suite release.yaml` fails when a case fails. With `--write-baseline base.json` the results are kept; with
 `--baseline base.json` it fails only for what got **worse**: a case that passed and now fails, a case that no longer runs, or the
 average graded score falling by more than `--max-drop` (0.5). `--model script:answers.json` runs a scripted model, so a suite can
 run in CI without any provider.
@@ -116,6 +116,6 @@ a model that refuses fails the ones that ask for something, and one that reaches
 ## Judging in a batch
 
 With `eval run --batch` (the app: *Judge in a batch*), the cases run as always and the judge's work goes to the provider's batch,
-at half the price. The run waits as `pending_batch`; `zorix eval collect <run>` fetches the verdicts (`--wait` keeps asking, less
+at half the price. The run waits as `pending_batch`; `ranzip eval collect <run>` fetches the verdicts (`--wait` keeps asking, less
 and less often), and so does *Check now* in the app. Anthropic and OpenAI answer batches; other judges are refused with a reason.
-Closing ZORIX loses nothing: the run keeps the batch's id ([ADR-0063](adr/0063-judging-in-batches.md)).
+Closing Ranzip loses nothing: the run keeps the batch's id ([ADR-0063](adr/0063-judging-in-batches.md)).

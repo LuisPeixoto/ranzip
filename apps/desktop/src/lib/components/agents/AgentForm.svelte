@@ -66,7 +66,7 @@
   </div>
   <div class="mt-4 flex flex-col items-start gap-2.5">
     <Switch bind:checked={spec.agent_memory}>{t("agents.agentDefinition.itsOwnMemoryFacts")}</Switch>
-    <Switch bind:checked={spec.memory.long_term}>{t("agents.agentDefinition.thingsYouAskedZorix")}</Switch>
+    <Switch bind:checked={spec.memory.long_term}>{t("agents.agentDefinition.thingsYouAskedRanzip")}</Switch>
     <Switch bind:checked={spec.memory.conversation}>{t("agents.agentDefinition.earlierMessagesOfThe")}</Switch>
     <Switch checked={spec.memory.knowledge === "auto"} onchange={(e) => (spec.memory.knowledge = (e.target as HTMLInputElement).checked ? "auto" : "off")}>{t("agents.agentDefinition.indexedDocuments")}</Switch>
     <Switch checked={spec.memory.operations === "auto"} onchange={(e) => (spec.memory.operations = (e.target as HTMLInputElement).checked ? "auto" : "off")}>{t("agents.agentDefinition.recordsOfPastWork")}</Switch>

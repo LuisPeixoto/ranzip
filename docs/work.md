@@ -1,6 +1,6 @@
 # Work
 
-You give ZORIX a goal. It prepares a place to work, coordinates agents, does the work, follows it to the end and hands you something you can
+You give Ranzip a goal. It prepares a place to work, coordinates agents, does the work, follows it to the end and hands you something you can
 check. This page is the guide; the decisions behind it are [ADR-0092](adr/0092-work-and-its-rounds.md) (work and its rounds),
 [ADR-0093](adr/0093-the-envelope-and-the-policy.md) (the envelope and the policy), [ADR-0094](adr/0094-commands-and-the-isolated-copy.md)
 (commands and the copy) and [ADR-0095](adr/0095-looking-things-up-on-the-web.md) (the web).
@@ -27,20 +27,20 @@ Always asked, whatever the envelope says: pushing, opening a pull request, sendi
 
 ## What happens
 
-1. For a repository, ZORIX makes **a copy** (a clone, on a branch of its own, from the last commit; your uncommitted changes are not in it) and never touches your folder.
+1. For a repository, Ranzip makes **a copy** (a clone, on a branch of its own, from the last commit; your uncommitted changes are not in it) and never touches your folder.
 2. A **coordinator** works in **rounds**: it splits the goal into activities, asks the agents of the envelope (in parallel when the parts are independent), has one review another's
    work, runs commands in the sandbox with the network off, and hands over. After each round the copy is committed as a checkpoint.
 3. A **question** ends the round and waits for you. A **failure** is tried again after a pause with the reason; three failed rounds, or two that change nothing, ask you.
-4. **Software is handed over with proof**: a command that ran and exited 0, read by ZORIX from what ran, plus the diff worked out from the copy.
+4. **Software is handed over with proof**: a command that ran and exited 0, read by Ranzip from what ran, plus the diff worked out from the copy.
 5. You see a **branch** and a diff. **Take the branch** adds it to your repository as a new branch (nothing is merged or pushed); then merge it yourself.
 
 ## Follow it
 
 - **Work screen** (sidebar, under Assistant): the list, and for one piece of work the goal, money, time and rounds used, activities, rounds, journal, what it made and the envelope. Questions
   and a spent envelope appear in the **Inbox** and on the bell; the **assistant** shows a work card under the conversation that started it.
-- **Command line:** `zorix work list|show|continue [--wait]|pause|stop|extend|answer|diff|deliver|discard` ([the reference](cli.md#zorix-work)).
+- **Command line:** `ranzip work list|show|continue [--wait]|pause|stop|extend|answer|diff|deliver|discard` ([the reference](cli.md#ranzip-work)).
   `answer`, `extend`, `deliver` and `discard` need you at a terminal and have no `--yes`.
-- **MCP:** `zorix.works` reads, `zorix.work_control` continues or stops, `zorix.answer_work` passes on your answer after asking you. Starting work and widening an envelope are never offered ([MCP](mcp.md)).
+- **MCP:** `ranzip.works` reads, `ranzip.work_control` continues or stops, `ranzip.answer_work` passes on your answer after asking you. Starting work and widening an envelope are never offered ([MCP](mcp.md)).
 - **Settings › Web search** connects Brave Search or Tavily, with the key in the keychain, so that work can look things up.
 
 ## Pause, stop, continue, widen, discard

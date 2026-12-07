@@ -19,7 +19,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Run `zorix run "..."`
+        1. Run `ranzip run "..."`
         2. ...
     validations:
       required: true
@@ -50,5 +50,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: ZORIX version
+      label: Ranzip version
       placeholder: "0.4.0"

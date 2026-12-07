@@ -9,7 +9,7 @@ change things a second time, and nothing put the two side by side.
 
 ## Decision
 
-- `zorix replay <id> --model M` (the app: *Replay on another model*) makes a new run from a **finished** one: the same request
+- `ranzip replay <id> --model M` (the app: *Replay on another model*) makes a new run from a **finished** one: the same request
   and attachments, the same agent version, permissions, workspace, limits and frozen recall, on the model named. It is a root run
   of its own, in no conversation, and records what it repeats (`replay: {of, tools}`).
 - **Recorded** (the default): a tool call is answered with the result of the same call (same tool and arguments, in the same

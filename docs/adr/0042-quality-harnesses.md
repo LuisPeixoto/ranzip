@@ -5,13 +5,13 @@ Status: accepted (Phase 10)
 ## Context
 
 The [guidelines](../engineering-guidelines.md) ask for tests of failure, concurrency, persistence, scale, security and
-the built app. ZORIX had about 1,100 tests, but no way to make a simulated model stream, fail with a typed error or produce
+the built app. Ranzip had about 1,100 tests, but no way to make a simulated model stream, fail with a typed error or produce
 malformed output, no fail points in the store, no benchmarks, no fuzzing, no coverage report and no test of the built
 desktop app. Each later audit (Phases 11 to 15) needs these tools, so they are built once.
 
 ## Decision
 
-- **Simulated faults.** `zorix-sim` can stream partial deltas and cut the stream, raise every `ModelErrorKind` with a
+- **Simulated faults.** `ranzip-sim` can stream partial deltas and cut the stream, raise every `ModelErrorKind` with a
   `retry_after`, return malformed turns (invalid tool-call JSON, an unknown tool, an empty answer, a wrong finish reason) and
   inject faults from a seed, so a failing run can be repeated.
 - **A fault-injecting repository.** A wrapper over any `ExecutionRepository` fails the Nth call of a chosen method. A real full
@@ -22,7 +22,7 @@ desktop app. Each later audit (Phases 11 to 15) needs these tools, so they are b
   speak as the user or close its wrapper.
 - **Fuzzing** with `cargo-fuzz` in a `fuzz/` crate outside the workspace, for every parser of untrusted bytes or text. A seed
   corpus is committed, a weekly workflow runs each target for a fixed time, and a crash becomes a regression test.
-- **Benchmarks** in a `zorix-bench` binary build a realistic data set through the real stores and time the paths people wait
+- **Benchmarks** in a `ranzip-bench` binary build a realistic data set through the real stores and time the paths people wait
   for. CI runs a tenth of the scale with generous thresholds so only a large regression fails; the numbers that matter are
   recorded from full runs together with the machine they ran on.
 - **Coverage** is measured per crate with `cargo llvm-cov` and published. There is no target; the report shows where the audits

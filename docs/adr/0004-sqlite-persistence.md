@@ -9,9 +9,9 @@ and for recovery after a crash.
 
 ## Decision
 
-`zorix-store` implements `ExecutionRepository` with SQLite (`rusqlite`, bundled so no system library is required), WAL
+`ranzip-store` implements `ExecutionRepository` with SQLite (`rusqlite`, bundled so no system library is required), WAL
 mode, versioned migrations and one transaction per state change. Tables: `executions`, `events` (monotonic `seq`),
-`checkpoints`, `tool_calls`, `approvals`, `idempotency_keys`, `leases`. An in-memory repository in `zorix-runtime` backs
+`checkpoints`, `tool_calls`, `approvals`, `idempotency_keys`, `leases`. An in-memory repository in `ranzip-runtime` backs
 unit tests and shares a contract test suite with SQLite.
 
 ## Consequences

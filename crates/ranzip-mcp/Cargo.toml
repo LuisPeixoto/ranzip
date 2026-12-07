@@ -1,0 +1,49 @@
+[package]
+name = "ranzip-mcp"
+description = "Ranzip's Model Context Protocol client: stdio and HTTP transports, both protocol eras, tool pinning."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ranzip-fake-mcp"
+path = "src/bin/fake_server.rs"
+test = false
+doc = false
+
+[dependencies]
+ranzip-core.workspace = true
+ranzip-net.workspace = true
+ranzip-oauth.workspace = true
+ranzip-providers.workspace = true
+ranzip-sandbox.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process"] }
+tokio-util.workspace = true
+tracing.workspace = true
+jsonschema.workspace = true
+base64 = "0.22"
+bytes.workspace = true
+futures-util.workspace = true
+getrandom = "0.3"
+reqwest.workspace = true
+rustls.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+ranzip-runtime.workspace = true
+ranzip-sim.workspace = true
+ranzip-store.workspace = true
+tempfile.workspace = true
+wiremock.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

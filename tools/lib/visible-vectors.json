@@ -1,5 +1,5 @@
 {
- "about": "Text and what a screen shows of it, once what could hide, reorder or draw over text is written as its code. The command line (crates/zorix-cli/src/render.rs, visible) and the interface (apps/desktop/src/lib/plan.ts, visibleText) are both tested against these.",
+ "about": "Text and what a screen shows of it, once what could hide, reorder or draw over text is written as its code. The command line (crates/ranzip-cli/src/render.rs, visible) and the interface (apps/desktop/src/lib/plan.ts, visibleText) are both tested against these.",
  "vectors": [
   [
    "plain\nline",

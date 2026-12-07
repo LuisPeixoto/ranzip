@@ -4,7 +4,7 @@ Status: accepted (Phase 4)
 
 ## Context
 
-MCP servers start, stop and change their tools while ZORIX runs, but an execution must be able to resume after a crash with the
+MCP servers start, stop and change their tools while Ranzip runs, but an execution must be able to resume after a crash with the
 same tools it started with, and the provider's prompt cache depends on a stable tool list (ADR-0015).
 
 ## Decision

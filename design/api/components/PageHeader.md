@@ -3,16 +3,16 @@
 
 The title, subtitle and actions of a screen, over a faint accent wash.
 
-`Zorix.PageHeader` · Surfaces
+`Ranzip.PageHeader` · Surfaces
 
 ## Use
 
 ```jsx
-<Zorix.PageHeader title="…" />
+<Ranzip.PageHeader title="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.PageHeader" title="…"></x-import>
+<x-import component-from-global-scope="Ranzip.PageHeader" title="…"></x-import>
 ```
 
 ## Props (PageHeaderProps)

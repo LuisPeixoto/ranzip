@@ -3,16 +3,16 @@
 
 One message in a conversation with an agent or a team.
 
-`Zorix.ChatBubble` · Conversation
+`Ranzip.ChatBubble` · Conversation
 
 ## Use
 
 ```jsx
-<Zorix.ChatBubble role={…} />
+<Ranzip.ChatBubble role={…} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.ChatBubble" role="{{…}}"></x-import>
+<x-import component-from-global-scope="Ranzip.ChatBubble" role="{{…}}"></x-import>
 ```
 
 ## Props (ChatBubbleProps)

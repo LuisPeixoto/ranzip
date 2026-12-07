@@ -18,7 +18,7 @@ policy would stop at the first write.
   a Slack connection exists. An approval can be answered once.
 - **Question step:** free text with an optional default and a time-out. The answer enters the run as data.
 - Waits appear in the **Inbox** and in the workflow run view, with the same card as every other approval, and are answered with
-  `zorix workflow answer`. An agent step's own tool approvals still rise to its root run, as in ADR-0030; the step shows *waiting
+  `ranzip workflow answer`. An agent step's own tool approvals still rise to its root run, as in ADR-0030; the step shows *waiting
   for a person*.
 - **Actions ask first by default.** An action step has `ask: always` (the default) or `never`. With `always`, the step makes a wait
   bound to the call's `call_hash`, like any tool call. `never` needs a person's explicit confirmation **when publishing**: the

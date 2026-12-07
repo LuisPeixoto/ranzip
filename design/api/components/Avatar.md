@@ -3,16 +3,16 @@
 
 The face of an agent, a virtual employee or a person.
 
-`Zorix.Avatar` · Agents
+`Ranzip.Avatar` · Agents
 
 ## Use
 
 ```jsx
-<Zorix.Avatar />
+<Ranzip.Avatar />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Avatar"></x-import>
+<x-import component-from-global-scope="Ranzip.Avatar"></x-import>
 ```
 
 ## Props (AvatarProps)

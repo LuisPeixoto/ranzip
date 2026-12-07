@@ -1,6 +1,6 @@
 # The assistant
 
-The assistant is a conversation that knows ZORIX. You say what you want in plain words ("set up a team that reviews every pull request",
+The assistant is a conversation that knows Ranzip. You say what you want in plain words ("set up a team that reviews every pull request",
 "put my pending tasks in order of priority"); it reads what already exists, and when something has to change it writes a **plan**.
 You read the plan, and you approve it, refuse it or ask for changes. The platform then applies exactly what you approved.
 
@@ -14,8 +14,8 @@ The assistant never changes anything itself. It has no tool that writes: it can 
 | **Assistant** (the start screen) | The list of your conversations, the conversation, the plans in it and the box to write in. |
 | **⌘J** (Ctrl+J on Windows and Linux) from any screen | The same conversation in a panel, which also knows which screen you are looking at. |
 | **Inbox** | The plans and the steps that wait for you, with the other things that wait for you. |
-| `zorix assistant` and `zorix plan` | The same, from a terminal ([command line](cli.md#zorix-assistant-prompt---conversation-id---model-m---local-only---attach-file)). |
-| `zorix mcp serve --allow-assistant` | The same, from another tool ([MCP](mcp.md)). |
+| `ranzip assistant` and `ranzip plan` | The same, from a terminal ([command line](cli.md#ranzip-assistant-prompt---conversation-id---model-m---local-only---attach-file)). |
+| `ranzip mcp serve --allow-assistant` | The same, from another tool ([MCP](mcp.md)). |
 
 The screen the assistant is told about is the name of the screen and what is open on it (an agent, a run, a project), and nothing
 else: no text from the screen, so nothing that was written there can speak to the assistant.
@@ -70,7 +70,7 @@ the card of the old one says so. To change a plan, write what you want changed; 
 | **Ask for changes** | You write in the conversation; the assistant proposes a new plan that replaces this one. |
 | **Stop** | While a plan is being applied: the steps not yet started are skipped. What was done stays done. |
 
-Approving takes **you**: a click on the card, a typed answer in a terminal, or, from another tool, your yes to a question ZORIX asks you
+Approving takes **you**: a click on the card, a typed answer in a terminal, or, from another tool, your yes to a question Ranzip asks you
 through that tool. The assistant cannot approve its own plan, and there is no "always allow" for plans.
 
 ### What still asks you again
@@ -88,7 +88,7 @@ in the Inbox count of the sidebar, and is bound to its own fingerprint:
 | turns on a workflow that starts by itself | it runs with nobody watching |
 | hires a worker above *Ask*, or with a budget | it may act, or spend, alone |
 
-ZORIX works this out from the step itself, never from what the assistant says about it, and works it out again when the step is
+Ranzip works this out from the step itself, never from what the assistant says about it, and works it out again when the step is
 about to be applied: a step that became sensitive since you approved the plan asks first. A step you refuse is skipped, and so is
 every step that depends on it; the rest goes on.
 
@@ -98,7 +98,7 @@ Everything is a step of a closed list of operations, each applied by the same se
 template), teams, workflows (a draft, then publishing and turning on), projects and tasks (priorities, owners, dependencies, due dates,
 moves, comments), workers, catalogue MCP servers, facts to remember, runs, and deleting what you chose to archive first. The list, with
 what each one asks again for, is generated from the code in [what the assistant can do](assistant-capabilities.md); a test fails when it
-falls behind, so a new capability cannot reach ZORIX without the assistant knowing it.
+falls behind, so a new capability cannot reach Ranzip without the assistant knowing it.
 
 A step can use what an earlier step makes ("the team made in step 2"), so one plan can set up a whole team of agents, the team, a workflow
 and its first tasks.
@@ -127,22 +127,22 @@ These five are run, scripted, in the tests ([testing](testing.md#the-assistant))
 
 ## Limits
 
-- The assistant is a model, and it can be wrong: read the plan, not only its summary. The text of each step is written by ZORIX from the
+- The assistant is a model, and it can be wrong: read the plan, not only its summary. The text of each step is written by Ranzip from the
   structured step, never from the assistant's words, so what you read is what will be applied.
 - It cannot invite people or share work, set daily budgets, use a marketplace, change the program's settings, make a connection that needs
   a password or key, review the tools of an MCP server, delete projects, or edit skills and evaluations. It says so in the plan.
 - A plan has at most 60 steps; its text is limited (title 120 characters, summary 2,000, a step's reason 300) and so is its size
-  (64 KB for a step, 512 KB for the plan). ZORIX keeps up to 2,000 plans: past that, the oldest plan that is over is dropped to make room, and with 2,000 still open a new one is refused.
+  (64 KB for a step, 512 KB for the plan). Ranzip keeps up to 2,000 plans: past that, the oldest plan that is over is dropped to make room, and with 2,000 still open a new one is refused.
 - A conversation has one open plan at a time.
-- Conversations cannot yet be renamed or deleted ([#163](https://github.com/LuisPeixoto/zorix/issues/163)); a run of the five examples with a
-  real model is tracked in [#161](https://github.com/LuisPeixoto/zorix/issues/161).
-- It reads everything in ZORIX that you can read, including the instructions of agents. Over MCP, think before turning it on
+- Conversations cannot yet be renamed or deleted ([#163](https://github.com/LuisPeixoto/ranzip/issues/163)); a run of the five examples with a
+  real model is tracked in [#161](https://github.com/LuisPeixoto/ranzip/issues/161).
+- It reads everything in Ranzip that you can read, including the instructions of agents. Over MCP, think before turning it on
   ([MCP](mcp.md)).
 
 ## How it works
 
 A conversation is a series of ordinary runs of a built-in agent, so the history, cost, limits and cancelling are the ones of any run. Its
-instructions and its tools are written in code, `crates/zorix-assistant`, and cannot be edited: **read tools** (`platform.describe`, the
+instructions and its tools are written in code, `crates/ranzip-assistant`, and cannot be edited: **read tools** (`platform.describe`, the
 lists and details of each area, runs and their failures, the inbox, plans, a report) plus `memory.search`, `knowledge.search` and
 `plan.propose`. Text that came from people, models or other tools comes back to it wrapped as untrusted data and bounded by items and bytes.
 

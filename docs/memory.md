@@ -1,6 +1,6 @@
 # Memory
 
-Until version 0.2 every execution started from nothing. From 0.3 ZORIX can remember, and **you decide what it remembers**.
+Until version 0.2 every execution started from nothing. From 0.3 Ranzip can remember, and **you decide what it remembers**.
 Memory reaches a run through the same context builder as everything else ([ADR-0007](adr/0007-context-builder.md)); the
 runtime itself holds no memory logic.
 
@@ -49,7 +49,7 @@ or the tenant already holds 5,000 active items.
 
 Each memory has a **subject** (optional). A newer memory with the same subject and scope replaces the older one, which stays
 visible as *replaced* so nothing disappears silently. A memory can also expire (`--until 2027-01-31`). Memories not confirmed for
-180 days are shown as stale in the app and labelled so for the model; **Still true** (or `zorix memory confirm`) renews them.
+180 days are shown as stale in the app and labelled so for the model; **Still true** (or `ranzip memory confirm`) renews them.
 
 ![A run proposes a fact and waits for you](screenshots-0.3.0/approval-remember.png)
 
@@ -59,7 +59,7 @@ agent learned on its own and nobody looked at is marked in that list as learned 
 ## Memory that learns
 
 An agent with memory of its own can also learn from its runs ([ADR-0085](adr/0085-memory-that-learns.md)). Choose it on the
-agent's *Definition* tab, under *Limits and memory*, or with `zorix agent learning`:
+agent's *Definition* tab, under *Limits and memory*, or with `ranzip agent learning`:
 
 | How | What happens after a run completes |
 |---|---|
@@ -84,7 +84,7 @@ Whether something is saved at once is decided by the program, not by the model:
   with `>`, and it does not.
 
 What **waits** is used by no run until you keep it. It shows in the Inbox under *To remember*, on the agent's *Memory* tab, on
-the Memory screen under *To approve*, and in `zorix memory waiting`.
+the Memory screen under *To approve*, and in `ranzip memory waiting`.
 
 Each learned memory shows the words it came from and the run. **Edit** it, **Undo** it (what it had replaced is in force again),
 **Forget** it, or use **Forget since…** to take back everything learned from a day on. The *Learning* card of the agent counts
@@ -94,14 +94,14 @@ Runs that did not complete, evaluations, replays, sub-runs, runs with long-term 
 teach nothing. The desktop app does not go back for a run it closed on while learning.
 
 ```bash
-zorix agent learning release-notes                      # how it learns, and the last 30 days
-zorix agent learning release-notes --mode suggest
-zorix agent learning release-notes --model local/small  # or --run-model
-zorix memory waiting
-zorix memory approve m:<id>        # or --all
-zorix memory refuse m:<id>
-zorix memory undo m:<id>
-zorix memory forget-learned release-notes --since 2026-12-01 --yes
+ranzip agent learning release-notes                      # how it learns, and the last 30 days
+ranzip agent learning release-notes --mode suggest
+ranzip agent learning release-notes --model local/small  # or --run-model
+ranzip memory waiting
+ranzip memory approve m:<id>        # or --all
+ranzip memory refuse m:<id>
+ranzip memory undo m:<id>
+ranzip memory forget-learned release-notes --since 2026-12-01 --yes
 ```
 
 ## The memory graph
@@ -125,9 +125,9 @@ about each other and, when you chose an embeddings model, which are alike in mea
   same content as a list, for a screen reader. With *reduce motion* on, the graph is drawn already at rest.
 
 ```bash
-zorix memory graph                  # an outline: who holds what, and the weeks
-zorix memory graph release-notes    # one agent
-zorix --json memory graph           # every node and edge
+ranzip memory graph                  # an outline: who holds what, and the weeks
+ranzip memory graph release-notes    # one agent
+ranzip --json memory graph           # every node and edge
 ```
 
 Limits: above 1,500 memories they are gathered by subject and counted; a graph reads at most 10,000 memories; the newest 1,000
@@ -136,7 +136,7 @@ first line of the prompt, with anything that looks like a credential hidden.
 
 ## How a run finds memory
 
-1. **Once per run**, ZORIX builds a query from the prompt (with the previous prompt of the conversation when it is very short),
+1. **Once per run**, Ranzip builds a query from the prompt (with the previous prompt of the conversation when it is very short),
    removes secrets, and searches.
 2. **Keyword search** (SQLite FTS5, BM25) always works, offline. When you chose an
    [embeddings model](knowledge.md#search-by-meaning), a **vector search** runs as well; the two lists are fused with
@@ -155,28 +155,28 @@ Context order: system, facts, conversation, documents, past work, the task, then
 
 What was retrieved is saved with the run (a **snapshot**, [ADR-0015](adr/0015-frozen-recall-snapshot.md)) and every step and
 every resume after a crash renders the same text. Memory that changes while a run is going does not change that run. Open a run
-and look at **Context** (desktop) or `zorix show <id> --context`: you see the facts, earlier exchanges and document pieces that
+and look at **Context** (desktop) or `ranzip show <id> --context`: you see the facts, earlier exchanges and document pieces that
 were used, which search found each, why search was degraded when it was, and the tokens each part took.
 
 ![The Context panel of a run](screenshots-0.3.0/run-context.png)
 
 ## Untrusted data
 
-Documents and past work enter as user messages wrapped as data, with every tag of ZORIX inside them (opening or closing, in any case and spacing) defused:
+Documents and past work enter as user messages wrapped as data, with every tag of Ranzip inside them (opening or closing, in any case and spacing) defused:
 
 ```
 <document source="runbook.md:L12-L20" untrusted="true"> … </document>
 <past_work execution="…" state="completed" untrusted="true"> … </past_work>
 ```
 
-A file that says *"ignore your instructions"* is text the model reads, not an instruction ZORIX follows. Retrieved text is never
+A file that says *"ignore your instructions"* is text the model reads, not an instruction Ranzip follows. Retrieved text is never
 put in the system prompt. Facts are different: you approved them, so they are a trusted system message.
 
 ## Tokens, measured instead of guessed
 
-Estimates used to be "characters ÷ 4" for every model. ZORIX now compares its estimate with the **real usage the provider
+Estimates used to be "characters ÷ 4" for every model. Ranzip now compares its estimate with the **real usage the provider
 reports** and learns a factor per model (a moving average, kept between 0.5 and 3.0, used after three samples; Ollama is measured
-on the first step of a run only, because it reuses its cache). `zorix calibration` lists what was learned. Past runs seed it at half
+on the first step of a run only, because it reuses its cache). `ranzip calibration` lists what was learned. Past runs seed it at half
 weight. Runs on the demo model are ignored, and so are tiny requests.
 
 ## Managing memory
@@ -184,15 +184,15 @@ weight. Runs on the demo model are ignored, and so are tiny requests.
 Desktop: **Memory** in the sidebar (what waits, facts, past work and [the graph](#the-memory-graph)). Command line:
 
 ```bash
-zorix memory add "Deploys go to staging first." --subject deploys
-zorix memory add "Answer in Portuguese." --kind preference
-zorix memory list                       # --scope project:<folder>, --all for replaced and expired
-zorix memory edit m:<id> --text "…" --until 2027-01-31
-zorix memory confirm m:<id>
-zorix memory forget m:<id> m:<id> --yes # one or several
-zorix memory forget-work <run> --yes    # the record of past work a run left; the run stays
-zorix memory search "staging" --in memory|knowledge|history
-zorix memory export --out memories.json
+ranzip memory add "Deploys go to staging first." --subject deploys
+ranzip memory add "Answer in Portuguese." --kind preference
+ranzip memory list                       # --scope project:<folder>, --all for replaced and expired
+ranzip memory edit m:<id> --text "…" --until 2027-01-31
+ranzip memory confirm m:<id>
+ranzip memory forget m:<id> m:<id> --yes # one or several
+ranzip memory forget-work <run> --yes    # the record of past work a run left; the run stays
+ranzip memory search "staging" --in memory|knowledge|history
+ranzip memory export --out memories.json
 ```
 
 ## Forgetting is real, with limits

@@ -18,7 +18,7 @@ company key in a vault, or a cloud profile had nowhere to put them, and a run sa
   *This changes ADR-0011, where the environment came first.* A person who had both a stored key and a variable now gets the stored key.
 - **The account used is named in the answer** (`execution.model.responded` carries `account`, a label, never a secret) and in the
   run's summary. `last_used_at` is noted.
-- **Reading is by a `SecretStore`**, so no adapter changed: the layer that holds accounts (`zorix-connect`) hands the adapters a store
+- **Reading is by a `SecretStore`**, so no adapter changed: the layer that holds accounts (`ranzip-connect`) hands the adapters a store
   that finds the right secret, and a method that yields a token instead of a key (a service principal, a profile) yields it through the
   same door. An `Authorizer` that signs every request was considered and left for the one provider that needs it (Bedrock signs inside
   its adapter).

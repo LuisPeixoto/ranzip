@@ -2,17 +2,17 @@
 //! The interface decides nothing about permissions or state; it asks, and the engine answers.
 
 use futures_util::StreamExt;
-use serde::{Deserialize, Serialize};
-use tauri::State;
-use tauri::ipc::Channel;
-use zorix_core::MemoryStore;
-use zorix_core::{
+use ranzip_core::MemoryStore;
+use ranzip_core::{
     Action, Approval, ApprovalDecision, ApprovalId, EraseReport, Execution, ExecutionDetail, ExecutionEngine,
     ExecutionEvent, ExecutionId, Grants, Limits, ListFilter, NewExecution, TaskRequest, Timestamp, ToolCallRecord,
     ToolSpec, tool_grant, workspace_grant,
 };
-use zorix_runtime::{ExecutionSummary, summarize};
-use zorix_store::EraseOptions;
+use ranzip_runtime::{ExecutionSummary, summarize};
+use ranzip_store::EraseOptions;
+use serde::{Deserialize, Serialize};
+use tauri::State;
+use tauri::ipc::Channel;
 
 use crate::state::{AppState, Services};
 use crate::ui_error::{UiError, ui};
@@ -32,16 +32,16 @@ pub struct AppInfo {
     data_dir: String,
     /// Set when the engine could not start.
     error: Option<String>,
-    /// For screenshots and reviews: a screen to open straight away (`ZORIX_START_VIEW`). Only debug builds honour it.
+    /// For screenshots and reviews: a screen to open straight away (`RANZIP_START_VIEW`). Only debug builds honour it.
     start_view: Option<String>,
 }
 
-/// The interface has loaded. With `ZORIX_SMOKE` set (a check that an installed app starts, in the installer and end-to-end jobs) the
+/// The interface has loaded. With `RANZIP_SMOKE` set (a check that an installed app starts, in the installer and end-to-end jobs) the
 /// app says so on its standard output and closes, so a script can wait for one line instead of looking at a window.
 #[tauri::command]
 pub fn app_ready(app: tauri::AppHandle) {
-    if std::env::var_os("ZORIX_SMOKE").is_some() {
-        println!("ZORIX ready {}", env!("CARGO_PKG_VERSION"));
+    if std::env::var_os("RANZIP_SMOKE").is_some() {
+        println!("Ranzip ready {}", env!("CARGO_PKG_VERSION"));
         app.exit(0);
     }
 }
@@ -52,7 +52,7 @@ pub fn app_info(state: State<'_, AppState>) -> AppInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
         data_dir: state.home.display().to_string(),
         error: state.services.as_ref().err().map(|error| error.message.clone()),
-        start_view: if cfg!(debug_assertions) { std::env::var("ZORIX_START_VIEW").ok() } else { None },
+        start_view: if cfg!(debug_assertions) { std::env::var("RANZIP_START_VIEW").ok() } else { None },
     }
 }
 
@@ -63,7 +63,7 @@ pub fn list_tools(state: State<'_, AppState>) -> Result<Vec<ToolSpec>, UiError> 
 
 /// The tools a person may give to an agent or a run: all but those only the assistant can use.
 fn offered(mut tools: Vec<ToolSpec>) -> Vec<ToolSpec> {
-    tools.retain(|tool| !zorix_assistant::assistant::is_assistant_tool(&tool.id));
+    tools.retain(|tool| !ranzip_assistant::assistant::is_assistant_tool(&tool.id));
     tools
 }
 
@@ -184,11 +184,11 @@ pub struct IntegrationChoice {
     git_push: Vec<String>,
 }
 
-type Expand = fn(&str) -> Result<Vec<zorix_core::Permission>, String>;
+type Expand = fn(&str) -> Result<Vec<ranzip_core::Permission>, String>;
 
 impl IntegrationChoice {
     fn grants(&self, mut grants: Grants) -> Result<Grants, UiError> {
-        use zorix_hub::grants;
+        use ranzip_hub::grants;
         for name in &self.mcp {
             grants = grants.with(tool_grant(&format!("mcp.{name}.*"))?);
         }
@@ -224,7 +224,7 @@ pub struct MemoryChoice {
 
 /// The model reference for a new run: what was chosen, else the default when there is one, else the simulated model.
 fn model_for(services: &Services, chosen: Option<&str>) -> Result<String, UiError> {
-    use zorix_core::StepPhase;
+    use ranzip_core::StepPhase;
     let chosen = chosen.map(str::trim).filter(|m| !m.is_empty());
     let model = match chosen {
         Some(model) => model.to_string(),
@@ -280,18 +280,18 @@ pub async fn start_run(state: State<'_, AppState>, request: StartRun) -> Result<
         workspace,
         // The desktop always has a conversation, so "Continue" can pick it up.
         conversation: Some(match request.conversation.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
-            Some(id) => zorix_core::ConversationId::new(id).map_err(ui)?,
-            None => zorix_core::ConversationId::new(format!("chat-{}", &ExecutionId::new().to_string()[24..]))
+            Some(id) => ranzip_core::ConversationId::new(id).map_err(ui)?,
+            None => ranzip_core::ConversationId::new(format!("chat-{}", &ExecutionId::new().to_string()[24..]))
                 .map_err(ui)?,
         }),
         memory: match request.memory {
-            Some(m) => zorix_core::MemoryOptions {
+            Some(m) => ranzip_core::MemoryOptions {
                 conversation: m.conversation,
                 long_term: m.long_term,
-                knowledge: if m.knowledge { zorix_core::RecallMode::Auto } else { zorix_core::RecallMode::Off },
-                operations: if m.operations { zorix_core::RecallMode::Auto } else { zorix_core::RecallMode::Off },
+                knowledge: if m.knowledge { ranzip_core::RecallMode::Auto } else { ranzip_core::RecallMode::Off },
+                operations: if m.operations { ranzip_core::RecallMode::Auto } else { ranzip_core::RecallMode::Off },
             },
-            None => zorix_core::MemoryOptions::default(),
+            None => ranzip_core::MemoryOptions::default(),
         },
         ..NewExecution::default()
     };
@@ -309,7 +309,7 @@ pub async fn replay_run(
 ) -> Result<Execution, UiError> {
     let services = services(&state)?;
     let id = id_of(&id)?;
-    let tools = if live { zorix_core::ReplayTools::Live } else { zorix_core::ReplayTools::Recorded };
+    let tools = if live { ranzip_core::ReplayTools::Live } else { ranzip_core::ReplayTools::Recorded };
     let new = services.engine.replay_request(&services.tenant, id, model.trim(), tools).await.map_err(ui)?;
     let created = services.engine.create(new).await.map_err(ui)?;
     services.memory.copy_recall(id, created.id).await.map_err(ui)?;
@@ -424,7 +424,7 @@ pub(crate) async fn erase(
     options: EraseOptions,
 ) -> Result<EraseReport, UiError> {
     if stop {
-        zorix_hub::runs::stop_runs(&services.engine, &services.tenant, &ids).await;
+        ranzip_hub::runs::stop_runs(&services.engine, &services.tenant, &ids).await;
     }
     // Tasks and reports read what their runs answered before the answers go.
     services.projects.reconcile().await.map_err(ui)?;
@@ -464,10 +464,10 @@ pub async fn list_providers(state: State<'_, AppState>) -> Result<Vec<ProviderRo
     let config = services.router.config();
     // The keychain can be slow; keep it off the async threads.
     tokio::task::spawn_blocking(move || {
-        zorix_providers::provider_statuses(&config, &secrets)
+        ranzip_providers::provider_statuses(&config, &secrets)
             .into_iter()
             .map(|s| {
-                use zorix_providers::KeyStatus::*;
+                use ranzip_providers::KeyStatus::*;
                 let (key, key_note) = match s.key {
                     NotNeeded => ("not_needed", None),
                     Present => ("present", None),
@@ -491,7 +491,7 @@ pub async fn list_providers(state: State<'_, AppState>) -> Result<Vec<ProviderRo
 }
 
 fn known_provider(services: &Services, name: &str) -> Result<(), UiError> {
-    zorix_providers::secrets::validate_name(name).map_err(ui)?;
+    ranzip_providers::secrets::validate_name(name).map_err(ui)?;
     if services.router.config().instances().iter().any(|p| p.name == name) {
         Ok(())
     } else {
@@ -505,9 +505,9 @@ pub async fn set_provider_key(state: State<'_, AppState>, name: String, key: Str
     let services = state.services_arc()?;
     known_provider(&services, &name)?;
     let key = key.trim().to_string();
-    zorix_providers::secrets::validate_value(&key).map_err(ui)?;
+    ranzip_providers::secrets::validate_value(&key).map_err(ui)?;
     tokio::task::spawn_blocking(move || {
-        services.secrets.set(&name, &zorix_core::Secret::new(key)).map_err(ui)?;
+        services.secrets.set(&name, &ranzip_core::Secret::new(key)).map_err(ui)?;
         // What “default” means depends on which keys there are.
         crate::provider_commands::reread(&services)
     })
@@ -533,7 +533,7 @@ pub async fn remove_provider_key(state: State<'_, AppState>, name: String) -> Re
 pub async fn test_provider(state: State<'_, AppState>, name: String) -> Result<usize, UiError> {
     let services = services(&state)?;
     known_provider(services, &name)?;
-    let found = zorix_providers::discover_all(&services.router, &tokio_util::sync::CancellationToken::new()).await;
+    let found = ranzip_providers::discover_all(&services.router, &tokio_util::sync::CancellationToken::new()).await;
     match found.into_iter().find(|d| d.provider == name) {
         Some(d) => d.models.map(|m| m.len()).map_err(UiError::message),
         None => Err(UiError::message(format!("{name} is turned off or cannot list its models."))),
@@ -566,7 +566,7 @@ pub struct ModelChoices {
 
 #[tauri::command]
 pub fn list_models(state: State<'_, AppState>) -> Result<ModelChoices, UiError> {
-    use zorix_core::StepPhase;
+    use ranzip_core::StepPhase;
     let services = services(&state)?;
     let router = &services.router;
     let mut models: Vec<ModelRow> = router
@@ -604,9 +604,9 @@ pub async fn git_preview(
     execution_id: String,
     approval_id: String,
 ) -> Result<serde_json::Value, UiError> {
-    use zorix_core::ExecutionEngine as _;
+    use ranzip_core::ExecutionEngine as _;
     let services = state.services()?;
-    let id: zorix_core::ExecutionId = execution_id.parse().map_err(ui)?;
+    let id: ranzip_core::ExecutionId = execution_id.parse().map_err(ui)?;
     let detail = services.engine.detail(&services.tenant, id).await.map_err(ui)?;
     let approval = detail
         .approvals
@@ -615,9 +615,9 @@ pub async fn git_preview(
         .ok_or_else(|| UiError::message("That approval is not waiting on this run."))?;
     let root =
         detail.execution.workspace.as_deref().ok_or_else(|| UiError::message("This run has no workspace folder."))?;
-    zorix_tools::git::preview(root, &detail.execution.grants, &approval.tool, &approval.arguments).await.map_err(|e| {
+    ranzip_tools::git::preview(root, &detail.execution.grants, &approval.tool, &approval.arguments).await.map_err(|e| {
         match e {
-            zorix_core::ToolError::Failed(m) | zorix_core::ToolError::Retryable(m) => UiError::message(m),
+            ranzip_core::ToolError::Failed(m) | ranzip_core::ToolError::Retryable(m) => UiError::message(m),
         }
     })
 }

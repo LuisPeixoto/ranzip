@@ -68,7 +68,7 @@
   {#if call}
     <div class="space-y-2.5 px-4">
       {#if call.interrupted}
-        <Callout tone="warn" title={t("workflows.workflowWaitCard.itMayAlreadyHave")}>{t("workflows.workflowWaitCard.zorixStoppedWhileThis")}</Callout>
+        <Callout tone="warn" title={t("workflows.workflowWaitCard.itMayAlreadyHave")}>{t("workflows.workflowWaitCard.ranzipStoppedWhileThis")}</Callout>
       {/if}
       <p class="text-xs font-medium text-muted">{t("workflows.workflowWaitCard.nothingIsSentUntil")}</p>
       <div class="rounded-lg border border-line bg-panel px-3 py-2"><span class="mono text-sm font-semibold">{call.tool}</span></div>

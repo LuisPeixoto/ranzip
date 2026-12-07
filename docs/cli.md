@@ -1,7 +1,7 @@
 # Command line reference
 
 ```
-zorix [--home DIR] [--tenant NAME] [--json] <command>
+ranzip [--home DIR] [--tenant NAME] [--json] <command>
 ```
 
 Arguments are checked before anything touches the data folder: a bad command line exits with code 2 and creates nothing.
@@ -10,15 +10,15 @@ Arguments are checked before anything touches the data folder: a bad command lin
 
 | Option | Meaning |
 |---|---|
-| `--home <DIR>` | The data folder. Also read from `ZORIX_HOME`. Default: the platform's application data folder |
+| `--home <DIR>` | The data folder. Also read from `RANZIP_HOME`. Default: the platform's application data folder |
 | `--tenant <NAME>` | Whose work to use (letters, digits, `-`, `_`, `.`, `:`; up to 64). Default `local`. Other tenants cannot see it |
 | `--json` | Machine-readable output. `run`, `approve`, `deny` and `resume` print one JSON event per line on stdout and end with `{"type":"result","execution":…}` |
 
-Progress and messages go to **stderr**; the answer goes to **stdout**, so `zorix run … | next-command` receives only the answer.
+Progress and messages go to **stderr**; the answer goes to **stdout**, so `ranzip run … | next-command` receives only the answer.
 
 ## Commands
 
-### `zorix run <PROMPT>`
+### `ranzip run <PROMPT>`
 
 Starts an activity and follows it until it finishes, needs you, or you press Ctrl-C.
 
@@ -41,46 +41,46 @@ Starts an activity and follows it until it finishes, needs you, or you press Ctr
 | `--idempotency-key KEY` | Running again with the same key returns the same execution instead of making a new one |
 | `--attach FILE` | Give the run a file to read: text, code, HTML or a PDF (a scan too, when [reading scans](knowledge.md#reading-scans) is on). Repeat for more, up to ten. The file is data, adds no permission, and is read before the run exists: a private name (`.env`, keys), a credentials folder, more than 1 MB of text (25 MB for a PDF) or a file that cannot be read stops it with the file named ([ADR-0049](adr/0049-files-attached-to-a-run.md)) |
 
-Ctrl-C **pauses** at the next step (continue with `zorix resume`). A second Ctrl-C stops at once; continue later with `zorix recover`.
+Ctrl-C **pauses** at the next step (continue with `ranzip resume`). A second Ctrl-C stops at once; continue later with `ranzip recover`.
 
 **As an agent.** `--agent NAME` runs the prompt as an [agent](agents.md): it brings its instructions, skills, tools, access and memory.
 The other flags only **narrow** it: an `--allow…` flag keeps what both the agent and the flag allow, `--max-…` flags take the smaller limit,
 `--no-memory` and friends switch memory off. `--agent-version N` picks a version, `--input JSON` sends data with the prompt, and `--model`
-must be one the agent may use. `--instructions` cannot be combined with it. The version is printed (`zorix: calc v2`) and shown by `zorix show`.
+must be one the agent may use. `--instructions` cannot be combined with it. The version is printed (`ranzip: calc v2`) and shown by `ranzip show`.
 
 **As a team.** `--team NAME` runs the team's lead and lets it ask the members (not together with `--agent`). While the run waits for the agents it asked, `--approve ask` answers
 their approvals in the same terminal, and the progress of each sub-run is printed under its agent with `↳`. Without `ask`, a run whose sub-run needs a person exits with code 3 and says
-`zorix approve ROOT`.
+`ranzip approve ROOT`.
 
-### `zorix assistant <PROMPT> [--conversation ID] [--model M] [--local-only] [--attach FILE]`
+### `ranzip assistant <PROMPT> [--conversation ID] [--model M] [--local-only] [--attach FILE]`
 
-Asks the built-in assistant. It reads your ZORIX (agents, teams, workflows, projects, tasks, workers, integrations,
+Asks the built-in assistant. It reads your Ranzip (agents, teams, workflows, projects, tasks, workers, integrations,
 runs and memory) and cannot change anything: what would change something comes back as a **plan**, printed after the
 answer, that waits for you. The answer goes to standard output; progress and the plan go to standard error. With
 `--json` each line is one value, and a proposed plan is a line of type `plan`. `--conversation` goes on with an earlier
 question, to ask for changes to a plan, for example. The model is `--model`, else the `assistant.model` setting, else the
 `default` alias. `--attach` and `--idempotency-key` work as for `run`.
 
-### `zorix plan list [--conversation ID] [--open]` and `zorix plan show <ID>`
+### `ranzip plan list [--conversation ID] [--open]` and `ranzip plan show <ID>`
 
 `list` shows plans, newest first. `show` prints everything a plan would do, to standard output: every field of every step, with a step that
 points at another named by the number on the screen; the whole definition a ready-made agent or workflow brings, skills
 included; the stored definition of a workflow a step publishes, turns on or runs; why a step asks again; and which steps
-of a published workflow act without asking. ZORIX breaks the lines itself, writes out the characters that could draw on
+of a published workflow act without asking. Ranzip breaks the lines itself, writes out the characters that could draw on
 the terminal, hide or reorder text, and counts long runs of blanks and of one repeated line instead of printing them (it
 writes for a terminal of 80 columns or more). Both commands only read, so
 they work while the app is open.
 
-### `zorix plan approve <ID> [--no-wait]`, `reject <ID>` and `stop <ID>`
+### `ranzip plan approve <ID> [--no-wait]`, `reject <ID>` and `stop <ID>`
 
 `approve` shows the plan, then a line for each step and any plan of the same conversation that approving it would end,
 asks, and applies what you approved, bound to the fingerprint of exactly what was shown. It needs **you at a terminal**,
 reading and typing: there is no `--yes`, and a pipe or a script is refused. The runs this answer starts are followed
-until they end, unless `--no-wait` is given; those still going afterwards continue with `zorix recover`. `reject` refuses
+until they end, unless `--no-wait` is given; those still going afterwards continue with `ranzip recover`. `reject` refuses
 a proposed plan and `stop` ends one that is being applied; neither needs a terminal. Like every command that writes, they
 need the data folder to themselves: while the app is open, answer or stop the plan there.
 
-### `zorix plan step approve <ID> <STEP>` and `zorix plan step refuse <ID> <STEP>`
+### `ranzip plan step approve <ID> <STEP>` and `ranzip plan step refuse <ID> <STEP>`
 
 Approving a plan does not cover its sensitive steps: deleting, widening what an agent may reach or do, connecting,
 spending, unattended triggers, a worker's autonomy or budget. Each waits for its own answer, numbered as `plan show`
@@ -92,88 +92,88 @@ it started failed or the command was refused, 4 when it was stopped while being 
 it was following (Ctrl-C). `reject` and `stop` exit 0
 when they did what you asked.
 
-### `zorix work`
+### `ranzip work`
 
 Work the agents do in rounds, inside an envelope a person approved ([work](work.md)). Work starts from a plan step the [assistant](assistant.md) proposes; these commands read it and
 keep it going.
 
 | Command | What it does |
 |---|---|
-| `zorix work list [--open] [--conversation ID]` | Work, newest first, with state, rounds and money spent. |
-| `zorix work show <ID>` | Where it stands, what it spent and what is left, the envelope, rounds, activities, problems, questions and what it handed over. What a model wrote is shown on one line. |
-| `zorix work continue <ID> [--wait] [--model M]` | Goes on from where it stopped, also after a pause, a stop or a failure. `--wait` keeps the rounds moving here until it is over or needs you (exit 0 done, 1 failed, 3 waiting for you, 4 stopped, 5 paused). |
-| `zorix work pause <ID>` and `zorix work stop <ID>` | End the round that is going. A stop keeps the copy. |
-| `zorix work extend <ID> --envelope FILE [--wait]` | Widens the envelope from a JSON file, after showing the one it has and the one it would have. **Needs you at a terminal**; no `--yes`. |
-| `zorix work answer <ID> <QUESTION> "<TEXT>"` | Answers a question the work asked, after showing it. **Needs you at a terminal**; no `--yes`. |
-| `zorix work diff <ID> [FILE]` | The files it changed, or the patch of one. |
-| `zorix work deliver <ID>` | Adds its branch to your repository as a new branch, after showing what was handed over and what proved it. Nothing is merged or pushed. **Needs you at a terminal.** |
-| `zorix work discard <ID>` | Deletes the copy of the repository and what builds made there; the record stays. **Needs you at a terminal.** |
+| `ranzip work list [--open] [--conversation ID]` | Work, newest first, with state, rounds and money spent. |
+| `ranzip work show <ID>` | Where it stands, what it spent and what is left, the envelope, rounds, activities, problems, questions and what it handed over. What a model wrote is shown on one line. |
+| `ranzip work continue <ID> [--wait] [--model M]` | Goes on from where it stopped, also after a pause, a stop or a failure. `--wait` keeps the rounds moving here until it is over or needs you (exit 0 done, 1 failed, 3 waiting for you, 4 stopped, 5 paused). |
+| `ranzip work pause <ID>` and `ranzip work stop <ID>` | End the round that is going. A stop keeps the copy. |
+| `ranzip work extend <ID> --envelope FILE [--wait]` | Widens the envelope from a JSON file, after showing the one it has and the one it would have. **Needs you at a terminal**; no `--yes`. |
+| `ranzip work answer <ID> <QUESTION> "<TEXT>"` | Answers a question the work asked, after showing it. **Needs you at a terminal**; no `--yes`. |
+| `ranzip work diff <ID> [FILE]` | The files it changed, or the patch of one. |
+| `ranzip work deliver <ID>` | Adds its branch to your repository as a new branch, after showing what was handed over and what proved it. Nothing is merged or pushed. **Needs you at a terminal.** |
+| `ranzip work discard <ID>` | Deletes the copy of the repository and what builds made there; the record stays. **Needs you at a terminal.** |
 
-### `zorix list [--state STATE] [--agent NAME] [--all] [--limit N]`
+### `ranzip list [--state STATE] [--agent NAME] [--all] [--limit N]`
 
 Executions, newest first. Only **root** runs are listed; `--all` adds the sub-runs (marked `↳`).
 
-### `zorix tree <ID>`
+### `ranzip tree <ID>`
 
 The tree the run belongs to, drawn from its top (any run in the tree will do): agent and version, state, steps, cost and the task. `--json` prints the executions.
 
-### `zorix team …`
+### `ranzip team …`
 
 `team list`, `show NAME`, `create NAME --lead AGENT [--member AGENT]… [--name N] [--description D]`, `edit NAME [--lead A] [--add-member A]… [--remove-member A]…`, `remove NAME --yes`, `export NAME [--version N] [-o FILE]`, `import FILE [--as NAME] [--accept-wider] [--note T]`, `versions NAME`, `diff NAME FROM TO`, `rollback NAME N`,
 `add --template research-desk` and `templates` ([teams](teams.md)). `approve` and `deny` take the root of a tree and answer the approval that waits anywhere below it.
 
-### `zorix replay <ID> --model MODEL [--tools recorded|live] [--then never|ask|yes|no]`
+### `ranzip replay <ID> --model MODEL [--tools recorded|live] [--then never|ask|yes|no]`
 
 Runs a **finished** execution again on another model: the same request, agent version, permissions, limits and recall. With
 `--tools recorded` (the default) tool results come from the original's record and nothing runs; `--tools live` runs them, asking
 again. Ends with a comparison of the two (model, state, steps, tool calls, tokens, cost; with `--json`, their answers too)
 ([ADR-0061](adr/0061-replaying-a-run.md)).
 
-### `zorix eval collect <RUN> [--wait]`
+### `ranzip eval collect <RUN> [--wait]`
 
 Fetches the verdicts of a run judged in a batch ([evals](evals.md#judging-in-a-batch)); `eval run --batch` makes such a run.
 
-### `zorix eval suite <FILE> [--model M] [--baseline F] [--write-baseline F] [--max-drop D]`
+### `ranzip eval suite <FILE> [--model M] [--baseline F] [--write-baseline F] [--max-drop D]`
 
 Runs the cases of the agents a suite file names, and with a baseline fails only for what got worse ([evals](evals.md#suites-and-regressions)).
 
-### `zorix show <ID> [--context]`
+### `ranzip show <ID> [--context]`
 
 Model, steps, tool calls with timings, usage, pending approvals, failure or result. `--context` adds what memory put into the run (facts, earlier exchanges, document pieces with their sources, which search found each) and what each part of the first request cost in tokens. `--json` prints `{summary, execution, approvals, context}` (`context` is `null` without `--context`).
 
-### `zorix events <ID> [--follow] [--after SEQ]`
+### `ranzip events <ID> [--follow] [--after SEQ]`
 
 The recorded events. `--follow` keeps printing until the execution finishes, waits for approval or pauses. It only reads
-the store, so it works while another ZORIX program is running.
+the store, so it works while another Ranzip program is running.
 
-### `zorix approve <ID> [APPROVAL] [--note TEXT] [--remember]` and `zorix deny …`
+### `ranzip approve <ID> [APPROVAL] [--note TEXT] [--remember]` and `ranzip deny …`
 
 Answer the pending approval (the id is optional when there is exactly one), then follow the execution. They show what is
 being decided. `--then ask|never|yes|no` says what to do if the run asks for something else afterwards (default `never`).
 `--remember` (`approve` only) also [stops asking about that tool](permissions.md#approve-and-do-not-ask-again) and saves it to
 the agent; when a run asks on the terminal, answering `a` does the same. It is refused where it would change nothing.
 
-### `zorix cancel <ID> [--reason TEXT]`
+### `ranzip cancel <ID> [--reason TEXT]`
 
-### `zorix conversation list --agent NAME | rename ID [NAME] [--reset] | delete …`
+### `ranzip conversation list --agent NAME | rename ID [NAME] [--reset] | delete …`
 
 `list` shows an agent's conversations, newest first (`--limit`, 1 to 500). `rename` gives one a name of at most 80 characters on
 one line; `--reset` shows its first message again. `delete ID…` deletes every run of the conversations (with `--agent`, only what
 that agent ran in them), and `delete --all --agent NAME --yes` every conversation of the agent. `--stop` cancels what is still
-going first, and `--forget-learned` also forgets what was remembered from those runs. Runs are deleted as `zorix delete` does it.
+going first, and `--forget-learned` also forgets what was remembered from those runs. Runs are deleted as `ranzip delete` does it.
 
-### `zorix delete <ID>… [--stop]` and `zorix delete --finished --yes`
+### `ranzip delete <ID>… [--stop]` and `ranzip delete --finished --yes`
 
 Deletes runs, each with everything it started: what they asked, read and answered goes for good, and only when they were and what they
 cost stay, so spend and budgets do not change ([deleting runs](persistence.md#deleting-runs)). A run that is still going is left unless
 you add `--stop`, which cancels it first. `--finished` deletes every finished run and needs `--yes`. A run that is left is named with
 the reason, and the command then exits 1. `--json` prints what was deleted and what was kept.
 
-### `zorix resume <ID>`
+### `ranzip resume <ID>`
 
 Continue a paused execution and follow it.
 
-### `zorix recover [--no-wait]`
+### `ranzip recover [--no-wait]`
 
 Continue executions that a crash or a closed terminal left in the middle of a step. Executions whose last tool call may
 not be repeated are put in `waiting_for_approval` with an explanation. Plans of the assistant that a person approved and
@@ -181,12 +181,12 @@ that were being applied are taken up again; a step that may already have happene
 A plan that only waits for you is left as it is. The command exits 1 when a plan fails or cannot be taken up, and says
 which; `--json` lists them under `plans` and `plans_not_taken_up`. See [persistence](persistence.md#recovery).
 
-### `zorix models [--available] [enable <PROVIDER/MODEL> | disable <PROVIDER/MODEL>]`
+### `ranzip models [--available] [enable <PROVIDER/MODEL> | disable <PROVIDER/MODEL>]`
 
-Lists the models ZORIX knows, with context window, capabilities and price. `--available` first asks each provider that has
+Lists the models Ranzip knows, with context window, capabilities and price. `--available` first asks each provider that has
 a key (or runs here) what it offers. `disable` keeps a model out of routes and out of reach by name; `enable` allows it again.
 
-### `zorix provider connect <SERVICE> …`
+### `ranzip provider connect <SERVICE> …`
 
 Connects to a service by name: builds the provider from the [catalogue](connections.md#what-is-in-the-catalogue-and-what-is-not), makes an
 account by the method chosen and writes the provider to `providers.toml`. Nothing is written if anything is refused. The secret is
@@ -194,7 +194,7 @@ read from a hidden prompt or from the first line of standard input (`--stdin`), 
 
 | Option | Meaning |
 |---|---|
-| `<SERVICE>` | An id from `zorix provider catalogue`, or `claude-code`, `ollama`, `lmstudio`, `vllm` |
+| `<SERVICE>` | An id from `ranzip provider catalogue`, or `claude-code`, `ollama`, `lmstudio`, `vllm` |
 | `--name <NAME>` | The provider's name in model names (default: the service's id) |
 | `--label <LABEL>` | The account's label (default `default`) |
 | `--method <M>` | `key` (default), `env`, `command`, `entra`, `azure-cli`, `aws-keys`, `aws-profile`, `aws-sso`, `aws-web-identity`, `google` |
@@ -210,39 +210,39 @@ read from a hidden prompt or from the first line of standard input (`--stdin`), 
 
 A command or a program is **shown and approved first**; with no terminal and no `--yes` the answer is no.
 
-### `zorix provider accounts [PROVIDER] | use <ACCOUNT> | rename <ACCOUNT> <LABEL> | disconnect <ACCOUNT>`
+### `ranzip provider accounts [PROVIDER] | use <ACCOUNT> | rename <ACCOUNT> <LABEL> | disconnect <ACCOUNT>`
 
 `accounts` lists them (`*` marks the one in use; `--json` for scripts). An account is named by its id or as `provider/label`.
 `disconnect` removes the account and its secret.
 
-### `zorix provider catalogue [SEARCH] [--update [--check] [--yes]]`
+### `ranzip provider catalogue [SEARCH] [--update [--check] [--yes]]`
 
 Lists the services of the catalogue whose id or name contains the search, with their protocol, how many models they have and
 whether this version can connect to them. `--update` downloads a newer catalogue, checks it and shows what changes; `--check` stops
 there, `--yes` keeps it without asking.
 
-### `zorix provider remove <NAME> [--yes]`
+### `ranzip provider remove <NAME> [--yes]`
 
 Removes a provider with its accounts, keys and the routes and aliases that only pointed at it, after saying what goes and which
 agents use it. With no terminal to ask on, nothing is removed without `--yes`. See [removing a provider](connections.md#removing-a-provider).
 
-### `zorix provider enable <NAME> | disable <NAME> | detect [--add]`
+### `ranzip provider enable <NAME> | disable <NAME> | detect [--add]`
 
 `enable` and `disable` turn a provider on and off; `enable` also brings back a built-in provider that was removed. `detect` asks the usual ports of Ollama, LM Studio and vLLM on this computer and
 `--add` writes what answered to `providers.toml`.
 
-### `zorix provider list | set-key <NAME> [--stdin] | remove-key <NAME> | test <NAME>`
+### `ranzip provider list | set-key <NAME> [--stdin] | remove-key <NAME> | test <NAME>`
 
 `list` shows each provider, cloud or local, and whether it has a key. `set-key` stores a key in the system keychain, read
 from a hidden prompt (or one line of stdin with `--stdin`); it is never taken from an argument and never printed.
 `test` asks the provider for its models: it checks the key and the connection and sends no conversation. See
 [credentials](providers.md#credentials).
 
-### `zorix route list`
+### `ranzip route list`
 
 Shows the aliases and routes from `providers.toml`.
 
-### `zorix memory …`
+### `ranzip memory …`
 
 `list [--scope global|project:<folder>|conversation:<id>] [--all]`, `add <TEXT> [--kind fact|preference|learning] [--scope …] [--subject S] [--until YYYY-MM-DD]`,
 `edit <ID> [--text T] [--subject S] [--until D | --no-until] [--scope …]`, `confirm <ID>`, `forget <ID>… [--yes]`,
@@ -254,7 +254,7 @@ Shows the aliases and routes from `providers.toml`.
 Text that looks like a credential is refused. `forget` asks unless `--yes` is given, and refuses to run without a terminal; with
 several ids, one that does not exist means nothing is deleted. See [memory](memory.md).
 
-### `zorix agent …`, `zorix skill …`, `zorix eval …`
+### `ranzip agent …`, `ranzip skill …`, `ranzip eval …`
 
 Agents ([agents](agents.md)): `agent list [--all]`, `show NAME [--version N]`, `create NAME [--from-file F | --instructions T …]` (also `new`; a name that is taken is refused),
 `draft "WHAT IT IS FOR" [--model M] [--local-only]` (a model [drafts an agent](agents.md#make-one) and prints it as an agent file;
@@ -276,50 +276,50 @@ Evaluations ([evals](evals.md)): `eval add AGENT FILE.json`, `list AGENT`, `remo
 `run-delete RUN --yes` (the evaluation run and the runs its cases made; what they cost stays).
 These take the data-folder lock only for `eval run` and `eval run-delete`; the rest work while the desktop app is open.
 
-### `zorix knowledge …`
+### `ranzip knowledge …`
 
 `add <DIR> [--project <folder> | --global] [--include GLOB] [--exclude GLOB] [--auto-sync] [--no-sync]`, `list`, `sync [<FOLDER>]`,
 `files <FOLDER> [--failed]`, `remove <FOLDER>`, `search <QUERY>` and `watch [<FOLDER>]` (keeps the folders marked with `add --watch` up to date until Ctrl-C). A folder is named by its path or the start of its id. Ctrl-C during a sync
 stops it between files and exits with code 4; what was done stays indexed. See [knowledge](knowledge.md).
 
-### `zorix run --estimate`
+### `ranzip run --estimate`
 
 Say what the run would probably cost and how long it would take, without starting it: the median of your last similar runs (same agent and model), or a rough guess when there are fewer than three.
 `--json` prints the numbers. With `--attach` it counts the files too (by their size; nothing is read). It needs no lock, so it works while the app is open. `--max-cost USD` limits what a run may spend (a model with no known price cannot keep it, and the run is refused).
 
-### `zorix embeddings …`
+### `ranzip embeddings …`
 
 `show`, `models`, `set <PROVIDER/MODEL> [--dims N] [--cloud]`, `off`, `test` and `reembed`. A cloud provider needs `--cloud`: your text is sent to it.
 
-### `zorix settings …`
+### `ranzip settings …`
 
 `show` and `set <KEY> <VALUE>`. The keys are `context.summaries` (on or off), `retention.days` (a number of days from 1 to 3650, or `off` to keep runs for ever), `retention.mode` (`compact` or `delete`), `telemetry.endpoint` (an `https://` address, or `http://` for a collector on this computer, or `off`), `telemetry.header` (`Name: value`, kept in the system keychain, or `off`), `knowledge.ocr` (on or off; turning it on downloads the two OCR models once and checks them before the setting is saved, see [reading scans](knowledge.md#reading-scans)), `assistant.model` (a model, or `off` for the default), `assistant.max_steps` (1 to 100 model steps for one answer of the assistant) and `assistant.max_cost` (dollars for one answer, or `off`). A value that makes no sense is refused with a sentence and changes nothing. `--json` on `show` prints the whole record.
 
-### `zorix retention …`
+### `ranzip retention …`
 
 `show` says what a pass would do with the current settings; `run [--dry-run]` does it now (without `--dry-run` it holds the data-folder lock). Retention is off until `retention.days` is set. See [persistence](persistence.md#retention).
 
-### `zorix workflow …`, `zorix serve`
+### `ranzip workflow …`, `ranzip serve`
 
 Workflows: list, show, create, edit, import, export, versions, diff, publish, rollback, enable, disable, remove, run, runs, run-show, cancel, run-delete, waits, answer, webhook, templates and add.
 
 `workflow remove NAME --yes [--stop]` deletes a workflow with its versions and runs and what they ran; `workflow run-delete RUN --yes [--stop]` deletes one run. What they cost stays counted. Nothing goes while a run is still going unless `--stop` cancels it first.
 `serve` runs schedules, events and (with `--webhooks` or `--bind`) webhooks until Ctrl-C. See [workflows](workflows.md#the-command-line).
 
-### `zorix project …`, `zorix task …`
+### `ranzip project …`, `ranzip task …`
 
 Projects: list, create, show, edit, lanes, export, import, archive, restore, remove and ask. Tasks: list, add, show, edit, move, restart, comment, link, deliver, remove and history. `task move` to *In progress*,
 `task restart` and `project ask` start a run and follow it (exit 3 when it waits for a person); the rest needs no engine. See [projects](projects.md#the-command-line).
 
-### `zorix org …`, `zorix worker …`
+### `ranzip org …`, `ranzip worker …`
 
 The workforce: `org show`, `settings`, `dept add|edit|remove`, `export [--out FILE]`, `import FILE [--apply]`, `activity` and `notices`;
 `worker list`, `hire` (`--team` for a team), `show`, `edit`, `level`, `fire`, `schedule`, `plan` and `report`. `worker plan` and `report` start a
 run and follow it (exit 3 when it waits for a person); the rest needs no engine. See [workforce](workforce.md#the-command-line).
 
-### `zorix mcp …`
+### `ranzip mcp …`
 
-Connect ZORIX to [MCP servers](mcp.md), or serve ZORIX over MCP.
+Connect Ranzip to [MCP servers](mcp.md), or serve Ranzip over MCP.
 
 | Command | What it does |
 |---|---|
@@ -336,27 +336,27 @@ Connect ZORIX to [MCP servers](mcp.md), or serve ZORIX over MCP.
 | `mcp logs <NAME>` | Start briefly and show what the server wrote on its error stream |
 | `mcp sandbox <name> [--mode native\|off] [--network on\|off] [--folder DIR] [--folder-write DIR] [--clear-folders]` | Show or choose how a local server is sandboxed ([MCP](mcp.md#the-sandbox-of-a-local-server)) |
 | `mcp doctor` | What a sandboxed server is kept from on this computer |
-| `mcp serve [--allow-runs] [--allow-approvals] [--allow-read-runs] [--allow-assistant] [--project DIR] [--model M] [--allow TOOL] [--allow-read P] [--allow-write P]` | Serve ZORIX over MCP on standard input and output. Read-only unless `--allow-runs` |
+| `mcp serve [--allow-runs] [--allow-approvals] [--allow-read-runs] [--allow-assistant] [--project DIR] [--model M] [--allow TOOL] [--allow-read P] [--allow-write P]` | Serve Ranzip over MCP on standard input and output. Read-only unless `--allow-runs` |
 
 `mcp serve` and the commands that only read (`mcp list`, `show`, `catalog`) take no lock.
 
-### `zorix connect …`
+### `ranzip connect …`
 
 `connect add github|gitlab|jira|slack|discord|postgres|sqlite|http|webhook <NAME> …`, `connect list`, `connect test <NAME>`,
 `connect remove <NAME>`. See [integrations](integrations.md) for each kind's options. `github`, `gitlab` and `jira` also take `--oauth [--client-id ID] [--client-secret-env VAR]` to [sign in](integrations.md#signing-in-instead-of-pasting-a-token). Secrets come from `--secret-env VAR`,
 `--secret-stdin` or a hidden prompt, never from an argument. A webhook without a key gets one, shown once.
 
-### `zorix sandbox status | install python`
+### `ranzip sandbox status | install python`
 
 What the [code sandbox](sandbox.md) can run, and downloading CPython for it (about 26 MB, checked against a fixed checksum).
 
-### `zorix calibration`
+### `ranzip calibration`
 
 Shows the factor learned for each model (how many real tokens an estimated token is worth) and how many samples it rests on.
 
-### `zorix tools`
+### `ranzip tools`
 
-Lists the tools ZORIX has (built in, memory, the native integrations and the sandbox), where each comes from and how careful it is. MCP tools appear in the app and in a run once a server is running. `zorix data-dir` prints the data folder.
+Lists the tools Ranzip has (built in, memory, the native integrations and the sandbox), where each comes from and how careful it is. MCP tools appear in the app and in a run once a server is running. `ranzip data-dir` prints the data folder.
 
 ## Exit codes
 
@@ -374,5 +374,5 @@ Lists the tools ZORIX has (built in, memory, the native integrations and the san
 
 Commands that run work (`run`, `approve`, `deny`, `resume`, `cancel`, `recover`, `assistant`, `plan approve`, `plan reject`,
 `plan stop`, `plan step …`) lock the data folder. If another
-ZORIX program (the desktop app, another terminal) holds it, they fail with *"Another ZORIX program is using the data
+Ranzip program (the desktop app, another terminal) holds it, they fail with *"Another Ranzip program is using the data
 folder"*. Commands that change integrations (`mcp add`, `enable`, `review`, `tools`, `login`, `connect add`, `sandbox install`…) lock it too. Reading commands (`list`, `show`, `events`, `tools`, `mcp list`, `mcp catalog`, `connect list`, `plan list`, `plan show`) and `mcp serve` without `--allow-runs` never lock.

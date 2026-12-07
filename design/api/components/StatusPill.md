@@ -3,16 +3,16 @@
 
 The state of a server, integration or service: a dot, a word, a pulse while something is happening.
 
-`Zorix.StatusPill` · Status
+`Ranzip.StatusPill` · Status
 
 ## Use
 
 ```jsx
-<Zorix.StatusPill status={…} />
+<Ranzip.StatusPill status={…} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.StatusPill" status="{{…}}"></x-import>
+<x-import component-from-global-scope="Ranzip.StatusPill" status="{{…}}"></x-import>
 ```
 
 ## Props (StatusPillProps)

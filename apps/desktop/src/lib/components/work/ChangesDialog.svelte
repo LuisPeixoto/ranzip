@@ -6,7 +6,7 @@
   import { Button, CodeBlock, Modal, Spinner } from "../../ui/index.ts";
   import { onOpen } from "../../ui/onOpen.svelte.ts";
 
-  /** What the work changed, file by file, and the patch of the file a person opens. Read from the copy by ZORIX, never from what an
+  /** What the work changed, file by file, and the patch of the file a person opens. Read from the copy by Ranzip, never from what an
    * agent said it did. */
   let { open = $bindable(false), id, title }: { open?: boolean; id: string; title: string } = $props();
 

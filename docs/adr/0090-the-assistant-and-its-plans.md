@@ -5,7 +5,7 @@ Status: accepted (Phase 18). Builds on [ADR-0052](0052-runs-and-approvals-over-m
 
 ## Context
 
-ZORIX had tools for everything: agents, teams, workflows, projects, workers, integrations, memory. A person set them up screen by
+Ranzip had tools for everything: agents, teams, workflows, projects, workers, integrations, memory. A person set them up screen by
 screen. Phase 18 puts a conversation on top: say what you want, and it is arranged. A model that can create agents, give them access,
 connect services and start runs is also the most dangerous thing the product could contain, because what it reads (the instructions of an
 agent, a task, the answer of a run, a web page) is text that anyone may have written, and a model cannot tell that text from the person.
@@ -18,14 +18,14 @@ can read as one whole, and that the platform then applies without the model.
 
 **The assistant reads freely and writes only through a plan a person approved.**
 
-- The assistant is a built-in agent whose instructions and tools are written in code (`zorix-assistant`). A person chooses its model and
+- The assistant is a built-in agent whose instructions and tools are written in code (`ranzip-assistant`). A person chooses its model and
   the limits of one answer (Settings › Assistant). Its tools are fixed: **read tools** over every area, `memory.search`,
   `knowledge.search` and `plan.propose`. It has **no tool that writes**, so no text it reads can change anything by itself.
   The tools that agents read tasks with are not among its tools, because they bring the board up to date first, which can start a run.
 - A **plan** is a list of 1 to 60 steps. A step is a variant of the closed enum `Operation` (create, update, archive and delete agents,
   teams, workflows and tasks; projects; workers; a catalogue MCP server; a fact to remember; a run; "needs you"). A step may point at an
   earlier step's result (`{"step": n}`), resolved when it is applied. The plan is validated, stored with a canonical SHA-256 and shown to
-  the person, with its text written by ZORIX from the structured step, never taken from the model's prose.
+  the person, with its text written by Ranzip from the structured step, never taken from the model's prose.
 - **Only a person approves.** `Decision {approve, hash, by, automatic}` is refused when it is automatic, when `by` is empty or when the hash is
   not the plan's. The desktop answers from a click that carries the hash on screen; the command line needs a terminal and has no `--yes`; MCP
   needs `--allow-approvals` and asks the person through the client with the whole plan ([ADR-0052](0052-runs-and-approvals-over-mcp.md)).
@@ -38,12 +38,12 @@ can read as one whole, and that the platform then applies without the model.
   does not cover it. A template that brings access or a level asks as if it were written out.
 - **Not recreating what exists.** `plan.propose` refuses to make what already exists (same slug or key) and says to use an `update_*` or to
   list it as reused. The plan shows what it reuses.
-- **What ZORIX cannot do** goes in the plan as text (`not_possible`), never as a control. Secrets never pass through the model: a missing
+- **What Ranzip cannot do** goes in the plan as text (`not_possible`), never as a control. Secrets never pass through the model: a missing
   sign-in becomes a "needs you" step with a button to the right screen.
 - One plan is open per conversation. A new proposal in it marks the old one *replaced*, and approving one that was replaced is refused.
 - **Interfaces.** Desktop: the Assistant screen (the start screen), the panel on ⌘J, plans and steps in the Inbox. Command line:
-  `zorix assistant`, `zorix plan …`. MCP (`--allow-assistant`): `zorix.assistant`, `zorix.plans`, `zorix.answer_plan`. All are thin
-  over `zorix-assistant`.
+  `ranzip assistant`, `ranzip plan …`. MCP (`--allow-assistant`): `ranzip.assistant`, `ranzip.plans`, `ranzip.answer_plan`. All are thin
+  over `ranzip-assistant`.
 - Plans live in the `plans` table (schema 26): the whole plan as JSON with its status, a revision for optimistic writes, and indexes by
   conversation and status.
 
@@ -55,10 +55,10 @@ Reviewed as the guidelines ask for anything touching permissions, tools, agents,
 - **Injection.** The assistant has no write tool, so an instruction planted in an agent's description, a task, an answer or a web page can
   at most make it *propose* something, which a person reads in full. Text from people and tools reaches it wrapped as untrusted data, and the
   screen it is told about is a name and an id, never text from the screen. Tried: planted instructions in each place and a model that obeys
-  them (`crates/zorix-assistant/tests/scenarios.rs`).
+  them (`crates/ranzip-assistant/tests/scenarios.rs`).
 - **Approval cannot be forged.** Automatic, anonymous, wrong-hash and stale (replaced) decisions are refused by the model of the plan itself,
   not by each interface, so a new interface cannot forget the check. The assistant has no tool to decide. Through MCP the client's word is
-  not the person's: `zorix.answer_plan` exists only with `--allow-approvals`, asks the person with the whole plan, and a plan longer than 4,000
+  not the person's: `ranzip.answer_plan` exists only with `--allow-approvals`, asks the person with the whole plan, and a plan longer than 4,000
   characters can only be refused there; sensitive steps are never approved through MCP.
 - **What is approved is what was shown.** The hash covers every field of every step. The text that describes a step is built from the
   structured step, and control, hidden and reordering characters are written out in the terminal and in MCP questions, so a step cannot
@@ -95,10 +95,10 @@ These were found in review and chosen, not forgotten. The ones with a gap carry 
 
 ### Not verified, each in an issue
 
-- A real model has not driven the five examples ([#161](https://github.com/LuisPeixoto/zorix/issues/161)); the tests use scripted models.
-- ⌘J on Windows ([#159](https://github.com/LuisPeixoto/zorix/issues/159)), the panel in an end-to-end scenario
-  ([#158](https://github.com/LuisPeixoto/zorix/issues/158)) and 960 × 600 in every language ([#162](https://github.com/LuisPeixoto/zorix/issues/162)).
-- The list of conversations reads the newest 500 runs ([#160](https://github.com/LuisPeixoto/zorix/issues/160)).
+- A real model has not driven the five examples ([#161](https://github.com/LuisPeixoto/ranzip/issues/161)); the tests use scripted models.
+- ⌘J on Windows ([#159](https://github.com/LuisPeixoto/ranzip/issues/159)), the panel in an end-to-end scenario
+  ([#158](https://github.com/LuisPeixoto/ranzip/issues/158)) and 960 × 600 in every language ([#162](https://github.com/LuisPeixoto/ranzip/issues/162)).
+- The list of conversations reads the newest 500 runs ([#160](https://github.com/LuisPeixoto/ranzip/issues/160)).
 
 ## Consequences
 

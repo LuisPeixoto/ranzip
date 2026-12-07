@@ -1,4 +1,4 @@
-# Agents, skills and evaluations: what exists and what ZORIX takes
+# Agents, skills and evaluations: what exists and what Ranzip takes
 
 Research for Phase 5 (agents). Checked on 2026-11-19. Items marked *verified* were read from the source that day; the rest is
 from public documentation as understood, and is marked so where it matters.
@@ -21,10 +21,10 @@ Progressive disclosure is part of the format: about 100 tokens of metadata per s
 under 500 lines recommended) when the skill is activated, and other files only when needed. File references are relative to
 the skill root and one level deep. There is a reference validator, `skills-ref validate`.
 
-What ZORIX takes: all of it. It is stricter in two places: names are ASCII only (so they are safe in tool arguments, paths and
-hashes), and `allowed-tools` is shown to the person but never turned into a grant (ZORIX's grants are the only permission).
+What Ranzip takes: all of it. It is stricter in two places: names are ASCII only (so they are safe in tool arguments, paths and
+hashes), and `allowed-tools` is shown to the person but never turned into a grant (Ranzip's grants are the only permission).
 
-What the format leaves open, and ZORIX decides: how a script is run. Published skills often assume a shell and `pip`. ZORIX runs
+What the format leaves open, and Ranzip decides: how a script is run. Published skills often assume a shell and `pip`. Ranzip runs
 scripts only in its WebAssembly sandbox (no network, no packages beyond the standard library), says so when a script cannot
 run, and never runs one anywhere else.
 
@@ -32,17 +32,17 @@ run, and never runs one anywhere else.
 
 From public documentation, not re-verified today.
 
-| System | The agent is… | Notes for ZORIX |
+| System | The agent is… | Notes for Ranzip |
 |---|---|---|
-| OpenAI Assistants and GPTs | A named configuration: instructions, model, tools, files; versions were not first-class | The picker and the card gallery are familiar; ZORIX adds immutable versions and per-run version recording |
-| Claude Code subagents | A Markdown file with YAML frontmatter (name, description, tools, model) and the prompt as the body | The same file shape ZORIX uses for export and import, so agents are reviewable in git |
+| OpenAI Assistants and GPTs | A named configuration: instructions, model, tools, files; versions were not first-class | The picker and the card gallery are familiar; Ranzip adds immutable versions and per-run version recording |
+| Claude Code subagents | A Markdown file with YAML frontmatter (name, description, tools, model) and the prompt as the body | The same file shape Ranzip uses for export and import, so agents are reviewable in git |
 | Claude skills | The Agent Skills format above | Adopted as is |
 | CrewAI | A role, a goal and a backstory plus tools; a crew coordinates agents | Role-play fields add little; instructions cover them. Coordination is Phase 6 |
-| LangGraph | A graph of nodes, with state and checkpoints | ZORIX already checkpoints; graphs belong to workflows (Phase 7) |
+| LangGraph | A graph of nodes, with state and checkpoints | Ranzip already checkpoints; graphs belong to workflows (Phase 7) |
 | Google ADK | Agent classes in code, with sub-agents | Code-defined agents do not fit a person editing in an app |
 
 The common core is small: **identity, instructions, tools, model, and optionally files or skills**. What is rare, and what
-ZORIX adds because it is a harness: grants and limits that bound the agent, a model allow-list that fallbacks cannot escape,
+Ranzip adds because it is a harness: grants and limits that bound the agent, a model allow-list that fallbacks cannot escape,
 memory the agent owns but a person approves, immutable versions, and evaluations.
 
 ## Evaluating agents
@@ -50,7 +50,7 @@ memory the agent owns but a person approves, immutable versions, and evaluations
 Public tools such as promptfoo and OpenAI's evals describe a case as an input plus assertions: contains, regex, JSON
 schema, similarity, a model-graded rubric, cost and latency. Two lessons carry over. Deterministic assertions are cheap,
 repeatable and enough for most cases; a model judge is useful for style and relevance but must be optional, explicit about its
-model and cost, and treated as untrusted-input-consuming (the answer it grades can contain instructions). ZORIX adds checks
+model and cost, and treated as untrusted-input-consuming (the answer it grades can contain instructions). Ranzip adds checks
 only a harness can make: which **tools were used or forbidden**, steps and tool calls, and that **approvals are refused
 automatically** while an evaluation runs.
 
@@ -63,7 +63,7 @@ automatically** while an evaluation runs.
 | `yaml-rust2` | 0.13.0 | 2026-09 | Maintained; a pure parser with an event API |
 | `saphyr` | 0.3.4 | 2026-11 | The newer line of the same family; younger, fewer users |
 
-Choice: **`yaml-rust2`** through its event interface. ZORIX reads only a strict subset (scalars, lists, maps, folded and
+Choice: **`yaml-rust2`** through its event interface. Ranzip reads only a strict subset (scalars, lists, maps, folded and
 literal blocks) into `serde_json::Value`, and **refuses** anchors and aliases (they allow expansion attacks), documents larger
 than 16 KB and nesting deeper than 4. If `saphyr` matures it is a drop-in change behind the same function.
 
@@ -78,10 +78,10 @@ Strings of the shipped app (patterns only; no code or assets were taken):
   find them.
 - Skills and plugins are managed on one screen ("Customize › Skills") separate from chat.
 
-What ZORIX takes: confirm before import, say what will be stored and where, specific errors, a smaller cap (10 MB), and
+What Ranzip takes: confirm before import, say what will be stored and where, specific errors, a smaller cap (10 MB), and
 imported agents and skills grant nothing until a person attaches them to an agent.
 
-## What ZORIX decides
+## What Ranzip decides
 
 | Question | Decision | ADR |
 |---|---|---|

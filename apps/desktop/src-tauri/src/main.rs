@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    zorix_desktop_lib::run()
+    ranzip_desktop_lib::run()
 }

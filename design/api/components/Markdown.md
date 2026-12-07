@@ -3,16 +3,16 @@
 
 Model answers and instructions rendered as Markdown, with citations to documents.
 
-`Zorix.Markdown` · Data
+`Ranzip.Markdown` · Data
 
 ## Use
 
 ```jsx
-<Zorix.Markdown />
+<Ranzip.Markdown />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Markdown"></x-import>
+<x-import component-from-global-scope="Ranzip.Markdown"></x-import>
 ```
 
 ## Props (MarkdownProps)

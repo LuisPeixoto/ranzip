@@ -5,7 +5,7 @@ Status: accepted (Phase 15).
 ## Context
 
 Keys live in password managers and company vaults (`op read …`, `pass show …`, `aws configure export-credentials`). Asking a person to
-paste them into ZORIX defeats the point, but running a command to get one is running code, which this project treats with its own rules
+paste them into Ranzip defeats the point, but running a command to get one is running code, which this project treats with its own rules
 ([security, section 6](../engineering-guidelines.md#6-security-and-privacy)).
 
 ## Decision
@@ -16,7 +16,7 @@ paste them into ZORIX defeats the point, but running a command to get one is run
 - **The approval is for the exact arguments.** It is the SHA-256 of the argument list, length-prefixed so `["a b"]` and `["a","b"]`
   differ, kept per provider. Changing one character, or using the same command for another provider, asks again. An approval can be
   revoked; the account then stays and refuses to work until it is approved again.
-- **The command is shown before it runs**, in words that say what happens (whenever ZORIX needs the key, without a shell).
+- **The command is shown before it runs**, in words that say what happens (whenever Ranzip needs the key, without a shell).
 - **It runs bounded:** no shell, no input, a minimal environment (`PATH`, `HOME`, the user and locale variables, nothing else), a
   10-second timeout, at most 4 KiB of output, killed when the call ends. Only the first non-empty line is used and it must be a valid
   key; it never reaches a log, an event or an error. The key is kept in memory for five minutes so a vault is not asked for every call.

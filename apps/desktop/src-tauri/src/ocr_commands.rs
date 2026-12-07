@@ -1,11 +1,11 @@
 //! Reading scanned PDFs: the switch on the Documents screen. Turning it on downloads two small models once (with progress), checks them and loads
 //! the engine; only then is the setting saved, so it is never on without models. Turning it off unloads the engine and keeps the files.
 
+use ranzip_core::{MemoryStore, SettingsStore};
+use ranzip_hub::ocr;
 use serde::Serialize;
 use serde_json::json;
 use tauri::{AppHandle, Emitter, State};
-use zorix_core::{MemoryStore, SettingsStore};
-use zorix_hub::ocr;
 
 use crate::knowledge_commands::spawn_sync;
 use crate::state::{AppState, Services};

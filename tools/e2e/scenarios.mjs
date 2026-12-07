@@ -6,9 +6,9 @@ import { layoutProblems } from "./layout.mjs";
 import { containingText, sleep, withText } from "./webdriver.mjs";
 
 // The command line and the test MCP server the job builds, for scenarios that need data already there.
-const CLI = resolve(process.env.ZORIX_CLI ?? "target/debug/zorix");
-const FAKE_MCP = resolve(process.env.ZORIX_FAKE_MCP ?? "target/debug/zorix-fake-mcp");
-const zorix = (home, ...args) => execFileSync(CLI, ["--home", home, ...args], { env: { ...process.env, ZORIX_SECRETS: "env" }, stdio: "inherit" });
+const CLI = resolve(process.env.RANZIP_CLI ?? "target/debug/ranzip");
+const FAKE_MCP = resolve(process.env.RANZIP_FAKE_MCP ?? "target/debug/ranzip-fake-mcp");
+const ranzip = (home, ...args) => execFileSync(CLI, ["--home", home, ...args], { env: { ...process.env, RANZIP_SECRETS: "env" }, stdio: "inherit" });
 
 const nav = (label) => `//nav//button[contains(normalize-space(.), ${JSON.stringify(label)})]`;
 const title = (text) => `//h1[normalize-space(.)=${JSON.stringify(text)}]`;
@@ -128,7 +128,7 @@ export const scenarios = [
   {
     name: "a new local MCP server shows how it is sandboxed",
     setup(home) {
-      zorix(home, "mcp", "add", "probe", "--command", "some-server");
+      ranzip(home, "mcp", "add", "probe", "--command", "some-server");
     },
     async run(s) {
       await s.clickOn(nav("Integrations"));
@@ -140,12 +140,12 @@ export const scenarios = [
   {
     name: "what a server asks while its tool runs is answered in the run",
     setup(home) {
-      zorix(home, "mcp", "add", "fake", "--command", FAKE_MCP, "--arg=--era", "--arg=legacy", "--arg=--ask");
+      ranzip(home, "mcp", "add", "fake", "--command", FAKE_MCP, "--arg=--era", "--arg=legacy", "--arg=--ask");
       // The test server is the built binary, which a sandbox would not let run from here.
-      zorix(home, "mcp", "sandbox", "fake", "--mode", "off");
-      zorix(home, "mcp", "enable", "fake", "--yes");
-      zorix(home, "mcp", "tools", "fake");
-      zorix(home, "mcp", "review", "fake", "--approve", "echo");
+      ranzip(home, "mcp", "sandbox", "fake", "--mode", "off");
+      ranzip(home, "mcp", "enable", "fake", "--yes");
+      ranzip(home, "mcp", "tools", "fake");
+      ranzip(home, "mcp", "review", "fake", "--approve", "echo");
     },
     async run(s) {
       await s.clickOn(newRun);
@@ -171,7 +171,7 @@ export const scenarios = [
         if (send) {
           const [repo] = await s.find(`//label[normalize-space(.)="repo*" or normalize-space(.)="repo"]/following::input[1]`);
           if (repo) {
-            await s.type(repo, "zorix").catch(() => {});
+            await s.type(repo, "ranzip").catch(() => {});
             if (await press(send)) answered.add("question");
           }
         }
@@ -201,7 +201,7 @@ export const scenarios = [
   {
     name: "a team shows its versions and an agent's evaluations offer batch judging",
     setup(home) {
-      zorix(home, "team", "add", "--template", "research-desk");
+      ranzip(home, "team", "add", "--template", "research-desk");
     },
     async run(s) {
       await s.clickOn(nav("Teams"));
@@ -231,8 +231,8 @@ export const scenarios = [
   {
     name: "a board with its own lanes shows them and offers to edit them, and a project file can be imported",
     setup(home) {
-      zorix(home, "project", "create", "REL", "Release");
-      zorix(home, "project", "lanes", "REL", "--set", "Ideas:backlog", "--set", "Building:in-progress", "--set", "QA:review", "--set", "Shipped:done");
+      ranzip(home, "project", "create", "REL", "Release");
+      ranzip(home, "project", "lanes", "REL", "--set", "Ideas:backlog", "--set", "Building:in-progress", "--set", "QA:review", "--set", "Shipped:done");
     },
     async run(s) {
       await s.clickOn(nav("Projects"));
@@ -248,8 +248,8 @@ export const scenarios = [
   {
     name: "a worker is moved to another department from the keyboard, and an org chart can be imported",
     setup(home) {
-      zorix(home, "agent", "add", "--template", "researcher");
-      zorix(home, "worker", "hire", "researcher", "--role", "Analyst", "--dept", "operations");
+      ranzip(home, "agent", "add", "--template", "researcher");
+      ranzip(home, "worker", "hire", "researcher", "--role", "Analyst", "--dept", "operations");
     },
     async run(s) {
       await s.clickOn(nav("Workforce"));
@@ -287,8 +287,8 @@ export const scenarios = [
   {
     name: "a conversation with an agent is renamed and deleted from the chat",
     setup(home) {
-      zorix(home, "agent", "add", "--template", "writer");
-      zorix(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
+      ranzip(home, "agent", "add", "--template", "writer");
+      ranzip(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
     },
     async run(s) {
       await s.clickOn(nav("Agents"));
@@ -308,8 +308,8 @@ export const scenarios = [
   {
     name: "an archived agent is deleted from the gallery with its conversations",
     setup(home) {
-      zorix(home, "agent", "add", "--template", "writer");
-      zorix(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
+      ranzip(home, "agent", "add", "--template", "writer");
+      ranzip(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
     },
     async run(s) {
       await s.clickOn(nav("Agents"));
@@ -325,8 +325,8 @@ export const scenarios = [
   {
     name: "two memories are ticked and forgotten together",
     setup(home) {
-      zorix(home, "memory", "add", "Reviews go to Ana.");
-      zorix(home, "memory", "add", "Releases are on Tuesdays.");
+      ranzip(home, "memory", "add", "Reviews go to Ana.");
+      ranzip(home, "memory", "add", "Releases are on Tuesdays.");
     },
     async run(s) {
       await s.clickOn(nav("Memory"));
@@ -383,7 +383,7 @@ export const scenarios = [
   {
     name: "the workflow editor offers the steps for other workflows and tasks",
     setup(home) {
-      zorix(home, "project", "create", "OPS", "Operations");
+      ranzip(home, "project", "create", "OPS", "Operations");
     },
     async run(s) {
       await s.clickOn(nav("Workflows"));
@@ -418,21 +418,21 @@ export const scenarios = [
   {
     name: "every screen fits at the smallest, usual and wide windows, in every language",
     setup(home) {
-      zorix(home, "agent", "add", "--template", "writer");
-      zorix(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
+      ranzip(home, "agent", "add", "--template", "writer");
+      ranzip(home, "run", "Draft a note", "--agent", "writer", "--model", "demo", "--conversation", "notes");
       try {
         // It stops for an approval, which the command line reports as not finished.
-        zorix(home, "run", "What is 17*23 and save it as result", "--model", "demo", "--allow-all-tools");
+        ranzip(home, "run", "What is 17*23 and save it as result", "--model", "demo", "--allow-all-tools");
       } catch {}
-      zorix(home, "project", "create", "OPS", "Operations");
-      zorix(home, "task", "add", "OPS", "Triage the incident backlog", "--priority", "high", "--due", "2027-01-15", "--start", "2027-01-04");
-      zorix(home, "memory", "add", "Reviews go to Ana.", "--subject", "reviews");
-      zorix(home, "worker", "hire", "writer", "--role", "Technical writer", "--dept", "operations");
-      zorix(home, "workflow", "import", resolve("crates/zorix-workflows/starters/incident-triage.workflow.json"));
-      zorix(home, "mcp", "add", "probe", "--command", "some-server");
+      ranzip(home, "project", "create", "OPS", "Operations");
+      ranzip(home, "task", "add", "OPS", "Triage the incident backlog", "--priority", "high", "--due", "2027-01-15", "--start", "2027-01-04");
+      ranzip(home, "memory", "add", "Reviews go to Ana.", "--subject", "reviews");
+      ranzip(home, "worker", "hire", "writer", "--role", "Technical writer", "--dept", "operations");
+      ranzip(home, "workflow", "import", resolve("crates/ranzip-workflows/starters/incident-triage.workflow.json"));
+      ranzip(home, "mcp", "add", "probe", "--command", "some-server");
       // A conversation with the assistant, answered by the demo model, so that its screen has a thread to lay out.
       try {
-        zorix(home, "assistant", "What is waiting for me?", "--model", "demo");
+        ranzip(home, "assistant", "What is waiting for me?", "--model", "demo");
       } catch {}
     },
     async run(s) {
@@ -452,7 +452,7 @@ export const scenarios = [
         { nav: 7, open: "writer" },
       ];
       for (const language of ["en", "en-XA", "pt-BR", "es", "zh-CN"]) {
-        await s.execute(`localStorage.setItem("zorix.locale", ${JSON.stringify(language)}); location.reload();`);
+        await s.execute(`localStorage.setItem("ranzip.locale", ${JSON.stringify(language)}); location.reload();`);
         await sleep(1500);
         await s.waitFor("//nav//button", { label: `the sidebar in ${language}` });
         for (const [width, height] of [[960, 600], [1280, 820], [1440, 900]]) {

@@ -137,7 +137,7 @@
 <div class="mx-auto flex h-full flex-col gap-5 overflow-y-auto p-8 [&>*]:shrink-0 {tab === 'graph' ? 'w-full max-w-6xl' : 'max-w-4xl'}">
   <PageHeader
     title={t("common.memory")}
-    subtitle={t("memory.whatZorixRemembersBetween")}
+    subtitle={t("memory.whatRanzipRemembersBetween")}
     glow
     tight
   >

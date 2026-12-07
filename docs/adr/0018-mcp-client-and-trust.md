@@ -34,13 +34,13 @@ not promise to stay inside the server, as a separate, explicit choice for one to
 - **Changes to tools.** A modern server announces them only to a client that opened `subscriptions/listen`, so the client opens one
   (and waits for its acknowledgement before it is returned, so no change is missed between listing and listening) and opens it
   again, telling listeners to look again, if it ends. Legacy stdio servers announce unasked. A legacy HTTP server's changes are
-  seen at the next start or on Refresh, because ZORIX does not open the legacy GET stream.
+  seen at the next start or on Refresh, because Ranzip does not open the legacy GET stream.
 - **`x-mcp-header`.** Parameters a server wants mirrored into `Mcp-Param-*` headers are mirrored (with the Base64 sentinel for
   unsafe values), and a tool whose annotation is invalid is left out with the reason.
 - **Messages over SSE** are limited three ways (the parser's line limit alone was not a limit, found by the Phase 12 audit): a line at most 1 MiB, the data of one event at most 4 MiB however many lines it is spread over, and 16 MiB for a whole streamed answer; a JSON body or a stdio line may be 4 MB.
 - **Never answer a server's requests.** Legacy `sampling/createMessage`, `elicitation/create` and `roots/list`, and the modern
   `InputRequiredResult`, are refused: sampling would let a server spend model tokens, elicitation would let it ask a person for
-  secrets outside ZORIX's consent screens. `ping` is answered. A call that needs input fails with a message that says so.
+  secrets outside Ranzip's consent screens. `ping` is answered. A call that needs input fails with a message that says so.
 - **Consent.** Adding a server is a person's act. The screen shows the command, arguments, working directory and requested environment
   variable *names* (stdio), or the URL and OAuth state (HTTP), and says that a stdio server runs as the user without a sandbox.
 - **Pinning.** When a person enables a server they review each tool's definition. The SHA-256 of the canonical JSON of

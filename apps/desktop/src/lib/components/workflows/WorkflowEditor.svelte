@@ -287,7 +287,7 @@
                   class="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-line bg-panel px-2 py-1.5 text-left text-sm font-medium shadow-sm transition duration-150 outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50 max-lg:justify-center max-lg:px-0"
                   disabled={!canAdd(k.kind)}
                   title={`${k.label} · ${canAdd(k.kind) ? tr("workflows.workflowEditor.addToTheCanvas") : k.kind === "after_workflow" || k.kind === "workflow" ? tr("workflows.workflowEditor.thereIsNoOther") : tr("workflow.thereIsNoProject")}`}
-                  ondragstart={(e) => e.dataTransfer?.setData("application/x-zorix-step", k.kind)}
+                  ondragstart={(e) => e.dataTransfer?.setData("application/x-ranzip-step", k.kind)}
                   onclick={() => addFromPalette(k.kind)}
                 >
                   <span class="grid size-5.5 shrink-0 place-items-center rounded-md {NODE_TINT[k.cls]} {NODE_TEXT[k.cls]}"><Icon name={k.icon} size={13} /></span>

@@ -1,29 +1,29 @@
 # Troubleshooting
 
-## "Another ZORIX program is using the data folder"
+## "Another Ranzip program is using the data folder"
 
 The command line and the desktop app lock the data folder while they work, so only one of them runs work at a time.
-Close the other one (or run `zorix list`, `show` and `events`, which never lock). If a program crashed, the lock is
+Close the other one (or run `ranzip list`, `show` and `events`, which never lock). If a program crashed, the lock is
 released by the operating system; just try again.
 
 ## An execution is stuck in `running`, `waiting_for_model` or `waiting_for_tool`
 
-The program that was running it stopped (a crash, a closed terminal, a second Ctrl-C). Run `zorix recover`, or start the
+The program that was running it stopped (a crash, a closed terminal, a second Ctrl-C). Run `ranzip recover`, or start the
 desktop app, which recovers on start-up. It continues from the last checkpoint.
 
-## "The disk is full, so ZORIX could not save"
+## "The disk is full, so Ranzip could not save"
 
 The drive that holds the data folder has no room, so a write was refused. Nothing that was saved is lost or damaged (the database is checked for this in the
-tests), and a run that was interrupted is not marked as failed: free some space and run `zorix recover` (the desktop app recovers when it starts). The run
+tests), and a run that was interrupted is not marked as failed: free some space and run `ranzip recover` (the desktop app recovers when it starts). The run
 continues from where it stopped. If the disk is not full, the file may have reached a size limit set by the system or by a quota.
 
 On the first start of 0.16 on an older data folder the database is rewritten once, which needs free room of about its size.
-Without it ZORIX works as before and tries again at a later start.
+Without it Ranzip works as before and tries again at a later start.
 
-## `zorix recover` says an execution is waiting for a decision
+## `ranzip recover` says an execution is waiting for a decision
 
-A tool that cannot safely be repeated was running when the program stopped. ZORIX does not know whether it finished, so a
-person decides: `zorix approve <id>` runs it again, `zorix deny <id>` skips it. The reason shown starts *"ZORIX stopped
+A tool that cannot safely be repeated was running when the program stopped. Ranzip does not know whether it finished, so a
+person decides: `ranzip approve <id>` runs it again, `ranzip deny <id>` skips it. The reason shown starts *"Ranzip stopped
 while … was running"*.
 
 ## "This execution has no permission for: use_tool …"
@@ -40,16 +40,16 @@ File tools need `--workspace <dir>` (or a workspace in the desktop form).
 The file tools only accept relative paths with forward slashes, inside the workspace. Absolute paths, `..`, drive letters,
 backslashes and Windows reserved names are refused on every operating system, by design.
 
-## `zorix run` exits with code 3
+## `ranzip run` exits with code 3
 
-The execution is waiting for your approval. That is not an error. Answer with `zorix approve <id>` or `zorix deny <id>`,
+The execution is waiting for your approval. That is not an error. Answer with `ranzip approve <id>` or `ranzip deny <id>`,
 or run with `--approve ask` to be asked on the terminal.
 
 ## An agent still asks before simple things
 
 New agents read freely; **the agents you already had stay *careful***, which asks before every tool that asks on each call, reads
 of an MCP server included. Open the agent, *Definition*, *What it may do*, and pick a level or let single tools run
-(`zorix agent permissions NAME --level read_freely`). Reads of a server run unasked only when the server says the tool only
+(`ranzip agent permissions NAME --level read_freely`). Reads of a server run unasked only when the server says the tool only
 reads. `git.push`, `memory.remember`, `tasks.move` and a rule of the policy ask at every level, and a hired worker is held to
 the stricter of its level and the agent's ([permissions of an agent](agents.md#what-it-may-do-without-asking)).
 
@@ -59,13 +59,13 @@ A run that is still going is stopped first (*Stop and delete*, or `--stop`). A s
 and a run that a running workflow, a task's run in progress or a report being written still needs is left, with the reason. A
 deleted run keeps its date and cost, so spend does not go down ([deleting runs](persistence.md#deleting-runs)).
 
-## "This database was made by a newer version of ZORIX"
+## "This database was made by a newer version of Ranzip"
 
-You opened a data folder with an older program. Update ZORIX; the database is left untouched.
+You opened a data folder with an older program. Update Ranzip; the database is left untouched.
 
 ## The notes file is damaged
 
-`notes.json` is only used by the demo notes tools. ZORIX refuses to overwrite a damaged file. Fix or delete it.
+`notes.json` is only used by the demo notes tools. Ranzip refuses to overwrite a damaged file. Fix or delete it.
 
 ## Linux: the desktop app does not build
 
@@ -77,36 +77,36 @@ The first releases are **not signed or notarized**. See [distribution](distribut
 
 ## I want to see exactly what happened
 
-`zorix events <id>` prints every event in order; `zorix show <id> --json` has the summary and timings. Set
-`ZORIX_LOG=debug` (command line and desktop app) for logs on stderr; prompts, arguments and results are never written to logs.
+`ranzip events <id>` prints every event in order; `ranzip show <id> --json` has the summary and timings. Set
+`RANZIP_LOG=debug` (command line and desktop app) for logs on stderr; prompts, arguments and results are never written to logs.
 
 ## "There is no default model" or runs use the demo model
 
-No provider has a key and no `default` alias is set. Store a key (`zorix provider set-key anthropic`), set
+No provider has a key and no `default` alias is set. Store a key (`ranzip provider set-key anthropic`), set
 `default = "ollama/<model>"` under `[alias]` in `providers.toml`, or pass `--model`.
 
 ## `authentication` or "no key" for a provider
 
-`zorix provider list` shows which providers have a key and `zorix provider accounts` shows the accounts. Store a key with
-`zorix provider set-key <name>` or connect an account with `zorix provider connect`; **a saved account is used before an
-environment variable** such as `ANTHROPIC_API_KEY` (this changed in 0.15). On a server without a keychain set `ZORIX_SECRETS=env`.
+`ranzip provider list` shows which providers have a key and `ranzip provider accounts` shows the accounts. Store a key with
+`ranzip provider set-key <name>` or connect an account with `ranzip provider connect`; **a saved account is used before an
+environment variable** such as `ANTHROPIC_API_KEY` (this changed in 0.15). On a server without a keychain set `RANZIP_SECRETS=env`.
 
 ## A provider I added is not used in the desktop app
 
-What you change in the app is used from the next call on. If you edited `providers.toml` by hand or used `zorix provider` while the
+What you change in the app is used from the next call on. If you edited `providers.toml` by hand or used `ranzip provider` while the
 app was open, open **Providers**: the file is read again there. A message on that screen says what is wrong when the file cannot be
 used; until it is fixed the app keeps the settings it had.
 
 ## A provider cannot be removed: the keychain is unavailable
 
-Removing a provider deletes its key, and ZORIX does not claim to have done it when the keychain cannot be reached. Unlock the
-keychain and try again. On a computer with no keychain service, start ZORIX with `ZORIX_SECRETS=env`, which keeps keys in
+Removing a provider deletes its key, and Ranzip does not claim to have done it when the keychain cannot be reached. Unlock the
+keychain and try again. On a computer with no keychain service, start Ranzip with `RANZIP_SECRETS=env`, which keeps keys in
 environment variables only.
 
 ## "The command … is not approved" or "needs approval"
 
 An account that gets its key from a command (or Claude Code, which runs a program) works only while the exact arguments (the exact
-path) are approved. Approving again is `zorix provider connect … --yes` after reading what is shown. A command is never taken from a
+path) are approved. Approving again is `ranzip provider connect … --yes` after reading what is shown. A command is never taken from a
 file, so a changed command is a new approval.
 
 ## Bedrock says the single sign-on has expired, or the profile "runs a program"
@@ -116,17 +116,17 @@ another profile, is not used: connect with `--method aws-keys`, a Bedrock key, o
 
 ## A service says "not in this version"
 
-The catalogue lists it but ZORIX does not speak its protocol yet (Claude on Vertex AI, SAP AI Core, IBM watsonx.ai, GitLab Duo).
+The catalogue lists it but Ranzip does not speak its protocol yet (Claude on Vertex AI, SAP AI Core, IBM watsonx.ai, GitLab Duo).
 Use another way to reach the same model, or add it as a custom provider if it has an OpenAI-compatible address.
 
 ## "Is Ollama running?"
 
-Start it with `ollama serve` and fetch a model that supports tools, for example `ollama pull qwen3:1.7b`. `zorix provider test ollama`
+Start it with `ollama serve` and fetch a model that supports tools, for example `ollama pull qwen3:1.7b`. `ranzip provider test ollama`
 checks the connection. A model without tool support is skipped by routes that need tools.
 
 ## Chinese shows empty boxes on Linux
 
-ZORIX uses the fonts of the system for 简体中文 (PingFang SC on macOS, Microsoft YaHei on Windows, Noto Sans CJK SC elsewhere) and ships none. On a Linux with no Chinese font, install one (`sudo apt install fonts-noto-cjk`, or your distribution's `noto-cjk`) and restart the app.
+Ranzip uses the fonts of the system for 简体中文 (PingFang SC on macOS, Microsoft YaHei on Windows, Noto Sans CJK SC elsewhere) and ships none. On a Linux with no Chinese font, install one (`sudo apt install fonts-noto-cjk`, or your distribution's `noto-cjk`) and restart the app.
 
 ## I changed the language and some words are still in English
 
@@ -135,47 +135,47 @@ Names you wrote (agents, projects, notes), what a model answered and what a prog
 ## Keychain unavailable
 
 On Linux the keychain needs a running Secret Service (GNOME Keyring or KWallet). Without one, use an environment variable
-and `ZORIX_SECRETS=env`.
+and `RANZIP_SECRETS=env`.
 
 ## A run switched models
 
 That is a fallback: the first candidate was unavailable, rate limited, refused or lacked the key. The `execution.model.fallback`
-event says why; `zorix show <id>` lists the models that served the run. A model named exactly (`provider/model`) never falls back.
+event says why; `ranzip show <id>` lists the models that served the run. A model named exactly (`provider/model`) never falls back.
 
 ## A run did not use something I told it to remember
 
-Look at `zorix show <id> --context` (or **Context** in the run view). Memory is chosen once, when the run starts: a fact added
+Look at `ranzip show <id> --context` (or **Context** in the run view). Memory is chosen once, when the run starts: a fact added
 afterwards is not in a run that was already going. Check that the run was not started with `--no-memory`, that the fact's scope
 reaches the run (a *project* fact needs a run whose workspace is that folder), and that it has not expired or been replaced.
 
 ## "Waiting for a person" after `--approve yes` on a memory proposal
 
-Intended: `memory.remember` can only be approved by a person. Approve it from the desktop or with `zorix approve <id>`.
+Intended: `memory.remember` can only be approved by a person. Approve it from the desktop or with `ranzip approve <id>`.
 
 ## Documents are not found, or a file is "left out"
 
-`zorix knowledge files <folder> --failed` says why for each file: ignored by `.gitignore`, too big, binary, a scanned PDF with
+`ranzip knowledge files <folder> --failed` says why for each file: ignored by `.gitignore`, too big, binary, a scanned PDF with
 no text, or private (`.env`, keys). Add patterns with `--include`. A watched folder syncs by itself after its files change; otherwise sync again after editing files.
 
 ### A scanned PDF is "not read"
 
-*It is a scan, with no text to read*: turn on [reading scans](knowledge.md#reading-scans) (Documents › Reading scans, or `zorix settings set knowledge.ocr on`).
+*It is a scan, with no text to read*: turn on [reading scans](knowledge.md#reading-scans) (Documents › Reading scans, or `ranzip settings set knowledge.ocr on`).
 *The scan could not be read (page 3: …)*: the reason names what was found (a compression that is not supported, a colour space, a picture that is too large); the other pages were read. A scan that failed is read
-again only when the file changes. If Documents says **Models missing**, the files in `<home>/models/ocr/` are gone or are not the ones ZORIX expects: turn the switch off and on again to download them.
+again only when the file changes. If Documents says **Models missing**, the files in `<home>/models/ocr/` are gone or are not the ones Ranzip expects: turn the switch off and on again to download them.
 
 ## Search by meaning does nothing, or "search was weaker than usual"
 
-`zorix embeddings show` names the model and how many texts have vectors; `zorix embeddings test` tries it. With Ollama run
-`ollama pull all-minilm` first. After choosing a model run `zorix embeddings reembed`. When the model cannot be reached a run
+`ranzip embeddings show` names the model and how many texts have vectors; `ranzip embeddings test` tries it. With Ollama run
+`ollama pull all-minilm` first. After choosing a model run `ranzip embeddings reembed`. When the model cannot be reached a run
 continues with keyword search and its context says so.
 
-## `zorix memory` or `zorix knowledge sync` says the data folder is in use
+## `ranzip memory` or `ranzip knowledge sync` says the data folder is in use
 
 Writing commands need the data folder to themselves, so they fail while the desktop app is open. Close it, or use the app.
 
 ## A local MCP server stopped working after it was sandboxed
 
-Its log usually says `EPERM` or `Operation not permitted`. Give it the folder it needs (`zorix mcp sandbox <name> --folder-write
+Its log usually says `EPERM` or `Operation not permitted`. Give it the folder it needs (`ranzip mcp sandbox <name> --folder-write
 <dir>`), turn the network on if it talks to the internet (`--network on`), or, if you trust the program, `--mode off`. A server that
 compiles something on first start (a Python package without a ready build, for example) may need to be started once with the
 sandbox off. On Linux, "this Linux cannot confine the server" means the kernel has no Landlock (before 5.13, or switched off).
@@ -183,25 +183,25 @@ sandbox off. On Linux, "this Linux cannot confine the server" means the kernel h
 ## An MCP server is "Starting" for a long time, or "Failed"
 
 A server that ends before it answers says so, with the last lines it wrote on its error stream (secrets removed) and the status it
-ended with. Open the server's **Logs** tab, or run `zorix mcp logs <name>`, for all of it. Servers started with `npx` need Node installed and may download
+ended with. Open the server's **Logs** tab, or run `ranzip mcp logs <name>`, for all of it. Servers started with `npx` need Node installed and may download
 their package the first time (the start waits up to 30 seconds). Remote servers need to be reachable over HTTPS.
 
 ## A Python MCP server (`uvx`) fails on a Mac with an Intel processor
 
 The Python servers depend on a library (`cryptography`) whose recent versions are only published ready-built for Apple Silicon.
 On an Intel Mac `uv` builds it from source, which needs Rust (`rustup`, then `rustup default stable`), and the first build can take
-longer than ZORIX waits for a server to start. Run the server once in a terminal (the command is in `zorix mcp show <name>`, end it
-with Ctrl-C once it is waiting) so `uv` builds and keeps it, then start it again in ZORIX.
+longer than Ranzip waits for a server to start. Run the server once in a terminal (the command is in `ranzip mcp show <name>`, end it
+with Ctrl-C once it is waiting) so `uv` builds and keeps it, then start it again in Ranzip.
 
 ## A server says "Sign in"
 
-`zorix mcp login <name>` (or the **Sign in** button) opens your browser. If the browser cannot open, the address to open is
-printed. Servers that need a client registered in advance take `--client-id`. If a sign-in keeps failing, `zorix mcp logout
+`ranzip mcp login <name>` (or the **Sign in** button) opens your browser. If the browser cannot open, the address to open is
+printed. Servers that need a client registered in advance take `--client-id`. If a sign-in keeps failing, `ranzip mcp logout
 <name>` and try again.
 
 ## A tool I approved is gone from runs
 
-Its description or schema changed on the server, so it is withdrawn until you review it (`zorix mcp review <name>`, or the
+Its description or schema changed on the server, so it is withdrawn until you review it (`ranzip mcp review <name>`, or the
 server's drawer). This is deliberate: a changed description is a changed tool.
 
 ## A run says "There is no tool called mcp.…"
@@ -211,14 +211,14 @@ started, or the tool is off. Runs pin their tools when they start, so approving 
 
 ## Git tools say the repository's configuration sets something
 
-The repository's own `.git/config` (or a file it includes) names a program or redirects git, so ZORIX does not use it
+The repository's own `.git/config` (or a file it includes) names a program or redirects git, so Ranzip does not use it
 ([why](adr/0054-git-tool.md)). If the setting is yours, move it to your global configuration (`git config --global …`) and
 remove it from the repository.
 
 ## Signing in to GitLab or Jira says port 53682 is in use
 
-The app you registered accepts only `http://127.0.0.1:53682/callback`, so ZORIX must listen there. Close the program using the
-port (another sign-in waiting in ZORIX, for example) and try again.
+The app you registered accepts only `http://127.0.0.1:53682/callback`, so Ranzip must listen there. Close the program using the
+port (another sign-in waiting in Ranzip, for example) and try again.
 
 ## `http.get` says a host is not allowed, or an address is refused
 
@@ -227,7 +227,7 @@ A run reaches only hosts it was granted (`--allow-http <host>`). Addresses on th
 
 ## Python says it is not installed
 
-`zorix sandbox install python` (or **Install Python** under Integrations › Connections). JavaScript needs nothing.
+`ranzip sandbox install python` (or **Install Python** under Integrations › Connections). JavaScript needs nothing.
 
 ## A connection test fails
 
@@ -237,7 +237,7 @@ access to write), the site address (Jira Cloud: `https://<name>.atlassian.net`),
 
 ## An agent learns nothing, or everything waits
 
-`zorix agent learning NAME` (or the *Learning* card on its *Memory* tab) says how it learns, what the last 30 days did and why
+`ranzip agent learning NAME` (or the *Learning* card on its *Memory* tab) says how it learns, what the last 30 days did and why
 the last attempt failed. Nothing is learned when learning is off, the agent has no memory of its own, the run did not complete,
 or the run's model is `demo`. Everything waits when the agent *suggests*, when the run was not typed by you (a script, the API,
 a workflow, a pipe), or when it read a file, a website or a server and the memory is not in your own words
@@ -245,7 +245,7 @@ a workflow, a pipe), or when it read a file, a website or a server and the memor
 
 ## "There is no agent called …"
 
-`zorix agent list --all` shows every agent, archived ones included; an archived agent still runs by name. Names are lowercase letters, digits and dashes.
+`ranzip agent list --all` shows every agent, archived ones included; an archived agent still runs by name. Names are lowercase letters, digits and dashes.
 
 ## "… did not answer with a draft"
 
@@ -255,8 +255,8 @@ description, and a server when it is off or has no approved tool: both are liste
 
 ## "The skill … is not in the library"
 
-An agent file pins skills by hash, and the files are not here. Import the folder (`zorix skill import FOLDER`), or give the folder that came with the file:
-`zorix agent import FILE --skills DIR` (what `zorix agent export … --with-skills DIR` wrote). `zorix skill gc` deletes the files of skills no agent uses; an
+An agent file pins skills by hash, and the files are not here. Import the folder (`ranzip skill import FOLDER`), or give the folder that came with the file:
+`ranzip agent import FILE --skills DIR` (what `ranzip agent export … --with-skills DIR` wrote). `ranzip skill gc` deletes the files of skills no agent uses; an
 agent that needs one again must import it.
 
 ## "… may not use the model …"
@@ -276,8 +276,8 @@ The agent tried a tool that asks first. Evaluations never approve by themselves:
 
 ## A run stays in `waiting_for_children`
 
-It asked other agents and is waiting for them. Look at the tree (`zorix tree RUN`, or the *Work tree* card): the run that is still working, or waiting for a person, is the reason. A sub-run that
-needs an approval keeps the whole tree waiting: answer it with `zorix approve ROOT` (or *Waiting in the tree* in the app). If ZORIX was closed while the children ran, `zorix recover` settles
+It asked other agents and is waiting for them. Look at the tree (`ranzip tree RUN`, or the *Work tree* card): the run that is still working, or waiting for a person, is the reason. A sub-run that
+needs an approval keeps the whole tree waiting: answer it with `ranzip approve ROOT` (or *Waiting in the tree* in the app). If Ranzip was closed while the children ran, `ranzip recover` settles
 the parent when they are all finished.
 
 ## "…was refused" when an agent tries to ask another
@@ -293,15 +293,15 @@ running the team.
 
 ## "…is not an agent any more" when running a team
 
-The team lists an agent that was deleted or archived. `zorix team show NAME` names it; remove it with `zorix team edit NAME --remove-member AGENT` or bring the agent back (`zorix agent archive AGENT --undo` for an archived one).
+The team lists an agent that was deleted or archived. `ranzip team show NAME` names it; remove it with `ranzip team edit NAME --remove-member AGENT` or bring the agent back (`ranzip agent archive AGENT --undo` for an archived one).
 
 ## Work does not start or stops
 
 - **"The coordinator cannot use …"**: work needs a model. Choose one in Settings › Assistant, or pass `--model`. Until then a round cannot start.
-- **It waits for you with "the money is spent" (or the time, or the rounds)**: the envelope is used up. *Widen the envelope* in the Work screen (or `zorix work extend`); a limit cannot go below what was used.
+- **It waits for you with "the money is spent" (or the time, or the rounds)**: the envelope is used up. *Widen the envelope* in the Work screen (or `ranzip work extend`); a limit cannot go below what was used.
 - **A command waits for approval**: it is not in the envelope's commands, or it is a shell or an interpreter with inline code, which an envelope never holds. On Windows every command asks.
 - **"The repository has no commit yet"**: a work copies the last commit. Make a first commit.
 - **"The repository already has a branch called …"**: give the work another title, or remove that branch.
 - **Software was not handed over**: it needs a command that ran in that round and exited 0 (`exec.run`). The coordinator is told, and goes on.
-- **The copy cannot be used**: it has alternates, a nested `.git` or a config key ZORIX will not trust; delete the copy and continue.
+- **The copy cannot be used**: it has alternates, a nested `.git` or a config key Ranzip will not trust; delete the copy and continue.
 - **A work is marked failed with "The run of this round is gone"**: the run was deleted (retention or a person) while the work was going. Continue it.

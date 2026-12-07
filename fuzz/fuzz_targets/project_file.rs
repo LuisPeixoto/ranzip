@@ -1,7 +1,7 @@
 //! A project file someone sends: any text, no panic.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use zorix_projects::ProjectFile;
+use ranzip_projects::ProjectFile;
 
 fuzz_target!(|text: &str| {
     if let Ok(file) = ProjectFile::parse(text) {

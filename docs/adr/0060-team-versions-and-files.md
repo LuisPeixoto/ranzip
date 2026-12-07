@@ -12,7 +12,7 @@ team could not travel to another machine.
 - Every change of a team's content (name, description, look, lead, members) is a new **version**, kept whole in
   `team_versions` (migration 19); saving the same content makes none. Teams that were there before become version 1. Going back
   copies an old version into a new one. A run records the team and its version, as it records its agent's.
-- A team is one file, `zorix: team/1`, the front matter of an agent file with `lead` and `members` and nothing after it.
+- A team is one file, `ranzip: team/1`, the front matter of an agent file with `lead` and `members` and nothing after it.
 - Over a team that is already here, a file that adds a member or changes the lead is **refused until accepted**
   (`--accept-wider`, or *Accept and import*).
 

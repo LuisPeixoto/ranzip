@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Checks of the assistant through the real `zorix` command line in a throwaway data folder. Nothing here uses your accounts, your keychain
+# Checks of the assistant through the real `ranzip` command line in a throwaway data folder. Nothing here uses your accounts, your keychain
 # or your data folder, and the model is a script, so nothing leaves this computer. Run it with `tools/live-tests.sh assistant`.
 #
 #   scripted   always: the assistant answers and proposes a plan and changes nothing; a plan cannot be approved from a pipe or with a
 #              flag; a person at a terminal approves what they were shown and it is applied; a step that asks again waits for its own
 #              answer and a refusal leaves it undone; a plan can be rejected and stopped without a terminal; the same facts as JSON;
-#              and `zorix mcp serve` offers the assistant only when asked, and a client that cannot ask approves nothing.
+#              and `ranzip mcp serve` offers the assistant only when asked, and a client that cannot ask approves nothing.
 #
-# A plan is approved here through `ZORIX_TEST_TERMINAL=1`, which only a debug build (this script builds one) honours: it makes what is
+# A plan is approved here through `RANZIP_TEST_TERMINAL=1`, which only a debug build (this script builds one) honours: it makes what is
 # typed count as typed by a person at a terminal. A release build has no such switch.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 pass=0; fail=0
@@ -23,7 +23,7 @@ ok()  { echo "  ok    $1"; pass=$((pass + 1)); }
 bad() { echo "  FAIL  $1"; fail=$((fail + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/        /' | head -30; }
 run() { OUT="$("$@" 2>&1)"; RC=$?; }
 has() { echo "$OUT" | grep -q -- "$1"; }
-typed() { local line="$1"; shift; OUT="$(echo "$line" | ZORIX_TEST_TERMINAL=1 "$@" 2>&1)"; RC=$?; }
+typed() { local line="$1"; shift; OUT="$(echo "$line" | RANZIP_TEST_TERMINAL=1 "$@" 2>&1)"; RC=$?; }
 
 # A scripted model that reads a little, proposes a plan with these steps, and says so.
 script() {
@@ -45,7 +45,7 @@ plan_id() { "$Z" plan list --json | python3 -c "import json,sys; print(json.load
 echo "== the assistant answers and proposes, and changes nothing"
 script shop '[{"op": "create_project", "key": "SHOP", "name": "Shop"}]'
 run "$Z" assistant "Set up a shop" --model "script:$WORK/shop.json"
-if [ $RC -eq 0 ] && has "The plan waits for you" && has "key: SHOP" && has "zorix plan approve"; then ok "it answered, showed the plan and said how to approve it"; else bad "ask" "$OUT"; fi
+if [ $RC -eq 0 ] && has "The plan waits for you" && has "key: SHOP" && has "ranzip plan approve"; then ok "it answered, showed the plan and said how to approve it"; else bad "ask" "$OUT"; fi
 run "$Z" project list
 if ! has "SHOP"; then ok "proposing changed nothing"; else bad "nothing changed" "$OUT"; fi
 PLAN="$(plan_id)"
@@ -106,8 +106,8 @@ print(",".join(names))
 PY
 }
 if [ -z "$(tools_of)" ] && [ -z "$(tools_of --allow-runs)" ]; then ok "a plain server and one that runs offer no assistant"; else bad "not offered" "$(tools_of)"; fi
-if [ "$(tools_of --allow-runs --allow-assistant)" = "zorix.assistant,zorix.plans" ]; then ok "--allow-assistant offers it and the plans, and no way to answer them"; else bad "offered" "$(tools_of --allow-runs --allow-assistant)"; fi
-if [ "$(tools_of --allow-runs --allow-assistant --allow-approvals)" = "zorix.answer_plan,zorix.assistant,zorix.plans" ]; then ok "answering needs --allow-approvals too"; else bad "answer" "$(tools_of --allow-runs --allow-assistant --allow-approvals)"; fi
+if [ "$(tools_of --allow-runs --allow-assistant)" = "ranzip.assistant,ranzip.plans" ]; then ok "--allow-assistant offers it and the plans, and no way to answer them"; else bad "offered" "$(tools_of --allow-runs --allow-assistant)"; fi
+if [ "$(tools_of --allow-runs --allow-assistant --allow-approvals)" = "ranzip.answer_plan,ranzip.assistant,ranzip.plans" ]; then ok "answering needs --allow-approvals too"; else bad "answer" "$(tools_of --allow-runs --allow-assistant --allow-approvals)"; fi
 
 echo
 echo "$pass passed, $fail failed"

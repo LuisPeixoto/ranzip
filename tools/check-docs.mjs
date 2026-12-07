@@ -75,8 +75,8 @@ for (const file of markdownFiles(root)) {
 const version = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(join(root, "Cargo.toml"), "utf8"))?.[1];
 for (const name of readdirSync(root).filter((n) => /^README\.[A-Za-z-]+\.md$/.test(n))) {
   const file = join(root, name);
-  const stamp = /^<!-- zorix-readme-version: (\S+) -->/.exec(readFileSync(file, "utf8"))?.[1];
-  if (!stamp) report(file, 1, "the first line must be <!-- zorix-readme-version: X.Y.Z -->");
+  const stamp = /^<!-- ranzip-readme-version: (\S+) -->/.exec(readFileSync(file, "utf8"))?.[1];
+  if (!stamp) report(file, 1, "the first line must be <!-- ranzip-readme-version: X.Y.Z -->");
   else if (stamp !== version) report(file, 1, `translated for ${stamp}, the project is at ${version}: read README.md again and update the translation`);
 }
 

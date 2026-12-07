@@ -21,7 +21,7 @@ agent more than a person would have chosen without looking.
   *always allow*.
 - **Said, not hidden.** What the model asked for and did not get is listed, and so is what it says the job also needs. That list
   is the model's own words: it is shown as plain text and does nothing.
-- **Nothing is saved.** The app opens the draft on the creation page; `zorix agent draft` prints it as an agent file. A person
+- **Nothing is saved.** The app opens the draft on the creation page; `ranzip agent draft` prints it as an agent file. A person
   creates it. The short name is chosen so that no agent, archived ones included, already has it.
 - **Text is cut and cleaned.** Name, description and instructions have the limits of an agent; control characters are removed;
   the face is an emoji and one of the six colours.

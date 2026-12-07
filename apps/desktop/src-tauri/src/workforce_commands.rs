@@ -1,9 +1,9 @@
-//! The workforce: the screens' commands. They hold no rules; the rules are in `zorix-workforce` (ADR-0038, ADR-0039).
+//! The workforce: the screens' commands. They hold no rules; the rules are in `ranzip-workforce` (ADR-0038, ADR-0039).
 
+use ranzip_core::{AgentSlug, OrgReport, OrgSettings, Worker};
+use ranzip_workforce::import::OrgPreview;
+use ranzip_workforce::{ActivityLine, NewWorker, Notice, Overview, SettingsFields, WorkerDetail, WorkerFields};
 use tauri::State;
-use zorix_core::{AgentSlug, OrgReport, OrgSettings, Worker};
-use zorix_workforce::import::OrgPreview;
-use zorix_workforce::{ActivityLine, NewWorker, Notice, Overview, SettingsFields, WorkerDetail, WorkerFields};
 
 use crate::state::AppState;
 use crate::ui_error::{IntoUi, UiError};

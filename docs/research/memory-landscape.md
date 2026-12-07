@@ -1,6 +1,6 @@
 # Memory and retrieval landscape
 
-What ZORIX needs to remember, how that can be found again, and the building blocks chosen for Phase 3. Researched in
+What Ranzip needs to remember, how that can be found again, and the building blocks chosen for Phase 3. Researched in
 November 2026; items marked *(verify)* came from secondary sources or could not be confirmed from a primary page and are
 re-checked when the code that depends on them is written.
 
@@ -13,7 +13,7 @@ re-checked when the code that depends on them is written.
 | Knowledge | What do these documents say? | Until the files change | The indexer, from folders a person chose |
 | Operational | What did we already try and decide? | Until deleted | The runtime, from finished executions |
 
-Other agent systems mostly keep one pool of "memories" and retrieve by similarity. ZORIX keeps the four apart because
+Other agent systems mostly keep one pool of "memories" and retrieve by similarity. Ranzip keeps the four apart because
 they differ in trust (an approved fact is not a web page), in freshness (a document changes under you) and in how a person
 controls them (edit a fact, remove a folder).
 
@@ -98,9 +98,9 @@ still be wrong for some. Every call already reports real usage, and the runtime 
 estimate per model** with an exponentially weighted ratio (ADR-0016). It improves by itself, works offline and adds no
 dependency.
 
-## What other systems do, and what ZORIX takes
+## What other systems do, and what Ranzip takes
 
-| System | Idea | ZORIX |
+| System | Idea | Ranzip |
 |---|---|---|
 | Chat assistants with "memory" | The model decides what to remember | Taken, but **a person approves every write**: the model can only propose |
 | Coding agents with project files (`CLAUDE.md`-style) | Project-scoped instructions | Project scope for facts, keyed by the workspace folder |

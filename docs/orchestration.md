@@ -58,7 +58,7 @@ What the parent receives, one entry per task:
 A child that **failed or was cancelled is reported, not raised**: the parent's model reads `state` and `error` and decides what to do
 (ask again, ask someone else, answer with what it has).
 
-If ZORIX stops while a parent waits, recovery looks at its children: it starts the ones the stop left unstarted, settles the parent
+If Ranzip stops while a parent waits, recovery looks at its children: it starts the ones the stop left unstarted, settles the parent
 if all of them are finished, and otherwise leaves the parent waiting while each child recovers on its own. A sub-run that was never
 started and whose parent is over is cancelled. A parent has no time limit of its own while it waits: each child is bounded by its
 limits, and a child that waits for a person (an approval, or a pause) waits for that person.
@@ -95,8 +95,8 @@ overwrites another unseen; a tree holds up to 64 notes of 8 KB, 256 KB in all.
 A sub-run that needs a person (a write, a connection, a memory) stops, and **so does the root**: the tree is waiting for you. You do
 not have to find the sub-run.
 
-- In the **command line**, `zorix run` shows the request with the agent that asked and answers it in the same terminal when
-  `--approve ask` is used. Otherwise it exits with code 3 and `zorix approve ROOT` or `zorix deny ROOT` answers the one that waits.
+- In the **command line**, `ranzip run` shows the request with the agent that asked and answers it in the same terminal when
+  `--approve ask` is used. Otherwise it exits with code 3 and `ranzip approve ROOT` or `ranzip deny ROOT` answers the one that waits.
 - In the **app**, the run view shows a **Waiting in the tree** card for each approval below, and the agent's chat shows it inside the
   delegation card, next to the sub-run that asked. The answer is recorded on the sub-run, bound to the call it names, like any other.
 
@@ -108,8 +108,8 @@ handing work over is not lost: its children are not started, and any that were c
 
 ## Seeing a tree
 
-- `zorix tree RUN` prints the tree from the top (any run in it will do), with state, steps and cost. `zorix show` lists the sub-runs and
-  the run each one belongs to, and `zorix list` shows root runs only (`--all` shows everything, with `↳` before a sub-run).
+- `ranzip tree RUN` prints the tree from the top (any run in it will do), with state, steps and cost. `ranzip show` lists the sub-runs and
+  the run each one belongs to, and `ranzip list` shows root runs only (`--all` shows everything, with `↳` before a sub-run).
 - The run view has a **Work tree** card with state, steps, time and a share of the cost for each run; click a run to open it.
 - The chat shows each delegate call as a card: who was asked, what each is doing right now, and each answer.
 
@@ -118,7 +118,7 @@ handing work over is not lost: its children are not started, and any that were c
 ## Events
 
 A tree adds three events to the parent's history: `execution.waiting_children`, `execution.child.started` and
-`execution.child.settled` ([events](events.md)). Each child has its own full history; `zorix run --follow` merges them, marking the
+`execution.child.settled` ([events](events.md)). Each child has its own full history; `ranzip run --follow` merges them, marking the
 lines of a sub-run with `↳` and its agent.
 
 ## What it does not do

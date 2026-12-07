@@ -51,6 +51,6 @@ messages) asked for every read. A worker's level does not help: a workflow run h
 
 - A person can run a flow of reads without a question for each, while the one action that matters (sending) asks once, with the text on show.
 - A tool the person lifts is still listed with what it is, so a later change of policy (forbidding tools that reach outside) applies at once.
-- **Going back to an older version.** ZORIX 0.15.4 and earlier cannot read the new level and report an error for that server's tools. Set the
-  tools back to *ask* (`zorix mcp trust NAME --tool TOOL --ask`) before installing an older version, and update the app and the command line
+- **Going back to an older version.** Ranzip 0.15.4 and earlier cannot read the new level and report an error for that server's tools. Set the
+  tools back to *ask* (`ranzip mcp trust NAME --tool TOOL --ask`) before installing an older version, and update the app and the command line
   together, since they share the data folder.

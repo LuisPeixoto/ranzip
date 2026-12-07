@@ -3,16 +3,16 @@
 
 Where a person writes to an agent, a team or a workflow.
 
-`Zorix.Composer` · Conversation
+`Ranzip.Composer` · Conversation
 
 ## Use
 
 ```jsx
-<Zorix.Composer value="…" onsend={…} />
+<Ranzip.Composer value="…" onsend={…} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Composer" value="…" onsend="{{…}}"></x-import>
+<x-import component-from-global-scope="Ranzip.Composer" value="…" onsend="{{…}}"></x-import>
 ```
 
 ## Props (ComposerProps)

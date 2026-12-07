@@ -2,9 +2,9 @@
 //! their limit.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use zorix_memory::index::chunk::chunk;
-use zorix_memory::index::extract::extract;
-use zorix_memory::index::walk::Kind;
+use ranzip_memory::index::chunk::chunk;
+use ranzip_memory::index::extract::extract;
+use ranzip_memory::index::walk::Kind;
 
 fuzz_target!(|bytes: &[u8]| {
     for kind in [Kind::Markdown, Kind::Text, Kind::Code, Kind::Data, Kind::Html] {

@@ -382,7 +382,7 @@
                   <Icon name={d.kind === "link" ? "link" : "file-text"} size={15} class="shrink-0 text-muted" />
                   <div class="min-w-0 flex-1">
                     <p class="truncate text-base font-medium">{d.title}</p>
-                    <p class="text-xs text-muted">{d.kind === "answer" ? tr("projects.taskDrawer.answer") : tr("projects.taskDrawer.link")} · {d.by ? projects.face(d.by).label : "ZORIX"} · {when(d.at)}</p>
+                    <p class="text-xs text-muted">{d.kind === "answer" ? tr("projects.taskDrawer.answer") : tr("projects.taskDrawer.link")} · {d.by ? projects.face(d.by).label : "Ranzip"} · {when(d.at)}</p>
                   </div>
                   {#if d.kind === "answer"}
                     <Button variant="ghost" size="sm" onclick={() => (openDeliverable = openDeliverable === d.id ? null : d.id)}>{openDeliverable === d.id ? tr("projects.taskDrawer.hide") : tr("common.open")}</Button>

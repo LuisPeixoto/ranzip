@@ -3,16 +3,16 @@
 
 A live number with its trend: label, value, change, a detail line and a sparkline.
 
-`Zorix.MetricTile` · Command Center
+`Ranzip.MetricTile` · Command Center
 
 ## Use
 
 ```jsx
-<Zorix.MetricTile />
+<Ranzip.MetricTile />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.MetricTile"></x-import>
+<x-import component-from-global-scope="Ranzip.MetricTile"></x-import>
 ```
 
 ## Props

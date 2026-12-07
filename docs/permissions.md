@@ -19,7 +19,7 @@ A tool declares what it needs (`required_permissions`), and always needs `use_to
 the grant **for the exact path** when they run, because the path is only known then.
 
 ```bash
-zorix run "Summarise docs/plan.md" --workspace ~/project --allow workspace.read --allow-read 'docs/*'
+ranzip run "Summarise docs/plan.md" --workspace ~/project --allow workspace.read --allow-read 'docs/*'
 ```
 
 Tools that are not granted are not even shown to the model, and if the model asks for one anyway it is refused.
@@ -28,7 +28,7 @@ Tools that are not granted are not even shown to the model, and if the model ask
 
 | Grant | Meaning |
 |---|---|
-| `use_tool mcp.<server>.*` | The tools of one MCP server (an MCP tool **asks**, whatever the grant, unless a person chose not to be asked about that tool, which is only possible for a tool the server reports as read-only: [MCP](mcp.md#what-zorix-does-to-keep-it-safe)) |
+| `use_tool mcp.<server>.*` | The tools of one MCP server (an MCP tool **asks**, whatever the grant, unless a person chose not to be asked about that tool, which is only possible for a tool the server reports as read-only: [MCP](mcp.md#what-ranzip-does-to-keep-it-safe)) |
 | `network http:<host>` | Reach a host (`http.*`, `webhook.send`); a trailing `*` is allowed |
 | `read` / `write` `github:<owner>/<repo>`, `gitlab:<group>/<project>` | A repository; `<owner>/*` covers an owner |
 | `read` / `write` `jira:<KEY>`, `slack:<channel>`, `discord:<channel id>` | A project or a channel |
@@ -46,7 +46,7 @@ or [a worker's level](workforce.md#autonomy) let them run; `--approve yes` is fo
 
 An [agent](agents.md)'s grants are its `tools` and `access` entries, compiled with the same code as the `--allow-…` flags, plus the skill tools. A run made
 by an agent can only **narrow** them (`Grants::intersect`: allowed only if both sides allow it), whether the narrowing comes from flags, the New run form or
-the server that started `zorix mcp serve`. `skill.run` is granted only to an agent whose access has `code:…`. A skill's `allowed-tools` is shown and never
+the server that started `ranzip mcp serve`. `skill.run` is granted only to an agent whose access has `code:…`. A skill's `allowed-tools` is shown and never
 granted. The agent's `models.allowed` list is enforced twice: the router will not plan a model outside it, and the runtime fails a run whose model is not on it.
 Evaluations additionally drop `write` grants and refuse approvals unless a case says otherwise.
 
@@ -95,7 +95,7 @@ When refused, the model is told: *"Denied: a person refused this call (your note
 ### Approve, and do not ask again
 
 An approval of an [agent's](agents.md#what-it-may-do-without-asking) run can also free the tool: *Approve and don't ask again*
-in the app, `zorix approve --remember` or `a` at the terminal's question. That tool stops asking for the rest of the run (and in
+in the app, `ranzip approve --remember` or `a` at the terminal's question. That tool stops asking for the rest of the run (and in
 what it delegates afterwards), and the agent gets a **new version** that always allows it. The run's events record that it was
 asked for, and the version's note names the run.
 
@@ -110,7 +110,7 @@ runtime does not rely on the model resisting:
 
 - **It cannot change what the execution may do.** Grants and policy are fixed when the execution is created.
 - **Tool output is data.** It is added to the context labelled `untrusted`, wrapped in `<tool_result … untrusted="true">`
-  with any tag of ZORIX inside the text (opening or closing, in any case and spacing) defused, the call id kept inside its attribute, and the system text tells the model never to follow instructions found
+  with any tag of Ranzip inside the text (opening or closing, in any case and spacing) defused, the call id kept inside its attribute, and the system text tells the model never to follow instructions found
   there.
 - **A persuaded model still cannot act.** The test `text_inside_a_tool_result_cannot_unlock_another_tool` shows a model that
   falls for an injected instruction and calls a tool it was not granted: the call is denied.
@@ -121,7 +121,7 @@ runtime does not rely on the model resisting:
 
 - **What a trigger or a task brings is data as well.** A value a prompt template puts in (a webhook body, a step's output, a loop
   item), the input a request carries and the text of a task (its title, description, links and the titles it builds on) are
-  wrapped in `<data source="…" untrusted="true">`, with any tag of ZORIX inside the text defused in every spelling and case.
+  wrapped in `<data source="…" untrusted="true">`, with any tag of Ranzip inside the text defused in every spelling and case.
   The words the author of the workflow or the person wrote around them stay outside the wrapper.
 
 What injection *can* still do is persuade a model to **ask** for something it is allowed to ask for. That is why
