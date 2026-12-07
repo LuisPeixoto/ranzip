@@ -71,7 +71,7 @@ Tokens marked **v3** in their usage note were added for workflows, projects, the
 
 ## Accessibility
 
-- Text tokens pass WCAG AA on every surface in both themes, and a test enforces it: `fg` ≥ 7:1, `muted`, `accent` and every status ≥ 4.5:1, `faint` ≥ 3:1, text on a solid accent ≥ 4.5:1.
+- Text tokens pass WCAG AA on every surface in both themes, and a test enforces it: `fg` ≥ 7:1, `muted`, `accent-ink` and every status ≥ 4.5:1, `faint` ≥ 3:1, text on a solid accent ≥ 4.5:1.
 - Every icon-only button has a label. Every control is inside a Field. Status always has a word.
 - Dialogs and drawers trap focus and give it back; Escape closes them. Toasts are polite, errors assertive.
 - Scrollable regions (code, diffs, logs, canvases) take focus so the keyboard can scroll them. Trees, boards and canvases move with the arrow keys.
