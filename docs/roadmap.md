@@ -357,7 +357,7 @@ and fixed on the way. One change from the plan: the copy is a **clone**, not a `
 **What is left, each tracked:** the limits of the sandbox ([#166](https://github.com/LuisPeixoto/zorix/issues/166), [#167](https://github.com/LuisPeixoto/zorix/issues/167),
 [#168](https://github.com/LuisPeixoto/zorix/issues/168), [#169](https://github.com/LuisPeixoto/zorix/issues/169)) · the limit of agents is per delegation ([#170](https://github.com/LuisPeixoto/zorix/issues/170)) ·
 retention does not know which work a run belongs to ([#171](https://github.com/LuisPeixoto/zorix/issues/171)) · proof is not tied to the criteria ([#172](https://github.com/LuisPeixoto/zorix/issues/172)) ·
-no whole piece of work was run with a real model, nor `exec.run` on a real Windows machine ([#161](https://github.com/LuisPeixoto/zorix/issues/161), [#173](https://github.com/LuisPeixoto/zorix/issues/173)) ·
+a whole piece of work was run with a real model only once, on one small task ([#161](https://github.com/LuisPeixoto/zorix/issues/161)), and `exec.run` was not run on a real Windows machine ([#173](https://github.com/LuisPeixoto/zorix/issues/173)) · a round started by a short-lived program is left running ([#177](https://github.com/LuisPeixoto/zorix/issues/177)) ·
 translations not read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)) · no end-to-end scenario for the Work screen ([#175](https://github.com/LuisPeixoto/zorix/issues/175)).
 
 **Known limits, planned in the open:** on Windows the sandbox cannot confine files or the network, so commands there always ask

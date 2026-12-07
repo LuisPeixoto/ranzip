@@ -44,7 +44,7 @@ branch; the gaps that remain are issues, below.
 
 ## Not verified
 
-- A whole piece of work with a **real model**: not done in this audit ([#173](https://github.com/LuisPeixoto/zorix/issues/173), continuing [#161](https://github.com/LuisPeixoto/zorix/issues/161)).
+- A whole piece of work with a **real model**: done once, on one small task (a crate whose `add` subtracted; the limits were two agents, three rounds, `cargo test` only). One free model, in one round, with a scripted plan; it found the fault, changed `a - b` to `a + b` without touching the test, a reviewer checked it, and the proof was a `cargo test` that exited 0. The source repository was not touched, the copy was removed on discard, and no secret was found in the data folder. The run also found a bug, fixed on the way: `zorix work continue` did not take up a round whose program had ended ([#177](https://github.com/LuisPeixoto/zorix/issues/177)). Larger tasks, several rounds, other models and the assistant planning with a real model were not tried ([#161](https://github.com/LuisPeixoto/zorix/issues/161), [#173](https://github.com/LuisPeixoto/zorix/issues/173)).
 - `exec.run` on a real **Windows** machine and the Work screen driven end to end ([#173](https://github.com/LuisPeixoto/zorix/issues/173), [#175](https://github.com/LuisPeixoto/zorix/issues/175)).
 - The new texts in Portuguese, Spanish and Chinese read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)).
 

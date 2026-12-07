@@ -41,7 +41,7 @@ Nothing already there changes.
 
 - On Windows the sandbox cannot limit files or the network, so a command always asks you.
 - A copy starts from the last commit, not from your uncommitted changes.
-- Work was not run with a real model, nor `exec.run` on a real Windows machine ([#173](https://github.com/LuisPeixoto/zorix/issues/173)); the Portuguese, Spanish and Chinese texts were not read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)).
+- Work was run with a real model once, on one small task, and not on larger ones ([#161](https://github.com/LuisPeixoto/zorix/issues/161)); `exec.run` was not run on a real Windows machine ([#173](https://github.com/LuisPeixoto/zorix/issues/173)); the Portuguese, Spanish and Chinese texts were not read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)).
 - The other gaps are issues [#166](https://github.com/LuisPeixoto/zorix/issues/166) to [#172](https://github.com/LuisPeixoto/zorix/issues/172) and [#175](https://github.com/LuisPeixoto/zorix/issues/175).
 
 ## [0.18.0] - 2026-12-06
