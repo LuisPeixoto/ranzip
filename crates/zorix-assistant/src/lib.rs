@@ -3,6 +3,7 @@
 
 pub mod assistant;
 pub mod catalogue;
+pub mod conversations;
 pub mod executor;
 pub mod propose;
 pub mod runtime;
