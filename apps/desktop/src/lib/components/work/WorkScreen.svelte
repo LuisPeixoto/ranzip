@@ -71,12 +71,10 @@
         {@const l = workLook(r.status)}
         <li>
           <button type="button" class="w-full border-b border-line-soft px-4 py-3 text-left transition hover:bg-hover {work.selected === r.id ? 'bg-select' : ''}" aria-current={work.selected === r.id ? "true" : undefined} onclick={() => void work.select(r.id)}>
-            <span class="flex items-start gap-2">
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-base font-medium" title={oneLine(r.title)}>{oneLine(r.title)}</span>
-                <span class="mt-0.5 block truncate text-xs text-muted">{nowLine(r)} · <span class="tabular-nums">{fmt.usd(r.cost_micros)}</span></span>
-              </span>
+            <span class="block truncate text-base font-medium" title={oneLine(r.title)}>{oneLine(r.title)}</span>
+            <span class="mt-1 flex items-center gap-2 text-xs text-muted">
               <Badge tone={l.tone} live={l.live}>{#if l.icon}<Icon name={l.icon} size={12} />{/if}{l.text}</Badge>
+              <span class="min-w-0 flex-1 truncate">{nowLine(r)} · <span class="tabular-nums">{fmt.usd(r.cost_micros)}</span></span>
             </span>
           </button>
         </li>
@@ -144,11 +142,11 @@
             </Card>
 
             {#if row}
-              <div class="grid grid-cols-2 gap-3 @min-[700px]:grid-cols-4">
+              <div class="grid grid-cols-2 gap-3 @min-[1400px]:grid-cols-4">
                 {#each bars as bar (bar.key)}
                   <div class="rounded-2xl border border-line bg-panel p-3.5 shadow-card">
                     <p class="text-xs text-muted">{bar.label}</p>
-                    <p class="mt-1 text-xl font-semibold tabular-nums">{bar.used}</p>
+                    <p class="mt-1 truncate text-xl font-semibold tabular-nums">{bar.used}</p>
                     <p class="text-xs text-faint tabular-nums">{t("work.ofLimit", { limit: bar.limit })}</p>
                     <Sparkbar value={bar.share} label={bar.label} tone={bar.tone} class="mt-2 w-full" />
                   </div>

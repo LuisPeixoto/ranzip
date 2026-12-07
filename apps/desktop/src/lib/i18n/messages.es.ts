@@ -3526,7 +3526,7 @@ export const es = {
   "work.question.answered": "Respondido.",
   "work.changes.title": "Lo que cambió «{title}»",
   "work.changes.none": "Aún no cambió nada.",
-  "work.changes.summary": { one: "{count} archivo cambiado, {added} añadidas, {removed} eliminadas", other: "{count} archivos cambiados, {added} añadidas, {removed} eliminadas" },
+  "work.changes.summary": { one: "{count} archivo cambiado: {added} líneas añadidas, {removed} eliminadas", other: "{count} archivos cambiados: {added} líneas añadidas, {removed} eliminadas" },
   "work.changes.cut": "La lista está recortada: hay más archivos de los que se muestran.",
   "work.changes.patchOf": "Parche de {file}",
   "work.changes.patchCut": "El parche está recortado.",
