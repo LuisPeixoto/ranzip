@@ -118,7 +118,7 @@
           <div class="min-w-0 flex-1">
             <p class="text-lg font-semibold">{entry.name}</p>
             <p class="text-base text-muted">{entry.summary}</p>
-            <a class="mt-1 inline-flex items-center gap-1 text-sm text-accent hover:underline" href={entry.homepage} target="_blank" rel="noreferrer">{entry.homepage}<Icon name="external" size={12} /></a>
+            <a class="mt-1 inline-flex items-center gap-1 text-sm text-accent-ink hover:underline" href={entry.homepage} target="_blank" rel="noreferrer">{entry.homepage}<Icon name="external" size={12} /></a>
           </div>
         </div>
         <KeyValue
@@ -177,7 +177,7 @@
           {#snippet children(f)}<Input id={f.id} mono bind:value={argsText} placeholder={t("integrations.addServerModal.yModelcontextprotocolServerEverything")} />{/snippet}
         </Field>
         <Field label={t("integrations.addServerModal.environment")} hint={t("integrations.addServerModal.oneNameValuePer")}>
-          {#snippet children(f)}<textarea id={f.id} bind:value={envText} rows="3" class="mono w-full rounded-lg border border-line bg-panel-2 p-2.5 text-sm outline-none focus:border-accent focus:bg-panel focus:ring-3 focus:ring-accent-soft"></textarea>{/snippet}
+          {#snippet children(f)}<textarea id={f.id} bind:value={envText} rows="3" class="mono w-full rounded-lg border border-line bg-panel-2 p-2.5 text-sm outline-none focus:border-accent-ink focus:bg-panel focus:ring-3 focus:ring-accent-soft"></textarea>{/snippet}
         </Field>
       {/if}
       {#if !entry && custom === "http"}
@@ -186,7 +186,7 @@
         </Field>
         <Field label={t("integrations.addServerModal.signIn")}>
           {#snippet children(f)}
-            <select id={f.id} bind:value={auth} class="h-8 w-full rounded-lg border border-line bg-panel-2 px-2.5 text-base outline-none focus:border-accent">
+            <select id={f.id} bind:value={auth} class="h-8 w-full rounded-lg border border-line bg-panel-2 px-2.5 text-base outline-none focus:border-accent-ink">
               <option value="none">{t("integrations.addServerModal.none")}</option>
               <option value="oauth">{t("integrations.addServerModal.inMyBrowserOauth")}</option>
               <option value="bearer">{t("integrations.addServerModal.aTokenIPaste")}</option>

@@ -58,7 +58,7 @@
 
 <section class={cn("overflow-hidden rounded-2xl border bg-panel-2", overall === "warn" ? "border-warn/50" : "border-line", klass)} aria-label={t("ui.delegationCard.workHandedToOther")}>
   <button type="button" class="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-hover" aria-expanded={open} aria-controls={open ? panel : undefined} onclick={() => (open = !open)}>
-    <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Icon name="branch" size={15} /></span>
+    <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink"><Icon name="branch" size={15} /></span>
     <span class="min-w-0 flex-1">
       <span class="block text-md font-semibold">{t("ui.delegationCard.askedAgents", { count: rows.length })}</span>
       <span class="block text-xs text-muted">{t("ui.delegationCard.ofFinishedSoFar", { settled, length: rows.length, cost: money(total) })}</span>

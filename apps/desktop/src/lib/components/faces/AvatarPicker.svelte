@@ -88,14 +88,14 @@
   </div>
   <div class="flex max-h-28 flex-wrap gap-1 overflow-y-auto" role="group" aria-label={t("agents.avatarPicker.emoji")}>
     {#each shown as e (e)}
-      <button type="button" class="grid size-8 place-items-center rounded-lg text-lg transition hover:bg-hover {face.emoji === e ? 'bg-accent-soft ring-2 ring-accent ring-inset' : ''}" aria-pressed={face.emoji === e} aria-label={t("agents.agentDefinition.face2", { e })} onclick={() => change({ emoji: e })}>{e}</button>
+      <button type="button" class="grid size-8 place-items-center rounded-lg text-lg transition hover:bg-hover {face.emoji === e ? 'bg-accent-soft ring-2 ring-accent-ink ring-inset' : ''}" aria-pressed={face.emoji === e} aria-label={t("agents.agentDefinition.face2", { e })} onclick={() => change({ emoji: e })}>{e}</button>
     {:else}
       <p class="text-sm text-muted">{t("agents.avatarPicker.noMatch")}</p>
     {/each}
   </div>
   <div class="flex flex-wrap gap-3" role="group" aria-label={t("agents.avatarPicker.colour")}>
     {#each COLOURS as colour (colour.value)}
-      <button type="button" class="size-6 rounded-full transition {colour.paint} {face.color === colour.value ? 'ring-2 ring-accent ring-offset-2 ring-offset-panel' : 'opacity-85 hover:opacity-100'}" aria-pressed={face.color === colour.value} aria-label={colour.name} title={colour.name} onclick={() => change({ color: colour.value })}></button>
+      <button type="button" class="size-6 rounded-full transition {colour.paint} {face.color === colour.value ? 'ring-2 ring-accent-ink ring-offset-2 ring-offset-panel' : 'opacity-85 hover:opacity-100'}" aria-pressed={face.color === colour.value} aria-label={colour.name} title={colour.name} onclick={() => change({ color: colour.value })}></button>
     {/each}
   </div>
 </div>

@@ -53,7 +53,7 @@
       {:else}
       <section aria-label={t("common.waitingForYou")} class="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
         <header class="flex items-center gap-2 border-b border-line-soft bg-panel-2 px-4 py-3">
-          <Icon name="shield" size={15} class="text-accent" />
+          <Icon name="shield" size={15} class="text-accent-ink" />
           <h2 class="flex-1 text-base font-semibold">{t("common.waitingForYou")}</h2>
           <Badge tone="warn">{items.length}</Badge>
         </header>
@@ -121,7 +121,7 @@
       {#if notices.length > 0}
         <section aria-label={t("inbox.forYourInformation")} class="mt-6 overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
           <header class="flex items-center gap-2 border-b border-line-soft bg-panel-2 px-4 py-3">
-            <Icon name="building" size={15} class="text-accent" />
+            <Icon name="building" size={15} class="text-accent-ink" />
             <h2 class="flex-1 text-base font-semibold">{t("inbox.fromYourWorkforce")}</h2>
             <Badge tone="muted">{notices.length}</Badge>
             <Button size="sm" variant="ghost" icon="check" onclick={() => void workforce.markSeen()}>{t("inbox.markAllRead")}</Button>

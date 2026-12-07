@@ -99,7 +99,7 @@
       </div>
     {:else if look && actions}
       <header class="flex flex-wrap items-center gap-3 border-b border-line-soft px-6 py-3">
-        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="target" size={16} /></span>
+        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="target" size={16} /></span>
         <div class="min-w-0 flex-1 basis-60">
           <h1 class="truncate text-md font-semibold" title={oneLine(item.title)}>{oneLine(item.title)}</h1>
           <p class="truncate text-xs text-muted">

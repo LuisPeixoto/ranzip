@@ -15,7 +15,7 @@
       onclick={() => (value = tab.value)}
       class={cn(
         "relative inline-flex items-center gap-1.5 pt-2 pb-2.5 text-base font-medium transition duration-150",
-        value === tab.value ? "text-fg after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-sm after:bg-accent" : "text-muted hover:text-fg",
+        value === tab.value ? "text-fg after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-sm after:bg-accent-ink" : "text-muted hover:text-fg",
       )}
     >
       {tab.label}

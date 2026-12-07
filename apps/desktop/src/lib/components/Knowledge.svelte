@@ -183,7 +183,7 @@
     {@const p = progress[root.id]}
     <Card>
       <div class="flex items-start gap-3">
-        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="folder" size={17} /></span>
+        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="folder" size={17} /></span>
         <div class="min-w-0 flex-1">
           <p class="selectable mono truncate text-md font-medium" title={root.path}>{root.path}</p>
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -221,7 +221,7 @@
       </div>
       {#if p}
         <div class="mt-4" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent(p)} aria-label={t("knowledge.indexingProgress")}>
-          <div class="h-1.5 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent transition-all duration-200" style:width="{percent(p)}%"></div></div>
+          <div class="h-1.5 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent-ink transition-all duration-200" style:width="{percent(p)}%"></div></div>
           <p class="mt-1.5 truncate text-xs text-muted">{phaseText(p)}{p.file ? ` · ${p.file}` : ""}{p.errors ? ` · ${t("knowledge.failedCount", { count: p.errors })}` : ""}</p>
         </div>
       {/if}

@@ -38,7 +38,7 @@
   const taken = $derived(cards.some((c) => c.workflow.slug === slug));
   const nameError = $derived(name.trim() && !slug ? tr("workflows.workflowsPage.useSomeLettersOr") : taken ? tr("workflows.workflowsPage.aWorkflowWithThat") : null);
 
-  const BAR: Record<string, string> = { ok: "bg-ok/70", warn: "bg-warn", err: "bg-err", accent: "bg-accent", muted: "bg-faint" };
+  const BAR: Record<string, string> = { ok: "bg-ok/70", warn: "bg-warn", err: "bg-err", accent: "bg-accent-ink", muted: "bg-faint" };
 
   async function openTemplates() {
     drawer = true;
@@ -145,7 +145,7 @@
 
       <section aria-label={tr("workflows.workflowsPage.allWorkflows")} class="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
         <header class="flex items-center gap-3 border-b border-line-soft bg-panel-2 px-4 py-3">
-          <Icon name="list" size={15} class="text-accent" />
+          <Icon name="list" size={15} class="text-accent-ink" />
           <h2 class="flex-1 text-base font-semibold">{tr("workflows.workflowsPage.allWorkflows")}</h2>
           <div class="w-60"><Input bind:value={filter} icon="search" placeholder={tr("workflows.workflowsPage.filter")} size="sm" aria-label={tr("workflows.workflowsPage.filterWorkflows")} /></div>
         </header>

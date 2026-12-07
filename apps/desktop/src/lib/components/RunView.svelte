@@ -144,7 +144,7 @@
             </button>
           {/if}
           {#if run.agent}
-            <button type="button" class="inline-flex h-5 items-center gap-1.5 rounded-full bg-accent-soft px-2 text-xs font-medium text-accent transition hover:bg-select" title={t("runView.openAndThisConversation", { slug: run.agent.slug })} onclick={() => store.showAgents(run.agent!.slug, "chat", run.conversation ?? null, team)}>
+            <button type="button" class="inline-flex h-5 items-center gap-1.5 rounded-full bg-accent-soft px-2 text-xs font-medium text-accent-ink transition hover:bg-select" title={t("runView.openAndThisConversation", { slug: run.agent.slug })} onclick={() => store.showAgents(run.agent!.slug, "chat", run.conversation ?? null, team)}>
               <Icon name={team ? "users" : "bot"} size={12} /> {team ?? run.agent.slug} · v{run.agent.version}
             </button>
           {/if}
@@ -156,16 +156,16 @@
               {t("runView.started", { time: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{t("runView.askedAgents", { who: team ?? run.agent?.slug ?? t("runView.thisRun"), count: helpers })}{/if}
               {#if run.request.metadata?.task}
                 {" · "}<Rich id="runView.fromTask">
-                  {#snippet task()}<button type="button" class="mono rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "", "board", run.request.metadata?.task ?? null)}>{run.request.metadata?.task}</button>{/snippet}
+                  {#snippet task()}<button type="button" class="mono rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "", "board", run.request.metadata?.task ?? null)}>{run.request.metadata?.task}</button>{/snippet}
                 </Rich>
               {:else if run.request.metadata?.project_manager}
                 {" · "}<Rich id="runView.planning">
-                  {#snippet project()}<button type="button" class="mono rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "")}>{run.request.metadata?.project}</button>{/snippet}
+                  {#snippet project()}<button type="button" class="mono rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "")}>{run.request.metadata?.project}</button>{/snippet}
                 </Rich>
               {/if}
               {#if run.request.metadata?.workflow_run}
                 {" · "}<Rich id="runView.fromWorkflow">
-                  {#snippet workflow()}<button type="button" class="rounded font-medium text-accent outline-none hover:underline focus-visible:underline" onclick={() => store.showWorkflows("run", null, run.request.metadata?.workflow_run ?? null)}>{run.request.metadata?.workflow ?? t("runView.aWorkflow")}</button>{/snippet}
+                  {#snippet workflow()}<button type="button" class="rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showWorkflows("run", null, run.request.metadata?.workflow_run ?? null)}>{run.request.metadata?.workflow ?? t("runView.aWorkflow")}</button>{/snippet}
                 </Rich>
               {/if}
             </p>

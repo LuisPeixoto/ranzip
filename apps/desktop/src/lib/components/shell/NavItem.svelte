@@ -22,10 +22,10 @@
   aria-current={active ? "page" : undefined}
   class={cn(
     "group relative flex h-7.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-base font-medium transition duration-150",
-    active ? "bg-accent-soft text-accent" : "text-muted hover:bg-hover hover:text-fg",
+    active ? "bg-active text-active-fg" : "text-muted hover:bg-hover hover:text-fg",
   )}
 >
-  <Icon name={icon} size={15} class={active ? "text-accent" : "text-faint group-hover:text-muted"} />
+  <Icon name={icon} size={15} class={active ? "text-accent-ink" : "text-faint group-hover:text-muted"} />
   <span class="min-w-0 flex-1 truncate text-left">{@render children()}</span>
   {#if hint}<Kbd>{hint}</Kbd>{/if}
   {#if count !== undefined && count > 0}

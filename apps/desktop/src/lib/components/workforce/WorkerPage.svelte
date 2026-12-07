@@ -141,7 +141,7 @@
     {:else}
       {@const w = view.worker}
       <nav aria-label={tr("workforce.workerPage.whereYouAre")} class="mb-1 flex items-center gap-1.5 text-sm text-muted">
-        <button type="button" class="inline-flex items-center gap-1.5 rounded outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60" onclick={() => store.showWorkforce("chart")}><Icon name="building" size={13} />{tr("common.workforce")}</button>
+        <button type="button" class="inline-flex items-center gap-1.5 rounded outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => store.showWorkforce("chart")}><Icon name="building" size={13} />{tr("common.workforce")}</button>
         <Icon name="chevron-right" size={12} /><span aria-current="page" class="text-fg">{view.name}</span>
       </nav>
       <header class="mb-5 flex flex-wrap items-start gap-4">
@@ -229,7 +229,7 @@
               <ul>
                 {#each detail?.tasks ?? [] as t (t.key)}
                   <li class="border-t border-line-soft first:border-t-0">
-                    <button type="button" class="flex w-full items-center gap-2 py-2 text-left text-sm outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60" onclick={() => store.showProjects(t.key.slice(0, t.key.lastIndexOf("-")), "board", t.key)}>
+                    <button type="button" class="flex w-full items-center gap-2 py-2 text-left text-sm outline-none hover:text-accent-ink focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => store.showProjects(t.key.slice(0, t.key.lastIndexOf("-")), "board", t.key)}>
                       <span class="mono text-xs text-faint">{t.key}</span>
                       <span class="min-w-0 flex-1 truncate">{t.title}</span>
                       {#if t.due}<span class="inline-flex items-center gap-1 text-xs {t.late ? 'font-medium text-err' : 'text-muted'}"><Icon name={t.late ? "clock" : "calendar"} size={12} />{dayName(t.due)}</span>{/if}
@@ -246,7 +246,7 @@
               {#each view.reports as slug (slug)}
                 {@const r = overview?.workers.find((o) => o.worker.agent === slug)}
                 {#if r}
-                  <button type="button" class="flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/60" onclick={() => workforce.openWorker(slug)}>
+                  <button type="button" class="flex items-center gap-2.5 rounded-lg text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={() => workforce.openWorker(slug)}>
                     <Avatar emoji={r.avatar.emoji} color={r.avatar.color} image={r.avatar.image} status={r.status} size="sm" />
                     <span class="min-w-0 flex-1 text-sm"><b class="font-medium">{r.name}</b> <span class="text-muted">{r.worker.role}</span></span>
                     <Badge tone={r.worker.autonomy === "suggest" ? "muted" : r.worker.autonomy === "ask" ? "info" : "accent"}>{levelLabel(r.worker.autonomy)}</Badge>

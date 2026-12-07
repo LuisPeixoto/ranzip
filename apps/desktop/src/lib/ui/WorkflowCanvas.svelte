@@ -268,7 +268,7 @@
     })),
   );
 
-  const EDGE_STROKE: Record<string, string> = { idle: "stroke-line-strong", live: "stroke-accent", done: "stroke-ok/60", skip: "stroke-line" };
+  const EDGE_STROKE: Record<string, string> = { idle: "stroke-line-strong", live: "stroke-accent-ink", done: "stroke-ok/60", skip: "stroke-line" };
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -- the canvas is one composite widget: it takes the pointer and the keyboard, and lists its steps as text for screen readers -->
@@ -313,7 +313,7 @@
       {/each}
       {#if link}
         {@const a = place(link.from)}
-        <path d={edgePath(a, { x: link.x - NODE_W / 2, y: link.y })} fill="none" stroke-width="1.5" class="edge-live stroke-accent" />
+        <path d={edgePath(a, { x: link.x - NODE_W / 2, y: link.y })} fill="none" stroke-width="1.5" class="edge-live stroke-accent-ink" />
       {/if}
     </svg>
 
@@ -374,7 +374,7 @@
     {#each mini.nodes as node, i (i)}
       <i class="absolute h-2 rounded-sm bg-line-strong" style:left="{node.x}px" style:top="{node.y}px" style:width="{node.w}px"></i>
     {/each}
-    <b class="absolute rounded-md border-[1.5px] border-accent bg-accent-soft" style:left="{mini.viewport.x}px" style:top="{mini.viewport.y}px" style:width="{mini.viewport.w}px" style:height="{mini.viewport.h}px"></b>
+    <b class="absolute rounded-md border-[1.5px] border-accent-ink bg-accent-soft" style:left="{mini.viewport.x}px" style:top="{mini.viewport.y}px" style:width="{mini.viewport.w}px" style:height="{mini.viewport.h}px"></b>
   </div>
 </div>
 

@@ -325,7 +325,7 @@
           <div class="mb-2"><AttachedList compact files={attached.files} onremove={(path) => attached.remove(path)} onattach={() => void attached.choose()} /></div>
         {/if}
         {#if attached.dropping}
-          <div class="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-accent bg-accent-soft text-base font-medium text-accent" role="status">
+          <div class="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-accent-ink bg-accent-soft text-base font-medium text-accent-ink" role="status">
             <span class="inline-flex items-center gap-2"><Icon name="paperclip" size={16} />{tr("attach.dropFilesToAttach")}</span>
           </div>
         {/if}

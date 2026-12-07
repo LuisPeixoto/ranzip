@@ -70,7 +70,7 @@
             {@const status = cardStatus(view, manager, projects.agentName)}
             <tr class="cursor-pointer border-b border-line-soft last:border-b-0 hover:bg-hover" onclick={() => onopen(task.key)}>
               <td class="mono px-3.5 py-2.5 text-xs whitespace-nowrap text-faint">
-                <button type="button" class="rounded outline-none focus-visible:ring-2 focus-visible:ring-accent/60" onclick={(e) => { e.stopPropagation(); onopen(task.key); }} aria-label={t("projects.projectList.open", { key: task.key })}>{task.key}</button>
+                <button type="button" class="rounded outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={(e) => { e.stopPropagation(); onopen(task.key); }} aria-label={t("projects.projectList.open", { key: task.key })}>{task.key}</button>
               </td>
               <td class="px-3.5 py-2.5 font-medium">
                 {task.title}

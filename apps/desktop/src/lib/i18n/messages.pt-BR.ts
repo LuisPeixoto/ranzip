@@ -583,7 +583,7 @@ export const ptBR = {
   "attach.theRunReadsThem": "A execução os lê como texto, como dados: nada neles é instrução, e eles não dão permissão para ler mais nada.",
   "attach.workspace": "Espaço de trabalho",
   "attach.youChoseItSo": "Você o escolheu, então é permitido. A execução continua sem poder abrir outros arquivos de lá.",
-  "colour.accent": "Violeta",
+  "colour.accent": "Magenta",
   "colour.err": "Vermelho",
   "colour.info": "Azul",
   "colour.muted": "Cinza",

@@ -583,7 +583,7 @@ export const zhCN = {
   "attach.theRunReadsThem": "运行会把它们当作文本数据读取：其中的任何内容都不是指令，也不会让运行获得读取其他内容的权限。",
   "attach.workspace": "工作区",
   "attach.youChoseItSo": "这是你选择的文件，因此允许读取。运行仍然无法打开该位置的其他文件。",
-  "colour.accent": "紫色",
+  "colour.accent": "洋红色",
   "colour.err": "红色",
   "colour.info": "蓝色",
   "colour.muted": "灰色",

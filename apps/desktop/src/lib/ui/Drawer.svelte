@@ -73,7 +73,7 @@
     class={cn("fixed right-0 bottom-0 z-50 m-0! flex max-w-full flex-col border-l border-line bg-elevated shadow-3", below ? "top-13" : "top-0", widths[width])}
   >
     <header class="flex items-start gap-3 border-b border-line px-5 py-4">
-      {#if leading}{@render leading()}{:else if icon}<Icon name={icon} size={18} class="mt-0.5 text-accent" />{/if}
+      {#if leading}{@render leading()}{:else if icon}<Icon name={icon} size={18} class="mt-0.5 text-accent-ink" />{/if}
       <div class="min-w-0 flex-1">
         <h2 id="{uid}-title" data-autofocus tabindex="-1" class="truncate text-xl font-semibold outline-none">{title}</h2>
         {#if subtitle}<p class="mt-0.5 truncate text-sm text-muted">{subtitle}</p>{/if}

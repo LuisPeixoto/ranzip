@@ -208,7 +208,7 @@
       <ul class="flex flex-col gap-2" role="list">
         {#each rows(lane.id) as row, i (("item" in row ? row.item.id : `gap-${i}`))}
           {#if "gap" in row}
-            <li aria-hidden="true" class="h-14 rounded-xl border border-dashed border-accent/60 bg-accent-soft/50"></li>
+            <li aria-hidden="true" class="h-14 rounded-xl border border-dashed border-accent-ink/60 bg-accent-soft/50"></li>
           {:else}
             {@const dragging = movingId === row.item.id}
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

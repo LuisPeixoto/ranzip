@@ -82,7 +82,7 @@
           <ChatBubble role="user" time={ago(item.at)}><p class="selectable break-words whitespace-pre-wrap">{item.text}</p></ChatBubble>
         {:else if item.kind === "answer"}
           <ChatBubble role="assistant" name={t("assistant.name")} time={item.streaming ? t("assistant.writing") : ago(item.at)} streaming={item.streaming}>
-            {#snippet avatar()}<span class="grid size-8 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="sparkles" size={15} /></span>{/snippet}
+            {#snippet avatar()}<span class="grid size-8 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="sparkles" size={15} /></span>{/snippet}
             {#if item.reasoning}<ReasoningBlock class="mb-2" text={item.reasoning} live={item.streaming && !item.text} />{/if}
             {#if item.text}<Markdown text={item.text} onlink={open} />{:else}<span class="text-muted">{t("assistant.thinking")}</span>{/if}
           </ChatBubble>

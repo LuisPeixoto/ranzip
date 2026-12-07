@@ -16,14 +16,14 @@
         <span
           class={cn(
             "grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] text-xs font-semibold transition duration-200",
-            done && "border-accent bg-accent text-accent-fg",
-            here && "border-accent bg-panel text-accent shadow-[var(--ring)]",
+            done && "border-accent-ink bg-accent text-accent-fg",
+            here && "border-accent-ink bg-panel text-accent-ink shadow-[var(--ring)]",
             !done && !here && "border-line-strong bg-panel text-muted",
           )}
         >
           {#if done}<Icon name="check" size={13} stroke={2.4} />{:else}<span class="tnum">{i + 1}</span>{/if}
         </span>
-        {#if i < steps.length - 1}<span class={cn("h-px flex-1", done ? "bg-accent" : "bg-line")}></span>{/if}
+        {#if i < steps.length - 1}<span class={cn("h-px flex-1", done ? "bg-accent-ink" : "bg-line")}></span>{/if}
       </div>
       <p class={cn("truncate text-sm font-medium", here ? "text-fg" : "text-muted")}>{step.label}<span class="sr-only">{done ? " (done)" : here ? " (current)" : ""}</span></p>
       {#if step.hint}<p class="truncate text-xs text-muted">{step.hint}</p>{/if}

@@ -66,7 +66,7 @@
                   c.state === "fail" && "bg-err/12 text-err",
                   c.state === "none" && "text-faint",
                   c.state !== "none" && onselect && "hover:brightness-95",
-                  on && "ring-2 ring-accent",
+                  on && "ring-2 ring-accent-ink",
                 )}
                 title={c.note}
               >

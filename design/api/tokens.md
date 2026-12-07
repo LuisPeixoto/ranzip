@@ -11,7 +11,7 @@ Every token of the system, a section per group: Text — 1 token; Fills and stat
 /* in a page’s CSS, in the light theme: the token’s name, with its value from the same row of the table below as the fallback, so the page draws whether or not it links tokens.css */
 color: var(--fg, #121621);
 /* a page in another theme: link or inline tokens.css, put data-theme="dark" on the element that wraps the page, and take each fallback from the dark column; where tokens.css cannot be linked, the value alone, from that theme’s column */
-color: var(--fg, #eceef4);
+color: var(--fg, #121621);
 /* on a slide, in a chart’s options, or anywhere else var() cannot go, and in an SVG attribute such as fill, which not every browser reads var() in: the value alone, from the column of the theme it is in */
 color: #121621;
 ```
@@ -20,7 +20,7 @@ color: #121621;
 
 | token | light | dark | usage |
 | --- | --- | --- | --- |
-| `--fg` | #121621 | #eceef4 | All body text and titles, on bg, panel, panel-2 and elevated. Contrast 12:1 or more in both themes. |
+| `--fg` | #121621 | #f7f8fa | All body text and titles, on bg, panel, panel-2 and elevated. Contrast 7:1 or more in both themes. |
 
 ## Color · Fills and status backgrounds
 
@@ -28,9 +28,9 @@ color: #121621;
 
 ```css
 /* in a page’s CSS, in the light theme: the token’s name, with its value from the same row of the table below as the fallback, so the page draws whether or not it links tokens.css */
-color: var(--accent-2, #0891b2);
+color: var(--accent-2, #5e0452);
 /* a page in another theme: link or inline tokens.css, put data-theme="dark" on the element that wraps the page, and take each fallback from the dark column; where tokens.css cannot be linked, the value alone, from that theme’s column */
-color: var(--accent-2, #2dd4ee);
+color: var(--accent-2, #cd274f);
 /* on a slide, in a chart’s options, or anywhere else var() cannot go, and in an SVG attribute such as fill, which not every browser reads var() in: the value alone, from the column of the theme it is in */
 color: #0891b2;
 ```
@@ -39,9 +39,12 @@ color: #0891b2;
 
 | token | light | dark | usage |
 | --- | --- | --- | --- |
-| `--accent-2` | #0891b2 | #2dd4ee | The cyan end of the brand gradient, workflow triggers and the second chart series. Never a second primary button. |
-| `--accent-fg` | #ffffff | #14161d | Text and icons on a solid accent fill. Dark in the dark theme, because the dark accent is light. |
-| `--accent-soft` | #5b45f51a | #9d87ff29 | The tint behind an active item: the current sidebar entry, a subtle button, an accent badge. Text on it is accent. |
+| `--accent-2` | #5e0452 | #cd274f | An end of the brand gradient, plum in the light theme and crimson in the dark one. Never a second primary button, never text. |
+| `--accent-fg` | #ffffff | #ffffff | Text and icons on a solid accent fill. |
+| `--accent-soft` | #9607561a | #b41a5159 | The tint behind a subtle button, an accent badge, a selected card. Text on it is accent-ink. |
+| `--accent-ink` | var(--accent) | var(--fg) | The accent where it must be read or seen against a surface: links, the focus ring, the tab underline, selected borders, dots and progress bars. White in the dark theme, where the accent is too dark to read. |
+| `--active` | var(--accent-soft) | var(--accent) | The fill of the current item of a menu: the sidebar entry, the section of Settings. |
+| `--active-fg` | var(--accent) | #ffffff | Text and icons on active. |
 
 ## Color · Palette ramps and brand
 
@@ -51,7 +54,7 @@ color: #0891b2;
 /* in a page’s CSS, in the light theme: the token’s name, with its value from the same row of the table below as the fallback, so the page draws whether or not it links tokens.css */
 color: var(--bg, #f5f6fa);
 /* a page in another theme: link or inline tokens.css, put data-theme="dark" on the element that wraps the page, and take each fallback from the dark column; where tokens.css cannot be linked, the value alone, from that theme’s column */
-color: var(--bg, #14161d);
+color: var(--bg, #35373f);
 /* on a slide, in a chart’s options, or anywhere else var() cannot go, and in an SVG attribute such as fill, which not every browser reads var() in: the value alone, from the column of the theme it is in */
 color: #f5f6fa;
 ```
@@ -60,38 +63,38 @@ color: #f5f6fa;
 
 | token | light | dark | usage |
 | --- | --- | --- | --- |
-| `--bg` | #f5f6fa | #14161d | The window. Every screen sits on it; the sidebar and cards stack above. |
-| `--panel` | #ffffff | #1b1e27 | Cards, the toolbar, inputs when focused. |
-| `--elevated` | #ffffff | #262a36 | What floats: dialogs, menus, toasts, the command palette, drawers. |
-| `--hover` | #eff1f6 | #2a2f3c | Hovered rows and buttons, skeleton base, track of a bar. |
-| `--line` | #e5e8f0 | #2f3442 | The 1px frame of cards, fields and dividers between regions. |
-| `--line-strong` | #d4d9e4 | #3c4253 | Hovered borders, scrollbar thumbs, the edges of workflow canvases. |
-| `--line-soft` | #edeff5 | #292d3a | The hairline between rows inside a card. Softer than line, which frames the card. |
-| `--muted` | #566074 | #a5adbf | Secondary text: subtitles, hints, metadata. Passes 4.5:1 on every surface in both themes. |
-| `--faint` | #7d879b | #7f889e | Icons, placeholders and decorative counts only. 3:1, never text people must read. |
-| `--accent` | #5b45f5 | #9d87ff | Ranzip violet. Selection, links, focus, and the one solid primary action of a screen. Text on it is accent-fg. |
-| `--select` | #5b45f524 | #9d87ff3d | Selected rows, text selection and the pressed state of a subtle button. |
-| `--ok` | #047857 | #34d399 | Completed, connected, saved, approved. Always next to a word or a check icon. |
-| `--warn` | #b45309 | #fbbf24 | Waiting for a person: approvals, review, a budget near its limit. |
-| `--err` | #d12020 | #f87171 | Failed, refused, destructive actions. Errors also carry role=alert and an icon. |
-| `--info` | #2563eb | #60a5fa | Running, starting, neutral notices and the logic nodes of a workflow. |
+| `--bg` | #f5f6fa | #35373f | The window. Every screen sits on it; the sidebar and cards stack above. |
+| `--panel` | #ffffff | #3f424b | Cards, the toolbar, inputs when focused. |
+| `--elevated` | #ffffff | #474a54 | What floats: dialogs, menus, toasts, the command palette, drawers. |
+| `--hover` | #eff1f6 | #4b4f5a | Hovered rows and buttons, skeleton base, track of a bar. |
+| `--line` | #e5e8f0 | #535762 | The 1px frame of cards, fields and dividers between regions. |
+| `--line-strong` | #d4d9e4 | #696e7b | Hovered borders, scrollbar thumbs, the edges of workflow canvases. |
+| `--line-soft` | #edeff5 | #4a4e58 | The hairline between rows inside a card. Softer than line, which frames the card. |
+| `--muted` | #566074 | #cdd1db | Secondary text: subtitles, hints, metadata. Passes 4.5:1 on every surface in both themes. |
+| `--faint` | #7d879b | #b0b6c5 | Icons, placeholders and decorative counts only. 3:1, never text people must read. |
+| `--accent` | #960756 | #b41a51 | Ranzip magenta, from the background of the mark. A fill: the one solid primary action of a screen, a switch that is on, a checked box. Text on it is accent-fg. As text or a mark use accent-ink. |
+| `--select` | #96075624 | #b41a5173 | Selected rows, text selection and the pressed state of a subtle button. |
+| `--ok` | #047857 | #5ee0ae | Completed, connected, saved, approved. Always next to a word or a check icon. |
+| `--warn` | #b45309 | #fcd34d | Waiting for a person: approvals, review, a budget near its limit. |
+| `--err` | #d12020 | #ffb0b0 | Failed, refused, destructive actions. Errors also carry role=alert and an icon. |
+| `--info` | #2563eb | #a5ccff | Running, starting, neutral notices and the logic nodes of a workflow. |
 | `--inset` | rgba(255, 255, 255, 0.9) | rgba(255, 255, 255, 0.06) | Light that falls on the top edge of a raised surface (secondary buttons, raised tiles). |
-| `--glass` | rgba(255, 255, 255, 0.74) | rgba(27, 30, 39, 0.72) | The toolbar and the command palette only, with an 18px blur. Falls back to panel without blur. |
+| `--glass` | rgba(255, 255, 255, 0.74) | rgba(63, 66, 75, 0.72) | The toolbar and the command palette only, with an 18px blur. Falls back to panel without blur. |
 | `--glass-line` | rgba(18, 22, 33, 0.07) | rgba(255, 255, 255, 0.08) | The border of a glass surface. |
 | `--node-trigger` | #0891b2 | #2dd4ee | v3 · Workflow nodes that start a workflow: schedule, webhook, event, manual. |
-| `--node-agent` | #5b45f5 | #9d87ff | v3 · Workflow nodes that run an agent or a team. |
-| `--node-logic` | #2563eb | #60a5fa | v3 · Conditions, branches, loops and joins. |
-| `--node-approval` | #b45309 | #fbbf24 | v3 · Steps that wait for a person. |
-| `--node-action` | #047857 | #34d399 | v3 · Tool and integration calls: post to Slack, open an issue, write a file. |
-| `--priority-urgent` | #d12020 | #f87171 | v3 · Task priority P0. Always shown with the word and a filled flag. |
-| `--priority-high` | #b45309 | #fbbf24 | v3 · Task priority P1. |
-| `--priority-normal` | #2563eb | #60a5fa | v3 · Task priority P2, the default. |
-| `--priority-low` | #7d879b | #7f889e | v3 · Task priority P3. |
+| `--node-agent` | var(--accent-ink) | var(--accent-ink) | v3 · Workflow nodes that run an agent or a team. |
+| `--node-logic` | var(--info) | var(--info) | v3 · Conditions, branches, loops and joins. |
+| `--node-approval` | var(--warn) | var(--warn) | v3 · Steps that wait for a person. |
+| `--node-action` | var(--ok) | var(--ok) | v3 · Tool and integration calls: post to Slack, open an issue, write a file. |
+| `--priority-urgent` | var(--err) | var(--err) | v3 · Task priority P0. Always shown with the word and a filled flag. |
+| `--priority-high` | var(--warn) | var(--warn) | v3 · Task priority P1. |
+| `--priority-normal` | var(--info) | var(--info) | v3 · Task priority P2, the default. |
+| `--priority-low` | var(--faint) | var(--faint) | v3 · Task priority P3. |
 
 | ramp | step and value (light) | step and value (dark) |
 | --- | --- | --- |
 | `--panel-*` | 2 #f9fafc | 2 #20242f |
-| `--series-*` | 1 #5b45f5, 2 #0891b2, 3 #c2410c, 4 #047857, 5 #be185d | 1 #9d87ff, 2 #2dd4ee, 3 #fb923c, 4 #34d399, 5 #f472b6 |
+| `--series-*` | 1 #960756, 2 #0891b2, 3 #c2410c, 4 #047857, 5 #6d28d9 | 1 #f7f8fa, 2 #2dd4ee, 3 #fb923c, 4 #5ee0ae, 5 #c4b5fd |
 
 ## Type
 
@@ -214,7 +217,7 @@ padding: var(--space-0-5);
 | `--sh-card` | 0 1px 2px rgba(18, 22, 33, 0.05), 0 4px 14px -6px rgba(18, 22, 33, 0.08) · dark: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px -8px rgba(0, 0, 0, 0.5) | The resting card (shadow-card). |
 | `--sh-pop` | 0 16px 44px -12px rgba(18, 22, 33, 0.28), 0 2px 8px rgba(18, 22, 33, 0.08) · dark: 0 18px 50px -12px rgba(0, 0, 0, 0.7), 0 2px 10px rgba(0, 0, 0, 0.35) | Toasts and popovers (shadow-pop). |
 | `--sh-raised` | inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(18, 22, 33, 0.06), 0 6px 18px -10px rgba(18, 22, 33, 0.16) · dark: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 22px -12px rgba(0, 0, 0, 0.6) | Raised tiles: the logo tile, stat tiles, the selected segment. |
-| `--ring` | 0 0 0 3px #5b45f542 · dark: 0 0 0 3px #9d87ff57 | The soft focus ring of fields, with a 1px accent border. |
+| `--ring` | 0 0 0 3px #96075642 · dark: 0 0 0 3px #ffffff47 | The soft focus ring of fields, with a 1px accent-ink border. |
 
 ## Duration
 

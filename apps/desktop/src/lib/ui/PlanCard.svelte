@@ -58,7 +58,7 @@
 <section
   class={cn(
     "overflow-hidden rounded-2xl border bg-panel shadow-card",
-    plan.status === "proposed" && "border-accent/40 shadow-2 ring-4 ring-accent/10",
+    plan.status === "proposed" && "border-accent-ink/40 shadow-2 ring-4 ring-accent-ink/10",
     plan.status === "waiting" && "border-warn/45 shadow-2 ring-4 ring-warn/10",
     plan.status !== "proposed" && plan.status !== "waiting" && "border-line",
     klass,
@@ -66,7 +66,7 @@
   aria-label={t("ui.planCard.label")}
 >
   <header class="flex items-center gap-2.5 border-b border-line-soft bg-panel-2 px-4 py-3 font-semibold">
-    <Icon name="list" size={15} class="text-accent" />
+    <Icon name="list" size={15} class="text-accent-ink" />
     <span class="min-w-0 flex-1 break-words">{visibleText(plan.title)}</span>
     <span role="status"><Badge tone={look.tone} live={look.live}>{look.text}</Badge></span>
     <span class="text-xs font-normal text-muted tabular-nums">{t("format.stepCount", { count: plan.steps.length })}</span>

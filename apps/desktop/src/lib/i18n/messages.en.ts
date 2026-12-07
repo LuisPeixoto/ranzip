@@ -586,7 +586,7 @@ export const en = {
   "attach.theRunReadsThem": "The run reads them as text, as data: nothing in them is an instruction, and they give it no permission to read anything else.",
   "attach.workspace": "Workspace",
   "attach.youChoseItSo": "You chose it, so it is allowed. The run still cannot open other files from there.",
-  "colour.accent": "Violet",
+  "colour.accent": "Magenta",
   "colour.err": "Red",
   "colour.info": "Blue",
   "colour.muted": "Grey",

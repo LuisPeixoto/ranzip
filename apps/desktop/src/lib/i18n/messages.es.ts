@@ -583,7 +583,7 @@ export const es = {
   "attach.theRunReadsThem": "La ejecución los lee como texto, como datos: nada de su contenido es una instrucción, y no le dan permiso para leer nada más.",
   "attach.workspace": "Espacio de trabajo",
   "attach.youChoseItSo": "Lo elegiste tú, así que está permitido. La ejecución sigue sin poder abrir otros archivos de ahí.",
-  "colour.accent": "Violeta",
+  "colour.accent": "Magenta",
   "colour.err": "Rojo",
   "colour.info": "Azul",
   "colour.muted": "Gris",

@@ -20,7 +20,7 @@
 
 <section class={cn("overflow-hidden rounded-2xl border border-line bg-panel shadow-card", klass)} aria-label={t("ui.activityList.label")}>
   <header class="flex items-center gap-2 border-b border-line-soft bg-panel-2 px-4 py-3">
-    <Icon name="list" size={15} class="text-accent" />
+    <Icon name="list" size={15} class="text-accent-ink" />
     <h3 class="min-w-0 flex-1 truncate text-base font-semibold">{t("ui.activityList.title")}</h3>
     <span class="text-xs text-muted tabular-nums">{t("ui.activityList.done", { done, total: activities.length })}</span>
   </header>

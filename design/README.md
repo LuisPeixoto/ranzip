@@ -4,7 +4,7 @@ Tokens marked **v3** in their usage note were added for workflows, projects, the
 
 ## Principles
 
-- **Calm surfaces, one accent.** Surfaces stack from the window to dialogs: `bg` → `panel-2` → `panel` → `elevated`, separated by 1px `line`. The violet `accent` is a tint (`accent-soft`, text in `accent`) for what is selected or active, and a solid fill only for the one main action of a screen.
+- **Calm surfaces, one accent.** Surfaces stack from the window to dialogs: `bg` → `panel-2` → `panel` → `elevated`, separated by 1px `line`. The magenta `accent`, taken from the mark, is a tint (`accent-soft`, text in `accent-ink`) for what is selected, and a solid fill only for the one main action of a screen.
 - **Colour is never the only signal.** A state always has a word, and an icon or a dot, as well as a tone.
 - **The person decides.** Anything that changes something waits for a human. Give approvals the warmest, most visible treatment on any screen (`warn` halo, ApprovalCard), and never hide the exact arguments.
 - **Show the record.** Ids, hashes, models, costs and timings are part of the interface, set in `mono` with tabular figures. They are selectable.
@@ -28,10 +28,10 @@ Tokens marked **v3** in their usage note were added for workflows, projects, the
 - Window `bg`; cards, toolbar and focused inputs `panel`; sidebar, card headers, wells and resting inputs `panel-2`; dialogs, menus, toasts, drawers and the palette `elevated`. Hovered rows `hover`.
 - Frame cards and fields with `line`; divide rows inside a card with `line-soft`; use `line-strong` for hovered borders and canvas edges.
 - Text: `fg` for everything people read; `muted` for secondary text; `faint` only for icons, placeholders and decoration, never body text.
-- `accent` for selection, links, focus and the single primary button (with `accent-fg` on it). `accent-2` (cyan) is the far end of the brand gradient and the colour of workflow triggers. It is never a second primary.
+- `accent` fills the single primary button (with `accent-fg` on it), a switch that is on and a checked box. For links, focus, the tab underline, selected borders, dots and bars use `accent-ink`: the accent in the light theme and white in the dark one. The current item of a menu is `active` with `active-fg`. `accent-2` is an end of the brand gradient and is never a second primary.
 - Status: `ok` done, `warn` waiting for a person, `err` failed or refused, `info` running. Tints for badges and callouts are the tone at 8–15% over `panel`.
 - Charts use `series-1` to `series-5` in order: the subject, the comparison (dashed), then three more. Workflow node kinds use `node-*`; task priorities use `priority-*`.
-- The brand gradient (135°, `accent` → blue-violet → `accent-2`) appears only on the logo tile, empty-state tiles, progress fills and Marketplace art. The primary button has its own gentle top-to-bottom accent gradient.
+- The brand gradient (the background of the mark: 56°, plum → magenta → crimson, the same in both themes) appears only on the logo tile, empty-state tiles and Marketplace art. Progress fills are `accent-ink`. The primary button has its own gentle top-to-bottom accent gradient.
 - Glass (`glass` and `glass-line` with an 18px blur) is for the toolbar, the command palette and floating canvas tools only. It falls back to `panel`.
 
 ## Type

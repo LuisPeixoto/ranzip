@@ -52,8 +52,8 @@
   onclick={onopen}
   aria-label="{taskKey}, {priority.label} priority, {title}"
   class={cn(
-    "flex w-full flex-col gap-2 rounded-xl border bg-panel px-3 py-2.5 text-left shadow-1 transition duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-    dragging ? "-rotate-[1.5deg] border-accent shadow-3" : selected ? "border-accent shadow-2" : "border-line hover:-translate-y-px hover:shadow-2",
+    "flex w-full flex-col gap-2 rounded-xl border bg-panel px-3 py-2.5 text-left shadow-1 transition duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/60",
+    dragging ? "-rotate-[1.5deg] border-accent-ink shadow-3" : selected ? "border-accent-ink shadow-2" : "border-line hover:-translate-y-px hover:shadow-2",
     klass,
   )}
 >

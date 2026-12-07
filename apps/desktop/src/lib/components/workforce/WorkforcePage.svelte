@@ -84,7 +84,7 @@
             <Segmented options={tabs} bind:value={tab} label={t("workforce.workforcePage.organisationView")} />
             {#if tab === "chart"}
               <span class="flex items-center gap-4 text-xs text-muted" aria-label={t("workforce.workforcePage.legend")}>
-                <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-md border border-accent/30 bg-accent/16" aria-hidden="true"></span>{t("workforce.workforcePage.agent")}</span>
+                <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-md border border-accent-ink/30 bg-accent/16" aria-hidden="true"></span>{t("workforce.workforcePage.agent")}</span>
                 <span class="flex items-center gap-1.5"><span class="inline-block size-4 rounded-full border border-line-strong bg-hover" aria-hidden="true"></span>{t("workforce.workforcePage.person")}</span>
               </span>
             {/if}
