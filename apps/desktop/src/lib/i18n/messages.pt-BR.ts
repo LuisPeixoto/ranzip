@@ -3526,7 +3526,7 @@ export const ptBR = {
   "work.question.answered": "Respondido.",
   "work.changes.title": "O que “{title}” mudou",
   "work.changes.none": "Nada mudou ainda.",
-  "work.changes.summary": { one: "{count} arquivo alterado, {added} adicionadas, {removed} removidas", other: "{count} arquivos alterados, {added} adicionadas, {removed} removidas" },
+  "work.changes.summary": { one: "{count} arquivo alterado: {added} linhas adicionadas, {removed} removidas", other: "{count} arquivos alterados: {added} linhas adicionadas, {removed} removidas" },
   "work.changes.cut": "A lista foi cortada: há mais arquivos do que os mostrados.",
   "work.changes.patchOf": "Patch de {file}",
   "work.changes.patchCut": "O patch foi cortado.",

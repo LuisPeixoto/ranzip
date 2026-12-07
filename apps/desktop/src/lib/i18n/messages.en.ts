@@ -3529,7 +3529,7 @@ export const en = {
   "work.question.answered": "Answered.",
   "work.changes.title": "What “{title}” changed",
   "work.changes.none": "Nothing changed yet.",
-  "work.changes.summary": { one: "{count} file changed, {added} added, {removed} removed", other: "{count} files changed, {added} added, {removed} removed" },
+  "work.changes.summary": { one: "{count} file changed: {added} lines added, {removed} removed", other: "{count} files changed: {added} lines added, {removed} removed" },
   "work.changes.cut": "The list is cut: there are more files than are shown.",
   "work.changes.patchOf": "Patch of {file}",
   "work.changes.patchCut": "The patch is cut.",
