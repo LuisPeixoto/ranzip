@@ -17,6 +17,7 @@ zorix-providers.workspace = true
 async-trait.workspace = true
 base64 = "0.22"
 futures-util.workspace = true
+html2text.workspace = true
 hmac = "0.12"
 parking_lot.workspace = true
 reqwest.workspace = true

@@ -180,6 +180,7 @@ impl Hub {
         use zorix_core::ToolRegistry as _;
         let dyn_store: Arc<dyn IntegrationStore> = self.store.clone();
         let mut tools = http_tools(dyn_store, self.secrets.clone());
+        tools.extend(zorix_integrations::web_tools(self.store.clone(), self.secrets.clone()));
         tools.extend(forge_tools(self.services()));
         tools.extend(jira_tools(self.services()));
         tools.extend(slack_tools(self.services()));
