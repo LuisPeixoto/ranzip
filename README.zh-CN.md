@@ -1,4 +1,4 @@
-<!-- zorix-readme-version: 0.18.0 -->
+<!-- zorix-readme-version: 0.19.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="ZORIX logo" /></p>
 
 <h1 align="center">ZORIX</h1>
@@ -20,7 +20,7 @@
 > **编排**、**工作流**、**项目**和**员工团队**；第 10 到 14 阶段对照
 > [工程准则](docs/engineering-guidelines.md)进行了审计，并补完了之前推迟的部分；第 15 阶段扩展了
 > [接入模型的方式](docs/connections.md)；第 16 阶段让智能体、它们的记忆和保存的内容都由你掌控；第 17 阶段审查了每一个界面，并加入了
-> **Português (Brasil)、Español 和 简体中文**；第 18 阶段加入了[助手](docs/assistant.md)，一个通过你批准的计划来完成配置的对话。接下来是指挥中心（Command Center）和应用市场（Marketplace），详见[路线图](docs/roadmap.md)。
+> **Português (Brasil)、Español 和 简体中文**；第 18 阶段加入了[助手](docs/assistant.md)，一个通过你批准的计划来完成配置的对话；第 19 阶段加入了[工作](docs/work.md)：智能体分多轮完成一项任务，限度由你一次批准。接下来是指挥中心（Command Center）和应用市场（Marketplace），详见[路线图](docs/roadmap.md)。
 > **云端提供商会收到一次运行的对话内容**；使用 `--local-only` 可以让一切都留在你的电脑上。
 
 模型可以很强大，但真正的力量在于**集成、编排和控制**。ZORIX 就是支撑这一切的基础设施：它决定模型能看到什么、能做什么、
@@ -65,6 +65,7 @@
 - **你拴着缰绳的员工团队。** [员工](docs/workforce.md)就是你的智能体，有职位、部门，以及要向谁汇报。五个自主级别、每周预算和每个任务的时限，决定
   员工无需询问就能做什么；总是需要询问的工具仍然会询问。虚拟经理会制定本周计划并撰写周五报告，按计划运行，在你开启之前默认关闭。
 - **说出想要的，批准要做的。** [助手](docs/assistant.md)会读取你的智能体、团队、工作流、项目和运行；需要改动时，它会写出一份你先阅读的**计划**：要创建什么、复用什么、做不到什么，以及哪些步骤仍会再问你。它没有任何能写入的工具；只有你能批准计划，删除、扩大访问、连接、花费和无人值守的触发器各自还会再问一次。可在应用中（任何界面按 ⌘J）、用 `zorix assistant` 或通过 MCP 使用。
+- **交出一个目标，检查带回的成果。**[工作](docs/work.md)由智能体分多轮完成，在你仓库的副本上进行，范围由你一次批准：费用、时间、智能体，以及它们无需询问就能运行的命令。命令在操作系统沙箱中运行，没有网络；测试通过的证明取自实际运行的命令，你取走一个分支来审阅。推送、拉取请求、消息、删除和下载依赖始终会询问你。可以关闭应用稍后继续；在应用中、用 `zorix work` 或通过 MCP 使用。
 - **说你的语言。** 应用会跟随系统语言，支持英语、[Português (Brasil)、Español 和 简体中文](docs/translating.md)，日期、数字和金额都按你的语言习惯书写。欢迎母语者来纠正翻译。
 - **一套代码，三大系统。** Rust 核心，Tauri 外壳，在 macOS、Windows 和 Linux 上测试。
 - **处处有界。** 迭代次数、工具调用、token、费用、时间、输出大小：每一项限制都是明确的，超出时会给出清楚的原因。
@@ -132,6 +133,7 @@ cargo run -p zorix-runtime --example embed
 - [项目](docs/projects.md)：由智能体认领的任务、看板、时间线和经理
 - [员工团队](docs/workforce.md)：员工、部门、自主级别、预算和经理的一周
 - [助手](docs/assistant.md)：你批准的计划、哪些仍会再问你，以及[它能做什么](docs/assistant-capabilities.md)
+- [工作](docs/work.md)：多轮、范围、副本与分支、始终会询问的事项及其限制
 - [命令行](docs/cli.md)：每个命令、选项和退出码
 - [桌面应用](docs/desktop.md)：Tauri 应用
 - [故障排查](docs/troubleshooting.md)：症状、原因、解决办法

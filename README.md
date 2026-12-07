@@ -19,7 +19,7 @@ checkpoints and a complete record, whichever model does the thinking.</p>
 > **orchestration**, **workflows**, **projects** and the **workforce**; phases 10 to 14 audited them against the
 > [engineering guidelines](docs/engineering-guidelines.md) and finished what was deferred; phase 15 widened the
 > [ways to reach a model](docs/connections.md); phase 16 put agents, their memory and what is kept under your control; and phase 17 audited every screen and added
-> **Português (Brasil), Español and 简体中文**; and phase 18 added the [assistant](docs/assistant.md), a conversation that sets things up through plans you approve. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
+> **Português (Brasil), Español and 简体中文**; phase 18 added the [assistant](docs/assistant.md), a conversation that sets things up through plans you approve, and phase 19 added [work](docs/work.md): agents that do a job in rounds, inside limits you approve once. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
 > **A cloud provider receives the conversation of a run**; use `--local-only` to keep everything on your computer.
 
 A model can be powerful, but the real strength is in **integration, orchestration and control**. ZORIX is the
@@ -71,6 +71,9 @@ everything. It is not tied to one model or provider, and the core does not know 
 - **Say what you want; approve what it does.** The [assistant](docs/assistant.md) reads your agents, teams, workflows, projects and runs, and when something has to change it
   writes a **plan** you read first: what it makes, what it reuses, what it cannot do and what will still ask you. It has no tool that writes; only you approve a plan, and deleting,
   widening access, connecting, spending and unattended triggers each ask again. From the app (⌘J on any screen), `zorix assistant` or over MCP.
+- **Hand over a goal; check what comes back.** [Work](docs/work.md) is done by agents in rounds, on a copy of your repository, inside an envelope you approve once: money, time, agents and
+  the commands they may run without asking. Commands run in the operating system's sandbox with the network off, the proof that tests passed is read from what ran, and you take a branch to review.
+  Pushing, pull requests, messages, deleting and fetching dependencies always ask. Close the app and continue later; from the app, `zorix work` or over MCP.
 - **In your language.** The app follows your system's language and speaks English, [Português (Brasil), Español and 简体中文](docs/translating.md), with dates, numbers and money written the way your language writes them. A native speaker's corrections are welcome.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
 - **Bounded.** Iterations, tool calls, tokens, cost, time, output size: every limit is explicit and fails with a clear reason.
@@ -242,6 +245,7 @@ cargo run -p zorix-runtime --example embed
 | [Projects](docs/projects.md) | Tasks that agents pick up, the board, the timeline and the manager |
 | [Workforce](docs/workforce.md) | Workers, departments, autonomy, budgets and the manager's week |
 | [The assistant](docs/assistant.md) | Plans you approve, what still asks you, and [what it can do](docs/assistant-capabilities.md) |
+| [Work](docs/work.md) | Rounds, the envelope, the copy and the branch, what always asks, and its limits |
 | [Command line](docs/cli.md) | Every command, option and exit code |
 | [Desktop app](docs/desktop.md) | The Tauri app |
 | [Design system](docs/design-system.md) | Tokens, themes and the component kit |

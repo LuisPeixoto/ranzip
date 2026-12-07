@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use serde_json::json;
-use zorix_core::{Envelope, TenantId, Work, WorkFilter, WorkId, WorkStatus};
+use zorix_core::{Envelope, ExecutionEngine, TenantId, Work, WorkFilter, WorkId, WorkStatus};
 
 use crate::app::{App, CliError, open_engine};
 use crate::cli::{ModelArgs, WorkCommand, WorkExtendArgs, WorkListArgs};
@@ -47,7 +47,16 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             if let Err(error) = app.hub.manager.start_all().await {
                 eprintln!("zorix: some MCP servers did not start: {error}");
             }
-            let work = app.work.resume(args.id).await?;
+            // Work that is running already (a round was left in its checkpoint when the program that started it ended) is not started again:
+            // its round is taken up, and with `--wait` followed.
+            let current = app.work.get(args.id).await?;
+            let work = if current.status == WorkStatus::Running {
+                // The program that started the round may be gone; a run it left in the middle of a step is put back in the queue.
+                app.engine.recover().await?;
+                current
+            } else {
+                app.work.resume(args.id).await?
+            };
             say(printer, &work, "Going on.");
             if args.wait {
                 let exit = wait(&app, args.id, printer).await?;

@@ -1438,4 +1438,6 @@ export const ptBRBackend = {
   "said.wouldMakeRunSomethingOther_3014df": "{file} faria {kind} executar algo diferente de um download, então o ZORIX não baixa dependências para este projeto. Prepare-o à mão, ou remova isso.",
   "said.wouldRunCodeWrittenIn_18f82a": "“{name}” executaria código escrito no comando; libere um script ou um comando de teste",
   "said.writesToAForgeWhich_498a5c": "“{entry}” escreve num repositório remoto, o que um envelope não pode permitir",
+  "said.thisStoreKeepsNoProposals_afb8ba": "Este armazenamento não guarda propostas.",
+  "said.tooManyProposalsAlreadyWait_43d01c": "Já há propostas demais esperando por uma pessoa aqui. Revise-as primeiro.",
 } as const;
