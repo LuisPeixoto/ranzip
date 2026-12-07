@@ -130,6 +130,8 @@ impl Confinement {
     pub fn command(&self, program: &Path, args: &[String], forward: &[String]) -> Result<Command, McpError> {
         match &self.container {
             Some(plan) => {
+                // A container is given whole folders, so one that holds a private place cannot be mounted.
+                self.native.refuse_mounts()?;
                 let mut command = Command::new(&plan.runtime);
                 command.args(self.container_arguments(plan, args, forward));
                 Ok(command)

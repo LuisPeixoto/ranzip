@@ -37,6 +37,10 @@ const CREDENTIALS: &[&str] = &[
     "Library/Keychains",
     "Library/Cookies",
     ".local/share/keyrings",
+    "AppData/Roaming/GitHub CLI",
+    "AppData/Roaming/gcloud",
+    "AppData/Roaming/Microsoft/Credentials",
+    "AppData/Local/Microsoft/Credentials",
 ];
 
 /// Folders under a home where language toolchains live. A server written for Node or Python cannot start without reading them.
@@ -84,6 +88,36 @@ pub fn enforced() -> Enforced {
 
 fn real(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// `path` with the links on its way followed, also when what it names does not exist yet.
+fn resolved(path: &Path) -> PathBuf {
+    let mut rest = Vec::new();
+    let mut at = path;
+    loop {
+        if let Ok(found) = std::fs::canonicalize(at) {
+            return rest.iter().rev().fold(found, |path, name| path.join(name));
+        }
+        match (at.parent(), at.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name);
+                at = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
+}
+
+/// Where local services listen: the SSH agent, the session's keyring, Docker. A native sandbox refuses their sockets, but a container
+/// connects to any socket it is given, so it is never given a folder that holds one.
+fn service_places() -> Vec<PathBuf> {
+    ["SSH_AUTH_SOCK", "XDG_RUNTIME_DIR"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .chain(["/run/user", "/run/docker.sock", "/var/run/docker.sock"].map(PathBuf::from))
+        .collect()
 }
 
 fn user_home() -> Option<PathBuf> {
@@ -148,12 +182,45 @@ impl Native {
                 return Err(refuse("its name has a line break"));
             }
             let path = std::fs::canonicalize(&path).map_err(|_| refuse("it does not exist"))?;
-            if self.private.iter().chain(&self.home).any(|refused| refused.starts_with(&path)) {
+            if self.private_places().iter().chain(&self.home).any(|refused| refused.starts_with(&path)) {
                 return Err(refuse("it is, or holds, a folder that is never shared"));
             }
             self.own.push((path, write));
         }
         Ok(self)
+    }
+
+    /// The private places by their names and by where their links lead: `~/.ssh` kept among a person's dotfiles is as private there.
+    fn private_places(&self) -> Vec<PathBuf> {
+        let mut places = self.private.clone();
+        // A place linked to a device (`~/.netrc` thrown into `/dev/null`) is not followed: refusing the device would break the program.
+        let followed = self.private.iter().map(|path| resolved(path));
+        places.extend(followed.filter(|path| !path.starts_with("/dev") && !self.private.contains(path)));
+        places
+    }
+
+    /// Refuse a folder a person gave that is, holds or sits in a credential folder or Ranzip's data, for Linux, where Landlock only
+    /// ever adds to what is allowed. macOS does not need it: its profile refuses the private places after it allows the folders.
+    pub fn refuse_exposed(&self) -> Result<(), ConfineError> {
+        self.refuse_folders_holding(&self.private_places())
+    }
+
+    /// The same for a container, which is given whole folders on every system, and the folders where local services listen.
+    pub fn refuse_mounts(&self) -> Result<(), ConfineError> {
+        let mut places = self.private_places();
+        places.extend(service_places().into_iter().flat_map(|path| [resolved(&path), path]));
+        self.refuse_folders_holding(&places)
+    }
+
+    fn refuse_folders_holding(&self, places: &[PathBuf]) -> Result<(), ConfineError> {
+        let opens = |folder: &Path| places.iter().any(|p| p.starts_with(folder) || folder.starts_with(p));
+        match self.folders.iter().find(|(folder, _)| opens(folder)) {
+            Some((folder, _)) => Err(ConfineError(format!(
+                "“{}” holds, or is inside, a folder of credentials, of Ranzip's data or of a local service, and this sandbox cannot keep that part closed. Give the server a narrower folder.",
+                folder.display()
+            ))),
+            None => Ok(()),
+        }
     }
 
     /// Keep these places read-only although they are inside a folder the process may write in. They must be inside one.
@@ -220,7 +287,8 @@ impl Native {
             }
         }
         // Whatever sits beside the program may be read, but never a folder that holds credentials or Ranzip's data.
-        found.retain(|f| !self.private.iter().any(|refused| refused.starts_with(f) || f.starts_with(refused)));
+        let private = self.private_places();
+        found.retain(|f| !private.iter().any(|refused| refused.starts_with(f) || f.starts_with(refused)));
         found
     }
 
@@ -298,7 +366,7 @@ mod platform {
         // A rule for one operation (`file-read-data`) wins over a later rule for the family (`file-read*`), so a refusal has to name the
         // very operation that was allowed above, or a folder a person gave would open the credentials inside it.
         if !c.private.is_empty() {
-            p.push_str(&format!("(deny file-read-data file-read* file-write*{})\n", subpaths(&c.private)));
+            p.push_str(&format!("(deny file-read-data file-read* file-write*{})\n", subpaths(&c.private_places())));
         }
         // What Ranzip made for the process (its own folder, the copy of a repository it works in) comes back last, inside the refused
         // data folder where it sits: a read-only one is readable, a writable one is writable too.
@@ -380,7 +448,7 @@ mod platform {
     }
 
     /// Landlock refuses everything not listed. Credential folders are safe because nothing above them is listed: only the system,
-    /// the toolchains, the server's folder and the folders a person chose (which may not be a credential folder).
+    /// the toolchains, the server's folder and the folders a person chose, none of which may hold one ([`Native::refuse_exposed`]).
     fn ruleset(c: &Native, program: &Path) -> Result<RulesetCreated, ConfineError> {
         let abi = ABI::V3;
         let all = AccessFs::from_all(abi);
@@ -438,6 +506,7 @@ mod platform {
     }
 
     pub(super) fn command(c: &Native, program: &Path, args: &[String]) -> Result<Command, ConfineError> {
+        c.refuse_exposed()?;
         let mut rules = Some(ruleset(c, program)?);
         let sockets = filter(c.network)?;
         let mut command = Command::new(program);
@@ -558,5 +627,58 @@ mod own_folders {
         ] {
             assert!(native.clone().with_own_folders([(path.clone(), true)]).is_err(), "{why}: {}", path.display());
         }
+    }
+    #[test]
+    fn a_folder_that_would_open_a_private_place_is_refused_where_it_cannot_be_closed_again() {
+        let (root, mut native, _) = native();
+        let base = std::fs::canonicalize(root.path()).unwrap();
+        for folder in ["project", "data-notes", "vault/ssh"] {
+            std::fs::create_dir_all(base.join(folder)).unwrap();
+        }
+        // A folder beside the private ones is fine, and so is one whose name only starts like one.
+        native.folders = vec![(base.join("project"), true), (base.join("data-notes"), false)];
+        assert!(native.refuse_exposed().is_ok());
+        for (folder, why) in [
+            (base.clone(), "the home, which holds the keys and the data"),
+            (base.parent().unwrap().to_path_buf(), "a folder above the home"),
+            (base.join(".ssh"), "a credential folder"),
+            (base.join(".ssh/deeper"), "a folder inside one"),
+            (base.join("data/work"), "a folder inside Ranzip's data"),
+        ] {
+            native.folders = vec![(base.join("project"), true), (folder.clone(), false)];
+            let refused = native.refuse_exposed().expect_err(why);
+            assert!(refused.0.contains(&folder.display().to_string()), "{why}: {}", refused.0);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_place_that_is_a_link_is_private_where_it_leads_too() {
+        let (root, mut native, _) = native();
+        let base = std::fs::canonicalize(root.path()).unwrap();
+        std::fs::create_dir_all(base.join("vault/ssh")).unwrap();
+        std::os::unix::fs::symlink(base.join("vault/ssh"), base.join(".ssh")).unwrap();
+        native.folders = vec![(base.join("vault"), false)];
+        assert!(native.refuse_exposed().is_err());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn a_private_place_that_does_not_exist_yet_is_followed_through_the_links_above_it() {
+        let (root, mut native, _) = native();
+        let base = std::fs::canonicalize(root.path()).unwrap();
+        std::fs::create_dir_all(base.join("dotfiles/config")).unwrap();
+        std::os::unix::fs::symlink(base.join("dotfiles/config"), base.join(".config")).unwrap();
+        native.private.push(base.join(".config/gcloud"));
+        native.folders = vec![(base.join("dotfiles"), true)];
+        assert!(native.refuse_exposed().is_err());
+    }
+
+    #[test]
+    fn a_container_is_not_given_the_folder_of_a_local_service() {
+        let (_root, mut native, _) = native();
+        native.folders = vec![(PathBuf::from("/run/user/1000"), false)];
+        assert!(native.refuse_mounts().is_err());
+        // The native sandbox of Linux refuses their sockets instead.
+        assert!(native.refuse_exposed().is_ok());
     }
 }

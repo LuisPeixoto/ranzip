@@ -84,6 +84,11 @@ for writing. Your SSH keys, cloud credentials, keychain and Ranzip's data are ou
 keyring, Docker, the SSH agent). The **network** is on for servers started with `npx` or `uvx`, which download their package, and off
 for others. A server you added before keeps running as before until you choose.
 
+On Linux, and in a container, a part of a folder cannot be closed again once the folder is given: a server given a folder that holds
+credentials or Ranzip's data (your home, `~/.config`) does not start, and says so. Give it a narrower folder. On macOS such a folder
+works and the private part inside it stays closed, also where a link leads to it. A container is not given a folder where a local
+service listens either (the SSH agent, the session's keyring, Docker).
+
 In the app: the server's drawer, *Details › Sandbox*. On the command line:
 
 ```bash
