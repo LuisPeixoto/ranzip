@@ -40,6 +40,7 @@ pub async fn dispatch(cli: Cli) -> Result<Exit, CliError> {
         Command::Recover(args) => recover(&home, tenant, printer, args).await,
         Command::Assistant(args) => crate::assistant::ask(&home, tenant, printer, args).await,
         Command::Plan(command) => crate::assistant::plan(&home, tenant, printer, command).await,
+        Command::Work(command) => crate::work::work(&home, tenant, printer, command).await,
         Command::Agent(command) => crate::agents::agent(&home, &tenant, printer, command).await,
         Command::Team(command) => crate::agents::team(&home, &tenant, printer, command).await,
         Command::Tree(arg) => tree(&home, &tenant, printer, arg).await,
