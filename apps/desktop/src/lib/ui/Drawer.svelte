@@ -6,7 +6,7 @@
   import Icon from "./Icon.svelte";
   import IconButton from "./IconButton.svelte";
   import { cn } from "./cn.ts";
-  import { trapFocus } from "./actions.ts";
+  import { portal, trapFocus } from "./actions.ts";
   import { place } from "./stack.ts";
 
   /** A sheet that slides in from the right, for looking at one thing next to the list it came from. */
@@ -61,13 +61,14 @@
 <svelte:window onkeydown={escape} />
 
 {#if open}
-  <div class={cn("fixed inset-x-0 bottom-0 z-40 m-0!", below ? "top-13" : "top-0")} transition:fade={{ duration: 140 }}>
+  <div use:portal class={cn("fixed inset-x-0 bottom-0 z-40 m-0!", below ? "top-13" : "top-0")} transition:fade={{ duration: 140 }}>
     <button type="button" class="absolute inset-0 cursor-default bg-black/35" aria-label={t("common.close")} tabindex="-1" onclick={close}></button>
   </div>
   <div
     role="dialog"
     aria-modal="true"
     aria-labelledby="{uid}-title"
+    use:portal
     use:trapFocus
     transition:fly={{ x: 40, duration: 200, opacity: 0.4 }}
     class={cn("fixed right-0 bottom-0 z-50 m-0! flex max-w-full flex-col border-l border-line bg-elevated shadow-3", below ? "top-13" : "top-0", widths[width])}

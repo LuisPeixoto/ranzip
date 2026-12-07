@@ -74,7 +74,7 @@
 </script>
 
 <Page class="grid items-start gap-6 @page-wide:grid-cols-[22rem_minmax(0,1fr)]">
-  {#if error}<div class="lg:col-span-2"><Callout tone="err" title={t("agents.agentVersions.versionsCouldNotBe")}>{error}</Callout></div>{/if}
+  {#if error}<div class="@page-wide:col-span-2"><Callout tone="err" title={t("agents.agentVersions.versionsCouldNotBe")}>{error}</Callout></div>{/if}
   <section aria-labelledby="versions-title">
     <h2 id="versions-title" class="mb-3 text-lg font-semibold">{t("agents.agentVersions.history")}</h2>
     {#if items.length}

@@ -67,6 +67,8 @@ export function layoutProblems() {
     const room = body.parentElement.clientWidth;
     if (room === 0) continue;
     if (body.getBoundingClientRect().width < room - 1) problems.push(`wasted space: the screen is ${Math.round(body.getBoundingClientRect().width)} wide in ${room}`);
+    // A body that is itself a grid or a row shares its width between its blocks, so no one of them is expected to take it.
+    if (style.display === "grid" || (style.display === "flex" && style.flexDirection === "row")) continue;
     const inner = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     for (const block of body.children) {
       const its = getComputedStyle(block);
