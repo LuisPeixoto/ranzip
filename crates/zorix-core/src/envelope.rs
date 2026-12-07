@@ -108,8 +108,8 @@ pub fn command_line(arguments: &Value) -> Option<Vec<String>> {
 
 /// The families of access an envelope may hold. Everything that reaches outside the computer, or that a command could use to write
 /// elsewhere, is left out on purpose: `git-push`, `chat`, `db`, `jira`, `mcp` and `http` (hosts have their own list), and `repo` only
-/// to read.
-const FAMILIES: &[&str] = &["read", "write", "git", "agent", "project", "task", "org", "code", "repo"];
+/// to read. `exec:fetch` is held for the right to ask: a person still answers every time, and no envelope lifts it.
+const FAMILIES: &[&str] = &["read", "write", "git", "agent", "project", "task", "org", "code", "repo", "exec"];
 
 /// Programs no command rule may name: shells and what runs another program it is given as text, ways to reach other computers or other
 /// programs of the system, and the tools that have their own, stricter, place (git).
@@ -647,6 +647,8 @@ mod tests {
             "code:python",
             "repo:acme/api",
             "agent:coder",
+            "exec:workspace",
+            "exec:fetch",
         ] {
             let envelope = Envelope { access: vec![entry.into()], ..good() };
             assert_eq!(envelope.validate(), Ok(()), "{entry}");

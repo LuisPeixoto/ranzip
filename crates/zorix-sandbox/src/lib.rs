@@ -4,6 +4,7 @@
 
 pub mod confine;
 pub mod exec;
+mod exec_tool;
 pub mod install;
 #[cfg(windows)]
 pub mod job;
@@ -11,5 +12,6 @@ pub mod runner;
 pub mod tool;
 
 pub mod container;
+pub use exec_tool::{ExecConfig, exec_tools};
 pub use runner::{Language, Limits, Outcome, Run, Sandbox, SandboxError, StopReason};
 pub use tool::sandbox_tools;

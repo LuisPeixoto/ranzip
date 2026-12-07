@@ -108,6 +108,10 @@ pub struct Native {
     /// Folders ZORIX itself made for this process (a copy of a repository to work in, its caches), and whether it may write in them.
     /// Unlike `folders` they stay allowed even inside a refused folder: the copy lives in ZORIX's own data folder.
     pub own: Vec<(PathBuf, bool)>,
+    /// Places inside the folders above that stay read-only (the `.git` folder of a copy): what a process wrote there would run, outside
+    /// any sandbox, the next time a person's git or editor opened the folder. Enforced where the system can say it (macOS); elsewhere
+    /// the caller has to look after the process (see `exec_tool`).
+    pub sealed: Vec<PathBuf>,
 }
 
 impl Native {
@@ -122,7 +126,7 @@ impl Native {
             user_data.extend(["/Users", "/Volumes"].map(PathBuf::from));
         }
         let folders = folders.into_iter().map(|(path, write)| (real(&path), write)).collect();
-        Native { own_dir, folders, network, private, user_data, home, own: Vec::new() }
+        Native { own_dir, folders, network, private, user_data, home, own: Vec::new(), sealed: Vec::new() }
     }
 
     /// Add folders ZORIX made for this process, and whether it may write in them (see [`own`](Native::own)).
@@ -150,6 +154,13 @@ impl Native {
             self.own.push((path, write));
         }
         Ok(self)
+    }
+
+    /// Keep these places read-only although they are inside a folder the process may write in. They must be inside one.
+    #[must_use]
+    pub fn with_sealed(mut self, places: impl IntoIterator<Item = PathBuf>) -> Native {
+        self.sealed.extend(places.into_iter().filter(|p| p.exists()).map(|p| real(&p)));
+        self
     }
 
     /// Let the process read the folders a build needs to find its compilers (Rust's toolchains), which a server does not need.
@@ -260,6 +271,8 @@ mod platform {
         let mut p = String::from("(version 1)\n(allow default)\n");
         // Asking another program to act is a way out: LaunchServices, AppleScript, launchd, the keychain and the pasteboard are all
         // services reached by name, so none is reachable except the few a program needs to resolve names, users and certificates.
+        // Nor may it signal anything outside itself: ending ZORIX or a person's programs is not what a build is for.
+        p.push_str("(deny signal)\n(allow signal (target same-sandbox))\n");
         p.push_str("(deny appleevent-send)\n(deny lsopen)\n(deny mach-lookup)\n(allow mach-lookup");
         for service in [
             "com.apple.system.opendirectoryd.libinfo",
@@ -296,6 +309,10 @@ mod platform {
         let own_read_only: Vec<PathBuf> = c.own.iter().filter(|(_, w)| !*w).map(|(p, _)| p.clone()).collect();
         if !own_read_only.is_empty() {
             p.push_str(&format!("(allow file-read-data file-read*{})\n", subpaths(&own_read_only)));
+        }
+        // What is sealed is read-only whatever allowed writing around it: the last word.
+        if !c.sealed.is_empty() {
+            p.push_str(&format!("(deny file-write*{})\n", subpaths(&c.sealed)));
         }
         // Resolving a path asks about every folder on the way to it, and some of those are refused above (the server's own folder sits in
         // ZORIX's data folder). Only that those folders exist can be asked, never what is in them.
@@ -471,6 +488,7 @@ mod tests {
                 ("/Users/ana/Library/zorix/work/7/tree".into(), true),
                 ("/Users/ana/Library/zorix/work/7/refs".into(), false),
             ],
+            sealed: vec!["/Users/ana/Library/zorix/work/7/tree/.git".into()],
         };
         let p = platform::profile(&c, Path::new("/usr/local/bin/node"));
         let at = |needle: &str| p.find(needle).unwrap_or_else(|| panic!("{needle} is not in:\n{p}"));
@@ -492,7 +510,13 @@ mod tests {
             read_only > at("(deny file-read-data file-read* file-write*") && p[read_only..].contains("work/7/refs"),
             "{p}"
         );
-        assert!(!p[read_only..].contains("work/7/tree"), "{p}");
+        assert!(!p[read_only..].lines().next().unwrap().contains("work/7/tree"), "{p}");
+        // What is sealed is denied last, so nothing allowed before it opens it; and signals stay inside the sandbox.
+        let sealed = p
+            .rfind("(deny file-write* (subpath \"/Users/ana/Library/zorix/work/7/tree/.git\")")
+            .expect("the git folder is sealed");
+        assert!(sealed > last_write && sealed > read_only, "{p}");
+        assert!(at("(deny signal)") < at("(allow signal (target same-sandbox))"), "{p}");
         let with_network = platform::profile(&Native { network: true, ..c }, Path::new("/usr/local/bin/node"));
         assert!(
             !with_network.contains("(deny network*)")

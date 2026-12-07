@@ -15,7 +15,7 @@ pub mod runs;
 pub mod teams;
 pub mod telemetry;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -32,7 +32,7 @@ use zorix_mcp::{
 };
 use zorix_providers::SecretStore;
 use zorix_runtime::InMemoryToolRegistry;
-use zorix_sandbox::{Sandbox, sandbox_tools};
+use zorix_sandbox::{ExecConfig, Sandbox, exec_tools, sandbox_tools};
 use zorix_store::{SqliteAgentStore, SqliteIntegrationStore, database_path};
 
 /// Something a person can act on, as one sentence.
@@ -115,6 +115,8 @@ pub struct Hub {
     /// The files of skills' packages on disk.
     pub packages: Arc<zorix_agents::skills::install::PackageFiles>,
     services: Arc<Services>,
+    /// ZORIX's data folder.
+    home: PathBuf,
 }
 
 impl Hub {
@@ -147,7 +149,19 @@ impl Hub {
         let agents = Arc::new(SqliteAgentStore::open(&database_path(home))?);
         let skills = Arc::new(zorix_agents::SkillLibrary::new(home));
         let packages = Arc::new(zorix_agents::skills::install::PackageFiles::new(home.join("packages")));
-        Ok(Self { tenant, store, secrets, registry, manager, sandbox, agents, skills, packages, services })
+        Ok(Self {
+            tenant,
+            store,
+            secrets,
+            registry,
+            manager,
+            sandbox,
+            agents,
+            skills,
+            packages,
+            services,
+            home: home.to_path_buf(),
+        })
     }
 
     /// The tenant it works for.
@@ -172,6 +186,7 @@ impl Hub {
         tools.extend(discord_tools(self.services()));
         tools.extend(db_tools(self.services()));
         tools.extend(sandbox_tools(self.sandbox.clone()));
+        tools.extend(exec_tools(ExecConfig { state_dir: self.home.join("exec"), data_home: self.home.clone() }));
         tools.extend(zorix_agents::skill_tools(
             self.agents.clone(),
             self.skills.clone(),

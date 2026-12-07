@@ -264,6 +264,7 @@ mod tests {
                 user_data: vec![],
                 home: None,
                 own: Vec::new(),
+                sealed: Vec::new(),
             },
             container: Some(plan.clone()),
         };
