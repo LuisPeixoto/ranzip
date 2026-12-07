@@ -36,6 +36,7 @@ zorix-assistant = { path = "crates/zorix-assistant" }
 zorix-workflows = { path = "crates/zorix-workflows" }
 zorix-projects = { path = "crates/zorix-projects" }
 zorix-workforce = { path = "crates/zorix-workforce" }
+zorix-work = { path = "crates/zorix-work" }
 
 async-trait = "0.1"
 globset = "0.4"

@@ -8386,6 +8386,7 @@ dependencies = [
  "zorix-sim",
  "zorix-store",
  "zorix-tools",
+ "zorix-work",
  "zorix-workflows",
  "zorix-workforce",
 ]
@@ -8461,6 +8462,7 @@ dependencies = [
  "zorix-sim",
  "zorix-store",
  "zorix-tools",
+ "zorix-work",
  "zorix-workflows",
  "zorix-workforce",
 ]
@@ -8776,6 +8778,29 @@ dependencies = [
  "tokio",
  "tokio-util",
  "zorix-core",
+]
+
+[[package]]
+name = "zorix-work"
+version = "0.18.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "zorix-agents",
+ "zorix-core",
+ "zorix-hub",
+ "zorix-providers",
+ "zorix-runtime",
+ "zorix-sandbox",
+ "zorix-sim",
+ "zorix-store",
+ "zorix-tools",
+ "zorix-workflows",
 ]
 
 [[package]]
