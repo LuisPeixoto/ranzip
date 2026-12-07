@@ -18,11 +18,11 @@ the form, chips for what is attached, and the size and the expected cost before 
 - **A choice is a permission to read that file, and only that file.** A file outside the workspace folder is allowed because a person picked it, and the form
   says so; the run still cannot open another file from there. Nothing a file says changes what a run may do (a test makes the model obey a hostile file and shows the call denied).
 - **Three ways in, one rule.** The button (a file dialog), `@` in the prompt (a menu of indexed documents and workspace files, typed to filter, arrows and Enter) and dropping files on
-  the window, in New run and in the chat with an agent; `zorix run --attach FILE` (repeatable) on the command line. Each way gives paths; the program reads them. The interface
+  the window, in New run and in the chat with an agent; `ranzip run --attach FILE` (repeatable) on the command line. Each way gives paths; the program reads them. The interface
   checks a file when it is chosen (nothing is read) so a refusal shows at once; starting the run checks and reads again, and any refusal stops the run before it exists.
 - **What is checked, before anything is read:** it is a regular file (not a folder, a pipe or a device); neither its name nor its real name (after links) is one that holds
   secrets (`.env*`, keys, `credentials*`, `id_*` …); it is not below a folder of credentials (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.azure`, `.config/gcloud`); it is at most 1 MB of
-  text or a 25 MB PDF; there are at most ten files, three million characters together, and the same file twice counts once. A file ZORIX does not know by extension is read as
+  text or a 25 MB PDF; there are at most ten files, three million characters together, and the same file twice counts once. A file Ranzip does not know by extension is read as
   text when it is text; a binary one is refused.
 - **Read like a document, then cleaned.** The same extractors as the indexed documents (text, code, Markdown, HTML as text, PDF by page with `[page N]` kept so an answer can cite
   it, and a scanned PDF through [OCR](0048-watching-folders-and-reading-scans.md) when reading scans is on). Anything that looks like a secret is removed before the text is stored. The

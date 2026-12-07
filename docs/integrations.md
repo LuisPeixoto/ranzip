@@ -1,7 +1,7 @@
 # Integrations
 
-Besides MCP servers, ZORIX has **native integrations**: tools written for ZORIX, each behind grants on the resource it
-touches, asking a person before it changes anything, with secrets chosen by ZORIX and never by the model. The design is in
+Besides MCP servers, Ranzip has **native integrations**: tools written for Ranzip, each behind grants on the resource it
+touches, asking a person before it changes anything, with secrets chosen by Ranzip and never by the model. The design is in
 ADR [0021](adr/0021-integrations-and-grants.md).
 
 | Family | Tools | Grant |
@@ -32,8 +32,8 @@ only a person approves.
 ## Connections
 
 A **connection** is a name, a kind, settings that are not secret, and optionally a secret in the keychain. Add them in
-the app (Integrations › Connections) or with `zorix connect add github|gitlab|jira|slack|discord|postgres|sqlite|http|webhook
-<name> …`; `zorix connect list`, `test <name>` and `remove <name>` do the rest. Secrets are read from a variable you name
+the app (Integrations › Connections) or with `ranzip connect add github|gitlab|jira|slack|discord|postgres|sqlite|http|webhook
+<name> …`; `ranzip connect list`, `test <name>` and `remove <name>` do the rest. Secrets are read from a variable you name
 (`--secret-env VAR`), standard input (`--secret-stdin`) or a hidden prompt, never from the arguments. **Test** makes one
 harmless read (who am I, the rate limit, `SELECT version()`, opening the file) and says what it found; a webhook is never
 sent to by a test.
@@ -43,7 +43,7 @@ sent to by a test.
 ### Signing in instead of pasting a token
 
 GitHub, GitLab and Jira connections can be signed in to ([ADR-0053](adr/0053-sign-in-for-native-integrations.md)): in the app,
-choose *Sign in* in the connect window; on the terminal, `zorix connect add github|gitlab|jira <name> --oauth`.
+choose *Sign in* in the connect window; on the terminal, `ranzip connect add github|gitlab|jira <name> --oauth`.
 
 | Service | What happens | The app |
 |---|---|---|
@@ -51,7 +51,7 @@ choose *Sign in* in the connect window; on the terminal, `zorix connect add gith
 | GitLab | your browser, back to `http://127.0.0.1:53682/callback` | an application with that redirect and the scope `api` (no secret needed) |
 | Jira | your browser, back to the same address | your own OAuth 2.0 (3LO) app: that redirect, the scopes `read:jira-work write:jira-work offline_access`, its id and secret |
 
-A release build may carry ZORIX's own GitHub and GitLab app ids; otherwise give yours with `--client-id` (for Jira, also
+A release build may carry Ranzip's own GitHub and GitLab app ids; otherwise give yours with `--client-id` (for Jira, also
 `--client-secret-env VAR`). Tokens go to the keychain and are renewed when they run out; if a service revokes one, the tools say
 to remove the connection and sign in again. Removing a connection revokes it at GitLab; at GitHub and Atlassian, remove the app
 in your account settings. Slack takes a pasted bot token: its app page shows it.
@@ -65,10 +65,10 @@ their own are refused too: IPv4-mapped and NAT64 (`64:ff9b::/96` and the local-u
 ISATAP, 6to4 (`2002::/16`), Teredo and the rest of `2001::/23`, and the discard prefix. A name with one private answer among public ones is
 refused whatever the order of the answers. Redirects are followed manually, at most 5, and each
 hop is checked and must be granted. No proxy is used. The model cannot send `Authorization`, cookies or similar headers; when a
-connection exists for the host, ZORIX adds its credential, only over HTTPS and only to that host. GET and HEAD may run
+connection exists for the host, Ranzip adds its credential, only over HTTPS and only to that host. GET and HEAD may run
 without asking; everything else asks. Limits: 30 s, 2 MB of response, 1 MB of request, 20 headers.
-`webhook.send` posts to the address of a *webhook connection*, signed: `X-Zorix-Signature` is `sha256=` and the HMAC-SHA256 of
-`<timestamp>.<body>`, with the timestamp in `X-Zorix-Timestamp` and the event name in `X-Zorix-Event`, so a receiver can
+`webhook.send` posts to the address of a *webhook connection*, signed: `X-Ranzip-Signature` is `sha256=` and the HMAC-SHA256 of
+`<timestamp>.<body>`, with the timestamp in `X-Ranzip-Timestamp` and the event name in `X-Ranzip-Event`, so a receiver can
 recompute it and reject old messages; a person approves every send.
 
 **The address of a connection** (GitHub Enterprise, a self-managed GitLab, Jira) is the one you typed, so it may be on a private

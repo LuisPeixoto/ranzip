@@ -5,7 +5,7 @@ Status: accepted (Phase 8)
 ## Context
 
 A project can have a **manager**: an agent that plans the work. Phase 9 adds virtual managers with autonomy levels, a weekly budget and
-reports. Phase 8 needs only the part that is safe by the rules ZORIX already has: an agent can read and change tasks, and every change
+reports. Phase 8 needs only the part that is safe by the rules Ranzip already has: an agent can read and change tasks, and every change
 asks a person first.
 
 ## Decision

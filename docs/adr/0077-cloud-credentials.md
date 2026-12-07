@@ -28,7 +28,7 @@ Azure, Amazon Bedrock and Google Vertex AI each have their own protocol and sign
 ## Security review
 
 Addresses are made only from values checked against a shape (resource names, regions, projects, locations, tenants, applications), and
-a token endpoint is held to the rules of `zorix-oauth` (HTTPS or loopback, a private address refused unless the server is itself
+a token endpoint is held to the rules of `ranzip-oauth` (HTTPS or loopback, a private address refused unless the server is itself
 private, no redirects). Tested first: hostile resource names, regions and projects, an authority that is plain HTTP, a credentials file
 that is not one, a token endpoint that refuses or answers with a token that is not a bearer token, an expired or missing sign-in, and
 that no secret, token or refresh token appears in an error. The event-stream parser is fed truncated, flipped, oversized and random

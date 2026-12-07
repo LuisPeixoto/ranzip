@@ -15,7 +15,7 @@ engine.start(&tenant, created.id).await?;          // or engine.submit(...) for 
 let done = engine.settle(&tenant, created.id).await?; // wait until it finishes, waits for a person, or pauses
 ```
 
-A runnable version is in [`crates/zorix-runtime/examples/embed.rs`](../crates/zorix-runtime/examples/embed.rs).
+A runnable version is in [`crates/ranzip-runtime/examples/embed.rs`](../crates/ranzip-runtime/examples/embed.rs).
 
 ## The lifecycle
 
@@ -54,7 +54,7 @@ Each iteration:
 
 1. **Check** shutdown, cancellation, pause and the limits.
 2. If tool calls from the last model answer are pending, handle the next one (below). Otherwise:
-3. **Build the context** from sources (system text, the task and the files attached to it, history, extra sources) within a token budget. Attached files are untrusted `<document>`s after the task, never dropped, and cut in proportion when together they would take more than half the model's window ([ADR-0049](adr/0049-files-attached-to-a-run.md)). When the history no longer fits, the oldest turns are **summarised** (one extra model call, counted in the run's usage and limits, off with `zorix settings set context.summaries off`) and the summary stands where they were, as untrusted data; if that cannot be done they are left out with a note ([ADR-0043](adr/0043-summaries-of-long-conversations.md)).
+3. **Build the context** from sources (system text, the task and the files attached to it, history, extra sources) within a token budget. Attached files are untrusted `<document>`s after the task, never dropped, and cut in proportion when together they would take more than half the model's window ([ADR-0049](adr/0049-files-attached-to-a-run.md)). When the history no longer fits, the oldest turns are **summarised** (one extra model call, counted in the run's usage and limits, off with `ranzip settings set context.summaries off`) and the summary stands where they were, as untrusted data; if that cannot be done they are left out with a note ([ADR-0043](adr/0043-summaries-of-long-conversations.md)).
 4. **Call the model** through `ModelGateway`, with a timeout. Temporary errors are retried with backoff.
 5. If the model answered with text only, **validate** it. If it asked for tools, remember the calls and checkpoint.
 
@@ -117,8 +117,8 @@ with `EngineBuilder::validator`.
 
 ## Using it
 
-- From Rust: `zorix-runtime`'s `Engine`, which implements the `ExecutionEngine` trait of `zorix-core`.
-- From a terminal: the [`zorix` command line](cli.md).
+- From Rust: `ranzip-runtime`'s `Engine`, which implements the `ExecutionEngine` trait of `ranzip-core`.
+- From a terminal: the [`ranzip` command line](cli.md).
 - From the [desktop app](desktop.md).
 
 All three are thin faces over the same engine.
@@ -126,4 +126,4 @@ All three are thin faces over the same engine.
 ## Replaying a run
 
 A finished run can be repeated on another model, from its record or with live tools; the app shows the two side by side
-([ADR-0061](adr/0061-replaying-a-run.md), [cli](cli.md#zorix-replay-id---model-model---tools-recordedlive---then-neveraskyesno)).
+([ADR-0061](adr/0061-replaying-a-run.md), [cli](cli.md#ranzip-replay-id---model-model---tools-recordedlive---then-neveraskyesno)).

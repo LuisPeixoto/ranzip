@@ -10,7 +10,7 @@ state (thinking blocks, thought signatures, reasoning items) and hide the error 
 
 ## Decision
 
-One crate, `zorix-providers`, with one adapter per API family, each implementing `ModelGateway` over `reqwest` (rustls).
+One crate, `ranzip-providers`, with one adapter per API family, each implementing `ModelGateway` over `reqwest` (rustls).
 HTTPS is required except for loopback hosts; requests have timeouts and responses have size caps. Each adapter maps the
 provider's errors to a small `ModelErrorKind` (auth, not found, context too long, rate limited, unavailable, refused,
 invalid, cancelled) and keeps the provider's raw assistant turn on the message. Adapters are tested against local mock

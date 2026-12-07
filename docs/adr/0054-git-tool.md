@@ -33,7 +33,7 @@ running their code.
   authors are shown with a branch grant alone.
 - **Switching** branches needs the write grant on every file the switch would change.
 - **Writing into `.git`** is refused for the file tools too ([audit F34](../audits/phase-12-tools-integrations-sandbox.md)).
-- Tried in `crates/zorix-tools/tests/git.rs` with a local bare remote: hooks and hostile configuration do not run, a stale or
+- Tried in `crates/ranzip-tools/tests/git.rs` with a local bare remote: hooks and hostile configuration do not run, a stale or
   rejected push changes nothing.
 
 ## Consequences

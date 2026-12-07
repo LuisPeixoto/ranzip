@@ -1,6 +1,6 @@
 # Research: tools, integrations and sandboxes (Phase 4)
 
-Written on 2026-11-19 for ZORIX 0.4. Findings marked **(verified)** were read from the primary source on that date;
+Written on 2026-11-19 for Ranzip 0.4. Findings marked **(verified)** were read from the primary source on that date;
 **(verify)** marks facts to re-check before relying on them. Nothing here copies code or assets from another product.
 
 ## 1. The Model Context Protocol is now two protocols
@@ -27,7 +27,7 @@ The current revision is **2026-07-28** **(verified)**. It is a different protoco
 5.11492.5, read from `app.asar` without running it) lists the protocol versions `2024-10-07`, `2024-11-05`, `2025-03-26`,
 `2025-06-18`, `2025-11-25` and `2026-07-28`: a dual-era client is what production software ships.
 
-**Consequence for ZORIX.** The client must be **dual-era**. We cannot support only the modern revision and we should not
+**Consequence for Ranzip.** The client must be **dual-era**. We cannot support only the modern revision and we should not
 support only the old one. We never answer server-initiated requests; see the security model below.
 
 ### Tools **(verified)**
@@ -77,7 +77,7 @@ servers (legacy and modern) and against real servers in opt-in live tests.
 - **Cross-server shadowing.** One server's description tries to change how the model uses another server's tools.
 - **Tool name collisions and typosquatting.**
 
-Defences in ZORIX (ADR-0018): a person reviews the exact definitions (name, description, schemas) when enabling a server; each
+Defences in Ranzip (ADR-0018): a person reviews the exact definitions (name, description, schemas) when enabling a server; each
 definition is **hashed and pinned**; a changed definition disables the tool until a person reviews the diff; descriptions are
 shown to the model labelled with their source; every MCP tool asks before it runs unless a person says otherwise for a specific
 read-only tool; ids are namespaced (`mcp.<server>.<tool>`); results are untrusted data. None of this makes a malicious server safe:
@@ -88,7 +88,7 @@ a **stdio server runs as the user**. The consent screen says so.
 Method: Claude.app (`/Applications/Claude.app`, `app.asar`, 2,997 files) was opened with REA (`analyze_javascript_application`,
 `extract_artifact`) and its English strings and MCP runtime read **statically**; nothing was executed. Patterns only: no code, text or assets are reused.
 
-| Pattern | Seen in | Take-away for ZORIX |
+| Pattern | Seen in | Take-away for Ranzip |
 |---|---|---|
 | A **confirmation before adding** a server ("Add this MCP server?" / "Add these N MCP servers?") | Claude.app strings | One consent step per server, with a plural form for imports; show command, arguments, URL, environment |
 | **Import from another app's config**, reporting what was found, what was added and what was skipped; invalid entries named and skipped, not fatal ("entries … are not valid MCP server configurations and were skipped") | Claude.app strings | Import with a preview, per-entry validation, a clear skipped list |
@@ -96,7 +96,7 @@ Method: Claude.app (`/Applications/Claude.app`, `app.asar`, 2,997 files) was ope
 | Servers are **"connectors"** with states: sign in, reconnect, "didn't start in time", "couldn't use {connector} and N more" | Claude.app strings | A status model: starting, ready, needs login, error, with actions on each |
 | **Reload configuration**, **open the MCP log file** | Claude.app strings | A live log per server, a reload action |
 | Local MCP servers "**run outside the sandbox**" | Claude.app strings | Say it plainly in the UI and docs |
-| **Bundled first-party servers** next to user-added ones: a GitHub MCP server binary and an Office 365 server shipped in `resources/` | Claude.app inventory | ZORIX's own native integrations play this role; keep them visually and technically distinct from third-party servers |
+| **Bundled first-party servers** next to user-added ones: a GitHub MCP server binary and an Office 365 server shipped in `resources/` | Claude.app inventory | Ranzip's own native integrations play this role; keep them visually and technically distinct from third-party servers |
 | A **key-change warning** that refuses a connection until the fingerprint is confirmed ("this key is different from the one saved") | Claude.app strings (SSH hosts) | The same shape fits a changed tool definition: refuse until a person reviews the change |
 | A dual-era protocol list in the MCP host | Claude.app MCP runtime | See §1 |
 
@@ -138,7 +138,7 @@ binary. Javy (Bytecode Alliance) was considered and rejected: its releases ship 
 **Python.** There is no official prebuilt `python.wasm`. The `vmware-labs/webassembly-language-runtimes` release
 `python/3.12.0+20231211-040d5a6` provides `python-3.12.0.wasm` (26,267,204 bytes, SHA-256
 `e5dc5a398b07b54ea8fdb503bf68fb583d533f10ec3f930963e02b9505f7a763` **(verified)**). It is from 2023 and the repository is not archived but
-has not been pushed since 2024-06-05. Python 3.12 is still supported upstream. We **never bundle it**: `zorix sandbox install python`
+has not been pushed since 2024-06-05. Python 3.12 is still supported upstream. We **never bundle it**: `ranzip sandbox install python`
 downloads it once into the data folder, checks the pinned hash and refuses anything else. A later phase can move to a newer build.
 
 **What the sandbox is and is not.** WebAssembly gives memory safety and capability-based I/O; it is not a defence against a
@@ -154,4 +154,4 @@ no host paths except what the run was granted. Native extension modules (numpy a
 | 3 | A dynamic tool registry; each run takes a snapshot of its tools when it starts | 0020 |
 | 4 | Integrations as native tools with resource-level grants; SSRF guard; connections hold secrets by keychain reference | 0021 |
 | 5 | Code runs in wasmtime; QuickJS embedded, CPython downloaded and pinned | 0022 |
-| 6 | `zorix mcp serve` over stdio, read-only by default | 0023 |
+| 6 | `ranzip mcp serve` over stdio, read-only by default | 0023 |

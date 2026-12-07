@@ -56,12 +56,12 @@ A worker marked as a manager can be asked to **plan the week** or **write the re
 and spent, how free each one is) and the projects it manages (`project:KEY:write` for the plan, read-only for the report). The answer is kept and sent to the Inbox. Every change the plan wants
 still goes through `tasks.*`, so it asks or runs by the manager's level.
 
-A manager has a **schedule**: plan on Mondays at 09:00 and report on Fridays at 16:00. It is **off** until you turn it on, runs only while the app or `zorix serve` is open, does not catch up the
+A manager has a **schedule**: plan on Mondays at 09:00 and report on Fridays at 16:00. It is **off** until you turn it on, runs only while the app or `ranzip serve` is open, does not catch up the
 slots that went by while it was off, and records a missed slot instead of running it late.
 
 ## From a file
 
-*Import* (or `zorix org import FILE`) reads an `org/1` JSON file, as *Copy org file* or `zorix org export` writes it, or a CSV whose
+*Import* (or `ranzip org import FILE`) reads an `org/1` JSON file, as *Copy org file* or `ranzip org export` writes it, or a CSV whose
 first line is exactly `name,role,department,reports_to,kind` (names are short names or what people call them; `reports_to` empty or
 `you`; `kind` `agent` or `team`). It shows row by row what would happen, including every change to a level, budget, *still asks* list or
 manager flag, and applies **all of it or none**, only while the organisation is still as it was shown. Agents and teams are never
@@ -79,13 +79,13 @@ without asking at Notify, budget warnings); it does not count in the bell, becau
 ## The command line
 
 ```
-zorix org export [--out FILE] | import FILE [--apply]
-zorix org show | settings [--budget USD|none] [--level L] [--week-start DAY] | activity [--limit N] | notices [--read]
-zorix org dept add SLUG NAME [--description T] [--lead W] | edit SLUG [--name N] [--description T] [--lead W|none] | remove SLUG
-zorix worker list | show W | fire W | level W LEVEL | schedule W on|off
-zorix worker hire AGENT|TEAM [--team] --role R --dept D [--reports-to W|you] [--manager] [--level L] [--budget USD] [--task-time MIN] [--still-ask ACCESS]…
-zorix worker edit W [--role R] [--dept D] [--reports-to W|you] [--manager BOOL] [--level L] [--budget USD|none] [--task-time MIN] [--still-ask ACCESS|none]…
-zorix worker plan W [PROMPT] | report W [PROMPT]        # start a run and follow it
+ranzip org export [--out FILE] | import FILE [--apply]
+ranzip org show | settings [--budget USD|none] [--level L] [--week-start DAY] | activity [--limit N] | notices [--read]
+ranzip org dept add SLUG NAME [--description T] [--lead W] | edit SLUG [--name N] [--description T] [--lead W|none] | remove SLUG
+ranzip worker list | show W | fire W | level W LEVEL | schedule W on|off
+ranzip worker hire AGENT|TEAM [--team] --role R --dept D [--reports-to W|you] [--manager] [--level L] [--budget USD] [--task-time MIN] [--still-ask ACCESS]…
+ranzip worker edit W [--role R] [--dept D] [--reports-to W|you] [--manager BOOL] [--level L] [--budget USD|none] [--task-time MIN] [--still-ask ACCESS|none]…
+ranzip worker plan W [PROMPT] | report W [PROMPT]        # start a run and follow it
 ```
 
 Everything but `plan` and `report` needs no engine, so it works while the app is open. `--json` prints the same facts.

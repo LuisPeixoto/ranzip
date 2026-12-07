@@ -18,7 +18,7 @@ a PDF that is a scan, with no text layer, was left out with the words "a scan ne
 - **A folder the system cannot watch is checked on a timer.** A network drive, or a limit on watches, makes starting the watch fail with a reason; the folder is
   then checked every ten minutes, and the Documents screen says so and why.
 - **It is a per-folder switch.** New folders are watched unless the person says not; folders that were there before are not, until they are marked (schema 16). The
-  desktop app watches the marked folders while it is open (and stops when one is removed, turned off or the app closes); `zorix knowledge watch` does the same in a terminal
+  desktop app watches the marked folders while it is open (and stops when one is removed, turned off or the app closes); `ranzip knowledge watch` does the same in a terminal
   until Ctrl-C, with a first sync to catch up.
 - **Security.** The watcher only decides *when* to sync; what is read is decided by the indexer, with the same limits as always (private names, no links, size caps, only below the folder). A
   hostile file cannot make the watcher read anything, and a flood of changes is one sync at most every two seconds.
@@ -38,7 +38,7 @@ a PDF that is a scan, with no text layer, was left out with the words "a scan ne
   without the file changing. A scan that was tried and failed is not tried again until the file changes, so a watched folder does not spend minutes on the same page after every sync. A document
   read this way has the kind `pdf-ocr`; the screens count them (*6 via OCR*) and the scans still left out (*2 scans not read*), and *Files* says why for each.
 - **The models are the dependency.** A model file is data that a parser runs over, so nothing is loaded that does not match the size and the SHA-256 fixed in the program
-  (`zorix_hub::ocr`): when it is downloaded, and again every time it is loaded (a file changed on disk afterwards is not used, and a file put there by hand is used when it is the right one). The
+  (`ranzip_hub::ocr`): when it is downloaded, and again every time it is loaded (a file changed on disk afterwards is not used, and a file put there by hand is used when it is the right one). The
   download is `https` (or this computer, for tests), follows only redirects that are allowed too, stops at the size the file should have, and keeps nothing when anything is off. The
   address is the one the engine's authors publish; if it ever changes, a download is refused and the models can be placed by hand. Nothing about the person or the folder is sent: it is a plain GET.
 

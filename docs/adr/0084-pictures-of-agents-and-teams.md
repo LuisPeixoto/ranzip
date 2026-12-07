@@ -19,7 +19,7 @@ window, so it is untrusted input.
 - **The app makes it small before sending it.** It cuts a square, draws it at 256 pixels and sends a PNG, or a JPEG when the PNG
   is too large. Only the result leaves the window; the original file, and anything written in it about where and when it was
   taken, is not kept. The command line keeps the file as given, after the same checks.
-- **Shown only as a `data:` address built by ZORIX.** The window's content policy allows pictures from itself and from `data:`
+- **Shown only as a `data:` address built by Ranzip.** The window's content policy allows pictures from itself and from `data:`
   and from nowhere else, so a definition cannot make the app fetch anything.
 - **A file carries it.** Export writes the picture as `data:image/…;base64,…` in `avatar.image`; import reads it with the same
   checks and stores it. Nothing but that form or `sha256:<hash>` is taken: no web address and no path. The limit of an agent or

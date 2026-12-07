@@ -49,7 +49,7 @@ workspace folder. It has no other access to the runtime.
 
 ## The built-in tools
 
-They exist to prove the architecture. Use `zorix tools` to list them.
+They exist to prove the architecture. Use `ranzip tools` to list them.
 
 | Tool | Does | Care |
 |---|---|---|
@@ -83,11 +83,11 @@ call:
 
 1. **The grant** must cover `workspace:<relative path>` for `read` or `write`.
 2. **The path** must be relative, with forward slashes and no `..`, no drive letter, no backslash, no control
-   characters, no names Windows reserves (`CON`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `CONIN$`, `CONOUT$`, the superscript forms, with or without an extension or spaces before it), none of the characters Windows does not allow in names (`< > " | ? *`), no name written like a short Windows name (`PROGRA~1`, which on some volumes is another file's name, `.zorix` included), and not inside the reserved `.zorix` folder (in any case: `.ZORIX` is the same folder on macOS and Windows). Nothing is **written** inside a `.git` folder, at any depth: git would run or obey it (reading there is allowed with a grant). After that the real
+   characters, no names Windows reserves (`CON`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `CONIN$`, `CONOUT$`, the superscript forms, with or without an extension or spaces before it), none of the characters Windows does not allow in names (`< > " | ? *`), no name written like a short Windows name (`PROGRA~1`, which on some volumes is another file's name, `.ranzip` included), and not inside the reserved `.ranzip` folder (in any case: `.RANZIP` is the same folder on macOS and Windows). Nothing is **written** inside a `.git` folder, at any depth: git would run or obey it (reading there is allowed with a grant). After that the real
    path (following symbolic links) must still be inside the workspace. A link that points outside is not followed, and
-   ZORIX will not write *through* a link. **A link inside the workspace is held to the place it leads to**: that place needs
+   Ranzip will not write *through* a link. **A link inside the workspace is held to the place it leads to**: that place needs
    its own grant (`docs/shortcut` pointing at `private/notes.txt` is read only if `workspace:private/notes.txt` is granted
-   too), and it cannot be a reserved one (a link to `.zorix` is refused).
+   too), and it cannot be a reserved one (a link to `.ranzip` is refused).
 
 Writes go to a temporary file that is renamed over the target, so a crash never leaves half a file. The temporary file is
 created new (anything already at its name, a link included, makes the write pick another name) and its name carries a number
@@ -109,7 +109,7 @@ or with the same words as agent access (`git:feat/*:write`, `git-push:origin/fea
 folder*. Files also need `--allow-read` and `--allow-write`.
 
 ```bash
-zorix run "Fix the typo and push it" --workspace . --allow-read '*' --allow-write '*' \
+ranzip run "Fix the typo and push it" --workspace . --allow-read '*' --allow-write '*' \
   --allow-git 'fix/*:write' --allow-git-push 'origin/fix/*'
 ```
 
@@ -120,7 +120,7 @@ global configuration if it is yours. Worktrees and submodules whose git folder i
 
 ## Writing a tool
 
-See [`examples/embed.rs`](../crates/zorix-runtime/examples/embed.rs):
+See [`examples/embed.rs`](../crates/ranzip-runtime/examples/embed.rs):
 
 ```rust
 let mut spec = ToolSpec::new("email.send", "Send email", "Sends an email.", schema);

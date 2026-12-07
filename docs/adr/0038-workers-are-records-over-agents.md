@@ -4,7 +4,7 @@ Status: accepted (Phase 9)
 
 ## Context
 
-Phase 9 puts agents in an organisation: a role, a department, someone to answer to, a level of autonomy and a budget. ZORIX already has
+Phase 9 puts agents in an organisation: a role, a department, someone to answer to, a level of autonomy and a budget. Ranzip already has
 agents (versioned, hashed definitions, [ADR-0024](0024-agents-and-versions.md)) and teams (a lead and the colleagues it may
 ask, [ADR-0031](0031-teams-and-the-handoff-format.md)). A team is a delegation group, not an organisation.
 

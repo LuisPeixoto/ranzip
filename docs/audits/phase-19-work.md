@@ -6,10 +6,10 @@ really fails without its fix), Rust, TypeScript and design checks, and by runnin
 
 ## Scope
 
-Looked at: the sandbox moved to `zorix-sandbox` and its own folders and toolchains; the envelope, the policy step and delegation; `workspace.read|search|edit`;
+Looked at: the sandbox moved to `ranzip-sandbox` and its own folders and toolchains; the envelope, the policy step and delegation; `workspace.read|search|edit`;
 the isolated copy and its delivery; `exec.run` and `exec.fetch`; `web.search` and `web.read`; the work record, its store (schema 27) and the work service with its
-coordinator and tools; lessons in memory; the assistant's four operations and `works.*`; the command line (`zorix work`), MCP (`zorix.works`, `zorix.work_control`,
-`zorix.answer_work`), the window's commands, the Work screen and its decisions, Settings › Web search, and renaming and deleting conversations.
+coordinator and tools; lessons in memory; the assistant's four operations and `works.*`; the command line (`ranzip work`), MCP (`ranzip.works`, `ranzip.work_control`,
+`ranzip.answer_work`), the window's commands, the Work screen and its decisions, Settings › Web search, and renaming and deleting conversations.
 
 Left out: how well a **real** model coordinates (see *Not verified*), and the engine and sandbox behind the runs, audited in earlier phases.
 
@@ -34,7 +34,7 @@ branch; the gaps that remain are issues, below.
 ## Checked, nothing found
 
 - **Approvals cannot be made up** (6, 13): an answer is bound to its question's hash, given once by a person, never automatic; starting and widening are plan steps always
-  answered in the window or at a terminal, with no `--yes`, never through a tool, MCP or a model (tests in `zorix-work`, `zorix-cli` and `zorix-assistant`).
+  answered in the window or at a terminal, with no `--yes`, never through a tool, MCP or a model (tests in `ranzip-work`, `ranzip-cli` and `ranzip-assistant`).
 - **Injection** (6, 13): a coordinator that tries to push, fetch, send out or run a shell gets a refusal or waits for a person; text planted in a goal, a summary or a lesson shows as one line
   and cannot start a section of a prompt; a planted lesson is only a proposal that waits.
 - **Proof** (13): a deliverable names calls that must be commands of that round that ran and exited by themselves; a call of another round, a tool that is not a command, or a failed call is refused.
@@ -44,21 +44,21 @@ branch; the gaps that remain are issues, below.
 
 ## Not verified
 
-- A whole piece of work with a **real model**: done once, on one small task (a crate whose `add` subtracted; the limits were two agents, three rounds, `cargo test` only). One free model, in one round, with a scripted plan; it found the fault, changed `a - b` to `a + b` without touching the test, a reviewer checked it, and the proof was a `cargo test` that exited 0. The source repository was not touched, the copy was removed on discard, and no secret was found in the data folder. The run also found a bug, fixed on the way: `zorix work continue` did not take up a round whose program had ended ([#177](https://github.com/LuisPeixoto/zorix/issues/177)). Larger tasks, several rounds, other models and the assistant planning with a real model were not tried ([#161](https://github.com/LuisPeixoto/zorix/issues/161), [#173](https://github.com/LuisPeixoto/zorix/issues/173)).
-- `exec.run` on a real **Windows** machine and the Work screen driven end to end ([#173](https://github.com/LuisPeixoto/zorix/issues/173), [#175](https://github.com/LuisPeixoto/zorix/issues/175)).
-- The new texts in Portuguese, Spanish and Chinese read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)).
+- A whole piece of work with a **real model**: done once, on one small task (a crate whose `add` subtracted; the limits were two agents, three rounds, `cargo test` only). One free model, in one round, with a scripted plan; it found the fault, changed `a - b` to `a + b` without touching the test, a reviewer checked it, and the proof was a `cargo test` that exited 0. The source repository was not touched, the copy was removed on discard, and no secret was found in the data folder. The run also found a bug, fixed on the way: `ranzip work continue` did not take up a round whose program had ended ([#177](https://github.com/LuisPeixoto/ranzip/issues/177)). Larger tasks, several rounds, other models and the assistant planning with a real model were not tried ([#161](https://github.com/LuisPeixoto/ranzip/issues/161), [#173](https://github.com/LuisPeixoto/ranzip/issues/173)).
+- `exec.run` on a real **Windows** machine and the Work screen driven end to end ([#173](https://github.com/LuisPeixoto/ranzip/issues/173), [#175](https://github.com/LuisPeixoto/ranzip/issues/175)).
+- The new texts in Portuguese, Spanish and Chinese read by native speakers ([#174](https://github.com/LuisPeixoto/ranzip/issues/174)).
 
 ## Gaps that remain
 
 | Issue | What is not done |
 |---|---|
-| [#166](https://github.com/LuisPeixoto/zorix/issues/166) | `/proc` readable on Linux, `setsid` escapes the process group |
-| [#167](https://github.com/LuisPeixoto/zorix/issues/167) | Dependencies are fetched with the whole network on |
-| [#168](https://github.com/LuisPeixoto/zorix/issues/168) | No resource limits on commands |
-| [#169](https://github.com/LuisPeixoto/zorix/issues/169) | The copy's `.git` is sealed only on macOS |
-| [#170](https://github.com/LuisPeixoto/zorix/issues/170) | The limit of agents at once is per delegation |
-| [#171](https://github.com/LuisPeixoto/zorix/issues/171) | Retention does not know which work a run belongs to |
-| [#172](https://github.com/LuisPeixoto/zorix/issues/172) | The proof is not tied to the criteria |
-| [#173](https://github.com/LuisPeixoto/zorix/issues/173) | Try work on Windows and Linux, and with a real model |
-| [#174](https://github.com/LuisPeixoto/zorix/issues/174) | Translations not read by native speakers |
-| [#175](https://github.com/LuisPeixoto/zorix/issues/175) | An end-to-end scenario for the Work screen, and 960×600 in every language |
+| [#166](https://github.com/LuisPeixoto/ranzip/issues/166) | `/proc` readable on Linux, `setsid` escapes the process group |
+| [#167](https://github.com/LuisPeixoto/ranzip/issues/167) | Dependencies are fetched with the whole network on |
+| [#168](https://github.com/LuisPeixoto/ranzip/issues/168) | No resource limits on commands |
+| [#169](https://github.com/LuisPeixoto/ranzip/issues/169) | The copy's `.git` is sealed only on macOS |
+| [#170](https://github.com/LuisPeixoto/ranzip/issues/170) | The limit of agents at once is per delegation |
+| [#171](https://github.com/LuisPeixoto/ranzip/issues/171) | Retention does not know which work a run belongs to |
+| [#172](https://github.com/LuisPeixoto/ranzip/issues/172) | The proof is not tied to the criteria |
+| [#173](https://github.com/LuisPeixoto/ranzip/issues/173) | Try work on Windows and Linux, and with a real model |
+| [#174](https://github.com/LuisPeixoto/ranzip/issues/174) | Translations not read by native speakers |
+| [#175](https://github.com/LuisPeixoto/ranzip/issues/175) | An end-to-end scenario for the Work screen, and 960×600 in every language |

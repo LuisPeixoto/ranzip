@@ -1,7 +1,7 @@
-<!-- zorix-readme-version: 0.19.0 -->
-<p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do ZORIX" /></p>
+<!-- ranzip-readme-version: 0.19.0 -->
+<p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do Ranzip" /></p>
 
-<h1 align="center">ZORIX</h1>
+<h1 align="center">Ranzip</h1>
 
 <p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
@@ -9,12 +9,12 @@
 checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio.</p>
 
 <p align="center">
-  <a href="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/LuisPeixoto/ranzip/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/ranzip/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
   <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
 </p>
 
-![ZORIX esperando a sua aprovação antes de uma ferramenta mudar qualquer coisa](docs/screenshots-0.17.0/run-approval-pt-BR-light.png)
+![Ranzip esperando a sua aprovação antes de uma ferramenta mudar qualquer coisa](docs/screenshots-0.17.0/run-approval-pt-BR-light.png)
 
 > **Status: em desenvolvimento inicial.** As fases 1 a 18 estão concluídas: o **runtime**, os **provedores**, a **memória**, as **ferramentas e integrações**, os **agentes**,
 > a **orquestração**, os **fluxos**, os **projetos** e a **organização de colaboradores**; as fases 10 a 14 auditaram tudo isso segundo as
@@ -23,7 +23,7 @@ checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio
 > **Português (Brasil), Español e 简体中文**; a fase 18 trouxe o [assistente](docs/assistant.md), uma conversa que prepara tudo por meio de planos que você aprova, e a fase 19 trouxe o [trabalho](docs/work.md): agentes que fazem um serviço em rodadas, dentro de limites que você aprova uma vez. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
 > **Um provedor na nuvem recebe a conversa de uma execução**; use `--local-only` para manter tudo no seu computador.
 
-Um modelo pode ser poderoso, mas a verdadeira força está na **integração, na orquestração e no controle**. O ZORIX é a
+Um modelo pode ser poderoso, mas a verdadeira força está na **integração, na orquestração e no controle**. O Ranzip é a
 infraestrutura por baixo disso: ele decide o que um modelo pode ver, o que pode fazer e quando uma pessoa precisa dizer sim, e registra
 tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe qual deles está por trás.
 
@@ -54,7 +54,7 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
   revisadas por você, servidores locais em [sandbox](docs/mcp.md#the-sandbox-of-a-local-server) e tudo o que eles pedirem passa por você,
   [integrações nativas](docs/integrations.md) (HTTP, GitHub, GitLab, Jira, Slack, Discord, SQLite, Postgres) com permissões
   por recurso, com login e pull requests, [ferramentas git](docs/tools.md#git) que não deixam um repositório executar nada, uma
-  [sandbox WebAssembly](docs/sandbox.md) para código e `zorix mcp serve` para compartilhar a sua memória com outras ferramentas, ou para executar e
+  [sandbox WebAssembly](docs/sandbox.md) para código e `ranzip mcp serve` para compartilhar a sua memória com outras ferramentas, ou para executar e
   aprovar a partir delas.
 - **Agentes em que você pode confiar para mudar.** [Agentes](docs/agents.md) reutilizáveis, com instruções, [habilidades](docs/skills.md) (com [pacotes](docs/skills.md#packages) fixados e em sandbox, quando precisam deles), ferramentas, memória própria e
   uma lista de modelos que podem usar. Cada mudança é uma versão, cada execução registra qual versão usou, e as [avaliações](docs/evals.md) dizem se uma mudança deixou
@@ -71,10 +71,10 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
   o que um colaborador faz sem perguntar; as ferramentas que sempre perguntam continuam perguntando. Um gerente virtual planeja a semana e escreve o relatório de sexta, num horário que fica desligado até você ligar.
 - **Diga o que quer; aprove o que será feito.** O [assistente](docs/assistant.md) lê os seus agentes, equipes, fluxos, projetos e execuções e, quando algo precisa mudar,
   escreve um **plano** que você lê antes: o que cria, o que reaproveita, o que não consegue fazer e o que ainda vai perguntar. Ele não tem nenhuma ferramenta que escreve; só você aprova um plano, e apagar,
-  ampliar acessos, conectar, gastar e gatilhos sem ninguém olhando perguntam cada um de novo. Pelo app (⌘J em qualquer tela), por `zorix assistant` ou por MCP.
+  ampliar acessos, conectar, gastar e gatilhos sem ninguém olhando perguntam cada um de novo. Pelo app (⌘J em qualquer tela), por `ranzip assistant` ou por MCP.
 - **Entregue um objetivo; confira o que volta.** O [trabalho](docs/work.md) é feito por agentes em rodadas, numa cópia do seu repositório, dentro de um envelope que você aprova uma vez: dinheiro, tempo,
   agentes e os comandos que podem executar sem perguntar. Os comandos rodam no sandbox do sistema operacional, sem rede; a prova de que os testes passaram é lida do que rodou, e você leva uma branch para revisar.
-  Push, pull requests, mensagens, apagar e baixar dependências sempre perguntam. Feche o app e continue depois; no app, com `zorix work` ou por MCP.
+  Push, pull requests, mensagens, apagar e baixar dependências sempre perguntam. Feche o app e continue depois; no app, com `ranzip work` ou por MCP.
 - **No seu idioma.** O app segue o idioma do seu sistema e fala inglês, [Português (Brasil), Español e 简体中文](docs/translating.md), com datas, números e valores escritos como o seu idioma os escreve. As correções de quem fala o idioma como língua nativa são bem-vindas.
 - **Uma base de código, três sistemas.** Núcleo em Rust, shell em Tauri, testado em macOS, Windows e Linux.
 - **Com limites.** Iterações, chamadas de ferramentas, tokens, custo, tempo, tamanho da saída: todo limite é explícito e falha com um motivo claro.
@@ -95,49 +95,49 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
 
 ## Instalação
 
-Os instaladores prontos serão anexados a cada [versão](https://github.com/LuisPeixoto/zorix/releases). As primeiras versões
+Os instaladores prontos serão anexados a cada [versão](https://github.com/LuisPeixoto/ranzip/releases). As primeiras versões
 não são assinadas (veja [distribuição](docs/distribution.md)). Para compilar a partir do código-fonte, você precisa do Rust 1.97 ou mais recente e, para o
 app desktop, do Node.js 22 ou mais recente:
 
 ```bash
-git clone https://github.com/LuisPeixoto/zorix.git && cd zorix
-cargo build --release -p zorix-cli        # target/release/zorix
+git clone https://github.com/LuisPeixoto/ranzip.git && cd ranzip
+cargo build --release -p ranzip-cli        # target/release/ranzip
 cd apps/desktop && npm install && npm run tauri build
 ```
 
 ## Início rápido
 
 ```bash
-export ZORIX_HOME=$(mktemp -d)/zorix                 # a throwaway data folder
+export RANZIP_HOME=$(mktemp -d)/ranzip                 # a throwaway data folder
 
-zorix run "What is 17*23 and save it as result" \
+ranzip run "What is 17*23 and save it as result" \
   --allow math.evaluate --allow notes.put --approve never
 # runs math.evaluate, then stops: notes.put changes something and asks first (exit code 3)
 
-zorix list
-zorix approve <execution-id>                          # from another process; continues from the checkpoint
-zorix events  <execution-id>                          # the complete, ordered record
+ranzip list
+ranzip approve <execution-id>                          # from another process; continues from the checkpoint
+ranzip events  <execution-id>                          # the complete, ordered record
 ```
 
 Com um modelo de verdade (a conversa vai para esse provedor, ou fica aqui com o Ollama):
 
 ```bash
-zorix provider set-key anthropic                      # hidden prompt; kept in the system keychain
-zorix run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
-zorix run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
+ranzip provider set-key anthropic                      # hidden prompt; kept in the system keychain
+ranzip run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
+ranzip run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
 ```
 
 Mais em [primeiros passos](docs/getting-started.md). Para usar o runtime a partir do Rust:
 
 ```bash
-cargo run -p zorix-runtime --example embed
+cargo run -p ranzip-runtime --example embed
 ```
 
 ## Documentação
 
 Os guias são escritos em inglês. Estes são os dez mais úteis para começar:
 
-- [Primeiros passos](docs/getting-started.md): compile o ZORIX e rode a primeira atividade.
+- [Primeiros passos](docs/getting-started.md): compile o Ranzip e rode a primeira atividade.
 - [O runtime](docs/runtime.md): execuções, ciclo de vida, loop, limites e falhas.
 - [Permissões, política e aprovações](docs/permissions.md): o que uma IA pode fazer e como uma pessoa decide.
 - [Agentes](docs/agents.md): agentes reutilizáveis que você pode versionar e testar.
@@ -150,7 +150,7 @@ Os guias são escritos em inglês. Estes são os dez mais úteis para começar:
 - [App desktop](docs/desktop.md): o app em Tauri.
 - [Solução de problemas](docs/troubleshooting.md): sintoma, causa e correção.
 
-Para saber como as traduções são feitas, veja [docs/translating.md](docs/translating.md). Correções de quem fala português como língua nativa são bem-vindas, por pull request ou nas [Discussions](https://github.com/LuisPeixoto/zorix/discussions).
+Para saber como as traduções são feitas, veja [docs/translating.md](docs/translating.md). Correções de quem fala português como língua nativa são bem-vindas, por pull request ou nas [Discussions](https://github.com/LuisPeixoto/ranzip/discussions).
 
 ## Como contribuir
 

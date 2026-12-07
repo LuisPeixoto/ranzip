@@ -11,7 +11,7 @@ lead and the colleagues it may ask. The lead also needs to give a child a task t
 
 - A **team** is a record: `slug`, `name`, `description`, `avatar`, a `lead` (an agent slug) and `members` (agent slugs), with the time it
   was changed. It is **not versioned**; each run still records the version of every agent in it. It is edited in the app or with
-  `zorix team …`.
+  `ranzip team …`.
 - **Running a team** runs the lead with extra grants `Execute agent:<member>` for each member and `use_tool agents.delegate`. The
   binding records the team's slug. Members are asked by the lead, never by each other unless their own access says so.
 - `prepare` adds an **`<available_agents>`** index (slug, name, description) of everyone the run may ask, from `agent:` access or from
@@ -21,7 +21,7 @@ lead and the colleagues it may ask. The lead also needs to give a child a task t
   rest as structured input. When `expected_output` is given, the child's answer is validated against it, and the parent receives both
   the text and the structured value, or the validation error.
 - The starter team **`research-desk`** (a lead, `research-lead`, with a delegation skill and evaluation cases, plus the `researcher` and
-  `writer` agents) installs with `zorix team add --template research-desk`.
+  `writer` agents) installs with `ranzip team add --template research-desk`.
 
 ## Consequences
 

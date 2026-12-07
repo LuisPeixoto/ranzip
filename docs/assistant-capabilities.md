@@ -1,15 +1,15 @@
 # What the assistant can do
 
-This page is written from the assistant's catalogue in `crates/zorix-assistant/src/catalogue.rs`, and a test fails when it is out of date. Do not edit it by hand: run `UPDATE_CAPABILITIES=1 cargo test -p zorix-assistant`.
+This page is written from the assistant's catalogue in `crates/ranzip-assistant/src/catalogue.rs`, and a test fails when it is out of date. Do not edit it by hand: run `UPDATE_CAPABILITIES=1 cargo test -p ranzip-assistant`.
 
 - A plan has 1 to 60 steps, applied in order.
 - List up to 40 things that exist and are used again in `reused`.
 - List up to 20 things that were asked for and cannot be done in `not_possible`.
-- The assistant changes nothing itself: it proposes, you approve, and ZORIX applies exactly that.
+- The assistant changes nothing itself: it proposes, you approve, and Ranzip applies exactly that.
 
 ## The platform
 
-What ZORIX can do and what is in it now.
+What Ranzip can do and what is in it now.
 
 | Read tool | Returns |
 | --- | --- |
@@ -28,7 +28,7 @@ Reusable AI workers with instructions, a model, tools, access, a permission leve
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `create_agent` | Makes a new agent. | When its access writes or reaches outside ZORIX, its tools can change or reach things, its level is above Careful, or a workflow that is on already names it |
+| `create_agent` | Makes a new agent. | When its access writes or reaches outside Ranzip, its tools can change or reach things, its level is above Careful, or a workflow that is on already names it |
 | `agent_from_template` | Makes an agent from a ready-made one, with its skills. | When what the template brings widens access or raises the level, or a workflow that is on already names it |
 | `update_agent` | Changes an agent. What is left out stays; lists replace the whole list. | When it adds access or tools, raises the level, rewrites the instructions of an agent that acts without asking (itself or through its team), or changes the instructions or model of one that a workflow that is on runs |
 | `archive_agent` | Hides an agent and keeps its history. | Always |

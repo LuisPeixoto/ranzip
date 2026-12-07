@@ -1,8 +1,8 @@
-# Translating ZORIX
+# Translating Ranzip
 
 The interface is written in English and shown in Português (Brasil), Español and 简体中文 ([ADR-0089](adr/0089-languages.md)).
 A native speaker's corrections are very welcome: open a pull request, or say it in
-[Discussions](https://github.com/LuisPeixoto/zorix/discussions).
+[Discussions](https://github.com/LuisPeixoto/ranzip/discussions).
 
 ## The files
 

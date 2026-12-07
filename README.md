@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/images/icon.png" width="96" alt="ZORIX logo" /></p>
+<p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
-<h1 align="center">ZORIX</h1>
+<h1 align="center">Ranzip</h1>
 
 <p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
@@ -8,12 +8,12 @@
 checkpoints and a complete record, whichever model does the thinking.</p>
 
 <p align="center">
-  <a href="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/zorix/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/LuisPeixoto/ranzip/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LuisPeixoto/ranzip/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
   <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
 </p>
 
-![ZORIX waiting for your approval before a tool changes anything](docs/images/ui-approval.png)
+![Ranzip waiting for your approval before a tool changes anything](docs/images/ui-approval.png)
 
 > **Status: early development.** Phases 1 to 18 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
 > **orchestration**, **workflows**, **projects** and the **workforce**; phases 10 to 14 audited them against the
@@ -22,7 +22,7 @@ checkpoints and a complete record, whichever model does the thinking.</p>
 > **Português (Brasil), Español and 简体中文**; phase 18 added the [assistant](docs/assistant.md), a conversation that sets things up through plans you approve, and phase 19 added [work](docs/work.md): agents that do a job in rounds, inside limits you approve once. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
 > **A cloud provider receives the conversation of a run**; use `--local-only` to keep everything on your computer.
 
-A model can be powerful, but the real strength is in **integration, orchestration and control**. ZORIX is the
+A model can be powerful, but the real strength is in **integration, orchestration and control**. Ranzip is the
 infrastructure under that: it decides what a model may see, what it may do, when a person must say yes, and it records
 everything. It is not tied to one model or provider, and the core does not know which one is behind it.
 
@@ -53,7 +53,7 @@ everything. It is not tied to one model or provider, and the core does not know 
   reviewed by you, local servers [sandboxed](docs/mcp.md#the-sandbox-of-a-local-server) and anything they ask put to you,
   [native integrations](docs/integrations.md) (HTTP, GitHub, GitLab, Jira, Slack, Discord, SQLite, Postgres) behind per-resource
   grants, with sign-in and pull requests, [git tools](docs/tools.md#git) that let a repository run nothing, a
-  [WebAssembly sandbox](docs/sandbox.md) for code, and `zorix mcp serve` to share your memory with other tools, or to run and
+  [WebAssembly sandbox](docs/sandbox.md) for code, and `ranzip mcp serve` to share your memory with other tools, or to run and
   approve from them.
 - **Agents you can trust to change.** Reusable [agents](docs/agents.md) with instructions, [skills](docs/skills.md) (with pinned, sandboxed [packages](docs/skills.md#packages) when they need them), tools, memory of their own and
   a list of models they may use. Every change is a version, every run records which one it used, and [evaluations](docs/evals.md) tell you whether a change made
@@ -70,10 +70,10 @@ everything. It is not tied to one model or provider, and the core does not know 
   what a worker does without asking; tools that always ask still ask. A virtual manager plans the week and writes the Friday report, on a schedule that is off until you turn it on.
 - **Say what you want; approve what it does.** The [assistant](docs/assistant.md) reads your agents, teams, workflows, projects and runs, and when something has to change it
   writes a **plan** you read first: what it makes, what it reuses, what it cannot do and what will still ask you. It has no tool that writes; only you approve a plan, and deleting,
-  widening access, connecting, spending and unattended triggers each ask again. From the app (⌘J on any screen), `zorix assistant` or over MCP.
+  widening access, connecting, spending and unattended triggers each ask again. From the app (⌘J on any screen), `ranzip assistant` or over MCP.
 - **Hand over a goal; check what comes back.** [Work](docs/work.md) is done by agents in rounds, on a copy of your repository, inside an envelope you approve once: money, time, agents and
   the commands they may run without asking. Commands run in the operating system's sandbox with the network off, the proof that tests passed is read from what ran, and you take a branch to review.
-  Pushing, pull requests, messages, deleting and fetching dependencies always ask. Close the app and continue later; from the app, `zorix work` or over MCP.
+  Pushing, pull requests, messages, deleting and fetching dependencies always ask. Close the app and continue later; from the app, `ranzip work` or over MCP.
 - **In your language.** The app follows your system's language and speaks English, [Português (Brasil), Español and 简体中文](docs/translating.md), with dates, numbers and money written the way your language writes them. A native speaker's corrections are welcome.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
 - **Bounded.** Iterations, tool calls, tokens, cost, time, output size: every limit is explicit and fails with a clear reason.
@@ -115,8 +115,8 @@ everything. It is not tied to one model or provider, and the core does not know 
 |---|---|
 | ![A git push waiting for approval, with the remote, branch, commit and diff](docs/screenshots-0.12.0/approval-git-push-light.png) | ![The sandbox of a local MCP server](docs/screenshots-0.12.0/server-sandbox-light.png) |
 | A push asks with the exact commit and its diff, and never forces. | A local MCP server starts sandboxed: its folders, the network, and what this computer enforces. |
-| ![A workflow that starts on a new ticket and opens a pull request](docs/screenshots-0.12.0/workflow-new-ticket-dark.png) | ![The command that lets other MCP clients use ZORIX](docs/screenshots-0.12.0/settings-mcp-serve-dark.png) |
-| A workflow that starts when an issue is created and opens a pull request. | Other MCP clients can use ZORIX; starting runs and answering approvals are off until you choose. |
+| ![A workflow that starts on a new ticket and opens a pull request](docs/screenshots-0.12.0/workflow-new-ticket-dark.png) | ![The command that lets other MCP clients use Ranzip](docs/screenshots-0.12.0/settings-mcp-serve-dark.png) |
+| A workflow that starts when an issue is created and opens a pull request. | Other MCP clients can use Ranzip; starting runs and answering approvals are off until you choose. |
 
 | | |
 |---|---|
@@ -166,60 +166,60 @@ everything. It is not tied to one model or provider, and the core does not know 
 | Events | Versioned, persisted, replayable, followed live | [Events](docs/events.md) |
 | Persistence | SQLite, atomic commits, checkpoints, leases, idempotency, recovery | [Persistence](docs/persistence.md) |
 | Observability | Spans, redaction, execution summary | [Permissions](docs/permissions.md#credentials) |
-| Command line | `zorix run`, `approve`, `events`, `recover`… | [CLI](docs/cli.md) |
+| Command line | `ranzip run`, `approve`, `events`, `recover`… | [CLI](docs/cli.md) |
 | Desktop app | Runs, new run, live view, approval card, providers and keys, model picker | [Desktop](docs/desktop.md) |
 | Providers | Anthropic, OpenAI, Gemini, Ollama, LM Studio, vLLM, Azure, Amazon Bedrock, Vertex AI, Claude Code and about three hundred more by name; accounts, keys in the keychain, variants; routes and fallback | [Providers](docs/providers.md), [Connections](docs/connections.md) |
 | Memory | Conversation, approved facts, past work, scopes, frozen recall, calibrated token budgets | [Memory](docs/memory.md) |
 | Documents | Folders of text, code, HTML and PDF; citations; keyword and embeddings search | [Documents](docs/knowledge.md) |
-| MCP | Client for both protocol eras, stdio and HTTP, OAuth, pinned and reviewed tools, catalogue, import; ZORIX as a server | [MCP](docs/mcp.md) |
+| MCP | Client for both protocol eras, stdio and HTTP, OAuth, pinned and reviewed tools, catalogue, import; Ranzip as a server | [MCP](docs/mcp.md) |
 | Integrations | HTTP, signed webhooks, GitHub, GitLab, Jira, Slack, Discord, SQLite, Postgres; grants per resource | [Integrations](docs/integrations.md) |
 | Code sandbox | JavaScript (QuickJS) and Python in WebAssembly: no network, hard limits | [Sandbox](docs/sandbox.md) |
 | Agents | Versioned agents, skills, memory of their own, model allow-list, evaluations, starter agents | [Agents](docs/agents.md) |
 | Orchestration | Parallel and nested delegation, structured handoff, budgets and permissions that only shrink, approvals up the tree, teams | [Orchestration](docs/orchestration.md), [Teams](docs/teams.md) |
-| Workflows | Versioned graphs with schedules, webhooks, events and task changes, conditions, approvals, actions, sub-workflows and period budgets; `zorix serve` | [Workflows](docs/workflows.md) |
+| Workflows | Versioned graphs with schedules, webhooks, events and task changes, conditions, approvals, actions, sub-workflows and period budgets; `ranzip serve` | [Workflows](docs/workflows.md) |
 | Projects | Tasks for you and your agents: board with your own lanes, list, timeline, deliverables, history, dependencies, repeating tasks, project files, and a manager that plans through tools that ask | [Projects](docs/projects.md) |
 | Workforce | Agents and teams as workers in departments, five levels of autonomy, weekly budgets, org chart import, a manager that plans and reports | [Workforce](docs/workforce.md) |
 | Work | Agents work on a copy of your repository in rounds, inside an envelope you approve once (money, time, agents, commands); proof is read from what ran, you take a branch to review; research through a search service you connect | [Work](docs/work.md) |
-| Assistant | A conversation that knows ZORIX and proposes plans of typed steps; you approve, a deterministic executor applies, sensitive steps ask again, in the app, on the command line and over MCP | [Assistant](docs/assistant.md) |
+| Assistant | A conversation that knows Ranzip and proposes plans of typed steps; you approve, a deterministic executor applies, sensitive steps ask again, in the app, on the command line and over MCP | [Assistant](docs/assistant.md) |
 
 ## Install
 
-Prebuilt installers will be attached to each [release](https://github.com/LuisPeixoto/zorix/releases). The first releases
+Prebuilt installers will be attached to each [release](https://github.com/LuisPeixoto/ranzip/releases). The first releases
 are not signed (see [distribution](docs/distribution.md)). To build from source you need Rust 1.97 or newer and, for the
 desktop app, Node.js 22 or newer:
 
 ```bash
-git clone https://github.com/LuisPeixoto/zorix.git && cd zorix
-cargo build --release -p zorix-cli        # target/release/zorix
+git clone https://github.com/LuisPeixoto/ranzip.git && cd ranzip
+cargo build --release -p ranzip-cli        # target/release/ranzip
 cd apps/desktop && npm install && npm run tauri build
 ```
 
 ## Quick start
 
 ```bash
-export ZORIX_HOME=$(mktemp -d)/zorix                 # a throwaway data folder
+export RANZIP_HOME=$(mktemp -d)/ranzip                 # a throwaway data folder
 
-zorix run "What is 17*23 and save it as result" \
+ranzip run "What is 17*23 and save it as result" \
   --allow math.evaluate --allow notes.put --approve never
 # runs math.evaluate, then stops: notes.put changes something and asks first (exit code 3)
 
-zorix list
-zorix approve <execution-id>                          # from another process; continues from the checkpoint
-zorix events  <execution-id>                          # the complete, ordered record
+ranzip list
+ranzip approve <execution-id>                          # from another process; continues from the checkpoint
+ranzip events  <execution-id>                          # the complete, ordered record
 ```
 
 With a real model (the conversation goes to that provider, or stays here with Ollama):
 
 ```bash
-zorix provider set-key anthropic                      # hidden prompt; kept in the system keychain
-zorix run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
-zorix run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
+ranzip provider set-key anthropic                      # hidden prompt; kept in the system keychain
+ranzip run "What is 17*23?" --allow math.evaluate      # uses Anthropic when it has a key, else the demo model
+ranzip run "What time is it?" --allow clock.now --model ollama/qwen3:1.7b --local-only
 ```
 
 More in [getting started](docs/getting-started.md). To use the runtime from Rust:
 
 ```bash
-cargo run -p zorix-runtime --example embed
+cargo run -p ranzip-runtime --example embed
 ```
 
 ## Documentation
@@ -234,7 +234,7 @@ cargo run -p zorix-runtime --example embed
 | [Persistence and recovery](docs/persistence.md) | What is saved, what happens after a crash |
 | [Providers, models and routing](docs/providers.md) | The kinds of provider, keys, routes and fallback |
 | [Connecting to model providers](docs/connections.md) | Three hundred services by name, accounts, the clouds, local servers, Claude Code, variants |
-| [Memory](docs/memory.md) | What ZORIX remembers, who writes it, how a run finds it, how to forget |
+| [Memory](docs/memory.md) | What Ranzip remembers, who writes it, how a run finds it, how to forget |
 | [Documents](docs/knowledge.md) | Indexing folders, citations, embeddings |
 | [MCP servers](docs/mcp.md) | Using, trusting and serving MCP |
 | [Integrations](docs/integrations.md) | Connections, grants and what each tool guards |
@@ -252,7 +252,7 @@ cargo run -p zorix-runtime --example embed
 | [Architecture](docs/architecture.md) | Layers, contracts, decisions; the [ADRs](docs/adr) |
 | [Technology comparison](docs/research/runtime-landscape.md) | LangGraph, OpenAI Agents SDK, ADK, Temporal, MCP and others: what we took, what we built |
 | [Testing](docs/testing.md) | How each required case is proven, and the benchmarks, fuzzing, coverage and end-to-end tests |
-| [Engineering guidelines](docs/engineering-guidelines.md) | The rules every change follows, and where ZORIX enforces them |
+| [Engineering guidelines](docs/engineering-guidelines.md) | The rules every change follows, and where Ranzip enforces them |
 | [Distribution](docs/distribution.md) | Installers, signing, releases |
 | [Troubleshooting](docs/troubleshooting.md) | Symptom, cause, fix |
 | [Roadmap](docs/roadmap.md) | What is done, and the twenty phases |
@@ -261,12 +261,12 @@ cargo run -p zorix-runtime --example embed
 
 ```
 crates/
-  zorix-core      model and contracts: lifecycle, permissions, events, the traits everything depends on (no I/O)
-  zorix-runtime   the engine, loop, tools, policy, context, events, in-memory repository
-  zorix-store     SQLite persistence and the data folder lock
-  zorix-sim       simulated models: scripted, failure-injecting, rule-based demo
-  zorix-tools     built-in demonstration tools
-  zorix-cli       the `zorix` command line
+  ranzip-core      model and contracts: lifecycle, permissions, events, the traits everything depends on (no I/O)
+  ranzip-runtime   the engine, loop, tools, policy, context, events, in-memory repository
+  ranzip-store     SQLite persistence and the data folder lock
+  ranzip-sim       simulated models: scripted, failure-injecting, rule-based demo
+  ranzip-tools     built-in demonstration tools
+  ranzip-cli       the `ranzip` command line
 apps/desktop      Tauri 2 shell (src-tauri) and the Svelte 5 interface (src)
 docs/             guides, architecture, decision records, research
 ```

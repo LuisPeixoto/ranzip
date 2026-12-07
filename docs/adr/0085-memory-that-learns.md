@@ -34,7 +34,7 @@ agent: a web page, a ticket or an MCP server only has to say "remember that…".
 - **A person's memory is not replaced without them.** Correcting something a person typed or approved always waits.
 - **Only the agent's own scope**, checked where it is written. Nothing global, nothing of a project, nothing of another agent.
 - **What waits is not used.** It is `waiting`, no run sees it, and it appears in the Inbox, in the agent's memory and in
-  `zorix memory waiting`, to keep or refuse.
+  `ranzip memory waiting`, to keep or refuse.
 - **Everything can be taken back.** Each learned memory keeps the run, the model and the quote. *Undo* removes it and brings
   back what it had replaced; *Forget since* does it for everything from a day on.
 - **Limits**, counted in the same transaction that writes: 5 changes a run, 50 a day for an agent, 300 active learned
@@ -45,7 +45,7 @@ agent: a web page, a ticket or an MCP server only has to say "remember that…".
 
 ## Seeing it
 
-What was learned is shown as a graph. It is built once, in `zorix-memory`, from what the store already keeps (items, links,
+What was learned is shown as a graph. It is built once, in `ranzip-memory`, from what the store already keeps (items, links,
 changes, vectors), and drawn by the app and printed by the command line. The app draws it on a canvas with a small layout of its
 own, which keeps a graph library out of the program; the layout is pure and tested, and gives the same picture for the same
 memory. Reading it changes nothing. It is read inside one tenant, and a conversation is named with credentials hidden.

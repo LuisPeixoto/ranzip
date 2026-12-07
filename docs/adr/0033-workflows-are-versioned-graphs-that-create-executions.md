@@ -29,12 +29,12 @@ job finished. They also stop for a person at known points. The runtime already g
 - **Budget.** A workflow run may carry a cost limit. Each agent or team step gets the smaller of its own limits and what is left, and
   cost rolls up to the workflow run, as it does for a delegation tree.
 - **Test run.** Runs the draft, marked as a test, and every action asks first whatever the step says.
-- **File.** `<slug>.workflow.json` with `"zorix": "workflow/1"`; canonical, and strict about unknown keys. Embedded starters install
+- **File.** `<slug>.workflow.json` with `"ranzip": "workflow/1"`; canonical, and strict about unknown keys. Embedded starters install
   as a draft that is off.
 
 ## Consequences
 
-- Workflows are a client of the `ExecutionEngine` contract and add one crate, `zorix-workflows`; the runtime does not change.
+- Workflows are a client of the `ExecutionEngine` contract and add one crate, `ranzip-workflows`; the runtime does not change.
 - Teams stay unversioned; a workflow records the version of each agent it started, through the executions it creates.
 - A fixed graph is less flexible than a model deciding the plan; that is the point, and `agents.delegate` stays for the open case.
 - Left out for now: a pull request action (no tool creates branches or commits), polling events such as "new ticket", and people and

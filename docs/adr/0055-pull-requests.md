@@ -23,6 +23,6 @@ changes were missing, and workflows had no way to open one.
   without `..`.
 - **Data cannot choose where a published step writes**: `{{…}}` in the repository or the target branch is refused when the
   workflow is saved, and a repository with `*` never becomes a grant.
-- The diffs a model reads are other people's text: they are tool results like any other, never instructions to ZORIX.
-- Tried against mock services (`crates/zorix-integrations/tests/forge.rs`, `crates/zorix-workflows/tests/engine.rs`). **No
+- The diffs a model reads are other people's text: they are tool results like any other, never instructions to Ranzip.
+- Tried against mock services (`crates/ranzip-integrations/tests/forge.rs`, `crates/ranzip-workflows/tests/engine.rs`). **No
   pull request was opened on a real repository.**

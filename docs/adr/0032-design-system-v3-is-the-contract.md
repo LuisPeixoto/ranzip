@@ -7,7 +7,7 @@ Status: accepted (design alignment, 0.6.1)
 Until version 0.6 the design system lived in the app: `app.css` and `src/lib/ui/` were both the definition and the implementation.
 That worked while one person drew every screen, but it leaves nothing to check a new screen against, and each phase can drift a
 little. The design system was then specified as its own package (tokens, 70 component specifications, and 17 assembled screens at
-1440 px that show every surface of ZORIX 1.0, including Phases 7 to 11). The app has to follow it, and so must every later phase.
+1440 px that show every surface of Ranzip 1.0, including Phases 7 to 11). The app has to follow it, and so must every later phase.
 
 ## Decision
 
@@ -24,7 +24,7 @@ little. The design system was then specified as its own package (tokens, 70 comp
   built from its specification, not invented.
 - **A screen or component that is not in the design system is added to it first.** A phase that needs one updates the design system
   (the claude.ai artifact), re-vendors `design/`, and only then builds it.
-- **An element that needs data ZORIX does not have yet is left out**, and the roadmap lists it under the phase that brings it. Nothing is
+- **An element that needs data Ranzip does not have yet is left out**, and the roadmap lists it under the phase that brings it. Nothing is
   mocked to make a screen look finished (a daily budget with no budget, a latency with no measurement).
 - **Navigation shows only shipped surfaces.** The sidebar keeps the design system's groups and order; an item appears when its phase
   ships, so there are no dead links.

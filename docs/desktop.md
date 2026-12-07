@@ -59,7 +59,7 @@ Since 0.12 a local server's drawer shows its [sandbox](mcp.md#the-sandbox-of-a-l
 [asks while its tool runs](mcp.md#what-a-server-may-ask-while-its-tool-runs) shows as a card in the run and in the Inbox; GitHub,
 GitLab and Jira connections can be [signed in to](integrations.md#signing-in-instead-of-pasting-a-token); New run grants
 [git](tools.md#git) in the workspace folder, and the approval of a commit or a push shows the diff; the workflow editor has the
-*New ticket* trigger and the *Pull request* step; and *Settings › General* builds the command that serves ZORIX to other MCP
+*New ticket* trigger and the *Pull request* step; and *Settings › General* builds the command that serves Ranzip to other MCP
 clients.
 
 <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>K</kbd> opens a command palette to jump to a screen, a run or a server. See [MCP](mcp.md) and
@@ -79,7 +79,7 @@ fonts and a component kit, shown on a Design system screen (<kbd>Ctrl</kbd>/<kbd
 ```bash
 cd apps/desktop
 npm install
-ZORIX_HOME=/some/throwaway/folder npm run tauri dev     # hot reload for the interface
+RANZIP_HOME=/some/throwaway/folder npm run tauri dev     # hot reload for the interface
 ```
 
 Build an installer for your platform with `npm run tauri build`.
@@ -87,10 +87,10 @@ Build an installer for your platform with `npm run tauri build`.
 ## Good to know
 
 - **One program at a time.** The app locks the data folder, like the command line does. If the command line holds it, the
-  app shows *"ZORIX could not start"* with the reason. Close the other program and start again.
-- **Runs started elsewhere show up.** A run left waiting by `zorix run … --approve never` appears in the list, and you can
+  app shows *"Ranzip could not start"* with the reason. Close the other program and start again.
+- **Runs started elsewhere show up.** A run left waiting by `ranzip run … --approve never` appears in the list, and you can
   approve it here. It continues from its checkpoint.
-- **Closing the window is not cancelling.** Work stops at its last checkpoint. It continues the next time ZORIX starts
+- **Closing the window is not cancelling.** Work stops at its last checkpoint. It continues the next time Ranzip starts
   (the app runs recovery at start-up). A call that was running and cannot safely be repeated asks you first.
 - **Data stays on your computer.** The app makes no network connections of its own. It uses a strict content security
   policy and only the dialog permission (to choose the workspace folder).
@@ -98,7 +98,7 @@ Build an installer for your platform with `npm run tauri build`.
 ## How it is built
 
 ```
-Svelte (src/)  ──invoke / Channel──►  Tauri commands (src-tauri/src/commands.rs)  ──►  Engine (zorix-runtime)
+Svelte (src/)  ──invoke / Channel──►  Tauri commands (src-tauri/src/commands.rs)  ──►  Engine (ranzip-runtime)
 ```
 
 - `src/lib/api.ts` is the only file that talks to Rust; its types mirror what the engine sends.
@@ -149,7 +149,7 @@ count of sub-runs, and **New run** lists the teams under *Run as*. ⌘K finds te
 
 ![The team page in dark](screenshots-0.6.0/team-page-dark.png)
 
-For reviews: `ZORIX_START_VIEW` accepts `teams`, `teams:SLUG` and `teams:SLUG/chat[/CONVERSATION]` (and `@light` or `@dark`) besides the earlier screens.
+For reviews: `RANZIP_START_VIEW` accepts `teams`, `teams:SLUG` and `teams:SLUG/chat[/CONVERSATION]` (and `@light` or `@dark`) besides the earlier screens.
 
 See [orchestration](orchestration.md) and [teams](teams.md).
 
@@ -166,11 +166,11 @@ Memory, Documents) and **Operate** (Settings), and shows only what has shipped. 
   *Cost*, approvals on the right above a *This run* panel. **New run** starts from *Run as* (plain run, agent or team), shows what the run may use with a mark on what asks, says which
   provider receives the conversation, and summarises it under *Before you start*; ⌘↵ starts it.
 - **Providers** lists providers with their state; one shows its key, its models and its routes. **Memory** has *To approve* (what runs proposed to remember), *Facts and preferences* and
-  *Past work*; **Documents** is the folders ZORIX searches. **Settings** has General, Appearance and About.
+  *Past work*; **Documents** is the folders Ranzip searches. **Settings** has General, Appearance and About.
 
 ![A run and its tree](screenshots-0.6.1/run-tree-light.png)
 
-For reviews, `ZORIX_START_VIEW` also accepts `inbox`, `runs`, `new`, `documents` and `settings`, and `memory:approve`. Where the app differs from the design system's screens, and why, is
+For reviews, `RANZIP_START_VIEW` also accepts `inbox`, `runs`, `new`, `documents` and `settings`, and `memory:approve`. Where the app differs from the design system's screens, and why, is
 listed in [design system](design-system.md#known-differences).
 
 ## Agents under your control (version 0.16)
@@ -198,7 +198,7 @@ connects Brave Search or Tavily, with the key in the keychain. Conversations wit
 
 ## The assistant (version 0.18)
 
-The app starts on **Assistant**, a conversation that knows ZORIX and proposes **plans** you approve ([the guide](assistant.md)). The list of your
+The app starts on **Assistant**, a conversation that knows Ranzip and proposes **plans** you approve ([the guide](assistant.md)). The list of your
 conversations is on the left, the thread in the middle, and each plan is a card: numbered steps in the order they will be applied, what it reuses,
 what it cannot do, what it will ask you again and what you have to do yourself. **Approve plan**, **Refuse** and **Stop** answer the plan; a
 step that asks again has its own buttons. An answer carries the fingerprint of the plan you are looking at, so a plan that changed meanwhile is
@@ -210,7 +210,7 @@ refused instead of approved.
 what is open on it, nothing more. The plans and steps that wait for you are also in the **Inbox** and in its count, and **Settings › Assistant**
 chooses the model and the limits of one answer. The assistant has an entry in the command palette (⌘K).
 
-For reviews, `ZORIX_START_VIEW` accepts `assistant`, `assistant:CONVERSATION` and a `+panel` ending that opens the panel (`assistant+panel`,
+For reviews, `RANZIP_START_VIEW` accepts `assistant`, `assistant:CONVERSATION` and a `+panel` ending that opens the panel (`assistant+panel`,
 `runs+panel`), with `@light` or `@dark`.
 
 ## Text and languages
@@ -229,13 +229,13 @@ forms only needs its own). Money, numbers, percentages, dates, times, weekdays, 
 - **Adding text:** add the key to `messages.en.ts` (a key that does not exist is a type error), use it, and run `node tools/check-text.mjs`, which fails on any sentence written in a component or a helper: text between tags, the attributes a person reads (`aria-label`, `title`,
   `placeholder`, `label`, `hint`...), the text of a toast in a handler, and prose in a script. A real exception goes in the lint's `ALLOW` list with its reason (the catalogue itself, SVG path data, the design-system showcase).
 - **A test keeps the catalogue honest:** every message is used somewhere (no dead sentences), a message with plural forms has `other` and only plural categories, and the pseudo-locale touches every message.
-- **The pseudo-locale `en-XA`** shows each sentence accented and about 40 % longer (`[Çáñçél···]`), so a layout that cuts a longer language, and any text that skipped the catalogue, is plain to see. Turn it on with `localStorage.setItem("zorix.locale", "en-XA")`
+- **The pseudo-locale `en-XA`** shows each sentence accented and about 40 % longer (`[Çáñçél···]`), so a layout that cuts a longer language, and any text that skipped the catalogue, is plain to see. Turn it on with `localStorage.setItem("ranzip.locale", "en-XA")`
   and reload, or build with `VITE_START_LOCALE=en-XA`.
 - **The language is read once, when the app starts,** and a change reloads the window (runs carry on: the engine is in the program, not the window); nothing is reactive, so any module may call `t` while it is being set up. The system's language is answered with the closest the app has (`pt-PT` with Português (Brasil), `es-MX` with Español, `zh-Hans-SG` with 简体中文), and Traditional Chinese is not answered with Simplified.
 - **Languages** ([ADR-0089](adr/0089-languages.md), [translating](translating.md)): each is two files, `messages.<code>.ts` and `backend.<code>.ts`, typed so that a missing key does not compile, and `node tools/check-translations.mjs` (CI) checks the same keys, placeholders, plural forms, copied `` `commands` ``, the glossary and that a translation was not made from older English. Portuguese counts nothing in the plural (`0 tarefas`).
 - **Chinese uses the system's fonts** (PingFang SC, Microsoft YaHei, Noto Sans CJK SC); none is shipped. Text is never slanted for it.
 - **On macOS** the menu bar is written in the language, and file dialogs and the menu of a text field follow it the next time the app opens (it writes its own language preference, only for a bundled app, and only removes one it wrote).
-- **Errors have codes.** A failed command rejects with `{ code, args, message }`; `errorText` writes the sentence from `reason.<code>` and shows the English `message` for a code it does not know. The list of codes is generated from the backend (`crates/zorix-core/reasons.json`) and a test compares it with the catalogue. Validation sentences travel as English under the codes `invalid`, `missing` and `message`, and the interface writes them in the person's language where it shows them.
+- **Errors have codes.** A failed command rejects with `{ code, args, message }`; `errorText` writes the sentence from `reason.<code>` and shows the English `message` for a code it does not know. The list of codes is generated from the backend (`crates/ranzip-core/reasons.json`) and a test compares it with the catalogue. Validation sentences travel as English under the codes `invalid`, `missing` and `message`, and the interface writes them in the person's language where it shows them.
 - **What the backend says** (validation, why a call waits for approval, what it would do, why a run failed) is recognised in `lib/i18n/backend.en.ts`, a table generated from the Rust sources, and written again by `said()`; English stays exactly as it came ([ADR-0088](adr/0088-translating-what-the-backend-says.md)). After writing or changing such a sentence, run `node tools/backend-sentences.mjs`; CI fails when the table is stale.
 - **The text was moved by a program** ([ADR-0040](adr/0040-interface-text-and-error-reasons.md)), so its keys and some placeholder names (`value`, `value2`) are mechanical. Phase 17 read every message with its context, turned the pieces of a sentence into whole sentences with named values (`Rich` draws the marked parts), and put what was not text (classes, selectors, key names) back in the code.
 
@@ -243,14 +243,14 @@ forms only needs its own). Money, numbers, percentages, dates, times, weekdays, 
 
 *Projects* sits in the Work group of the sidebar: the projects as cards, and in a project the board (drag with the pointer or the keyboard), the list, the timeline, the deliverables and the
 history, with the task in a drawer. Tasks that need you appear in the Inbox, a run a task started links back to it, and ⌘K finds tasks by key and title. The app keeps tasks moving while it is
-open. See [projects](projects.md); screenshots are in `docs/screenshots-0.8.0/`. `ZORIX_START_VIEW=projects` also accepts `projects:KEY`, `projects:KEY/list|timeline|deliverables|history` and
+open. See [projects](projects.md); screenshots are in `docs/screenshots-0.8.0/`. `RANZIP_START_VIEW=projects` also accepts `projects:KEY`, `projects:KEY/list|timeline|deliverables|history` and
 `projects:KEY/OPS-38`.
 
 ## Workforce (version 0.9)
 
 *Workforce* sits in the Organisation group of the sidebar: the org chart (you at the top, who answers to you below), a list and the activity of the workers, with the selected worker's panel (figures, autonomy
 dial, what it did this week, its budget). A worker has a page with its figures, autonomy, schedule, open tasks and week; *Hire a worker* and *Org settings* are modals. The Inbox lists what the workers did
-that is worth a look. See [workforce](workforce.md); screenshots are in `docs/screenshots-0.9.0/`. `ZORIX_START_VIEW=workforce` also accepts `workforce:list`, `workforce:activity`, `workforce:SLUG` and
+that is worth a look. See [workforce](workforce.md); screenshots are in `docs/screenshots-0.9.0/`. `RANZIP_START_VIEW=workforce` also accepts `workforce:list`, `workforce:activity`, `workforce:SLUG` and
 `workforce:SLUG/page`.
 
 ## Workflows (version 0.7)

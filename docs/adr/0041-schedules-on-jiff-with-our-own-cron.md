@@ -6,7 +6,7 @@ Status: accepted (Phase 10)
 
 Schedules ([ADR-0034](0034-the-workflow-host-and-triggers.md)) and the workforce's week
 ([ADR-0039](0039-autonomy-is-decided-by-the-policy.md)) use `chrono`, `chrono-tz` and `croner`, all in
-`zorix-workflows/src/schedule.rs`. `chrono` and `chrono-tz` are flagged unmaintained (RUSTSEC-2026-0543, -0555) and are
+`ranzip-workflows/src/schedule.rs`. `chrono` and `chrono-tz` are flagged unmaintained (RUSTSEC-2026-0543, -0555) and are
 were accepted in `deny.toml` only until they were replaced. `croner` needs `chrono` types, so it cannot stay if `chrono` goes. The
 public functions of `schedule.rs` use only `Timestamp` and strings, so the change can stay inside that module.
 
@@ -24,7 +24,7 @@ public functions of `schedule.rs` use only `Timestamp` and strings, so the chang
   plain `*` leaves it to the other (a step is not a `*`). `a/n` without a range, a reversed range, an empty item and a value outside its field are refused with a sentence that says which.
   What the old library also accepted and was never documented or used is refused now, with a message: `L` (the last day), `W`, `#` (the first Monday) and `?`, and an empty item in a list. It is a change of what is accepted, and it is in the changelog.
 - **The old library's answers were kept before it was removed**: the next 14 fires of 2,300 combinations of an expression, a zone and a starting moment (about 100 expressions, six zones, nine starting moments,
-  including ten minutes before a clock change in New York, Lisbon and Sydney), in `crates/zorix-workflows/tests/fixtures/cron_golden.json`. The new evaluator reproduces all that the old one answered, and every
+  including ten minutes before a clock change in New York, Lisbon and Sydney), in `crates/ranzip-workflows/tests/fixtures/cron_golden.json`. The new evaluator reproduces all that the old one answered, and every
   difference but the refused forms had to be explained and resolved before the library went. A test also checks the evaluator against a search a minute at a time on random expressions, and a fuzz
   target keeps it from panicking on any input.
 - `chrono`, `chrono-tz` and `croner` leave the workspace, and their two advisories leave `deny.toml`.

@@ -9,7 +9,7 @@ files) is already used by other products and has a published specification.
 
 ## Decision
 
-- ZORIX adopts the format: `name` (1–64, lowercase alphanumerics and single hyphens, equal to the folder name), `description`
+- Ranzip adopts the format: `name` (1–64, lowercase alphanumerics and single hyphens, equal to the folder name), `description`
   (1–1024), and optional `license`, `compatibility` (≤ 500), `metadata` (string map) and `allowed-tools` (space separated).
   Stricter in one way: names are ASCII.
 - Skills are **content-addressed**: `<home>/skills/<sha256>/`, where the hash covers the sorted list of path, size and file
@@ -27,4 +27,4 @@ files) is already used by other products and has a published specification.
 ## Consequences
 
 - Many published skills assume `pip` or a shell and will load but not run their scripts. The error says why.
-- Skill folders accumulate; `zorix skill gc` removes only hashes nothing references.
+- Skill folders accumulate; `ranzip skill gc` removes only hashes nothing references.

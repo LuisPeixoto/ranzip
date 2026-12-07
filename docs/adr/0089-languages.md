@@ -21,7 +21,7 @@ are shown (ADR-0088). Phase 17 adds Português (Brasil), Español and 简体中�
   troubleshooting guide says how to fix. Chinese text is never slanted by the browser.
 - **On macOS the menu bar is built in the language** (Windows and Linux show none), and a bundled app writes its own language
   preference, the one System Settings writes per app, so file dialogs and the menu of a text field follow the next time it opens. It
-  only removes a preference ZORIX wrote, takes one of four fixed names, and does nothing outside an app bundle, so a development
+  only removes a preference Ranzip wrote, takes one of four fixed names, and does nothing outside an app bundle, so a development
   build never touches the installed app's preferences.
 - **The pseudo-locale `en-XA`** stays a tool for tests and screenshots, never offered to a person.
 

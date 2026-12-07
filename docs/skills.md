@@ -1,7 +1,7 @@
 # Skills
 
 A **skill** is a folder that teaches an [agent](agents.md) how to do one kind of task: a `SKILL.md` with a name, a description and
-instructions, plus any files it refers to (references, templates, scripts). ZORIX reads the open **Agent Skills** format, so a
+instructions, plus any files it refers to (references, templates, scripts). Ranzip reads the open **Agent Skills** format, so a
 skill written for another tool imports as it is. The design is in ADR [0025](adr/0025-skills.md).
 
 ```
@@ -46,12 +46,12 @@ dependencies:
   - npm nanoid==5.0.9
 ```
 
-`zorix skill lock FOLDER` looks each exact version up (the Python Package Index and the npm registry only) and rewrites the list with
+`ranzip skill lock FOLDER` looks each exact version up (the Python Package Index and the npm registry only) and rewrites the list with
 each file, its size and its SHA-256. It refuses a package whose own dependencies are not listed (and says which to add), a Python
 package with no wheel (nothing is built from source), an npm package that runs a script when installed, and a tarball that does not
 match the registry's SHA-512. An imported skill must be locked.
 
-**A person approves the list before anything runs**: `zorix skill show NAME` lists the packages, and `zorix skill approve NAME` (or the
+**A person approves the list before anything runs**: `ranzip skill show NAME` lists the packages, and `ranzip skill approve NAME` (or the
 app) asks, fetches the files into `<data>/packages/`, and records the agreement for exactly that version of the skill: a new version
 asks again. Each file is checked against its pin every time it is used, and unpacked into a fresh folder for each run.
 
@@ -66,12 +66,12 @@ asks again. Each file is checked against its pin every time it is used, and unpa
 A Python script of a skill that declares a package with native code runs in **Docker, else Podman**, instead of the sandbox: Python
 3.12 from an image pinned by digest, **no network**, a read-only system, no capabilities, the skill and its unpacked packages mounted
 read-only, a small `/tmp`, as your own user, 512 MB of memory and 25 seconds. `lock` pins the wheel for each of x86-64 and ARM64 and
-the one for the container's processor is used. `zorix skill approve` also fetches the image, so a run never downloads it. Without
+the one for the container's processor is used. `ranzip skill approve` also fetches the image, so a run never downloads it. Without
 Docker or Podman the script is refused with the reason; the skill's JavaScript scripts still run in the sandbox.
 
 ## Import
 
-`zorix skill import PATH` takes a folder (whose name must equal the skill's `name`) or a `.zip`. In the app: open an agent, *Skills* tab, *Import a folder*.
+`ranzip skill import PATH` takes a folder (whose name must equal the skill's `name`) or a `.zip`. In the app: open an agent, *Skills* tab, *Import a folder*.
 
 | Rule | Limit |
 |---|---|
@@ -85,7 +85,7 @@ Docker or Podman the script is refused with the reason; the skill's JavaScript s
 | `description` | 1 to 1024 characters |
 
 Junk files (`.DS_Store`, `.git`) are skipped. The import is atomic: a temporary folder, then a rename. The header is read with a
-strict YAML subset: no anchors, aliases, tags or several documents, at most 16 KB and 4 levels deep. Keys ZORIX does not know are
+strict YAML subset: no anchors, aliases, tags or several documents, at most 16 KB and 4 levels deep. Keys Ranzip does not know are
 noted, not refused. Quote a `description` that contains a colon.
 
 `allowed-tools` in a skill is **shown to you and never granted**: a skill cannot give itself permissions.
@@ -98,7 +98,7 @@ new hash; an agent moves to it when you attach the new one (*Use newer* in the a
 
 The files are checked against that hash **every time a run uses the skill** (loading it, reading a file, running a script): a changed, added or missing file, a compiled
 `.pyc` among them, refuses the skill and says so. Importing it again writes it back.
-`zorix skill gc` deletes only folders that no agent version and no current skill refers to, and the package files no kept skill names.
+`ranzip skill gc` deletes only folders that no agent version and no current skill refers to, and the package files no kept skill names.
 
 ## Ready-made skills
 

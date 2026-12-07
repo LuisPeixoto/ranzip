@@ -11,7 +11,7 @@ opened in a repository or a Jira project.
 
 - A **New ticket** trigger names a service (GitHub, GitLab, Jira), a repository or project written in the step, how often to
   look (5 minutes by default, at least 1) and an optional condition.
-- While the app (or `zorix serve`) runs, the host looks with the connection's credential (GitHub's public issues work without
+- While the app (or `ranzip serve`) runs, the host looks with the connection's credential (GitHub's public issues work without
   one). The **first look only marks where to start**.
 - GitHub is asked with the last `ETag`, so an unchanged list costs nothing; GitLab with `created_after`; Jira with a
   `created >= -Nm` query scoped to the project.
@@ -28,7 +28,7 @@ opened in a repository or a Jira project.
   repositories are written in the step).
 - The Jira query holds only a checked project key; issues of other projects are dropped even if returned.
 - Reading is the only thing a look does; it uses the person's connection, which they chose in the step.
-- Tried against mock services (`crates/zorix-integrations/tests/watch.rs`, `crates/zorix-workflows/tests/host.rs`).
+- Tried against mock services (`crates/ranzip-integrations/tests/watch.rs`, `crates/ranzip-workflows/tests/host.rs`).
 
 ## Consequences
 

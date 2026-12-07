@@ -5,7 +5,7 @@ Status: accepted (Phase 13). Builds on [ADR-0012](0012-native-turns-append-only.
 ## Context
 
 Models that reason can spend a long time before the first word of an answer, and a person sees nothing. Providers give a readable
-account of that thinking (a summary, or the text itself), which ZORIX received in part and threw away.
+account of that thinking (a summary, or the text itself), which Ranzip received in part and threw away.
 
 ## Decision
 

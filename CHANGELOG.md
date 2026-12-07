@@ -5,9 +5,22 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- **The product is now Ranzip** ([ADR-0096](docs/adr/0096-the-product-is-called-ranzip.md)). The command is `ranzip`, the environment variables start `RANZIP_`, the MCP tools are `ranzip.*`, the webhook headers are `X-Ranzip-*`,
+  files you export carry the `ranzip:` key, and the desktop app is a new application (`dev.ranzip.app`) that installs beside the earlier one.
+- **Nothing written under the earlier name is read:** no data folder, keychain entry, environment variable or exported file. You start with an empty data folder and add your keys again.
+
+If you used an earlier version, do these four things:
+
+1. **Rename your ignore files to `.ranzipignore` before you add a folder to knowledge.** An ignore file under the earlier name is not read, so what it excluded would be indexed.
+2. **Archive or delete the earlier data folder, and uninstall the earlier app.** Ranzip's sandbox protects only its own data folder, and the earlier app does not protect Ranzip's.
+3. **Delete the keychain entries under the earlier name**, and revoke the sign-ins you no longer use. They are left as they were.
+4. **Update scripts, MCP client configurations and webhook receivers** that use the earlier variables, tool names or headers. A script that still sets the earlier variable for the data folder now uses the default one.
+
 ## [0.19.0] - 2026-12-07
 
-Phase 19: work. You give ZORIX a goal; agents do it in rounds, on a copy of your repository, inside limits you approved once, and hand you something you can check.
+Phase 19: work. You give Ranzip a goal; agents do it in rounds, on a copy of your repository, inside limits you approved once, and hand you something you can check.
 
 For an upgrade: **the database moves to schema 27** (two new tables, `works` and `work_events`) the first time 0.19.0 opens a data folder, and 0.18.0 and older refuse it afterwards.
 Nothing already there changes.
@@ -26,15 +39,15 @@ Nothing already there changes.
 - **Lessons that wait for you**: what a job taught is proposed to memory and used nowhere until you approve it; approved lessons are offered to later work on the same repository, with their age.
 - **The Work screen**, a work card under the conversation that started it, questions and spent envelopes in the **Inbox** and the bell, and **Settings › Web search**.
 - **The assistant starts work**: `start_work` (always asks), `continue_work`, `extend_work` (always asks), `stop_work`, and reads it with `works.list` and `works.get`.
-- **`zorix work`** (`list`, `show`, `continue [--wait]`, `pause`, `stop`, `extend`, `answer`, `diff`, `deliver`, `discard`): answering, widening, taking the branch and deleting the copy need you at a terminal, with no `--yes`.
-  **`zorix mcp serve`** adds `zorix.works`, `zorix.work_control` and, with `--allow-approvals`, `zorix.answer_work`; starting work and widening an envelope are never offered.
-- **Conversations with the assistant can be renamed and deleted**, and the list reads every run, not the newest 500 ([#163](https://github.com/LuisPeixoto/zorix/issues/163), [#160](https://github.com/LuisPeixoto/zorix/issues/160)).
+- **`ranzip work`** (`list`, `show`, `continue [--wait]`, `pause`, `stop`, `extend`, `answer`, `diff`, `deliver`, `discard`): answering, widening, taking the branch and deleting the copy need you at a terminal, with no `--yes`.
+  **`ranzip mcp serve`** adds `ranzip.works`, `ranzip.work_control` and, with `--allow-approvals`, `ranzip.answer_work`; starting work and widening an envelope are never offered.
+- **Conversations with the assistant can be renamed and deleted**, and the list reads every run, not the newest 500 ([#163](https://github.com/LuisPeixoto/ranzip/issues/163), [#160](https://github.com/LuisPeixoto/ranzip/issues/160)).
 - **Tests for it**: scripted scenarios with real services (research, continuing, a failed round, a coordinator that tries more than it may), refusals next to every success, a test that every built-in tool is in the tools guide and that
-  the assistant's catalogue agrees with the sensitivity table ([#164](https://github.com/LuisPeixoto/zorix/issues/164)) ([the audit](docs/audits/phase-19-work.md)).
+  the assistant's catalogue agrees with the sensitivity table ([#164](https://github.com/LuisPeixoto/ranzip/issues/164)) ([the audit](docs/audits/phase-19-work.md)).
 
 ### Changed
 
-- The sandbox of local MCP servers moved to `zorix-sandbox`, with the same behaviour; the commands of work use it too.
+- The sandbox of local MCP servers moved to `ranzip-sandbox`, with the same behaviour; the commands of work use it too.
 - The roadmap: the Command Center is now Phase 20 and the Marketplace Phase 21.
 
 ### Security
@@ -45,12 +58,12 @@ Nothing already there changes.
 
 - On Windows the sandbox cannot limit files or the network, so a command always asks you.
 - A copy starts from the last commit, not from your uncommitted changes.
-- Work was run with a real model once, on one small task, and not on larger ones ([#161](https://github.com/LuisPeixoto/zorix/issues/161)); `exec.run` was not run on a real Windows machine ([#173](https://github.com/LuisPeixoto/zorix/issues/173)); the Portuguese, Spanish and Chinese texts were not read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)).
-- The other gaps are issues [#166](https://github.com/LuisPeixoto/zorix/issues/166) to [#172](https://github.com/LuisPeixoto/zorix/issues/172) and [#175](https://github.com/LuisPeixoto/zorix/issues/175).
+- Work was run with a real model once, on one small task, and not on larger ones ([#161](https://github.com/LuisPeixoto/ranzip/issues/161)); `exec.run` was not run on a real Windows machine ([#173](https://github.com/LuisPeixoto/ranzip/issues/173)); the Portuguese, Spanish and Chinese texts were not read by native speakers ([#174](https://github.com/LuisPeixoto/ranzip/issues/174)).
+- The other gaps are issues [#166](https://github.com/LuisPeixoto/ranzip/issues/166) to [#172](https://github.com/LuisPeixoto/ranzip/issues/172) and [#175](https://github.com/LuisPeixoto/ranzip/issues/175).
 
 ## [0.18.0] - 2026-12-06
 
-Phase 18: the assistant. A conversation that knows ZORIX and sets things up through plans you approve.
+Phase 18: the assistant. A conversation that knows Ranzip and sets things up through plans you approve.
 
 For an upgrade: **the database moves to schema 26** (one new table, `plans`) the first time 0.18.0 opens a data folder, and 0.17.0 and older refuse it afterwards.
 Nothing already there changes.
@@ -59,16 +72,16 @@ Nothing already there changes.
 
 - **The assistant** ([the guide](docs/assistant.md), [ADR-0090](docs/adr/0090-the-assistant-and-its-plans.md)): say what you want in plain words; it reads your agents, teams, workflows,
   projects, tasks, workers, integrations, runs and memory, and answers, or proposes a **plan**. It has **no tool that writes**: nothing it reads can change anything by itself.
-- **Plans you read before anything happens**: numbered steps from a closed list of operations, what is reused, what ZORIX cannot do yet, what will ask you again and what is left for you
+- **Plans you read before anything happens**: numbered steps from a closed list of operations, what is reused, what Ranzip cannot do yet, what will ask you again and what is left for you
   (signing in never passes through the assistant). Only you approve a plan, bound to its fingerprint; a plan that was replaced is refused. A deterministic executor applies it, step by step,
   and picks it up where it was after a crash without doing a step twice. You can stop it, or ask for changes, while it runs.
 - **Steps that still ask you**: deleting or archiving, widening access or a permission level, rewriting the instructions of an agent that acts without asking, adding a server, starting a run,
   moving a task to *In progress*, turning on a workflow that starts by itself, and a worker's autonomy or budget. A table in the code decides, and it is worked out again when the step is applied.
 - **The Assistant screen**, now where the app starts, with your conversations and the plan card; **⌘J** (Ctrl+J elsewhere) opens the same conversation over any screen, aware of which screen
   you are on; plans and steps that wait for you are in the **Inbox**; **Settings › Assistant** chooses its model and the limits of an answer.
-- **`zorix assistant` and `zorix plan`** (`list`, `show`, `approve`, `reject`, `stop`, `step approve|refuse`): approving needs you at a terminal, with no `--yes`. **`zorix mcp serve --allow-assistant`**
-  adds `zorix.assistant` and `zorix.plans`, and `zorix.answer_plan` with `--allow-approvals`, which puts the whole plan to you through the client.
-- **A catalogue of what ZORIX can do** ([ADR-0091](docs/adr/0091-the-capability-catalogue.md), [the reference](docs/assistant-capabilities.md)): a test fails when an operation or a read tool is not described.
+- **`ranzip assistant` and `ranzip plan`** (`list`, `show`, `approve`, `reject`, `stop`, `step approve|refuse`): approving needs you at a terminal, with no `--yes`. **`ranzip mcp serve --allow-assistant`**
+  adds `ranzip.assistant` and `ranzip.plans`, and `ranzip.answer_plan` with `--allow-approvals`, which puts the whole plan to you through the client.
+- **A catalogue of what Ranzip can do** ([ADR-0091](docs/adr/0091-the-capability-catalogue.md), [the reference](docs/assistant-capabilities.md)): a test fails when an operation or a read tool is not described.
 - **Tests for it**: the five scenarios of the phase, text planted to steer the assistant, evaluations of what a good plan has, the command line through the real binary, `tools/live-tests.sh assistant`,
   and an end-to-end layout scenario ([the audit](docs/audits/phase-18-assistant.md)).
 - The assistant in **Português (Brasil)**, **Español** and **简体中文**, and what it and its plans say from the backend.
@@ -77,14 +90,14 @@ Nothing already there changes.
 
 - The app starts on **Assistant** instead of Runs.
 - A page header has a `tight` option, and Settings, Memory, Documents and Workforce use it, so the space under the title is the design's, not twice as much
-  ([#156](https://github.com/LuisPeixoto/zorix/issues/156)). The Drawer has a panel width.
+  ([#156](https://github.com/LuisPeixoto/ranzip/issues/156)). The Drawer has a panel width.
 
 ### Fixed
 
-- **A call cancelled while you were being asked about it could still run** (`zorix mcp serve`): a cancellation sent while the question was open, or right behind the call, was ignored, and a later yes ran the tool. It is now never started.
-- **A run could go on after the client cancelled the call waiting for it** (`zorix.run`, `zorix.run_agent`): the call was dropped before it had stopped the run. The run is now stopped whenever the call is given up on.
+- **A call cancelled while you were being asked about it could still run** (`ranzip mcp serve`): a cancellation sent while the question was open, or right behind the call, was ignored, and a later yes ran the tool. It is now never started.
+- **A run could go on after the client cancelled the call waiting for it** (`ranzip.run`, `ranzip.run_agent`): the call was dropped before it had stopped the run. The run is now stopped whenever the call is given up on.
 - A cancelled call that was waiting for your answer now takes its question back, and a second call cannot reuse the id of one still running.
-- `zorix assistant` now shows the answer of a run that ended before the command looked, and follows every run an answer started.
+- `ranzip assistant` now shows the answer of a run that ended before the command looked, and follows every run an answer started.
 - Text that could hide, reorder or draw on a terminal is written out before a plan reaches the screen.
 
 ## [0.17.0] - 2026-12-05
@@ -95,7 +108,7 @@ For an upgrade: **there is no schema change**; data made by 0.16.0 opens as it i
 
 ### Added
 
-- **Three languages** ([the guide](docs/desktop.md#text-and-languages), [ADR-0089](docs/adr/0089-languages.md)): **Português (Brasil)**, **Español** and **简体中文**. ZORIX follows the system's language until you choose one in *Settings › Appearance*; each language is written in its own name. Dates, numbers, money and lists use the language's own format, Portuguese counts zero as a plural, and Chinese uses the system's fonts. The translations are new and a native speaker's corrections are welcome ([translating](docs/translating.md)).
+- **Three languages** ([the guide](docs/desktop.md#text-and-languages), [ADR-0089](docs/adr/0089-languages.md)): **Português (Brasil)**, **Español** and **简体中文**. Ranzip follows the system's language until you choose one in *Settings › Appearance*; each language is written in its own name. Dates, numbers, money and lists use the language's own format, Portuguese counts zero as a plural, and Chinese uses the system's fonts. The translations are new and a native speaker's corrections are welcome ([translating](docs/translating.md)).
 - **The macOS menu bar and file dialogs in the language** you chose; the dialogs and the context menu may need the next start, and the app says so.
 - **What the backend says is translated where it is shown** ([ADR-0088](docs/adr/0088-translating-what-the-backend-says.md)): validation, why a call waits for approval, why a run failed and what a call would do, from a table generated from the Rust sources. The command line keeps saying the same sentences in English.
 - **The catalogues the program ships in your language**: MCP servers, ready-made agents, teams and workflows. An agent, team or workflow made from a template is named and described in your language; the agent's instructions stay in English, so evaluations do not change.
@@ -120,30 +133,30 @@ For an upgrade: **there is no schema change**; data made by 0.16.0 opens as it i
 
 Phase 16: agents under your control. Permission levels for every agent, memory that learns and can be seen as a graph, agents made from scratch, from a description or with a picture, and deleting what you no longer want.
 
-For an upgrade: **the database goes to schema 25 on first start and an older ZORIX will not open it again**; the file is rewritten once, which needs free room of about its size. The agents you already have stay *careful* and do not learn until you change that.
+For an upgrade: **the database goes to schema 25 on first start and an older Ranzip will not open it again**; the file is rewritten once, which needs free room of about its size. The agents you already have stay *careful* and do not learn until you change that.
 
 ### Added
 
-- **The memory graph** ([the guide](docs/memory.md#the-memory-graph)): what is remembered drawn as a graph of who holds it, what it is about, where it was learned and what it replaced, with search, filters, the memory picked beside it, and a timeline that shows it growing. It works by keyboard and as a list. Command line: `zorix memory graph`.
-- **Agents that learn** ([the guide](docs/memory.md#memory-that-learns), [ADR-0085](docs/adr/0085-memory-that-learns.md)): after a run, an agent can keep facts, preferences and what it found out. What comes from your own words is saved; what may come from a file, a website or a server waits for you in the Inbox. Choose *off*, *suggests* or *on its own*, and a cheaper model if you like; new agents learn on their own, the ones you have stay as they were. Every learned memory shows the words and the run it came from and can be edited, undone or forgotten, also everything since a day. What learning costs is shown and counted in the day's spend. Command line: `zorix agent learning`, `zorix memory waiting|approve|refuse|undo|forget-learned`.
-- **Create an agent by describing it** ([the guide](docs/agents.md#make-one), [ADR-0087](docs/adr/0087-drafting-an-agent.md)): say what you need, pick a model, and read the draft on the creation page before anything is saved. A draft can only read, run Python in the sandbox, use MCP servers you have on and reach websites you named; it is never trusted, and what was left out is listed. Command line: `zorix agent draft`.
-- **Twelve more ready-made agents** ([the list](docs/agents.md#ready-made-agents)): software engineer, QA, bug triage, DevOps, product manager, project planner, meeting notes, SQL analyst, finance, translator, marketing writer and support, each with three evaluation cases. Templates are grouped by kind of work, with a search, in the app and in `zorix agent templates`.
-- **Pictures for agents and teams** ([the guide](docs/agents.md#its-picture), [ADR-0084](docs/adr/0084-pictures-of-agents-and-teams.md)): choose a PNG, JPEG or WebP, cut it square in the app, and see it wherever the agent appears; or `zorix agent avatar`. Exported files carry it (the file limit is now 768 KB). Emoji can be searched or typed, and colours are chosen from swatches.
-- **Make an agent from scratch** ([the guide](docs/agents.md#make-one)): **New agent** opens the definition form empty, suggests the short name as you type and saves nothing until you create it; templates are offered in the same dialog. **Duplicate** on any agent copies its definition and evaluation cases. Command line: `zorix agent duplicate`, and `agent new` as another name for `create`. A short name that is taken is refused.
-- **Permissions for each agent** ([the guide](docs/agents.md#what-it-may-do-without-asking), [ADR-0083](docs/adr/0083-agent-permissions.md)): *only suggests*, *careful*, *reads freely* or *trusted*, with tools that always ask, always run or are turned off. New agents read freely; the agents you have stay as they were. Command line: `zorix agent permissions` and `zorix agent create --level`. Chosen on the *Definition* tab of an agent.
-- **What an agent may do is chosen, not typed** ([the guide](docs/agents.md#choosing-what-it-may-do-in-the-app)): a switch for each MCP server, with its tools and what each does without asking; ZORIX's tools by group; checked fields for websites, folders, repositories, databases, other agents and projects; a summary of what the agent can do, built from the same policy that decides during a run; and every entry that will not work, named with the reason. Models it may use are picked from a list. The text is still there, under *Advanced*.
-- **Approve and don't ask again:** from an approval in a run, the chat or a sub-run's question, `zorix approve --remember` or `a` at the terminal. The tool stops asking in that run and the agent gets a new version that always allows it; it is offered only where that would change something.
-- Delete everything you make: **agents** (also archived ones, from a new *Archived* filter; the question says where the agent is used and offers deleting its conversations and memory), **workflows** and single **workflow runs**, **evaluation runs**, **records of past work**, and several **memories** at once. Teams, projects, workers and MCP servers can be deleted from their lists too. Command line: `zorix agent remove --conversations --memory`, `workflow run-delete`, `eval run-delete`, `memory forget-work` and `memory forget` with several ids ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
-- Rename and delete agent conversations, one or all of them, from the chat or with `zorix conversation`, with a choice to forget what was remembered from them.
-- Providers, keys, accounts, turned-off models, *local only* and a new catalogue are used from the next call on: the desktop app no longer asks to be restarted ([#139](https://github.com/LuisPeixoto/zorix/issues/139)).
-- Remove any provider, built-in ones included, with its accounts and keys, from **Providers** or with `zorix provider remove`. It says first what goes, which routes and aliases change and which agents use it; **Add provider** brings a built-in one back ([connections](docs/connections.md#removing-a-provider)). ZORIX 0.15 cannot read a `providers.toml` with a removed built-in provider.
-- Delete runs: one from its page or the list, several selected, or every finished one (`zorix delete`). What they asked, read and answered is removed for good, including from the database file; when they were and what they cost stay, so spend and budgets do not change. A run that is still going is stopped first, and one a workflow or a task still needs is left with the reason ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
+- **The memory graph** ([the guide](docs/memory.md#the-memory-graph)): what is remembered drawn as a graph of who holds it, what it is about, where it was learned and what it replaced, with search, filters, the memory picked beside it, and a timeline that shows it growing. It works by keyboard and as a list. Command line: `ranzip memory graph`.
+- **Agents that learn** ([the guide](docs/memory.md#memory-that-learns), [ADR-0085](docs/adr/0085-memory-that-learns.md)): after a run, an agent can keep facts, preferences and what it found out. What comes from your own words is saved; what may come from a file, a website or a server waits for you in the Inbox. Choose *off*, *suggests* or *on its own*, and a cheaper model if you like; new agents learn on their own, the ones you have stay as they were. Every learned memory shows the words and the run it came from and can be edited, undone or forgotten, also everything since a day. What learning costs is shown and counted in the day's spend. Command line: `ranzip agent learning`, `ranzip memory waiting|approve|refuse|undo|forget-learned`.
+- **Create an agent by describing it** ([the guide](docs/agents.md#make-one), [ADR-0087](docs/adr/0087-drafting-an-agent.md)): say what you need, pick a model, and read the draft on the creation page before anything is saved. A draft can only read, run Python in the sandbox, use MCP servers you have on and reach websites you named; it is never trusted, and what was left out is listed. Command line: `ranzip agent draft`.
+- **Twelve more ready-made agents** ([the list](docs/agents.md#ready-made-agents)): software engineer, QA, bug triage, DevOps, product manager, project planner, meeting notes, SQL analyst, finance, translator, marketing writer and support, each with three evaluation cases. Templates are grouped by kind of work, with a search, in the app and in `ranzip agent templates`.
+- **Pictures for agents and teams** ([the guide](docs/agents.md#its-picture), [ADR-0084](docs/adr/0084-pictures-of-agents-and-teams.md)): choose a PNG, JPEG or WebP, cut it square in the app, and see it wherever the agent appears; or `ranzip agent avatar`. Exported files carry it (the file limit is now 768 KB). Emoji can be searched or typed, and colours are chosen from swatches.
+- **Make an agent from scratch** ([the guide](docs/agents.md#make-one)): **New agent** opens the definition form empty, suggests the short name as you type and saves nothing until you create it; templates are offered in the same dialog. **Duplicate** on any agent copies its definition and evaluation cases. Command line: `ranzip agent duplicate`, and `agent new` as another name for `create`. A short name that is taken is refused.
+- **Permissions for each agent** ([the guide](docs/agents.md#what-it-may-do-without-asking), [ADR-0083](docs/adr/0083-agent-permissions.md)): *only suggests*, *careful*, *reads freely* or *trusted*, with tools that always ask, always run or are turned off. New agents read freely; the agents you have stay as they were. Command line: `ranzip agent permissions` and `ranzip agent create --level`. Chosen on the *Definition* tab of an agent.
+- **What an agent may do is chosen, not typed** ([the guide](docs/agents.md#choosing-what-it-may-do-in-the-app)): a switch for each MCP server, with its tools and what each does without asking; Ranzip's tools by group; checked fields for websites, folders, repositories, databases, other agents and projects; a summary of what the agent can do, built from the same policy that decides during a run; and every entry that will not work, named with the reason. Models it may use are picked from a list. The text is still there, under *Advanced*.
+- **Approve and don't ask again:** from an approval in a run, the chat or a sub-run's question, `ranzip approve --remember` or `a` at the terminal. The tool stops asking in that run and the agent gets a new version that always allows it; it is offered only where that would change something.
+- Delete everything you make: **agents** (also archived ones, from a new *Archived* filter; the question says where the agent is used and offers deleting its conversations and memory), **workflows** and single **workflow runs**, **evaluation runs**, **records of past work**, and several **memories** at once. Teams, projects, workers and MCP servers can be deleted from their lists too. Command line: `ranzip agent remove --conversations --memory`, `workflow run-delete`, `eval run-delete`, `memory forget-work` and `memory forget` with several ids ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
+- Rename and delete agent conversations, one or all of them, from the chat or with `ranzip conversation`, with a choice to forget what was remembered from them.
+- Providers, keys, accounts, turned-off models, *local only* and a new catalogue are used from the next call on: the desktop app no longer asks to be restarted ([#139](https://github.com/LuisPeixoto/ranzip/issues/139)).
+- Remove any provider, built-in ones included, with its accounts and keys, from **Providers** or with `ranzip provider remove`. It says first what goes, which routes and aliases change and which agents use it; **Add provider** brings a built-in one back ([connections](docs/connections.md#removing-a-provider)). Ranzip 0.15 cannot read a `providers.toml` with a removed built-in provider.
+- Delete runs: one from its page or the list, several selected, or every finished one (`ranzip delete`). What they asked, read and answered is removed for good, including from the database file; when they were and what they cost stay, so spend and budgets do not change. A run that is still going is stopped first, and one a workflow or a task still needs is left with the reason ([ADR-0086](docs/adr/0086-deleting-what-a-person-chooses.md)).
 
 ### Changed
 
 - Every removal now asks the same way, saying what is deleted for good and what is kept. Connections and skills, which went without asking, ask now.
-- `zorix workflow remove` needs `--yes`, and `--stop` when a run is still going.
-- The database moves to schema 25. ZORIX 0.15 cannot open it once 0.16 has. On the first start the file is rewritten once, which needs free room of about its size; without it, ZORIX tries again later.
+- `ranzip workflow remove` needs `--yes`, and `--stop` when a run is still going.
+- The database moves to schema 25. Ranzip 0.15 cannot open it once 0.16 has. On the first start the file is rewritten once, which needs free room of about its size; without it, Ranzip tries again later.
 
 ### Fixed
 
@@ -151,7 +164,7 @@ For an upgrade: **the database goes to schema 25 on first start and an older ZOR
 - The description of the tool a model uses to propose a memory reached it with stray backslashes and spaces.
 - Text that had been deleted could stay readable in the free space of the database file: the connection that writes runs did not overwrite what it freed.
 - The memory switches of an agent ran side by side, and the three tools of the shared notes were named in lower case.
-- A change could fail with *database is locked* while another part of ZORIX was writing, and opening the app and the command line together right after an update could fail to bring the database up to date.
+- A change could fail with *database is locked* while another part of Ranzip was writing, and opening the app and the command line together right after an update could fail to bring the database up to date.
 - Chips with an icon, such as the routes on **Providers**, drew the icon above the text.
 - The *Add* buttons for templates, the integrations catalogue and a few forms read *Add {name}*.
 - Forms kept resetting while you typed: *Hire a worker*, the organisation settings, a team, a project, an evaluation case and other dialogs filled their fields again every time the screen behind them refreshed. A dialog now fills its fields only when it opens.
@@ -161,11 +174,11 @@ For an upgrade: **the database goes to schema 25 on first start and an older ZOR
 
 ### Added
 
-- A read-only tool of an MCP server that does not promise to stay inside the server (a ticket server that says nothing, a documentation server that fetches from GitHub) can now run without asking, as an explicit choice for that one tool: `zorix mcp trust NAME --tool TOOL --read-only-without-asking --even-if-it-reaches-outside`, or the second switch in the tool drawer. A write of the same server still asks, and so does a tool that is not read-only ([ADR-0082](docs/adr/0082-skip-asking-for-a-read-that-reaches-outside.md)).
+- A read-only tool of an MCP server that does not promise to stay inside the server (a ticket server that says nothing, a documentation server that fetches from GitHub) can now run without asking, as an explicit choice for that one tool: `ranzip mcp trust NAME --tool TOOL --read-only-without-asking --even-if-it-reaches-outside`, or the second switch in the tool drawer. A write of the same server still asks, and so does a tool that is not read-only ([ADR-0082](docs/adr/0082-skip-asking-for-a-read-that-reaches-outside.md)).
 
 ### Compatibility
 
-- ZORIX 0.15.4 and earlier cannot read the new choice. Update the app and the command line together, and set those tools back to *ask* before going back to an older version.
+- Ranzip 0.15.4 and earlier cannot read the new choice. Update the app and the command line together, and set those tools back to *ask* before going back to an older version.
 
 ## [0.15.4] - 2026-12-02
 
@@ -183,7 +196,7 @@ For an upgrade: **the database goes to schema 25 on first start and an older ZOR
 
 ### Fixed
 
-- OpenCode Go and OpenCode answered "missing_session_id": their services need the id of the conversation in a header, and ZORIX now sends it (to them only).
+- OpenCode Go and OpenCode answered "missing_session_id": their services need the id of the conversation in a header, and Ranzip now sends it (to them only).
 
 ## [0.15.1] - 2026-12-02
 
@@ -193,20 +206,20 @@ For an upgrade: **the database goes to schema 25 on first start and an older ZOR
 
 ## [0.15.0] - 2026-12-02
 
-Phase 15: many more ways to connect to a model ([the guide](docs/connections.md)). The database goes to schema 22 on first start; an older ZORIX will not open it again.
+Phase 15: many more ways to connect to a model ([the guide](docs/connections.md)). The database goes to schema 22 on first start; an older Ranzip will not open it again.
 
-For an upgrade: **a saved account, and a key saved with `zorix provider set-key`, are now used before an environment variable** such as `ANTHROPIC_API_KEY` (they were used after it); see [ADR-0073](docs/adr/0073-accounts-of-model-providers.md).
+For an upgrade: **a saved account, and a key saved with `ranzip provider set-key`, are now used before an environment variable** such as `ANTHROPIC_API_KEY` (they were used after it); see [ADR-0073](docs/adr/0073-accounts-of-model-providers.md).
 
 ### Added
 
-- **`zorix provider connect <service>`** and **Add provider** in the app: connect to any of 310 services by name with a key, an environment variable or a command you wrote (shown and approved first), or the clouds' own sign-in. `provider catalogue` searches the catalogue and `--update` updates it when you ask, showing what changes ([ADR-0075](docs/adr/0075-catalogue-of-services.md)).
+- **`ranzip provider connect <service>`** and **Add provider** in the app: connect to any of 310 services by name with a key, an environment variable or a command you wrote (shown and approved first), or the clouds' own sign-in. `provider catalogue` searches the catalogue and `--update` updates it when you ask, showing what changes ([ADR-0075](docs/adr/0075-catalogue-of-services.md)).
 - **Accounts** for each provider, with one in use, switched, renamed and removed by `provider accounts|use|rename|disconnect` or on the Providers screen; each run records which account it used ([ADR-0073](docs/adr/0073-accounts-of-model-providers.md), [ADR-0074](docs/adr/0074-key-printed-by-a-command.md)). Database schema 22.
 - **Azure OpenAI**, **Amazon Bedrock** (AWS Signature Version 4 and streaming) and **Google Vertex AI**, with a service principal, the Azure CLI, access keys, a profile, single sign-on, a web identity, a Bedrock key, a service account or application default credentials ([ADR-0077](docs/adr/0077-cloud-credentials.md)).
 - **LM Studio** and **vLLM** next to Ollama, found at their usual ports by `provider detect`, with the last good list kept while a server is off ([ADR-0076](docs/adr/0076-local-model-servers.md)).
 - **Claude Code on this computer** as a provider for text, approved by its exact path ([ADR-0078](docs/adr/0078-claude-code-as-a-provider.md)).
 - Per provider: extra **headers** and **body fields**, **timeouts**, a **cache lifetime**, an `anthropic-compatible` kind and a **policy** that denies or allows providers; per model: `disabled`, `kind`, a cache lifetime and **variants**, used as `provider/model#variant` ([ADR-0079](docs/adr/0079-provider-settings-variants-and-policy.md)). `provider enable|disable` and `models enable|disable`.
-- The `zorix.providers` tool for MCP clients lists providers and accounts, never a secret. The desktop app has a switch for *only this computer*.
-- A new crate, `zorix-connect`, holds accounts, the catalogue, the sign-in methods and the connect flow.
+- The `ranzip.providers` tool for MCP clients lists providers and accounts, never a secret. The desktop app has a switch for *only this computer*.
+- A new crate, `ranzip-connect`, holds accounts, the catalogue, the sign-in methods and the connect flow.
 
 ### Changed
 
@@ -222,17 +235,17 @@ For an upgrade: **a saved account, and a key saved with `zorix provider set-key`
 ### Not done
 
 - Signing in with a ChatGPT, GitHub Copilot or Grok subscription: it works only by presenting another company's app ([ADR-0080](docs/adr/0080-no-sign-in-with-a-subscription-of-another-service.md)).
-- Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo; ZORIX's tools for Claude Code.
+- Claude on Vertex AI, SAP AI Core, IBM watsonx.ai and GitLab Duo; Ranzip's tools for Claude Code.
 
 ## [0.14.0] - 2026-12-01
 
-Phase 14: workflows, projects and the workforce audited against the engineering guidelines ([the audit](docs/audits/phase-14-workflows-projects-workforce.md)) and completed. The database goes to schema 21 on first start; an older ZORIX will not open it again.
+Phase 14: workflows, projects and the workforce audited against the engineering guidelines ([the audit](docs/audits/phase-14-workflows-projects-workforce.md)) and completed. The database goes to schema 21 on first start; an older Ranzip will not open it again.
 
 For an upgrade: a workflow run of a worker now takes that worker's level, *still asks* list and weekly budget, so a step that ran alone may now ask.
 
 ### Added
 
-- **Skills that need packages** ([ADR-0064](docs/adr/0064-skills-with-packages.md)): declare exact PyPI and npm packages, `zorix skill lock` them, approve once per version; pure packages run in the sandbox, native Python ones in a container with no network ([#113](https://github.com/LuisPeixoto/zorix/issues/113)). Database schema 20.
+- **Skills that need packages** ([ADR-0064](docs/adr/0064-skills-with-packages.md)): declare exact PyPI and npm packages, `ranzip skill lock` them, approve once per version; pure packages run in the sandbox, native Python ones in a container with no network ([#113](https://github.com/LuisPeixoto/ranzip/issues/113)). Database schema 20.
 - **Workflow budgets per day, week or month** ([ADR-0065](docs/adr/0065-workflow-period-budgets.md)), a step that **runs another workflow** ([ADR-0066](docs/adr/0066-sub-workflows.md)), and a **Make a task** step and **Task changes** trigger ([ADR-0067](docs/adr/0067-workflow-tasks.md)).
 - **A project's own lanes** ([ADR-0068](docs/adr/0068-project-lanes.md)), **repeating tasks** ([ADR-0069](docs/adr/0069-repeating-tasks.md)) and **project export and import** ([ADR-0070](docs/adr/0070-project-files.md)). Database schema 21.
 - **Teams as workers** ([ADR-0071](docs/adr/0071-teams-as-workers.md)), a **Departments** view where workers are moved by dragging or with the keyboard, and **org chart export and import** from JSON or CSV ([ADR-0072](docs/adr/0072-org-chart-import.md)).
@@ -253,15 +266,15 @@ For an upgrade: a workflow run of a worker now takes that worker's level, *still
 
 ## [0.13.0] - 2026-11-30
 
-Phase 13: agents, teams and orchestration audited against the engineering guidelines ([the audit](docs/audits/phase-13-agents-teams-orchestration.md)) and completed. The database goes to schema 19 on first start; an older ZORIX will not open it again. Skills that need packages moved to a later release ([#113](https://github.com/LuisPeixoto/zorix/issues/113)).
+Phase 13: agents, teams and orchestration audited against the engineering guidelines ([the audit](docs/audits/phase-13-agents-teams-orchestration.md)) and completed. The database goes to schema 19 on first start; an older Ranzip will not open it again. Skills that need packages moved to a later release ([#113](https://github.com/LuisPeixoto/ranzip/issues/113)).
 
 For an upgrade: `agents.delegate` has a new argument, so a run that started before the upgrade is told the tool changed if it asks to delegate again; start it again.
 
 ### Added
 
 - **Judging in batches** ([ADR-0063](docs/adr/0063-judging-in-batches.md)): `eval run --batch` sends the judge's work to Anthropic's or OpenAI's batch API at half the price; `eval collect` or *Check now* fetches the verdicts.
-- **Quality suites**: judges may grade weighted criteria against a reference answer; `zorix eval suite` runs several agents' cases and compares them with a baseline; `zorix eval run --model script:<file>` evaluates with a scripted model. The starter agents' suites now run in CI.
-- **Replay on another model** ([ADR-0061](docs/adr/0061-replaying-a-run.md)): `zorix replay` or *Replay on another model* runs a finished run again, answering its tools from the record (nothing executes) or running them live, and compares the two.
+- **Quality suites**: judges may grade weighted criteria against a reference answer; `ranzip eval suite` runs several agents' cases and compares them with a baseline; `ranzip eval run --model script:<file>` evaluates with a scripted model. The starter agents' suites now run in CI.
+- **Replay on another model** ([ADR-0061](docs/adr/0061-replaying-a-run.md)): `ranzip replay` or *Replay on another model* runs a finished run again, answering its tools from the record (nothing executes) or running them live, and compares the two.
 - **Team versions and team files** ([ADR-0060](docs/adr/0060-team-versions-and-files.md)): see, compare and restore a team's versions, and export or import a team as a `team/1` file. An import that adds a member or changes the lead asks first. Database schema 19.
 - **Shared notes** ([ADR-0059](docs/adr/0059-a-notebook-for-a-tree.md)): the agents of one task can leave notes for each other (`scratch.list`, `scratch.read`, `scratch.write`), shown in the run view. Database schema 18.
 - **Budgets that adapt** ([ADR-0058](docs/adr/0058-adaptive-budget-shares.md)): a delegating model may give a task a larger share (`weight`), a sub-run that needs more takes what its finished siblings left unspent, and the work tree shows what each sub-run still has.
@@ -282,8 +295,8 @@ For an upgrade: `agents.delegate` has a new argument, so a run that started befo
 - A tree of runs now respects the root's time and step limits: what the children worked counts against the parent, a child gets only the steps the parent has left, and a delegation that cannot give every sub-run some of the remaining budget is refused. The last step of a run is now counted in its active time.
 - A stop of the program just after a run handed work over no longer leaves the tree stuck: recovery starts the sub-runs that were not started, and a retry no longer counts its own sub-runs against the cap.
 - Sub-runs that delegate at the same moment can no longer push a tree past its 32 sub-runs.
-- Archived agents no longer run when asked directly (command line, app, workflows or `zorix mcp serve`), and a team with an archived agent no longer runs.
-- `zorix agent import --skills DIR` no longer follows a skill name in the file out of that folder, and agent files over 512 KB are refused before they are read whole.
+- Archived agents no longer run when asked directly (command line, app, workflows or `ranzip mcp serve`), and a team with an archived agent no longer runs.
+- `ranzip agent import --skills DIR` no longer follows a skill name in the file out of that folder, and agent files over 512 KB are refused before they are read whole.
 - Delegation: the list of models of the top of a tree now holds at every depth. A child of a child could use a model the first agent did not allow.
 - Delegation: a child is told only about the agents and skills that the access left to it allows.
 
@@ -296,58 +309,58 @@ Phase 12: the tools, integrations and sandbox audited against the engineering gu
 - **New ticket trigger** ([ADR-0056](docs/adr/0056-new-ticket-trigger.md)): a workflow starts when an issue is created on GitHub, GitLab or Jira, looked for every few minutes; nothing old fires, each ticket once.
 - **Pull requests** ([ADR-0055](docs/adr/0055-pull-requests.md)): open them, read their changed files and comment on a line, on GitHub and GitLab, and a workflow **Pull request** step whose repository and target branch are written in the step.
 - **Git tools** ([ADR-0054](docs/adr/0054-git-tool.md)): `git.status`, `git.diff`, `git.log`, `git.branch`, `git.commit` and `git.push` on the repository of the workspace, with their own grants (`--allow-git`, `--allow-git-push`), nothing the repository configures ever run, and approvals that show the diff. A push sends exactly the approved commit and is never forced.
-- **Sign in to GitHub, GitLab and Jira** ([ADR-0053](docs/adr/0053-sign-in-for-native-integrations.md)) instead of pasting a token: a device code for GitHub, your browser for GitLab and Jira, with ZORIX's app ids when a build has them or your own. Tokens are renewed and kept in the keychain; pasted tokens keep working. Slack keeps taking a bot token.
-- **MCP sampling and elicitation** ([ADR-0051](docs/adr/0051-sampling-and-elicitation.md)): while one of its tools runs, a server may ask to use your model, ask you a question or ask you to open a page. Each request waits for your answer (a card in the run and the Inbox, or a prompt on the terminal), nothing is asked when nobody is watching, a model call is charged to the run, and refusals are in the server's log and the run's events ([#77](https://github.com/LuisPeixoto/zorix/issues/77)).
-- **See, answer and stop runs from another MCP client** ([ADR-0052](docs/adr/0052-runs-and-approvals-over-mcp.md)): `zorix mcp serve --allow-runs` adds `zorix.runs`, `zorix.approvals` and `zorix.cancel`, and offers runs and agents as resources. With `--allow-approvals` the client can pass your answer to a waiting call, and each answer is confirmed by you, with the exact call shown; without that, approvals stay in ZORIX. The app builds the command in *Settings*.
-- **Local MCP servers are sandboxed** ([ADR-0050](docs/adr/0050-sandbox-of-local-mcp-servers.md)): a new one reads the system, its own folder and the folders you give it, writes only there, cannot read your keys, credentials, keychain or ZORIX's data, cannot reach other programs' services (keyring, Docker, SSH agent), and has the network only when it has to download its package. macOS and Linux enforce it; Windows confines processes and memory only, and says so. In the drawer (*Details › Sandbox*), `zorix mcp sandbox` and `zorix mcp doctor`. Servers you added before keep running as before until you choose. **Changed:** the database moves to schema 17. A **container mode** runs a server with Docker or Podman instead (read-only, no capabilities, only its folders, images pinned by digest), which also confines files and the network on Windows.
+- **Sign in to GitHub, GitLab and Jira** ([ADR-0053](docs/adr/0053-sign-in-for-native-integrations.md)) instead of pasting a token: a device code for GitHub, your browser for GitLab and Jira, with Ranzip's app ids when a build has them or your own. Tokens are renewed and kept in the keychain; pasted tokens keep working. Slack keeps taking a bot token.
+- **MCP sampling and elicitation** ([ADR-0051](docs/adr/0051-sampling-and-elicitation.md)): while one of its tools runs, a server may ask to use your model, ask you a question or ask you to open a page. Each request waits for your answer (a card in the run and the Inbox, or a prompt on the terminal), nothing is asked when nobody is watching, a model call is charged to the run, and refusals are in the server's log and the run's events ([#77](https://github.com/LuisPeixoto/ranzip/issues/77)).
+- **See, answer and stop runs from another MCP client** ([ADR-0052](docs/adr/0052-runs-and-approvals-over-mcp.md)): `ranzip mcp serve --allow-runs` adds `ranzip.runs`, `ranzip.approvals` and `ranzip.cancel`, and offers runs and agents as resources. With `--allow-approvals` the client can pass your answer to a waiting call, and each answer is confirmed by you, with the exact call shown; without that, approvals stay in Ranzip. The app builds the command in *Settings*.
+- **Local MCP servers are sandboxed** ([ADR-0050](docs/adr/0050-sandbox-of-local-mcp-servers.md)): a new one reads the system, its own folder and the folders you give it, writes only there, cannot read your keys, credentials, keychain or Ranzip's data, cannot reach other programs' services (keyring, Docker, SSH agent), and has the network only when it has to download its package. macOS and Linux enforce it; Windows confines processes and memory only, and says so. In the drawer (*Details › Sandbox*), `ranzip mcp sandbox` and `ranzip mcp doctor`. Servers you added before keep running as before until you choose. **Changed:** the database moves to schema 17. A **container mode** runs a server with Docker or Podman instead (read-only, no capabilities, only its folders, images pinned by digest), which also confines files and the network on Windows.
 - **Eleven more MCP servers in the catalogue** (22 in all): Neon, Supabase, Vercel, Asana, Stripe, Hugging Face, Context7, and the reference *Git*, *Memory*, *Sequential thinking* and *Time* servers, each tried against its real address or package on the day.
-- **Local catalogue servers are pinned to one exact version** (`@playwright/mcp` was `@latest`, the others unpinned), so the code behind the tools you approved does not change under you. A server added before keeps its command ([#75](https://github.com/LuisPeixoto/zorix/issues/75)).
-- **Sandbox escape tests on every system**: paths that name the host, links that lead out of a folder the program was shown, mounts that try to take another's place and writes where only reading was allowed are tried by a program inside the sandbox, on macOS, Linux and Windows ([#79](https://github.com/LuisPeixoto/zorix/issues/79)). None found a way out.
+- **Local catalogue servers are pinned to one exact version** (`@playwright/mcp` was `@latest`, the others unpinned), so the code behind the tools you approved does not change under you. A server added before keeps its command ([#75](https://github.com/LuisPeixoto/ranzip/issues/75)).
+- **Sandbox escape tests on every system**: paths that name the host, links that lead out of a folder the program was shown, mounts that try to take another's place and writes where only reading was allowed are tried by a program inside the sandbox, on macOS, Linux and Windows ([#79](https://github.com/LuisPeixoto/ranzip/issues/79)). None found a way out.
 
 ### Changed
 
 - **The database is upgraded to schema 17 the first time 0.12 opens it** (each local MCP server gets its sandbox setting). A 0.11 program refuses the upgraded data folder, so back it up first if you may go back ([persistence](docs/persistence.md)).
-- **A local MCP server you add now starts sandboxed.** One you added before keeps running as before until you choose; a server that needs a folder or the network gets it in *Details › Sandbox* or with `zorix mcp sandbox`.
-- **`zorix serve` starts the MCP servers you left on**, as the app does.
-- **`zorix mcp serve --allow-runs` follows only the runs it started**; `--allow-read-runs` opens the others.
+- **A local MCP server you add now starts sandboxed.** One you added before keeps running as before until you choose; a server that needs a folder or the network gets it in *Details › Sandbox* or with `ranzip mcp sandbox`.
+- **`ranzip serve` starts the MCP servers you left on**, as the app does.
+- **`ranzip mcp serve --allow-runs` follows only the runs it started**; `--allow-read-runs` opens the others.
 - **Some things that were accepted are refused now**: a grant with a `*` glued to a host name, a short Windows file name such as `NOTES~1.TXT`, a workflow HTTP step whose host comes from run data, and anything written inside a `.git` folder.
 
 ### Fixed
 
-- **Focusing a switch or a checkbox no longer makes the app disappear.** Reaching one with the keyboard could scroll the whole window away with no way back ([#89](https://github.com/LuisPeixoto/zorix/issues/89)).
-- **A run that resumes when ZORIX opens waits for its MCP server** instead of being told the tool does not exist, and `zorix serve` now starts the servers you left on ([#87](https://github.com/LuisPeixoto/zorix/issues/87)).
-- **A run granted one MCP tool by name gets its server started** by the command line ([#88](https://github.com/LuisPeixoto/zorix/issues/88)).
-- **A folder of a server's sandbox written through a link showed twice**, and switching writing off on one row left it on through the other. Folders are kept by their real path, once ([#86](https://github.com/LuisPeixoto/zorix/issues/86)).
-- **Errors about MCP servers and connections are the interface's own sentences**: they carry codes that a translation can write, and the app no longer shows them after "Invalid request:". The command line prints the same text as before ([#26](https://github.com/LuisPeixoto/zorix/issues/26)).
-- **A run could plant a git hook**: `workspace.write` could write inside `.git` (a hook, or a `config` that names a program), which git then ran as you. Nothing is written inside a `.git` folder now, by name or through a link ([#84](https://github.com/LuisPeixoto/zorix/issues/84)).
-- **A Jira search could be widened to other projects** by a query whose parentheses did not close (`x = 1) OR project = OTHER OR (x = 1`): the person's part is wrapped in a group, and a `)` ended the wrap. A query that does not balance, or a sort clause that is more than field names, is now refused before anything is sent, and the project must be a project key ([#52](https://github.com/LuisPeixoto/zorix/issues/52)).
-- **A workflow's HTTP step could be aimed at any machine by the data that started it**: the step's grant came from its own address, which can be filled in from a webhook payload, so `https://{{trigger.payload.host}}/…` reached `localhost`, the cloud metadata address and the local network with nobody asked. The scheme and the host must now be written in the step (saving, starting and running all refuse it); text from data may only come after the host ([#53](https://github.com/LuisPeixoto/zorix/issues/53)).
-- **A remote MCP server could make ZORIX call private addresses while signing in**: the addresses of discovery and of the token calls come from the server, and any HTTPS address (a private one, the cloud metadata address) or any loopback port was accepted. A server that is not on a private network may no longer name one; the name is resolved and checked, and the connection goes to the address that was checked ([#56](https://github.com/LuisPeixoto/zorix/issues/56)).
-- **Any program on this computer could end an OAuth sign-in** by sending a request to the callback port: only an answer with the sign-in's own `state` ends the wait now ([#62](https://github.com/LuisPeixoto/zorix/issues/62)).
-- **A `*` at the end of a host grant covered hosts somebody else can register**: `--allow-http 'api.example.com*'` also allowed `api.example.com.evil.net`. A `*` is now accepted alone, or after a `.` or a `:` (`docs.*`, `localhost:*`); a name with a `*` glued to it is refused with the reason, and a grant built that way by hand matches only itself. **Changed:** a stored grant of the refused form no longer loads; write the host in full ([#57](https://github.com/LuisPeixoto/zorix/issues/57)).
-- **A connection could point at an address where no service lives**: the address of GitHub Enterprise, GitLab, Jira, Slack or Discord was checked only for HTTPS, so a mistyped or imported address could aim a token at the cloud metadata address and its neighbours. Link-local, multicast, broadcast and reserved addresses are refused, as written and as what a name resolves to; private networks stay allowed ([#59](https://github.com/LuisPeixoto/zorix/issues/59)).
-- **Approving an MCP tool approved whatever the server listed at the click, not what you had read**: a server could change a tool's description between your reading it and pressing *Approve*. The approval now carries the hash of the definition on screen and is refused, with the reason, if the server lists another one ([#60](https://github.com/LuisPeixoto/zorix/issues/60)).
-- **A read-only MCP tool that did not say whether it reaches outside the server could be set to run without asking**, although the specification's default is that it does. It must now say `openWorldHint: false`; earlier choices that do not qualify are withdrawn ([#61](https://github.com/LuisPeixoto/zorix/issues/61)).
-- **`zorix mcp serve --allow-runs` let a client read any run of the data folder**: `zorix.status` and `zorix.result` accepted any execution id, so a client could read the prompts and answers of every run you ever made in ZORIX. They now follow only the runs that server started (and their sub-runs); `--allow-read-runs` opens the others, and a run that is not the client's is refused the same way as one that does not exist ([#63](https://github.com/LuisPeixoto/zorix/issues/63)).
-- **The workspace path rules were not the same on every system**: `COM0`, `LPT0`, `CONIN$`, `CONOUT$`, the superscript-digit device names, `CON .txt` and the characters `< > " | ? *` were accepted, and a short Windows name such as `ZORIX~1` (which on a volume that keeps short names is `.zorix`) walked around the reserved folder. They are refused on every system now, so the rules do not depend on the volume ([#74](https://github.com/LuisPeixoto/zorix/issues/74)). A file named like `NOTES~1.TXT` cannot be used by its short form any more; use its own name.
-- **A streamed MCP answer could grow without limit**: only each line was capped, so an event of endless `data:` lines, or a stream of small events that never answers, was read until the call timed out. One event is now at most 4 MiB and a whole streamed answer 16 MiB ([#64](https://github.com/LuisPeixoto/zorix/issues/64)).
-- **An MCP result had no ceiling on the number of items or on its structured content**: a body full of empty items cost memory, and a huge `structuredContent` crowded out the text. At most 100 items are passed on (saying how many were left out) and structured content over 32 KiB becomes a note ([#65](https://github.com/LuisPeixoto/zorix/issues/65)).
-- **A very long line on a server's error stream garbled the next one**: the rest of the long line is skipped to its newline, and no further ([#70](https://github.com/LuisPeixoto/zorix/issues/70)).
-- **A stopped MCP server could leave what it had started running**: on Windows the real program behind `npx.cmd` outlived its server (no Job Object), and on macOS and Linux a server that left by itself or crashed left its helpers behind, and stopping never asked (SIGTERM) before it killed. Servers now go with everything they started ([#66](https://github.com/LuisPeixoto/zorix/issues/66)). The Windows part is checked by compiling and by the cross-platform test on the Windows runner of CI.
-- **A stdio MCP server that named no folder started in the folder ZORIX was started from** (the comment said the data folder): each server now gets a folder of its own under `<data folder>/mcp` ([#67](https://github.com/LuisPeixoto/zorix/issues/67)).
-- **A remote MCP server that forgot its session stayed broken until restarted by hand** (legacy Streamable HTTP): every call after the server's 404 failed. The connection now ends, and the manager starts a new one with a new `initialize` and no session id, as the specification asks ([#68](https://github.com/LuisPeixoto/zorix/issues/68)).
-- **MCP conformance details**: a timeout no longer cancels `initialize` (the specification forbids it), a request given up on over HTTP now tells a server that has a session with `notifications/cancelled`, and a server that echoes an id as a string (`"7"` for `7`) is understood instead of timing out ([#69](https://github.com/LuisPeixoto/zorix/issues/69)). The documented "era is cached" was not true and is corrected: the era is probed at every start.
-- **Two environment variables of an MCP server that differ only by case shared one secret**: `FOO` and `foo` are one variable on Windows and one keychain entry in ZORIX, so one value silently replaced the other. A server that lists both, or a name that is not a variable name, is now refused when it is added, imported or changed ([#72](https://github.com/LuisPeixoto/zorix/issues/72)).
-- **A workflow's *Send message* step to Discord never worked**: it sent `channel` and `text`, and the Discord tool reads `channel_id` and `content`. Both are sent with their own names now, and a Discord id that is not 5 to 25 digits is refused inside the tool as well, so it can never carry a `/`, a `..` or a `?` into the path of a request ([#73](https://github.com/LuisPeixoto/zorix/issues/73)).
-- **An HTTP step with an explicit port always failed**: the workflow granted `host:port` and the tool asked for `host`. A grant may name the host (any port) or the host and one port, and a step names the port it was written with ([#73](https://github.com/LuisPeixoto/zorix/issues/73)).
-- **The database tool could hold a huge answer in memory before cutting it, and `db.execute` could write a copy of a SQLite database anywhere**: Postgres rows are now read as they arrive and reading stops at the limits (`SHOW` and `EXPLAIN` included), and `VACUUM INTO` (which wrote a copy wherever it was told) is refused in both SQLite tools ([#78](https://github.com/LuisPeixoto/zorix/issues/78)). A Postgres role that may call functions with effects outside the tables is still the person's to limit, and the guide says so.
-- **A remote MCP server that asked for more permission got the same sign-in again**: after a `403 insufficient_scope`, signing in again asked for the scopes that had already been refused. The missing scope is remembered, and the next sign-in asks for what was granted and what was missing ([#71](https://github.com/LuisPeixoto/zorix/issues/71)).
-- **The app took any `npx` server for the *Filesystem* entry of the catalogue** (they all start with `-y`): it showed its mark and marked it as added whatever you had added. A server is now recognised by the package it runs, whatever its version, and the catalogue marks the entry itself ([#81](https://github.com/LuisPeixoto/zorix/issues/81)).
-- **An MCP server that failed to start gave no reason**: a program that wrote why (a missing dependency, a wrong argument) and exited was reported as *"The server is not running"* with an empty log. The reason now ends with the last lines it wrote (secrets removed) and the status it ended with, and the log keeps all of it ([#82](https://github.com/LuisPeixoto/zorix/issues/82)).
-- **On Windows a file could not be read while another run was writing it**: `workspace.read` answered *outside the workspace* or *no such file* for the instant in which the file was being replaced. It now asks again for a few milliseconds ([#83](https://github.com/LuisPeixoto/zorix/issues/83)).
-- **A symbolic link inside the workspace routed around a grant and the reserved folder**: with the grant `workspace:docs/*`, a link `docs/shortcut` to `private/notes.txt` was read, and a link to `.zorix` reached ZORIX's own folder, because the grant and the reservation were checked on the text of the request and only the containment on the real path. The place a link leads to now needs its own grant and cannot be reserved; a listing hides `.zorix` in any case ([#55](https://github.com/LuisPeixoto/zorix/issues/55)).
-- **A write's temporary file followed a link and two files could share one**: its name was the target's with a new extension, so a link left at that name sent the write elsewhere, and `a.txt` and `a.md` used the same name. It is now created new, with a name of its own ([#58](https://github.com/LuisPeixoto/zorix/issues/58)).
-- **A workflow action skipped the checks a model's tool call gets**: its arguments were not validated against the tool's schema (a Discord channel went into the request path as it came) and the policy's refusals did not apply. Both now do, through the same code as a run's calls ([#54](https://github.com/LuisPeixoto/zorix/issues/54)).
+- **Focusing a switch or a checkbox no longer makes the app disappear.** Reaching one with the keyboard could scroll the whole window away with no way back ([#89](https://github.com/LuisPeixoto/ranzip/issues/89)).
+- **A run that resumes when Ranzip opens waits for its MCP server** instead of being told the tool does not exist, and `ranzip serve` now starts the servers you left on ([#87](https://github.com/LuisPeixoto/ranzip/issues/87)).
+- **A run granted one MCP tool by name gets its server started** by the command line ([#88](https://github.com/LuisPeixoto/ranzip/issues/88)).
+- **A folder of a server's sandbox written through a link showed twice**, and switching writing off on one row left it on through the other. Folders are kept by their real path, once ([#86](https://github.com/LuisPeixoto/ranzip/issues/86)).
+- **Errors about MCP servers and connections are the interface's own sentences**: they carry codes that a translation can write, and the app no longer shows them after "Invalid request:". The command line prints the same text as before ([#26](https://github.com/LuisPeixoto/ranzip/issues/26)).
+- **A run could plant a git hook**: `workspace.write` could write inside `.git` (a hook, or a `config` that names a program), which git then ran as you. Nothing is written inside a `.git` folder now, by name or through a link ([#84](https://github.com/LuisPeixoto/ranzip/issues/84)).
+- **A Jira search could be widened to other projects** by a query whose parentheses did not close (`x = 1) OR project = OTHER OR (x = 1`): the person's part is wrapped in a group, and a `)` ended the wrap. A query that does not balance, or a sort clause that is more than field names, is now refused before anything is sent, and the project must be a project key ([#52](https://github.com/LuisPeixoto/ranzip/issues/52)).
+- **A workflow's HTTP step could be aimed at any machine by the data that started it**: the step's grant came from its own address, which can be filled in from a webhook payload, so `https://{{trigger.payload.host}}/…` reached `localhost`, the cloud metadata address and the local network with nobody asked. The scheme and the host must now be written in the step (saving, starting and running all refuse it); text from data may only come after the host ([#53](https://github.com/LuisPeixoto/ranzip/issues/53)).
+- **A remote MCP server could make Ranzip call private addresses while signing in**: the addresses of discovery and of the token calls come from the server, and any HTTPS address (a private one, the cloud metadata address) or any loopback port was accepted. A server that is not on a private network may no longer name one; the name is resolved and checked, and the connection goes to the address that was checked ([#56](https://github.com/LuisPeixoto/ranzip/issues/56)).
+- **Any program on this computer could end an OAuth sign-in** by sending a request to the callback port: only an answer with the sign-in's own `state` ends the wait now ([#62](https://github.com/LuisPeixoto/ranzip/issues/62)).
+- **A `*` at the end of a host grant covered hosts somebody else can register**: `--allow-http 'api.example.com*'` also allowed `api.example.com.evil.net`. A `*` is now accepted alone, or after a `.` or a `:` (`docs.*`, `localhost:*`); a name with a `*` glued to it is refused with the reason, and a grant built that way by hand matches only itself. **Changed:** a stored grant of the refused form no longer loads; write the host in full ([#57](https://github.com/LuisPeixoto/ranzip/issues/57)).
+- **A connection could point at an address where no service lives**: the address of GitHub Enterprise, GitLab, Jira, Slack or Discord was checked only for HTTPS, so a mistyped or imported address could aim a token at the cloud metadata address and its neighbours. Link-local, multicast, broadcast and reserved addresses are refused, as written and as what a name resolves to; private networks stay allowed ([#59](https://github.com/LuisPeixoto/ranzip/issues/59)).
+- **Approving an MCP tool approved whatever the server listed at the click, not what you had read**: a server could change a tool's description between your reading it and pressing *Approve*. The approval now carries the hash of the definition on screen and is refused, with the reason, if the server lists another one ([#60](https://github.com/LuisPeixoto/ranzip/issues/60)).
+- **A read-only MCP tool that did not say whether it reaches outside the server could be set to run without asking**, although the specification's default is that it does. It must now say `openWorldHint: false`; earlier choices that do not qualify are withdrawn ([#61](https://github.com/LuisPeixoto/ranzip/issues/61)).
+- **`ranzip mcp serve --allow-runs` let a client read any run of the data folder**: `ranzip.status` and `ranzip.result` accepted any execution id, so a client could read the prompts and answers of every run you ever made in Ranzip. They now follow only the runs that server started (and their sub-runs); `--allow-read-runs` opens the others, and a run that is not the client's is refused the same way as one that does not exist ([#63](https://github.com/LuisPeixoto/ranzip/issues/63)).
+- **The workspace path rules were not the same on every system**: `COM0`, `LPT0`, `CONIN$`, `CONOUT$`, the superscript-digit device names, `CON .txt` and the characters `< > " | ? *` were accepted, and a short Windows name such as `RANZIP~1` (which on a volume that keeps short names is `.ranzip`) walked around the reserved folder. They are refused on every system now, so the rules do not depend on the volume ([#74](https://github.com/LuisPeixoto/ranzip/issues/74)). A file named like `NOTES~1.TXT` cannot be used by its short form any more; use its own name.
+- **A streamed MCP answer could grow without limit**: only each line was capped, so an event of endless `data:` lines, or a stream of small events that never answers, was read until the call timed out. One event is now at most 4 MiB and a whole streamed answer 16 MiB ([#64](https://github.com/LuisPeixoto/ranzip/issues/64)).
+- **An MCP result had no ceiling on the number of items or on its structured content**: a body full of empty items cost memory, and a huge `structuredContent` crowded out the text. At most 100 items are passed on (saying how many were left out) and structured content over 32 KiB becomes a note ([#65](https://github.com/LuisPeixoto/ranzip/issues/65)).
+- **A very long line on a server's error stream garbled the next one**: the rest of the long line is skipped to its newline, and no further ([#70](https://github.com/LuisPeixoto/ranzip/issues/70)).
+- **A stopped MCP server could leave what it had started running**: on Windows the real program behind `npx.cmd` outlived its server (no Job Object), and on macOS and Linux a server that left by itself or crashed left its helpers behind, and stopping never asked (SIGTERM) before it killed. Servers now go with everything they started ([#66](https://github.com/LuisPeixoto/ranzip/issues/66)). The Windows part is checked by compiling and by the cross-platform test on the Windows runner of CI.
+- **A stdio MCP server that named no folder started in the folder Ranzip was started from** (the comment said the data folder): each server now gets a folder of its own under `<data folder>/mcp` ([#67](https://github.com/LuisPeixoto/ranzip/issues/67)).
+- **A remote MCP server that forgot its session stayed broken until restarted by hand** (legacy Streamable HTTP): every call after the server's 404 failed. The connection now ends, and the manager starts a new one with a new `initialize` and no session id, as the specification asks ([#68](https://github.com/LuisPeixoto/ranzip/issues/68)).
+- **MCP conformance details**: a timeout no longer cancels `initialize` (the specification forbids it), a request given up on over HTTP now tells a server that has a session with `notifications/cancelled`, and a server that echoes an id as a string (`"7"` for `7`) is understood instead of timing out ([#69](https://github.com/LuisPeixoto/ranzip/issues/69)). The documented "era is cached" was not true and is corrected: the era is probed at every start.
+- **Two environment variables of an MCP server that differ only by case shared one secret**: `FOO` and `foo` are one variable on Windows and one keychain entry in Ranzip, so one value silently replaced the other. A server that lists both, or a name that is not a variable name, is now refused when it is added, imported or changed ([#72](https://github.com/LuisPeixoto/ranzip/issues/72)).
+- **A workflow's *Send message* step to Discord never worked**: it sent `channel` and `text`, and the Discord tool reads `channel_id` and `content`. Both are sent with their own names now, and a Discord id that is not 5 to 25 digits is refused inside the tool as well, so it can never carry a `/`, a `..` or a `?` into the path of a request ([#73](https://github.com/LuisPeixoto/ranzip/issues/73)).
+- **An HTTP step with an explicit port always failed**: the workflow granted `host:port` and the tool asked for `host`. A grant may name the host (any port) or the host and one port, and a step names the port it was written with ([#73](https://github.com/LuisPeixoto/ranzip/issues/73)).
+- **The database tool could hold a huge answer in memory before cutting it, and `db.execute` could write a copy of a SQLite database anywhere**: Postgres rows are now read as they arrive and reading stops at the limits (`SHOW` and `EXPLAIN` included), and `VACUUM INTO` (which wrote a copy wherever it was told) is refused in both SQLite tools ([#78](https://github.com/LuisPeixoto/ranzip/issues/78)). A Postgres role that may call functions with effects outside the tables is still the person's to limit, and the guide says so.
+- **A remote MCP server that asked for more permission got the same sign-in again**: after a `403 insufficient_scope`, signing in again asked for the scopes that had already been refused. The missing scope is remembered, and the next sign-in asks for what was granted and what was missing ([#71](https://github.com/LuisPeixoto/ranzip/issues/71)).
+- **The app took any `npx` server for the *Filesystem* entry of the catalogue** (they all start with `-y`): it showed its mark and marked it as added whatever you had added. A server is now recognised by the package it runs, whatever its version, and the catalogue marks the entry itself ([#81](https://github.com/LuisPeixoto/ranzip/issues/81)).
+- **An MCP server that failed to start gave no reason**: a program that wrote why (a missing dependency, a wrong argument) and exited was reported as *"The server is not running"* with an empty log. The reason now ends with the last lines it wrote (secrets removed) and the status it ended with, and the log keeps all of it ([#82](https://github.com/LuisPeixoto/ranzip/issues/82)).
+- **On Windows a file could not be read while another run was writing it**: `workspace.read` answered *outside the workspace* or *no such file* for the instant in which the file was being replaced. It now asks again for a few milliseconds ([#83](https://github.com/LuisPeixoto/ranzip/issues/83)).
+- **A symbolic link inside the workspace routed around a grant and the reserved folder**: with the grant `workspace:docs/*`, a link `docs/shortcut` to `private/notes.txt` was read, and a link to `.ranzip` reached Ranzip's own folder, because the grant and the reservation were checked on the text of the request and only the containment on the real path. The place a link leads to now needs its own grant and cannot be reserved; a listing hides `.ranzip` in any case ([#55](https://github.com/LuisPeixoto/ranzip/issues/55)).
+- **A write's temporary file followed a link and two files could share one**: its name was the target's with a new extension, so a link left at that name sent the write elsewhere, and `a.txt` and `a.md` used the same name. It is now created new, with a name of its own ([#58](https://github.com/LuisPeixoto/ranzip/issues/58)).
+- **A workflow action skipped the checks a model's tool call gets**: its arguments were not validated against the tool's schema (a Discord channel went into the request path as it came) and the policy's refusals did not apply. Both now do, through the same code as a run's calls ([#54](https://github.com/LuisPeixoto/ranzip/issues/54)).
 
 ## [0.11.0] - 2026-11-27
 
@@ -355,16 +368,16 @@ Phase 11: the runtime, providers and memory audited against the engineering guid
 
 ### Added
 
-- **Files can be given to a run**: with the *Attach* button, with `@` in the prompt (a menu of indexed documents and files of the workspace folder), by dropping them on the window, or with `zorix run --attach FILE`, in New run and in the chat with an agent. Each file is checked before anything is read (a regular file, no private name even through a link, not under a folder of credentials, at most 1 MB of text or a 25 MB PDF, at most ten files), cleaned of secret-looking text, and given to the run after the task as an untrusted document that cannot close its wrapper or speak as you, cut in proportion when together they would take more than half the model's window. A file outside the workspace is allowed because you chose it, and the run still cannot open anything else. The estimate counts the files. Compacting an old run drops the text and keeps the name and the size ([ADR-0049](docs/adr/0049-files-attached-to-a-run.md)).
-- **Scanned PDFs are read on this computer** (off until you turn on *Reading scans*): the text of a PDF that is pictures of pages is read out of them by an OCR engine in pure Rust, with two small models (about 12 MB) that are downloaded once, checked against fixed hashes and never used if they are not the exact files expected. A scan is cited by page like any PDF, a folder shows *N via OCR* and *N scans not read*, and a scan that failed is not tried again until its file changes. Pages, pixel counts, text and time are bounded before anything is allocated. Documents › Reading scans, `zorix settings set knowledge.ocr on` ([ADR-0048](docs/adr/0048-watching-folders-and-reading-scans.md)).
-- **Folders of documents are watched**: a change is read again a few seconds after the files stop changing, while the app is open (or `zorix knowledge watch` runs), with one sync for a burst of changes, nothing for hidden files, and a ten-minute check for a folder the system cannot watch, which the screen explains. New folders are watched; mark an older one with *Watch* or `zorix knowledge add --watch`. Database schema 16 ([ADR-0048](docs/adr/0048-watching-folders-and-reading-scans.md)).
+- **Files can be given to a run**: with the *Attach* button, with `@` in the prompt (a menu of indexed documents and files of the workspace folder), by dropping them on the window, or with `ranzip run --attach FILE`, in New run and in the chat with an agent. Each file is checked before anything is read (a regular file, no private name even through a link, not under a folder of credentials, at most 1 MB of text or a 25 MB PDF, at most ten files), cleaned of secret-looking text, and given to the run after the task as an untrusted document that cannot close its wrapper or speak as you, cut in proportion when together they would take more than half the model's window. A file outside the workspace is allowed because you chose it, and the run still cannot open anything else. The estimate counts the files. Compacting an old run drops the text and keeps the name and the size ([ADR-0049](docs/adr/0049-files-attached-to-a-run.md)).
+- **Scanned PDFs are read on this computer** (off until you turn on *Reading scans*): the text of a PDF that is pictures of pages is read out of them by an OCR engine in pure Rust, with two small models (about 12 MB) that are downloaded once, checked against fixed hashes and never used if they are not the exact files expected. A scan is cited by page like any PDF, a folder shows *N via OCR* and *N scans not read*, and a scan that failed is not tried again until its file changes. Pages, pixel counts, text and time are bounded before anything is allocated. Documents › Reading scans, `ranzip settings set knowledge.ocr on` ([ADR-0048](docs/adr/0048-watching-folders-and-reading-scans.md)).
+- **Folders of documents are watched**: a change is read again a few seconds after the files stop changing, while the app is open (or `ranzip knowledge watch` runs), with one sync for a burst of changes, nothing for hidden files, and a ten-minute check for a folder the system cannot watch, which the screen explains. New folders are watched; mark an older one with *Watch* or `ranzip knowledge add --watch`. Database schema 16 ([ADR-0048](docs/adr/0048-watching-folders-and-reading-scans.md)).
 - **A vector index for large collections of documents**: above 20,000 visible pieces, search by meaning ranks one-bit codes kept in memory and in a file next to the database and rereads only the best few hundred vectors for the exact order, so it takes 7 ms over 50,000 pieces and 49 ms over 490,000 instead of scanning every vector (188 ms over 50,000), and no longer holds the store's connection while it scans. About 96 to 98% of the exact top ten is kept on the benchmark's data. The limit rises from 200,000 to 500,000 pieces per installation. Database schema 15 ([ADR-0047](docs/adr/0047-index-of-document-vectors.md)).
-- **OpenTelemetry export** of the spans of each run (`invoke_agent`, `chat`, `execute_tool`) to a collector you run, over HTTP: off by default; `https`, or `http` for a collector on this computer; a header the collector needs is kept in the system keychain; and only the runtime's spans with the model, token counts, cost, tool names and outcomes, never a prompt, an answer or an argument (a test checks the bytes sent). Settings › General › Telemetry, `zorix settings set telemetry.endpoint` and `telemetry.header` ([ADR-0046](docs/adr/0046-opentelemetry-export.md)).
-- **An estimate before a run starts**: what it will probably cost and how long it will take, from the median of your last similar runs, or a rough guess (and it says so) when there are fewer than three. A model with no price shows *cost unknown*, never $0. New run shows it in *Before you start* and gains *Limits* (budget, time, steps; an agent's can only be narrowed); `zorix run --estimate` prints it and `--max-cost` limits the spend ([ADR-0045](docs/adr/0045-estimates-before-a-run.md)).
-- **Retention of finished runs** (off until you set a number of days): old runs are **compacted** (their events, steps, approvals and recall go; the request, the answer, the cost and the time stay, so spend and budgets do not change) or **deleted**, whole trees at a time and never what is still moving. It runs ten minutes after the app starts and then daily, and on demand with a preview first: Settings › General › Keep runs, `zorix retention show` and `zorix retention run`. Database schema 14 ([ADR-0044](docs/adr/0044-retention-of-finished-runs.md)).
-- **Long conversations are summarised** instead of cut: when the history of a run no longer fits the model's window, the oldest turns become a summary that stands where they were, written by the run's model, kept in the run's checkpoint (so a resume shows the same text), shown to the model as untrusted data, and counted in the run's usage and limits. An `execution.context.summarised` event says how much was folded and what it cost. On by default; `zorix settings set context.summaries off` turns it off ([ADR-0043](docs/adr/0043-summaries-of-long-conversations.md)).
+- **OpenTelemetry export** of the spans of each run (`invoke_agent`, `chat`, `execute_tool`) to a collector you run, over HTTP: off by default; `https`, or `http` for a collector on this computer; a header the collector needs is kept in the system keychain; and only the runtime's spans with the model, token counts, cost, tool names and outcomes, never a prompt, an answer or an argument (a test checks the bytes sent). Settings › General › Telemetry, `ranzip settings set telemetry.endpoint` and `telemetry.header` ([ADR-0046](docs/adr/0046-opentelemetry-export.md)).
+- **An estimate before a run starts**: what it will probably cost and how long it will take, from the median of your last similar runs, or a rough guess (and it says so) when there are fewer than three. A model with no price shows *cost unknown*, never $0. New run shows it in *Before you start* and gains *Limits* (budget, time, steps; an agent's can only be narrowed); `ranzip run --estimate` prints it and `--max-cost` limits the spend ([ADR-0045](docs/adr/0045-estimates-before-a-run.md)).
+- **Retention of finished runs** (off until you set a number of days): old runs are **compacted** (their events, steps, approvals and recall go; the request, the answer, the cost and the time stay, so spend and budgets do not change) or **deleted**, whole trees at a time and never what is still moving. It runs ten minutes after the app starts and then daily, and on demand with a preview first: Settings › General › Keep runs, `ranzip retention show` and `ranzip retention run`. Database schema 14 ([ADR-0044](docs/adr/0044-retention-of-finished-runs.md)).
+- **Long conversations are summarised** instead of cut: when the history of a run no longer fits the model's window, the oldest turns become a summary that stands where they were, written by the run's model, kept in the run's checkpoint (so a resume shows the same text), shown to the model as untrusted data, and counted in the run's usage and limits. An `execution.context.summarised` event says how much was folded and what it cost. On by default; `ranzip settings set context.summaries off` turns it off ([ADR-0043](docs/adr/0043-summaries-of-long-conversations.md)).
 
-- A place for the program's settings in the database (schema 13), `zorix settings show` and `zorix settings set`, and the commands the desktop app will use: long-conversation summaries, how long runs are kept, a telemetry address and reading scanned pages. All of them are off, or conservative, until a person changes them.
+- A place for the program's settings in the database (schema 13), `ranzip settings show` and `ranzip settings set`, and the commands the desktop app will use: long-conversation summaries, how long runs are kept, a telemetry address and reading scanned pages. All of them are off, or conservative, until a person changes them.
 
 ### Changed
 
@@ -375,7 +388,7 @@ Phase 11: the runtime, providers and memory audited against the engineering guid
 
 ### Fixed
 
-- Syncing a large folder no longer loads the text of every piece that needs a vector just to count them (it can be hundreds of megabytes), and writing a file no longer counts every piece of the tenant first. Both are measured by `zorix-bench` now.
+- Syncing a large folder no longer loads the text of every piece that needs a vector just to count them (it can be hundreds of megabytes), and writing a file no longer counts every piece of the tenant first. Both are measured by `ranzip-bench` now.
 
 - A cost limit (a run's, or a worker's weekly budget) never tripped on a model with no known price, because every call counted as zero. The run is now refused before anything is sent, with the way out; models on this computer, which cost nothing, are not affected.
 
@@ -403,17 +416,17 @@ The quality foundation: the tools every audit uses, and seven security fixes. Se
 ### Fixed
 
 - Schedules and the workforce's week no longer use the unmaintained `chrono` and `chrono-tz` crates, nor `croner`: they run on `jiff` with an evaluator of our own for cron (ADR-0041), which gives the same fires as before for every documented form (checked against 2,300 saved answers). **What changed:**
-  a cron expression with `L`, `W`, `#` or `?`, or with an empty item in a list (`0 0 ,1 * *`), was accepted by the old library and is now refused with a message. Nothing in ZORIX used them.
+  a cron expression with `L`, `W`, `#` or `?`, or with an empty item in a list (`0 0 ,1 * *`), was accepted by the old library and is now refused with a message. Nothing in Ranzip used them.
 - The lists of a conversation's runs, an agent's runs and the runs in one state are 20 to 200 times faster on a large history: each has an index that ends in the order the list is shown in. Database schema 10.
 - **Security:** the data wrapper's defusing now sees a closing tag however many slashes and spaces sit between the `<` and its name (`<//data>` was left live). Found by the new fuzz target.
-- **Security:** `.ZORIX` (and any other capital letters) was not recognised as the reserved `.zorix` folder, which is the same folder on macOS and Windows; the file tools now refuse it.
+- **Security:** `.RANZIP` (and any other capital letters) was not recognised as the reserved `.ranzip` folder, which is the same folder on macOS and Windows; the file tools now refuse it.
   A server's description of an MCP tool is cut at 4,000 characters, and the evaluation judge now defuses its `rubric`, `task` and `answer` wrappers in any case.
-- A full disk is now said in words ("The disk is full, so ZORIX could not save…") with what to do, in every store. The run that was interrupted continues with `zorix recover` once there is room.
+- A full disk is now said in words ("The disk is full, so Ranzip could not save…") with what to do, in every store. The run that was interrupted continues with `ranzip recover` once there is room.
 - A model that **declines** to answer, or whose answer **ran out of room**, no longer ends the execution as a success: a refusal fails it with the model's own words, and a cut-off answer
   is sent back once and then fails. Text that a cut stream had already written is forgotten before the retry, so a reader never sees it twice.
 - **Security:** a webhook delivery that carries the sender's delivery id (`X-GitHub-Delivery` and the like) starts a workflow once: a retry or a replayed request answers `200` and
   starts nothing. Database schema 9.
-- **Security:** the wrappers around data (tool results, documents, past work, task and trigger text) now defuse every tag of ZORIX in any case and spacing, opening
+- **Security:** the wrappers around data (tool results, documents, past work, task and trigger text) now defuse every tag of Ranzip in any case and spacing, opening
   as well as closing, and keep attribute values inside their attribute. Before, only the exact lower-case closing tag was defused. One implementation
   serves all four wrappers, and property tests check it against arbitrary hostile text.
 - **Security:** the web tools now also refuse IPv6 addresses that tunnel to a private IPv4 address or to a network of their own (6to4, Teredo,
@@ -430,17 +443,17 @@ The quality foundation: the tools every audit uses, and seven security fixes. Se
 ### Added
 
 - A workflow that installs each installer silently on a fresh Linux, macOS and Windows runner, starts the installed app, uninstalls and checks nothing is left; and a per-release checklist for what only a person can see ([distribution](docs/distribution.md)).
-- End-to-end tests of the built app: a WebDriver client of our own and five scenarios, run on Linux in CI; macOS and Windows start the app and wait for it to load. `ZORIX_SMOKE=1` makes an app say it has loaded and close ([testing](docs/testing.md#end-to-end-tests)).
+- End-to-end tests of the built app: a WebDriver client of our own and five scenarios, run on Linux in CI; macOS and Windows start the app and wait for it to load. `RANZIP_SMOKE=1` makes an app say it has loaded and close ([testing](docs/testing.md#end-to-end-tests)).
 - Errors have stable codes: a failed command in the app tells the interface a code and its values, so the sentence can be written in the person's language. The command line prints what it always did.
 - **The interface's text is in one catalogue** ([ADR-0040](docs/adr/0040-interface-text-and-error-reasons.md), [guide](docs/desktop.md#text-and-languages)): about 1,900 sentences moved out of the components, with plural forms,
   a pseudo-locale (`en-XA`) that shows text that does not fit, `Intl` formatters for money, numbers, dates and lists, and a lint (`tools/check-text.mjs`) that fails on a sentence written in a component. The window's language is announced to the browser.
   The English the app shows is the same, except that numbers have the grouping of their language (token counts were written with French spaces, and are `12,345` now) and money has thousands separators.
 - A coverage report per crate in CI, with the first numbers and what they show ([testing](docs/testing.md#coverage)).
-- `zorix-bench`: a data folder of realistic size (10,000 runs, a million events, 50,000 pieces of documents) built through the real stores and timed, with a tenth of it checked in CI against limits ([testing](docs/testing.md#benchmarks)).
+- `ranzip-bench`: a data folder of realistic size (10,000 runs, a million events, 50,000 pieces of documents) built through the real stores and timed, with a tenth of it checked in CI against limits ([testing](docs/testing.md#benchmarks)).
 - Fuzzing: `fuzz/` has 14 targets for every reader of text or bytes from outside, with a seed corpus, and a weekly workflow runs them ([testing](docs/testing.md#fuzzing)).
 - CI audits the dependencies (`cargo deny`, `npm audit`) and runs CodeQL.
 - The [engineering guidelines](docs/engineering-guidelines.md) and `AGENTS.md`: the rules every change follows, with where
-  ZORIX enforces each and the gaps that are still open. The pull request template carries their checklist.
+  Ranzip enforces each and the gaps that are still open. The pull request template carries their checklist.
 
 ## [0.9.0] - 2026-11-22
 
@@ -455,7 +468,7 @@ The quality foundation: the tools every audit uses, and seven security fixes. Se
 - A virtual manager plans the week and writes the report with the new `org.team` tool, on demand or on a schedule that is off until you turn it on. Plans, reports, proposals, unattended calls and budget
   warnings reach a new section of the Inbox.
 - Figures from real data: open tasks, the share done on time (a task now remembers the day it went to Done), the latest eval, spend this week without counting anything twice, and what waits for a person.
-- `zorix org` and `zorix worker`; the workforce ticker runs in the app and under `zorix serve`; `tools/live-tests.sh workforce`: 28 checks through the real command line.
+- `ranzip org` and `ranzip worker`; the workforce ticker runs in the app and under `ranzip serve`; `tools/live-tests.sh workforce`: 28 checks through the real command line.
 - The Workforce screens: the org chart, a list, the activity, the worker panel and page, *Hire a worker* and *Org settings*; kit `OrgChart`, `WorkerCard`, `AutonomyDial`, `MetricTile` and `LogStream`; a
   status dot on avatars. The design system gained these screens (logged in `design/local-additions.md`).
 
@@ -470,7 +483,7 @@ The quality foundation: the tools every audit uses, and seven security fixes. Se
 - A manager: an agent that plans a project through the tools `tasks.list`, `tasks.get`, `tasks.create`, `tasks.update`, `tasks.move` and `tasks.comment`. Every write asks, a move asks a person who is
   looking, and the grant is one project. A task's own run can report progress and add deliverables with `task.*`, on that task only
   ([ADR-0037](docs/adr/0037-project-tools-and-the-manager.md)).
-- `zorix project` and `zorix task`; the task ticker runs in the app and under `zorix serve`; `tools/live-tests.sh projects`: 17 checks through the real command line.
+- `ranzip project` and `ranzip task`; the task ticker runs in the app and under `ranzip serve`; `tools/live-tests.sh projects`: 17 checks through the real command line.
 - The Projects screens: the index, the board (drag with the pointer or the keyboard), the list, the timeline with dependency arrows, deliverables, history and the task drawer; kit `TaskCard`,
   `TaskBoard`, `Timeline`, `AvatarStack` and a round avatar for people; tasks that need you in the Inbox; tasks in ⌘K search; *From task* on a run. The design system gained these screens and the
   timeline arrows (logged in `design/local-additions.md`).
@@ -487,14 +500,14 @@ The quality foundation: the tools every audit uses, and seven security fixes. Se
   ([ADR-0033](docs/adr/0033-workflows-are-versioned-graphs-that-create-executions.md)). Steps: agent, team, condition, loop, wait, approval, question, message (Slack, Discord) and HTTP request.
   Values pass with `{{…}}` templates that fail loudly, and conditions use a small safe expression language. Database schema 6.
 - Triggers: schedules (every N minutes, at times on chosen days, or cron, in a time zone), webhooks (a secret address, an optional signature, 1 MB cap, off by default), agent and team runs that
-  ended, and another workflow ending, with a chain cut at 4. They run in the app while it is open or under the new **`zorix serve`**; a schedule missed while nothing ran is recorded, not
+  ended, and another workflow ending, with a chain cut at 4. They run in the app while it is open or under the new **`ranzip serve`**; a schedule missed while nothing ran is recorded, not
   replayed ([ADR-0034](docs/adr/0034-the-workflow-host-and-triggers.md)).
 - People: approvals and questions are waits bound to a fingerprint of what was shown, with time-outs and an optional Slack reminder. Actions ask first; a step that runs without asking is confirmed
   when publishing and the version records it. An action interrupted by a stop asks instead of repeating ([ADR-0035](docs/adr/0035-people-steps-and-unattended-actions.md)).
-- `zorix workflow` (list, show, create, edit, import, export, versions, diff, publish, rollback, enable, run, runs, answer, webhook, templates…), `.workflow.json` files, and three starters.
+- `ranzip workflow` (list, show, create, edit, import, export, versions, diff, publish, rollback, enable, run, runs, answer, webhook, templates…), `.workflow.json` files, and three starters.
 - The Workflows screens (list, editor with a canvas, run view), kit `TriggerChip`, `WorkflowNode` and `WorkflowCanvas`, workflow waits in the Inbox, *Run as › Workflow* and *Save as workflow* in New run,
   and Settings › General for webhooks. The design system gained the *Workflow run* screen (logged in `design/local-additions.md`).
-- `tools/live-tests.sh workflows`: 17 checks through the real command line, including a signed webhook against `zorix serve`.
+- `tools/live-tests.sh workflows`: 17 checks through the real command line, including a signed webhook against `ranzip serve`.
 
 ## [0.6.1] - 2026-11-21
 
@@ -527,16 +540,16 @@ The quality foundation: the tools every audit uses, and seven security fixes. Se
   structured input, an expected output (a JSON Schema), notes and workspace patterns. The parent receives, per task, the answer, the structured result, steps, tool calls, cost
   and the child's id. A child that failed or was cancelled is **reported**, not raised.
 - A new lifecycle state, **`waiting_for_children`** (eleven states, fifteen triggers): a parent that waits holds no worker, so nested delegation cannot deadlock. Recovery reconciles
-  parents whose children finished while ZORIX was stopped; a call is never delegated twice.
+  parents whose children finished while Ranzip was stopped; a call is never delegated twice.
 - Rules that only **shrink** down the tree: a child's grants are its agent's grants intersected with the parent's; the parent's remaining cost, tokens and tool calls are split
   among the children and rolled up when they finish; loops, archived agents and models the parent may not use are refused with a reason.
-- **Approvals rise to the root**: a sub-run's approval keeps the whole tree waiting and is answered from the run you started (`zorix approve ROOT`, the app's *Waiting in the tree*).
+- **Approvals rise to the root**: a sub-run's approval keeps the whole tree waiting and is answered from the run you started (`ranzip approve ROOT`, the app's *Waiting in the tree*).
   **Cancelling a root cancels its tree.**
-- **Teams**: a lead and the agents it may ask, run with `zorix run --team`, from the app, or over MCP. The lead's instructions get an `<available_agents>` index. A ready-made
+- **Teams**: a lead and the agents it may ask, run with `ranzip run --team`, from the app, or over MCP. The lead's instructions get an `<available_agents>` index. A ready-made
   **research desk** (`research-lead`, `researcher`, `writer`) installs only what is missing.
 - Evaluations: a `delegated` check, and the whole tree refuses approvals during an evaluation.
-- **Command line**: `zorix team …`, `run --team`, `tree`, `list` of root runs (`--all` for every run), `show` with sub-runs, a follow view that merges the streams of sub-runs.
-- **MCP**: `team` on `zorix.run_agent`, teams in `zorix.agents`, sub-runs in `zorix.status`.
+- **Command line**: `ranzip team …`, `run --team`, `tree`, `list` of root runs (`--all` for every run), `show` with sub-runs, a follow view that merges the streams of sub-runs.
+- **MCP**: `team` on `ranzip.run_agent`, teams in `ranzip.agents`, sub-runs in `ranzip.status`.
 - **Desktop**: delegation cards in the chat with live text and inline approvals, a *Work tree* card and *Waiting in the tree* approvals in the run view, the Teams gallery, team page and
   editor, teams in *Run as* and ⌘K, and a sub-run count in the run list. Design system: TreeView, DelegationCard and Sparkbar.
 - Database schema 5 (`parent` and `root` on executions, with indexes, and a `teams` table). A 0.5 database upgrades in one transaction.
@@ -563,8 +576,8 @@ The **AI Agent Engine**: reusable agents that you can version, evaluate and trus
 - **Evaluations**: deterministic checks (text, regex, JSON Schema, tools, steps, cost), an optional judge with a rubric, runs per version and model, comparison
   (fixed, broke), and a safe way to run them (no writes, no approvals, not recorded as past work).
 - Four **starter agents** (researcher, code reviewer, data analyst, writer), each with a skill and an evaluation suite.
-- **Agents over MCP**: `zorix.agents`, and `zorix.run_agent` with `--allow-runs`, limited to what the server's flags allow (new `--allow-access`).
-- **Command line**: `zorix agent …`, `zorix skill …`, `zorix eval …`, `zorix run --agent`, `zorix list --agent`, `zorix memory --scope agent:<name>`.
+- **Agents over MCP**: `ranzip.agents`, and `ranzip.run_agent` with `--allow-runs`, limited to what the server's flags allow (new `--allow-access`).
+- **Command line**: `ranzip agent …`, `ranzip skill …`, `ranzip eval …`, `ranzip run --agent`, `ranzip list --agent`, `ranzip memory --scope agent:<name>`.
 - **Desktop**: the Agents gallery and agent page (chat with live text, tool cards and inline approvals; definition; skills; versions with a diff and rollback;
   evals with a score matrix; memory), a *Run as* picker in New run, an *agent · vN* chip in the run view, and an Agent filter in Memory.
 - **Design system**: Avatar, Markdown (safe, never raw HTML), ChatBubble, Composer, ToolCallCard, ScoreMatrix and VersionTimeline.
@@ -572,7 +585,7 @@ The **AI Agent Engine**: reusable agents that you can version, evaluate and trus
 
 ### Changed
 - `ModelGateway` gained `generate_live`, and the engine contract `live()`, both with defaults, so existing gateways keep working.
-- `zorix mcp serve` always offers `zorix.agents`.
+- `ranzip mcp serve` always offers `ranzip.agents`.
 
 ### Security
 - A skill's `allowed-tools` is shown and never granted; skill scripts have no network and no workspace.
@@ -581,7 +594,7 @@ The **AI Agent Engine**: reusable agents that you can version, evaluate and trus
 
 ## [0.4.0] - 2026-11-19
 
-The **Tool & Integration Engine**: ZORIX reaches the outside world, and you decide how far.
+The **Tool & Integration Engine**: Ranzip reaches the outside world, and you decide how far.
 
 ### Added
 - **MCP client** for both protocol eras (the 2026-07-28 stateless revision and the handshake revisions up to 2025-11-25), over
@@ -594,10 +607,10 @@ The **Tool & Integration Engine**: ZORIX reaches the outside world, and you deci
   tests and secrets in the keychain.
 - **Code sandbox**: JavaScript (QuickJS) and Python (CPython for WASI, downloaded and checksum-verified) in WebAssembly, with no
   network and limits on memory, time, output and scratch files; the workspace is mounted read-only only when granted.
-- **`zorix mcp serve`**: ZORIX's memory, documents and past work over MCP on standard input and output, read-only and lock-free
-  by default; `--allow-runs` adds `zorix.run`, `zorix.status` and `zorix.result` (approvals stay in ZORIX).
-- **Command line**: `zorix mcp …`, `zorix connect …`, `zorix sandbox …`, and `--allow-http`, `--allow-repo`, `--allow-jira`,
-  `--allow-chat`, `--allow-db`, `--allow-code` on `run`. `zorix tools` shows every tool and where it comes from.
+- **`ranzip mcp serve`**: Ranzip's memory, documents and past work over MCP on standard input and output, read-only and lock-free
+  by default; `--allow-runs` adds `ranzip.run`, `ranzip.status` and `ranzip.result` (approvals stay in Ranzip).
+- **Command line**: `ranzip mcp …`, `ranzip connect …`, `ranzip sandbox …`, and `--allow-http`, `--allow-repo`, `--allow-jira`,
+  `--allow-chat`, `--allow-db`, `--allow-code` on `run`. `ranzip tools` shows every tool and where it comes from.
 - **Desktop**: the Integrations screens (connected servers with live state, catalogue, connections, sandbox), a server drawer to
   review tools and changes, guided add/connect/import flows, a servers-and-services picker in New run, approval cards for MCP
   tools, web requests, repositories and tickets, messages, SQL and code, and a command palette (⌘K).
@@ -607,9 +620,9 @@ The **Tool & Integration Engine**: ZORIX reaches the outside world, and you deci
 - `tools/live-tests.sh integrations`: the real command line against real servers.
 
 ### Changed
-- `zorix tools` lists more than the built-in tools; commands that change integrations lock the data folder like the other
+- `ranzip tools` lists more than the built-in tools; commands that change integrations lock the data folder like the other
   writing commands.
-- The tool registry can change while ZORIX runs; an execution pins the tools it was offered.
+- The tool registry can change while Ranzip runs; an execution pins the tools it was offered.
 
 ### Security
 - A Postgres connection that asks for verified TLS no longer falls back to plain text when the server does not offer it.
@@ -623,7 +636,7 @@ The **Tool & Integration Engine**: ZORIX reaches the outside world, and you deci
 
 ## [0.3.0] - 2026-11-17
 
-The **Context & Memory Engine**: ZORIX remembers, and you decide what.
+The **Context & Memory Engine**: Ranzip remembers, and you decide what.
 
 ### Added
 
@@ -634,10 +647,10 @@ The **Context & Memory Engine**: ZORIX remembers, and you decide what.
 - **Hybrid search**: SQLite FTS5 (BM25) always, plus vectors when an embeddings model is chosen (Ollama, OpenAI, Gemini), fused by
   reciprocal rank fusion with a relevance gate so unrelated questions find nothing.
 - **Frozen recall per run**: what was retrieved is saved and every step and resume sends the same text; the run view and
-  `zorix show --context` show the facts, exchanges and document pieces used and what each part cost.
+  `ranzip show --context` show the facts, exchanges and document pieces used and what each part cost.
 - **Documents**: folders of text, code, HTML and PDF (text layer; no OCR), respecting `.gitignore`, skipping private files,
   cut into pieces with citations, synced on demand with progress, cancel and resume. See [documents](docs/knowledge.md).
-- **Token calibration**: real usage from providers teaches a factor per model, replacing characters ÷ 4 (`zorix calibration`).
+- **Token calibration**: real usage from providers teaches a factor per model, replacing characters ÷ 4 (`ranzip calibration`).
 - **Command line**: `memory`, `knowledge`, `embeddings`, `calibration`, `show --context`, and `run --no-memory --no-knowledge
   --no-conversation`; `--conversation` now carries earlier runs forward.
 - **Desktop app**: a Memory screen (facts, documents, past work), a layout for approving a proposal, memory switches and Continue,
@@ -666,7 +679,7 @@ The **AI Provider Engine**: real models behind the same runtime.
 - **Providers**: Anthropic (Messages API), OpenAI (Responses API), OpenAI-compatible servers (Chat Completions: OpenRouter,
   Groq, vLLM, LM Studio) and Google Gemini, all over raw HTTPS, plus **Ollama** for local models (native API, real
   context length and capabilities discovered).
-- **Credentials** in the system keychain (or environment variables); `zorix provider set-key` reads from a hidden prompt.
+- **Credentials** in the system keychain (or environment variables); `ranzip provider set-key` reads from a hidden prompt.
   Keys never reach files, the database, events, logs or the interface.
 - **Routing**: `provider/model`, aliases and `route:<name>` from `providers.toml`, ordered candidates with capability and
   context filters, **fallback** on provider failures with cooldowns, route phases (start, continue, retry) and `--local-only`.
@@ -684,7 +697,7 @@ The **AI Provider Engine**: real models behind the same runtime.
 
 - `--model` accepts any model reference, not only `demo` and `script:<file>`. With no `--model`, a run uses the `default`
   alias, or Anthropic when it has a key, and the demo model otherwise, so 0.1 commands behave as before.
-- Secrets and redaction moved to `zorix-core` (still re-exported by `zorix-runtime`).
+- Secrets and redaction moved to `ranzip-core` (still re-exported by `ranzip-runtime`).
 
 ### Known limits
 
@@ -718,7 +731,7 @@ runtime is driven by simulated models.
   summary with step timings and usage.
 - **Simulated models**: scripted, failure-injecting and a rule-based demo model.
 - **Built-in demo tools**: clock, calculator, text statistics, a per-tenant notebook, and file tools confined to a workspace.
-- **`zorix` command line**: `run`, `list`, `show`, `events`, `approve`, `deny`, `cancel`, `resume`, `recover`, `tools`,
+- **`ranzip` command line**: `run`, `list`, `show`, `events`, `approve`, `deny`, `cancel`, `resume`, `recover`, `tools`,
   `data-dir`, with JSON output and exit codes.
 - **Desktop app** (Tauri 2, Svelte 5): runs list, new run form, live run view with an approval card, pause, resume and cancel.
 - CI on Linux, macOS and Windows, and a release workflow for installers, command line archives and checksums.

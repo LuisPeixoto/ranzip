@@ -1,4 +1,4 @@
-# Contributing to ZORIX
+# Contributing to Ranzip
 
 Thank you for helping! Bug reports, documentation, tests and code are all welcome. By participating you agree to follow
 the [Code of Conduct](CODE_OF_CONDUCT.md). For anything bigger than a small fix, please open an issue first.
@@ -12,12 +12,12 @@ You need [Rust](https://rustup.rs) (stable, 1.97 or newer), [Node.js](https://no
 the [Tauri system dependencies](https://tauri.app/start/prerequisites/#linux).
 
 ```bash
-git clone https://github.com/LuisPeixoto/zorix.git
-cd zorix
+git clone https://github.com/LuisPeixoto/ranzip.git
+cd ranzip
 
 # Runtime crates and command line
-cargo test --workspace --exclude zorix-desktop
-cargo run -p zorix-cli -- run "What is 17*23?"
+cargo test --workspace --exclude ranzip-desktop
+cargo run -p ranzip-cli -- run "What is 17*23?"
 
 # Desktop app
 cd apps/desktop
@@ -25,17 +25,17 @@ npm install
 npm run tauri dev
 ```
 
-Set `ZORIX_HOME` to a throwaway folder when you try things, so your own data is never touched.
+Set `RANZIP_HOME` to a throwaway folder when you try things, so your own data is never touched.
 
 ## Before you open a pull request
 
 Run all of these from the repository root, chained so a failure stops the chain:
 
 ```bash
-cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --exclude zorix-desktop
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace --exclude ranzip-desktop
 ```
 
-For interface changes also run, in `apps/desktop`, `npm run check && npm test && npm run build`, and from the root `node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node --experimental-strip-types --no-warnings tools/check-translations.mjs && node tools/check-docs.mjs`.
+For interface changes also run, in `apps/desktop`, `npm run check && npm test && npm run build`, and from the root `node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node --experimental-strip-types --no-warnings tools/check-translations.mjs && node tools/check-docs.mjs && node tools/check-name.mjs`.
 
 ## Design system contract
 
@@ -44,7 +44,7 @@ The app follows the design system in [`design/`](design/README.md) strictly ([AD
 1. Open the screen's image in `design/screens/` and the README of each component it uses before you build.
 2. Use tokens and the kit only. `tools/check-design.mjs` rejects colour literals, arbitrary values for colour, type, radius, shadow and duration, and slow transitions; an exception needs a reason in its allowlist.
 3. A screen or component the design system lacks is added there first, then re-vendored into `design/`.
-4. An element that needs data ZORIX does not have yet is left out and listed in the [roadmap](docs/roadmap.md), never mocked.
+4. An element that needs data Ranzip does not have yet is left out and listed in the [roadmap](docs/roadmap.md), never mocked.
 5. Every sentence a person reads is in the catalogue (`apps/desktop/src/lib/i18n/messages.en.ts`) and reaches the screen through `t("key")`; money, numbers, dates and lists go through `fmt`. `tools/check-text.mjs` fails on text written in a component ([ADR-0040](docs/adr/0040-interface-text-and-error-reasons.md), [how](docs/desktop.md#text-and-languages)). A sentence the Rust side says to a person is translated by the interface: after writing or changing one, run `node tools/backend-sentences.mjs` ([ADR-0088](docs/adr/0088-translating-what-the-backend-says.md)).
 6. Done means real-app Light and Dark screenshots beside the design system's, a design critique and an accessibility review with their findings fixed, and any remaining difference written under [Known differences](docs/design-system.md#known-differences).
 

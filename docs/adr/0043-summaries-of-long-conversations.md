@@ -19,7 +19,7 @@ same work again. The roadmap asked for a summary of what was left out.
   the same bytes and no second summary of the same turns is asked for ([ADR-0015](0015-frozen-recall-snapshot.md)). The summary is
   always cut at the end of a turn, so a tool call is never separated from its result.
 - **A summary is untrusted data.** It was written from tool output. It is wrapped like a tool result (`<data source="conversation.summary"
-  untrusted="true">`, with every tag of ZORIX defused in any spelling), its provenance is untrusted, anything that looks like a credential
+  untrusted="true">`, with every tag of Ranzip defused in any spelling), its provenance is untrusted, anything that looks like a credential
   is replaced before it is sent to be summarised and again before it is kept, and it is capped at 6,000 characters. The input sent to
   the summariser is bounded too: each piece is cut at 2,000 characters and the whole at 60,000.
 - **It costs what a model call costs, and says so.** The call uses the run's model, its usage is added to the run's (so its limits and

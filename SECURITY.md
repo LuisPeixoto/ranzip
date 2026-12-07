@@ -1,6 +1,6 @@
 # Security policy
 
-ZORIX runs AI models that can ask to use tools on your computer, so security is part of the design, not an add-on.
+Ranzip runs AI models that can ask to use tools on your computer, so security is part of the design, not an add-on.
 
 ## Supported versions
 
@@ -10,7 +10,7 @@ Only the latest release receives security fixes while the project is below 1.0.
 
 **Please do not open a public issue.** Use GitHub's private reporting instead:
 
-<https://github.com/LuisPeixoto/zorix/security/advisories/new>
+<https://github.com/LuisPeixoto/ranzip/security/advisories/new>
 
 Include, where possible: a description and impact, steps to reproduce or a proof of concept, and the affected versions
 and operating systems. You will get an acknowledgement as soon as the maintainer can review it, and credit in the
@@ -34,7 +34,7 @@ release notes unless you prefer to stay anonymous.
 ## Dependencies and releases
 
 CI audits the dependencies on every change (`cargo deny check` with the policy in `deny.toml`, `npm audit` for the
-interface) and runs CodeQL weekly. A release is not tagged while an advisory that affects ZORIX is open; an advisory that
+interface) and runs CodeQL weekly. A release is not tagged while an advisory that affects Ranzip is open; an advisory that
 does not affect it is accepted in `deny.toml` with the reason.
 
 ## Design notes
@@ -89,9 +89,9 @@ These notes grow with each feature that handles data, files, network or permissi
   is waiting, and an answer that does not name the call's hash is refused (before 0.10.0 it was accepted). If the stored
   call is edited while it waits, the altered call does not run on the answer given to the original: it asks again with its own hash. A call that was running when the process stopped and cannot be repeated safely asks a person.
 - **File tools are confined to a workspace folder, per execution.** Paths must be relative, with forward slashes, no
-  `..`, no drive letters, no control characters, no Windows reserved names and nothing in `.zorix`; nothing is written inside a `.git` folder. The real path,
+  `..`, no drive letters, no control characters, no Windows reserved names and nothing in `.ranzip`; nothing is written inside a `.git` folder. The real path,
   after following links, must stay inside the root; links that point outside are not followed and files are not written
-  through a link, and a link inside the workspace needs a grant for the place it leads to and cannot lead into `.zorix`. Writes go through a temporary file that is created new, with a name of its own, and a rename. Reads, listings and writes are size-limited. The check and the open are two steps, so a program that can change
+  through a link, and a link inside the workspace needs a grant for the place it leads to and cannot lead into `.ranzip`. Writes go through a temporary file that is created new, with a name of its own, and a rename. Reads, listings and writes are size-limited. The check and the open are two steps, so a program that can change
   the workspace at that very moment could redirect one call; this is stated in the [tools guide](docs/tools.md), and a workspace should not be a
   folder another program writes to. This is
   *path* confinement. Code runs only in the [WebAssembly sandbox](docs/sandbox.md); a stdio MCP server is a separate program, sandboxed by default (below).
@@ -102,8 +102,8 @@ These notes grow with each feature that handles data, files, network or permissi
   never prompts, arguments or results, and a test fails if they do. Redaction is **best effort**: a secret in free text
   with no recognisable shape can slip through, so do not paste secrets into prompts. The arguments of a call are kept
   as they are in the local database, because the tool must receive them.
-- **Local data.** The database and the notes live in the data folder (`ZORIX_HOME`, or the platform default). They hold
-  prompts, tool arguments and results: treat the folder as sensitive. ZORIX sends no telemetry unless you give it a collector address
+- **Local data.** The database and the notes live in the data folder (`RANZIP_HOME`, or the platform default). They hold
+  prompts, tool arguments and results: treat the folder as sensitive. Ranzip sends no telemetry unless you give it a collector address
   (off by default; see below). It connects only to the providers you configure, and only when a run uses them; the desktop interface itself can make no network request (its
   content security policy allows none), so every call goes through the Rust side.
 - **Telemetry is yours to turn on, and says what leaves.** With a collector address set ([ADR-0046](docs/adr/0046-opentelemetry-export.md)), the spans of
@@ -132,7 +132,7 @@ These notes grow with each feature that handles data, files, network or permissi
 - **The code sandbox has no network and hard limits.** WebAssembly (wasmtime): 256 MB, 10 s, 1 MB of output, 50 MB of scratch
   files, no sockets; workspace files are visible only if granted and then read-only. The Python runtime is downloaded on request
   and checked against a fixed SHA-256. See [docs/sandbox.md](docs/sandbox.md).
-- **`zorix mcp serve` is read-only by default** and holds no lock; with `--allow-runs` approvals still need a person in ZORIX, and a client follows and stops only the runs that server started (`--allow-read-runs` lets it follow, never stop, the others). `--allow-assistant` also offers the assistant, which reads everything in ZORIX and answers to the client; a client continues and answers only the conversations it started, a plan is approved through it only after you were shown the whole of it and said yes, and its sensitive steps only in ZORIX. `--allow-approvals` lets a client pass your answer on: each one is first asked of you through the client, with the exact call, and a client that cannot ask is refused. ZORIX cannot see whether the client really asks, so give the flag only to one you trust ([ADR-0052](docs/adr/0052-runs-and-approvals-over-mcp.md)).
+- **`ranzip mcp serve` is read-only by default** and holds no lock; with `--allow-runs` approvals still need a person in Ranzip, and a client follows and stops only the runs that server started (`--allow-read-runs` lets it follow, never stop, the others). `--allow-assistant` also offers the assistant, which reads everything in Ranzip and answers to the client; a client continues and answers only the conversations it started, a plan is approved through it only after you were shown the whole of it and said yes, and its sensitive steps only in Ranzip. `--allow-approvals` lets a client pass your answer on: each one is first asked of you through the client, with the exact call, and a client that cannot ask is refused. Ranzip cannot see whether the client really asks, so give the flag only to one you trust ([ADR-0052](docs/adr/0052-runs-and-approvals-over-mcp.md)).
 - **Git is run deaf to the repository** ([ADR-0054](docs/adr/0054-git-tool.md)): hooks and drivers off, a repository whose
   configuration could run a program refused, only the repository kept in the workspace, files filtered by the run's grants, and a
   push of one approved commit, never forced, that a person must approve.
@@ -153,7 +153,7 @@ These notes grow with each feature that handles data, files, network or permissi
   keeps after a run is a second way in, with its own checks (the note on learning). Approved facts are labelled to the
   model as possibly out of date. Memory is scoped per tenant, and a project's memory is visible only to runs in that folder.
 - **Text from triggers and tasks is untrusted data too.** A webhook body, a step's output, a request's input and the text of a task
-  reach a model wrapped in `<data … untrusted="true">`, with ZORIX's own tags defused in any case and spacing. (Before 0.10.0
+  reach a model wrapped in `<data … untrusted="true">`, with Ranzip's own tags defused in any case and spacing. (Before 0.10.0
   a prompt template put such values in as the author's own words; this is fixed.)
 - **A webhook delivery is started once.** An id the sender gives a delivery is remembered for 24 hours, so a retry of it starts nothing. The id is outside the signature,
   so a signed delivery that names itself is also remembered by its signature, and a captured copy sent with another id starts nothing either. (Before 0.14.0 changing the
@@ -220,16 +220,16 @@ These notes grow with each feature that handles data, files, network or permissi
   - *A key printed by a command runs code*, so the command is shown and approved by the hash of its **exact arguments**, per provider;
     it runs without a shell, with no input, a minimal environment, a 10-second limit and 4 KiB of output, and is never read from a file
     or a project. The same holds for the Claude Code program, which is approved by its path and run alone in an empty folder with its
-    own tools, plugins, settings and servers switched off, and none of ZORIX's keys in its environment.
+    own tools, plugins, settings and servers switched off, and none of Ranzip's keys in its environment.
   - *The catalogue of services is untrusted input:* pinned by size and SHA-256 and checked every time it is loaded, with a strict schema
     and limits; an update is fetched only when asked, refused if it fails its checks or is older, and shown as a diff before it is kept.
     Every value that becomes part of an address (a resource, region, project, account, gateway, host) is checked against a shape first.
-  - *Cloud credentials:* Amazon Bedrock requests are signed with AWS Signature Version 4 written in ZORIX and checked against AWS's own
+  - *Cloud credentials:* Amazon Bedrock requests are signed with AWS Signature Version 4 written in Ranzip and checked against AWS's own
     vectors; its event-stream parser verifies every length and checksum and never panics on hostile bytes. The files of the AWS tools
     are read only after that method is chosen, only the one profile, and nothing is scanned for. A Google service-account key is read
     once, kept in the keychain and exchanged for a short-lived token; tokens are kept in memory and never written. Token endpoints are
     held to the rules of the sign-in code (HTTPS or loopback, no private address named by a remote server, no redirects).
-  - *No sign-in with another company's app:* ZORIX does not present the client id of a service's own app to sign in with a consumer
+  - *No sign-in with another company's app:* Ranzip does not present the client id of a service's own app to sign in with a consumer
     subscription.
-  - *Extra headers and body fields* of a provider cannot hold a credential in plain text, cannot replace what ZORIX sets, and a missing
+  - *Extra headers and body fields* of a provider cannot hold a credential in plain text, cannot replace what Ranzip sets, and a missing
     `{env:}` or `{secret:}` fails that provider's calls without printing a value. `acct-`, `conn.` and `mcp.` are reserved in the keychain.

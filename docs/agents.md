@@ -25,17 +25,17 @@ In the app, **New agent** on the Agents screen asks how to start.
   MCP servers and their tools, after anything that looks like a key is removed. The cost of the call is shown; it is not a run, so
   it is not part of the day's spend. The simulated `demo` model cannot draft
   ([ADR-0087](adr/0087-drafting-an-agent.md)).
-  In the terminal, `zorix agent draft "…" --model MODEL > helper.md` prints the draft as an agent file; read it, then
-  `zorix agent create helper --from-file helper.md`.
+  In the terminal, `ranzip agent draft "…" --model MODEL > helper.md` prints the draft as an agent file; read it, then
+  `ranzip agent create helper --from-file helper.md`.
 - **From a template.** *From a template* in the same dialog (or *Add from templates* under the gallery, or
-  `zorix agent add --template translator`) installs one of the [ready-made agents](#ready-made-agents) with its evaluation cases,
+  `ranzip agent add --template translator`) installs one of the [ready-made agents](#ready-made-agents) with its evaluation cases,
   and its skill when it has one. Once added they are ordinary agents.
-- **From another agent.** **Duplicate** on an agent's page, or `zorix agent duplicate writer writer-two`, copies its newest
+- **From another agent.** **Duplicate** on an agent's page, or `ranzip agent duplicate writer writer-two`, copies its newest
   version and its evaluation cases under another name. Conversations and memory stay with the original.
-- **From options.** `zorix agent create calc --name Calculator --model demo --tool math.evaluate --instructions "You calculate carefully."`
-  (also `zorix agent new`). A short name that is taken, by an archived agent too, is refused everywhere: making an agent never
+- **From options.** `ranzip agent create calc --name Calculator --model demo --tool math.evaluate --instructions "You calculate carefully."`
+  (also `ranzip agent new`). A short name that is taken, by an archived agent too, is refused everywhere: making an agent never
   changes one you have.
-- **From a file.** `zorix agent import agent.md`, or paste a file in the app (*Import a file*). A file over an agent you already have is not
+- **From a file.** `ranzip agent import agent.md`, or paste a file in the app (*Import a file*). A file over an agent you already have is not
   allowed to give it more without a word: new tools or access, more models, new skill content or higher limits are listed, and nothing is
   saved until you accept them (`--accept-wider`, or *Accept and import*). A file over 768 KB is refused.
 
@@ -44,7 +44,7 @@ there, not typed.
 
 ## Ready-made agents
 
-Seventeen, by kind of work. `zorix agent templates` lists them; the app has a search and a filter for each kind.
+Seventeen, by kind of work. `ranzip agent templates` lists them; the app has a search and a filter for each kind.
 
 | Kind | Templates |
 |---|---|
@@ -57,7 +57,7 @@ Seventeen, by kind of work. `zorix agent templates` lists them; the app has a se
 None of them can write files, push or send anything when it arrives: they read, some run code in the
 [sandbox](tools.md), and they ask before changing anything. To let one work with your tracker, database or repository, give it the
 MCP server, connection or `write:` access on its *Definition* tab. Each comes with three [evaluation cases](evals.md), so you can
-see how it does with the model you chose (`zorix eval run translator`). The cases check for words and patterns: a pass is a
+see how it does with the model you chose (`ranzip eval run translator`). The cases check for words and patterns: a pass is a
 sign, not a proof.
 
 ## What an agent is made of
@@ -82,7 +82,7 @@ On the *Definition* tab (or while making an agent, or in the team dialog), under
 - Search the emoji by a word (*bug*, *money*, *write*), or paste any other into *Or type one*.
 - The colour is the background of the emoji.
 
-On the command line: `zorix agent avatar writer --image face.png`, `--no-image`, `--emoji 🦊`, `--color ok`. Here the file is kept
+On the command line: `ranzip agent avatar writer --image face.png`, `--no-image`, `--emoji 🦊`, `--color ok`. Here the file is kept
 as it is, so it must already be a PNG, JPEG or WebP of at most 256 KB and 1024 pixels on a side.
 
 SVG is not accepted. What is inside the file decides what it is, not its name. An exported file carries the picture with it, as
@@ -96,7 +96,7 @@ the output is deterministic, so a file can live in git and diffs are meaningful.
 
 ```markdown
 ---
-zorix: agent/1
+ranzip: agent/1
 slug: calc
 name: "Calculator"
 description: "Does arithmetic."
@@ -118,8 +118,8 @@ agent_memory: true
 You calculate carefully.
 ```
 
-`zorix agent export calc [--version N] [-o FILE] [--with-skills DIR]` writes it. A skill named without a hash takes the library's
-current version; a pinned skill must be in the library, which `zorix agent import FILE --skills DIR` does for you from the folders
+`ranzip agent export calc [--version N] [-o FILE] [--with-skills DIR]` writes it. A skill named without a hash takes the library's
+current version; a pinned skill must be in the library, which `ranzip agent import FILE --skills DIR` does for you from the folders
 that `--with-skills` wrote. Unknown keys are refused, so a typo is not silently ignored.
 
 ## What it may do without asking
@@ -137,10 +137,10 @@ Exceptions name a tool or a prefix (`mcp.tickets.*`): `always_allow` runs withou
 turns the tool off, so the model is not even told about it. `never` wins over `always_ask`, which wins over `always_allow`.
 
 ```
-zorix agent permissions calc                          show them
-zorix agent permissions calc --level trusted --never git.push --always-ask "mcp.tickets.*"
-zorix agent permissions calc --forget git.push        take a tool out of the exceptions
-zorix agent permissions calc --reset                  careful again, with no exceptions
+ranzip agent permissions calc                          show them
+ranzip agent permissions calc --level trusted --never git.push --always-ask "mcp.tickets.*"
+ranzip agent permissions calc --forget git.push        take a tool out of the exceptions
+ranzip agent permissions calc --reset                  careful again, with no exceptions
 ```
 
 In the agent file:
@@ -177,7 +177,7 @@ On the *Definition* tab you give an agent what it needs without writing any of t
 - **MCP servers:** a switch gives all of a server's tools, those added later too. **Choose tools** picks some of them and sets
   what each does: *as the level says*, *always allow*, *always ask* or *never*. Only tools you approved in
   [Integrations](mcp.md#using-a-server) are offered.
-- **ZORIX tools:** click to give or take. **What happens with each** lists them with their exceptions, those a connection gives
+- **Ranzip tools:** click to give or take. **What happens with each** lists them with their exceptions, those a connection gives
   too.
 - **Connections and resources:** websites, folders of the workspace, repositories, databases, other agents, code, Jira, chat
   channels, projects, git and the organisation. What you type is checked before it is added.
@@ -190,7 +190,7 @@ Opening a definition and saving it without a change makes no new version.
 ## Versions
 
 Saving never edits anything. It writes **version N+1**, and only when the content changed (the version's hash is the SHA-256 of
-its canonical JSON). `zorix agent versions calc`, `diff calc 1 2` and `rollback calc 1` show, compare and go back: a rollback
+its canonical JSON). `ranzip agent versions calc`, `diff calc 1 2` and `rollback calc 1` show, compare and go back: a rollback
 writes a **new** version that copies the old one, so nothing is lost. Every run records the agent, the version and the hash it
 used, so you can always say which definition produced an answer.
 
@@ -201,7 +201,7 @@ through a team that lists it.
 
 ## How an agent becomes a run
 
-`zorix run --agent calc "What is 17*23?"` (or the chat, or `zorix.run_agent` over MCP) builds an execution:
+`ranzip run --agent calc "What is 17*23?"` (or the chat, or `ranzip.run_agent` over MCP) builds an execution:
 
 1. **Model.** The one asked for, else the agent's default. It must match `models.allowed`. The router drops candidates outside the
    list, so a fallback can never leave it, and the runtime checks the model that actually answered.
@@ -214,7 +214,7 @@ through a team that lists it.
 
 ## Memory of its own
 
-An agent has an **agent scope**: facts only that agent sees (`zorix memory add "…" --scope agent:calc`, or the *Memory* tab). It
+An agent has an **agent scope**: facts only that agent sees (`ranzip memory add "…" --scope agent:calc`, or the *Memory* tab). It
 still sees global, project and conversation memory. *See it as a graph*, on that tab, draws it
 ([the memory graph](memory.md#the-memory-graph)). A run proposes a fact for itself with `memory.remember` and
 `scope: "agent"`; a person approves every such proposal ([memory](memory.md)). Other agents and plain runs never see it.
@@ -263,25 +263,25 @@ may ask) is the shortcut for that. A child run gets only what both it and its pa
 ## From the command line
 
 ```
-zorix agent list [--all] | show NAME [--version N] | create NAME … | duplicate NAME NEW [--name T] | edit NAME
-zorix agent draft "WHAT IT IS FOR" [--model M] [--local-only]
-zorix agent import FILE [--as NAME] [--skills DIR] [--accept-wider]
-zorix agent export NAME [-o FILE] [--with-skills DIR] | versions NAME | diff NAME A B | rollback NAME N
-zorix agent archive NAME [--undo] | remove NAME --yes [--conversations] [--memory] | add --template NAME [--as NAME] | templates
-zorix agent permissions NAME [--level L] [--always-ask T]… [--always-allow T]… [--never T]… [--forget T]… [--reset]
-zorix skill list | show NAME | import PATH | remove NAME | gc
-zorix eval add AGENT FILE.json | list AGENT | remove AGENT CASE | run AGENT [--model M]… | runs AGENT | show RUN | compare A B
-zorix run --agent NAME [--agent-version N] [--input JSON] [narrowing flags] "…"
-zorix list --agent NAME
-zorix conversation list --agent NAME | rename ID "New name" | rename ID --reset
-zorix conversation delete ID… [--agent NAME] [--stop] [--forget-learned] | delete --all --agent NAME --yes
+ranzip agent list [--all] | show NAME [--version N] | create NAME … | duplicate NAME NEW [--name T] | edit NAME
+ranzip agent draft "WHAT IT IS FOR" [--model M] [--local-only]
+ranzip agent import FILE [--as NAME] [--skills DIR] [--accept-wider]
+ranzip agent export NAME [-o FILE] [--with-skills DIR] | versions NAME | diff NAME A B | rollback NAME N
+ranzip agent archive NAME [--undo] | remove NAME --yes [--conversations] [--memory] | add --template NAME [--as NAME] | templates
+ranzip agent permissions NAME [--level L] [--always-ask T]… [--always-allow T]… [--never T]… [--forget T]… [--reset]
+ranzip skill list | show NAME | import PATH | remove NAME | gc
+ranzip eval add AGENT FILE.json | list AGENT | remove AGENT CASE | run AGENT [--model M]… | runs AGENT | show RUN | compare A B
+ranzip run --agent NAME [--agent-version N] [--input JSON] [narrowing flags] "…"
+ranzip list --agent NAME
+ranzip conversation list --agent NAME | rename ID "New name" | rename ID --reset
+ranzip conversation delete ID… [--agent NAME] [--stop] [--forget-learned] | delete --all --agent NAME --yes
 ```
 
 `edit` opens the agent file in `$VISUAL` or `$EDITOR`; saving makes a new version, an unchanged file makes none.
 
 ## Over MCP
 
-`zorix mcp serve` always lists agents (`zorix.agents`: name, description, default model, version, skills; never the
-instructions). With `--allow-runs` it also offers `zorix.run_agent {agent, prompt, input?, model?, wait_seconds?}`. A client's run
+`ranzip mcp serve` always lists agents (`ranzip.agents`: name, description, default model, version, skills; never the
+instructions). With `--allow-runs` it also offers `ranzip.run_agent {agent, prompt, input?, model?, wait_seconds?}`. A client's run
 gets **only what the person allowed when starting the server**: `--allow TOOL`, `--allow-read`, `--allow-write` and
-`--allow-access http:HOST` (any access entry), intersected with what the agent has. Approvals still wait in ZORIX; see [mcp](mcp.md).
+`--allow-access http:HOST` (any access entry), intersected with what the agent has. Approvals still wait in Ranzip; see [mcp](mcp.md).

@@ -8,7 +8,7 @@ Phase 17 shows the app in other languages. Text the interface writes is in its c
 values. About a thousand other sentences are plain English written by the Rust side: validation of workflows, projects, providers and
 skills, why a call waits for approval, what a call would do, why a run or a step failed. They reach the screen as they are.
 
-Giving each of them a code in Rust ([#26](https://github.com/LuisPeixoto/zorix/issues/26)) means changing hundreds of call sites,
+Giving each of them a code in Rust ([#26](https://github.com/LuisPeixoto/ranzip/issues/26)) means changing hundreds of call sites,
 the type of dozens of validators and many tests, and it would still leave the sentences already stored in records (a run's failure, an
 approval's reason) in English.
 
@@ -45,4 +45,4 @@ its evaluation cases were written against those words and a model reads them in 
 - Rewording a sentence in Rust changes its key: its translations go stale and the checks say so.
 - Matching by words is less exact than a code. A sentence made only of values cannot be recognised, and two that differ only in the
   name of a value are one entry. Giving codes to errors remains worthwhile where a program, not a person, must tell them apart
-  ([#26](https://github.com/LuisPeixoto/zorix/issues/26) stays open for that).
+  ([#26](https://github.com/LuisPeixoto/ranzip/issues/26) stays open for that).

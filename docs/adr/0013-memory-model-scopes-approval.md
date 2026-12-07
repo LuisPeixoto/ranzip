@@ -19,7 +19,7 @@ question (what exactly is kept, and can it really be deleted).
 - Items keep their origin (a person, or the execution, call and approval that created them), their dates, an optional
   expiry and the time they were last confirmed. An item with the same subject, or one named in `replaces`, becomes
   *superseded* instead of being edited or deleted, so history is not lost.
-- Content that looks like a credential is refused. Deleting an item deletes it everywhere ZORIX keeps it (rows, full-text
+- Content that looks like a credential is refused. Deleting an item deletes it everywhere Ranzip keeps it (rows, full-text
   index, vectors, frozen snapshots).
 
 ## Consequences

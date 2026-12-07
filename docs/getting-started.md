@@ -1,7 +1,7 @@
 # Getting started
 
-ZORIX runs on macOS, Windows and Linux from one code base. This guide builds it from source and runs the first activity.
-Prebuilt installers will be attached to each [release](https://github.com/LuisPeixoto/zorix/releases) when the first one is published.
+Ranzip runs on macOS, Windows and Linux from one code base. This guide builds it from source and runs the first activity.
+Prebuilt installers will be attached to each [release](https://github.com/LuisPeixoto/ranzip/releases) when the first one is published.
 
 ## Requirements
 
@@ -16,9 +16,9 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev 
 ## Build and test
 
 ```bash
-git clone https://github.com/LuisPeixoto/zorix.git
-cd zorix
-cargo test --workspace --exclude zorix-desktop    # more than 1,100 tests, no network, no provider needed
+git clone https://github.com/LuisPeixoto/ranzip.git
+cd ranzip
+cargo test --workspace --exclude ranzip-desktop    # more than 1,100 tests, no network, no provider needed
 ```
 
 ## Your first run (command line)
@@ -26,8 +26,8 @@ cargo test --workspace --exclude zorix-desktop    # more than 1,100 tests, no ne
 Use a throwaway data folder so nothing touches your real data:
 
 ```bash
-export ZORIX_HOME=$(mktemp -d)/zorix
-cargo run -q -p zorix-cli -- run "What is 17*23 and save it as result" \
+export RANZIP_HOME=$(mktemp -d)/ranzip
+cargo run -q -p ranzip-cli -- run "What is 17*23 and save it as result" \
   --allow math.evaluate --allow notes.put --approve never
 ```
 
@@ -39,19 +39,19 @@ asks for `notes.put`, which changes something, so the execution **stops and wait
 #14  waiting_approval       notes.put: notes.put asks for approval on every call.
 
   It is waiting. Answer with:
-    zorix approve <execution-id> <approval-id>
+    ranzip approve <execution-id> <approval-id>
 ```
 
 The process has ended; the state is on disk. Answer from another command:
 
 ```bash
-cargo run -q -p zorix-cli -- list
-cargo run -q -p zorix-cli -- approve <execution-id>     # runs the tool and finishes
-cargo run -q -p zorix-cli -- show <execution-id>        # model, tools, timings, usage, result
-cargo run -q -p zorix-cli -- events <execution-id>      # the full ordered record
+cargo run -q -p ranzip-cli -- list
+cargo run -q -p ranzip-cli -- approve <execution-id>     # runs the tool and finishes
+cargo run -q -p ranzip-cli -- show <execution-id>        # model, tools, timings, usage, result
+cargo run -q -p ranzip-cli -- events <execution-id>      # the full ordered record
 ```
 
-Or answer on the spot with `--approve ask` (it asks on the terminal), and refuse with `zorix deny <id> --note "not now"`.
+Or answer on the spot with `--approve ask` (it asks on the terminal), and refuse with `ranzip deny <id> --note "not now"`.
 See the [command line reference](cli.md).
 
 ## Your first run (desktop app)
@@ -59,7 +59,7 @@ See the [command line reference](cli.md).
 ```bash
 cd apps/desktop
 npm install
-ZORIX_HOME=/some/throwaway/folder npm run tauri dev
+RANZIP_HOME=/some/throwaway/folder npm run tauri dev
 ```
 
 Pick a tool set, describe the activity, and start it. When a tool needs your approval a card shows the tool, the exact
@@ -68,7 +68,7 @@ arguments and why you are being asked. See the [desktop guide](desktop.md).
 ## Use the runtime from Rust
 
 ```bash
-cargo run -p zorix-runtime --example embed
+cargo run -p ranzip-runtime --example embed
 ```
 
 The example is about 80 lines: a tool, a model, a grant and a human approval, all in memory. See [the runtime](runtime.md).

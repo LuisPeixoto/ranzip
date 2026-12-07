@@ -23,7 +23,7 @@ A task adds no new way to run a model. Its run is an **ordinary run**, with its 
 
 A project can have its own lanes (*Edit lanes* on its page): up to 12, in your order, each with a name and what it **counts as**, one of
 the four states. Moving a task into a lane gives it that state, so moving into a lane that counts as *In progress* starts an agent's run.
-Each state keeps at least one lane, so ZORIX can always move a task on: a run that finishes sends its task to the first *Review* lane.
+Each state keeps at least one lane, so Ranzip can always move a task on: a run that finishes sends its task to the first *Review* lane.
 Removing a lane, or changing what it counts as, never changes a task's state; the task shows in the first lane of its state. Decision:
 [ADR-0068](adr/0068-project-lanes.md).
 
@@ -31,14 +31,14 @@ Removing a lane, or changing what it counts as, never changes a task's state; th
 
 A task can come back: in its drawer, *Repeats* is daily, on weekdays, weekly or a [cron expression](workflows.md#cron-expressions), in
 a time zone (the computer's by default). At each time a copy (title, description, priority, assignee and links) is made in the first
-Backlog lane while the app or `zorix serve` runs; the original keeps the schedule, even once it is Done. A copy starts nothing: move it
+Backlog lane while the app or `ranzip serve` runs; the original keeps the schedule, even once it is Done. A copy starts nothing: move it
 to start an agent, or let a [workflow](workflows.md#tasks) do it. A time that passed while nothing was running is counted as missed and
 not made up, and an archived project makes nothing. Decision: [ADR-0069](adr/0069-repeating-tasks.md).
 
 ## Files
 
-*Copy file* in a project's settings, or `zorix project export KEY`, writes the project: its settings, lanes and tasks, with what each
-waits for, links and repeats. Runs, costs, deliverables and history stay behind. *Import* (or `zorix project import FILE`) shows what
+*Copy file* in a project's settings, or `ranzip project export KEY`, writes the project: its settings, lanes and tasks, with what each
+waits for, links and repeats. Runs, costs, deliverables and history stay behind. *Import* (or `ranzip project import FILE`) shows what
 the file would make, then makes a **new** project, under another key when the file's is taken. Everything is checked first and nothing
 is written unless all of it is right. Tasks of agents or teams that do not exist here become yours, a missing manager is left out,
 nothing starts a run, and the imported tasks do not start *Task changes* workflows. A file is at most 5 MB. Decision:
@@ -55,7 +55,7 @@ nothing starts a run, and the imported tasks do not start *Task changes* workflo
 | To **Review**, from the drawer | It needs you until you act |
 | **Send back** (Review to *In progress*) with a note | The agent runs again, and the note is in its prompt |
 | To **Done** | Progress is 100. A task under a manager asks like any other change (see below) |
-| Out of *In progress* while a run is going | ZORIX asks first, then stops the run. What the run already produced stays |
+| Out of *In progress* while a run is going | Ranzip asks first, then stops the run. What the run already produced stays |
 | To **In progress** while a task it **waits for** is not Done | The card says *Waiting for OPS-31*; the run starts by itself once it is Done |
 
 A task has **dependencies** on tasks of its own project, with no cycles. The timeline draws them. *Needs you* is never stored: it is read from the task (in Review, a failed run, a run waiting for an
@@ -98,20 +98,20 @@ logged in `design/local-additions.md`.
 ## The command line
 
 ```
-zorix project list [--archived] | create KEY NAME [--manager A] [--due D] [--cost-limit USD] | show KEY | edit KEY … | archive KEY | restore KEY | remove KEY
-zorix project lanes KEY [--set NAME:STATE]…   shows the lanes, or replaces them in this order
-zorix project export KEY [--out FILE] | import FILE [--key K] [--dry-run]
-zorix project ask KEY [PROMPT]       asks the manager to plan, and follows its run
-zorix task list [KEY] [--state S] [--mine] [--needs-you]
-zorix task add KEY TITLE [--assign WHO] [--priority P] [--start D] [--due D] [--after OPS-31] [--state S]
-zorix task show T [--full] | edit T … | comment T TEXT | link T URL | deliver T (--text | --file | --url) | remove T | history KEY|T
-zorix task move T LANE|STATE [--note TEXT] [--stop-run] [--no-wait]    follows the run; exit 3 when it waits for a person
-zorix task restart T [--note TEXT]
-zorix task edit T --repeat "0 9 * * 1" [--timezone Europe/Lisbon]   (--repeat none stops it)
+ranzip project list [--archived] | create KEY NAME [--manager A] [--due D] [--cost-limit USD] | show KEY | edit KEY … | archive KEY | restore KEY | remove KEY
+ranzip project lanes KEY [--set NAME:STATE]…   shows the lanes, or replaces them in this order
+ranzip project export KEY [--out FILE] | import FILE [--key K] [--dry-run]
+ranzip project ask KEY [PROMPT]       asks the manager to plan, and follows its run
+ranzip task list [KEY] [--state S] [--mine] [--needs-you]
+ranzip task add KEY TITLE [--assign WHO] [--priority P] [--start D] [--due D] [--after OPS-31] [--state S]
+ranzip task show T [--full] | edit T … | comment T TEXT | link T URL | deliver T (--text | --file | --url) | remove T | history KEY|T
+ranzip task move T LANE|STATE [--note TEXT] [--stop-run] [--no-wait]    follows the run; exit 3 when it waits for a person
+ranzip task restart T [--note TEXT]
+ranzip task edit T --repeat "0 9 * * 1" [--timezone Europe/Lisbon]   (--repeat none stops it)
 ```
 
 Managing works while the desktop app is open, because it needs no engine. Moving a task to *In progress*, `task restart` and `project ask` start a run, so they need the engine and with it the
-data folder: close the app, or do it there. The app and `zorix serve` keep tasks moving on their own (a finished run sends its task to Review; a task that waited for another starts).
+data folder: close the app, or do it there. The app and `ranzip serve` keep tasks moving on their own (a finished run sends its task to Review; a task that waited for another starts).
 
 ## Persistence
 

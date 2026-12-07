@@ -23,8 +23,8 @@ run or a report; and what a run stored may be exactly what a person needs to see
 - **Small transactions, and a preview.** Runs are handled 200 at a time, each batch in its own immediate transaction, so a pass never holds the
   database for long; `secure_delete` is on, and the log is checkpointed at the end so the removed text does not stay in a file. `preview` counts the
   same rows without changing anything, and the interface and the command line show it before anything is done.
-- **When it runs.** Ten minutes after a program that keeps running starts (the desktop app, `zorix serve`) and then once a day, reading the settings
-  each time; and on demand: `zorix retention show|run [--dry-run]` and the *Compact now* / *Delete now* button, which asks first.
+- **When it runs.** Ten minutes after a program that keeps running starts (the desktop app, `ranzip serve`) and then once a day, reading the settings
+  each time; and on demand: `ranzip retention show|run [--dry-run]` and the *Compact now* / *Delete now* button, which asks first.
 
 ## Consequences
 

@@ -51,7 +51,7 @@ and later modules follow executions through events, with one mechanism ([ADR-000
 Live text and live reasoning (what a model is writing, and thinking, while it is still at it) are **not events**: they are never stored and have no sequence number. It reaches a
 screen through `ExecutionEngine::live()`, pieces may be dropped when a reader is slow, and the stored `execution.model.responded` is the record that replaces
 whatever was drawn. Runs made by an agent record it in the execution (`agent`, `version`, `hash`) and in `execution.created`; evaluation runs carry the metadata
-label `zorix.eval`.
+label `ranzip.eval`.
 
 ## Following an execution
 
@@ -63,7 +63,7 @@ while let Some(event) = events.next().await { /* … */ }     // ends after comp
 The stream replays what is stored after `after_seq`, then follows live, **without gaps or repeats**, even if the
 subscriber falls behind: the in-process bus only wakes subscribers up, and what they emit always comes from the store.
 
-From the terminal: `zorix events <id> --follow`. In the desktop app, the timeline is this stream.
+From the terminal: `ranzip events <id> --follow`. In the desktop app, the timeline is this stream.
 
 ## Guarantees
 

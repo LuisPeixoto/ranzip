@@ -1,6 +1,6 @@
 # Architecture
 
-ZORIX is a desktop platform for orchestrating AI models, tools and (later) agents. **Phase 1 builds the Harness
+Ranzip is a desktop platform for orchestrating AI models, tools and (later) agents. **Phase 1 builds the Harness
 Runtime**: the core that runs one AI-driven activity from request to result under control. Everything later (providers,
 memory, tools over MCP, agents, workflows, tasks, the full interface) is a client or a plug-in of this core.
 
@@ -10,16 +10,16 @@ memory, tools over MCP, agents, workflows, tasks, the full interface) is a clien
 Frontend (Svelte)        Tauri runtime (commands, Channel events)        CLI
         └──────────────────────────┬─────────────────────────────────────┘
                                    ▼
-                          zorix-runtime  ── Engine (ExecutionEngine)
+                          ranzip-runtime  ── Engine (ExecutionEngine)
         ┌────────────┬─────────────┼───────────────┬──────────────┬────────────┐
    Loop + retries   Context     ToolExecutor   PolicyEngine    EventBus     Scheduler
                     Builder     + registry     (grants, limits, (broadcast)  (local)
                                                approvals)
         └────────────┴─────────────┼───────────────┴──────────────┴────────────┘
                                    ▼
-                              zorix-core   (contracts + model, no I/O)
+                              ranzip-core   (contracts + model, no I/O)
                                    ▲
-        zorix-store (SQLite)   zorix-sim (simulated models)   zorix-tools (demo tools)   [Phase 2+: providers, MCP]
+        ranzip-store (SQLite)   ranzip-sim (simulated models)   ranzip-tools (demo tools)   [Phase 2+: providers, MCP]
 ```
 
 - **Rust core** owns every rule that needs consistency or safety. The frontend never decides permissions or state.
@@ -49,7 +49,7 @@ client passes in.
    execution with a specific error and a final event.
 5. Cancellation (`CancellationToken`) is honoured at every await; pause takes effect at the next step boundary.
 
-## Contracts (zorix-core)
+## Contracts (ranzip-core)
 
 Each trait is one responsibility with a reason to exist.
 
@@ -99,16 +99,16 @@ Every step emits an event and a `tracing` span named after the OpenTelemetry Gen
 iterations, tool calls, per-step durations, usage and the result. A `Secret` type and a key-based redaction filter keep
 credentials out of everything that is logged or stored.
 
-The spans can be sent to an OpenTelemetry collector you run (**Settings › General › Telemetry**, or `zorix settings set telemetry.endpoint …`): off by default, `https` or a collector on this computer only, spans of the runtime only, with the model, token counts, cost, tool names and outcomes and never a prompt, an answer or an argument; see [ADR-0046](adr/0046-opentelemetry-export.md).
+The spans can be sent to an OpenTelemetry collector you run (**Settings › General › Telemetry**, or `ranzip settings set telemetry.endpoint …`): off by default, `https` or a collector on this computer only, spans of the runtime only, with the model, token counts, cost, tool names and outcomes and never a prompt, an answer or an argument; see [ADR-0046](adr/0046-opentelemetry-export.md).
 
 ## Cross-platform rules
 
 One code base. Crates other than the desktop shell have no platform code and run their tests on macOS, Windows and Linux
-in CI. The data folder comes from one function (`data_dir()`), overridable with `ZORIX_HOME`. File tools use
+in CI. The data folder comes from one function (`data_dir()`), overridable with `RANZIP_HOME`. File tools use
 `std::path` and are tested with Windows-style inputs. Anything that will need a platform feature later (keychain,
 sandbox) goes behind a trait in its own module.
 
-## Providers (zorix-providers)
+## Providers (ranzip-providers)
 
 The runtime sees one `ModelGateway`. Behind it a **router** resolves `provider/model`, aliases and routes, filters and orders
 candidates, falls back, and records which model answered. One adapter per API family (Anthropic, OpenAI Responses,
@@ -116,116 +116,116 @@ Chat Completions, Ollama, Gemini) sits on a shared HTTP client (HTTPS, size and 
 and streaming parsers. A catalogue knows windows, capabilities and prices; a secret store reads keys when a call is made.
 See [providers](providers.md) and ADR-0009 to ADR-0012.
 
-### Connections (zorix-connect)
+### Connections (ranzip-connect)
 
-`zorix-connect` sits above the providers and owns **getting connected** ([connections](connections.md)). It keeps the accounts of
+`ranzip-connect` sits above the providers and owns **getting connected** ([connections](connections.md)). It keeps the accounts of
 each provider (a table, never a secret), hands the adapters a `SecretStore` that finds the right credential (**a saved account beats
 the environment**) and exchanges what some methods hold for short-lived tokens: a service principal of Entra ID, an AWS profile, single
 sign-on or web identity, a Google service account, a command that prints a key. It also holds the **catalogue of services** (pinned
 by size and SHA-256, updated only on request), the detection of local servers, the approval of a command or a program by the hash of
 what runs, and the one flow that connects to a service from end to end, used by the command line and the app alike. The adapters
-added for it are in `zorix-providers`: Azure, Amazon Bedrock (AWS Signature Version 4 and the event-stream framing, written here
+added for it are in `ranzip-providers`: Azure, Amazon Bedrock (AWS Signature Version 4 and the event-stream framing, written here
 and tested against independent vectors), Vertex AI, LM Studio, vLLM and the Claude Code program. See ADR-0073 to ADR-0080.
 
-## Memory (zorix-memory)
+## Memory (ranzip-memory)
 
 Memory plugs in through the `ContextSource` seam and the tool registry, and nothing in the runtime knows about it. The
-`zorix-memory` crate holds retrieval (keyword, vector, fusion and the relevance gate), the recall that is frozen per
+`ranzip-memory` crate holds retrieval (keyword, vector, fusion and the relevance gate), the recall that is frozen per
 execution, the four context sources, the memory tools, the recorder of past work and the folder indexer; `MemoryStack` is the one
-wiring both the CLI and the desktop use. The store is behind a `MemoryStore` trait in `zorix-core`, implemented on SQLite in
-`zorix-store`, and embeddings are one more method on `ModelGateway`, so any provider can supply them. Token counts are
+wiring both the CLI and the desktop use. The store is behind a `MemoryStore` trait in `ranzip-core`, implemented on SQLite in
+`ranzip-store`, and embeddings are one more method on `ModelGateway`, so any provider can supply them. Token counts are
 calibrated from real usage in the runtime. See [memory](memory.md), [knowledge](knowledge.md) and ADR-0013 to ADR-0017.
 
-## Integrations (zorix-mcp, zorix-integrations, zorix-oauth, zorix-net, zorix-sandbox, zorix-hub)
+## Integrations (ranzip-mcp, ranzip-integrations, ranzip-oauth, ranzip-net, ranzip-sandbox, ranzip-hub)
 
-Everything that reaches outside plugs in through the same `Tool` contract and a registry that can change while ZORIX runs
+Everything that reaches outside plugs in through the same `Tool` contract and a registry that can change while Ranzip runs
 (`unregister`, `replace`, a `generation` counter). A tool carries its **source** (built in, memory, an MCP server, an
 integration, the sandbox) and may describe a call in a sentence for approval cards. An execution **pins** the definition
 and hash of every tool it was offered when it starts, so a server changing a tool cannot change a run in progress.
 
-- **`zorix-mcp`** is the MCP client (both protocol eras, stdio and Streamable HTTP, OAuth) with the manager that supervises
-  servers, pins their tool definitions and registers approved tools; it is also the MCP server behind `zorix mcp serve`.
-- **`zorix-integrations`** holds the native tools and the SSRF-guarded HTTP client they share.
-- **`zorix-net`** is the network guard both of them use: which addresses a request that came from a model, a file or a server may
+- **`ranzip-mcp`** is the MCP client (both protocol eras, stdio and Streamable HTTP, OAuth) with the manager that supervises
+  servers, pins their tool definitions and registers approved tools; it is also the MCP server behind `ranzip mcp serve`.
+- **`ranzip-integrations`** holds the native tools and the SSRF-guarded HTTP client they share.
+- **`ranzip-net`** is the network guard both of them use: which addresses a request that came from a model, a file or a server may
   reach, and how to connect to the address that was checked, so a second DNS answer cannot redirect it. It also holds the **pinned
   download** (a file accepted only with its size and SHA-256) that the Python runtime, the OCR models and skill packages use.
-- **`zorix-oauth`** is what every sign-in shares: PKCE, the loopback answer, token calls under those address rules, and
+- **`ranzip-oauth`** is what every sign-in shares: PKCE, the loopback answer, token calls under those address rules, and
   tokens kept in the keychain and renewed one at a time. MCP and the native integrations build their flows on it.
-- **`zorix-sandbox`** runs JavaScript and Python in WebAssembly.
-- **`zorix-hub`** assembles them once (store, keychain, registry, manager, sandbox) and turns flags such as `--allow-repo` into
+- **`ranzip-sandbox`** runs JavaScript and Python in WebAssembly.
+- **`ranzip-hub`** assembles them once (store, keychain, registry, manager, sandbox) and turns flags such as `--allow-repo` into
   grants; the CLI and the desktop app both use it.
 
 Servers, tool pins and connections are in SQLite (schema 3); secrets only in the keychain. See [MCP](mcp.md),
 [integrations](integrations.md), [sandbox](sandbox.md) and ADR-0018 to ADR-0023.
 
-## Agents (zorix-agents)
+## Agents (ranzip-agents)
 
 An agent is data (a slug and immutable versions of a definition), so the runtime knows nothing about agents beyond a **binding** recorded on the execution
-(agent, version, hash, pinned skills, allowed models) and handed to tools. The `zorix-agents` crate holds the **AgentRunner** (how a version and a request
+(agent, version, hash, pinned skills, allowed models) and handed to tools. The `ranzip-agents` crate holds the **AgentRunner** (how a version and a request
 become a `NewExecution`, with grants, limits and memory that can only narrow), the agent file format and its strict YAML subset, the skill library, importer
-and tools, the evaluator, and the embedded starter agents; `zorix-hub` wires it to the stores and the registry, and the CLI, the desktop and `zorix mcp serve`
+and tools, the evaluator, and the embedded starter agents; `ranzip-hub` wires it to the stores and the registry, and the CLI, the desktop and `ranzip mcp serve`
 call only the hub. The model allow-list lives in the router (`Router::plan` drops candidates outside it) with a runtime check behind it; live text flows from the
 provider adapters through a `TextSink` to a `LiveBus` and `ExecutionEngine::live()`, and is never persisted. See [agents](agents.md), [skills](skills.md),
 [evals](evals.md) and ADR-0024 to ADR-0028.
 
 ## Orchestration
 
-Delegation lives in three places. `zorix-core` holds the pieces with no I/O: the state and triggers, the `DelegationPlanner` port, the request and result types, the `agent:` access family, and
-`Team`. `zorix-runtime` holds the mechanism: intercepting the call, suspending without a worker, waking the parent when its children settle (`reconcile_children`, also run by recovery),
-cascading cancel, the depth and descendant guards, and `tree` and `pending_in_tree` for approvals. `zorix-agents` holds the policy (`AgentPlanner`): who may be asked, grants intersected with the
-parent's, the budget split, the `<available_agents>` index and the starter team. `zorix-hub` registers the tool and wires the planner. See [orchestration](orchestration.md), [teams](teams.md) and ADR-0029 to ADR-0031.
+Delegation lives in three places. `ranzip-core` holds the pieces with no I/O: the state and triggers, the `DelegationPlanner` port, the request and result types, the `agent:` access family, and
+`Team`. `ranzip-runtime` holds the mechanism: intercepting the call, suspending without a worker, waking the parent when its children settle (`reconcile_children`, also run by recovery),
+cascading cancel, the depth and descendant guards, and `tree` and `pending_in_tree` for approvals. `ranzip-agents` holds the policy (`AgentPlanner`): who may be asked, grants intersected with the
+parent's, the budget split, the `<available_agents>` index and the starter team. `ranzip-hub` registers the tool and wires the planner. See [orchestration](orchestration.md), [teams](teams.md) and ADR-0029 to ADR-0031.
 
-## Workflows (zorix-workflows)
+## Workflows (ranzip-workflows)
 
-A workflow is a versioned DAG in `zorix-core` (`workflow.rs`) and `zorix-store` (schema 6). `zorix-workflows` runs it as a client of `ExecutionEngine`: `WorkflowEngine` advances a run one
+A workflow is a versioned DAG in `ranzip-core` (`workflow.rs`) and `ranzip-store` (schema 6). `ranzip-workflows` runs it as a client of `ExecutionEngine`: `WorkflowEngine` advances a run one
 settled step at a time (agents and teams become ordinary executions through the hub; waits for people and timers are records), and `WorkflowHost` fires schedules, starts workflows for
-events, and serves webhooks. It runs in the desktop app or under `zorix serve`. What it cannot depend on it is given: `RunRestrictor`
+events, and serves webhooks. It runs in the desktop app or under `ranzip serve`. What it cannot depend on it is given: `RunRestrictor`
 (the workforce narrows the runs of its workers) and `TaskDesk` (projects make tasks and report what happened to them). A step may start
 another workflow, counted in the same chain. See [workflows](workflows.md).
 
-## Projects (zorix-projects)
+## Projects (ranzip-projects)
 
-Projects, lanes and tasks are records in `zorix-core` (`project.rs`) and `zorix-store` (schemas 7 and 21). `zorix-projects` holds the rules in `ProjectService`: it starts an agent's or a team's task as an
+Projects, lanes and tasks are records in `ranzip-core` (`project.rs`) and `ranzip-store` (schemas 7 and 21). `ranzip-projects` holds the rules in `ProjectService`: it starts an agent's or a team's task as an
 ordinary execution through the hub, reads the run to send the task to Review or mark it failed, holds a run back while a dependency is open, and keeps the history. `reconcile` does that on every
-read and on the workflow host's beat (a `Ticker`), so the command line works with no host and the app or `zorix serve` keeps tasks moving. The `tasks.*` and `task.*` tools are registered with
+read and on the workflow host's beat (a `Ticker`), so the command line works with no host and the app or `ranzip serve` keeps tasks moving. The `tasks.*` and `task.*` tools are registered with
 the native tools. See [projects](projects.md) and ADR-0036 and ADR-0037.
 
-## Workforce (zorix-workforce)
+## Workforce (ranzip-workforce)
 
-Workers, departments, settings, weekly plans and reports and the organisation's history are records in `zorix-core` (`org.rs`) and `zorix-store` (schema 8). `zorix-workforce` holds the rules in
-`WorkforceService`: it computes the figures from projects, executions and evaluations, shapes the runs a worker starts (it implements `zorix_projects::RunShaper`, which `ProjectService` asks before
-starting a task's or a manager's run, and `zorix_workflows::RunRestrictor` for workflows), for agents and for teams hired as workers,
+Workers, departments, settings, weekly plans and reports and the organisation's history are records in `ranzip-core` (`org.rs`) and `ranzip-store` (schema 8). `ranzip-workforce` holds the rules in
+`WorkforceService`: it computes the figures from projects, executions and evaluations, shapes the runs a worker starts (it implements `ranzip_projects::RunShaper`, which `ProjectService` asks before
+starting a task's or a manager's run, and `ranzip_workflows::RunRestrictor` for workflows), for agents and for teams hired as workers,
 imports and exports the org chart, and starts a manager's plan and report. The level itself is applied by the policy engine: `AgentBinding.autonomy` is frozen into the run, and
 `DefaultPolicy` answers `Allow`, `AllowUnattended` or `Suggest` besides `Deny` and `RequireApproval`. A `WorkforceTicker` on the host's beat reads finished plans and reports, runs due schedules and
 records budget notices. See [workforce](workforce.md) and ADR-0038 and ADR-0039.
 
-## The assistant (zorix-assistant)
+## The assistant (ranzip-assistant)
 
-`zorix-core` holds the plan model (`plan.rs`): the closed enum `Operation`, `Plan` and its steps, the canonical hash, the limits, the table of
-sensitivity (`sensitivity`) and the rules of approval (`Plan::decide`, `decide_step`), with the `PlanStore` trait that `zorix-store` implements
-(schema 26). `zorix-assistant` holds what depends on the services: the **catalogue** of what ZORIX can do, the **read tools** (`Platform`, one
+`ranzip-core` holds the plan model (`plan.rs`): the closed enum `Operation`, `Plan` and its steps, the canonical hash, the limits, the table of
+sensitivity (`sensitivity`) and the rules of approval (`Plan::decide`, `decide_step`), with the `PlanStore` trait that `ranzip-store` implements
+(schema 26). `ranzip-assistant` holds what depends on the services: the **catalogue** of what Ranzip can do, the **read tools** (`Platform`, one
 tool per question, bounded and wrapping untrusted text), **`plan.propose`** and its validation, the **executor** that applies an approved plan
 through `Hub`, `WorkflowService`, `ProjectService`, `WorkforceService` and the engine, and the built-in **assistant** (its instructions, fixed tools
 and grants, and the run of one answer in a conversation). The command line, the MCP server and the desktop shell are thin over it. See
 [the assistant](assistant.md), [ADR-0090](adr/0090-the-assistant-and-its-plans.md) and [ADR-0091](adr/0091-the-capability-catalogue.md).
 
-## Work (zorix-work)
+## Work (ranzip-work)
 
-`zorix-core` holds the model (`work.rs`: `Work`, rounds, decisions, activities, the deliverable and the transitions; `envelope.rs`) and the `WorkStore` trait that `zorix-store` implements (schema 27:
-`works`, `work_events`). `zorix-work` is the service: the built-in coordinator and its reserved tools (`work.progress|ask|deliver|lesson`), the rule that decides what comes after a round (`next_step`),
-the ticker that keeps rounds moving in the workflow host, and the lessons that wait in memory. It uses `zorix-tools` (`copy`: the isolated clone, checkpoints, the patch and the delivery),
-`zorix-sandbox` (`exec.run`, `exec.fetch` and the confinement, moved here from `zorix-mcp`), `zorix-integrations` (`web.search`, `web.read`) and the policy of `zorix-runtime` (the envelope's step).
+`ranzip-core` holds the model (`work.rs`: `Work`, rounds, decisions, activities, the deliverable and the transitions; `envelope.rs`) and the `WorkStore` trait that `ranzip-store` implements (schema 27:
+`works`, `work_events`). `ranzip-work` is the service: the built-in coordinator and its reserved tools (`work.progress|ask|deliver|lesson`), the rule that decides what comes after a round (`next_step`),
+the ticker that keeps rounds moving in the workflow host, and the lessons that wait in memory. It uses `ranzip-tools` (`copy`: the isolated clone, checkpoints, the patch and the delivery),
+`ranzip-sandbox` (`exec.run`, `exec.fetch` and the confinement, moved here from `ranzip-mcp`), `ranzip-integrations` (`web.search`, `web.read`) and the policy of `ranzip-runtime` (the envelope's step).
 See [work](work.md) and ADRs [0092](adr/0092-work-and-its-rounds.md) to [0095](adr/0095-looking-things-up-on-the-web.md).
 
-## Quality tooling (zorix-bench, fuzz, zorix-sim)
+## Quality tooling (ranzip-bench, fuzz, ranzip-sim)
 
 Not part of the product, but part of how it is kept honest ([testing](testing.md), ADR-0042):
 
-- **`zorix-sim`** simulates models: scripted turns, streams that are cut, typed failures (`Failure::Kind`), malformed output, and seeded random faults (`Faulty`). The runtime's own tests use it for every model failure they cover.
-- **`FaultyRepository`** (in `zorix-runtime::testing`) wraps any repository and fails the Nth call of a method, before or after the write, so a crash in the middle of a commit can be replayed.
-- **`zorix-bench`** builds the scale data set (10,000 executions, about a million events, 200 agents, 5,000 facts, 50,000 pieces of documents) through the real stores and times the paths a person waits on, against `limits.json`.
+- **`ranzip-sim`** simulates models: scripted turns, streams that are cut, typed failures (`Failure::Kind`), malformed output, and seeded random faults (`Faulty`). The runtime's own tests use it for every model failure they cover.
+- **`FaultyRepository`** (in `ranzip-runtime::testing`) wraps any repository and fails the Nth call of a method, before or after the write, so a crash in the middle of a commit can be replayed.
+- **`ranzip-bench`** builds the scale data set (10,000 executions, about a million events, 200 agents, 5,000 facts, 50,000 pieces of documents) through the real stores and times the paths a person waits on, against `limits.json`.
 - **`fuzz/`** is its own workspace with 14 targets for every parser and for the text that wraps untrusted data, with a committed corpus.
-- **Error reasons.** A typed error is also a `Reason`: a stable code and the values of its sentence (`zorix_core::Coded`). The command line prints the English; the desktop app sends `{code, args, message}` and the interface writes the sentence from its catalogue (ADR-0040).
+- **Error reasons.** A typed error is also a `Reason`: a stable code and the values of its sentence (`ranzip_core::Coded`). The command line prints the English; the desktop app sends `{code, args, message}` and the interface writes the sentence from its catalogue (ADR-0040).
 
 ## What comes next
 

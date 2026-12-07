@@ -10,7 +10,7 @@ hostile content and spending time on large trees.
 ## Decision
 
 - A **root** is a folder (global or tied to a project). The indexer walks it with `.gitignore`, `.ignore`, the global ignore
-  and `.zorixignore`, never follows links, skips hidden files, and has a fixed **deny list** (`.git`, `.env*`, keys,
+  and `.ranzipignore`, never follows links, skips hidden files, and has a fixed **deny list** (`.git`, `.env*`, keys,
   certificates, `.npmrc`, `.netrc`, `credentials*`, `secrets.*`).
 - Files are chosen by an extension allow-list plus include/exclude globs; text must be UTF-8 and not binary. HTML goes
   through a text converter; **PDF** text through `pdf-extract`, one file at a time, with panic isolation, a size and page
@@ -23,7 +23,7 @@ hostile content and spending time on large trees.
 - Limits: 50 roots per tenant, 20k files per root, 2 MB per text file, 2k chunks per file, 200k chunks per tenant.
 - Retrieved chunks are shown to the model as untrusted `<document>` blocks with a citation, and the instructions ask it to
   cite them.
-- Removing a root deletes only ZORIX's index, never the files.
+- Removing a root deletes only Ranzip's index, never the files.
 
 ## Consequences
 

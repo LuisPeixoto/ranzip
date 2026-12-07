@@ -6,23 +6,23 @@ State is saved after every step, so a stopped execution does not have to start a
 
 | Platform | Default folder |
 |---|---|
-| macOS | `~/Library/Application Support/zorix` |
-| Windows | `%APPDATA%\zorix` |
-| Linux | `~/.local/share/zorix` |
+| macOS | `~/Library/Application Support/ranzip` |
+| Windows | `%APPDATA%\ranzip` |
+| Linux | `~/.local/share/ranzip` |
 
-Set `ZORIX_HOME` (or `--home`) to use another folder. Tests, demos and screenshots always do, so they never touch real data.
-`zorix data-dir` prints the folder in use.
+Set `RANZIP_HOME` (or `--home`) to use another folder. Tests, demos and screenshots always do, so they never touch real data.
+`ranzip data-dir` prints the folder in use.
 
 | File | Holds |
 |---|---|
-| `zorix.sqlite` (+ `-wal`, `-shm`) | Executions, events, checkpoints, tool calls, approvals, leases |
+| `ranzip.sqlite` (+ `-wal`, `-shm`) | Executions, events, checkpoints, tool calls, approvals, leases |
 | `notes.json` | The built-in notebook (demo tool). Superseded by memory ([memory](memory.md)), kept for compatibility |
-| `zorix.lock` | The lock that keeps two ZORIX programs from using the folder at once |
+| `ranzip.lock` | The lock that keeps two Ranzip programs from using the folder at once |
 
 ## The database
 
 SQLite through the `ExecutionRepository` trait, in WAL mode so a reader (the CLI looking around) works while the engine
-writes. The schema is numbered (`PRAGMA user_version`); a database written by a *newer* ZORIX is refused rather than
+writes. The schema is numbered (`PRAGMA user_version`); a database written by a *newer* Ranzip is refused rather than
 risked.
 
 | Table | Holds |
@@ -107,7 +107,7 @@ Opening a schema-7 database upgrades it in one transaction; a 0.8 program refuse
 ### The sandbox of a local server (schema 17)
 
 `mcp_servers` has a `sandbox` column (JSON: mode, network, folders), empty for remote servers and for local ones added before, which
-run as before until a person chooses. Every new local server gets one when it is added. The version bump also keeps an older ZORIX,
+run as before until a person chooses. Every new local server gets one when it is added. The version bump also keeps an older Ranzip,
 which would not read the column, from opening data whose servers are meant to be confined: a 0.11 program refuses a schema-17 database.
 
 ### Watched folders (schema 16)
@@ -131,7 +131,7 @@ The two OCR models are files in `models/ocr/` next to the database ([ADR-0048](a
 ### Skill approvals (schema 20)
 
 `skill_approvals` records which version of a skill a person approved the packages of, and by whom. The package files are kept in
-`packages/` next to the database, named by their SHA-256 ([skills](skills.md#packages)); `zorix skill gc` removes the ones no skill
+`packages/` next to the database, named by their SHA-256 ([skills](skills.md#packages)); `ranzip skill gc` removes the ones no skill
 needs. Opening a schema-19 database adds the table; a 0.13 program refuses a schema-20 database.
 
 ### Connections to model providers (schema 22)
@@ -234,7 +234,7 @@ pending. To continue, the loop only needs to ask: *is a call pending? run it. Ot
 
 ## Recovery
 
-`recover()` runs when a program starts (the CLI's `zorix recover` and the desktop app do it for you).
+`recover()` runs when a program starts (the CLI's `ranzip recover` and the desktop app do it for you).
 
 | Found | What happens |
 |---|---|
@@ -252,7 +252,7 @@ A tool that finished before the crash is **not** run again: its result is in the
 A failure of the storage (a full disk, a dropped connection, a process that dies at the wrong moment) leaves a state a restart continues from: every change is one atomic commit, so
 a run is either at the step before the change or after it. This is tested by breaking each commit of a run in turn, before and after it is written, and recovering with a new engine over
 what is stored: the run always completes, and a tool that cannot be repeated safely (not read-only, not idempotent) runs a second time only after a person is asked and says yes. A full
-disk is made with SQLite's own size limit; the error says what to do ("The disk is full, so ZORIX could not save…") and the data is intact when there is room again. A real `kill -9` of the
+disk is made with SQLite's own size limit; the error says what to do ("The disk is full, so Ranzip could not save…") and the data is intact when there is room again. A real `kill -9` of the
 command line during a model call is tested too. Several connections writing at once (the engine and the other stores share the file) lose no update and number every event once.
 
 ## Leases, duplicates and idempotency
@@ -263,14 +263,14 @@ command line during a model call is tested too. Several connections writing at o
   recovery with `sole_owner`, which drops leases a crashed process left behind and takes over at once. Without it,
   recovery waits for those leases to expire.
 - **Create is idempotent.** Sending the same `idempotency_key` for the same tenant returns the same execution and stores
-  nothing new (`zorix run … --idempotency-key invoice-42`).
+  nothing new (`ranzip run … --idempotency-key invoice-42`).
 - **Start is idempotent.** Starting an execution that already started changes nothing.
 - **Approvals once.** An approval can be answered once.
 - **Queues dedupe.** Asking for the same execution to run twice while it waits queues it once.
 
 ## Retention
 
-Off until a number of days is set (**Settings › General › Keep runs**, or `zorix settings set retention.days 90`). A finished run older than that, whose whole
+Off until a number of days is set (**Settings › General › Keep runs**, or `ranzip settings set retention.days 90`). A finished run older than that, whose whole
 tree has finished, is then **compacted** (the default) or **deleted** ([ADR-0044](adr/0044-retention-of-finished-runs.md)):
 
 | | Compact | Delete |
@@ -279,8 +279,8 @@ tree has finished, is then **compacted** (the default) or **deleted** ([ADR-0044
 | The run: request, answer, usage, cost, times | **Kept**, marked `compacted` | Removed, unless a task, a workflow run, a report or an organisation event refers to it (then it is compacted) |
 | The past work recorded from it | Kept | Removed |
 
-Lists and spend figures do not change after a compaction. A pass runs ten minutes after the app or `zorix serve` starts and then once a day, and on demand
-(`zorix retention show` says what a pass would do; `zorix retention run` does it; the Settings card previews it before you save). It handles 200 runs at a
+Lists and spend figures do not change after a compaction. A pass runs ten minutes after the app or `ranzip serve` starts and then once a day, and on demand
+(`ranzip retention show` says what a pass would do; `ranzip retention run` does it; the Settings card previews it before you save). It handles 200 runs at a
 time, so it never holds the database for long. Schema 14 adds the `compacted` flag; a 0.10 program refuses a schema-14 database.
 
 The files a person attached to a run are stored with its request, as text with the name and the size ([ADR-0049](adr/0049-files-attached-to-a-run.md)). **Compacting** a run drops that text and keeps the name, the size and the fact that the file was given
@@ -289,7 +289,7 @@ The files a person attached to a run are stored with its request, as text with t
 ## Deleting runs
 
 A person can delete any finished run: from **Runs** (one, several selected, or *Delete all finished*), from a run's page, or with
-`zorix delete` ([ADR-0086](adr/0086-deleting-what-a-person-chooses.md)). It is not the same as retention's *delete*, which removes rows by age.
+`ranzip delete` ([ADR-0086](adr/0086-deleting-what-a-person-chooses.md)). It is not the same as retention's *delete*, which removes rows by age.
 
 | | |
 |---|---|
@@ -297,7 +297,7 @@ A person can delete any finished run: from **Runs** (one, several selected, or *
 | Kept | A row with the ids of the tree, the state, the times, the usage and cost, the agent or team and the model, so spend and budgets do not change. Deliverables a task took, and memories of an agent, a project or everything |
 | Left whole, with the reason | A run that is still going (*Stop and delete* cancels it first), a sub-run, and a run that a running workflow, a task's run in progress or a report being written still needs |
 
-**Conversations** are deleted the same way, one run at a time, from an agent's *Chat* tab or with `zorix conversation delete`. A
+**Conversations** are deleted the same way, one run at a time, from an agent's *Chat* tab or with `ranzip conversation delete`. A
 person may also ask to forget what was remembered from those runs (the memories they approved while the agent worked), wherever it
 applies.
 
@@ -306,7 +306,7 @@ truncated. Copies elsewhere are out of reach: a backup of the data folder, what 
 
 ## Backups
 
-Copy the data folder while ZORIX is closed. SQLite files are ordinary files.
+Copy the data folder while Ranzip is closed. SQLite files are ordinary files.
 
 ## Limits
 

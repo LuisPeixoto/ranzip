@@ -1,6 +1,6 @@
 # Distribution and releases
 
-ZORIX is one code base for macOS, Windows and Linux. The desktop app is built with Tauri; the command line is a plain Rust binary.
+Ranzip is one code base for macOS, Windows and Linux. The desktop app is built with Tauri; the command line is a plain Rust binary.
 
 ## What a release contains
 
@@ -26,13 +26,13 @@ archives on each system, uploads them to a **draft** GitHub release, and publish
 and publishes it.
 
 `.github/workflows/installers.yml` checks the installers themselves. On a fresh runner of each system it builds the installers (unsigned, as
-a release is), installs each one silently, starts the **installed** app with `ZORIX_SMOKE=1` (it says it has loaded and closes; see
+a release is), installs each one silently, starts the **installed** app with `RANZIP_SMOKE=1` (it says it has loaded and closes; see
 [testing](testing.md#end-to-end-tests)), uninstalls, and checks the program is gone:
 
 | System | What it does |
 |---|---|
-| Linux | `apt install` of the `.deb`, start `/usr/bin/zorix-desktop` under a virtual display, `apt remove` and check no file of the package is left; start the `.AppImage` (it unpacks itself, the runner has no FUSE); read the `.rpm`'s file list and metadata (it cannot be installed on Ubuntu) |
-| macOS | mount the `.dmg`, copy `ZORIX.app` to `/Applications`, start it, remove it |
+| Linux | `apt install` of the `.deb`, start `/usr/bin/ranzip-desktop` under a virtual display, `apt remove` and check no file of the package is left; start the `.AppImage` (it unpacks itself, the runner has no FUSE); read the `.rpm`'s file list and metadata (it cannot be installed on Ubuntu) |
+| macOS | mount the `.dmg`, copy `Ranzip.app` to `/Applications`, start it, remove it |
 | Windows | `msiexec /qn` install of the `.msi`, start, `msiexec /x`, check the program is gone; the same with the NSIS `-setup.exe /S` and its `uninstall.exe /S` |
 
 Run it from the Actions tab (*Installers*, *Run workflow*) on `main` before tagging; it also runs on a tag. It is a launch check: it cannot see
@@ -53,7 +53,7 @@ Cutting a release:
 - [ ] Windows: the `.msi` and the setup `.exe` show SmartScreen's "unknown publisher" and can continue with *More info*, *Run anyway*.
 - [ ] Linux: the `.AppImage` starts on a desktop session; the `.rpm` installs on a Fedora-family system.
 - [ ] After installing over the previous release, the data of the previous release is there (a run, a setting).
-- [ ] After uninstalling, the data folder (`zorix data-dir`) is still there, as the docs promise.
+- [ ] After uninstalling, the data folder (`ranzip data-dir`) is still there, as the docs promise.
 - [ ] `shasum -a 256 -c SHA256SUMS --ignore-missing` passes for what was downloaded.
 - [ ] The command line of the system you are on prints the right `--version`.
 
@@ -89,11 +89,11 @@ by a newer version is never opened by an older one.
 ## Uninstalling
 
 Remove the application with the platform's usual method. To also remove data, delete the data folder
-(`zorix data-dir` prints it).
+(`ranzip data-dir` prints it).
 
 ## Cross-platform rules
 
 - Platform-specific code is kept out of the runtime crates, so they build and test on every system.
 - File tools accept only relative, forward-slash paths and refuse Windows reserved names, so behaviour is the same everywhere.
-- The data folder comes from one function and can be moved with `ZORIX_HOME`.
+- The data folder comes from one function and can be moved with `RANZIP_HOME`.
 - The command line runs its work on a 16 MB stack thread.

@@ -1,6 +1,6 @@
 # Runtime landscape
 
-What existing agent and durable-execution tools do, what ZORIX takes from each, and why the runtime core is built
+What existing agent and durable-execution tools do, what Ranzip takes from each, and why the runtime core is built
 in-house. Researched in November 2026 from the official documentation of each project; items marked *(verify)* came
 from secondary sources or from pages whose date could not be confirmed.
 
@@ -11,7 +11,7 @@ calls, loops, errors and retries, state, interruption and resume, security, and 
 
 ## Comparison
 
-| | Executions and loop | Context | Tool calls | Errors, retries | Persistence | Pause / resume | Security and permissions | Limits for ZORIX |
+| | Executions and loop | Context | Tool calls | Errors, retries | Persistence | Pause / resume | Security and permissions | Limits for Ranzip |
 |---|---|---|---|---|---|---|---|---|
 | **LangGraph** | Graph of nodes; a run is a *thread* advanced in supersteps | State object (reducers) plus message list | Tool nodes; model decides | Retry policy per node | Checkpointer saves state after each step; three durability modes (exit, async, sync) | `interrupt()` pauses; resume with a `Command` value; the node restarts from its beginning | Left to the app | Python/JS. A node that was interrupted re-runs, so side effects must be idempotent. The graph is a workflow concern (Phase 7) |
 | **LangChain** | Agent loop on top of LangGraph | Message history, middleware | Tool decorators, structured output | Model/tool retry middleware | Via LangGraph | Via LangGraph interrupts | Guardrail middleware | Library of integrations more than a runtime. Useful as a catalogue of providers later |
@@ -26,7 +26,7 @@ calls, loops, errors and retries, state, interruption and resume, security, and 
 | **Rig (Rust, 0.4x)** | Agent builder with `max_iterations`; serializable `AgentRun` *(verify)* | Preamble, dynamic context | Typed tools, schema from Rust types | Provider errors | Not a goal | Not a goal | Not a goal | A good provider layer candidate for Phase 2, not a governed runtime |
 | **OpenTelemetry GenAI** | Naming conventions | n/a | `execute_tool` span, `gen_ai.tool.name`, `gen_ai.tool.call.id` | `error.type` | n/a | n/a | Content capture is opt-in | Still marked *development*; names may change |
 
-## What ZORIX takes
+## What Ranzip takes
 
 1. **A checkpoint after every step**, keyed by an execution id (LangGraph, Inngest). Resume continues from the last
    checkpoint; steps that already have a recorded result are not repeated.
@@ -43,7 +43,7 @@ calls, loops, errors and retries, state, interruption and resume, security, and 
 8. **GenAI span names** (OpenTelemetry) emitted through `tracing`, so an OTLP exporter can be added without changing
    the runtime.
 
-## What ZORIX builds itself, and why
+## What Ranzip builds itself, and why
 
 | Component | Reason |
 |---|---|
@@ -53,7 +53,7 @@ calls, loops, errors and retries, state, interruption and resume, security, and 
 | Repository + checkpoints | A desktop app needs an embedded store. SQLite fits; the trait keeps Postgres or Temporal possible |
 | Context builder | The shape of our context (provenance-tagged, budgeted, extensible with memory in Phase 3) is product-specific |
 
-## What ZORIX reuses
+## What Ranzip reuses
 
 `tokio` (async runtime, cancellation tokens through `tokio-util`), `serde`/`serde_json`, `jsonschema` (input and output
 validation), `rusqlite` with bundled SQLite, `tracing`, `clap`, `uuid` (v7 ids), `sha2`, `thiserror`.
