@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Builds the catalogue of model services that ships with ZORIX (crates/zorix-connect/data/services.json) from a public registry
+// Builds the catalogue of model services that ships with Ranzip (crates/ranzip-connect/data/services.json) from a public registry
 // of services and models (MIT licensed), and a manifest with the file's size and SHA-256 that a test checks.
 //
 //   node tools/provider-catalogue.mjs [--from <file|url>] [--check]
 //
 // `--check` rebuilds nothing: it fails when the manifest does not describe the file (size or hash) or when the file is not
-// valid. The conversion keeps only what ZORIX can speak, and lists what it left out with the reason, so nothing disappears
+// valid. The conversion keeps only what Ranzip can speak, and lists what it left out with the reason, so nothing disappears
 // quietly. Prices are US dollars per million tokens; a model with price tiers carries the highest tier, so an estimate is
 // never lower than the bill.
 
@@ -15,8 +15,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const OUT = join(here, "..", "crates", "zorix-connect", "data", "services.json");
-const MANIFEST = join(here, "..", "crates", "zorix-connect", "data", "services.manifest.json");
+const OUT = join(here, "..", "crates", "ranzip-connect", "data", "services.json");
+const MANIFEST = join(here, "..", "crates", "ranzip-connect", "data", "services.manifest.json");
 const DEFAULT_SOURCE = "https://models.dev/api.json";
 
 /** Services whose own SDK hides an OpenAI-compatible address. */
@@ -47,7 +47,7 @@ const OWN_PROTOCOL = {
   gitlab: "gitlab",
 };
 
-/** The services ZORIX already has built in: they keep their kind and their own address. */
+/** The services Ranzip already has built in: they keep their kind and their own address. */
 const BUILT_IN = { anthropic: "anthropic", openai: "openai", google: "gemini" };
 
 /** What a setting's value may look like before it becomes part of an address. */
@@ -109,7 +109,7 @@ function convertService(id, raw, skipped) {
   if (id === "google-vertex") {
     const project = { key: "project", label: "project id", kind: "text", pattern: PATTERNS.project, env: "GOOGLE_VERTEX_PROJECT" };
     const location = { key: "location", label: "location", kind: "text", pattern: PATTERNS.region, env: "GOOGLE_VERTEX_LOCATION" };
-    // The address is made from both by ZORIX; this template only has to name the settings.
+    // The address is made from both by Ranzip; this template only has to name the settings.
     return build("vertex", "https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/endpoints/openapi", { settings: [project, location], key_env: null });
   }
   if (id === "amazon-bedrock") {
@@ -123,7 +123,7 @@ function convertService(id, raw, skipped) {
   if (npm === "@ai-sdk/anthropic") kind = "anthropic-compatible";
   else kind = "openai-chat";
   if (!address) {
-    skipped.push({ id, reason: `it has no address ZORIX knows (${npm || "no sdk named"})` });
+    skipped.push({ id, reason: `it has no address Ranzip knows (${npm || "no sdk named"})` });
     return null;
   }
   const settings = [];
@@ -230,7 +230,7 @@ async function build(source) {
     if (!service) continue;
     service.models = convertModels(service, raw, counts);
     if (service.models.length === 0) {
-      skipped.push({ id, reason: "none of its models is one ZORIX can use" });
+      skipped.push({ id, reason: "none of its models is one Ranzip can use" });
       continue;
     }
     services.push(service);

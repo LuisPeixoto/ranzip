@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Live checks of the integrations (MCP servers, native tools, the sandbox) against real servers, through the real `zorix`
+# Live checks of the integrations (MCP servers, native tools, the sandbox) against real servers, through the real `ranzip`
 # command line in a throwaway data folder. Nothing here uses your accounts or your keychain: only servers that need no
 # sign-in, and public data. Run it with `tools/live-tests.sh integrations`.
 #
@@ -9,14 +9,14 @@
 #   Python                        downloaded and checked, then a program is run in the sandbox
 #
 # Remote servers that need OAuth, and Jira, Slack, Discord and Postgres, are only tried with connections you have stored for
-# ZORIX yourself (`zorix connect add …`, `zorix mcp login …`); this script never makes one for you.
+# Ranzip yourself (`ranzip connect add …`, `ranzip mcp login …`); this script never makes one for you.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 pass=0; fail=0; skipped=0
@@ -28,7 +28,7 @@ run() { OUT="$("$@" 2>&1)"; RC=$?; }
 
 # What the newest tool call returned, from the record the run left (the model's last words say nothing about it).
 last_result() {
-  python3 - "$ZORIX_HOME/zorix.sqlite" <<'PY'
+  python3 - "$RANZIP_HOME/ranzip.sqlite" <<'PY'
 import json, sqlite3, sys
 row = sqlite3.connect(sys.argv[1]).execute("select doc from tool_calls order by rowid desc limit 1").fetchone()
 print(json.dumps(json.loads(row[0]).get("result")) if row else "")
@@ -68,9 +68,9 @@ if command -v npx >/dev/null 2>&1; then
   if [ $RC -eq 0 ] && echo "$OUT" | grep -q "echo"; then
     ok "server-everything started through npx and listed its tools"
     run "$Z" mcp review everything --approve-all
-    model="$(script everything '[{"call": {"calls": [{"tool": "mcp.everything.echo", "arguments": {"message": "ping from zorix"}}]}}, {"say": "Done."}]')"
+    model="$(script everything '[{"call": {"calls": [{"tool": "mcp.everything.echo", "arguments": {"message": "ping from ranzip"}}]}}, {"say": "Done."}]')"
     run "$Z" run "echo" --model "$model" --allow "mcp.everything.*" --approve yes
-    last_result | grep -q "ping from zorix" && ok "echo came back through the server" || bad "echo" "$OUT"
+    last_result | grep -q "ping from ranzip" && ok "echo came back through the server" || bad "echo" "$OUT"
   else
     bad "server-everything" "$OUT"
   fi
@@ -122,7 +122,7 @@ else
 fi
 
 echo "== needs your own accounts"
-skip "OAuth servers, Jira, Slack, Discord and Postgres: store a connection for ZORIX yourself and run its tests by hand"
+skip "OAuth servers, Jira, Slack, Discord and Postgres: store a connection for Ranzip yourself and run its tests by hand"
 
 echo
 echo "$pass passed, $fail failed, $skipped skipped"

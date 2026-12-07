@@ -3,7 +3,7 @@
 #
 #   tools/live-memory.sh            all of it (ocr, watch, attach, telemetry)
 #   tools/live-memory.sh ocr        scanned PDFs: downloads the two real models (about 12 MB) from their real address, checks them, reads a
-#                                   picture of text and finds the words (set ZORIX_OCR_OFFLINE=1 to skip the download)
+#                                   picture of text and finds the words (set RANZIP_OCR_OFFLINE=1 to skip the download)
 #   tools/live-memory.sh watch      a watched folder is read again by itself after a file changes
 #   tools/live-memory.sh attach     a file is given to a run, a private one is refused, and (only if Ollama already runs, never started
 #                                   here) a real local model answers from the file
@@ -14,8 +14,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 which="${1:-all}"
-cargo build -q -p zorix-cli
-ZORIX="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli
+RANZIP="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
 HOME_DIR="$WORK/home"
 PIDS=()
@@ -24,7 +24,7 @@ cleanup() {
   rm -rf "$WORK"
 }
 trap cleanup EXIT
-z() { "$ZORIX" --home "$HOME_DIR" "$@"; }
+z() { "$RANZIP" --home "$HOME_DIR" "$@"; }
 say() { printf '\n== %s\n' "$*"; }
 fail() { printf 'FAILED: %s\n' "$*" >&2; exit 1; }
 
@@ -53,9 +53,9 @@ PY
 
 ocr() {
   say "reading scans"
-  if [ "${ZORIX_OCR_OFFLINE:-}" = 1 ]; then echo "skipped (ZORIX_OCR_OFFLINE=1)"; return; fi
+  if [ "${RANZIP_OCR_OFFLINE:-}" = 1 ]; then echo "skipped (RANZIP_OCR_OFFLINE=1)"; return; fi
   mkdir -p "$WORK/scans"
-  make_scan crates/zorix-memory/tests/fixtures/scan-page.jpg 800 170 "$WORK/scans/invoice.pdf"
+  make_scan crates/ranzip-memory/tests/fixtures/scan-page.jpg 800 170 "$WORK/scans/invoice.pdf"
   z knowledge add "$WORK/scans" >/dev/null 2>"$WORK/add.txt" || { cat "$WORK/add.txt"; fail "knowledge add"; }
   z knowledge files "$WORK/scans" --failed | tee "$WORK/files.txt"
   grep -q "it is a scan" "$WORK/files.txt" || fail "a scan should be left out with its reason while reading scans is off"
@@ -83,7 +83,7 @@ watch() {
   echo "The platform team deploys on Thursdays." > "$WORK/watched/handbook.md"
   z knowledge add "$WORK/watched" --watch >/dev/null 2>&1
   # The program itself is started in the background (not the shell function that wraps it), so that the trap kills the process and not just a subshell.
-  "$ZORIX" --home "$HOME_DIR" knowledge watch >"$WORK/watch.out" 2>&1 &
+  "$RANZIP" --home "$HOME_DIR" knowledge watch >"$WORK/watch.out" 2>&1 &
   PIDS+=("$!"); disown "$!"
   sleep 4
   echo "The zebracorn migration happens on Friday." > "$WORK/watched/second.md"
@@ -112,7 +112,7 @@ print("ok: kept with the run, secret removed")'
   grep -q "cannot be attached" "$WORK/refused.txt" || fail "the refusal does not say why"
   echo "ok: a private name is refused: $(head -1 "$WORK/refused.txt")"
   if curl -fsS -m 3 "${OLLAMA_HOST:-http://localhost:11434}/api/tags" >/dev/null 2>&1; then
-    model="${ZORIX_LIVE_OLLAMA_MODEL:-qwen3:1.7b}"
+    model="${RANZIP_LIVE_OLLAMA_MODEL:-qwen3:1.7b}"
     if curl -fsS -m 3 "${OLLAMA_HOST:-http://localhost:11434}/api/tags" | grep -q "\"${model%%:*}"; then
       answer="$(z run "What is the codeword in the attached file? Answer with the codeword only." --attach "$WORK/attach/plan.md" --model "ollama/$model" 2>/dev/null || true)"
       echo "ollama said: $answer"

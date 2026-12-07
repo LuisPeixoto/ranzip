@@ -24,13 +24,13 @@ const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^
 
 let failures = 0;
 for (const scenario of scenarios) {
-  const home = mkdtempSync(join(tmpdir(), "zorix-e2e-"));
+  const home = mkdtempSync(join(tmpdir(), "ranzip-e2e-"));
   // A scenario may fill the data folder with the command line before the app opens it.
   scenario.setup?.(home);
   // The driver starts the app, so the app inherits the driver's environment: a throwaway data folder, never the person's own,
   // and keys from the environment only, never the keychain of whoever runs this.
   const driver = spawn("tauri-driver", [...(nativeDriver ? ["--native-driver", nativeDriver] : []), "--port", String(PORT)], {
-    env: { ...process.env, ZORIX_HOME: home, ZORIX_SECRETS: "env" },
+    env: { ...process.env, RANZIP_HOME: home, RANZIP_SECRETS: "env" },
     stdio: ["ignore", "inherit", "inherit"],
   });
   let session;

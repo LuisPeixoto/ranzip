@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks of what Phase 14 added that need the network or a container, through the real `zorix` command line in a throwaway data
+# Checks of what Phase 14 added that need the network or a container, through the real `ranzip` command line in a throwaway data
 # folder: a skill's packages are locked against the real Python Package Index and npm registry, approved (fetched and checked) and
 # run in the sandbox, a package with native code runs in a container (when Docker or Podman runs), and a changed file is refused.
 # Nothing here uses your accounts, your keychain or your data folder. Run it with `tools/live-tests.sh phase14`.
@@ -7,10 +7,10 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 command -v sqlite3 >/dev/null || { echo "this needs the sqlite3 program" >&2; exit 1; }
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 pass=0; fail=0
@@ -30,7 +30,7 @@ skill() {
 }
 
 # The record of the newest run's skill call (events carry no tool output, the record does).
-record() { sqlite3 "$ZORIX_HOME/zorix.sqlite" "select doc from tool_calls where execution_id = '$(newest)'"; }
+record() { sqlite3 "$RANZIP_HOME/ranzip.sqlite" "select doc from tool_calls where execution_id = '$(newest)'"; }
 
 # Run script $2 of skill $1 through an agent that has it; the call's record is left in OUT.
 use() {
@@ -66,7 +66,7 @@ if add_skill pure; then
   use pure b.js
   if has "plain true false"; then ok "the npm module is imported by name in the sandbox"; else bad "javascript run" "$OUT"; fi
   # Package files are kept by their SHA-256. Change every one: whichever a script uses is checked again.
-  for file in "$ZORIX_HOME"/packages/*; do printf 'x' >>"$file"; done
+  for file in "$RANZIP_HOME"/packages/*; do printf 'x' >>"$file"; done
   use pure a.py
   if has "is not here or has changed"; then ok "a changed package file is refused: $(sed 's/.*"error":"\([^"]\{0,80\}\).*/\1/' <<<"$OUT")"; else bad "a changed package file still ran" "$OUT"; fi
 fi

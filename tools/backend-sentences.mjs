@@ -14,7 +14,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(root, "apps/desktop/src/lib/i18n/backend.en.ts");
 
 /** The command line, the benchmarks and the simulator say nothing the desktop app shows. */
-const LEFT_OUT = new Set(["zorix-cli", "zorix-bench", "zorix-sim"]);
+const LEFT_OUT = new Set(["ranzip-cli", "ranzip-bench", "ranzip-sim"]);
 
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
@@ -37,17 +37,17 @@ export function catalogueTexts({ named = false } = {}) {
   const names = []; // what names or describes something made from a template, which is limited in length
   const read = (path) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "\n");
   const out = [];
-  for (const entry of JSON.parse(read("crates/zorix-mcp/catalog.json")).entries) {
+  for (const entry of JSON.parse(read("crates/ranzip-mcp/catalog.json")).entries) {
     out.push(entry.summary, entry.notes, entry.requires, entry.token_help, entry.category, entry.name.includes(" ") ? entry.name : null);
     for (const field of [...(entry.transport?.inputs ?? []), ...(entry.transport?.env ?? [])]) out.push(field.label);
   }
-  for (const file of readdirSync(join(root, "crates/zorix-workflows/starters")).sort()) {
-    const { workflow } = JSON.parse(read(`crates/zorix-workflows/starters/${file}`));
+  for (const file of readdirSync(join(root, "crates/ranzip-workflows/starters")).sort()) {
+    const { workflow } = JSON.parse(read(`crates/ranzip-workflows/starters/${file}`));
     out.push(workflow.name, workflow.description, workflow.group);
     names.push({ field: "name", text: workflow.name }, { field: "description", text: workflow.description });
   }
-  for (const id of readdirSync(join(root, "crates/zorix-agents/starters")).sort()) {
-    const header = read(`crates/zorix-agents/starters/${id}/agent.md`).split("\n---")[0];
+  for (const id of readdirSync(join(root, "crates/ranzip-agents/starters")).sort()) {
+    const header = read(`crates/ranzip-agents/starters/${id}/agent.md`).split("\n---")[0];
     for (const field of ["name", "description"]) {
       const found = new RegExp(`^${field}: "((?:[^"\\\\]|\\\\.)*)"$`, "m").exec(header);
       if (found) {
@@ -56,7 +56,7 @@ export function catalogueTexts({ named = false } = {}) {
       }
     }
   }
-  const starters = literals(read("crates/zorix-agents/src/starters.rs"));
+  const starters = literals(read("crates/ranzip-agents/src/starters.rs"));
   for (const literal of starters) {
     const field = /\b(name|description):\s*$/.exec(literal.before)?.[1];
     if (field) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks of what Phase 16 added, through the real `zorix` command line in a throwaway data folder: an agent that learns from what a
-# person types (and keeps what may come from outside waiting), the memory graph, what an agent may do without asking (against ZORIX's
+# Checks of what Phase 16 added, through the real `ranzip` command line in a throwaway data folder: an agent that learns from what a
+# person types (and keeps what may come from outside waiting), the memory graph, what an agent may do without asking (against Ranzip's
 # own MCP server), deleting for good, removing providers, and making, copying and picturing agents. The model is a small server on
 # this computer that answers as it is told to, so nothing leaves the machine, nothing is paid for and your own data, accounts and
 # keychain are never touched. It needs python3. Run it with `tools/live-tests.sh phase16`.
@@ -9,11 +9,11 @@ cd "$(dirname "$0")/.."
 
 command -v python3 >/dev/null || { echo "this needs python3" >&2; exit 1; }
 command -v script >/dev/null || { echo "this needs the script program, to type as a person" >&2; exit 1; }
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
 WORK="$(cd "$WORK" && pwd -P)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 SERVER=""
 cleanup() { [ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null; rm -rf "${WORK:?}"; }
 trap cleanup EXIT
@@ -34,7 +34,7 @@ check() {
 json() { "$Z" --json "$@" 2>/dev/null | tail -1; }
 pick() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 newest() { "$Z" --json list 2>/dev/null | tail -1 | pick 'd[0]["id"]'; }
-# Run `zorix …` with a terminal on standard input, which is what tells it a person typed.
+# Run `ranzip …` with a terminal on standard input, which is what tells it a person typed.
 typed() {
   if script --version >/dev/null 2>&1; then
     script -qec "$(printf '%q ' "$Z" "$@")" /dev/null </dev/null >"$WORK/typed.log" 2>&1
@@ -91,8 +91,8 @@ disown "$SERVER"
 for _ in $(seq 1 100); do [ -s "$WORK/port" ] && break; perl -e 'select(undef,undef,undef,0.1)'; done
 PORT="$(cat "$WORK/port")"
 [ -n "$PORT" ] || { echo "the local model did not start" >&2; exit 1; }
-mkdir -p "$ZORIX_HOME"
-cat >"$ZORIX_HOME/providers.toml" <<EOF
+mkdir -p "$RANZIP_HOME"
+cat >"$RANZIP_HOME/providers.toml" <<EOF
 [[provider]]
 name = "local-test"
 kind = "openai-chat"
@@ -141,9 +141,9 @@ check "the graph is drawn as an outline" 0 "agent helper" "$Z" memory graph
 OUT="$(json memory graph helper)"
 if python3 -c 'import json,sys; g=json.loads(sys.argv[1]); k={n["kind"] for n in g["nodes"]}; e={x["kind"] for x in g["edges"]}; sys.exit(0 if {"agent","subject","memory","conversation"}<=k and "learned_in" in e else 1)' "$OUT"; then ok "it holds the agent, subjects, memories and where they were learned"; else bad "graph" "$OUT"; fi
 
-echo "== what an agent may do without asking, with ZORIX's own MCP server"
+echo "== what an agent may do without asking, with Ranzip's own MCP server"
 "$Z" memory add "Releases happen on Thursdays." >/dev/null 2>&1
-"$Z" mcp add self --command "$Z" --arg --home --arg "$ZORIX_HOME" --arg mcp --arg serve --set ZORIX_SECRETS=env >/dev/null 2>&1
+"$Z" mcp add self --command "$Z" --arg --home --arg "$RANZIP_HOME" --arg mcp --arg serve --set RANZIP_SECRETS=env >/dev/null 2>&1
 "$Z" mcp sandbox self --mode off >/dev/null 2>&1
 check "the server is turned on" 0 "" "$Z" mcp enable self --yes
 check "its tools are listed" 0 "memory.search" "$Z" mcp tools self
@@ -173,9 +173,9 @@ MARK="marker-$$-$RANDOM-phase16"
 printf '[{"say":"%s answered"}]' "$MARK" >"$WORK/mark.json"
 check "a run with a mark in it" 0 "" "$Z" run "remember $MARK" --model "script:$WORK/mark.json" --conversation marked
 ID="$(newest)"
-grep -qa "$MARK" "$ZORIX_HOME"/zorix.sqlite* && ok "the mark is in the database" || bad "mark not stored"
+grep -qa "$MARK" "$RANZIP_HOME"/ranzip.sqlite* && ok "the mark is in the database" || bad "mark not stored"
 check "the run is deleted" 0 "" "$Z" delete "$ID"
-if grep -qa "$MARK" "$ZORIX_HOME"/zorix.sqlite*; then bad "the mark is still in the database or its journal"; else ok "no trace of it is left in the database or its journal"; fi
+if grep -qa "$MARK" "$RANZIP_HOME"/ranzip.sqlite*; then bad "the mark is still in the database or its journal"; else ok "no trace of it is left in the database or its journal"; fi
 run "$Z" show "$ID"
 if has "Deleted" && ! has "$MARK"; then ok "what is left says it was deleted, and nothing of what it said"; else bad "show after delete" "$OUT"; fi
 printf '[{"say":"one"}]' >"$WORK/one.json"

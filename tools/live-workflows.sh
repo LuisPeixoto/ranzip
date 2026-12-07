@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Checks of workflows through the real `zorix` command line in a throwaway data folder. Nothing here uses your accounts, your
+# Checks of workflows through the real `ranzip` command line in a throwaway data folder. Nothing here uses your accounts, your
 # keychain or your data folder, and every model is the built-in demo. Run it with `tools/live-tests.sh workflows`.
 #
 #   scripted   always: a workflow imports, publishes and runs; an agent step feeds an approval that stops the run; the answer must
 #              be given and resumes it; a refusal fails the run; a test run asks before an action; a message that runs without
-#              asking needs a confirmation when publishing; versions diff and roll back; and `zorix serve` receives a webhook
+#              asking needs a confirmation when publishing; versions diff and roll back; and `ranzip serve` receives a webhook
 #              (wrong secret 404, wrong signature 401, right one starts a run, a body over 1 MB is refused 413).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 SERVE_PID=""
 trap '[ -n "$SERVE_PID" ] && kill "$SERVE_PID" 2>/dev/null; rm -rf "${WORK:?}"' EXIT
 
@@ -27,7 +27,7 @@ wait_id() { "$Z" --json workflow waits 2>/dev/null | python3 -c 'import json,sys
 
 cat > "$WORK/flow.workflow.json" <<'JSON'
 {
-  "zorix": "workflow/1",
+  "ranzip": "workflow/1",
   "slug": "flow",
   "workflow": {
     "name": "Flow",
@@ -65,7 +65,7 @@ if [ $RC -eq 1 ] && has "Refused by"; then ok "refusing failed the run (exit 1) 
 echo "== a message that runs without asking needs a confirmation when publishing"
 cat > "$WORK/notify.workflow.json" <<'JSON'
 {
-  "zorix": "workflow/1",
+  "ranzip": "workflow/1",
   "slug": "notify",
   "workflow": {
     "name": "Notify",
@@ -98,7 +98,7 @@ if [ $RC -eq 0 ] && has "Published v3"; then ok "rolling back published v1 again
 echo "== serve: schedules, events and a webhook"
 cat > "$WORK/hook.workflow.json" <<'JSON'
 {
-  "zorix": "workflow/1",
+  "ranzip": "workflow/1",
   "slug": "hook",
   "workflow": {
     "name": "Hook",

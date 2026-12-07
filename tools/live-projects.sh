@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Checks of projects through the real `zorix` command line in a throwaway data folder. Nothing here uses your accounts, your
+# Checks of projects through the real `ranzip` command line in a throwaway data folder. Nothing here uses your accounts, your
 # keychain or your data folder, and every model is the built-in demo. Run it with `tools/live-tests.sh projects`.
 #
 #   scripted   always: a task given to an agent runs when it moves to In progress and lands in Review with its answer as a
-#              deliverable; a task that depends on another waits, and `zorix serve` starts it once the first is done; a cycle
+#              deliverable; a task that depends on another waits, and `ranzip serve` starts it once the first is done; a cycle
 #              is refused; a task with a person's name starts nothing; comments, links and deliverables are recorded in the
 #              history; the manager can be asked; and the output is the same facts as JSON.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build -q -p zorix-cli || { echo "could not build zorix" >&2; exit 1; }
-Z="$PWD/target/debug/zorix"
+cargo build -q -p ranzip-cli || { echo "could not build ranzip" >&2; exit 1; }
+Z="$PWD/target/debug/ranzip"
 WORK="$(mktemp -d)"
-export ZORIX_HOME="$WORK/home" ZORIX_SECRETS=env ZORIX_TEST_SECRETS_FILE="$WORK/secrets.json"
+export RANZIP_HOME="$WORK/home" RANZIP_SECRETS=env RANZIP_TEST_SECRETS_FILE="$WORK/secrets.json"
 SERVE_PID=""
 trap '[ -n "$SERVE_PID" ] && kill "$SERVE_PID" 2>/dev/null; rm -rf "${WORK:?}"' EXIT
 
