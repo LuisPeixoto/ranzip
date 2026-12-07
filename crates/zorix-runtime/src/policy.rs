@@ -2,6 +2,11 @@
 //!
 //! Order of decisions for a tool call: forbidden actions, explicit deny rules, environment restrictions, grants, then
 //! approval requirements. Anything not allowed explicitly is denied.
+//!
+//! A run that belongs to a piece of work carries the envelope a person approved for it (ADR-0093). Inside the envelope, a call that
+//! only the default would hold for a person runs without asking. Nothing else loosens: a tool a person must approve, a tool that reaches
+//! outside the computer, an agent's own list of what it always asks, a worker's list, an explicit rule, a level that only suggests, and
+//! every denial stay as they were.
 
 use serde::{Deserialize, Serialize};
 use zorix_core::{
@@ -106,14 +111,25 @@ struct Call<'a> {
     /// A call that changes something outside ZORIX's own records, or that the default holds, is what a level governs.
     /// Asking another agent (`agents.delegate`) only hands work over, so it is left to the run's own limits.
     governed: bool,
+    /// The envelope of the work covers this very call, and nothing about the tool keeps it for a person: what the default holds is let
+    /// through. Only [`Call::by_default`] looks at this, so every reason to ask that is not "the default holds it" stays.
+    enveloped: bool,
 }
 
 impl<'a> Call<'a> {
-    fn new(policy: &Policy, tool: &'a ToolSpec) -> Self {
+    /// `covered` says the run's envelope covers this call.
+    fn new(policy: &Policy, tool: &'a ToolSpec, covered: bool) -> Self {
         let held = tool.requires_approval
             || (policy.approve_destructive && tool.annotations.destructive && !tool.annotations.read_only);
         let changes = !tool.annotations.read_only && (tool.annotations.destructive || tool.annotations.open_world);
-        Self { tool, held, governed: (changes || held) && tool.id != zorix_core::delegation::TOOL }
+        // The flag alone, so a tool that forgot to ask on every call still never runs unattended because of an envelope.
+        let person_only = tool.approval_by_person_only;
+        Self {
+            tool,
+            held,
+            governed: (changes || held) && tool.id != zorix_core::delegation::TOOL,
+            enveloped: covered && !person_only && !tool.annotations.open_world,
+        }
     }
 
     fn held_reason(&self) -> String {
@@ -135,7 +151,16 @@ impl<'a> Call<'a> {
 
     /// With no level at all.
     fn by_default(&self) -> PolicyDecision {
-        if self.held { self.ask(self.held_reason()) } else { PolicyDecision::Allow }
+        match (self.held, self.enveloped) {
+            (false, _) => PolicyDecision::Allow,
+            (true, false) => self.ask(self.held_reason()),
+            (true, true) => PolicyDecision::AllowUnattended {
+                reason: format!(
+                    "{} ran without asking: it is inside the envelope a person approved for this work.",
+                    self.tool.id
+                ),
+            },
+        }
     }
 
     /// The answer of one set of permissions, together with the worker's level when the workforce started the run.
@@ -255,7 +280,8 @@ impl PolicyEngine for DefaultPolicy {
             return deny(reason);
         }
         let rule_asks = self.policy.rules.iter().find(|r| r.effect == Effect::RequireApproval && r.matches(&tool.id));
-        let call = Call::new(&self.policy, tool);
+        let covered = request.execution.envelope.as_ref().is_some_and(|e| e.covers_call(&tool.id, request.arguments));
+        let call = Call::new(&self.policy, tool, covered);
 
         // The run's own permissions, and each of those that bound it, is asked as if it were alone with the worker's level;
         // the strictest answer wins, so nothing is freer than any of them (ADR-0039, ADR-0083).
@@ -868,5 +894,203 @@ mod tests {
         exec.agent.as_mut().unwrap().autonomy =
             Some(Autonomy { hold_default: true, ..Autonomy::new(AutonomyLevel::Full) });
         assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Ask);
+    }
+
+    // ---- The envelope of a piece of work (ADR-0093) ------------------------------------------------------------------
+
+    use zorix_core::Envelope;
+
+    fn envelope() -> Envelope {
+        Envelope {
+            max_cost_micros: 1_000_000,
+            max_active_minutes: 30,
+            max_rounds: 3,
+            max_agents: 2,
+            agents: vec!["forge".into()],
+            access: vec!["read:*".into()],
+            commands: vec![vec!["cargo".into(), "test".into()]],
+            hosts: vec![],
+            disk_mb: 512,
+        }
+    }
+
+    /// A run of an agent at `level` (with what it always asks about) inside the envelope, with grants for everything.
+    fn working(level: PermissionLevel, always_ask: &[&str]) -> Execution {
+        let mut exec = with_level(AutonomyLevel::Ask, &[]);
+        let binding = exec.agent.as_mut().unwrap();
+        binding.autonomy = None;
+        binding.permissions = Some(zorix_core::AgentPermissions {
+            level,
+            always_ask: always_ask.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
+        });
+        exec.envelope = Some(envelope());
+        exec
+    }
+
+    fn decide_with(
+        policy: &DefaultPolicy,
+        execution: &Execution,
+        tool: &ToolSpec,
+        arguments: &Value,
+    ) -> PolicyDecision {
+        policy.evaluate_tool_call(&PolicyRequest { execution, tool, arguments })
+    }
+
+    /// A write the envelope may let through: the file tool of a piece of work.
+    fn lifted_write() -> ToolSpec {
+        let mut spec = default_held();
+        spec.id = "workspace.write".into();
+        spec
+    }
+
+    fn exec_tool() -> ToolSpec {
+        let mut spec = ToolSpec::new(zorix_core::EXEC_TOOL, "Run", "runs a command", json!({"type": "object"}));
+        spec.annotations =
+            ToolAnnotations { read_only: false, destructive: true, idempotent: false, open_world: false };
+        spec.requires_approval = true;
+        spec
+    }
+
+    #[test]
+    fn inside_the_envelope_what_only_the_default_holds_runs_without_asking_and_outside_it_still_asks() {
+        let policy = DefaultPolicy::default();
+        let inside = working(PermissionLevel::Careful, &[]);
+        let mut outside = working(PermissionLevel::Careful, &[]);
+        outside.envelope = None;
+        for tool in [lifted_write(), asks_by_itself()] {
+            assert_eq!(kind(decide(&policy, &inside, &tool)), Kind::Unattended, "{} inside", tool.id);
+            assert_eq!(kind(decide(&policy, &outside, &tool)), Kind::Ask, "{} outside", tool.id);
+        }
+        assert_eq!(kind(decide(&policy, &inside, &reader())), Kind::Allow, "a read was never held");
+        let PolicyDecision::AllowUnattended { reason } = decide(&policy, &inside, &lifted_write()) else { panic!() };
+        assert!(reason.contains("envelope"), "the record says why it ran unattended: {reason}");
+    }
+
+    #[test]
+    fn a_tool_the_envelope_does_not_list_still_asks_even_when_nothing_else_holds_it_back() {
+        let policy = DefaultPolicy::default();
+        let exec = working(PermissionLevel::Careful, &[]);
+        // `files.write` is a held tool like any other, but the envelope never named it, so a tool added later asks until it is decided.
+        assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Ask);
+        let mut unknown = asks_by_itself();
+        unknown.id = "something.new".into();
+        assert_eq!(kind(decide(&policy, &exec, &unknown)), Kind::Ask);
+        assert_eq!(kind(decide(&policy, &exec, &lifted_write())), Kind::Unattended);
+    }
+
+    #[test]
+    fn a_command_runs_unattended_only_when_the_envelope_names_it() {
+        let policy = DefaultPolicy::default();
+        let exec = working(PermissionLevel::Careful, &[]);
+        let run = |program: &str, args: &[&str]| {
+            decide_with(&policy, &exec, &exec_tool(), &json!({"program": program, "args": args}))
+        };
+        assert_eq!(kind(run("cargo", &["test", "--lib"])), Kind::Unattended);
+        for (program, args) in [
+            ("cargo", vec!["publish"]),
+            ("cargo", vec![]),
+            ("sh", vec!["-c", "cargo test"]),
+            ("/usr/bin/cargo", vec!["test"]),
+            ("git", vec!["push"]),
+            ("node", vec!["-e", "1"]),
+        ] {
+            assert_eq!(kind(run(program, &args)), Kind::Ask, "{program} {args:?}");
+        }
+        for arguments in [
+            Value::Null,
+            json!({}),
+            json!({"program": 7}),
+            json!({"program": "cargo", "args": "test"}),
+            json!({"program": "cargo", "args": ["test"], "shell": true}),
+        ] {
+            assert_eq!(kind(decide_with(&policy, &exec, &exec_tool(), &arguments)), Kind::Ask, "{arguments}");
+        }
+    }
+
+    #[test]
+    fn nothing_that_is_not_the_default_holding_a_call_is_loosened_by_an_envelope() {
+        let policy = DefaultPolicy::default();
+        // A tool only a person may approve, and one that reaches outside, ask inside the envelope too.
+        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &person_only())), Kind::Ask);
+        let mut outside_world = lifted_write();
+        outside_world.annotations.open_world = true;
+        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &outside_world)), Kind::Ask);
+        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Trusted, &[]), &person_only())), Kind::Ask);
+        // What an agent always asks about, and an agent that only suggests.
+        assert_eq!(
+            kind(decide(&policy, &working(PermissionLevel::Careful, &["workspace.write"]), &lifted_write())),
+            Kind::Ask
+        );
+        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Suggest, &[]), &lifted_write())), Kind::Suggest);
+        // A worker's level and the list it always asks about.
+        let mut worker = working(PermissionLevel::Careful, &[]);
+        worker.agent.as_mut().unwrap().autonomy = Some(Autonomy::new(AutonomyLevel::Ask));
+        assert_eq!(kind(decide(&policy, &worker, &lifted_write())), Kind::Ask);
+        worker.agent.as_mut().unwrap().autonomy =
+            Some(Autonomy { still_ask: vec!["write:*".into()], ..Autonomy::new(AutonomyLevel::Full) });
+        assert_eq!(kind(decide(&policy, &worker, &lifted_write())), Kind::Ask);
+        // An explicit rule is a floor.
+        let ruled = DefaultPolicy::new(Policy {
+            rules: vec![Rule {
+                tool: "workspace.*".into(),
+                effect: Effect::RequireApproval,
+                reason: Some("by rule".into()),
+            }],
+            ..Policy::default()
+        });
+        assert_eq!(kind(decide(&ruled, &working(PermissionLevel::Careful, &[]), &lifted_write())), Kind::Ask);
+    }
+
+    #[test]
+    fn a_level_above_still_bounds_a_run_inside_the_envelope() {
+        // A child of a run that always asks about a tool asks about it too, whatever the envelope says.
+        let policy = DefaultPolicy::default();
+        let mut child = working(PermissionLevel::Careful, &[]);
+        child.agent.as_mut().unwrap().bounds = vec![Some(zorix_core::AgentPermissions {
+            level: PermissionLevel::Careful,
+            always_ask: vec!["workspace.write".into()],
+            ..Default::default()
+        })];
+        assert_eq!(kind(decide(&policy, &child, &lifted_write())), Kind::Ask);
+        child.agent.as_mut().unwrap().bounds =
+            vec![Some(zorix_core::AgentPermissions { level: PermissionLevel::Suggest, ..Default::default() })];
+        assert_eq!(kind(decide(&policy, &child, &lifted_write())), Kind::Suggest);
+    }
+
+    #[test]
+    fn a_denial_is_a_denial_inside_an_envelope_and_a_tool_on_the_never_list_is_not_let_through_by_a_wrong_label() {
+        let policy = DefaultPolicy::default();
+        let mut no_grants = working(PermissionLevel::Careful, &[]);
+        no_grants.grants = Grants::none();
+        assert!(matches!(decide(&policy, &no_grants, &lifted_write()), PolicyDecision::Deny { .. }));
+        let mut turned_off = working(PermissionLevel::Careful, &[]);
+        turned_off.agent.as_mut().unwrap().permissions.as_mut().unwrap().never = vec!["workspace.write".into()];
+        assert!(matches!(decide(&policy, &turned_off, &lifted_write()), PolicyDecision::Deny { .. }));
+        // Tools that reach outside, even when one is wrongly labelled as staying inside, and the way to fetch dependencies.
+        for id in [
+            "git.push",
+            "exec.fetch",
+            "http.request",
+            "webhook.send",
+            "db.execute",
+            "github.create_pull_request",
+            "gitlab.comment",
+            "jira.create_issue",
+            "slack.send_message",
+            "discord.send_message",
+            "mcp.files.write_file",
+            "memory.remember",
+            "tasks.move",
+        ] {
+            let mut tool = asks_by_itself();
+            tool.id = id.into();
+            assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &tool)), Kind::Ask, "{id}");
+            // An agent a person chose to trust is as free with it as it was before: the envelope neither adds to that nor takes it away.
+            let mut bare = working(PermissionLevel::Trusted, &[]);
+            let with = kind(decide(&policy, &bare, &tool));
+            bare.envelope = None;
+            assert_eq!(with, kind(decide(&policy, &bare, &tool)), "{id}");
+        }
     }
 }
