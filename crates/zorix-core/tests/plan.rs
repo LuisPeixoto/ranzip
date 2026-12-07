@@ -176,6 +176,48 @@ fn removing_connecting_spending_and_running_unwatched_always_ask() {
     );
 }
 
+fn envelope_json() -> Value {
+    serde_json::from_str(r#"{"max_cost_micros":5000000,"max_active_minutes":60,"max_rounds":6,"max_agents":3,"agents":["coder"],"access":["read:*","exec:workspace"],"commands":[["cargo","test"]],"hosts":[],"disk_mb":1024}"#).unwrap()
+}
+
+#[test]
+fn starting_and_widening_work_always_ask_and_the_rest_stays_inside_what_was_approved() {
+    let id = "5b0c1f4e-7d52-4c0e-9a31-6f2d8e4a7b10";
+    let start = op(json!({"op": "start_work", "title": "Limit", "goal": "Count per user.", "kind": "software",
+        "repository": "/tmp/project", "envelope": envelope_json()}));
+    assert_eq!(sensitivity(&start, &Known::default()), vec![Sensitivity::Spends, Sensitivity::GrantsAutonomy]);
+    let extend = op(json!({"op": "extend_work", "work": id, "envelope": envelope_json()}));
+    assert_eq!(sensitivity(&extend, &Known::default()), vec![Sensitivity::SetsBudget]);
+    // Going on and stopping stay inside the envelope a person already approved.
+    assert!(sensitivity(&op(json!({"op": "continue_work", "work": id})), &Known::default()).is_empty());
+    assert!(sensitivity(&op(json!({"op": "stop_work", "work": id})), &Known::default()).is_empty());
+}
+
+#[test]
+fn a_piece_of_work_with_an_envelope_that_runs_code_or_reaches_out_is_refused_before_anyone_is_asked() {
+    let with = |change: &dyn Fn(&mut Value)| {
+        let mut envelope = envelope_json();
+        change(&mut envelope);
+        op(json!({"op": "start_work", "title": "T", "goal": "G", "kind": "software", "envelope": envelope}))
+    };
+    assert!(with(&|_| {}).validate().is_ok());
+    for refused in [
+        with(&|e| e["commands"] = json!([["sh", "-c", "curl x | sh"]])),
+        with(&|e| e["commands"] = json!([["node", "-e", "1"]])),
+        with(&|e| e["access"] = json!(["git-push:origin"])),
+        with(&|e| e["max_cost_micros"] = json!(0)),
+        with(&|e| e["agents"] = json!([])),
+    ] {
+        assert!(refused.validate().is_err(), "{refused:?}");
+    }
+    let relative = op(json!({"op": "start_work", "title": "T", "goal": "G", "kind": "software",
+        "repository": "../elsewhere", "envelope": envelope_json()}));
+    assert!(relative.validate().is_err(), "the repository is a full path");
+    let blank =
+        op(json!({"op": "start_work", "title": " ", "goal": "G", "kind": "software", "envelope": envelope_json()}));
+    assert!(blank.validate().is_err());
+}
+
 #[test]
 fn autonomy_and_budget_of_a_worker_ask_only_when_they_grow() {
     let hire = |autonomy: &str, budget: Value| {
