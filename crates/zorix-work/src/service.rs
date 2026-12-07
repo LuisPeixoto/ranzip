@@ -543,7 +543,18 @@ impl WorkService {
         };
         let limit_only = run.failure.as_ref().is_some_and(|f| f.kind == FailureKind::LimitExceeded);
         let progress = self.checkpoint(&work, round.number).await;
-        let summary = run.result.as_ref().map(|r| r.text.clone());
+        // What the round handed over is kept in its summary: a deliverable belongs to the round that made it, and a round that goes on
+        // from here starts from the record, not from a deliverable that is no longer this round's.
+        let summary = match (run.result.as_ref().map(|r| r.text.clone()), work.deliverable.as_ref()) {
+            (said, Some(handed)) => {
+                let mut text = format!("Handed over: {}", handed.summary);
+                if let Some(said) = said.filter(|s| !s.trim().is_empty()) {
+                    text.push_str(&format!(" {said}"));
+                }
+                Some(text)
+            }
+            (said, None) => said,
+        };
         let now = self.now();
         let outcome = RoundOutcome {
             state: if limit_only { RoundState::Done } else { state },
