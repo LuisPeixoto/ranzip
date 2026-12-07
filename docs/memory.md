@@ -4,7 +4,7 @@ Until version 0.2 every execution started from nothing. From 0.3 Ranzip can reme
 Memory reaches a run through the same context builder as everything else ([ADR-0007](adr/0007-context-builder.md)); the
 runtime itself holds no memory logic.
 
-![The Memory screen](screenshots-0.3.0/memory-facts.png)
+![The Memory screen](screenshots/memory-facts-light.png)
 
 ## Four kinds of memory
 
@@ -51,7 +51,7 @@ Each memory has a **subject** (optional). A newer memory with the same subject a
 visible as *replaced* so nothing disappears silently. A memory can also expire (`--until 2027-01-31`). Memories not confirmed for
 180 days are shown as stale in the app and labelled so for the model; **Still true** (or `ranzip memory confirm`) renews them.
 
-![A run proposes a fact and waits for you](screenshots-0.3.0/approval-remember.png)
+![A run proposes a fact and waits for you](screenshots/approval-remember-light.png)
 
 What the model is told about the facts: *remembered, approved by you, possibly out of date, and the current message wins.* What an
 agent learned on its own and nobody looked at is marked in that list as learned and not reviewed.
@@ -110,7 +110,7 @@ ranzip memory forget-learned release-notes --since 2026-12-01 --yes
 remembered: who holds each memory, what it is about, the conversation it was learned in, what it replaced, which memories are
 about each other and, when you chose an embeddings model, which are alike in meaning.
 
-![The memory graph](screenshots-0.16.0/memory-graph-dark.png)
+![The memory graph](screenshots/memory-graph-dark.png)
 
 - **Shapes** tell the kinds apart: a disc is a fact, a diamond a preference, a triangle a learning, a ring a subject, a square a
   conversation, a large disc whoever holds the memories. A dashed outline waits for you; a faded shape was replaced (turn on
@@ -158,7 +158,7 @@ every resume after a crash renders the same text. Memory that changes while a ru
 and look at **Context** (desktop) or `ranzip show <id> --context`: you see the facts, earlier exchanges and document pieces that
 were used, which search found each, why search was degraded when it was, and the tokens each part took.
 
-![The Context panel of a run](screenshots-0.3.0/run-context.png)
+![The Context panel of a run](screenshots/run-context-light.png)
 
 ## Untrusted data
 

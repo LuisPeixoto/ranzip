@@ -24,9 +24,9 @@ nothing: it asks the engine and shows what comes back. Permissions, approvals an
 
 ![The new run form](images/ui-new-run.png)
 
-![Providers](screenshots-0.15.0/providers-light.png)
+![Providers](screenshots/providers-light.png)
 
-The same screen in the dark theme: [providers-dark.png](screenshots-0.15.0/providers-dark.png).
+The same screen in the dark theme: [providers-dark.png](screenshots/providers-dark.png).
 
 Memory, documents and embeddings (version 0.3) are shown in the [memory](memory.md) and [documents](knowledge.md) guides.
 
@@ -44,7 +44,7 @@ it*), what changed since you approved a tool, its details and its logs; a server
 button. Adding a server, connecting a service and importing from Claude Desktop, VS Code or Cursor are short guided flows; a
 secret you type goes straight to the keychain.
 
-![A server's drawer, with tools to review](screenshots-0.4.0/server-self-light.png)
+![A server's drawer, with tools to review](screenshots/integrations-server-light.png)
 
 **Files** can be given to a run (and to a message to an agent): the *Attach* button, `@` in the prompt (a menu of indexed documents and files of the workspace folder) or dropping them on the window. Each shows as a chip with its size,
 and a file outside the workspace folder says so. They are checked when chosen (a private name, a credentials folder, more than 1 MB of text or 25 MB of PDF, more than ten files) and read again when the run starts; the run gets them as data, never as instructions, and gains no permission by it ([ADR-0049](adr/0049-files-attached-to-a-run.md)).
@@ -53,7 +53,7 @@ hosts, repositories, Jira projects and channels. Approval cards show what each k
 server and pinned definition, a database change shows highlighted SQL, a message looks like the message, a web request shows
 its method, address and body, and code shows its source.
 
-![An MCP tool waiting for approval](screenshots-0.4.0/approval-mcp-light.png)
+![An MCP tool waiting for approval](screenshots/approval-mcp-light.png)
 
 Since 0.12 a local server's drawer shows its [sandbox](mcp.md#the-sandbox-of-a-local-server); what a server
 [asks while its tool runs](mcp.md#what-a-server-may-ask-while-its-tool-runs) shows as a card in the run and in the Inbox; GitHub,
@@ -122,13 +122,13 @@ page with six tabs:
 | **Evals** | A cases-by-runs matrix (Pass or Fail in words), the checks and the grader's reasons for a cell, run and stop, and how many cases the last run fixed or broke |
 | **Memory** | What only this agent sees, how it [learns](memory.md#memory-that-learns), what waits for you and its [graph](memory.md#the-memory-graph) |
 
-![An agent's definition](screenshots-0.5.0/agents-definition-light.png)
+![An agent's definition](screenshots/agent-definition-light.png)
 
 **New run** has a *Run as* picker. With an agent chosen the form shows what the agent keeps and offers only narrowing: the model (it must be allowed) and the memory
 switches. The run view shows an **agent · vN** chip that opens the agent's chat, and **Continue** on an agent's run goes back to that chat. The Memory screen can filter by
 **Agent**, and ⌘K finds agents by name. Links in an answer open in your browser; only web and mail addresses open.
 
-![The agent page in dark](screenshots-0.5.0/agents-chat-dark.png)
+![The agent page in dark](screenshots/agent-chat-dark.png)
 
 See [agents](agents.md), [skills](skills.md) and [evals](evals.md).
 
@@ -138,7 +138,7 @@ See [agents](agents.md), [skills](skills.md) and [evals](evals.md).
 A team page shows *How it works* (the lead, the agents it asks at the same time), the rule that members only get what the lead has, and the team's recent work; *Chat with the team* opens the
 lead's chat in team mode, and the pencil edits the lead and members.
 
-![The Teams gallery](screenshots-0.6.0/teams-gallery-light.png)
+![The Teams gallery](screenshots/teams-light.png)
 
 When an agent delegates, the chat shows a **delegation card**: "Asked 2 agents", a row per agent with its task, state, steps and a bar for its share of the cost, the live text of those
 that are working, the answer of those that are done, and an approval inline when one needs you. The arrow opens that sub-run.
@@ -147,7 +147,7 @@ In the run view, a run that asked others (or was asked) has a **Work tree** card
 **Waiting in the tree** above it, answered with the same buttons. A sub-run has a *sub-run · level N* chip that goes back up. The run list shows root runs only, with a small
 count of sub-runs, and **New run** lists the teams under *Run as*. ⌘K finds teams.
 
-![The team page in dark](screenshots-0.6.0/team-page-dark.png)
+![The team page in dark](screenshots/team-page-dark.png)
 
 For reviews: `RANZIP_START_VIEW` accepts `teams`, `teams:SLUG` and `teams:SLUG/chat[/CONVERSATION]` (and `@light` or `@dark`) besides the earlier screens.
 
@@ -159,7 +159,7 @@ The app follows the [design system](design-system.md). The sidebar has four grou
 Memory, Documents) and **Operate** (Settings), and shows only what has shipped. Its foot says what was spent today and how many runs are going. The toolbar has the mark and version,
 ⌘K, the approvals bell (it opens the Inbox) and the theme control; ⌘N starts a new run.
 
-![The Inbox](screenshots-0.6.1/inbox-light.png)
+![The Inbox](screenshots/inbox-light.png)
 
 - **Inbox** lists everything waiting for you, oldest first: tool approvals anywhere in a tree of runs (*Review* opens the run you started), what an [MCP server asks](mcp.md#what-a-server-may-ask-while-its-tool-runs) while a tool runs and servers whose tools or sign-in need a review.
 - **Runs** is the list of runs you started, with filters and the cost of what agents started for them. **A run** has the stat row, the tabs *Work tree*, *Steps*, *Events*, *Context* and
@@ -168,7 +168,7 @@ Memory, Documents) and **Operate** (Settings), and shows only what has shipped. 
 - **Providers** lists providers with their state; one shows its key, its models and its routes. **Memory** has *To approve* (what runs proposed to remember), *Facts and preferences* and
   *Past work*; **Documents** is the folders Ranzip searches. **Settings** has General, Appearance and About.
 
-![A run and its tree](screenshots-0.6.1/run-tree-light.png)
+![A run and its tree](screenshots/run-tree-light.png)
 
 For reviews, `RANZIP_START_VIEW` also accepts `inbox`, `runs`, `new`, `documents` and `settings`, and `memory:approve`. Where the app differs from the design system's screens, and why, is
 listed in [design system](design-system.md#known-differences).
@@ -178,16 +178,16 @@ listed in [design system](design-system.md#known-differences).
 **New agent** starts one [from scratch, from a description or from a template](agents.md#make-one). Runs, conversations, agents,
 providers and workflows can be [deleted](persistence.md#deleting-runs); the dialog says what goes for good and what is kept.
 
-![Starting a new agent](screenshots-0.16.0/new-agent-light.png)
+![Starting a new agent](screenshots/agents-new-light.png)
 
-![Deleting runs](screenshots-0.16.0/delete-runs-dark.png)
+![Deleting runs](screenshots/runs-delete-dark.png)
 
 An agent's definition says [how freely it works](agents.md#what-it-may-do-without-asking), and the Memory screen draws
 [the graph](memory.md#the-memory-graph) of what was learned.
 
-![What an agent can do](screenshots-0.16.0/agent-access-light.png)
+![What an agent can do](screenshots/agent-access-light.png)
 
-![The memory graph](screenshots-0.16.0/memory-graph-dark.png)
+![The memory graph](screenshots/memory-graph-dark.png)
 
 ## Work (version 0.19)
 
@@ -204,7 +204,7 @@ what it cannot do, what it will ask you again and what you have to do yourself. 
 step that asks again has its own buttons. An answer carries the fingerprint of the plan you are looking at, so a plan that changed meanwhile is
 refused instead of approved.
 
-![The assistant with a plan waiting for you](screenshots-0.18.0/assistant-plan-dark.png)
+![The assistant with a plan waiting for you](screenshots/assistant-plan-dark.png)
 
 **⌘J** (Ctrl+J on Windows and Linux) opens the same conversation in a panel over any screen, and tells the assistant the name of the screen and
 what is open on it, nothing more. The plans and steps that wait for you are also in the **Inbox** and in its count, and **Settings › Assistant**
@@ -243,14 +243,14 @@ forms only needs its own). Money, numbers, percentages, dates, times, weekdays, 
 
 *Projects* sits in the Work group of the sidebar: the projects as cards, and in a project the board (drag with the pointer or the keyboard), the list, the timeline, the deliverables and the
 history, with the task in a drawer. Tasks that need you appear in the Inbox, a run a task started links back to it, and ⌘K finds tasks by key and title. The app keeps tasks moving while it is
-open. See [projects](projects.md); screenshots are in `docs/screenshots-0.8.0/`. `RANZIP_START_VIEW=projects` also accepts `projects:KEY`, `projects:KEY/list|timeline|deliverables|history` and
+open. See [projects](projects.md). `RANZIP_START_VIEW=projects` also accepts `projects:KEY`, `projects:KEY/list|timeline|deliverables|history` and
 `projects:KEY/OPS-38`.
 
 ## Workforce (version 0.9)
 
 *Workforce* sits in the Organisation group of the sidebar: the org chart (you at the top, who answers to you below), a list and the activity of the workers, with the selected worker's panel (figures, autonomy
 dial, what it did this week, its budget). A worker has a page with its figures, autonomy, schedule, open tasks and week; *Hire a worker* and *Org settings* are modals. The Inbox lists what the workers did
-that is worth a look. See [workforce](workforce.md); screenshots are in `docs/screenshots-0.9.0/`. `RANZIP_START_VIEW=workforce` also accepts `workforce:list`, `workforce:activity`, `workforce:SLUG` and
+that is worth a look. See [workforce](workforce.md). `RANZIP_START_VIEW=workforce` also accepts `workforce:list`, `workforce:activity`, `workforce:SLUG` and
 `workforce:SLUG/page`.
 
 ## Workflows (version 0.7)
@@ -258,5 +258,5 @@ that is worth a look. See [workforce](workforce.md); screenshots are in `docs/sc
 *Workflows* sits in the Work group of the sidebar. It has the list (what starts each workflow, its last 14 runs, version, state and an On switch), the editor (palette, canvas,
 inspector, versions, runs, test run and publish) and the run view (the canvas with the state of every step and the card of the step that waits). Waits for a person also appear in the Inbox, New
 run can run a workflow (*Run as › Workflow*) or save a run as one (*Save as workflow*), a run started by a workflow links back to it, and Settings › General turns webhooks on. The app hosts the
-triggers while it is open. See [workflows](workflows.md); screenshots are in `docs/screenshots-0.7.0/`.
+triggers while it is open. See [workflows](workflows.md).
 

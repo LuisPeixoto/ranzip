@@ -6,13 +6,13 @@ make it worse. Agents create ordinary [executions](runtime.md): everything that 
 events) holds for a run made by an agent. The design is in ADRs [0024](adr/0024-agents-and-versions.md) to
 [0028](adr/0028-evals.md).
 
-![The Agents gallery](screenshots-0.5.0/agents-gallery-light.png)
+![The Agents gallery](screenshots/agents-light.png)
 
 ## Make one
 
 In the app, **New agent** on the Agents screen asks how to start.
 
-![Starting a new agent](screenshots-0.16.0/new-agent-light.png)
+![Starting a new agent](screenshots/agents-new-light.png)
 
 - **From scratch.** The creation page is the [definition form](#choosing-what-it-may-do-in-the-app) with an empty agent: nothing
   written, nothing given, and [reading freely](#what-it-may-do-without-asking). The **short name** is suggested from the name as
@@ -185,7 +185,7 @@ On the *Definition* tab you give an agent what it needs without writing any of t
 
 Opening a definition and saving it without a change makes no new version.
 
-![How freely an agent works and what it can do](screenshots-0.16.0/agent-access-light.png)
+![How freely an agent works and what it can do](screenshots/agent-access-light.png)
 
 ## Versions
 
@@ -197,7 +197,7 @@ used, so you can always say which definition produced an answer.
 An **archived** agent keeps its history and memory but does not run: not by name, not from a workflow or the MCP server, and not
 through a team that lists it.
 
-![Versions and what changed](screenshots-0.5.0/agents-versions-light.png)
+![Versions and what changed](screenshots/agent-versions-light.png)
 
 ## How an agent becomes a run
 
@@ -234,7 +234,7 @@ The *Chat* tab is a conversation with the agent: your messages, its answers as M
 an approval right where it is asked. While a model is still writing, the text appears as it arrives; when the step is stored it
 replaces the draft. A conversation is a normal conversation, so *Continue* on a run opens it here.
 
-![Chat with an agent](screenshots-0.5.0/agents-chat-light.png)
+![Chat with an agent](screenshots/agent-chat-light.png)
 
 The list beside the chat is yours to tidy. The conversation in view (and any row under the pointer or the keyboard) can be
 **renamed** (an empty name goes back to the first message) or **deleted**, and *Delete all conversations* clears the list.

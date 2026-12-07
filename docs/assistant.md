@@ -20,15 +20,15 @@ The assistant never changes anything itself. It has no tool that writes: it can 
 The screen the assistant is told about is the name of the screen and what is open on it (an agent, a run, a project), and nothing
 else: no text from the screen, so nothing that was written there can speak to the assistant.
 
-![The panel on ⌘J](screenshots-0.18.0/assistant-panel-light.png)
+![The panel on ⌘J](screenshots/assistant-panel-light.png)
 
 It needs a model. **Settings › Assistant** chooses it and the limits of one answer (up to 100 model steps and, if you want one, a
 cost); until a model works, the screen says so and takes you to [providers](providers.md). On the command line the model is
 `--model`, else the `assistant.model` setting, else the `default` alias.
 
-![A plan: what asks you again, what only you can do, and Approve plan](screenshots-0.18.0/assistant-plan-dark.png)
+![A plan: what asks you again, what only you can do, and Approve plan](screenshots/assistant-plan-dark.png)
 
-![A plan that was applied](screenshots-0.18.0/assistant-done-light.png)
+![A plan that was applied](screenshots/assistant-done-light.png)
 
 ## Work
 

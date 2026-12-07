@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.19.0 -->
+<!-- ranzip-readme-version: 0.20.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -14,7 +14,7 @@ puntos de control y un registro completo, sin importar qué modelo haga el traba
   <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
 </p>
 
-![Ranzip esperando tu aprobación antes de que una herramienta cambie algo](docs/screenshots-0.17.0/run-approval-es-light.png)
+![Ranzip esperando tu aprobación antes de que una herramienta cambie algo](docs/screenshots/run-approval-es-light.png)
 
 > **Estado: desarrollo temprano.** Las fases 1 a 18 están terminadas: el **runtime**, los **proveedores**, la **memoria**, las **herramientas e integraciones**, los **agentes**,
 > la **orquestación**, los **flujos**, los **proyectos** y la **organización de colaboradores**; las fases 10 a 14 los auditaron contra las
@@ -83,9 +83,9 @@ registra todo. No depende de un modelo ni de un proveedor en particular, y el n�
 
 | | |
 |---|---|
-| ![Una ejecución esperando aprobación](docs/screenshots-0.17.0/run-approval-es-light.png) | ![Un tablero de proyecto](docs/screenshots-0.17.0/project-board-es-light.png) |
+| ![Una ejecución esperando aprobación](docs/screenshots/run-approval-es-light.png) | ![Un tablero de proyecto](docs/screenshots/projects-board-es-light.png) |
 | Una ejecución esperando tu aprobación antes de que una herramienta cambie algo. | Un tablero de proyecto, con tareas para ti y para tus agentes. |
-| ![El organigrama de la organización de colaboradores](docs/screenshots-0.17.0/workforce-es-light.png) | ![El grafo de memoria](docs/screenshots-0.17.0/memory-graph-es-light.png) |
+| ![El organigrama de la organización de colaboradores](docs/screenshots/workforce-chart-es-light.png) | ![El grafo de memoria](docs/screenshots/memory-graph-es-light.png) |
 | El organigrama: tú arriba, quién responde ante ti debajo y las cifras de cada colaborador. | El grafo de memoria: qué recuerda cada agente y qué espera todavía tu decisión. |
 
 ## Instalación

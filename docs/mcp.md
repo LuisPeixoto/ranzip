@@ -6,7 +6,7 @@ that safe, and what it does not do. The design is in ADR [0018](adr/0018-mcp-cli
 [0019](adr/0019-oauth-and-tokens.md), [0020](adr/0020-dynamic-registry-and-run-snapshot.md) and
 [0023](adr/0023-ranzip-as-mcp-server.md).
 
-![The Integrations screen with four servers](screenshots-0.4.0/integrations-connected-light.png)
+![The Integrations screen with four servers](screenshots/integrations-connected-light.png)
 
 ## The catalogue
 

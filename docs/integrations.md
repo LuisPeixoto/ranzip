@@ -38,7 +38,7 @@ the app (Integrations › Connections) or with `ranzip connect add github|gitlab
 harmless read (who am I, the rate limit, `SELECT version()`, opening the file) and says what it found; a webhook is never
 sent to by a test.
 
-![Connections and the code sandbox](screenshots-0.4.0/integrations-connections-light.png)
+![Connections and the code sandbox](screenshots/integrations-connections-light.png)
 
 ### Signing in instead of pasting a token
 

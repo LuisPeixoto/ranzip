@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.19.0 -->
+<!-- ranzip-readme-version: 0.20.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do Ranzip" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -14,7 +14,7 @@ checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio
   <img alt="Rust and Tauri" src="https://img.shields.io/badge/Rust%20%2B%20Tauri-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4bdb" />
 </p>
 
-![Ranzip esperando a sua aprovação antes de uma ferramenta mudar qualquer coisa](docs/screenshots-0.17.0/run-approval-pt-BR-light.png)
+![Ranzip esperando a sua aprovação antes de uma ferramenta mudar qualquer coisa](docs/screenshots/run-approval-pt-BR-light.png)
 
 > **Status: em desenvolvimento inicial.** As fases 1 a 18 estão concluídas: o **runtime**, os **provedores**, a **memória**, as **ferramentas e integrações**, os **agentes**,
 > a **orquestração**, os **fluxos**, os **projetos** e a **organização de colaboradores**; as fases 10 a 14 auditaram tudo isso segundo as
@@ -83,14 +83,14 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
 
 | | |
 |---|---|
-| ![Um plano do assistente: os passos, os que ainda perguntam e o que só você pode fazer](docs/screenshots-0.18.0/assistant-plan-pt-BR-light.png) | ![O painel do assistente sobre a tela de Execuções, aberto com ⌘J](docs/screenshots-0.18.0/assistant-panel-pt-BR-dark.png) |
+| ![Um plano do assistente: os passos, os que ainda perguntam e o que só você pode fazer](docs/screenshots/assistant-plan-pt-BR-light.png) | ![O painel do assistente sobre a tela de Execuções, aberto com ⌘J](docs/screenshots/assistant-panel-pt-BR-dark.png) |
 | O assistente propõe; você lê o plano, e o que amplia acessos ou gasta ainda pergunta por conta própria. | ⌘J abre a mesma conversa sobre qualquer tela. |
 
 | | |
 |---|---|
-| ![Uma execução esperando a sua aprovação](docs/screenshots-0.17.0/run-approval-pt-BR-light.png) | ![Um quadro de projeto](docs/screenshots-0.17.0/project-board-pt-BR-light.png) |
+| ![Uma execução esperando a sua aprovação](docs/screenshots/run-approval-pt-BR-light.png) | ![Um quadro de projeto](docs/screenshots/projects-board-pt-BR-light.png) |
 | Uma execução esperando a sua aprovação. | Um quadro de projeto, com as tarefas suas e dos seus agentes. |
-| ![O organograma dos colaboradores](docs/screenshots-0.17.0/workforce-pt-BR-light.png) | ![O grafo da memória](docs/screenshots-0.17.0/memory-graph-pt-BR-light.png) |
+| ![O organograma dos colaboradores](docs/screenshots/workforce-chart-pt-BR-light.png) | ![O grafo da memória](docs/screenshots/memory-graph-pt-BR-light.png) |
 | O organograma dos colaboradores. | O grafo da memória: o que cada agente aprendeu e onde. |
 
 ## Instalação
