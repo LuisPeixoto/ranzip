@@ -34,11 +34,13 @@ Every screen of ZORIX at version 1.0, the components it is built from, and the o
 | 16 · Control | Agents that learn: what waits, what was learned, undo and forget since; the same waiting cards in the Inbox | Card, MetricTile, Callout, List, Badge, Segmented | Keep all |
 | 16 · Control | The memory graph and its timeline, on the Memory screen and on an agent | PageHeader, Tabs, Input, Chip, Segmented, MemoryGraph, Card, List | — |
 | 18 · Assistant | The start screen and the panel from any screen: conversations, reads, plans, progress | List, ChatBubble, Markdown, ToolCallCard, PlanCard, Composer, Drawer, KeyValue, EmptyState | Approve plan |
+| 19 · Work | Work done in rounds: the list, one piece of work with its use, activities, rounds, result and envelope; its question and the widening of its envelope | List, Card, WorkCard, EnvelopeCard, ActivityList, MetricTile, KeyValue, Callout, Modal, Badge | Take the branch |
 | 10 · Command Center | Overview, costs, logs, health, reports, settings and permissions | MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow, KeyValue | Export report |
 | 11 · Marketplace | Browse, listing, publish | ListingCard, Tabs, Stepper, Callout, Modal | Install |
 
 ## Rules that hold across surfaces
 
+- **An envelope looks the same everywhere.** The plan that starts work, the work's page and the dialog that widens it show the same EnvelopeCard, with the same sentence about what no envelope covers.
 - **Plans look the same everywhere.** The assistant's thread, its panel and the Inbox show the same PlanCard.
 - **Approvals look the same everywhere.** A tool call in a run, a step in a workflow, a task moving to Done under a manager, or an install that asks for new grants: each uses ApprovalCard with the exact arguments and a fingerprint.
 - **Versions look the same everywhere.** Agents, teams and workflows save versions shown by VersionTimeline and compared with DiffView.
