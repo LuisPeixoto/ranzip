@@ -22,6 +22,9 @@
   --color-accent-2: var(--accent-2);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-active: var(--active);
+  --color-active-fg: var(--active-fg);
   --color-select: var(--select);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
@@ -112,11 +115,14 @@
   --fg: #121621;
   --muted: #566074;
   --faint: #7d879b;
-  --accent: #5b45f5;
-  --accent-2: #0891b2;
+  --accent: #960756;
+  --accent-2: #5e0452;
   --accent-fg: #ffffff;
-  --accent-soft: #5b45f51a;
-  --select: #5b45f524;
+  --accent-soft: #9607561a;
+  --accent-ink: var(--accent);
+  --active: var(--accent-soft);
+  --active-fg: var(--accent);
+  --select: #96075624;
   --ok: #047857;
   --warn: #b45309;
   --err: #d12020;
@@ -124,13 +130,13 @@
   --inset: rgba(255, 255, 255, 0.9);
   --glass: rgba(255, 255, 255, 0.74);
   --glass-line: rgba(18, 22, 33, 0.07);
-  --series-1: var(--accent);
-  --series-2: var(--accent-2);
+  --series-1: var(--accent-ink);
+  --series-2: #0891b2;
   --series-3: #c2410c;
   --series-4: var(--ok);
-  --series-5: #be185d;
-  --node-trigger: var(--accent-2);
-  --node-agent: var(--accent);
+  --series-5: #6d28d9;
+  --node-trigger: #0891b2;
+  --node-agent: var(--accent-ink);
   --node-logic: var(--info);
   --node-approval: var(--warn);
   --node-action: var(--ok);
@@ -144,7 +150,7 @@
   --sh-card: 0 1px 2px rgba(18, 22, 33, 0.05), 0 4px 14px -6px rgba(18, 22, 33, 0.08);
   --sh-pop: 0 16px 44px -12px rgba(18, 22, 33, 0.28), 0 2px 8px rgba(18, 22, 33, 0.08);
   --sh-raised: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(18, 22, 33, 0.06), 0 6px 18px -10px rgba(18, 22, 33, 0.16);
-  --ring: 0 0 0 3px #5b45f542;
+  --ring: 0 0 0 3px #96075642;
   --space-0-5: 2px;
   --space-1: 4px;
   --space-1-5: 6px;
@@ -177,36 +183,39 @@
   color-scheme: dark;
 
   /* design-tokens:dark:begin */
-  --bg: #14161d;
-  --panel: #1b1e27;
-  --panel-2: #20242f;
-  --elevated: #262a36;
-  --hover: #2a2f3c;
-  --line: #2f3442;
-  --line-strong: #3c4253;
-  --line-soft: #292d3a;
-  --fg: #eceef4;
-  --muted: #a5adbf;
-  --faint: #7f889e;
-  --accent: #9d87ff;
-  --accent-2: #2dd4ee;
-  --accent-fg: #14161d;
-  --accent-soft: #9d87ff29;
-  --select: #9d87ff3d;
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --err: #f87171;
-  --info: #60a5fa;
+  --bg: #35373f;
+  --panel: #3f424b;
+  --panel-2: #3a3d45;
+  --elevated: #474a54;
+  --hover: #4b4f5a;
+  --line: #535762;
+  --line-strong: #696e7b;
+  --line-soft: #4a4e58;
+  --fg: #f7f8fa;
+  --muted: #cdd1db;
+  --faint: #b0b6c5;
+  --accent: #b41a51;
+  --accent-2: #cd274f;
+  --accent-fg: #ffffff;
+  --accent-soft: #b41a5159;
+  --accent-ink: var(--fg);
+  --active: var(--accent);
+  --active-fg: #ffffff;
+  --select: #b41a5173;
+  --ok: #5ee0ae;
+  --warn: #fcd34d;
+  --err: #ffb0b0;
+  --info: #a5ccff;
   --inset: rgba(255, 255, 255, 0.06);
-  --glass: rgba(27, 30, 39, 0.72);
+  --glass: rgba(63, 66, 75, 0.72);
   --glass-line: rgba(255, 255, 255, 0.08);
-  --series-1: var(--accent);
-  --series-2: var(--accent-2);
+  --series-1: var(--accent-ink);
+  --series-2: #2dd4ee;
   --series-3: #fb923c;
   --series-4: var(--ok);
-  --series-5: #f472b6;
-  --node-trigger: var(--accent-2);
-  --node-agent: var(--accent);
+  --series-5: #c4b5fd;
+  --node-trigger: #2dd4ee;
+  --node-agent: var(--accent-ink);
   --node-logic: var(--info);
   --node-approval: var(--warn);
   --node-action: var(--ok);
@@ -220,11 +229,11 @@
   --sh-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px -8px rgba(0, 0, 0, 0.5);
   --sh-pop: 0 18px 50px -12px rgba(0, 0, 0, 0.7), 0 2px 10px rgba(0, 0, 0, 0.35);
   --sh-raised: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 22px -12px rgba(0, 0, 0, 0.6);
-  --ring: 0 0 0 3px #9d87ff57;
+  --ring: 0 0 0 3px #ffffff47;
   /* design-tokens:dark:end */
 
   --accent-grad: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff) 0%, color-mix(in srgb, var(--accent) 88%, #000) 100%);
-  --page-wash: radial-gradient(1100px 380px at 12% -120px, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%);
+  --page-wash: radial-gradient(1100px 380px at 12% -120px, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%);
 }
 
 html,
@@ -268,7 +277,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
 /* Something that is only focused by a program (a dialog's title, so a screen reader starts there) is not a control: no ring. */
@@ -346,7 +355,7 @@ button:disabled {
 
 /* Code and diffs: the same few colours everywhere (tones that already pass the contrast test). */
 .tok-kw {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 500;
 }
 .tok-str {

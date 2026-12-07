@@ -24,10 +24,19 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The solid (hex) tokens of a block of CSS such as `:root { --bg: …; }`. Tints made with color-mix are left out. */
+/** The solid (hex) tokens of a block of CSS such as `:root { --bg: …; }`, following `var(--other)`. Tints are left out. */
 export function readTokens(block: string): Record<string, string> {
+  const written = new Map([...block.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const solid = (value: string | undefined, seen: Set<string>): string | undefined => {
+    const alias = value?.match(/^var\(--([a-z0-9-]+)\)$/)?.[1];
+    if (alias) return seen.has(alias) ? undefined : solid(written.get(alias), seen.add(alias));
+    return value && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value) ? value : undefined;
+  };
   const tokens: Record<string, string> = {};
-  for (const m of block.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{3,6})\s*;/g)) tokens[m[1]] = m[2];
+  for (const [name, value] of written) {
+    const colour = solid(value, new Set([name]));
+    if (colour) tokens[name] = colour;
+  }
   return tokens;
 }
 

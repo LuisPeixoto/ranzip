@@ -8,7 +8,7 @@ export const STORAGE_KEY = "ranzip.appearance";
 export const DEFAULT_MODE: Mode = "light";
 
 /** The native window background for each theme, so there is no flash while the page loads (matches `--bg`). */
-export const WINDOW_BACKGROUND: Record<Resolved, string> = { light: "#f5f6fa", dark: "#14161d" };
+export const WINDOW_BACKGROUND: Record<Resolved, string> = { light: "#f5f6fa", dark: "#35373f" };
 
 export function isMode(value: unknown): value is Mode {
   return value === "light" || value === "dark" || value === "system";

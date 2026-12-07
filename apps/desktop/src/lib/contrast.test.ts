@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { contrast, readThemes } from "./contrast.ts";
+import { contrast, readThemes, readTokens } from "./contrast.ts";
 
 const css = readFileSync(new URL("../app.css", import.meta.url), "utf8");
 const themes = readThemes(css);
 
 test("both themes define every solid token", () => {
-  const required = ["bg", "panel", "panel-2", "elevated", "hover", "line", "line-strong", "fg", "muted", "faint", "accent", "accent-2", "accent-fg", "ok", "warn", "err", "info"];
+  const required = ["bg", "panel", "panel-2", "elevated", "hover", "line", "line-strong", "fg", "muted", "faint", "accent", "accent-2", "accent-fg", "accent-ink", "ok", "warn", "err", "info"];
   for (const [name, tokens] of Object.entries(themes)) {
     for (const key of required) assert.ok(tokens[key], `${name} theme lacks --${key}`);
   }
@@ -23,7 +23,8 @@ test("text is readable on every surface, in both themes (WCAG AA)", () => {
       need("fg", 7);
       need("muted", 4.5);
       need("faint", 3); // hints and icons, never body text
-      for (const tone of ["ok", "warn", "err", "info", "accent"]) need(tone, 4.5);
+      // The accent as text, links, focus and selection marks. The accent itself is a fill, and in the dark theme too dark to read.
+      for (const tone of ["ok", "warn", "err", "info", "accent-ink"]) need(tone, 4.5);
     }
   }
 });
@@ -34,6 +35,33 @@ test("a primary button's text is readable on the accent, and hover rows keep tex
     assert.ok(contrast(t.fg, t.hover) >= 7, `${name}: fg on hover`);
     assert.ok(contrast(t.muted, t.hover) >= 4.5, `${name}: muted on hover`);
   }
+});
+
+test("the current item of a menu is readable where it is filled with a solid colour", () => {
+  for (const [name, t] of Object.entries(themes)) {
+    assert.ok(t["active-fg"], `${name} theme lacks --active-fg`);
+    // The light theme fills it with a tint of the accent, under accent-ink text on the surfaces checked above.
+    if (t.active) assert.ok(contrast(t["active-fg"], t.active) >= 4.5, `${name}: active-fg on active is ${contrast(t["active-fg"], t.active).toFixed(2)}`);
+  }
+});
+
+test("chart series and workflow nodes stand out from the surfaces they are drawn on (3:1)", () => {
+  const marks = ["series-1", "series-2", "series-3", "series-4", "series-5", "node-trigger", "node-agent"];
+  for (const [name, t] of Object.entries(themes)) {
+    for (const mark of marks) {
+      for (const surface of ["bg", "panel", "elevated"]) {
+        assert.ok(contrast(t[mark], t[surface]) >= 3, `${name}: --${mark} on --${surface} is ${contrast(t[mark], t[surface]).toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test("a token that points at another one takes its colour", () => {
+  assert.deepEqual(readTokens("--a: #112233;\n  --b: var(--a);\n  --c: var(--b);\n  --d: var(--tint);\n  --tint: #11223344;"), {
+    a: "#112233",
+    b: "#112233",
+    c: "#112233",
+  });
 });
 
 test("contrast helper agrees with known values", () => {
