@@ -60,7 +60,7 @@ They exist to prove the architecture. Use `zorix tools` to list them.
 | `notes.put` | Saves a note (per tenant, 1000 at most, 4 KiB each) | **asks first** |
 | `scratch.list`, `scratch.read`, `scratch.write` | The notebook the agents of one task share (64 notes, 8 KB each, 256 KB per tree; see [orchestration](orchestration.md#shared-notes)) | runs without asking |
 | `workspace.list` | Lists a folder of the workspace (200 entries at most) | read-only |
-| `workspace.read` | Reads a text file (first 64 KiB) | read-only |
+| `workspace.read` | Reads a text file: the first 64 KiB, or from a byte `offset`, or `lines` lines from `start_line` (2000 at most, 400 if not said). A reply says where to go on (`next_offset`, `next_line`) and, for lines, how many the file has when it is under 32 MiB | read-only |
 | `workspace.write` | Creates or replaces a file (256 KiB at most) | **asks first** |
 | `git.status`, `git.diff`, `git.log` | The repository of the workspace: branch, changed files, diff, latest commits | read-only |
 | `git.branch`, `git.commit` | Creates or switches a branch; commits the named files | **asks first** |
