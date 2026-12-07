@@ -78,6 +78,8 @@ pub struct App {
     pub projects: Arc<zorix_projects::ProjectService>,
     /// Workers, their levels and budgets, and the manager's week. It shapes the runs that tasks start.
     pub workforce: Arc<zorix_workforce::WorkforceService>,
+    /// The work agents do in rounds, inside an envelope a person approved.
+    pub work: Arc<zorix_work::WorkService>,
     /// The settings now, for the jobs that follow them while the program runs.
     pub settings: SettingsCell,
     /// Workflows, for the commands that run them.
@@ -206,10 +208,15 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     let projects = zorix_projects::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone())?;
     let workforce =
         zorix_workforce::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone(), &projects)?;
+    let work = zorix_work::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone())?;
     // A command's `--model` also decides what the runs that tasks and managers start use.
     if args.model.is_some() {
         projects.set_model(Some(model.clone()));
         workforce.set_model(Some(model.clone()));
+        work.set_settings(zorix_work::WorkSettings {
+            model: Some(model.clone()),
+            ..zorix_work::WorkSettings::default()
+        });
     }
     // After the workforce: every agent run a workflow starts is held to what the workers may do.
     let workflows = zorix_workflows::Workflows::open(
@@ -243,6 +250,7 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
         router,
         projects,
         workforce,
+        work,
         settings: kept_settings,
         workflows,
         assistant,

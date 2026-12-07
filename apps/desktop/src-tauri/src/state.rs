@@ -67,6 +67,8 @@ pub struct Services {
     pub projects: Arc<zorix_projects::ProjectService>,
     /// Workers, their levels and budgets, and the manager's week.
     pub workforce: Arc<zorix_workforce::WorkforceService>,
+    /// The work agents do in rounds, inside an envelope a person approved.
+    pub work: Arc<zorix_work::WorkService>,
     /// What starts workflows by itself while the app is open: schedules, events and (when on) webhooks.
     pub host: tokio::sync::Mutex<Option<Arc<zorix_workflows::WorkflowHost>>>,
     /// Sign-ins that are waiting for the browser, so they can be cancelled.
@@ -277,6 +279,8 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     let workforce =
         zorix_workforce::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone(), &projects)
             .map_err(ui)?;
+    let work =
+        zorix_work::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone()).map_err(ui)?;
     // After the workforce: every agent run a workflow starts is held to what the workers may do.
     let workflows = zorix_workflows::Workflows::open(
         home,
@@ -312,8 +316,11 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         Ok(_) => {}
         Err(error) => tracing::warn!(%error, "recovery failed"),
     }
-    let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =
-        vec![zorix_projects::runtime::ticker(&projects), zorix_workforce::runtime::ticker(&workforce)];
+    let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> = vec![
+        zorix_projects::runtime::ticker(&projects),
+        zorix_workforce::runtime::ticker(&workforce),
+        zorix_work::runtime::ticker(&work),
+    ];
     let host = match workflows.start_host_with(secrets.clone(), webhook, tickers).await {
         Ok(host) => Some(Arc::new(host)),
         Err(error) => {
@@ -329,6 +336,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         workflows,
         projects,
         workforce,
+        work,
         host: tokio::sync::Mutex::new(host),
         logins: Mutex::new(HashMap::new()),
         sign_in_pages: Arc::default(),

@@ -22,8 +22,11 @@ pub async fn serve(home: &Path, tenant: TenantId, printer: Printer, args: ServeA
     let app = open_engine(home, &tenant, &args.model)?;
     let config = crate::app::load_config(home)?;
     let workflows = app.workflows.clone();
-    let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> =
-        vec![zorix_projects::runtime::ticker(&app.projects), zorix_workforce::runtime::ticker(&app.workforce)];
+    let tickers: Vec<Arc<dyn zorix_workflows::host::Ticker>> = vec![
+        zorix_projects::runtime::ticker(&app.projects),
+        zorix_workforce::runtime::ticker(&app.workforce),
+        zorix_work::runtime::ticker(&app.work),
+    ];
     // The servers that were left on, as in the app: workflows use their tools. This does not wait for them; a run that needs one does.
     if let Err(error) = app.hub.manager.start_all().await {
         eprintln!("zorix: some MCP servers did not start: {error}");

@@ -30,6 +30,7 @@ zorix-assistant.workspace = true
 zorix-sandbox.workspace = true
 zorix-workflows.workspace = true
 zorix-projects.workspace = true
+zorix-work.workspace = true
 zorix-workforce.workspace = true
 serde.workspace = true
 getrandom = "0.3"
