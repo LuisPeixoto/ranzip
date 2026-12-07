@@ -5,6 +5,7 @@
 
   import Badge from "./Badge.svelte";
   import Button from "./Button.svelte";
+  import EnvelopeCard from "./EnvelopeCard.svelte";
   import Icon from "./Icon.svelte";
   import { cn } from "./cn.ts";
   import { toneClass } from "./tone.ts";
@@ -121,6 +122,10 @@
               {/if}
             </div>
           </div>
+          {#if row.envelope}
+            <!-- Approving the step is approving this envelope, whole: it is always shown, never behind a button. -->
+            <EnvelopeCard class="mt-2 ml-8" envelope={row.envelope} state="proposed" />
+          {/if}
           {#if showing(row)}
             <div id="{panel}-{row.key}" class="mt-2 ml-8 space-y-2 rounded-xl border border-line-soft bg-panel-2 p-3 text-xs">
               {#if row.fields.length > 0}
