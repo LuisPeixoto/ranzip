@@ -303,7 +303,7 @@ panel has no end-to-end scenario ([#158](https://github.com/LuisPeixoto/zorix/is
 ([#163](https://github.com/LuisPeixoto/zorix/issues/163)) · the catalogue's "asks again" is not compared with the sensitivity table by a test
 ([#164](https://github.com/LuisPeixoto/zorix/issues/164)).
 
-## Phase 19 — Autonomous AI Work Environment · v0.19.0
+## ✅ Phase 19 — Autonomous AI Work Environment · v0.19.0
 
 You hand ZORIX a goal; it prepares the place to work, coordinates agents, does the work, follows it to the end and hands you
 something you can check. The assistant of Phase 18 plans and the platform applies what you approved; Phase 19 makes the platform a
@@ -344,6 +344,21 @@ ZORIX itself (agents, teams, workflows, tasks, integrations) and reuses what exi
 
 Screens: Work (list and detail), the work card in the conversation and a decision in the Inbox. Built from the new WorkCard, EnvelopeCard and
 ActivityList and from PlanCard, TreeView, TaskBoard, ApprovalCard and Callout. Faces: the desktop app, `zorix work …` and MCP.
+
+**What shipped:** [work](work.md) as a record that lives across rounds, a coordinator that splits, delegates and hands over, an envelope a person approves once
+([ADR-0092](adr/0092-work-and-its-rounds.md), [ADR-0093](adr/0093-the-envelope-and-the-policy.md)), commands in the operating system's sandbox on a clone of the repository, delivered as a
+branch ([ADR-0094](adr/0094-commands-and-the-isolated-copy.md)), `web.search` and `web.read` ([ADR-0095](adr/0095-looking-things-up-on-the-web.md)), `workspace.search` and `workspace.edit`,
+lessons that wait for a person, the assistant's `start_work`, `continue_work`, `extend_work`, `stop_work`, `works.list` and `works.get` with a test that keeps its catalogue and the sensitivity table
+together ([#164](https://github.com/LuisPeixoto/zorix/issues/164)), conversations that can be renamed and deleted and a list that reads every run ([#163](https://github.com/LuisPeixoto/zorix/issues/163),
+[#160](https://github.com/LuisPeixoto/zorix/issues/160)), `zorix work …`, MCP `zorix.works`, `zorix.work_control` and `zorix.answer_work`, the Work screen, its decisions and Settings › Web search, in
+English, Portuguese, Spanish and Chinese. Schema 27 adds `works` and `work_events`: a program older than 0.19 refuses a database that has them. The [audit](audits/phase-19-work.md) lists what was found
+and fixed on the way. One change from the plan: the copy is a **clone**, not a `git worktree`, because a worktree shares config, hooks and objects with the repository ([ADR-0094](adr/0094-commands-and-the-isolated-copy.md)).
+
+**What is left, each tracked:** the limits of the sandbox ([#166](https://github.com/LuisPeixoto/zorix/issues/166), [#167](https://github.com/LuisPeixoto/zorix/issues/167),
+[#168](https://github.com/LuisPeixoto/zorix/issues/168), [#169](https://github.com/LuisPeixoto/zorix/issues/169)) · the limit of agents is per delegation ([#170](https://github.com/LuisPeixoto/zorix/issues/170)) ·
+retention does not know which work a run belongs to ([#171](https://github.com/LuisPeixoto/zorix/issues/171)) · proof is not tied to the criteria ([#172](https://github.com/LuisPeixoto/zorix/issues/172)) ·
+no whole piece of work was run with a real model, nor `exec.run` on a real Windows machine ([#161](https://github.com/LuisPeixoto/zorix/issues/161), [#173](https://github.com/LuisPeixoto/zorix/issues/173)) ·
+translations not read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)) · no end-to-end scenario for the Work screen ([#175](https://github.com/LuisPeixoto/zorix/issues/175)).
 
 **Known limits, planned in the open:** on Windows the sandbox cannot confine files or the network, so commands there always ask
 you; a work starts from the last commit of the repository, not from your uncommitted changes; the list of allowed commands is not a security

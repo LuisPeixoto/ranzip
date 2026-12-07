@@ -395,6 +395,7 @@ These guidelines ask for things ZORIX does not have yet. Each one is tracked, an
 | Parts of the screens of Phase 16 were not exercised by hand, a screen reader included | 2, 11 | [#145](https://github.com/LuisPeixoto/zorix/issues/145) |
 | The backend's validation errors are English sentences recognised by the interface, not codes, so a program cannot tell two apart | 11 | [#26](https://github.com/LuisPeixoto/zorix/issues/26) |
 | Opening a data folder with a newer ZORIX upgrades its database with no copy to go back to | 10 | [#147](https://github.com/LuisPeixoto/zorix/issues/147) |
+| Work was run with scripted models, a real operating-system sandbox and a real git copy, but not with a real model ([the audit](audits/phase-19-work.md)) | 13 | [#161](https://github.com/LuisPeixoto/zorix/issues/161) |
 | The assistant was run only with scripted models, never a real one | 13 | [#161](https://github.com/LuisPeixoto/zorix/issues/161) |
 | The assistant's panel has no end-to-end scenario, Ctrl+J is untried in WebView2, and 960×600 was not looked at in every language | 2, 4 | [#158](https://github.com/LuisPeixoto/zorix/issues/158), [#159](https://github.com/LuisPeixoto/zorix/issues/159), [#162](https://github.com/LuisPeixoto/zorix/issues/162) |
 | The assistant's list of conversations reads the newest 500 runs, and conversations cannot be renamed or deleted | 7 | [#160](https://github.com/LuisPeixoto/zorix/issues/160), [#163](https://github.com/LuisPeixoto/zorix/issues/163) |
