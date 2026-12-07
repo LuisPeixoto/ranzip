@@ -65,6 +65,11 @@ pub fn envelope() -> Envelope {
 
 pub async fn world(turns: Vec<Turn>) -> World {
     let dir = tempfile::tempdir().unwrap();
+    world_in(dir, turns).await
+}
+
+/// The same, in a folder the caller made (and keeps, when it means to).
+pub async fn world_in(dir: tempfile::TempDir, turns: Vec<Turn>) -> World {
     let base = std::fs::canonicalize(dir.path()).unwrap();
     let home = base.join("home");
     let original = base.join("project");
