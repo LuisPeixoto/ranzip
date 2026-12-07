@@ -36,6 +36,12 @@ writes and removals where only reading was allowed, and, on macOS and Linux, lin
 program makes itself. A sandbox escape on Windows was fixed in a dependency in 0.9.x; those paths are what such an escape uses, so the
 same list runs on the Windows runner.
 
+## Commands of work
+
+The confinement of local MCP servers is also what runs the commands of [work](work.md) (`exec.run`): a program and its arguments, never a shell, in the operating system's own sandbox with the network off,
+writing only in the copy of the repository, its temp and its caches; the rest of your files are unreadable, the environment is cleared and the process group dies with the command. `exec.fetch` is the
+one step with the network on, and it always asks. On Windows only a job object is available, so commands there always ask. [ADR-0094](adr/0094-commands-and-the-isolated-copy.md) lists what is left open.
+
 ## What it is for, and not
 
 Calculations, parsing, reshaping text and data the model would otherwise get wrong. It is not a place for long-running work,

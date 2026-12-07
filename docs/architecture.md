@@ -209,6 +209,14 @@ through `Hub`, `WorkflowService`, `ProjectService`, `WorkforceService` and the e
 and grants, and the run of one answer in a conversation). The command line, the MCP server and the desktop shell are thin over it. See
 [the assistant](assistant.md), [ADR-0090](adr/0090-the-assistant-and-its-plans.md) and [ADR-0091](adr/0091-the-capability-catalogue.md).
 
+## Work (zorix-work)
+
+`zorix-core` holds the model (`work.rs`: `Work`, rounds, decisions, activities, the deliverable and the transitions; `envelope.rs`) and the `WorkStore` trait that `zorix-store` implements (schema 27:
+`works`, `work_events`). `zorix-work` is the service: the built-in coordinator and its reserved tools (`work.progress|ask|deliver|lesson`), the rule that decides what comes after a round (`next_step`),
+the ticker that keeps rounds moving in the workflow host, and the lessons that wait in memory. It uses `zorix-tools` (`copy`: the isolated clone, checkpoints, the patch and the delivery),
+`zorix-sandbox` (`exec.run`, `exec.fetch` and the confinement, moved here from `zorix-mcp`), `zorix-integrations` (`web.search`, `web.read`) and the policy of `zorix-runtime` (the envelope's step).
+See [work](work.md) and ADRs [0092](adr/0092-work-and-its-rounds.md) to [0095](adr/0095-looking-things-up-on-the-web.md).
+
 ## Quality tooling (zorix-bench, fuzz, zorix-sim)
 
 Not part of the product, but part of how it is kept honest ([testing](testing.md), ADR-0042):

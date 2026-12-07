@@ -294,3 +294,14 @@ running the team.
 ## "…is not an agent any more" when running a team
 
 The team lists an agent that was deleted or archived. `zorix team show NAME` names it; remove it with `zorix team edit NAME --remove-member AGENT` or bring the agent back (`zorix agent archive AGENT --undo` for an archived one).
+
+## Work does not start or stops
+
+- **"The coordinator cannot use …"**: work needs a model. Choose one in Settings › Assistant, or pass `--model`. Until then a round cannot start.
+- **It waits for you with "the money is spent" (or the time, or the rounds)**: the envelope is used up. *Widen the envelope* in the Work screen (or `zorix work extend`); a limit cannot go below what was used.
+- **A command waits for approval**: it is not in the envelope's commands, or it is a shell or an interpreter with inline code, which an envelope never holds. On Windows every command asks.
+- **"The repository has no commit yet"**: a work copies the last commit. Make a first commit.
+- **"The repository already has a branch called …"**: give the work another title, or remove that branch.
+- **Software was not handed over**: it needs a command that ran in that round and exited 0 (`exec.run`). The coordinator is told, and goes on.
+- **The copy cannot be used**: it has alternates, a nested `.git` or a config key ZORIX will not trust; delete the copy and continue.
+- **A work is marked failed with "The run of this round is gone"**: the run was deleted (retention or a person) while the work was going. Continue it.

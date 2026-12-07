@@ -92,6 +92,23 @@ it started failed or the command was refused, 4 when it was stopped while being 
 it was following (Ctrl-C). `reject` and `stop` exit 0
 when they did what you asked.
 
+### `zorix work`
+
+Work the agents do in rounds, inside an envelope a person approved ([work](work.md)). Work starts from a plan step the [assistant](assistant.md) proposes; these commands read it and
+keep it going.
+
+| Command | What it does |
+|---|---|
+| `zorix work list [--open] [--conversation ID]` | Work, newest first, with state, rounds and money spent. |
+| `zorix work show <ID>` | Where it stands, what it spent and what is left, the envelope, rounds, activities, problems, questions and what it handed over. What a model wrote is shown on one line. |
+| `zorix work continue <ID> [--wait] [--model M]` | Goes on from where it stopped, also after a pause, a stop or a failure. `--wait` keeps the rounds moving here until it is over or needs you (exit 0 done, 1 failed, 3 waiting for you, 4 stopped, 5 paused). |
+| `zorix work pause <ID>` and `zorix work stop <ID>` | End the round that is going. A stop keeps the copy. |
+| `zorix work extend <ID> --envelope FILE [--wait]` | Widens the envelope from a JSON file, after showing the one it has and the one it would have. **Needs you at a terminal**; no `--yes`. |
+| `zorix work answer <ID> <QUESTION> "<TEXT>"` | Answers a question the work asked, after showing it. **Needs you at a terminal**; no `--yes`. |
+| `zorix work diff <ID> [FILE]` | The files it changed, or the patch of one. |
+| `zorix work deliver <ID>` | Adds its branch to your repository as a new branch, after showing what was handed over and what proved it. Nothing is merged or pushed. **Needs you at a terminal.** |
+| `zorix work discard <ID>` | Deletes the copy of the repository and what builds made there; the record stays. **Needs you at a terminal.** |
+
 ### `zorix list [--state STATE] [--agent NAME] [--all] [--limit N]`
 
 Executions, newest first. Only **root** runs are listed; `--all` adds the sub-runs (marked `↳`).
