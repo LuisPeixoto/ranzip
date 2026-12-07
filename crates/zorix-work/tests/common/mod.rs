@@ -30,6 +30,7 @@ impl ModelResolver for Anything {
 }
 
 pub struct World {
+    pub registry: Arc<InMemoryToolRegistry>,
     pub service: Arc<WorkService>,
     pub original: PathBuf,
     pub engine: Engine,
@@ -42,6 +43,10 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git").args(args).current_dir(dir).output().expect("git is installed");
     assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
     String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+pub fn registry_of(w: &World) -> Arc<InMemoryToolRegistry> {
+    w.registry.clone()
 }
 
 pub fn envelope() -> Envelope {
@@ -81,11 +86,11 @@ pub async fn world(turns: Vec<Turn>) -> World {
     let repository = Arc::new(SqliteRepository::open(&database_path(&home)).unwrap());
     let config = EngineConfig { sole_owner: true, lease_ttl_ms: 1_000, ..EngineConfig::default() };
     let engine =
-        Engine::builder(repository, Arc::new(ScriptedModel::new(turns))).tools(registry).config(config).build();
+        Engine::builder(repository, Arc::new(ScriptedModel::new(turns))).tools(registry.clone()).config(config).build();
     let service = zorix_work::runtime::open(&home, tenant, hub, engine.clone(), Arc::new(Anything)).unwrap();
     service.set_settings(WorkSettings { model: Some("demo".into()), max_iterations: 20 });
     let store = Arc::new(SqliteWorkStore::open(&database_path(&home)).unwrap());
-    World { service, original, engine, store, home, _dir: dir }
+    World { registry, service, original, engine, store, home, _dir: dir }
 }
 
 pub fn request(world: &World) -> CreateWork {

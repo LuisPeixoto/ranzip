@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use zorix_assistant::catalogue::{CAPABILITIES, NOT_YET, describe, markdown, operations, read_tools};
-use zorix_core::plan::Operation;
+use zorix_core::plan::{Known, Operation, sensitivity};
 
 /// Every tag the closed list of operations accepts, as serde itself reports them.
 fn every_operation() -> BTreeSet<String> {
@@ -70,4 +70,20 @@ fn the_published_reference_is_what_the_catalogue_says() {
     }
     let on_disk = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
     assert_eq!(on_disk, text, "docs/assistant-capabilities.md is stale: run the tests with UPDATE_CAPABILITIES=1");
+}
+
+/// The sentence "asks you again" is written by hand and the executor obeys `sensitivity`: where the catalogue says a step always
+/// asks, the table must agree for the example it teaches, and where it says never, the table must be empty. A step that asks
+/// only in some state says so in words, and is not judged here.
+#[test]
+fn what_the_catalogue_says_about_asking_again_is_what_the_sensitivity_table_does() {
+    for info in operations() {
+        let operation: Operation = serde_json::from_str(info.example).unwrap();
+        let asks = !sensitivity(&operation, &Known::default()).is_empty();
+        match info.asks_when {
+            "always" => assert!(asks, "{} says it always asks, and the table says it does not", info.op),
+            "" | "No" => assert!(!asks, "{} says it does not ask, and the table says it does", info.op),
+            _ => {}
+        }
+    }
 }
