@@ -96,8 +96,8 @@ jobs:
         with:
           projectPath: apps/desktop
           tagName: ${{ github.ref_name }}
-          releaseName: ZORIX ${{ github.ref_name }}
-          releaseBody: See the [changelog](https://github.com/LuisPeixoto/zorix/blob/main/CHANGELOG.md) for what is new.
+          releaseName: Ranzip ${{ github.ref_name }}
+          releaseBody: See the [changelog](https://github.com/LuisPeixoto/ranzip/blob/main/CHANGELOG.md) for what is new.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
@@ -127,15 +127,15 @@ jobs:
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build
-        run: cargo build --release --locked -p zorix-cli --target ${{ matrix.target }}
+        run: cargo build --release --locked -p ranzip-cli --target ${{ matrix.target }}
       - name: Package
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
-          name="zorix-${version}-${{ matrix.target }}"
+          name="ranzip-${version}-${{ matrix.target }}"
           mkdir "$name"
-          exe=zorix
-          if [ "${{ runner.os }}" = "Windows" ]; then exe=zorix.exe; fi
+          exe=ranzip
+          if [ "${{ runner.os }}" = "Windows" ]; then exe=ranzip.exe; fi
           cp "target/${{ matrix.target }}/release/$exe" LICENSE README.md "$name/"
           if [ "${{ matrix.archive }}" = "zip" ]; then
             7z a "$name.zip" "$name" > /dev/null

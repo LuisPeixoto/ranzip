@@ -48,20 +48,20 @@ jobs:
       - name: Start the app and wait for it to load
         shell: bash
         run: |
-          app="target/debug/zorix-desktop"
+          app="target/debug/ranzip-desktop"
           if [ "$RUNNER_OS" = Windows ]; then app="$app.exe"; fi
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node tools/e2e/smoke.mjs "$app" 120; else node tools/e2e/smoke.mjs "$app" 120; fi
 
       # Linux: the scenarios.
       - name: Build the command line and the test MCP server (Linux scenarios)
         if: runner.os == 'Linux'
-        run: cargo build -p zorix-cli -p zorix-mcp --bins
+        run: cargo build -p ranzip-cli -p ranzip-mcp --bins
       - name: Install tauri-driver
         if: runner.os == 'Linux'
         run: cargo install tauri-driver --locked
       - name: Run the scenarios (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a node tools/e2e/run.mjs target/debug/zorix-desktop
+        run: xvfb-run -a node tools/e2e/run.mjs target/debug/ranzip-desktop
       - name: Keep what a failure left
         if: failure()
         uses: actions/upload-artifact@v4

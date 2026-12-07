@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/LuisPeixoto/zorix/security/advisories/new
+    url: https://github.com/LuisPeixoto/ranzip/security/advisories/new
     about: Please report vulnerabilities privately, not as a public issue.
   - name: Ask a question or share an idea
-    url: https://github.com/LuisPeixoto/zorix/discussions
+    url: https://github.com/LuisPeixoto/ranzip/discussions
     about: Questions, ideas and feedback belong in Discussions.
