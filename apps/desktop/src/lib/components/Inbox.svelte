@@ -32,6 +32,7 @@
     else if (item.kind === "ask") void store.select(item.execution);
     else if (item.kind === "workflow") store.showWorkflows("run", null, item.run);
     else if (item.kind === "plan") store.showAssistant(item.conversation);
+    else if (item.kind === "work") store.showWork(item.work);
     else if (item.kind === "task") store.showProjects(item.key.slice(0, item.key.lastIndexOf("-")), "board", item.key);
     else {
       store.showIntegrations("connected");
@@ -59,7 +60,7 @@
         <ul class="divide-y divide-line-soft">
           {#each items as item (item.id)}
             <li class="flex items-center gap-3 px-4 py-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-warn/40 bg-warn/8 text-warn"><Icon name={item.kind === "approval" || item.kind === "ask" ? "shield" : item.kind === "workflow" ? "workflow" : item.kind === "task" ? "kanban" : item.kind === "plan" ? "sparkles" : "plug"} size={15} /></span>
+              <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-warn/40 bg-warn/8 text-warn"><Icon name={item.kind === "approval" || item.kind === "ask" ? "shield" : item.kind === "workflow" ? "workflow" : item.kind === "task" ? "kanban" : item.kind === "plan" ? "sparkles" : item.kind === "work" ? "target" : "plug"} size={15} /></span>
               {#if item.kind === "approval"}
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-2 truncate"><span class="mono text-base font-semibold">{item.tool}</span>{#if item.target}<span class="mono truncate text-sm text-muted">{item.target}</span>{/if}</span>
@@ -85,6 +86,11 @@
                   <span class="flex items-baseline gap-2 truncate"><span class="truncate text-base font-semibold">{item.title}</span><span class="shrink-0 text-sm text-muted">{item.what === "step" && item.step !== null ? t("inbox.stepAsksAgain", { step: item.step + 1 }) : t("inbox.planWaits")}</span></span>
                   <span class="mt-0.5 block truncate text-xs text-muted">{#if item.what === "step" && item.stepTitle}{item.stepTitle} · {/if}<span class="tnum">{ago(item.at, store.now)}</span></span>
                 </span>
+              {:else if item.kind === "work"}
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-baseline gap-2 truncate"><span class="truncate text-base font-semibold">{item.title}</span><span class="shrink-0 text-sm text-muted">{item.what === "question" ? t("inbox.workAsks", { count: item.questions }) : t("inbox.workLimit")}</span></span>
+                  <span class="mt-0.5 block truncate text-xs text-muted"><span class="tnum">{ago(item.at, store.now)}</span></span>
+                </span>
               {:else if item.kind === "task"}
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-2 truncate"><span class="mono text-sm font-semibold text-faint">{item.key}</span><span class="truncate text-base font-semibold">{item.title}</span></span>
@@ -100,7 +106,7 @@
                   </span>
                 </span>
               {/if}
-              <Button size="sm" aria-label={item.kind === "ask" ? t("inbox.review3", { server: item.server }) : item.kind === "approval" ? (item.target ? t("inbox.reviewTarget", { tool: item.tool, target: item.target }) : t("inbox.review", { tool: item.tool })) : item.kind === "workflow" ? t("inbox.review2", { title: item.title }) : item.kind === "plan" ? t("inbox.reviewPlan", { title: item.title }) : item.kind === "task" ? t("inbox.open", { key: item.key }) : t("inbox.review3", { server: item.server })} onclick={() => review(item)}>{t("common.review")}</Button>
+              <Button size="sm" aria-label={item.kind === "ask" ? t("inbox.review3", { server: item.server }) : item.kind === "approval" ? (item.target ? t("inbox.reviewTarget", { tool: item.tool, target: item.target }) : t("inbox.review", { tool: item.tool })) : item.kind === "workflow" ? t("inbox.review2", { title: item.title }) : item.kind === "plan" ? t("inbox.reviewPlan", { title: item.title }) : item.kind === "work" ? t("inbox.reviewWork", { title: item.title }) : item.kind === "task" ? t("inbox.open", { key: item.key }) : t("inbox.review3", { server: item.server })} onclick={() => review(item)}>{t("common.review")}</Button>
             </li>
           {/each}
         </ul>

@@ -20,6 +20,8 @@
   import { AGENT_TABS, type AgentTab, agents } from "./lib/stores/agents.svelte.ts";
   import AssistantPanel from "./lib/components/assistant/AssistantPanel.svelte";
   import AssistantScreen from "./lib/components/assistant/AssistantScreen.svelte";
+  import WorkScreen from "./lib/components/work/WorkScreen.svelte";
+  import { work } from "./lib/stores/work.svelte.ts";
   import { panelMayToggle } from "./lib/assistantWhere.ts";
   import Integrations from "./lib/components/integrations/Integrations.svelte";
   import { integrations } from "./lib/stores/integrations.svelte.ts";
@@ -50,6 +52,8 @@
       void projects.loadPeople();
       void projects.refreshIndex();
       void workforce.refresh();
+      // What waits for a person is counted from the start, so the sidebar and the Inbox say it before the screen is opened.
+      work.start();
       // For screenshots and reviews: open straight to a screen.
       const [asked, forced] = (store.info?.start_view || import.meta.env.VITE_START_VIEW || "").split("@");
       // `…+panel` also opens the assistant's panel over the screen, for screenshots and reviews.
@@ -110,6 +114,8 @@
         else if (what) store.showWorkforce("chart", what, how === "page");
         else store.showWorkforce();
       }
+      // `work` is the list; `work:ID` opens one piece of work.
+      if (start === "work") store.showWork(tab || null);
       if (start === "inbox") store.showInbox();
       if (start === "runs") store.showRuns();
       if (start === "new") store.showForm();
@@ -129,6 +135,7 @@
     { id: "new", label: tr("common.newRun"), group: tr("app.actions"), icon: "plus", keywords: tr("app.startCreate"), run: () => { store.continuing = null; store.showForm(); } },
     { id: "assistant", label: tr("assistant.name"), group: tr("app.goTo"), icon: "sparkles", keywords: tr("assistant.keywords"), run: () => store.showAssistant() },
     ...(store.view === "assistant" ? [] : [{ id: "assistant-panel", label: tr("assistantPanel.open"), group: tr("app.actions"), icon: "sparkles", keywords: tr("assistant.keywords"), run: () => { setTimeout(() => (store.assistantPanel = true), PALETTE_OUTRO); } }]),
+    { id: "work", label: tr("work.name"), group: tr("app.goTo"), icon: "target", keywords: tr("work.keywords"), run: () => store.showWork() },
     { id: "inbox", label: tr("common.inbox"), group: tr("app.goTo"), icon: "bell", keywords: tr("app.approvalsWaitingReviewDecide"), run: () => store.showInbox() },
     { id: "runs", label: tr("common.runs"), group: tr("app.goTo"), icon: "history", keywords: tr("app.historyListAll"), run: () => store.showRuns() },
     { id: "workflows", label: tr("common.workflows"), group: tr("app.goTo"), icon: "workflow", keywords: tr("app.automationScheduleTriggerWebhook"), run: () => store.showWorkflows() },
@@ -258,6 +265,8 @@
         </div>
       {:else if store.view === "assistant"}
         <AssistantScreen />
+      {:else if store.view === "work"}
+        <WorkScreen />
       {:else if store.view === "design"}
         <DesignSystem />
       {:else if store.view === "agents"}
