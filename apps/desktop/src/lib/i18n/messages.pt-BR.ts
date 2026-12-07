@@ -2041,6 +2041,7 @@ export const ptBR = {
   "providers.saveKey": "Salvar chave",
   "providers.storedInTheSystem": "Guardada no chaveiro do sistema, nunca em um arquivo ou em um evento.",
   "providers.usedBy": "Usado por",
+  "providers.usedByCount": { one: "Usado por {count} agente", other: "Usado por {count} agentes" },
   "providers.whereModelsComeFrom": "De onde vêm os modelos. As chaves ficam no chaveiro do sistema; as rotas recorrem a alternativas quando um provedor falha.",
   "providers.local": "local",
   "providers.cloud": "nuvem",

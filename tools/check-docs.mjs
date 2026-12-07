@@ -75,6 +75,7 @@ for (const file of markdownFiles(root)) {
 // Screenshots live in one folder, under names that stay: an image no page shows is an old one that was left behind.
 for (const folder of ["docs/screenshots", "docs/images"]) {
   for (const name of readdirSync(join(root, folder))) {
+    if (name.startsWith(".")) continue; // such as the .DS_Store that Finder leaves
     const image = join(root, folder, name);
     if (!linked.has(image)) report(image, 1, "no page shows this image: link it or delete it");
   }

@@ -2044,6 +2044,7 @@ export const en = {
   "providers.saveKey": "Save key",
   "providers.storedInTheSystem": "Stored in the system keychain, never in a file or in an event.",
   "providers.usedBy": "Used by",
+  "providers.usedByCount": { one: "Used by {count} agent", other: "Used by {count} agents" },
   "providers.whereModelsComeFrom": "Where models come from. Keys live in the system keychain; routes fall back when a provider fails.",
   "providers.local": "local",
   "providers.cloud": "cloud",

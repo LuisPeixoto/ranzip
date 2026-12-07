@@ -2041,6 +2041,7 @@ export const zhCN = {
   "providers.saveKey": "保存密钥",
   "providers.storedInTheSystem": "保存在系统钥匙串中，绝不写入文件或事件。",
   "providers.usedBy": "使用方",
+  "providers.usedByCount": { other: "{count} 个智能体在使用" },
   "providers.whereModelsComeFrom": "模型的来源。密钥保存在系统钥匙串中；提供商出错时路由会切换到备用模型。",
   "providers.local": "本地",
   "providers.cloud": "云端",
