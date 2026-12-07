@@ -67,7 +67,7 @@ Tokens marked **v3** in their usage note were added for workflows, projects, the
 - The shell: a glass toolbar with the mark, the ⌘K search and the theme control; a `panel-2` sidebar grouped by Work (Runs, Workflows, Projects), Organisation (Agents, Teams, Workforce), Connect (Providers, Integrations, Memory, Documents) and Operate (Command Center, Marketplace, Settings); and the page on `bg` with a faint `page-wash` at the top.
 - Pages open with a PageHeader (title, one-sentence subtitle, at most one primary action), then content in Cards on a 16px gap.
 - Lists of things use List; one thing beside its list opens in a Drawer; a question that blocks uses a Modal.
-- Canvases (workflows, org charts) and boards (projects) take the full page width; everything else keeps running text near 62 characters.
+- Every screen takes the width of its window (see the Page component): grids add columns, and canvases and empty states take what is left. Only running text keeps near 62 characters.
 
 ## Accessibility
 
