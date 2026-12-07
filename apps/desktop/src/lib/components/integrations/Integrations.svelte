@@ -154,7 +154,7 @@
             </div>
           </div>
         {:else}
-          <p class="col-span-full py-10 text-center text-base text-muted"><Rich id="integrations.integrations.nothingInTheCatalogue">{#snippet add()}<button type="button" class="text-accent underline" onclick={() => addFrom(null)}>{t("integrations.integrations.addYourOwnServer")}</button>{/snippet}</Rich></p>
+          <p class="col-span-full py-10 text-center text-base text-muted"><Rich id="integrations.integrations.nothingInTheCatalogue">{#snippet add()}<button type="button" class="text-accent-ink underline" onclick={() => addFrom(null)}>{t("integrations.integrations.addYourOwnServer")}</button>{/snippet}</Rich></p>
         {/each}
       </div>
       <p class="mt-4 text-xs text-muted">{integrations.catalog.length ? t("integrations.integrations.theCatalogueChecked") : t("integrations.integrations.theCatalogue")}</p>
@@ -168,7 +168,7 @@
           >
             <BrandLogo name={KINDS[kind].logo} size={36} />
             <span class="min-w-0 flex-1"><span class="block text-md font-medium">{KINDS[kind].title}</span><span class="block truncate text-xs text-muted">{KINDS[kind].summary}</span></span>
-            <Icon name="plus" size={15} class="text-faint group-hover:text-accent" />
+            <Icon name="plus" size={15} class="text-faint group-hover:text-accent-ink" />
           </button>
         {/each}
       </div>
@@ -202,7 +202,7 @@
       <h2 class="mt-8 mb-2 text-lg font-semibold">{t("integrations.integrations.codeSandbox")}</h2>
       <Card>
         <div class="flex flex-wrap items-center gap-4">
-          <span class="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="code" size={20} /></span>
+          <span class="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="code" size={20} /></span>
           <div class="min-w-0 flex-1">
             <p class="text-md font-medium">{t("integrations.integrations.runShortProgramsSafely")}</p>
             <p class="text-sm text-muted">{t("integrations.integrations.javascriptAndPythonRun")}</p>
@@ -214,7 +214,7 @@
             <Badge tone="ok" dot>{t("integrations.integrations.pythonReady")}</Badge>
           {:else if integrations.installing}
             <div class="flex min-w-48 flex-1 items-center gap-3" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("integrations.integrations.downloadingPython")}>
-              <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent transition-[width] duration-200" style:width="{pct}%"></div></div>
+              <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent-ink transition-[width] duration-200" style:width="{pct}%"></div></div>
               <span class="tnum text-xs text-muted">{fmt.percent(pct / 100)}</span>
             </div>
           {:else}

@@ -119,7 +119,7 @@
               onmouseenter={() => (active = index)}
               class="flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-md {index === active ? 'bg-accent-soft text-fg' : 'text-fg/90'}"
             >
-              <Icon name={group.key === "documents" ? "file-text" : "code"} size={15} class={index === active ? "text-accent" : "text-faint"} />
+              <Icon name={group.key === "documents" ? "file-text" : "code"} size={15} class={index === active ? "text-accent-ink" : "text-faint"} />
               <span class="mono min-w-0 flex-1 truncate text-xs" title={o.folder ? `${o.folder}/${o.name}` : o.name}>{o.folder ? `${o.folder}/${o.name}` : o.name}</span>
               {#if index === active}<Kbd>↵</Kbd>{/if}
             </div>

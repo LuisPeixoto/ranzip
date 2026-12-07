@@ -28,7 +28,7 @@
       icon ? "pl-8" : "pl-2.5",
       trailing ? "pr-9" : "pr-2.5",
       mono && "font-mono text-sm",
-      invalid ? "border-err focus:border-err focus:ring-err/20" : "border-line focus:border-accent focus:ring-accent-soft",
+      invalid ? "border-err focus:border-err focus:ring-err/20" : "border-line focus:border-accent-ink focus:ring-accent-soft",
     )}
     {...rest}
   />

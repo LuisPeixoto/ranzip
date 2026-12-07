@@ -62,7 +62,7 @@
   }
 </script>
 
-<div class={cn("raised rounded-2xl border border-line bg-panel transition duration-150 focus-within:border-accent focus-within:ring-3 focus-within:ring-accent-soft", klass)}>
+<div class={cn("raised rounded-2xl border border-line bg-panel transition duration-150 focus-within:border-accent-ink focus-within:ring-3 focus-within:ring-accent-soft", klass)}>
   <label class="sr-only" for={uid}>{label}</label>
   <textarea
     id={uid}

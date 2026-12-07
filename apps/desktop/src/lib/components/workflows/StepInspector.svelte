@@ -55,7 +55,7 @@
     const id = step.id;
     void workflowStepHistory(workflowId, id).then((h) => (history = h)).catch(() => (history = null));
   });
-  const OUTCOME_BAR: Record<string, string> = { done: "bg-ok/70", failed: "bg-err", waiting: "bg-warn", skipped: "bg-faint", running: "bg-accent", pending: "bg-faint" };
+  const OUTCOME_BAR: Record<string, string> = { done: "bg-ok/70", failed: "bg-err", waiting: "bg-warn", skipped: "bg-faint", running: "bg-accent-ink", pending: "bg-faint" };
 
   // ---- Webhook address -------------------------------------------------------------------------------------------------
   let address = $state<{ url: string; signing_secret: string | null; listening: boolean } | null>(null);
@@ -242,7 +242,7 @@
         <p class="mb-1.5 text-sm font-medium">{tr("common.address")}</p>
         {#if host && !host.webhooks}
           <Callout tone="warn" title={tr("workflows.stepInspector.webhooksAreOff")}>
-            <Rich id="workflows.stepInspector.nothingListensYetTurn">{#snippet settings()}<button type="button" class="text-accent underline" onclick={() => store.showSettings()}>{tr("common.settings")}</button>{/snippet}</Rich>
+            <Rich id="workflows.stepInspector.nothingListensYetTurn">{#snippet settings()}<button type="button" class="text-accent-ink underline" onclick={() => store.showSettings()}>{tr("common.settings")}</button>{/snippet}</Rich>
           </Callout>
         {/if}
         {#if address}
@@ -251,7 +251,7 @@
             <IconButton icon={reveal ? "eye" : "lock"} label={reveal ? tr("workflows.stepInspector.hideTheAddress") : tr("workflows.stepInspector.showTheAddress")} size="sm" onclick={() => (reveal = !reveal)} />
             <IconButton icon="copy" label={tr("workflows.stepInspector.copyTheAddress")} size="sm" onclick={() => void copy(address?.url ?? "", tr("workflows.stepInspector.copiedAddress"))} />
           </div>
-          <p class="mt-1.5 text-xs text-muted"><Rich id="workflows.stepInspector.anyoneWhoHasThis">{#snippet make()}<button type="button" class="text-accent underline" onclick={() => void newAddress()}>{tr("workflows.stepInspector.makeANewOne")}</button>{/snippet}</Rich></p>
+          <p class="mt-1.5 text-xs text-muted"><Rich id="workflows.stepInspector.anyoneWhoHasThis">{#snippet make()}<button type="button" class="text-accent-ink underline" onclick={() => void newAddress()}>{tr("workflows.stepInspector.makeANewOne")}</button>{/snippet}</Rich></p>
           {#if address.signing_secret}
             <div class="mt-2 flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 py-1 pr-1 pl-2.5">
               <span class="min-w-0 flex-1 truncate text-xs text-muted">{tr("workflows.stepInspector.signingSecret")}</span>

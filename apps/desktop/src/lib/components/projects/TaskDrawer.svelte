@@ -303,8 +303,8 @@
       </div>
 
       {#if dirty}
-        <div class="flex items-center justify-end gap-2 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2">
-          <span class="mr-auto text-sm text-accent">{tr("projects.taskDrawer.unsavedChanges")}</span>
+        <div class="flex items-center justify-end gap-2 rounded-xl border border-accent-ink/30 bg-accent-soft px-3 py-2">
+          <span class="mr-auto text-sm text-accent-ink">{tr("projects.taskDrawer.unsavedChanges")}</span>
           <Button size="sm" disabled={busy} onclick={discard}>{tr("projects.taskDrawer.discard")}</Button>
           <Button size="sm" variant="primary" icon="check" disabled={busy || !!dateError || !fields.title.trim()} onclick={() => void save()}>{tr("common.save")}</Button>
         </div>

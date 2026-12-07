@@ -15,7 +15,7 @@
     aria-invalid={invalid || undefined}
     class={cn(
       "h-8 w-full cursor-pointer appearance-none rounded-lg border bg-panel-2 pr-8 pl-2.5 text-base text-fg outline-none transition duration-150 hover:border-line-strong focus:bg-panel focus:ring-3",
-      invalid ? "border-err focus:border-err focus:ring-err/20" : "border-line focus:border-accent focus:ring-accent-soft",
+      invalid ? "border-err focus:border-err focus:ring-err/20" : "border-line focus:border-accent-ink focus:ring-accent-soft",
     )}
     {...rest}
   >

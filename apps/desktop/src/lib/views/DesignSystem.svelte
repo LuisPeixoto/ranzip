@@ -379,9 +379,9 @@
       <div class="grid items-start gap-6 lg:grid-cols-2">
         <Card title="Lists" icon="list" padding="none">
           <List class="rounded-none border-0 shadow-none" label="Providers">
-            <ListRow><Icon name="cloud" size={16} class="text-accent" /><span class="flex-1"><span class="block font-medium">anthropic</span><span class="block text-xs text-muted">api.anthropic.com</span></span><Badge tone="ok" dot>Key stored</Badge></ListRow>
-            <ListRow onclick={() => toast.ok("Selected openai")} active><Icon name="cloud" size={16} class="text-accent" /><span class="flex-1"><span class="block font-medium">openai</span><span class="block text-xs text-muted">api.openai.com</span></span><Badge tone="warn" dot>No key yet</Badge></ListRow>
-            <ListRow><Icon name="laptop" size={16} class="text-accent" /><span class="flex-1"><span class="block font-medium">ollama</span><span class="block text-xs text-muted">127.0.0.1:11434</span></span><Badge tone="muted">local</Badge></ListRow>
+            <ListRow><Icon name="cloud" size={16} class="text-accent-ink" /><span class="flex-1"><span class="block font-medium">anthropic</span><span class="block text-xs text-muted">api.anthropic.com</span></span><Badge tone="ok" dot>Key stored</Badge></ListRow>
+            <ListRow onclick={() => toast.ok("Selected openai")} active><Icon name="cloud" size={16} class="text-accent-ink" /><span class="flex-1"><span class="block font-medium">openai</span><span class="block text-xs text-muted">api.openai.com</span></span><Badge tone="warn" dot>No key yet</Badge></ListRow>
+            <ListRow><Icon name="laptop" size={16} class="text-accent-ink" /><span class="flex-1"><span class="block font-medium">ollama</span><span class="block text-xs text-muted">127.0.0.1:11434</span></span><Badge tone="muted">local</Badge></ListRow>
           </List>
         </Card>
         <Card title="Dialogs, toasts and loading" icon="bell">

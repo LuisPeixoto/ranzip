@@ -71,7 +71,7 @@
               <span class="flex items-center gap-2" style:padding-left="{depth * 18}px">
                 <Avatar emoji={v.avatar.emoji} color={v.avatar.color} image={v.avatar.image} status={v.status} size="sm" label={v.status ? `${v.name}: ${STATUS_TEXT[v.status]}` : undefined} />
                 <span class="min-w-0 leading-tight">
-                  <button type="button" class="block rounded font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/60" onclick={(e) => { e.stopPropagation(); onselect(w.agent); }}>{v.name}</button>
+                  <button type="button" class="block rounded font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/60" onclick={(e) => { e.stopPropagation(); onselect(w.agent); }}>{v.name}</button>
                   <span class="block text-xs text-muted">{w.manager ? t("workforce.workerList.virtualManager") : w.role}</span>
                 </span>
               </span>

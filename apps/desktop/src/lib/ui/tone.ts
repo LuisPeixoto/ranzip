@@ -45,12 +45,12 @@ const MAP: Record<UiTone, Record<ToneKind, string>> = {
     callout: "border-line bg-panel-2",
   },
   accent: {
-    text: "text-accent",
-    dot: "bg-accent",
-    soft: "bg-accent-soft text-accent",
-    border: "border-accent/40",
+    text: "text-accent-ink",
+    dot: "bg-accent-ink",
+    soft: "bg-accent-soft text-accent-ink",
+    border: "border-accent-ink/40",
     solid: "bg-accent text-accent-fg",
-    callout: "border-accent/35 bg-accent-soft",
+    callout: "border-accent-ink/35 bg-accent-soft",
   },
 };
 

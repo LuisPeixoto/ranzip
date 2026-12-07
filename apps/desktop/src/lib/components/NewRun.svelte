@@ -301,10 +301,10 @@
                 {#each agents.teams as t (t.team.slug)}
                   {@const on = choice === `team:${t.team.slug}`}
                   <li>
-                    <button type="button" aria-pressed={on} onclick={() => (choice = `team:${t.team.slug}`)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
+                    <button type="button" aria-pressed={on} onclick={() => (choice = `team:${t.team.slug}`)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
                       <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} image={t.team.avatar.image} size="md" />
                       <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{t.team.name}</span><span class="block truncate text-xs text-muted">{tr("newRun.leadAgents", { count: t.team.members.length + 1 })}</span></span>
-                      {#if on}<Icon name="check" size={15} class="text-accent" />{/if}
+                      {#if on}<Icon name="check" size={15} class="text-accent-ink" />{/if}
                     </button>
                   </li>
                 {/each}
@@ -314,10 +314,10 @@
                 {#each workflowChoices as c (c.workflow.id)}
                   {@const on = choice === `workflow:${c.workflow.id}`}
                   <li>
-                    <button type="button" aria-pressed={on} onclick={() => (choice = `workflow:${c.workflow.id}`)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
+                    <button type="button" aria-pressed={on} onclick={() => (choice = `workflow:${c.workflow.id}`)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
                       <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-node-trigger/14 text-node-trigger"><Icon name="workflow" size={16} /></span>
                       <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{c.workflow.draft.name}</span><span class="block truncate text-xs text-muted">{tr("newRun.workflowSteps", { version: c.workflow.live_version ?? 0, count: c.workflow.draft.steps.length })}</span></span>
-                      {#if on}<Icon name="check" size={15} class="text-accent" />{/if}
+                      {#if on}<Icon name="check" size={15} class="text-accent-ink" />{/if}
                     </button>
                   </li>
                 {/each}
@@ -328,10 +328,10 @@
                 {#each agents.cards as c (c.slug)}
                   {@const on = choice === c.slug}
                   <li>
-                    <button type="button" aria-pressed={on} onclick={() => (choice = c.slug)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
+                    <button type="button" aria-pressed={on} onclick={() => (choice = c.slug)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
                       <Avatar emoji={c.emoji} color={c.color} image={c.image} size="md" />
                       <span class="min-w-0 flex-1"><span class="block truncate text-md font-semibold">{c.name}</span><span class="mono block truncate text-xs text-muted">v{c.version} · {c.default_model}</span></span>
-                      {#if on}<Icon name="check" size={15} class="text-accent" />{/if}
+                      {#if on}<Icon name="check" size={15} class="text-accent-ink" />{/if}
                     </button>
                   </li>
                 {/each}
@@ -350,7 +350,7 @@
             <Textarea id="prompt" rows={5} bind:value={prompt} maxlength={20000} placeholder={tr("newRun.forExampleWhatIs")} aria-label={tr("newRun.whatShouldItDo")} />
             {#if mode !== "workflow"}<AtMenu field={promptField} bind:value={prompt} workspace={workspace.trim() || undefined} onchoose={(path) => void attached.add([path])} />{/if}
             {#if attached.dropping && mode !== "workflow"}
-              <div class="pointer-events-none absolute inset-0 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-accent-soft text-base font-medium text-accent" role="status">
+              <div class="pointer-events-none absolute inset-0 grid place-items-center rounded-lg border-2 border-dashed border-accent-ink bg-accent-soft text-base font-medium text-accent-ink" role="status">
                 <span class="inline-flex items-center gap-2"><Icon name="paperclip" size={16} />{tr("attach.dropFilesToAttach")}</span>
               </div>
             {/if}
@@ -399,7 +399,7 @@
             {#if !reach}
               <p class="text-sm text-muted">
                 <Rich id="newRun.nothingIsConnectedYet">
-                  {#snippet connect()}<button type="button" class="text-accent underline" onclick={() => store.showIntegrations("catalogue")}>{tr("newRun.connectAServerOr")}</button>{/snippet}
+                  {#snippet connect()}<button type="button" class="text-accent-ink underline" onclick={() => store.showIntegrations("catalogue")}>{tr("newRun.connectAServerOr")}</button>{/snippet}
                 </Rich>
               </p>
             {:else}
@@ -412,11 +412,11 @@
                       type="button"
                       aria-pressed={!!pickedServers[server.name]}
                       onclick={() => (pickedServers[server.name] = !pickedServers[server.name])}
-                      class="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition duration-150 {pickedServers[server.name] ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}"
+                      class="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition duration-150 {pickedServers[server.name] ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}"
                     >
                       <BrandLogo name={server.logo ?? (server.kind === "http" ? "globe" : "server")} size={28} />
                       <span><span class="block text-base font-medium">{server.name}</span><span class="tnum block text-xs text-muted">{tr("newRun.toolsReady", { tools_ready: server.tools_ready })}</span></span>
-                      {#if pickedServers[server.name]}<Icon name="check" size={14} class="text-accent" />{/if}
+                      {#if pickedServers[server.name]}<Icon name="check" size={14} class="text-accent-ink" />{/if}
                     </button>
                   {/each}
                 </div>
@@ -425,7 +425,7 @@
                 <p class="mb-1.5 text-xs font-medium text-muted">{tr("newRun.databases")}</p>
                 <div class="mb-4 space-y-2">
                   {#each databases as db (db.id)}
-                    <div class="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 {pickedDbs[db.name] ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel'}">
+                    <div class="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 {pickedDbs[db.name] ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel'}">
                       <Checkbox checked={!!pickedDbs[db.name]} onchange={(e) => (pickedDbs[db.name] = e.currentTarget.checked)}>
                         <BrandLogo name={db.kind} size={24} class="mr-1 inline-grid align-middle" /> <span class="mono text-sm font-medium">{db.name}</span>
                       </Checkbox>

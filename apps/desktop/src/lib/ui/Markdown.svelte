@@ -30,7 +30,7 @@
     {:else if node.t === "strong"}<strong class="font-semibold">{@render inline(node.children)}</strong>
     {:else if node.t === "em"}<em>{@render inline(node.children)}</em>
     {:else if node.t === "del"}<del class="text-muted">{@render inline(node.children)}</del>
-    {:else if node.t === "link"}<a href={node.href} target="_blank" rel="noopener noreferrer nofollow" title={node.href} class="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent" onclick={(e) => follow(e, node.href)}>{@render inline(node.children)}</a>
+    {:else if node.t === "link"}<a href={node.href} target="_blank" rel="noopener noreferrer nofollow" title={node.href} class="text-accent-ink underline decoration-accent-ink/40 underline-offset-2 hover:decoration-accent-ink" onclick={(e) => follow(e, node.href)}>{@render inline(node.children)}</a>
     {:else}<br />
     {/if}
   {/each}
@@ -45,7 +45,7 @@
     {:else if block.t === "code"}
       <CodeBlock class="my-2.5" code={block.text} language={LANGS[block.lang.toLowerCase()] ?? "text"} label={block.lang || t("common.code")} maxHeight={360} wrap />
     {:else if block.t === "quote"}
-      <blockquote class="my-2.5 border-l-2 border-accent/40 pl-3 text-muted">{@render flow(block.children, false)}</blockquote>
+      <blockquote class="my-2.5 border-l-2 border-accent-ink/40 pl-3 text-muted">{@render flow(block.children, false)}</blockquote>
     {:else if block.t === "list"}
       {#if block.ordered}
         <ol start={block.start} class="my-2 list-decimal space-y-1 pl-5 marker:text-faint">

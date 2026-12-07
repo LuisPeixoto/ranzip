@@ -49,7 +49,7 @@
     margin-left: 2px;
     vertical-align: text-bottom;
     border-radius: 2px;
-    background: var(--accent);
+    background: var(--accent-ink);
     animation: caret 1s ease-in-out infinite;
   }
   @keyframes caret {

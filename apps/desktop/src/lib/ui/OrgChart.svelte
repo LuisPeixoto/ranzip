@@ -45,8 +45,8 @@
                 aria-label={n.label}
                 onclick={() => onselect?.(n.id)}
                 class={cn(
-                  "flex size-full items-center gap-1.5 rounded-full border border-line bg-panel px-2 text-left text-xs font-medium shadow-1 outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/60",
-                  selected === n.id && "border-accent ring-2 ring-accent/30",
+                  "flex size-full items-center gap-1.5 rounded-full border border-line bg-panel px-2 text-left text-xs font-medium shadow-1 outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent-ink/60",
+                  selected === n.id && "border-accent-ink ring-2 ring-accent-ink/30",
                 )}
               >
                 <Avatar emoji={n.emoji} color={n.color} image={n.image} status={n.status} size="xs" class="size-4.5 rounded-md" />

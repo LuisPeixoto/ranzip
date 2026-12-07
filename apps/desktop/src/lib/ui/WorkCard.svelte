@@ -47,7 +47,7 @@
   aria-label={t("ui.workCard.label", { title: oneLine(row.title) })}
 >
   <header class="flex items-center gap-2.5 border-b border-line-soft bg-panel-2 px-4 py-3 font-semibold">
-    <Icon name="target" size={15} class="text-accent" />
+    <Icon name="target" size={15} class="text-accent-ink" />
     <span class="min-w-0 flex-1 truncate" title={oneLine(row.title)}>{oneLine(row.title)}</span>
     <Badge tone="muted" variant="outline">{kindLabel(row.kind)}</Badge>
     <span role="status">

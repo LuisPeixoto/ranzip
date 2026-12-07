@@ -114,7 +114,7 @@
 
   <section class="flex min-w-0 flex-1 flex-col">
     <header class="flex items-center gap-3 border-b border-line-soft px-6 py-3">
-      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="sparkles" size={16} /></span>
+      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="sparkles" size={16} /></span>
       <div class="min-w-0 flex-1">
         <h1 class="text-md font-semibold">{t("assistant.name")}</h1>
         <p class="truncate text-xs text-muted">{t("assistant.subtitle")}</p>

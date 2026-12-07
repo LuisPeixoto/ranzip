@@ -64,7 +64,7 @@
       class={cn("relative flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-3", widths[size])}
     >
       <header class="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
-        {#if icon}<Icon name={icon} size={17} class="text-accent" />{/if}
+        {#if icon}<Icon name={icon} size={17} class="text-accent-ink" />{/if}
         <h2 id="{uid}-title" data-autofocus tabindex="-1" class="min-w-0 flex-1 truncate text-xl font-semibold outline-none">{title}</h2>
         <IconButton label={t("common.close")} icon="x" size="sm" onclick={close} />
       </header>

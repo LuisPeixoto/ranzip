@@ -8,7 +8,7 @@
   import { cn } from "./cn.ts";
 
   const icon = { ok: "check-circle", err: "x-circle", info: "info" } as const;
-  const tone = { ok: "text-ok", err: "text-err", info: "text-accent" } as const;
+  const tone = { ok: "text-ok", err: "text-err", info: "text-accent-ink" } as const;
 </script>
 
 <!-- With the assistant's panel open the toasts stay beside it, so that none covers the box where the person is writing. -->

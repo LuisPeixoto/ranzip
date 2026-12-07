@@ -30,7 +30,7 @@
     err: { box: "border-err/45 bg-err/16", fill: "bg-err/22" },
     info: { box: "border-info/45 bg-info/16", fill: "bg-info/22" },
     muted: { box: "border-muted/45 bg-muted/16", fill: "bg-muted/22" },
-    accent: { box: "border-accent/45 bg-accent/16", fill: "bg-accent/22" },
+    accent: { box: "border-accent-ink/45 bg-accent/16", fill: "bg-accent/22" },
   };
 
   let laneWidth = $state(0);
@@ -55,7 +55,7 @@
     </div>
     <div class="pointer-events-none absolute inset-y-0 right-0 left-65 z-10" bind:clientWidth={laneWidth} aria-hidden="true">
       {#if timeline.today !== null}
-        <span class="absolute inset-y-0 w-0.5 bg-accent" style:left="{timeline.today * 100}%">
+        <span class="absolute inset-y-0 w-0.5 bg-accent-ink" style:left="{timeline.today * 100}%">
           <span class="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-2xs font-semibold whitespace-nowrap text-accent-fg shadow-1">{t("ui.timeline.today")}</span>
         </span>
       {/if}
@@ -81,7 +81,7 @@
             type="button"
             onclick={() => onopen(task.key)}
             aria-label={t("ui.timeline.doneFromTo", { key: task.key, title: task.title, progress: fmt.percent(task.progress / 100), from: dayLabel(dayText(bar.start)), to: dayLabel(dayText(bar.end)) })}
-            class={cn("absolute top-2 z-0 flex h-6.5 items-center gap-1.5 overflow-hidden rounded-lg border px-2 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-accent/60", BAR[bar.tone].box)}
+            class={cn("absolute top-2 z-0 flex h-6.5 items-center gap-1.5 overflow-hidden rounded-lg border px-2 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/60", BAR[bar.tone].box)}
             style:left="{bar.left * 100}%"
             style:width="max({bar.width * 100}%, 4.5rem)"
           >

@@ -75,17 +75,17 @@
     <p class="text-sm text-muted">{t("agents.newAgent.nothingIsSaved")}</p>
     <div class="grid gap-2.5 sm:grid-cols-3" role="group" aria-label={t("agents.newAgent.howToStart")}>
       <button type="button" class="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3.5 text-left transition hover:border-line-strong hover:bg-hover" onclick={fromScratch}>
-        <Icon name="plus" size={17} class="text-accent" />
+        <Icon name="plus" size={17} class="text-accent-ink" />
         <span class="text-base font-semibold">{t("agents.newAgent.fromScratch")}</span>
         <span class="text-sm text-muted">{t("agents.newAgent.fromScratchText")}</span>
       </button>
-      <button type="button" class="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3.5 text-left transition hover:border-line-strong hover:bg-hover aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:hover:border-accent aria-pressed:hover:bg-accent-soft" aria-pressed={way === "describe"} onclick={() => (way = "describe")}>
-        <Icon name="sparkles" size={17} class="text-accent" />
+      <button type="button" class="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3.5 text-left transition hover:border-line-strong hover:bg-hover aria-pressed:border-accent-ink aria-pressed:bg-accent-soft aria-pressed:hover:border-accent-ink aria-pressed:hover:bg-accent-soft" aria-pressed={way === "describe"} onclick={() => (way = "describe")}>
+        <Icon name="sparkles" size={17} class="text-accent-ink" />
         <span class="text-base font-semibold">{t("agents.newAgent.describe")}</span>
         <span class="text-sm text-muted">{t("agents.newAgent.describeText")}</span>
       </button>
-      <button type="button" class="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3.5 text-left transition hover:border-line-strong hover:bg-hover aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:hover:border-accent aria-pressed:hover:bg-accent-soft" aria-pressed={way === "template"} onclick={() => (way = "template")}>
-        <Icon name="store" size={17} class="text-accent" />
+      <button type="button" class="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3.5 text-left transition hover:border-line-strong hover:bg-hover aria-pressed:border-accent-ink aria-pressed:bg-accent-soft aria-pressed:hover:border-accent-ink aria-pressed:hover:bg-accent-soft" aria-pressed={way === "template"} onclick={() => (way = "template")}>
+        <Icon name="store" size={17} class="text-accent-ink" />
         <span class="text-base font-semibold">{t("agents.newAgent.fromTemplate")}</span>
         <span class="text-sm text-muted">{t("agents.newAgent.fromTemplateText")}</span>
       </button>

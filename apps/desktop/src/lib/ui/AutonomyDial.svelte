@@ -62,12 +62,12 @@
       title={locked ? t("ui.autonomyDial.aboveTheOneIt") : l.blurb}
       onclick={() => pick(i)}
       class={cn(
-        "flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/60",
+        "flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent-ink/60",
         i === index ? "bg-panel text-fg shadow-raised" : "text-muted hover:text-fg",
         (locked || disabled) && "cursor-not-allowed opacity-55 hover:text-muted",
       )}
     >
-      <i class={cn("block h-1 w-full max-w-9 rounded-full", i <= index ? "bg-accent" : "bg-line-strong")}></i>
+      <i class={cn("block h-1 w-full max-w-9 rounded-full", i <= index ? "bg-accent-ink" : "bg-line-strong")}></i>
       {l.label}
     </button>
   {/each}

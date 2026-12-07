@@ -111,7 +111,7 @@
           {#each pinned as s (s.name)}
             <Card>
               <div class="flex items-start gap-3">
-                <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="file-text" size={18} /></span>
+                <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon name="file-text" size={18} /></span>
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2"><h3 class="mono text-md font-semibold">{s.name}</h3><Badge tone="muted">{s.hash.slice(0, 8)}</Badge>{#if s.license}<Badge tone="muted">{s.license}</Badge>{/if}</div>
                   <p class="mt-1 text-base text-muted">{s.description}</p>
@@ -119,7 +119,7 @@
                   <ul class="mt-3 flex flex-wrap gap-1.5" aria-label={t("agents.agentSkills.filesOf", { name: s.name })}>
                     {#each s.files as f (f.path)}
                       <li>
-                        <button type="button" class="mono inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-xs transition hover:bg-hover {openFile?.hash === s.hash && openFile.path === f.path ? 'border-accent/50 bg-accent-soft text-accent' : 'border-line bg-panel-2 text-muted'}" aria-pressed={openFile?.hash === s.hash && openFile.path === f.path} onclick={() => view(s.hash, f.path)}>
+                        <button type="button" class="mono inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-xs transition hover:bg-hover {openFile?.hash === s.hash && openFile.path === f.path ? 'border-accent-ink/50 bg-accent-soft text-accent-ink' : 'border-line bg-panel-2 text-muted'}" aria-pressed={openFile?.hash === s.hash && openFile.path === f.path} onclick={() => view(s.hash, f.path)}>
                           {f.path}<span class="text-faint">{size(f.size)}</span>
                         </button>
                       </li>

@@ -43,9 +43,9 @@
   aria-pressed={selected}
   aria-label={label}
   class={cn(
-    "flex w-49 flex-col gap-2.5 rounded-xl border bg-panel p-3 text-left shadow-2 transition duration-150 ease-out outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/60",
+    "flex w-49 flex-col gap-2.5 rounded-xl border bg-panel p-3 text-left shadow-2 transition duration-150 ease-out outline-none hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent-ink/60",
     human ? "border-dashed border-line" : "border-line",
-    selected && "border-accent ring-2 ring-accent/30",
+    selected && "border-accent-ink ring-2 ring-accent-ink/30",
     klass,
   )}
 >

@@ -129,7 +129,7 @@
         {#each store.providers as p (p.name)}
           {@const on = current?.name === p.name}
           <li>
-            <button type="button" aria-pressed={on} onclick={() => (picked = p.name)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
+            <button type="button" aria-pressed={on} onclick={() => (picked = p.name)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
               <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-muted"><Icon name={p.local ? "laptop" : "cloud"} size={15} /></span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-md font-semibold">{providerName(p.name)}</span>

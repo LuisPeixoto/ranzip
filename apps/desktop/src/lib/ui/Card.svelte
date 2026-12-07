@@ -36,7 +36,7 @@
 >
   {#if title || actions}
     <header class="flex items-center gap-2 border-b border-line-soft bg-panel-2 px-4 py-3">
-      {#if icon}<Icon name={icon} size={15} class="text-accent" />{/if}
+      {#if icon}<Icon name={icon} size={15} class="text-accent-ink" />{/if}
       <h3 class="min-w-0 flex-1 truncate text-base font-semibold">{title}</h3>
       {@render actions?.()}
     </header>

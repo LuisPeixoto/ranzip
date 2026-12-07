@@ -73,7 +73,7 @@
       role="group"
       aria-label={t("agents.cropPicture.position")}
       tabindex="0"
-      class="size-60 cursor-grab touch-none overflow-hidden rounded-3xl border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:cursor-grabbing"
+      class="size-60 cursor-grab touch-none overflow-hidden rounded-3xl border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/60 active:cursor-grabbing"
       onkeydown={key}
       onpointerdown={(e) => {
         held = { x: e.clientX, y: e.clientY };

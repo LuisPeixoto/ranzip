@@ -69,7 +69,7 @@
                   {#if event.task}
                     {@const sentence = eventSentence(event, projects.agentName)}
                     {@const at = sentence.indexOf(event.task)}
-                    {#if at >= 0}{sentence.slice(0, at)}<button type="button" class="mono rounded text-sm font-semibold outline-none hover:text-accent focus-visible:underline" onclick={() => onopen(event.task ?? "")}>{event.task}</button>{sentence.slice(at + event.task.length)}{:else}{sentence}{/if}
+                    {#if at >= 0}{sentence.slice(0, at)}<button type="button" class="mono rounded text-sm font-semibold outline-none hover:text-accent-ink focus-visible:underline" onclick={() => onopen(event.task ?? "")}>{event.task}</button>{sentence.slice(at + event.task.length)}{:else}{sentence}{/if}
                   {:else}{eventSentence(event, projects.agentName)}{/if}
                 </p>
                 <p class="text-xs text-muted">{clock(event.at)}</p>

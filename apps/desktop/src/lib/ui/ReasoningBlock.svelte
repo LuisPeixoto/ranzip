@@ -13,7 +13,7 @@
   <button type="button" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-muted transition hover:bg-hover hover:text-fg" aria-expanded={open} aria-controls={open ? panel : undefined} onclick={() => (open = !open)}>
     <Icon name="sparkles" size={14} />
     <span class="font-medium">{t("ui.reasoningBlock.reasoning")}</span>
-    {#if live}<span class="size-1.5 animate-pulse rounded-full bg-accent" aria-hidden="true"></span><span class="sr-only">{t("ui.reasoningBlock.arriving")}</span>{/if}
+    {#if live}<span class="size-1.5 animate-pulse rounded-full bg-accent-ink" aria-hidden="true"></span><span class="sr-only">{t("ui.reasoningBlock.arriving")}</span>{/if}
     <Icon name={open ? "chevron-down" : "chevron-right"} size={14} class="ml-auto" />
   </button>
   {#if open}

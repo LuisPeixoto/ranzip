@@ -17,7 +17,7 @@
 <span
   class={cn(
     "inline-flex h-6.5 items-center rounded-full border text-sm font-medium transition duration-150",
-    selected ? "border-accent/50 bg-accent-soft text-accent" : "border-line bg-panel text-fg hover:border-line-strong",
+    selected ? "border-accent-ink/50 bg-accent-soft text-accent-ink" : "border-line bg-panel text-fg hover:border-line-strong",
     klass,
   )}
 >

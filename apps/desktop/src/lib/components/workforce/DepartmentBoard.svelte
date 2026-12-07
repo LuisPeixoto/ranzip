@@ -50,7 +50,7 @@
       {@const v = item.view}
       <button
         type="button"
-        class="flex w-full flex-col gap-2.5 rounded-xl border bg-panel p-3 text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent {selected === item.id ? 'border-accent' : 'border-line'} {dragging ? 'rotate-1 shadow-lg' : ''}"
+        class="flex w-full flex-col gap-2.5 rounded-xl border bg-panel p-3 text-left shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent-ink {selected === item.id ? 'border-accent-ink' : 'border-line'} {dragging ? 'rotate-1 shadow-lg' : ''}"
         aria-pressed={selected === item.id}
         onclick={open}
       >

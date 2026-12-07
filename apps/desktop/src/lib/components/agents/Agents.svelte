@@ -154,7 +154,7 @@
                     <span class="block truncate text-lg font-semibold">{card.name}</span>
                     <span class="mono block truncate text-xs text-faint">{card.slug}</span>
                   </span>
-                  <Icon name="chevron-right" size={16} class="mt-1 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent" />
+                  <Icon name="chevron-right" size={16} class="mt-1 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent-ink" />
                 </span>
                 <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{card.description || tr("common.noDescriptionYet")}</span>
                 <span class="mt-4 flex flex-wrap items-center gap-1.5">

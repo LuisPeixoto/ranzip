@@ -233,7 +233,7 @@
         {:else if method === "google"}
           <Field label={t("connect.credentialsFile")} hint={t("connect.credentialsFileHint")}>
             {#snippet children(ids)}
-              <textarea id={ids.id} bind:value={fileText} rows="6" spellcheck="false" autocomplete="off" class="mono w-full rounded-lg border border-line bg-panel-2 p-2.5 text-sm text-fg outline-none focus:border-accent focus:bg-panel focus:ring-3 focus:ring-accent-soft"></textarea>
+              <textarea id={ids.id} bind:value={fileText} rows="6" spellcheck="false" autocomplete="off" class="mono w-full rounded-lg border border-line bg-panel-2 p-2.5 text-sm text-fg outline-none focus:border-accent-ink focus:bg-panel focus:ring-3 focus:ring-accent-soft"></textarea>
             {/snippet}
           </Field>
         {:else if method === "azure-cli" || method === "program"}
@@ -295,7 +295,7 @@
                   data-service={s.id}
                   aria-pressed={picked?.id === s.id}
                   onclick={() => choose(s)}
-                  class="flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition duration-150 {picked?.id === s.id ? 'border-accent/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}"
+                  class="flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition duration-150 {picked?.id === s.id ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}"
                 >
                   <Icon name={s.kind === "claude-code" ? "laptop" : "cloud"} size={14} class="shrink-0 text-muted" />
                   <span class="min-w-0 flex-1">

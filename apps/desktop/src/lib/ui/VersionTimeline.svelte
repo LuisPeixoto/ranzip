@@ -21,13 +21,13 @@
   {#each items as item, i (item.version)}
     <li class="relative flex gap-3 pb-1">
       <div class="flex w-5 shrink-0 flex-col items-center" aria-hidden="true">
-        <span class={cn("mt-3.5 size-3 rounded-full border-2", item.current ? "border-accent bg-accent shadow-[0_0_0_4px_var(--accent-soft)]" : "border-line-strong bg-panel")}></span>
+        <span class={cn("mt-3.5 size-3 rounded-full border-2", item.current ? "border-accent-ink bg-accent-ink shadow-[0_0_0_4px_var(--accent-soft)]" : "border-line-strong bg-panel")}></span>
         {#if i < items.length - 1}<span class="mt-1 w-px flex-1 bg-line"></span>{/if}
       </div>
       <div
         class={cn(
           "mb-1 flex min-w-0 flex-1 items-center gap-3 rounded-xl border px-3 py-2.5 transition duration-150",
-          selected === item.version ? "border-accent/50 bg-accent-soft" : "border-transparent hover:bg-hover",
+          selected === item.version ? "border-accent-ink/50 bg-accent-soft" : "border-transparent hover:bg-hover",
         )}
       >
         <button type="button" class="min-w-0 flex-1 text-left" aria-pressed={onselect ? selected === item.version : undefined} disabled={!onselect} onclick={() => onselect?.(item.version)}>

@@ -361,7 +361,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div class={cn("relative min-h-0 overflow-hidden rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-accent/40", klass)} role="application" aria-label={label} tabindex="0" onkeydown={key}>
+<div class={cn("relative min-h-0 overflow-hidden rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-accent-ink/40", klass)} role="application" aria-label={label} tabindex="0" onkeydown={key}>
   <canvas
     bind:this={canvas}
     class={cn("absolute inset-0 size-full touch-none", hovered ? "cursor-pointer" : "cursor-grab active:cursor-grabbing")}

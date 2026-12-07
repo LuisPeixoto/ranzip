@@ -40,7 +40,7 @@
   const TONE = { OK: "ok", INFO: "info", WAIT: "warn", WARN: "warn", ERR: "err" } as const;
 
   const ROW =
-    "grid w-full grid-cols-[5.75rem_2.5rem_6.5rem_minmax(0,1fr)] gap-2.5 px-3 whitespace-nowrap outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-1 focus-visible:ring-accent/60 focus-visible:ring-inset";
+    "grid w-full grid-cols-[5.75rem_2.5rem_6.5rem_minmax(0,1fr)] gap-2.5 px-3 whitespace-nowrap outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-1 focus-visible:ring-accent-ink/60 focus-visible:ring-inset";
 
   function toggle() {
     if (!paused) frozen = lines;
@@ -51,7 +51,7 @@
 {#snippet cells(line: LogLine)}
   <span class="tnum text-faint">{lineTime(line.at, now)}</span>
   <span class={cn("font-semibold", toneClass(TONE[line.level], "text"))}>{line.level}</span>
-  <span class="truncate text-accent">{line.source}</span>
+  <span class="truncate text-accent-ink">{line.source}</span>
   <span class="truncate">{line.text}</span>
 {/snippet}
 
@@ -65,7 +65,7 @@
         type="button"
         aria-pressed={warnOnly}
         onclick={() => (warnOnly = !warnOnly)}
-        class="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-panel px-2.5 text-xs font-medium text-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/60 {warnOnly ? 'border-accent! text-fg' : ''}"
+        class="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-panel px-2.5 text-xs font-medium text-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent-ink/60 {warnOnly ? 'border-accent-ink! text-fg' : ''}"
       >
         <Icon name="filter" size={12} />{warnOnly ? t("ui.logStream.warnAndAbove") : t("ui.logStream.allLevels")}
       </button>

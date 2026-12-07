@@ -119,7 +119,7 @@
               onkeydown={(e) => e.key === "Enter" && choose(command)}
               class={cn("flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-md", index === active ? "bg-accent-soft text-fg" : "text-fg/90")}
             >
-              <Icon name={command.icon ?? "chevron-right"} size={15} class={index === active ? "text-accent" : "text-faint"} />
+              <Icon name={command.icon ?? "chevron-right"} size={15} class={index === active ? "text-accent-ink" : "text-faint"} />
               <span class="min-w-0 flex-1 truncate">{command.label}</span>
               {#if command.hint}<span class="truncate text-xs text-muted">{command.hint}</span>{/if}
             </div>

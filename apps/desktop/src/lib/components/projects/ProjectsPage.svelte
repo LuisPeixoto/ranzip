@@ -90,7 +90,7 @@
               <button
                 type="button"
                 onclick={() => store.showProjects(p.key)}
-                class="flex w-full flex-col gap-3 rounded-2xl border border-line bg-panel p-4 text-left shadow-card transition duration-150 ease-out outline-none hover:-translate-y-px hover:border-line-strong hover:shadow-2 focus-visible:ring-2 focus-visible:ring-accent/60"
+                class="flex w-full flex-col gap-3 rounded-2xl border border-line bg-panel p-4 text-left shadow-card transition duration-150 ease-out outline-none hover:-translate-y-px hover:border-line-strong hover:shadow-2 focus-visible:ring-2 focus-visible:ring-accent-ink/60"
               >
                 <span class="flex min-h-5.5 items-center justify-between pr-8">
                   <span class="mono text-xs font-medium text-faint">{p.key}</span>
