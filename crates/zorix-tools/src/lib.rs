@@ -4,6 +4,7 @@
 //! `clock.now`, `math.evaluate`, `text.stats`, `notes.put`, `notes.get`, the file tools `workspace.list`,
 //! `workspace.read`, `workspace.search`, `workspace.write` and `workspace.edit`, which are confined to one folder, and the git tools of that folder.
 
+pub mod copy;
 pub mod git;
 mod math;
 mod notes;

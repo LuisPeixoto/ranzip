@@ -1,0 +1,487 @@
+//! The isolated copy of a repository that a piece of work happens in (ADR-0094).
+//!
+//! The copy is a clone of the repository, made through git's own transport, so it holds only what the repository reaches (no
+//! unreachable object, nothing shared with the original, not even a hard link): nothing running in the copy can change a file of the
+//! original. It starts at the commit the original is at, on a branch of its own, and has no remote. The original is not written to until
+//! a person asks for the result: then the branch is fetched into it, checked object by object, and only as a new branch that never
+//! replaces one.
+//!
+//! An agent can write anything in the copy, `.git` included, so every git command here is the hardened one of [`crate::git`] run
+//! without the person's own configuration, with a refusal of a copy whose configuration could run something, of a repository inside
+//! the copy, and of one that borrows objects from somewhere else.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use tokio_util::sync::CancellationToken;
+use zorix_core::ToolError;
+
+use crate::git::{LOCAL_TIMEOUT, Repo, failed, for_git, plain_name};
+use crate::workspace::RelativePath;
+
+/// How long a clone, or a fetch of a branch into the original, may take.
+const BIG_TIMEOUT: Duration = Duration::from_secs(600);
+/// The most files a summary of changes lists.
+pub const MAX_SUMMARY_FILES: usize = 500;
+
+/// A copy that was made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkCopy {
+    /// The copy's top folder, which is the workspace of the work.
+    pub dir: PathBuf,
+    /// The branch the work happens on.
+    pub branch: String,
+    /// The commit the copy started from.
+    pub base: String,
+    /// The original had changes that were not committed. They are not in the copy.
+    pub dirty: bool,
+}
+
+/// One file the work changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Changed {
+    /// Where, from the top of the repository.
+    pub path: String,
+    /// Lines added, or `None` for a file that is not text.
+    pub added: Option<u64>,
+    /// Lines removed, or `None` for a file that is not text.
+    pub removed: Option<u64>,
+}
+
+/// What the work changed, as a whole.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    /// The files, up to [`MAX_SUMMARY_FILES`].
+    pub files: Vec<Changed>,
+    /// How many files changed in all.
+    pub total_files: usize,
+    /// Lines added in all.
+    pub added: u64,
+    /// Lines removed in all.
+    pub removed: u64,
+    /// There are more files than are listed.
+    pub truncated: bool,
+}
+
+fn text(path: &Path) -> Result<String, ToolError> {
+    for_git(path)
+        .to_str()
+        .map(str::to_string)
+        .ok_or_else(|| failed("A folder with a name that is not text cannot be used."))
+}
+
+fn plain_commit(hash: &str) -> Result<(), ToolError> {
+    if matches!(hash.len(), 40 | 64) && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(())
+    } else {
+        Err(failed("A commit is named by its full hash."))
+    }
+}
+
+/// Whether a name is `.git` as a file system reads it: without case, without the characters macOS ignores, and without the dots and
+/// spaces Windows drops from the end of a name (or as its short name).
+fn is_git_name(name: &str) -> bool {
+    let kept: String = name
+        .chars()
+        .filter(
+            |c| !matches!(c, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}'),
+        )
+        .collect();
+    let trimmed = kept.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    trimmed == ".git" || trimmed.starts_with("git~")
+}
+
+/// Refuse a copy that holds a repository of its own below the top. Git would take such a folder for a submodule and read its
+/// configuration and attributes when adding or looking at it, which can run a program the agent named.
+fn refuse_nested_repositories(dir: &Path) -> Result<(), ToolError> {
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            let top = folder == dir;
+            if is_git_name(&entry.file_name().to_string_lossy()) {
+                if top && entry.file_name() == ".git" {
+                    continue;
+                }
+                let shown = path.strip_prefix(dir).unwrap_or(&path).display().to_string();
+                return Err(failed(format!(
+                    "The copy has a git repository of its own at {shown}, which ZORIX does not commit. Remove it and try again."
+                )));
+            }
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                pending.push(path);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The copy as a repository git can be run in: its git folder is a folder of its own that borrows nothing from anywhere else, and its
+/// configuration can run nothing.
+async fn open_copy(dir: &Path, cancel: &CancellationToken) -> Result<Repo, ToolError> {
+    let git = dir.join(".git");
+    if !std::fs::symlink_metadata(&git).is_ok_and(|meta| meta.is_dir()) {
+        return Err(failed("The copy has no git folder of its own."));
+    }
+    for borrowed in ["objects/info/alternates", "objects/info/http-alternates", "commondir", "shallow", "info/grafts"] {
+        if std::fs::symlink_metadata(git.join(borrowed)).is_ok() {
+            return Err(failed(format!(
+                "The copy's git folder has {borrowed}, which lets it show what is not its own, so ZORIX does not use it."
+            )));
+        }
+    }
+    Repo::open_isolated(dir, cancel).await
+}
+
+/// Make a copy of the repository at `source` in `dir` (which must not exist yet), on a new branch `branch` started at the commit the
+/// repository is at. The repository must be the top of a plain repository whose configuration can run nothing.
+pub async fn make_copy(
+    source: &Path,
+    dir: &Path,
+    branch: &str,
+    cancel: &CancellationToken,
+) -> Result<WorkCopy, ToolError> {
+    plain_name("branch", branch)?;
+    let original = Repo::open(Some(source), cancel).await?;
+    let base = original
+        .ok(["rev-parse", "--verify", "-q", "HEAD^{commit}"], cancel)
+        .await
+        .map_err(|_| failed("The repository has no commit yet, so there is nothing to copy. Make a first commit."))?;
+    let base = base.stdout.trim().to_string();
+    let dirty =
+        !original.ok(["status", "--porcelain=v1", "-z", "--untracked-files=normal"], cancel).await?.stdout.is_empty();
+    if dir.exists() {
+        return Err(failed("The folder for the copy already exists."));
+    }
+    let parent = dir.parent().ok_or_else(|| failed("The copy needs a folder to be made in."))?;
+    std::fs::create_dir_all(parent).map_err(|e| failed(format!("The folder for the copy could not be made: {e}")))?;
+    let parent =
+        std::fs::canonicalize(parent).map_err(|e| failed(format!("The folder for the copy cannot be used: {e}")))?;
+    let dir = parent.join(dir.file_name().ok_or_else(|| failed("The copy needs a name."))?);
+    let source_text =
+        text(&std::fs::canonicalize(source).map_err(|e| failed(format!("The repository cannot be used: {e}")))?)?;
+    let dir_text = text(&dir)?;
+
+    // Through git's own transport (`--no-local`), so only what the repository reaches is sent and every object is a new file: a
+    // process in the copy that rewrote one could not rewrite the original's, and old secrets in what nothing points to are not copied.
+    let cloned = Repo::at(parent)
+        .run(
+            [
+                "clone",
+                "--no-local",
+                "--origin",
+                "origin",
+                "--no-checkout",
+                "--no-tags",
+                "--quiet",
+                "--",
+                &source_text,
+                &dir_text,
+            ],
+            None,
+            cancel,
+            BIG_TIMEOUT,
+        )
+        .await;
+    let outcome = match cloned {
+        Ok(out) if out.ok => Ok(()),
+        Ok(out) => Err(failed(format!("The repository could not be copied: {}", out.stderr))),
+        Err(e) => Err(e),
+    };
+    let made = match outcome {
+        Ok(()) => {
+            async {
+                let copy = open_copy(&dir, cancel).await?;
+                // The copy knows nowhere to send anything, and nothing of the original's address.
+                copy.ok(["remote", "remove", "origin"], cancel).await?;
+                copy.ok(["config", "core.longpaths", "true"], cancel).await?;
+                copy.ok(["switch", "--quiet", "--create", branch, base.as_str()], cancel).await?;
+                Ok::<(), ToolError>(())
+            }
+            .await
+        }
+        Err(e) => Err(e),
+    };
+    if let Err(e) = made {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(e);
+    }
+    Ok(WorkCopy { dir, branch: branch.to_string(), base, dirty })
+}
+
+/// Commit what is in the copy as it stands, under the name ZORIX, and say the commit, or `None` when nothing changed. The copy must be
+/// on `branch`.
+pub async fn checkpoint(
+    dir: &Path,
+    branch: &str,
+    message: &str,
+    cancel: &CancellationToken,
+) -> Result<Option<String>, ToolError> {
+    plain_name("branch", branch)?;
+    if message.trim().is_empty() {
+        return Err(failed("A checkpoint needs a message."));
+    }
+    let copy = open_copy(dir, cancel).await?;
+    let on =
+        copy.ok(["symbolic-ref", "-q", "HEAD"], cancel).await.map_err(|_| failed("The copy is not on a branch."))?;
+    if on.stdout.trim() != format!("refs/heads/{branch}") {
+        return Err(failed(format!("The copy is not on its branch {branch}, so nothing is committed.")));
+    }
+    refuse_nested_repositories(dir)?;
+    copy.ok(["add", "--all", "--ignore-errors"], cancel).await?;
+    if copy
+        .ok(["status", "--porcelain=v1", "-z", "--untracked-files=no", "--ignore-submodules=all"], cancel)
+        .await?
+        .stdout
+        .is_empty()
+    {
+        return Ok(None);
+    }
+    let committed = copy
+        .run(
+            [
+                "-c",
+                "user.name=ZORIX",
+                "-c",
+                "user.email=zorix@localhost",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "--no-verify",
+                "--quiet",
+                "--file=-",
+            ],
+            Some(message),
+            cancel,
+            LOCAL_TIMEOUT,
+        )
+        .await?;
+    if !committed.ok {
+        return Err(failed(format!("Git did not commit: {} {}", committed.stderr, committed.stdout.trim())));
+    }
+    Ok(Some(copy.ok(["rev-parse", &format!("refs/heads/{branch}")], cancel).await?.stdout.trim().to_string()))
+}
+
+/// What the work changed on `branch` since `base`, file by file.
+pub async fn summary(dir: &Path, base: &str, branch: &str, cancel: &CancellationToken) -> Result<Summary, ToolError> {
+    plain_commit(base)?;
+    plain_name("branch", branch)?;
+    let copy = open_copy(dir, cancel).await?;
+    let tip = format!("refs/heads/{branch}");
+    let out = copy
+        .ok(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z", base, &tip, "--"], cancel)
+        .await?;
+    let mut summary = Summary { truncated: out.cut, ..Summary::default() };
+    for entry in out.stdout.split('\0').filter(|e| !e.is_empty()) {
+        let mut parts = entry.splitn(3, '\t');
+        let (added, removed, path) =
+            (parts.next().unwrap_or("-"), parts.next().unwrap_or("-"), parts.next().unwrap_or(""));
+        let (added, removed) = (added.parse::<u64>().ok(), removed.parse::<u64>().ok());
+        summary.total_files += 1;
+        summary.added += added.unwrap_or(0);
+        summary.removed += removed.unwrap_or(0);
+        if summary.files.len() < MAX_SUMMARY_FILES {
+            summary.files.push(Changed { path: path.to_string(), added, removed });
+        } else {
+            summary.truncated = true;
+        }
+    }
+    Ok(summary)
+}
+
+/// The patch the work made on `branch` since `base`, of one file or of all, cut at the size of a reply. Says whether it was cut.
+pub async fn patch(
+    dir: &Path,
+    base: &str,
+    branch: &str,
+    path: Option<&str>,
+    cancel: &CancellationToken,
+) -> Result<(String, bool), ToolError> {
+    plain_commit(base)?;
+    plain_name("branch", branch)?;
+    let copy = open_copy(dir, cancel).await?;
+    let tip = format!("refs/heads/{branch}");
+    let mut args: Vec<String> = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", base, tip.as_str(), "--"]
+        .map(str::to_string)
+        .to_vec();
+    if let Some(path) = path {
+        let named = RelativePath::parse(path)?;
+        if named.is_root() || named.in_git_folder() {
+            return Err(failed("Name a file, not the whole folder or anything in .git."));
+        }
+        args.push(named.display());
+    }
+    let out = copy.ok(args, cancel).await?;
+    Ok((out.stdout, out.cut))
+}
+
+/// Put the work's branch in the original repository as a new branch of the same name, and say the commit it is at. `expected_tip` is
+/// the commit that was reviewed: if the branch has moved since, nothing is delivered. The original's own files, branches and settings
+/// are not changed: a branch that is already there is never replaced, and what is checked out stays.
+pub async fn deliver(
+    source: &Path,
+    dir: &Path,
+    branch: &str,
+    expected_tip: &str,
+    cancel: &CancellationToken,
+) -> Result<String, ToolError> {
+    plain_name("branch", branch)?;
+    plain_commit(expected_tip)?;
+    let copy = open_copy(dir, cancel).await?;
+    let own = format!("refs/heads/{branch}");
+    let tip = copy
+        .ok(["rev-parse", "--verify", "-q", own.as_str()], cancel)
+        .await
+        .map_err(|_| failed(format!("The copy has no branch called {branch}.")))?
+        .stdout
+        .trim()
+        .to_string();
+    if tip != expected_tip {
+        return Err(failed(
+            "The branch of the copy has changed since it was looked at, so it was not delivered. Look at it again.",
+        ));
+    }
+    let original = Repo::open(Some(source), cancel).await?;
+    if original.run(["show-ref", "--verify", "--quiet", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?.ok {
+        return Err(failed(format!(
+            "The repository already has a branch called {branch}. Give the work another name, or remove that branch."
+        )));
+    }
+    let from = text(&std::fs::canonicalize(dir).map_err(|e| failed(format!("The copy cannot be used: {e}")))?)?;
+    // Fetched into a ref of ZORIX's own with every object checked, then made the branch only if there is none: two things that would
+    // meet in between (the person making the same branch) cannot be overwritten.
+    let incoming = format!("refs/zorix/incoming/{branch}");
+    let refspec = format!("+{own}:{incoming}");
+    let fetched = original
+        .run(
+            [
+                "-c",
+                "transfer.fsckObjects=true",
+                "-c",
+                "fetch.fsckObjects=true",
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                "--no-write-fetch-head",
+                "--no-recurse-submodules",
+                "--atomic",
+                "--",
+                from.as_str(),
+                refspec.as_str(),
+            ],
+            None,
+            cancel,
+            BIG_TIMEOUT,
+        )
+        .await?;
+    let result = async {
+        if !fetched.ok {
+            return Err(failed(format!("The branch could not be put in the repository: {}", fetched.stderr)));
+        }
+        let got = original.ok(["rev-parse", "--verify", "-q", incoming.as_str()], cancel).await?;
+        if got.stdout.trim() != tip {
+            return Err(failed("The branch that arrived is not the one of the copy."));
+        }
+        let none = "0".repeat(tip.len());
+        let made = original
+            .run(["update-ref", own.as_str(), tip.as_str(), none.as_str()], None, cancel, LOCAL_TIMEOUT)
+            .await?;
+        if made.ok {
+            Ok(())
+        } else {
+            Err(failed(format!("The branch could not be made in the repository: {}", made.stderr)))
+        }
+    }
+    .await;
+    // Whatever came of it, ZORIX's own ref goes.
+    let _ = original.run(["update-ref", "-d", incoming.as_str()], None, cancel, LOCAL_TIMEOUT).await;
+    result?;
+    Ok(tip)
+}
+
+/// Remove a copy. `parent` is the folder all copies are made in: nothing else is removed, and what is not a copy is refused. Whatever
+/// was running in the copy has been stopped by then.
+pub fn remove_copy(dir: &Path, parent: &Path) -> Result<(), ToolError> {
+    let (dir, parent) = (
+        std::fs::canonicalize(dir).map_err(|e| failed(format!("The copy cannot be found: {e}")))?,
+        std::fs::canonicalize(parent).map_err(|e| failed(format!("The folder of the copies cannot be found: {e}")))?,
+    );
+    if dir == parent
+        || !dir.starts_with(&parent)
+        || !std::fs::symlink_metadata(dir.join(".git")).is_ok_and(|m| m.is_dir())
+    {
+        return Err(failed("That folder is not a copy made by ZORIX, so it is not removed."));
+    }
+    if std::fs::remove_dir_all(&dir).is_ok() {
+        return Ok(());
+    }
+    // Git keeps its objects read-only, and Windows will not remove those until they are not; a program may also have taken the right to
+    // enter a folder away.
+    make_writable(&dir);
+    std::fs::remove_dir_all(&dir).map_err(|e| failed(format!("The copy could not be removed: {e}")))
+}
+
+/// Give back to the owner the right to read, write and enter what is under `dir` (and `dir` itself). Links are not followed.
+fn make_writable(dir: &Path) {
+    allow_owner(dir);
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        let Ok(meta) = std::fs::symlink_metadata(&path) else { continue };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        allow_owner(&path);
+        if meta.is_dir() {
+            make_writable(&path);
+        }
+    }
+}
+
+#[cfg(unix)]
+fn allow_owner(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(meta) = std::fs::symlink_metadata(path) else { return };
+    if meta.file_type().is_symlink() {
+        return;
+    }
+    let wanted = meta.permissions().mode() | if meta.is_dir() { 0o700 } else { 0o600 };
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(wanted));
+}
+
+#[cfg(not(unix))]
+fn allow_owner(path: &Path) {
+    if let Ok(meta) = std::fs::symlink_metadata(path) {
+        let mut permissions = meta.permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        let _ = std::fs::set_permissions(path, permissions);
+    }
+}
+
+/// How many bytes the files under `dir` hold, counted up to `stop_after` (a larger folder answers with a number above it). Links are
+/// not followed.
+pub fn size_of(dir: &Path, stop_after: u64) -> u64 {
+    let mut total = 0u64;
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for entry in entries.filter_map(Result::ok) {
+            let Ok(meta) = entry.metadata() else { continue };
+            let kind = meta.file_type();
+            if kind.is_symlink() {
+                continue;
+            }
+            if kind.is_dir() {
+                pending.push(entry.path());
+            } else {
+                total += meta.len();
+                if total > stop_after {
+                    return total;
+                }
+            }
+        }
+    }
+    total
+}
