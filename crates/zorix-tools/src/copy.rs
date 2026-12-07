@@ -263,6 +263,14 @@ pub async fn checkpoint(
     Ok(Some(copy.ok(["rev-parse", &format!("refs/heads/{branch}")], cancel).await?.stdout.trim().to_string()))
 }
 
+/// The commit the branch of the copy is at.
+pub async fn branch_tip(dir: &Path, branch: &str, cancel: &CancellationToken) -> Result<String, ToolError> {
+    plain_name("branch", branch)?;
+    let copy = open_copy(dir, cancel).await?;
+    let found = copy.ok(["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")], cancel).await?;
+    Ok(found.stdout.trim().to_string())
+}
+
 /// What the work changed on `branch` since `base`, file by file.
 pub async fn summary(dir: &Path, base: &str, branch: &str, cancel: &CancellationToken) -> Result<Summary, ToolError> {
     plain_commit(base)?;
