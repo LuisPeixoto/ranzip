@@ -62,6 +62,8 @@ pub struct Platform {
     pub workflows: WorkflowService,
     /// Workers.
     pub workforce: Arc<WorkforceService>,
+    /// The work agents do in rounds, inside an envelope.
+    pub work: Arc<zorix_work::WorkService>,
     /// Runs.
     pub executions: Arc<dyn ExecutionEngine>,
     /// Plans.
@@ -96,10 +98,12 @@ enum Op {
     Report,
     PlansList,
     PlansGet,
+    WorksList,
+    WorksGet,
 }
 
 impl Op {
-    const ALL: [Op; 20] = [
+    const ALL: [Op; 22] = [
         Op::Describe,
         Op::AgentsList,
         Op::AgentsGet,
@@ -120,6 +124,8 @@ impl Op {
         Op::Report,
         Op::PlansList,
         Op::PlansGet,
+        Op::WorksList,
+        Op::WorksGet,
     ];
 
     fn id(self) -> &'static str {
@@ -144,6 +150,8 @@ impl Op {
             Op::Report => "report",
             Op::PlansList => "plans.list",
             Op::PlansGet => "plans.get",
+            Op::WorksList => "works.list",
+            Op::WorksGet => "works.get",
         }
     }
 
@@ -182,6 +190,14 @@ impl Op {
                 &[],
             ),
             Op::PlansGet => (one("plan", "The plan's id."), &["plan"]),
+            Op::WorksList => (
+                json!({
+                    "all": {"type": "boolean", "description": "Work of every conversation, not only this one."},
+                    "open": {"type": "boolean", "description": "Only the work that is not over."},
+                }),
+                &[],
+            ),
+            Op::WorksGet => (one("work", "The work's id."), &["work"]),
             _ => (json!({}), &[]),
         }
     }
@@ -401,6 +417,23 @@ fn plan_row(plan: &Plan) -> Value {
     })
 }
 
+fn work_row(work: &zorix_core::Work) -> Value {
+    let (cost, time, rounds) = work.spent();
+    json!({
+        "id": work.id.to_string(),
+        "title": data("work.title", &work.title, SHORT),
+        "kind": plain(&work.kind),
+        "status": work.status.as_str(),
+        "note": work.note.as_ref().map(|n| data("work.note", n, SHORT)),
+        "conversation": work.conversation.as_ref().map(ToString::to_string),
+        "rounds": rounds,
+        "cost_micros": cost,
+        "active_ms": time,
+        "open_questions": work.open_decisions().len(),
+        "updated_at": when(work.updated_at),
+    })
+}
+
 impl Platform {
     async fn read(&self, op: Op, ctx: &ToolContext, args: &Value) -> Result<Value, ToolError> {
         match op {
@@ -424,6 +457,8 @@ impl Platform {
             Op::Report => self.report(args).await,
             Op::PlansList => self.plan_list(ctx, args).await,
             Op::PlansGet => self.plan(word(args, "plan")?).await,
+            Op::WorksList => self.work_list(ctx, args).await,
+            Op::WorksGet => self.work(word(args, "work")?).await,
         }
     }
 
@@ -865,6 +900,93 @@ impl Platform {
         let filter = PlanFilter { conversation, open: flag(args, "open"), limit: usize::MAX };
         let plans = self.plans.plans(&self.tenant, &filter).await.map_err(because)?;
         Ok(listing("plans", &plans, plan_row))
+    }
+
+    async fn work_list(&self, ctx: &ToolContext, args: &Value) -> Result<Value, ToolError> {
+        use zorix_core::WorkStatus::*;
+        let filter = zorix_core::WorkFilter {
+            status: flag(args, "open").then(|| vec![Planned, Running, WaitingYou, Paused]),
+            conversation: if flag(args, "all") { None } else { ctx.conversation.clone() },
+            limit: Some(200),
+        };
+        let works = self.work.list(&filter).await.map_err(because)?;
+        Ok(listing("works", &works, work_row))
+    }
+
+    async fn work(&self, id: &str) -> Result<Value, ToolError> {
+        let id: zorix_core::WorkId =
+            id.parse().map_err(|_| failed(format!("“{}” is not a work id.", clean(id, SHORT))))?;
+        let work = self.work.get(id).await.map_err(|_| failed(format!("There is no work {id}.")))?;
+        let left = work.remaining();
+        let rounds: Vec<Value> = work
+            .rounds
+            .iter()
+            .map(|r| {
+                json!({
+                    "number": r.number,
+                    "state": plain(&r.state),
+                    "cost_micros": r.cost_micros,
+                    "active_ms": r.active_ms,
+                    "summary": r.summary.as_ref().map(|s| data("work.round", s, SHORT * 2)),
+                    "failure": r.failure.as_ref().map(|s| data("work.failure", s, SHORT)),
+                })
+            })
+            .collect();
+        let activities: Vec<Value> = work
+            .activities
+            .iter()
+            .map(|a| {
+                json!({
+                    "id": a.id, "title": data("work.activity", &a.title, SHORT), "owner": a.owner,
+                    "status": plain(&a.status), "depends_on": a.depends_on,
+                })
+            })
+            .collect();
+        let questions: Vec<Value> = work
+            .decisions
+            .iter()
+            .map(|d| {
+                json!({
+                    "id": d.id, "question": data("work.question", &d.question, SHORT),
+                    "answered": d.answer.is_some(),
+                })
+            })
+            .collect();
+        let (rounds, omitted_rounds) = fit(rounds, ROWS_BYTES);
+        let (activities, omitted_activities) = fit(activities, ROWS_BYTES);
+        let mut out = work_row(&work);
+        out["goal"] = json!(data("work.goal", &work.goal, SHORT * 4));
+        out["criteria"] = work.criteria.iter().map(|c| json!(data("work.criterion", c, SHORT))).collect();
+        out["envelope"] = json!({
+            "hash": work.envelope_hash,
+            "approved_by": work.approved_by,
+            "limits": {
+                "max_cost_micros": work.envelope.max_cost_micros,
+                "max_active_minutes": work.envelope.max_active_minutes,
+                "max_rounds": work.envelope.max_rounds,
+                "max_agents": work.envelope.max_agents,
+                "disk_mb": work.envelope.disk_mb,
+            },
+            "agents": work.envelope.agents,
+            "access": work.envelope.access,
+            "commands": work.envelope.commands,
+            "hosts": work.envelope.hosts,
+            "extensions": work.extensions.len(),
+        });
+        out["left"] = json!({"cost_micros": left.cost_micros, "active_ms": left.active_ms, "rounds": left.rounds});
+        out["workspace"] = json!(work.workspace.as_ref().map(|w| json!({"branch": w.branch, "base": w.base})));
+        out["rounds_list"] = Value::Array(rounds);
+        out["activities"] = Value::Array(activities);
+        out["questions"] = Value::Array(questions);
+        out["problems"] = work.problems.iter().map(|p| json!(data("work.problem", &p.text, SHORT))).collect();
+        out["omitted"] = json!(omitted_rounds + omitted_activities);
+        out["deliverable"] = json!(work.deliverable.as_ref().map(|d| json!({
+            "summary": data("work.deliverable", &d.summary, SHORT * 4),
+            "files_changed": d.files_changed, "added": d.added, "removed": d.removed,
+            "proof": d.evidence.iter().map(|e| json!({"command": e.command, "exit_code": e.exit_code})).collect::<Vec<_>>(),
+            "delivered": d.delivered_at.is_some(),
+        })));
+        Ok(out)
     }
 
     async fn plan(&self, id: &str) -> Result<Value, ToolError> {

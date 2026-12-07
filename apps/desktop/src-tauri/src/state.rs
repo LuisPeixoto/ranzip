@@ -299,6 +299,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         engine: engine.clone(),
         projects: projects.clone(),
         workforce: workforce.clone(),
+        work: work.clone(),
         workflows: &workflows,
         resolver: router.clone(),
         secrets: secrets.clone(),

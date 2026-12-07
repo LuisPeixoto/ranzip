@@ -19,6 +19,7 @@ zorix-providers.workspace = true
 zorix-runtime.workspace = true
 zorix-store.workspace = true
 zorix-workflows.workspace = true
+zorix-work.workspace = true
 zorix-workforce.workspace = true
 async-trait.workspace = true
 serde.workspace = true

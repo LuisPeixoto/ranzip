@@ -14,13 +14,15 @@ use crate::agent::AgentSlug;
 use crate::agent_permissions::PermissionLevel;
 use crate::approval::canonical_hash;
 use crate::autonomy::AutonomyLevel;
+use crate::envelope::Envelope;
 use crate::error::{Error, Result};
-use crate::ids::{ConversationId, ExecutionId, PlanId, TenantId};
+use crate::ids::{ConversationId, ExecutionId, PlanId, TenantId, WorkId};
 use crate::memory::{MemoryItem, MemoryKind};
 use crate::org::WorkerKind;
 use crate::project::{Date, MAX_DEPENDENCIES, ProjectKey, TaskKey, TaskPriority, TaskState, Who};
 use crate::reason::Reason;
 use crate::time::Timestamp;
+use crate::work::WorkKind;
 use crate::workflow::{StepKind, WorkflowSlug, WorkflowSpec};
 
 /// The most steps one plan holds.
@@ -437,6 +439,41 @@ pub enum Operation {
         #[serde(default)]
         input: Option<Value>,
     },
+    /// Start a piece of work: a goal done in rounds by the agents the envelope names, inside the limits it sets. Approving this step is
+    /// approving the envelope, and it asks the person again, as a step of its own, when the plan is applied.
+    StartWork {
+        /// A short name.
+        title: String,
+        /// What is asked for.
+        goal: String,
+        /// How to tell it was met.
+        #[serde(default)]
+        criteria: Vec<String>,
+        /// What kind of job.
+        kind: WorkKind,
+        /// The folder of the repository to work on a copy of, when the work is on code.
+        #[serde(default)]
+        repository: Option<String>,
+        /// The limits, the agents, what they may reach and the commands they may run without asking.
+        envelope: Envelope,
+    },
+    /// Go on with a piece of work from where it stopped, inside the envelope it has.
+    ContinueWork {
+        /// Which one.
+        work: WorkId,
+    },
+    /// Give a piece of work a wider envelope.
+    ExtendWork {
+        /// Which one.
+        work: WorkId,
+        /// The envelope it will have.
+        envelope: Envelope,
+    },
+    /// Stop a piece of work. What it did stays in its copy.
+    StopWork {
+        /// Which one.
+        work: WorkId,
+    },
     /// Something only the person can do. Nothing is applied.
     NeedsYou {
         /// What.
@@ -548,6 +585,13 @@ impl Operation {
                 found.extend(reports_to.iter().map(|s| Thing::Worker(s.as_str())));
             }
             Operation::Remember { agent: slug, .. } => found.extend(slug.iter().map(agent)),
+            Operation::StartWork { envelope, .. } | Operation::ExtendWork { envelope, .. } => {
+                found.extend(envelope.agents.iter().map(|a| Thing::Agent(a.as_str())));
+                if let Operation::ExtendWork { work, .. } = self {
+                    found.push(Thing::Work(*work));
+                }
+            }
+            Operation::ContinueWork { work } | Operation::StopWork { work } => found.push(Thing::Work(*work)),
             _ => {}
         }
         found
@@ -596,7 +640,11 @@ impl Operation {
             | Operation::CommentTask { task, .. }
             | Operation::DeleteTask { task } => Thing::Task(task),
             Operation::HireWorker { agent, .. } | Operation::EditWorker { agent, .. } => Thing::Worker(agent.as_str()),
-            Operation::CreateTask { .. }
+            Operation::ContinueWork { work } | Operation::ExtendWork { work, .. } | Operation::StopWork { work } => {
+                Thing::Work(*work)
+            }
+            Operation::StartWork { .. }
+            | Operation::CreateTask { .. }
             | Operation::AddServer { .. }
             | Operation::Remember { .. }
             | Operation::NeedsYou { .. } => return None,
@@ -658,6 +706,26 @@ impl Operation {
             Operation::RunAgent { prompt, .. } | Operation::RunTeam { prompt, .. } => {
                 sized("task", prompt, MAX_PROMPT)?
             }
+            Operation::StartWork { title, goal, criteria, repository, envelope, .. } => {
+                sized("title", title, crate::work::MAX_TITLE)?;
+                sized("goal", goal, crate::work::MAX_GOAL)?;
+                if criteria.len() > crate::work::MAX_CRITERIA {
+                    return Err(invalid(format!(
+                        "A piece of work has at most {} criteria.",
+                        crate::work::MAX_CRITERIA
+                    )));
+                }
+                for criterion in criteria {
+                    sized("criterion", criterion, crate::work::MAX_TEXT)?;
+                }
+                if let Some(folder) = repository
+                    && (folder.len() > 1000 || folder.contains('\0') || !std::path::Path::new(folder).is_absolute())
+                {
+                    return Err(invalid("The repository is the full path of a folder."));
+                }
+                envelope.validate().map_err(invalid)?;
+            }
+            Operation::ExtendWork { envelope, .. } => envelope.validate().map_err(invalid)?,
             Operation::NeedsYou { what, .. } => sized("step", what, MAX_STEP_WHY)?,
             _ => {}
         }
@@ -692,6 +760,7 @@ enum Thing<'a> {
     Project(&'a str),
     Worker(&'a str),
     Task(&'a TaskRef),
+    Work(WorkId),
 }
 
 fn spec_needs(spec: &WorkflowSpec) -> impl Iterator<Item = Thing<'_>> {
@@ -845,6 +914,9 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         | Operation::RunTeam { .. }
         | Operation::RunWorkflow { .. }
         | Operation::MoveTask { state: TaskState::InProgress, .. } => found.push(S::Spends),
+        // Approving the step is approving the envelope: money, time, and commands that run without asking. It asks as a step of its own.
+        Operation::StartWork { .. } => found.extend([S::Spends, S::GrantsAutonomy]),
+        Operation::ExtendWork { .. } => found.push(S::SetsBudget),
         Operation::EnableWorkflow { enabled: true, .. } => found.push(S::Unattended),
         Operation::PublishWorkflow { .. } if now.workflow_enabled || now.acts_without_asking => {
             found.push(S::Unattended)

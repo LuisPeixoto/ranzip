@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use zorix_core::plan::{Known, Operation};
 use zorix_core::{AgentSpec, Date, OrgSettings, ProjectKey, TaskState, Team, ToolRegistry, Who, Worker, WorkflowSpec};
 
-use super::{Checked, ProposeError, SENTENCE, unreadable};
+use super::{Checked, ProposeError, SENTENCE, no, unreadable};
 use crate::tools::{Platform, clean};
 
 pub(super) struct SimAgent {
@@ -164,6 +164,30 @@ impl Sim {
         })
     }
 
+    /// A step on a piece of work that exists: it must be there, and not already in a state the step cannot change.
+    pub(super) async fn known_work(&mut self, platform: &Platform, operation: &Operation) -> Checked<Known> {
+        let (id, wants) = match operation {
+            Operation::ContinueWork { work } => (*work, "continue"),
+            Operation::ExtendWork { work, .. } => (*work, "extend"),
+            Operation::StopWork { work } => (*work, "stop"),
+            _ => return Ok(Known::default()),
+        };
+        let work = platform
+            .work
+            .get(id)
+            .await
+            .map_err(|_| no(format!("there is no piece of work {id}. works.list shows them.")))?;
+        use zorix_core::WorkStatus::*;
+        match (wants, work.status) {
+            ("continue", Running) => Err(no("that piece of work is running already.")),
+            ("continue", WaitingYou) if !work.open_decisions().is_empty() => {
+                Err(no("that piece of work waits for your answer to a question, which only you can give."))
+            }
+            ("stop", Stopped | Done) => Err(no(format!("that piece of work is {} already.", work.status.as_str()))),
+            _ => Ok(Known::default()),
+        }
+    }
+
     pub(super) fn warn(&mut self, step: usize, sentence: impl AsRef<str>) {
         self.warnings.push(clean(&format!("Step {step}: {}", sentence.as_ref()), SENTENCE));
     }
@@ -212,6 +236,24 @@ impl Sim {
                 self.check_team(team)?;
                 Ok(Known::default())
             }
+            Operation::StartWork { envelope, repository, .. } => {
+                for agent in &envelope.agents {
+                    self.live_agent(agent.as_str())?;
+                }
+                if let Some(folder) = repository
+                    && !std::path::Path::new(folder).is_dir()
+                {
+                    return Err(no(format!("{folder} is not a folder on this computer")));
+                }
+                Ok(Known::default())
+            }
+            Operation::ExtendWork { envelope, .. } => {
+                for agent in &envelope.agents {
+                    self.live_agent(agent.as_str())?;
+                }
+                self.known_work(platform, operation).await
+            }
+            Operation::ContinueWork { .. } | Operation::StopWork { .. } => self.known_work(platform, operation).await,
             Operation::Remember { agent, .. } => {
                 if let Some(agent) = agent {
                     self.live_agent(agent.as_str())?;

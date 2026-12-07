@@ -33,6 +33,8 @@ pub struct Parts<'a> {
     pub projects: Arc<ProjectService>,
     /// Workers.
     pub workforce: Arc<WorkforceService>,
+    /// The work agents do in rounds, inside an envelope.
+    pub work: Arc<zorix_work::WorkService>,
     /// Workflows.
     pub workflows: &'a Workflows,
     /// Which models can answer.
@@ -71,6 +73,7 @@ pub fn open(parts: Parts<'_>) -> Result<Assistant> {
         projects: parts.projects,
         workflows: parts.workflows.service.clone(),
         workforce: parts.workforce,
+        work: parts.work,
         executions,
         plans: Arc::new(plans),
         providers,

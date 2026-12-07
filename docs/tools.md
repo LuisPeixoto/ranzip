@@ -68,6 +68,10 @@ They exist to prove the architecture. Use `zorix tools` to list them.
 | `exec.fetch` | Prepares the dependencies of a project with a fixed command (`cargo fetch`, `npm ci --ignore-scripts`, …): the one step with the network on | **asks a person, always** |
 | `web.search` | Searches the web with the service a person connected (Brave Search or Tavily): title, address and snippet of each result. The query leaves this computer, so the service's host has to be granted | read-only |
 | `web.read` | Reads a web page as text (HTML turned into plain text) on a granted host, over HTTPS | read-only |
+| `work.progress` | Records the activities of a piece of work (title, who has it, what it waits for) | for the coordinator of a work only |
+| `work.ask` | Asks the person a question and ends the round; the next round starts with the answer. The answer is a person's, never the model's | for the coordinator of a work only |
+| `work.deliver` | Hands over the work: a summary and the `call_id`s of the commands that prove it. The service checks that they are commands of this round that exited 0, and works out the diff itself | for the coordinator of a work only |
+| `work.lesson` | Proposes a lesson for later work. It waits for a person's review in Memory | for the coordinator of a work only |
 | `git.status`, `git.diff`, `git.log` | The repository of the workspace: branch, changed files, diff, latest commits | read-only |
 | `git.branch`, `git.commit` | Creates or switches a branch; commits the named files | **asks first** |
 | `git.push` | Sends one commit to a configured remote, never forced | **asks a person** |
