@@ -59,6 +59,12 @@ A run that is still going is stopped first (*Stop and delete*, or `--stop`). A s
 and a run that a running workflow, a task's run in progress or a report being written still needs is left, with the reason. A
 deleted run keeps its date and cost, so spend does not go down ([deleting runs](persistence.md#deleting-runs)).
 
+## Data from an earlier version is not read
+
+Ranzip 0.20.0 changed the product's name and reads nothing written under the earlier one: no data folder, keychain entry, environment variable
+or exported file ([ADR-0096](adr/0096-the-product-is-called-ranzip.md)). Your earlier data is where it was, untouched. Add your providers and
+keys again, and follow the four steps in the [changelog](../CHANGELOG.md) so nothing is indexed or left behind by mistake.
+
 ## "This database was made by a newer version of Ranzip"
 
 You opened a data folder with an older program. Update Ranzip; the database is left untouched.

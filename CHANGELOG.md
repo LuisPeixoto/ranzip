@@ -18,6 +18,16 @@ If you used an earlier version, do these four things:
 3. **Delete the keychain entries under the earlier name**, and revoke the sign-ins you no longer use. They are left as they were.
 4. **Update scripts, MCP client configurations and webhook receivers** that use the earlier variables, tool names or headers. A script that still sets the earlier variable for the data folder now uses the default one.
 
+### Added
+
+- **The organisation chart takes the room it is given** and can be zoomed from 50% to 200%, with a button to fit it again.
+
+### Changed
+
+- **A new logo and colours.** The mark is a flame, the accent comes from its background, and the dark theme is a lighter grey. The app icon, the toolbar, the documentation and the design system show them.
+- **Screens use their window.** No screen is a narrow column in the middle any more: lists add columns as the window widens, empty screens fill their area, forms take two columns, and Settings has a section menu in wide windows.
+- **Teams:** *Import* and *New team* moved to the header, and with no team yet the ready-made ones are shown in the middle of the screen.
+
 ### Security
 
 - **A sandboxed local server could read credentials through a wide folder, on Linux and in containers.** Giving it a folder that held your keys or Ranzip's data, such as your home, opened them to it, against what the guide said

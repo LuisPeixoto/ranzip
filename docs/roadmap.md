@@ -364,7 +364,7 @@ translations not read by native speakers ([#174](https://github.com/LuisPeixoto/
 you; a work starts from the last commit of the repository, not from your uncommitted changes; the list of allowed commands is not a security
 boundary (the operating system's sandbox is), because a test script runs whatever is in the project.
 
-## Phase 20 — Ranzip: name, brand and responsive layout · v0.20.0
+## ✅ Phase 20 — Ranzip: name, brand and responsive layout · v0.20.0
 
 The product takes a new name, a new identity and screens that use the whole window.
 
