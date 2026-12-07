@@ -2,12 +2,13 @@
 //!
 //! They exist to prove the tool architecture end to end, and are small on purpose:
 //! `clock.now`, `math.evaluate`, `text.stats`, `notes.put`, `notes.get`, the file tools `workspace.list`,
-//! `workspace.read` and `workspace.write`, which are confined to one folder, and the git tools of that folder.
+//! `workspace.read`, `workspace.search`, `workspace.write` and `workspace.edit`, which are confined to one folder, and the git tools of that folder.
 
 pub mod git;
 mod math;
 mod notes;
 mod scratch;
+mod search;
 mod simple;
 pub mod workspace;
 
@@ -17,8 +18,9 @@ use std::sync::Arc;
 pub use math::{MathTool, evaluate};
 pub use notes::{GetNoteTool, Notebook, PutNoteTool};
 pub use scratch::scratch_tools;
+pub use search::SearchTool;
 pub use simple::{ClockTool, TextStatsTool};
-pub use workspace::{ListTool, ReadTool, RelativePath, WriteTool};
+pub use workspace::{EditTool, ListTool, ReadTool, RelativePath, WriteTool};
 use zorix_core::{Result, Tool, ToolRegistry};
 
 /// Where the built-in tools keep what they need.
@@ -38,6 +40,8 @@ pub fn builtin_tools(config: &BuiltinConfig) -> Vec<Arc<dyn Tool>> {
         Arc::new(ListTool::new()),
         Arc::new(ReadTool::new()),
         Arc::new(WriteTool::new()),
+        Arc::new(EditTool::new()),
+        Arc::new(SearchTool::new()),
         Arc::new(PutNoteTool::new(notebook.clone())),
         Arc::new(GetNoteTool::new(notebook)),
     ];
