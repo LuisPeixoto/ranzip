@@ -1,4 +1,4 @@
-// ZORIX components. The shipped components are Svelte 5 (apps/desktop/src/lib/ui); these declarations document their props.
+// Ranzip components. The shipped components are Svelte 5 (apps/desktop/src/lib/ui); these declarations document their props.
 // Components marked v3 belong to workflows, projects, the workforce, the Command Center and the Marketplace.
 type Tone = 'ok' | 'warn' | 'err' | 'info' | 'muted' | 'accent';
 type Snippet = unknown;

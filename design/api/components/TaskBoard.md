@@ -3,16 +3,16 @@
 
 A project's tasks in columns by state, assigned to people or agents.
 
-`Zorix.TaskBoard` · Projects
+`Ranzip.TaskBoard` · Projects
 
 ## Use
 
 ```jsx
-<Zorix.TaskBoard />
+<Ranzip.TaskBoard />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.TaskBoard"></x-import>
+<x-import component-from-global-scope="Ranzip.TaskBoard"></x-import>
 ```
 
 ## Props

@@ -3,16 +3,16 @@
 
 A chart in a Card: a headline figure, a range control, the chart and a breakdown.
 
-`Zorix.ChartPanel` · Command Center
+`Ranzip.ChartPanel` · Command Center
 
 ## Use
 
 ```jsx
-<Zorix.ChartPanel />
+<Ranzip.ChartPanel />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.ChartPanel"></x-import>
+<x-import component-from-global-scope="Ranzip.ChartPanel"></x-import>
 ```
 
 ## Props

@@ -3,16 +3,16 @@
 
 The surface for one subject: a header with an icon and actions, a body, an optional footer.
 
-`Zorix.Card` · Surfaces
+`Ranzip.Card` · Surfaces
 
 ## Use
 
 ```jsx
-<Zorix.Card />
+<Ranzip.Card />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Card"></x-import>
+<x-import component-from-global-scope="Ranzip.Card"></x-import>
 ```
 
 ## Props (CardProps)

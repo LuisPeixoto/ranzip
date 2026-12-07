@@ -1,6 +1,6 @@
 # ApprovalCard
 
-The moment ZORIX stops and asks a person: the tool, the exact arguments, why, and a fingerprint of the call.
+The moment Ranzip stops and asks a person: the tool, the exact arguments, why, and a fingerprint of the call.
 
 - The answer is bound to this call by hash and can be given once. It survives closing the app.
 - Shows what the change would do: a SQL statement highlighted, a file diff, a message preview.

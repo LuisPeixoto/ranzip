@@ -3,16 +3,16 @@
 
 Checkbox and Switch: yes-or-no choices, with the label as children and an optional description.
 
-`Zorix.Switch` · Forms
+`Ranzip.Switch` · Forms
 
 ## Use
 
 ```jsx
-<Zorix.Switch checked />
+<Ranzip.Switch checked />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Switch" checked="{{yes}}"></x-import>
+<x-import component-from-global-scope="Ranzip.Switch" checked="{{yes}}"></x-import>
 ```
 
 ## Props (SwitchProps)

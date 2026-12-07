@@ -6,17 +6,17 @@
 ## Use
 
 ```html
-<img src="<the url the asset upload returned for zorix-app-icon.png>" alt="…">
+<img src="<the url the asset upload returned for ranzip-app-icon.png>" alt="…">
 ```
 
 ## Usage notes
 
 # Logos
 
-`zorix-app-icon.png` (512 × 512) is the application icon: a white Z on the brand gradient tile. Use it only where the operating system or a store shows the app. Inside the product, use the BrandMark component (the `layers` icon on the gradient tile, with ZORIX set in `lead`). The tile carries white in both themes; never recolour or outline it.
+`ranzip-app-icon.png` (512 × 512) is the application icon: a white Z on the brand gradient tile. Use it only where the operating system or a store shows the app. Inside the product, use the BrandMark component (the `layers` icon on the gradient tile, with Ranzip set in `lead`). The tile carries white in both themes; never recolour or outline it.
 
 ## Files
 
 | file | fetch |
 | --- | --- |
-| `assets/Logos/zorix-app-icon.png` | `read 17ff41e30800ac9e87ca55f2ce438ea1` |
+| `assets/Logos/ranzip-app-icon.png` | `read 17ff41e30800ac9e87ca55f2ce438ea1` |

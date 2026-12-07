@@ -3,16 +3,16 @@
 
 The AI workforce as an organisation: virtual managers, department leads, virtual employees and the people they answer to.
 
-`Zorix.OrgChart` · Workforce
+`Ranzip.OrgChart` · Workforce
 
 ## Use
 
 ```jsx
-<Zorix.OrgChart />
+<Ranzip.OrgChart />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.OrgChart"></x-import>
+<x-import component-from-global-scope="Ranzip.OrgChart"></x-import>
 ```
 
 ## Props

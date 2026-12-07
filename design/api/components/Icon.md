@@ -3,16 +3,16 @@
 
 Lucide-style strokes on a 24px grid with a round 1.8px stroke, drawn as static markup from one file.
 
-`Zorix.Icon` · Foundations
+`Ranzip.Icon` · Foundations
 
 ## Use
 
 ```jsx
-<Zorix.Icon />
+<Ranzip.Icon />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Icon"></x-import>
+<x-import component-from-global-scope="Ranzip.Icon"></x-import>
 ```
 
 ## Props

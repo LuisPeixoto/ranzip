@@ -1,7 +1,7 @@
 # PlanCard
 
 A change the assistant proposes and a person answers: what will be reused, created and changed, what will still ask on its own, what
-waits for the person and what ZORIX cannot do yet.
+waits for the person and what Ranzip cannot do yet.
 
 - The head names the plan, its state (a Badge with a word) and the number of steps. The summary under it is the assistant's own words;
   every row below is written by the interface from the plan's data, so it is translated and cannot be phrased by a model.

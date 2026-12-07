@@ -3,16 +3,16 @@
 
 One step of a workflow.
 
-`Zorix.WorkflowNode` · Workflows
+`Ranzip.WorkflowNode` · Workflows
 
 ## Use
 
 ```jsx
-<Zorix.WorkflowNode />
+<Ranzip.WorkflowNode />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.WorkflowNode"></x-import>
+<x-import component-from-global-scope="Ranzip.WorkflowNode"></x-import>
 ```
 
 ## Props

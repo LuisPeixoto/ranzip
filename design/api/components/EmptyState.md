@@ -3,16 +3,16 @@
 
 What a screen shows before it has anything: an icon tile, one sentence and the first action.
 
-`Zorix.EmptyState` · Surfaces
+`Ranzip.EmptyState` · Surfaces
 
 ## Use
 
 ```jsx
-<Zorix.EmptyState icon="…" title="…" text="…" />
+<Ranzip.EmptyState icon="…" title="…" text="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.EmptyState" icon="…" title="…" text="…"></x-import>
+<x-import component-from-global-scope="Ranzip.EmptyState" icon="…" title="…" text="…"></x-import>
 ```
 
 ## Props (EmptyStateProps)

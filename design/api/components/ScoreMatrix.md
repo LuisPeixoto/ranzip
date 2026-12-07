@@ -3,16 +3,16 @@
 
 Evaluation results: cases by version or model, each cell a score with its tone.
 
-`Zorix.ScoreMatrix` · Data
+`Ranzip.ScoreMatrix` · Data
 
 ## Use
 
 ```jsx
-<Zorix.ScoreMatrix rows={…} columns={…} scores={…} />
+<Ranzip.ScoreMatrix rows={…} columns={…} scores={…} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.ScoreMatrix" rows="{{…}}" columns="{{…}}" scores="{{…}}"></x-import>
+<x-import component-from-global-scope="Ranzip.ScoreMatrix" rows="{{…}}" columns="{{…}}" scores="{{…}}"></x-import>
 ```
 
 ## Props (ScoreMatrixProps)

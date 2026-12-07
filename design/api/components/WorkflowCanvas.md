@@ -3,16 +3,16 @@
 
 The visual editor and live view of a workflow: triggers, agents, conditions, approvals and actions joined by edges.
 
-`Zorix.WorkflowCanvas` · Workflows
+`Ranzip.WorkflowCanvas` · Workflows
 
 ## Use
 
 ```jsx
-<Zorix.WorkflowCanvas />
+<Ranzip.WorkflowCanvas />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.WorkflowCanvas"></x-import>
+<x-import component-from-global-scope="Ranzip.WorkflowCanvas"></x-import>
 ```
 
 ## Props

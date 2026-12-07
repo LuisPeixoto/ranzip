@@ -3,16 +3,16 @@
 
 A message inside a page: a request, an error, a notice, a confirmation.
 
-`Zorix.Callout` · Status
+`Ranzip.Callout` · Status
 
 ## Use
 
 ```jsx
-<Zorix.Callout />
+<Ranzip.Callout />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Callout"></x-import>
+<x-import component-from-global-scope="Ranzip.Callout"></x-import>
 ```
 
 ## Props (CalloutProps)

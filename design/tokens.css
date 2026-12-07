@@ -1,4 +1,4 @@
-/* ZORIX — generated from tokens.json */
+/* Ranzip — generated from tokens.json */
 :root, [data-theme="light"] {
   --bg: #f5f6fa; /* The window. Every screen sits on it; the sidebar and cards stack above. */
   --panel: #ffffff; /* Cards, the toolbar, inputs when focused. */
@@ -11,7 +11,7 @@
   --fg: #121621; /* All body text and titles, on bg, panel, panel-2 and elevated. Contrast 12:1 or more in both themes. */
   --muted: #566074; /* Secondary text: subtitles, hints, metadata. Passes 4.5:1 on every surface in both themes. */
   --faint: #7d879b; /* Icons, placeholders and decorative counts only. 3:1, never text people must read. */
-  --accent: #5b45f5; /* ZORIX violet. Selection, links, focus, and the one solid primary action of a screen. Text on it is accent-fg. */
+  --accent: #5b45f5; /* Ranzip violet. Selection, links, focus, and the one solid primary action of a screen. Text on it is accent-fg. */
   --accent-2: #0891b2; /* The cyan end of the brand gradient, workflow triggers and the second chart series. Never a second primary button. */
   --accent-fg: #ffffff; /* Text and icons on a solid accent fill. Dark in the dark theme, because the dark accent is light. */
   --accent-soft: #5b45f51a; /* The tint behind an active item: the current sidebar entry, a subtle button, an accent badge. Text on it is accent. */

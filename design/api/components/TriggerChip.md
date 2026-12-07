@@ -3,16 +3,16 @@
 
 How a workflow starts, shown on its card, in lists and in the canvas header.
 
-`Zorix.TriggerChip` · Workflows
+`Ranzip.TriggerChip` · Workflows
 
 ## Use
 
 ```jsx
-<Zorix.TriggerChip />
+<Ranzip.TriggerChip />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.TriggerChip"></x-import>
+<x-import component-from-global-scope="Ranzip.TriggerChip"></x-import>
 ```
 
 ## Props

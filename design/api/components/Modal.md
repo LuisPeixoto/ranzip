@@ -3,16 +3,16 @@
 
 A dialog that asks one question and blocks the page until it is answered.
 
-`Zorix.Modal` · Surfaces
+`Ranzip.Modal` · Surfaces
 
 ## Use
 
 ```jsx
-<Zorix.Modal open title="…" />
+<Ranzip.Modal open title="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Modal" open="{{yes}}" title="…"></x-import>
+<x-import component-from-global-scope="Ranzip.Modal" open="{{yes}}" title="…"></x-import>
 ```
 
 ## Props (ModalProps)

@@ -3,16 +3,16 @@
 
 A small bar for a share of a total (value, max, label).
 
-`Zorix.Sparkbar` · Status
+`Ranzip.Sparkbar` · Status
 
 ## Use
 
 ```jsx
-<Zorix.Sparkbar value={0} max={0} label="…" />
+<Ranzip.Sparkbar value={0} max={0} label="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Sparkbar" value="{{0}}" max="{{0}}" label="…"></x-import>
+<x-import component-from-global-scope="Ranzip.Sparkbar" value="{{0}}" max="{{0}}" label="…"></x-import>
 ```
 
 ## Props (SparkbarProps)

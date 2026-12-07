@@ -3,16 +3,16 @@
 
 A removable or selectable value: a filter, a granted tool, a tag.
 
-`Zorix.Chip` · Status
+`Ranzip.Chip` · Status
 
 ## Use
 
 ```jsx
-<Zorix.Chip />
+<Ranzip.Chip />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Chip"></x-import>
+<x-import component-from-global-scope="Ranzip.Chip"></x-import>
 ```
 
 ## Props (ChipProps)

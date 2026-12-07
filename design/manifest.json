@@ -1,7 +1,7 @@
 {
   "manifestVersion": 3,
-  "name": "ZORIX",
-  "namespace": "Zorix",
+  "name": "Ranzip",
+  "namespace": "Ranzip",
   "files": [
     "assets/Logos/README.md",
     "components/ApprovalCard/README.md",
@@ -188,7 +188,7 @@
     {
       "name": "ApprovalCard",
       "group": "Runs",
-      "summary": "The moment ZORIX stops and asks a person: the tool, the exact arguments, why, and a fingerprint of the call."
+      "summary": "The moment Ranzip stops and asks a person: the tool, the exact arguments, why, and a fingerprint of the call."
     },
     {
       "name": "AutonomyDial",
@@ -218,7 +218,7 @@
     {
       "name": "BrandMark",
       "group": "Foundations",
-      "summary": "The ZORIX mark: the layers icon on a tile filled with the brand gradient, beside the word ZORIX set in lead."
+      "summary": "The Ranzip mark: the layers icon on a tile filled with the brand gradient, beside the word Ranzip set in lead."
     },
     {
       "name": "Button",
@@ -490,7 +490,7 @@
     {
       "name": "ScreenMemory",
       "group": "Screens",
-      "summary": "What ZORIX remembers: facts agents propose and people approve, folders of documents with their indexing state, and a place to try a question.",
+      "summary": "What Ranzip remembers: facts agents propose and people approve, folders of documents with their indexing state, and a place to try a question.",
       "page": true
     },
     {
@@ -568,7 +568,7 @@
     {
       "name": "ScreenSettings",
       "group": "Screens",
-      "summary": "The rules that decide what anything in ZORIX may do, how approvals behave, and who can approve.",
+      "summary": "The rules that decide what anything in Ranzip may do, how approvals behave, and who can approve.",
       "page": true
     },
     {
@@ -760,7 +760,7 @@
     {
       "name": "ScreenSettingsMcp",
       "group": "Screens",
-      "summary": "A card of Settings > General that builds the command that serves ZORIX to other MCP clients.",
+      "summary": "A card of Settings > General that builds the command that serves Ranzip to other MCP clients.",
       "page": true
     },
     {
@@ -846,11 +846,11 @@
     {
       "name": "Logos",
       "order": [
-        "zorix-app-icon.png"
+        "ranzip-app-icon.png"
       ],
       "files": [
         {
-          "path": "assets/Logos/zorix-app-icon.png",
+          "path": "assets/Logos/ranzip-app-icon.png",
           "id": "17ff41e30800ac9e87ca55f2ce438ea1"
         }
       ]
@@ -858,7 +858,7 @@
   ],
   "storage": {
     "files": {
-      "assets/Logos/zorix-app-icon.png": {
+      "assets/Logos/ranzip-app-icon.png": {
         "store": "blob",
         "id": "17ff41e30800ac9e87ca55f2ce438ea1",
         "bytes": 23056,

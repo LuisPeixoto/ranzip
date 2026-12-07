@@ -3,16 +3,16 @@
 
 SQL, JSON, JavaScript and Python, highlighted by a tiny tokenizer with no network and no HTML.
 
-`Zorix.CodeBlock` · Data
+`Ranzip.CodeBlock` · Data
 
 ## Use
 
 ```jsx
-<Zorix.CodeBlock code="…" />
+<Ranzip.CodeBlock code="…" />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.CodeBlock" code="…"></x-import>
+<x-import component-from-global-scope="Ranzip.CodeBlock" code="…"></x-import>
 ```
 
 ## Props (CodeBlockProps)

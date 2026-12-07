@@ -3,16 +3,16 @@
 
 One call to agents.delegate: who was asked, their state, steps, share of the cost, and their answer.
 
-`Zorix.DelegationCard` · Runs
+`Ranzip.DelegationCard` · Runs
 
 ## Use
 
 ```jsx
-<Zorix.DelegationCard />
+<Ranzip.DelegationCard />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.DelegationCard"></x-import>
+<x-import component-from-global-scope="Ranzip.DelegationCard"></x-import>
 ```
 
 ## Props (DelegationCardProps)

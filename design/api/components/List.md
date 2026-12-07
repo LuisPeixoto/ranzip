@@ -3,16 +3,16 @@
 
 The divided list (List, ListRow with active and onclick).
 
-`Zorix.List` · Data
+`Ranzip.List` · Data
 
 ## Use
 
 ```jsx
-<Zorix.List />
+<Ranzip.List />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.List"></x-import>
+<x-import component-from-global-scope="Ranzip.List"></x-import>
 ```
 
 ## Props

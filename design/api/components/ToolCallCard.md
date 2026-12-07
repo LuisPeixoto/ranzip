@@ -3,16 +3,16 @@
 
 One tool call in a run or a chat: the tool, its state, and the arguments and result on demand.
 
-`Zorix.ToolCallCard` · Runs
+`Ranzip.ToolCallCard` · Runs
 
 ## Use
 
 ```jsx
-<Zorix.ToolCallCard tool="…" state={…} />
+<Ranzip.ToolCallCard tool="…" state={…} />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.ToolCallCard" tool="…" state="{{…}}"></x-import>
+<x-import component-from-global-scope="Ranzip.ToolCallCard" tool="…" state="{{…}}"></x-import>
 ```
 
 ## Props (ToolCallCardProps)

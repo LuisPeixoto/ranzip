@@ -3,16 +3,16 @@
 
 The versions of an agent, a team or a workflow: every save is a new version; rollback writes a new one.
 
-`Zorix.VersionTimeline` · Agents
+`Ranzip.VersionTimeline` · Agents
 
 ## Use
 
 ```jsx
-<Zorix.VersionTimeline />
+<Ranzip.VersionTimeline />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.VersionTimeline"></x-import>
+<x-import component-from-global-scope="Ranzip.VersionTimeline"></x-import>
 ```
 
 ## Props (VersionTimelineProps)

@@ -3,16 +3,16 @@
 
 A short confirmation that floats in from the corner and leaves on its own.
 
-`Zorix.Toast` · Status
+`Ranzip.Toast` · Status
 
 ## Use
 
 ```jsx
-<Zorix.Toast />
+<Ranzip.Toast />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.Toast"></x-import>
+<x-import component-from-global-scope="Ranzip.Toast"></x-import>
 ```
 
 ## Props

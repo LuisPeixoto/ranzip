@@ -3,16 +3,16 @@
 
 How much a virtual employee or manager may do without asking: five levels, set per role.
 
-`Zorix.AutonomyDial` · Workforce
+`Ranzip.AutonomyDial` · Workforce
 
 ## Use
 
 ```jsx
-<Zorix.AutonomyDial />
+<Ranzip.AutonomyDial />
 ```
 
 ```html
-<x-import component-from-global-scope="Zorix.AutonomyDial"></x-import>
+<x-import component-from-global-scope="Ranzip.AutonomyDial"></x-import>
 ```
 
 ## Props
