@@ -147,6 +147,10 @@ uuid_id!(
     ExecutionId
 );
 uuid_id!(
+    /// Identifies one piece of work: a goal handed over and done in rounds inside an approved envelope.
+    WorkId
+);
+uuid_id!(
     /// Identifies one approval request.
     ApprovalId
 );

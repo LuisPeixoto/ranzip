@@ -40,6 +40,7 @@ pub mod time;
 pub mod tokens;
 pub mod tool;
 pub mod untrusted;
+pub mod work;
 pub mod workflow;
 
 pub use agent::{
@@ -74,7 +75,7 @@ pub use execution::{
 pub use ids::{
     AgentId, ApprovalId, AskId, ConnectionId, ConversationId, EvalCaseId, EvalRunId, ExecutionId, IdError,
     KnowledgeRootId, McpServerId, MemoryId, OrgReportId, PlanId, ProjectId, TaskId, TenantId, ToolCallId, WaitId,
-    WorkflowId, WorkflowRunId,
+    WorkId, WorkflowId, WorkflowRunId,
 };
 pub use integrations::{
     Connection, ConnectionKind, ConnectionPatch, ConnectionTest, EnvValue, EnvVar, HttpAuth, IntegrationStore,
@@ -134,6 +135,11 @@ pub use tokens::{Calibration, InMemoryCalibration, NoCalibration, TokenCalibrati
 pub use tool::{
     PinnedTool, Tool, ToolAnnotations, ToolArrivals, ToolContext, ToolDefinition, ToolError, ToolRegistry, ToolSource,
     ToolSpec,
+};
+pub use work::{
+    Activity, ActivityStatus, Decision, Evidence, Extension, NewWork, Problem, Remaining, Round, RoundOutcome,
+    RoundState, Spent, Work, WorkDeliverable, WorkEvent, WorkEventKind, WorkFilter, WorkKind, WorkStatus, WorkStore,
+    Workspace,
 };
 pub use workflow::{
     Ask, BudgetPeriod, CodeHost, Confirm, Confirmation, Day, Edge, EventOn, Fired, MAX_ACTIVE_STEPS, MAX_CHAIN,
