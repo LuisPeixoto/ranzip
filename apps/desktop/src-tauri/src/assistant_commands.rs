@@ -7,10 +7,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
-use zorix_assistant::assistant::{Ask, ConversationSummary, Screen, conversations};
+use zorix_assistant::assistant::{Ask, ConversationSummary, Screen};
 use zorix_assistant::view::behind;
 use zorix_core::plan::{Decision, Plan, PlanFilter};
-use zorix_core::{ConversationId, Execution, ExecutionEngine, ListFilter, PlanId};
+use zorix_core::{ConversationId, EraseReport, Execution, ExecutionEngine, ListFilter, PlanId};
+use zorix_store::EraseOptions;
 
 use crate::agent_commands::ThreadRun;
 use crate::state::{AppState, Services};
@@ -20,8 +21,6 @@ use crate::ui_error::{IntoUi, UiError};
 const PERSON: &str = "desktop";
 /// What a key given by the window starts with, so that it can only match one given by the window.
 const KEY_PREFIX: &str = "window:";
-/// How many runs are read to list the conversations.
-const RUNS_READ: usize = 500;
 /// The most plans one list names.
 const MAX_PLANS: usize = 100;
 
@@ -97,18 +96,36 @@ pub fn assistant_ready(state: State<'_, AppState>) -> Result<Readiness, UiError>
     })
 }
 
-/// The conversations with the assistant, newest first.
+/// The conversations with the assistant, newest first, grouped by the store over every run.
 #[tauri::command]
 pub async fn assistant_conversations(state: State<'_, AppState>) -> Result<Vec<ConversationSummary>, UiError> {
     let services = state.services()?;
-    let filter = ListFilter {
-        conversation_prefix: Some(zorix_assistant::assistant::CONVERSATION.into()),
-        roots_only: true,
-        limit: RUNS_READ,
-        ..ListFilter::default()
-    };
-    let runs = services.engine.list(&services.tenant, &filter).await.map_err(text)?;
-    Ok(conversations(&runs))
+    zorix_assistant::conversations::list(&services.assistant.platform, &services.retention).await.map_err(text)
+}
+
+/// Name a conversation with the assistant, or with an empty name go back to its first question.
+#[tauri::command]
+pub async fn assistant_conversation_rename(
+    state: State<'_, AppState>,
+    conversation: String,
+    title: String,
+) -> Result<(), UiError> {
+    let services = state.services()?;
+    zorix_assistant::conversations::rename(&services.assistant.platform, &conversation, &title).await.map_err(text)
+}
+
+/// Delete a conversation with the assistant: its runs, and its plans with them (ADR-0086). It is refused while one of its plans is
+/// being applied. With `stop`, a run that is still going is cancelled first; without it, it is kept and the report says why.
+#[tauri::command]
+pub async fn assistant_conversation_delete(
+    state: State<'_, AppState>,
+    conversation: String,
+    stop: bool,
+) -> Result<EraseReport, UiError> {
+    let services = state.services()?;
+    let ids =
+        zorix_assistant::conversations::deletable(&services.assistant.platform, &conversation).await.map_err(text)?;
+    crate::commands::erase(services, ids, stop, EraseOptions::default()).await
 }
 
 /// The runs of one conversation, oldest first, with what the screen draws from each.

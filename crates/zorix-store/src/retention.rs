@@ -160,6 +160,68 @@ impl SqliteRetention {
         .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
     }
 
+    /// The conversations of a caller that marks its runs with `label` set to `true`, in conversations named from `prefix`, newest
+    /// first. The grouping is done here, over every run, so a long conversation keeps its first question as its title and its
+    /// run count, and an old one does not drop off a list that read only the newest runs. A name a person gave wins over the
+    /// first question.
+    pub async fn labelled_conversations(
+        &self,
+        tenant: &TenantId,
+        prefix: &str,
+        label: &str,
+        limit: usize,
+    ) -> Result<Vec<zorix_core::AgentConversation>> {
+        if label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(Error::InvalidInput("A label is letters, digits and underscores.".into()));
+        }
+        let (conn, tenant) = (self.conn.clone(), tenant.clone());
+        let like = format!("{}%", prefix.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let path = format!("$.request.metadata.{label}");
+        tokio::task::spawn_blocking(move || {
+            let db = conn.lock();
+            let mut statement = db
+                .prepare(
+                    "SELECT e.conversation, COUNT(*), MAX(e.created_at),
+                        COALESCE(
+                          (SELECT title FROM conversation_titles t WHERE t.tenant = e.tenant AND t.conversation = e.conversation),
+                          (SELECT json_extract(e2.doc, '$.request.prompt') FROM executions e2
+                           WHERE e2.tenant = e.tenant AND e2.conversation = e.conversation AND e2.parent IS NULL AND e2.erased = 0
+                             AND json_extract(e2.doc, ?4) = 'true'
+                           ORDER BY e2.created_at ASC, e2.id ASC LIMIT 1)),
+                        SUM(e.state NOT IN ('completed', 'failed', 'cancelled'))
+                     FROM executions e
+                     WHERE e.tenant = ?1 AND e.parent IS NULL AND e.erased = 0 AND e.conversation LIKE ?2 ESCAPE '\\'
+                       AND json_extract(e.doc, ?4) = 'true'
+                     GROUP BY e.conversation ORDER BY MAX(e.created_at) DESC, e.conversation LIMIT ?3",
+                )
+                .map_err(storage)?;
+            let rows = statement
+                .query_map(params![tenant.as_str(), like, limit.max(1) as i64, path], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, u32>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, i64>(4)?,
+                    ))
+                })
+                .map_err(storage)?;
+            rows.map(|r| {
+                let (conversation, runs, last, title, going) = r.map_err(storage)?;
+                Ok(zorix_core::AgentConversation {
+                    going: going > 0,
+                    conversation: ConversationId::new(conversation).map_err(storage)?,
+                    title: title.unwrap_or_default().trim().chars().take(80).collect(),
+                    runs,
+                    last_at: Timestamp(last),
+                })
+            })
+            .collect()
+        })
+        .await
+        .map_err(|e| Error::Internal(format!("a storage task failed: {e}")))?
+    }
+
     /// How many conversations an agent has, and how many of their runs are still going.
     pub async fn conversation_counts(&self, tenant: &TenantId, agent: AgentId) -> Result<(u32, u32)> {
         let (conn, tenant, agent) = (self.conn.clone(), tenant.clone(), agent.to_string());

@@ -237,6 +237,8 @@ pub fn run() {
             agent_commands::thread_runs,
             assistant_commands::assistant_ask,
             assistant_commands::assistant_conversations,
+            assistant_commands::assistant_conversation_rename,
+            assistant_commands::assistant_conversation_delete,
             assistant_commands::assistant_ready,
             assistant_commands::assistant_thread,
             assistant_commands::plans,
