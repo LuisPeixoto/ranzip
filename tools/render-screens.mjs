@@ -24,6 +24,11 @@ if (!chrome) throw new Error("No browser found: set CHROME to a Chrome or Chromi
 const names = { AgentVersions: "agent-versions-and-evals", Logs: "logs-and-traces", Providers: "providers-and-keys", Settings: "settings-permissions" };
 const wide = ["SettingsGeneral", "Workforce"];
 
+// Without them the browser would quietly draw with other letters, and the images would still be written.
+for (const file of ["inter/files/inter-latin-wght-normal.woff2", "jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2"]) {
+  if (!existsSync(join(fonts, file))) throw new Error(`The font ${file} is missing: run npm ci in apps/desktop.`);
+}
+
 const face = (family, file) =>
   `@font-face { font-family: "${family}"; src: url("${pathToFileURL(join(fonts, file))}") format("woff2"); font-weight: 100 900; }`;
 const head = (width) => `<link rel="stylesheet" href="${pathToFileURL(join(design, "tokens.css"))}">
