@@ -455,7 +455,9 @@ export const scenarios = [
         await s.execute(`localStorage.setItem("ranzip.locale", ${JSON.stringify(language)}); location.reload();`);
         await sleep(1500);
         await s.waitFor("//nav//button", { label: `the sidebar in ${language}` });
-        for (const [width, height] of [[960, 600], [1280, 820], [1440, 900]]) {
+        // Wide windows are where space is wasted, which does not depend on the language: they are tried in the first one.
+        const wide = language === "en" ? [[1920, 1080], [2560, 1440]] : [];
+        for (const [width, height] of [[960, 600], [1280, 820], [1440, 900], ...wide]) {
           await s.resize(width, height);
           for (const screen of screens) {
             await s.clickOn(screen.xpath ?? `(//nav//button)[${screen.nav}]`, { label: screen.name ?? `sidebar entry ${screen.nav}` });

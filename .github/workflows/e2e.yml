@@ -61,7 +61,7 @@ jobs:
         run: cargo install tauri-driver --locked
       - name: Run the scenarios (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a node tools/e2e/run.mjs target/debug/ranzip-desktop
+        run: xvfb-run -a -s "-screen 0 2600x1500x24" node tools/e2e/run.mjs target/debug/ranzip-desktop
       - name: Keep what a failure left
         if: failure()
         uses: actions/upload-artifact@v4
