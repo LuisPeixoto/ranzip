@@ -5,6 +5,10 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-07
+
+Phase 20: Ranzip. A new name, a new logo and colours, and screens that use the whole window.
+
 ### Changed (breaking)
 
 - **The product is now Ranzip** ([ADR-0096](docs/adr/0096-the-product-is-called-ranzip.md)). The command is `ranzip`, the environment variables start `RANZIP_`, the MCP tools are `ranzip.*`, the webhook headers are `X-Ranzip-*`,
