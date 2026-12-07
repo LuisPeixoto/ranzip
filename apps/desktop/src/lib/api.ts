@@ -1376,6 +1376,12 @@ export interface AssistantReadiness {
 export const assistantReady = () => invoke<AssistantReadiness>("assistant_ready");
 export const assistantAsk = (request: AskAssistant) => invoke<Execution>("assistant_ask", { request });
 export const assistantConversations = () => invoke<AssistantConversation[]>("assistant_conversations");
+/** Name a conversation with the assistant; an empty name goes back to its first question. */
+export const assistantConversationRename = (conversation: string, title: string) =>
+  invoke<void>("assistant_conversation_rename", { conversation, title });
+/** Delete a conversation with the assistant, with its runs and plans. Refused while one of its plans is being applied. */
+export const assistantConversationDelete = (conversation: string, stop: boolean) =>
+  invoke<EraseReport>("assistant_conversation_delete", { conversation, stop });
 export const assistantThread = (conversation: string) => invoke<ThreadRun[]>("assistant_thread", { conversation });
 export const plans = (conversation: string | null, open: boolean) => invoke<Plan[]>("plans", { conversation, open });
 export const planGet = (id: string) => invoke<PlanView>("plan_get", { id });
