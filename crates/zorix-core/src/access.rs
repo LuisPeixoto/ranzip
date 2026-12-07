@@ -149,6 +149,23 @@ pub fn task(key: &str) -> Result<Vec<Permission>, String> {
     Ok(grants)
 }
 
+/// `exec:workspace` or `exec:fetch`: run commands in the workspace with `exec.run` (in the system's sandbox, with no network), or prepare
+/// the dependencies of a build with `exec.fetch` (the one step with the network on). Every call of either still asks a person, unless
+/// the envelope of a piece of work names the command (`exec.fetch` is never let through).
+pub fn exec(what: &str) -> Result<Vec<Permission>, String> {
+    let (resource, tool) = match what {
+        "workspace" => ("exec:workspace", crate::envelope::EXEC_TOOL),
+        "fetch" => ("exec:fetch", crate::envelope::FETCH_TOOL),
+        _ => return Err(
+            "exec: takes `workspace` (run commands) or `fetch` (prepare dependencies), for example `exec:workspace`"
+                .into(),
+        ),
+    };
+    let mut grants = vec![Permission::new(Action::Execute, resource)];
+    grants.extend(tools(&[tool]));
+    Ok(grants)
+}
+
 /// A branch name or pattern of the workspace's repository: letters, digits, `/`, `-`, `_`, `.`, and a `*` at the end.
 fn branch_pattern(text: &str) -> bool {
     let name = text.strip_suffix('*').unwrap_or(text);
@@ -199,7 +216,7 @@ pub fn org(what: &str) -> Result<Vec<Permission>, String> {
 /// `http:HOST`, `repo:[github:|gitlab:]OWNER/REPO[:write]`, `jira:KEY[:write]`, `chat:slack:#channel[:write]`,
 /// `chat:discord:ID[:write]`, `db:NAME[:write]`, `code:LANGUAGE`, `mcp:SERVER` (every tool of an MCP server), `agent:SLUG` (ask that agent, or `*`),
 /// `project:KEY[:write]` (a project's tasks), `task:KEY` (one task), `org:team` (the workers who report to it),
-/// `git:BRANCH[:write]`, `git-push:REMOTE/BRANCH`, `read:PATTERN`
+/// `exec:workspace`, `exec:fetch`, `git:BRANCH[:write]`, `git-push:REMOTE/BRANCH`, `read:PATTERN`
 /// and `write:PATTERN` (workspace paths, relative).
 pub fn compile_entry(entry: &str) -> Result<Vec<Permission>, String> {
     let (family, rest) = entry.split_once(':').ok_or_else(|| {
@@ -224,6 +241,7 @@ pub fn compile_entry(entry: &str) -> Result<Vec<Permission>, String> {
         "project" => project(rest),
         "task" => task(rest),
         "org" => org(rest),
+        "exec" => exec(rest),
         "git" => git(rest),
         "git-push" => git_push(rest),
         "read" | "write" => {
@@ -266,6 +284,25 @@ mod tests {
         let any = compile_access(&["agent:*".into()]).unwrap();
         assert!(any.allows(&Permission::new(Action::Execute, "agent:writer")));
         for bad in ["agent:", "agent:Not A Slug", "agent:a/b"] {
+            assert!(compile_entry(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn exec_access_grants_the_right_to_run_or_to_fetch_and_the_matching_tool_and_nothing_else() {
+        let run = compile_entry("exec:workspace").unwrap();
+        assert!(has(&run, Action::Execute, "exec:workspace") && has(&run, Action::UseTool, "exec.run"));
+        assert!(!has(&run, Action::UseTool, "exec.fetch"), "running is not fetching");
+        let fetch = compile_access(&["exec:fetch".into()]).unwrap();
+        assert!(
+            fetch.allows(&Permission::new(Action::Execute, "exec:fetch"))
+                && fetch.allows(&Permission::use_tool("exec.fetch"))
+        );
+        assert!(
+            !fetch.allows(&Permission::new(Action::Execute, "exec:workspace"))
+                && !fetch.allows(&Permission::use_tool("exec.run"))
+        );
+        for bad in ["exec:", "exec:shell", "exec:*", "exec:workspace:write"] {
             assert!(compile_entry(bad).is_err(), "{bad}");
         }
     }
