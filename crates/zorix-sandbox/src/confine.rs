@@ -60,6 +60,9 @@ const TOOLCHAINS: &[&str] = &[
     "n",
 ];
 
+/// Where the compilers a build runs live, readable by the commands of a piece of work and never writable.
+const BUILD_TOOLCHAINS: &[&str] = &[".rustup"];
+
 /// What this operating system enforces of a [`Native`], so nothing is promised that is not done.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Enforced {
@@ -102,6 +105,9 @@ pub struct Native {
     pub user_data: Vec<PathBuf>,
     /// The person's home, where toolchains are looked for.
     pub home: Option<PathBuf>,
+    /// Folders ZORIX itself made for this process (a copy of a repository to work in, its caches), and whether it may write in them.
+    /// Unlike `folders` they stay allowed even inside a refused folder: the copy lives in ZORIX's own data folder.
+    pub own: Vec<(PathBuf, bool)>,
 }
 
 impl Native {
@@ -116,7 +122,48 @@ impl Native {
             user_data.extend(["/Users", "/Volumes"].map(PathBuf::from));
         }
         let folders = folders.into_iter().map(|(path, write)| (real(&path), write)).collect();
-        Native { own_dir, folders, network, private, user_data, home }
+        Native { own_dir, folders, network, private, user_data, home, own: Vec::new() }
+    }
+
+    /// Add folders ZORIX made for this process, and whether it may write in them (see [`own`](Native::own)).
+    ///
+    /// They are allowed after the refusal of the private folders, so each one is checked first: it must exist, be an absolute path
+    /// without `..`, and neither be nor contain a private folder or the person's home. A writable folder does not make a read-only one
+    /// inside it read-only again.
+    pub fn with_own_folders(
+        mut self,
+        folders: impl IntoIterator<Item = (PathBuf, bool)>,
+    ) -> Result<Native, ConfineError> {
+        for (path, write) in folders {
+            let refuse =
+                |why: &str| ConfineError(format!("“{}” cannot be a folder of its own: {why}.", path.display()));
+            if !path.is_absolute() || path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+                return Err(refuse("it must be an absolute path without “..”"));
+            }
+            if path.to_string_lossy().contains(['\n', '\0']) {
+                return Err(refuse("its name has a line break"));
+            }
+            let path = std::fs::canonicalize(&path).map_err(|_| refuse("it does not exist"))?;
+            if self.private.iter().chain(&self.home).any(|refused| refused.starts_with(&path)) {
+                return Err(refuse("it is, or holds, a folder that is never shared"));
+            }
+            self.own.push((path, write));
+        }
+        Ok(self)
+    }
+
+    /// Let the process read the folders a build needs to find its compilers (Rust's toolchains), which a server does not need.
+    #[must_use]
+    pub fn with_build_toolchains(mut self) -> Native {
+        let found: Vec<(PathBuf, bool)> = self
+            .home
+            .iter()
+            .flat_map(|h| BUILD_TOOLCHAINS.iter().map(move |t| h.join(t)))
+            .filter(|p| p.exists())
+            .map(|p| (real(&p), false))
+            .collect();
+        self.folders.extend(found);
+        self
     }
 
     /// The variables that put the process's home, temporary files and caches in its own folder. Variables a person gave it are set
@@ -161,6 +208,8 @@ impl Native {
                 _ => found.push(path.clone()),
             }
         }
+        // Whatever sits beside the program may be read, but never a folder that holds credentials or ZORIX's data.
+        found.retain(|f| !self.private.iter().any(|refused| refused.starts_with(f) || f.starts_with(refused)));
         found
     }
 
@@ -200,12 +249,12 @@ mod platform {
     /// folder inside ZORIX's refused data folder, both hold.
     pub(super) fn profile(c: &Native, program: &Path) -> String {
         let writable: Vec<PathBuf> = std::iter::once(c.own_dir.clone())
-            .chain(c.folders.iter().filter(|(_, write)| *write).map(|(p, _)| p.clone()))
+            .chain(c.folders.iter().chain(&c.own).filter(|(_, write)| *write).map(|(p, _)| p.clone()))
             .collect();
         let readable: Vec<PathBuf> = c
             .toolchains(program)
             .into_iter()
-            .chain(c.folders.iter().map(|(p, _)| p.clone()))
+            .chain(c.folders.iter().chain(&c.own).map(|(p, _)| p.clone()))
             .chain(std::iter::once(c.own_dir.clone()))
             .collect();
         let mut p = String::from("(version 1)\n(allow default)\n");
@@ -238,14 +287,20 @@ mod platform {
         if !c.private.is_empty() {
             p.push_str(&format!("(deny file-read-data file-read* file-write*{})\n", subpaths(&c.private)));
         }
-        p.push_str(&format!(
-            "(allow file-read-data file-read* file-write*{})\n",
-            subpaths(std::slice::from_ref(&c.own_dir))
-        ));
+        // What ZORIX made for the process (its own folder, the copy of a repository it works in) comes back last, inside the refused
+        // data folder where it sits: a read-only one is readable, a writable one is writable too.
+        let own_writable: Vec<PathBuf> = std::iter::once(c.own_dir.clone())
+            .chain(c.own.iter().filter(|(_, w)| *w).map(|(p, _)| p.clone()))
+            .collect();
+        p.push_str(&format!("(allow file-read-data file-read* file-write*{})\n", subpaths(&own_writable)));
+        let own_read_only: Vec<PathBuf> = c.own.iter().filter(|(_, w)| !*w).map(|(p, _)| p.clone()).collect();
+        if !own_read_only.is_empty() {
+            p.push_str(&format!("(allow file-read-data file-read*{})\n", subpaths(&own_read_only)));
+        }
         // Resolving a path asks about every folder on the way to it, and some of those are refused above (the server's own folder sits in
         // ZORIX's data folder). Only that those folders exist can be asked, never what is in them.
         let mut way: Vec<PathBuf> = Vec::new();
-        for path in std::iter::once(&c.own_dir).chain(c.folders.iter().map(|(p, _)| p)) {
+        for path in std::iter::once(&c.own_dir).chain(c.folders.iter().chain(&c.own).map(|(p, _)| p)) {
             for ancestor in path.ancestors().skip(1) {
                 if !way.iter().any(|p| p == ancestor) {
                     way.push(ancestor.to_path_buf());
@@ -322,10 +377,10 @@ mod platform {
             .iter()
             .map(PathBuf::from)
             .chain(c.toolchains(program))
-            .chain(c.folders.iter().filter(|(_, write)| !*write).map(|(p, _)| p.clone()))
+            .chain(c.folders.iter().chain(&c.own).filter(|(_, write)| !*write).map(|(p, _)| p.clone()))
             .collect();
         let writable: Vec<PathBuf> = std::iter::once(c.own_dir.clone())
-            .chain(c.folders.iter().filter(|(_, write)| *write).map(|(p, _)| p.clone()))
+            .chain(c.folders.iter().chain(&c.own).filter(|(_, write)| *write).map(|(p, _)| p.clone()))
             .chain(["/dev/null", "/dev/zero", "/dev/shm", "/dev/tty"].map(PathBuf::from))
             .collect();
         let fail = |e: landlock::RulesetError| unsupported(&e.to_string());
@@ -399,11 +454,10 @@ mod platform {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn the_profile_refuses_what_it_must_after_what_it_allows() {
         let c = Native {
@@ -413,6 +467,10 @@ mod tests {
             private: vec!["/Users/ana/.ssh".into(), "/Users/ana/Library/zorix".into()],
             user_data: vec!["/Users".into()],
             home: Some("/Users/ana".into()),
+            own: vec![
+                ("/Users/ana/Library/zorix/work/7/tree".into(), true),
+                ("/Users/ana/Library/zorix/work/7/refs".into(), false),
+            ],
         };
         let p = platform::profile(&c, Path::new("/usr/local/bin/node"));
         let at = |needle: &str| p.find(needle).unwrap_or_else(|| panic!("{needle} is not in:\n{p}"));
@@ -424,10 +482,57 @@ mod tests {
             "the server's own folder wins last"
         );
         assert!(p.contains("(deny network*)") && p.contains("/Users/ana/out \\\"x\\\""), "{p}");
+        // What ZORIX made comes back after the refusal of its data folder, writable or read only as it was asked.
+        let last_write =
+            p.rfind("(allow file-read-data file-read* file-write*").expect("the own folders are allowed last");
+        assert!(at("(deny file-read-data file-read* file-write*") < last_write, "{p}");
+        assert!(p[last_write..].contains("/Users/ana/Library/zorix/work/7/tree"), "{p}");
+        let read_only = p.rfind("(allow file-read-data file-read* (subpath").expect("a read only own folder");
+        assert!(
+            read_only > at("(deny file-read-data file-read* file-write*") && p[read_only..].contains("work/7/refs"),
+            "{p}"
+        );
+        assert!(!p[read_only..].contains("work/7/tree"), "{p}");
         let with_network = platform::profile(&Native { network: true, ..c }, Path::new("/usr/local/bin/node"));
         assert!(
             !with_network.contains("(deny network*)")
                 && with_network.contains("(deny network-outbound (remote unix-socket))")
         );
+    }
+}
+
+#[cfg(test)]
+mod own_folders {
+    use super::*;
+
+    /// A data folder with a copy inside it, and a person's home above the lot.
+    fn native() -> (tempfile::TempDir, Native, PathBuf) {
+        let root = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(root.path()).unwrap();
+        let data = base.join("data");
+        let copy = data.join("work/1/tree");
+        std::fs::create_dir_all(&copy).unwrap();
+        let mut native = Native::new(data.join("server"), Vec::new(), false, Some(&data));
+        native.home = Some(base.clone());
+        native.private.push(base.join(".ssh"));
+        (root, native, copy)
+    }
+
+    #[test]
+    fn a_folder_inside_the_data_folder_is_accepted_and_what_would_reopen_a_refused_one_is_not() {
+        let (root, native, copy) = native();
+        let base = std::fs::canonicalize(root.path()).unwrap();
+        let ok = native.clone().with_own_folders([(copy.clone(), true)]).unwrap();
+        assert_eq!(ok.own, vec![(copy.clone(), true)]);
+        for (path, why) in [
+            (base.join("data"), "the data folder itself"),
+            (base.clone(), "the home, which holds the data folder and the credentials"),
+            (base.join(".ssh"), "a credential folder"),
+            (PathBuf::from("data/work"), "a relative path"),
+            (copy.join("../../.."), "a path with .."),
+            (base.join("data/work/2"), "a folder that does not exist"),
+        ] {
+            assert!(native.clone().with_own_folders([(path.clone(), true)]).is_err(), "{why}: {}", path.display());
+        }
     }
 }
