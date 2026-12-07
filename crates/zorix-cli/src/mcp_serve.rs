@@ -27,6 +27,7 @@ use crate::follow::Exit;
 
 mod assistant;
 mod control;
+mod work;
 
 /// The read-only tools every server offers.
 const READ_TOOLS: [&str; 3] = ["memory.search", "knowledge.search", "history.search"];
@@ -85,6 +86,13 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
                 tools.push(Arc::new(assistant::AnswerPlanTool::new(shared.clone())));
             }
         }
+        // Work is read and kept going here. Starting it and widening its envelope spend and let commands run without asking, so a
+        // person does both in ZORIX, never through a client.
+        tools.push(Arc::new(work::WorksTool::new(shared.clone())));
+        tools.push(Arc::new(work::WorkControlTool::new(shared.clone())));
+        if args.allow_approvals {
+            tools.push(Arc::new(work::AnswerWorkTool::new(shared.clone())));
+        }
         agent_store = opened.hub.agents.clone();
         runs = Some(shared);
         tools.push(Arc::new(AgentsTool {
@@ -103,6 +111,15 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
         } else {
             " Approvals are answered in ZORIX, never through MCP."
         });
+        instructions.push_str(
+            " zorix.works reads the work agents do in rounds, and zorix.work_control continues or stops it inside the envelope a \
+             person approved. The envelope is never started or widened here: that is done in ZORIX.",
+        );
+        if args.allow_approvals {
+            instructions.push_str(
+                " zorix.answer_work passes on the person's answer to a question of a piece of work, after asking them.",
+            );
+        }
         if args.allow_assistant {
             instructions.push_str(
                 " zorix.assistant asks ZORIX's own assistant, which reads everything and proposes plans; nothing changes \
@@ -153,6 +170,7 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
         && let Some(shared) = runs
     {
         server = server.confirming("zorix.answer_approval", Arc::new(control::AnswerQuestion(shared.clone())));
+        server = server.confirming("zorix.answer_work", Arc::new(work::WorkQuestion(shared.clone())));
         if args.allow_assistant {
             server = server.confirming("zorix.answer_plan", Arc::new(assistant::PlanQuestion(shared)));
         }
