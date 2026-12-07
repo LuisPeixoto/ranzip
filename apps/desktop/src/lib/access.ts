@@ -23,8 +23,8 @@ export type ListName = "tools" | "access" | "always_ask" | "always_allow" | "nev
 export type ServerState = "all" | "some" | "none";
 
 const LIST_OF = { allow: "always_allow", ask: "always_ask", never: "never" } as const;
-const WORKSPACE_READS = ["workspace.list", "workspace.read"];
-const WORKSPACE_WRITES = ["workspace.write"];
+const WORKSPACE_READS = ["workspace.list", "workspace.read", "workspace.search"];
+const WORKSPACE_WRITES = ["workspace.write", "workspace.edit"];
 
 /** A tool pattern: a tool id, or a prefix ending in `*`. */
 export const covers = (pattern: string, id: string): boolean => (pattern.endsWith("*") ? id.startsWith(pattern.slice(0, -1)) : pattern === id);

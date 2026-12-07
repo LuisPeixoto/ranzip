@@ -39,6 +39,7 @@ zorix-workforce = { path = "crates/zorix-workforce" }
 
 async-trait = "0.1"
 globset = "0.4"
+regex = "1"
 html2text = "0.17"
 ignore = "0.4"
 bytes = "1"

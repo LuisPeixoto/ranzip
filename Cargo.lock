@@ -8766,7 +8766,10 @@ name = "zorix-tools"
 version = "0.18.0"
 dependencies = [
  "async-trait",
+ "globset",
+ "ignore",
  "parking_lot",
+ "regex",
  "serde_json",
  "tempfile",
  "tokio",

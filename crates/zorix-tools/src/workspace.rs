@@ -16,6 +16,10 @@ use zorix_core::{Action, Grants, Permission, Tool, ToolAnnotations, ToolContext,
 pub const MAX_READ_BYTES: usize = 64 * 1024;
 /// Most bytes `workspace.write` accepts.
 pub const MAX_WRITE_BYTES: usize = 256 * 1024;
+/// Largest file `workspace.edit` changes, and the largest it writes back.
+pub const MAX_EDIT_BYTES: usize = 1024 * 1024;
+/// Longest `old_string` or `new_string` of `workspace.edit`.
+pub const MAX_EDIT_TEXT: usize = MAX_WRITE_BYTES;
 /// Most entries `workspace.list` returns.
 pub const MAX_LIST_ENTRIES: usize = 200;
 /// Most lines `workspace.read` returns in one call when it is asked for a range of lines, and how many it returns when `lines` is left out.
@@ -137,7 +141,7 @@ impl RelativePath {
         format!("workspace:{}", self.display())
     }
 
-    fn join_onto(&self, root: &Path) -> PathBuf {
+    pub(crate) fn join_onto(&self, root: &Path) -> PathBuf {
         self.parts.iter().fold(root.to_path_buf(), |path, part| path.join(part))
     }
 }
@@ -474,11 +478,15 @@ fn read_lines(file: fs::File, path: &RelativePath, size: u64, start_line: u64, c
 
 /// Write (create or replace) a file of the workspace.
 pub fn write(root: &Path, grants: &Grants, path: &str, content: &str) -> Result<Value, ToolError> {
+    write_up_to(root, grants, path, content, MAX_WRITE_BYTES)
+}
+
+fn write_up_to(root: &Path, grants: &Grants, path: &str, content: &str, limit: usize) -> Result<Value, ToolError> {
     let root = fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
     let path = RelativePath::parse(path)?;
     require(grants, Action::Write, &path)?;
-    if content.len() > MAX_WRITE_BYTES {
-        return Err(failed(format!("The content is larger than {MAX_WRITE_BYTES} bytes.")));
+    if content.len() > limit {
+        return Err(failed(format!("The content is larger than {limit} bytes.")));
     }
     let target = resolve_for_write(&root, grants, &path)?;
     if let Some(parent) = target.parent() {
@@ -500,6 +508,10 @@ pub fn write(root: &Path, grants: &Grants, path: &str, content: &str) -> Result<
         return Err(failed(format!("Cannot write {}: {e}", path.display())));
     }
     drop(file);
+    // A file that is replaced keeps its permissions (a script stays a script).
+    if let Ok(meta) = fs::metadata(&target) {
+        let _ = fs::set_permissions(&temporary, meta.permissions());
+    }
     // Windows refuses to replace a file for the moment another program (a reader without delete sharing, a virus scanner) holds it.
     let in_use =
         |answer: &std::io::Result<()>| !matches!(answer, Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied);
@@ -508,6 +520,98 @@ pub fn write(root: &Path, grants: &Grants, path: &str, content: &str) -> Result<
         failed(format!("Cannot write {}: {e}", path.display()))
     })?;
     Ok(json!({ "path": path.display(), "bytes": content.len() }))
+}
+
+/// What `workspace.edit` is asked to do.
+#[derive(Clone, Copy, Debug)]
+pub struct Edit<'a> {
+    /// The text to replace. It must be in the file exactly once, unless `replace_all` is set.
+    pub old: &'a str,
+    /// What takes its place.
+    pub new: &'a str,
+    /// Replace every place `old` is found.
+    pub replace_all: bool,
+}
+
+/// Change a text file of the workspace by replacing text in it, and say what changed. The file must be UTF-8 text of at most
+/// [`MAX_EDIT_BYTES`]; `old` must be in it exactly once, so a change never lands somewhere else than meant, unless every place is asked for.
+pub fn edit(root: &Path, grants: &Grants, path: &str, change: Edit<'_>) -> Result<Value, ToolError> {
+    let root = fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
+    let relative = RelativePath::parse(path)?;
+    // Changing a file means reading it, so both are needed: a file nobody may read is not edited blind.
+    require(grants, Action::Read, &relative)?;
+    require(grants, Action::Write, &relative)?;
+    if change.old.is_empty() {
+        return Err(failed("`old_string` is empty: name the text to replace. To make a file, write it."));
+    }
+    if change.old == change.new {
+        return Err(failed("`old_string` and `new_string` are the same, so nothing would change."));
+    }
+    if change.old.len() > MAX_EDIT_TEXT || change.new.len() > MAX_EDIT_TEXT {
+        return Err(failed(format!("`old_string` and `new_string` are at most {MAX_EDIT_TEXT} bytes each.")));
+    }
+    let file = resolve_existing(&root, grants, Action::Read, &relative)?;
+    resolve_existing(&root, grants, Action::Write, &relative)?;
+    let cannot = |e: std::io::Error| failed(format!("Cannot read {}: {e}", relative.display()));
+    let opened = ask_again(Result::is_ok, || fs::File::open(&file)).map_err(cannot)?;
+    let meta = opened.metadata().map_err(cannot)?;
+    if !meta.is_file() {
+        return Err(failed(format!("{} is not a file.", relative.display())));
+    }
+    if meta.len() > MAX_EDIT_BYTES as u64 {
+        return Err(failed(format!(
+            "{} is larger than {MAX_EDIT_BYTES} bytes, which is the most that is edited.",
+            relative.display()
+        )));
+    }
+    let mut bytes = Vec::new();
+    opened.take(MAX_EDIT_BYTES as u64 + 1).read_to_end(&mut bytes).map_err(cannot)?;
+    let before = String::from_utf8(bytes)
+        .map_err(|_| failed(format!("{} is not UTF-8 text, so it is not edited.", relative.display())))?;
+    let found = before.matches(change.old).count();
+    if found == 0 {
+        return Err(failed(format!(
+            "`old_string` is not in {}. Read the file again: it must match exactly, with the same spaces and line breaks.",
+            relative.display()
+        )));
+    }
+    if found > 1 && !change.replace_all {
+        return Err(failed(format!(
+            "`old_string` is in {} {found} times. Add the lines around it to say which one, or set `replace_all`.",
+            relative.display()
+        )));
+    }
+    let first = before.find(change.old).unwrap_or(0);
+    let after = if change.replace_all {
+        before.replace(change.old, change.new)
+    } else {
+        before.replacen(change.old, change.new, 1)
+    };
+    if after.len() > MAX_EDIT_BYTES {
+        return Err(failed(format!("The file would be larger than {MAX_EDIT_BYTES} bytes after the change.")));
+    }
+    // Between reading and writing nobody else may have changed the file, or their change would be lost.
+    let again = ask_again(Result::is_ok, || fs::read(&file)).map_err(cannot)?;
+    if again != before.as_bytes() {
+        return Err(failed(format!(
+            "{} changed while it was being edited. Read it again and repeat the change.",
+            relative.display()
+        )));
+    }
+    write_up_to(&root, grants, path, &after, MAX_EDIT_BYTES)?;
+    let line = before[..first].matches('\n').count() + 1;
+    // A few lines around the first change, so the writer can see what the file looks like now.
+    let changed_end = first + change.new.len();
+    let from = after[..first].rmatch_indices('\n').nth(2).map_or(0, |(at, _)| at + 1);
+    let to = after[changed_end..].match_indices('\n').nth(2).map_or(after.len(), |(at, _)| changed_end + at);
+    let context: String = after[from..to].chars().take(1200).collect();
+    Ok(json!({
+        "path": relative.display(),
+        "replacements": if change.replace_all { found } else { 1 },
+        "line": line,
+        "bytes": after.len(),
+        "context": context,
+    }))
 }
 
 /// Create a new, empty file next to `target` for the content to be written to before the rename. `create_new` fails on anything
@@ -543,6 +647,7 @@ macro_rules! file_tool {
 file_tool!(ListTool, "The `workspace.list` tool.");
 file_tool!(ReadTool, "The `workspace.read` tool.");
 file_tool!(WriteTool, "The `workspace.write` tool.");
+file_tool!(EditTool, "The `workspace.edit` tool.");
 
 fn path_schema(extra: Option<(&str, Value)>) -> Value {
     let mut properties = json!({ "path": {"type": "string", "maxLength": 512, "description": "Relative to the workspace, with forward slashes"} });
@@ -603,10 +708,37 @@ impl WriteTool {
     }
 }
 
+impl EditTool {
+    /// A new tool. Every call asks a person first, unless the envelope of a piece of work covers it.
+    pub fn new() -> Self {
+        let schema = json!({
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "maxLength": 512, "description": "Relative to the workspace, with forward slashes"},
+                "old_string": {"type": "string", "minLength": 1, "maxLength": MAX_EDIT_TEXT, "description": "The text to replace, exactly as it is in the file"},
+                "new_string": {"type": "string", "maxLength": MAX_EDIT_TEXT, "description": "What takes its place"},
+                "replace_all": {"type": "boolean", "description": "Replace every place old_string is found (otherwise it must be in the file once)"}
+            },
+            "required": ["path", "old_string", "new_string"],
+            "additionalProperties": false
+        });
+        let mut spec = ToolSpec::new(
+            "workspace.edit",
+            "Edit file",
+            "Changes a text file of the workspace by replacing a piece of text that is in it exactly once (or every one, with replace_all).",
+            schema,
+        );
+        spec.annotations =
+            ToolAnnotations { read_only: false, destructive: true, idempotent: false, open_world: false };
+        spec.requires_approval = true;
+        Self { spec }
+    }
+}
+
 macro_rules! default_new {
     ($($name:ident),+) => { $(impl Default for $name { fn default() -> Self { Self::new() } })+ };
 }
-default_new!(ListTool, ReadTool, WriteTool);
+default_new!(ListTool, ReadTool, WriteTool, EditTool);
 
 fn text<'a>(args: &'a Value, key: &str) -> &'a str {
     args[key].as_str().unwrap_or_default()
@@ -641,6 +773,24 @@ impl Tool for ReadTool {
         let (root, grants, path) = (root_of(ctx)?, ctx.grants.clone(), text(&args, "path").to_string());
         let range = ReadRange::from_arguments(&args)?;
         blocking(move || read_range(&root, &grants, &path, range)).await
+    }
+}
+
+#[async_trait]
+impl Tool for EditTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    async fn call(&self, ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
+        let (root, grants) = (root_of(ctx)?, ctx.grants.clone());
+        let (path, old, new) = (
+            text(&args, "path").to_string(),
+            text(&args, "old_string").to_string(),
+            text(&args, "new_string").to_string(),
+        );
+        let replace_all = args.get("replace_all").and_then(Value::as_bool).unwrap_or(false);
+        blocking(move || edit(&root, &grants, &path, Edit { old: &old, new: &new, replace_all })).await
     }
 }
 
@@ -1226,5 +1376,151 @@ mod tests {
             "no grant, no lines"
         );
         assert!(ReadTool::new().spec().annotations.read_only);
+    }
+
+    fn change<'a>(old: &'a str, new: &'a str) -> Edit<'a> {
+        Edit { old, new, replace_all: false }
+    }
+
+    #[test]
+    fn an_edit_replaces_the_text_that_is_in_the_file_once_and_says_where() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("lib.rs"), "fn a() {}\nfn b() { 1 }\nfn c() {}\n").unwrap();
+        let reply = edit(dir.path(), &grants(), "lib.rs", change("fn b() { 1 }", "fn b() { 2 }")).unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join("lib.rs")).unwrap(), "fn a() {}\nfn b() { 2 }\nfn c() {}\n");
+        assert_eq!((reply["replacements"].clone(), reply["line"].clone()), (json!(1), json!(2)));
+        assert!(reply["context"].as_str().unwrap().contains("fn b() { 2 }"), "{reply}");
+        // Line endings of the file are kept: the text is matched exactly.
+        fs::write(dir.path().join("win.txt"), "one\r\ntwo\r\n").unwrap();
+        edit(dir.path(), &grants(), "win.txt", change("one\r\n", "uno\r\n")).unwrap();
+        assert_eq!(fs::read(dir.path().join("win.txt")).unwrap(), b"uno\r\ntwo\r\n");
+        assert!(message(edit(dir.path(), &grants(), "win.txt", change("one\ntwo", "x"))).contains("is not in win.txt"));
+    }
+
+    #[test]
+    fn a_text_in_the_file_more_than_once_is_not_guessed_and_every_one_can_be_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "x = 1\ny = 1\nz = 1\n").unwrap();
+        let refused = message(edit(dir.path(), &grants(), "a.txt", change("= 1", "= 2")));
+        assert!(refused.contains("3 times") && refused.contains("replace_all"), "{refused}");
+        assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "x = 1\ny = 1\nz = 1\n", "nothing changed");
+        let all = edit(dir.path(), &grants(), "a.txt", Edit { old: "= 1", new: "= 2", replace_all: true }).unwrap();
+        assert_eq!(all["replacements"], json!(3));
+        assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "x = 2\ny = 2\nz = 2\n");
+    }
+
+    #[test]
+    fn an_edit_that_would_do_nothing_or_could_do_harm_is_refused_and_leaves_the_file_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "hello").unwrap();
+        fs::write(dir.path().join("bytes.bin"), [0xff, 0xfe, 0x41]).unwrap();
+        fs::write(dir.path().join("big.txt"), "a".repeat(MAX_EDIT_BYTES + 1)).unwrap();
+        fs::create_dir(dir.path().join("folder")).unwrap();
+        assert!(message(edit(dir.path(), &grants(), "a.txt", change("", "x"))).contains("is empty"));
+        assert!(
+            message(edit(dir.path(), &grants(), "a.txt", change("hello", "hello"))).contains("nothing would change")
+        );
+        assert!(message(edit(dir.path(), &grants(), "bytes.bin", change("A", "B"))).contains("not UTF-8"));
+        assert!(message(edit(dir.path(), &grants(), "big.txt", change("a", "b"))).contains("larger than"));
+        assert!(message(edit(dir.path(), &grants(), "missing.txt", change("a", "b"))).contains("no such file"));
+        assert!(message(edit(dir.path(), &grants(), "folder", change("a", "b"))).contains("not a file"));
+        assert!(message(edit(dir.path(), &grants(), "../a.txt", change("a", "b"))).contains(".."));
+        let huge = "x".repeat(MAX_EDIT_TEXT + 1);
+        assert!(message(edit(dir.path(), &grants(), "a.txt", change("hello", &huge))).contains("at most"));
+        assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "hello");
+        // Growing a file past the limit is refused, too.
+        fs::write(dir.path().join("near.txt"), format!("x{}", "a".repeat(MAX_EDIT_BYTES - 3))).unwrap();
+        assert!(
+            message(edit(dir.path(), &grants(), "near.txt", change("x", &"b".repeat(100)))).contains("larger than")
+        );
+    }
+
+    #[test]
+    fn an_edit_needs_the_right_to_read_and_the_right_to_write_that_very_file() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("src")).unwrap();
+        fs::write(dir.path().join("src/a.txt"), "hello").unwrap();
+        fs::write(dir.path().join("other.txt"), "hello").unwrap();
+        let only_write = Grants::none().with(Permission::new(Action::Write, "workspace:*"));
+        assert!(
+            edit(dir.path(), &only_write, "src/a.txt", change("hello", "bye")).is_err(),
+            "a file nobody may read is not edited blind"
+        );
+        let only_read = Grants::none().with(Permission::new(Action::Read, "workspace:*"));
+        assert!(edit(dir.path(), &only_read, "src/a.txt", change("hello", "bye")).is_err());
+        let inside_src = Grants::none()
+            .with(Permission::new(Action::Read, "workspace:src/*"))
+            .with(Permission::new(Action::Write, "workspace:src/*"));
+        assert!(edit(dir.path(), &inside_src, "other.txt", change("hello", "bye")).is_err());
+        edit(dir.path(), &inside_src, "src/a.txt", change("hello", "bye")).unwrap();
+        assert_eq!(fs::read_to_string(dir.path().join("other.txt")).unwrap(), "hello");
+    }
+
+    #[test]
+    fn an_edit_never_goes_into_a_git_folder_and_never_through_a_link_that_leaves() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join(".git")).unwrap();
+        fs::write(dir.path().join(".git/config"), "[core]\n").unwrap();
+        assert!(
+            message(edit(dir.path(), &grants(), ".git/config", change("[core]", "[core]\nfsmonitor = x")))
+                .contains(".git")
+        );
+        assert_eq!(fs::read_to_string(dir.path().join(".git/config")).unwrap(), "[core]\n");
+        #[cfg(unix)]
+        {
+            let outside = tempfile::tempdir().unwrap();
+            fs::write(outside.path().join("secret.txt"), "top secret").unwrap();
+            std::os::unix::fs::symlink(outside.path().join("secret.txt"), dir.path().join("link.txt")).unwrap();
+            assert!(message(edit(dir.path(), &grants(), "link.txt", change("top", "no"))).contains("outside"));
+            assert_eq!(fs::read_to_string(outside.path().join("secret.txt")).unwrap(), "top secret");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_edit_keeps_the_permissions_of_the_file_so_a_script_stays_a_script() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("run.sh");
+        fs::write(&script, "#!/bin/sh\necho one\n").unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        edit(dir.path(), &grants(), "run.sh", change("echo one", "echo two")).unwrap();
+        assert_eq!(fs::metadata(&script).unwrap().permissions().mode() & 0o777, 0o755);
+        write(dir.path(), &grants(), "run.sh", "#!/bin/sh\necho three\n").unwrap();
+        assert_eq!(
+            fs::metadata(&script).unwrap().permissions().mode() & 0o777,
+            0o755,
+            "a write over it keeps them too"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_edit_tool_asks_first_takes_its_arguments_and_needs_a_workspace() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("x.txt"), "one two one").unwrap();
+        let mut ctx = ToolContext {
+            execution_id: ExecutionId::new(),
+            root: None,
+            tenant: TenantId::local(),
+            call_id: ToolCallId("c".into()),
+            grants: grants(),
+            cancel: tokio_util::sync::CancellationToken::new(),
+            workspace_root: Some(dir.path().to_path_buf()),
+            conversation: None,
+            agent: None,
+            host: None,
+        };
+        let tool = EditTool::new();
+        assert!(
+            tool.spec().requires_approval && tool.spec().annotations.destructive && !tool.spec().annotations.open_world
+        );
+        let reply = tool
+            .call(&ctx, json!({"path": "x.txt", "old_string": "one", "new_string": "1", "replace_all": true}))
+            .await
+            .unwrap();
+        assert_eq!(reply["replacements"], json!(2));
+        assert_eq!(fs::read_to_string(dir.path().join("x.txt")).unwrap(), "1 two 1");
+        ctx.workspace_root = None;
+        assert!(tool.call(&ctx, json!({"path": "x.txt", "old_string": "1", "new_string": "2"})).await.is_err());
     }
 }
