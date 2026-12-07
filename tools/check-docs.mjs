@@ -1,5 +1,5 @@
 // Checks the Markdown documentation: every relative link points to a file that exists, every #anchor points to a
-// heading, and every image exists. Run from anywhere: `node tools/check-docs.mjs`.
+// heading, and every image exists. Every screenshot is shown by some page. Run from anywhere: `node tools/check-docs.mjs`.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,6 +43,7 @@ function anchors(file) {
 }
 
 let problems = 0;
+const linked = new Set();
 const report = (file, line, message) => {
   console.error(`${relative(root, file)}:${line}: ${message}`);
   problems += 1;
@@ -61,6 +62,7 @@ for (const file of markdownFiles(root)) {
         if (/^(https?:|mailto:)/.test(target)) continue;
         const [pathPart, anchor] = target.split("#");
         const destination = pathPart ? resolve(dirname(file), pathPart) : file;
+        linked.add(destination);
         if (!existsSync(destination)) {
           report(file, index + 1, `broken link: ${target}`);
         } else if (anchor && destination.endsWith(".md") && !anchors(destination).has(anchor)) {
@@ -68,6 +70,17 @@ for (const file of markdownFiles(root)) {
         }
       }
     });
+}
+
+// Screenshots live in one folder, under names that stay: an image no page shows is an old one that was left behind.
+for (const folder of ["docs/screenshots", "docs/images"]) {
+  for (const name of readdirSync(join(root, folder))) {
+    const image = join(root, folder, name);
+    if (!linked.has(image)) report(image, 1, "no page shows this image: link it or delete it");
+  }
+}
+for (const name of readdirSync(join(root, "docs"))) {
+  if (name.startsWith("screenshots-")) report(join(root, "docs", name), 1, "screenshots go in docs/screenshots, not in a folder per version");
 }
 
 // A translated README says which version of the project it was written for; a release that changes the version fails here until the
