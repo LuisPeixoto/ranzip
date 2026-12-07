@@ -185,7 +185,11 @@
   "workflow.stepsOutputTextContains",
   "workflows.stepInspector.actionLabeledAndLabel",
   "workflows.stepInspector.europeLisbon",
-  "workflows.stepInspector.titleContainsCrash"
+  "workflows.stepInspector.titleContainsCrash",
+  "work.kind.software",
+  "settings.webSearch.brave",
+  "settings.webSearch.tavily",
+  "settings.webSearch.host"
  ],
  "avoidExempt": [
   "agents.agentDefinition.onePerLineHttp",

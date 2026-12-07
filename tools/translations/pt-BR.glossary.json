@@ -182,7 +182,15 @@
   "workflow.pullRequest",
   "workflow.stepsOutputTextContains",
   "workflows.stepInspector.actionLabeledAndLabel",
-  "workflows.stepInspector.titleContainsCrash"
+  "workflows.stepInspector.titleContainsCrash",
+  "plan.envelopeLine",
+  "ui.envelopeCard.label",
+  "work.kind.software",
+  "work.envelope.title",
+  "work.extend.fingerprint",
+  "settings.webSearch.brave",
+  "settings.webSearch.tavily",
+  "settings.webSearch.host"
  ],
  "avoidExempt": [
   "agents.agentDefinition.onePerLineHttp",
