@@ -284,9 +284,10 @@ button:disabled {
   font-variant-ligatures: none;
 }
 
-/* The brand gradient: the logo tile, hero tiles and the glow behind page headers. */
+/* The brand gradient is the background of the mark (design/assets/Logos): the same in both themes, and it carries white. */
 .brand-gradient {
-  background: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 62%, #4f5bf0) 55%, var(--accent-2) 100%);
+  --brand-grad: linear-gradient(56deg, #4b0249 0%, #4b034e 17%, #5e0452 33%, #790355 50%, #960756 67%, #b41a51 83%, #cd274f 100%);
+  background: var(--brand-grad);
 }
 .glow {
   position: absolute;

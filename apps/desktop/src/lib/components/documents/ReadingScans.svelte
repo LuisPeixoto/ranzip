@@ -67,7 +67,7 @@
       <span class="text-xs text-faint">{t("knowledge.looksForEnglishAnd")}</span>
     {:else if status?.state === "installing"}
       <div class="w-full" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} aria-label={t("knowledge.downloadingTheModels", { percent: fmt.percent(percent / 100) })}>
-        <div class="h-1.5 overflow-hidden rounded-full bg-hover"><div class="brand-gradient h-full rounded-full transition-all duration-200" style:width="{percent}%"></div></div>
+        <div class="h-1.5 overflow-hidden rounded-full bg-hover"><div class="h-full rounded-full bg-accent transition-all duration-200" style:width="{percent}%"></div></div>
         <p class="mt-1.5 text-xs text-muted">{t("knowledge.downloadingTheModels", { percent: fmt.percent(percent / 100) })}</p>
       </div>
     {:else if status?.state === "missing"}
