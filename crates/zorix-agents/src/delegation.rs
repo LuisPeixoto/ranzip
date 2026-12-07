@@ -124,6 +124,15 @@ impl DelegationPlanner for AgentPlanner {
         let tenant = &parent.tenant;
         let weights: Vec<u32> = request.tasks.iter().map(|t| t.weight.unwrap_or(1)).collect();
         let limits = child_limits(parent, &weights)?;
+        if let Some(envelope) = &parent.envelope
+            && request.tasks.len() > envelope.max_agents as usize
+        {
+            return Err(format!(
+                "This work allows {} agents at once, and {} were asked for. Ask fewer at a time.",
+                envelope.max_agents,
+                request.tasks.len()
+            ));
+        }
         let allowed_to_ask = askable(&parent.grants);
         // The agents already in this chain of work: asking one of them again would loop.
         let mut chain: Vec<String> = parent.agent.iter().map(|a| a.slug.to_string()).collect();
@@ -139,6 +148,11 @@ impl DelegationPlanner for AgentPlanner {
                 } else {
                     format!("You may not ask {slug}. You may ask: {}.", allowed_to_ask.join(", "))
                 });
+            }
+            if let Some(envelope) = &parent.envelope
+                && !envelope.allows_agent(slug)
+            {
+                return Err(format!("{slug} is not one of the agents this work may use."));
             }
             if chain.iter().any(|c| c == slug) {
                 return Err(format!(
@@ -196,6 +210,8 @@ impl DelegationPlanner for AgentPlanner {
                 memory: Some(parent.memory),
                 models: parent.agent.as_ref().map(|a| a.allowed_models.clone()),
                 workspace: parent.workspace.clone(),
+                // The envelope goes down unchanged: a child can never be freer than the work it belongs to.
+                envelope: parent.envelope.clone(),
                 metadata,
                 parent: Some(parent.id),
                 root: Some(parent.root.unwrap_or(parent.id)),

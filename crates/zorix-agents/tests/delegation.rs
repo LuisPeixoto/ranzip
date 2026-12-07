@@ -726,3 +726,91 @@ async fn eight_siblings_writing_one_note_at_once_lose_no_version() {
     while writers.join_next().await.is_some() {}
     assert_eq!(repository.tree_notes(&tenant(), root).await.unwrap()[0].version, 8);
 }
+
+fn envelope(agents: &[&str], max_agents: u32) -> zorix_core::Envelope {
+    zorix_core::Envelope {
+        max_cost_micros: 5_000_000,
+        max_active_minutes: 60,
+        max_rounds: 4,
+        max_agents,
+        agents: agents.iter().map(|a| a.to_string()).collect(),
+        access: vec!["read:*".into()],
+        commands: vec![],
+        hosts: vec![],
+        disk_mb: 1024,
+    }
+}
+
+impl World {
+    /// Run `slug` inside an envelope.
+    async fn run_in(&self, slug: &str, prompt: &str, envelope: zorix_core::Envelope) -> zorix_core::Execution {
+        let new =
+            self.ask(slug, AgentAsk { prompt: prompt.into(), envelope: Some(envelope), ..AgentAsk::default() }).await;
+        let created = self.engine.create(new).await.unwrap();
+        self.engine.start(&tenant(), created.id).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(10), self.engine.settle(&tenant(), created.id))
+            .await
+            .expect("settles")
+            .unwrap()
+    }
+}
+
+#[tokio::test]
+async fn a_child_carries_the_envelope_of_the_work_it_belongs_to_and_cannot_replace_it() {
+    let w = world().await;
+    // The researcher may ask the writer only because the lead may too: what a child gets is what both of them have.
+    make(&w.store, "lead", &["agent:researcher", "agent:writer"], |_| {}).await;
+    make(&w.store, "researcher", &["agent:writer"], |_| {}).await;
+    make(&w.store, "writer", &[], |_| {}).await;
+    let given = envelope(&["lead", "researcher", "writer"], 4);
+    let done = w.run_in("lead", "ASK researcher: ASK writer: write", given.clone()).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let all = w.tree(done.id).await;
+    assert_eq!(all.len(), 3, "the lead, the researcher and the writer all ran");
+    for run in &all {
+        assert_eq!(run.envelope.as_ref(), Some(&given), "every run of the tree has the very same envelope: {}", run.id);
+    }
+    // A run that is not part of a piece of work has none.
+    let plain = w.run("lead", "ASK researcher: look").await;
+    assert!(w.tree(plain.id).await.iter().all(|run| run.envelope.is_none()));
+}
+
+#[tokio::test]
+async fn an_agent_the_envelope_does_not_name_cannot_be_asked_even_when_the_grants_allow_it() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher", "agent:writer"], |_| {}).await;
+    make(&w.store, "researcher", &[], |_| {}).await;
+    make(&w.store, "writer", &[], |_| {}).await;
+    let done = w.run_in("lead", "ASK writer: write it up", envelope(&["lead", "researcher"], 4)).await;
+    assert_eq!(done.state, S::Completed);
+    assert!(done.result.unwrap().text.contains("writer is not one of the agents this work may use"));
+    assert_eq!(w.tree(done.id).await.len(), 1, "nothing started");
+    let allowed = w.run_in("lead", "ASK researcher: look", envelope(&["lead", "researcher"], 4)).await;
+    assert_eq!(w.tree(allowed.id).await.len(), 2);
+}
+
+#[tokio::test]
+async fn no_more_agents_than_the_envelope_allows_at_once_are_started() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher", "agent:writer"], |_| {}).await;
+    make(&w.store, "researcher", &[], |_| {}).await;
+    make(&w.store, "writer", &[], |_| {}).await;
+    let two = envelope(&["lead", "researcher", "writer"], 2);
+    let ok = w.run_in("lead", "ASK researcher: a | writer: b", two.clone()).await;
+    assert_eq!(w.tree(ok.id).await.len(), 3, "two at once is allowed");
+    let one = envelope(&["lead", "researcher", "writer"], 1);
+    let refused = w.run_in("lead", "ASK researcher: a | writer: b", one).await;
+    assert!(refused.result.unwrap().text.contains("allows 1 agents at once"), "the call is refused whole");
+    assert_eq!(w.tree(refused.id).await.len(), 1, "none of the two started");
+}
+
+#[tokio::test]
+async fn a_run_is_refused_with_an_envelope_that_could_not_be_approved() {
+    let w = world().await;
+    make(&w.store, "lead", &[], |_| {}).await;
+    let mut bad = envelope(&["lead"], 2);
+    bad.access.push("git-push:origin/main".into());
+    let new = w.ask("lead", AgentAsk { prompt: "hello".into(), envelope: Some(bad), ..AgentAsk::default() }).await;
+    let refused = w.engine.create(new).await.unwrap_err();
+    assert!(refused.to_string().contains("reaches outside the work"), "{refused}");
+}

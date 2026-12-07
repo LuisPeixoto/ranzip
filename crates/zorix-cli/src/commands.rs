@@ -234,6 +234,7 @@ async fn run(home: &Path, tenant: TenantId, printer: Printer, args: RunArgs) -> 
             agent: None,
             ceiling: None,
             replay: None,
+            envelope: None,
         }
     };
     let engine = &app.engine;

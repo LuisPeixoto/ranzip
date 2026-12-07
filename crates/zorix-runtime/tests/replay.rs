@@ -80,3 +80,25 @@ async fn only_a_finished_run_can_be_replayed() {
     let refused = h.engine.replay_request(&local(), started.id, "sim", ReplayTools::Recorded).await;
     assert!(refused.unwrap_err().to_string().contains("finished"));
 }
+
+#[tokio::test]
+async fn a_replay_of_a_run_inside_an_envelope_never_runs_inside_one() {
+    let h = harness(vec![Turn::Say("first".into())]);
+    let mut new = request("work", &[]);
+    new.envelope = Some(zorix_core::Envelope {
+        max_cost_micros: 1_000_000,
+        max_active_minutes: 10,
+        max_rounds: 2,
+        max_agents: 1,
+        agents: vec!["coder".into()],
+        access: vec!["read:*".into()],
+        commands: vec![],
+        hosts: vec![],
+        disk_mb: 128,
+    });
+    let source = run(&h.engine, new).await;
+    assert_eq!(source.state, S::Completed, "{:?}", source.failure);
+    assert!(source.envelope.is_some());
+    let again = h.engine.replay_request(&local(), source.id, "sim", ReplayTools::Recorded).await.unwrap();
+    assert!(again.envelope.is_none(), "a repeat is never freer than the person's own say");
+}

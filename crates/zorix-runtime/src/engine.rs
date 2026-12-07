@@ -449,6 +449,8 @@ impl Engine {
             agent,
             ceiling: None,
             replay: Some(Replay { of: source.id, tools }),
+            // A repeat of a run never has the autonomy the work it came from was given.
+            envelope: None,
         })
     }
 

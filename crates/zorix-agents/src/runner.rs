@@ -43,6 +43,9 @@ pub struct AgentAsk {
     pub conversation: Option<ConversationId>,
     /// The folder file tools work in.
     pub workspace: Option<PathBuf>,
+    /// What a person approved for the piece of work this run is part of (ADR-0093). Only a piece of work sets it, and a delegated run
+    /// gets its parent's.
+    pub envelope: Option<zorix_core::Envelope>,
     /// Narrower grants than the agent's. Anything outside the agent's grants is dropped.
     pub narrow: Option<Grants>,
     /// Lower limits than the agent's. Each is the smaller of the two.
@@ -343,6 +346,7 @@ pub async fn prepare(
         agent: Some(binding),
         ceiling: ask.borrows.then_some(spec.limits),
         replay: None,
+        envelope: ask.envelope,
     })
 }
 

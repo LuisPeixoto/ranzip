@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::agent::AgentBinding;
+use crate::envelope::Envelope;
 use crate::error::{Error, Result};
 use crate::ids::{ConversationId, ExecutionId, TenantId};
 use crate::memory::MemoryOptions;
@@ -320,6 +321,10 @@ pub struct NewExecution {
     /// This run repeats another one (ADR-0061).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replay: Option<Replay>,
+    /// What a person approved for the piece of work this run belongs to (ADR-0093). Only a piece of work sets it; a delegated run gets
+    /// its parent's, never one of its own, and a replay gets none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<Envelope>,
 }
 
 impl NewExecution {
@@ -356,6 +361,12 @@ impl NewExecution {
             && agent.allowed_models.is_empty()
         {
             return bad("An agent's run must name the models it may use (`*` means any).");
+        }
+        if let Some(envelope) = &self.envelope {
+            envelope.validate().map_err(Error::InvalidInput)?;
+            if self.replay.is_some() {
+                return bad("A replay never runs inside an envelope.");
+            }
         }
         self.limits.validate()
     }
@@ -470,6 +481,10 @@ pub struct Execution {
     /// What it took from the shares its settled siblings did not spend. Part of `limits`.
     #[serde(default, skip_serializing_if = "Borrowed::is_empty")]
     pub borrowed: Borrowed,
+    /// What a person approved for the piece of work it belongs to (ADR-0093). Frozen at creation, copied to every run delegated below
+    /// it and never widened. Runs stored before 0.19 have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envelope: Option<Envelope>,
 }
 
 impl Execution {
@@ -493,6 +508,7 @@ impl Execution {
             agent: new.agent,
             ceiling: new.ceiling,
             replay: new.replay,
+            envelope: new.envelope,
             borrowed: Borrowed::default(),
             tool_pins: None,
             iteration: 0,
@@ -530,6 +546,7 @@ impl Execution {
         self.conversation = None;
         self.grants = Grants::none();
         self.workspace = None;
+        self.envelope = None;
         self.tool_pins = None;
         self.replay = None;
         self.result = None;
@@ -757,5 +774,63 @@ mod memory_options_tests {
         assert_eq!(run.request.metadata.keys().collect::<Vec<_>>(), [crate::agent::EVAL_LABEL]);
         let stored = serde_json::to_string(&run).unwrap();
         assert!(!stored.contains("secret") && !stored.contains("OPS-1") && !stored.contains("talk"), "{stored}");
+    }
+}
+
+#[cfg(test)]
+mod envelope_tests {
+    use super::*;
+
+    fn approved() -> Envelope {
+        Envelope {
+            max_cost_micros: 1_000_000,
+            max_active_minutes: 30,
+            max_rounds: 3,
+            max_agents: 2,
+            agents: vec!["coder".into()],
+            access: vec!["read:*".into()],
+            commands: vec![vec!["cargo".into(), "test".into()]],
+            hosts: vec![],
+            disk_mb: 512,
+        }
+    }
+
+    fn new_with(envelope: Option<Envelope>) -> NewExecution {
+        NewExecution {
+            request: TaskRequest { prompt: "work".into(), model: "sim".into(), ..TaskRequest::default() },
+            envelope,
+            ..NewExecution::default()
+        }
+    }
+
+    #[test]
+    fn a_run_may_carry_an_envelope_that_could_be_approved_and_no_other() {
+        assert!(new_with(Some(approved())).validate().is_ok());
+        assert!(new_with(None).validate().is_ok());
+        let mut loose = approved();
+        loose.access.push("git-push:origin/main".into());
+        assert!(matches!(new_with(Some(loose)).validate(), Err(Error::InvalidInput(_))));
+        let mut replay = new_with(Some(approved()));
+        replay.replay = Some(Replay { of: ExecutionId::new(), tools: ReplayTools::Recorded });
+        assert!(replay.validate().is_err(), "a repeat of a run never runs inside an envelope");
+    }
+
+    #[test]
+    fn the_envelope_is_kept_frozen_and_dropped_when_a_run_is_erased() {
+        let mut run = Execution::new(ExecutionId::new(), new_with(Some(approved())), Timestamp(1));
+        assert_eq!(run.envelope.as_ref(), Some(&approved()));
+        let stored = serde_json::to_string(&run).unwrap();
+        assert_eq!(serde_json::from_str::<Execution>(&stored).unwrap(), run);
+        run.erase();
+        assert!(run.envelope.is_none());
+    }
+
+    #[test]
+    fn a_run_stored_before_envelopes_loads_without_one_and_writes_nothing_for_it() {
+        let run = Execution::new(ExecutionId::new(), new_with(None), Timestamp(1));
+        let json = serde_json::to_value(&run).unwrap();
+        assert!(json.get("envelope").is_none(), "{json}");
+        let loaded: Execution = serde_json::from_value(json).unwrap();
+        assert!(loaded.envelope.is_none());
     }
 }
