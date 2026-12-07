@@ -1,10 +1,10 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
   import Knowledge from "./Knowledge.svelte";
-  import { PageHeader } from "../ui/index.ts";
+  import { Page, PageHeader } from "../ui/index.ts";
 </script>
 
-<div class="mx-auto flex h-full max-w-4xl flex-col gap-5 overflow-y-auto p-6 [&>*]:shrink-0">
+<Page fill class="gap-5">
   <PageHeader
     title={t("common.documents")}
     subtitle={t("documents.foldersRanzipCanSearch")}
@@ -12,4 +12,4 @@
     tight
   />
   <Knowledge />
-</div>
+</Page>

@@ -6,8 +6,10 @@
   import { Avatar, Badge, Button, Callout, Card, ConfirmDelete, EmptyState, Field, Icon, IconButton, Modal, Skeleton, Textarea } from "../../ui/index.ts";
   import TeamEditor from "./TeamEditor.svelte";
 
+  // The header of the screen opens these.
+  let { importOpen = $bindable(false), editorOpen = $bindable(false) }: { importOpen?: boolean; editorOpen?: boolean } = $props();
+
   let adding = $state<string | null>(null);
-  let editorOpen = $state(false);
 
   async function add(id: string) {
     adding = id;
@@ -38,7 +40,6 @@
     }
   }
 
-  let importOpen = $state(false);
   let file = $state("");
   let importing = $state(false);
   // What the file would change about who a team here may ask, until the person accepts it or changes the file.
@@ -64,14 +65,6 @@
   }
 </script>
 
-<div class="mb-4 flex items-center justify-between gap-3">
-  <p class="max-w-2xl text-base text-muted">{tr("agents.teamsGallery.aTeamIsA")}</p>
-  <span class="flex shrink-0 gap-1.5">
-    <Button icon="download" onclick={() => (importOpen = true)}>{tr("agents.teamsGallery.importFile")}</Button>
-    <Button icon="plus" onclick={() => (editorOpen = true)} disabled={agents.cards.length < 2}>{tr("agents.teamsGallery.newTeam")}</Button>
-  </span>
-</div>
-
 <Modal bind:open={importOpen} title={tr("agents.teamsGallery.importTitle")} icon="download" size="md">
   <div class="space-y-4">
     <Field label={tr("agents.teamsGallery.file")} required>
@@ -85,62 +78,74 @@
   {/snippet}
 </Modal>
 
+{#snippet templates(list: string)}
+  <div class={list}>
+    {#each free as t (t.id)}
+      <Card interactive class="h-full text-left">
+        <div class="flex items-start gap-3">
+          <Avatar emoji={t.emoji} color={t.color} size="lg" />
+          <div class="min-w-0 flex-1">
+            <h3 class="text-md font-semibold">{t.name}</h3>
+            <p class="mt-0.5 text-sm text-muted">{t.description}</p>
+            <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint"><Icon name="users" size={12} /> {tr("agents.teamsGallery.asks", { lead: t.lead, members: fmt.series(t.members) })}</p>
+          </div>
+          <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
+        </div>
+      </Card>
+    {/each}
+  </div>
+{/snippet}
+
 {#if !agents.loaded}
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{#each [0, 1] as i (i)}<Skeleton class="h-40 rounded-2xl" />{/each}</div>
+  <div class="card-grid">{#each [0, 1] as i (i)}<Skeleton class="h-40 rounded-2xl" />{/each}</div>
+{:else if agents.teams.length === 0}
+  <!-- With no team yet, the panel takes the screen and holds what a person can start with. -->
+  <EmptyState class="flex-1" icon="users" title={tr("agents.teamsGallery.noTeamsYet")} text={tr("agents.teamsGallery.aTeamIsA")}>
+    {#if free.length}
+      <section aria-labelledby="team-templates-title">
+        <h2 id="team-templates-title" class="mb-3 text-xl font-semibold">{tr("agents.teamsGallery.addAReadyMade2")}</h2>
+        {@render templates("card-grid-centred")}
+        <p class="mt-3 text-xs text-faint">{tr("agents.teamsGallery.theAgentsOfThe")}</p>
+      </section>
+    {/if}
+  </EmptyState>
 {:else}
-  {#if agents.teams.length === 0}
-    <EmptyState icon="users" title={tr("agents.teamsGallery.noTeamsYet")} text={tr("agents.teamsGallery.addAReadyMade")} />
-  {:else}
-    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={tr("agents.teamsGallery.yourTeams")}>
-      {#each agents.teams as t (t.team.slug)}
-        <li class="relative">
-          <button type="button" onclick={() => agents.openTeams(t.team.slug)} class="group shadow-card flex h-full w-full flex-col rounded-2xl border border-line bg-panel p-4 text-left transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3">
-            <span class="flex items-start gap-3">
-              <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} image={t.team.avatar.image} size="lg" />
-              <span class="min-w-0 flex-1 pr-8">
-                <span class="block truncate text-lg font-semibold">{t.team.name}</span>
-                <span class="mono block truncate text-xs text-faint">{t.team.slug}</span>
-              </span>
+  <p class="mb-4 max-w-[62ch] text-base text-muted">{tr("agents.teamsGallery.aTeamIsA")}</p>
+  <ul class="card-grid" aria-label={tr("agents.teamsGallery.yourTeams")}>
+    {#each agents.teams as t (t.team.slug)}
+      <li class="relative">
+        <button type="button" onclick={() => agents.openTeams(t.team.slug)} class="group shadow-card flex h-full w-full flex-col rounded-2xl border border-line bg-panel p-4 text-left transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3">
+          <span class="flex items-start gap-3">
+            <Avatar emoji={t.team.avatar.emoji} color={t.team.avatar.color} image={t.team.avatar.image} size="lg" />
+            <span class="min-w-0 flex-1 pr-8">
+              <span class="block truncate text-lg font-semibold">{t.team.name}</span>
+              <span class="mono block truncate text-xs text-faint">{t.team.slug}</span>
             </span>
-            <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{t.team.description || tr("common.noDescriptionYet")}</span>
-            <span class="mt-4 flex items-center gap-2">
-              <span class="flex -space-x-2" aria-hidden="true">
-                {#if t.lead}<Avatar emoji={t.lead.emoji} color={t.lead.color} image={t.lead.image} size="sm" class="ring-2 ring-panel" />{/if}
-                {#each t.members.slice(0, 4) as m (m.slug)}<Avatar emoji={m.emoji} color={m.color} image={m.image} size="sm" class="ring-2 ring-panel" />{/each}
-              </span>
-              <span class="text-xs text-muted">{tr("agents.teamsGallery.ledByAsks", { lead: t.lead?.name ?? t.team.lead, length: t.team.members.length })}</span>
-              {#if t.missing.length}<Badge tone="warn">{tr("agents.teamsGallery.needsAttention")}</Badge>{/if}
+          </span>
+          <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{t.team.description || tr("common.noDescriptionYet")}</span>
+          <span class="mt-4 flex items-center gap-2">
+            <span class="flex -space-x-2" aria-hidden="true">
+              {#if t.lead}<Avatar emoji={t.lead.emoji} color={t.lead.color} image={t.lead.image} size="sm" class="ring-2 ring-panel" />{/if}
+              {#each t.members.slice(0, 4) as m (m.slug)}<Avatar emoji={m.emoji} color={m.color} image={m.image} size="sm" class="ring-2 ring-panel" />{/each}
             </span>
-          </button>
-          <IconButton size="sm" icon="trash" class="absolute top-3 right-3" label={tr("deletion.team.delete", { name: t.team.name })} onclick={() => { doomed = { slug: t.team.slug, name: t.team.name }; confirming = true; }} />
-        </li>
-      {/each}
-    </ul>
-  {/if}
+            <span class="text-xs text-muted">{tr("agents.teamsGallery.ledByAsks", { lead: t.lead?.name ?? t.team.lead, length: t.team.members.length })}</span>
+            {#if t.missing.length}<Badge tone="warn">{tr("agents.teamsGallery.needsAttention")}</Badge>{/if}
+          </span>
+        </button>
+        <IconButton size="sm" icon="trash" class="absolute top-3 right-3" label={tr("deletion.team.delete", { name: t.team.name })} onclick={() => { doomed = { slug: t.team.slug, name: t.team.name }; confirming = true; }} />
+      </li>
+    {/each}
+  </ul>
 
   {#if free.length}
     <section class="mt-10" aria-labelledby="team-templates-title">
       <h2 id="team-templates-title" class="mb-3 text-xl font-semibold">{tr("agents.teamsGallery.addAReadyMade2")}</h2>
-      <div class="grid gap-4 sm:grid-cols-2">
-        {#each free as t (t.id)}
-          <Card interactive>
-            <div class="flex items-start gap-3">
-              <Avatar emoji={t.emoji} color={t.color} size="lg" />
-              <div class="min-w-0 flex-1">
-                <h3 class="text-md font-semibold">{t.name}</h3>
-                <p class="mt-0.5 text-sm text-muted">{t.description}</p>
-                <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint"><Icon name="users" size={12} /> {tr("agents.teamsGallery.asks", { lead: t.lead, members: fmt.series(t.members) })}</p>
-              </div>
-              <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
-            </div>
-          </Card>
-        {/each}
-      </div>
+      {@render templates("card-grid")}
       <p class="mt-3 text-xs text-faint">{tr("agents.teamsGallery.theAgentsOfThe")}</p>
     </section>
   {/if}
-  {#if agents.cards.length < 2 && free.length === 0}<Callout tone="muted" title={tr("agents.teamsGallery.youNeedTwoAgents")}>{tr("agents.teamsGallery.aTeamNeedsA")}</Callout>{/if}
 {/if}
+{#if agents.loaded && agents.cards.length < 2 && free.length === 0}<Callout tone="muted" title={tr("agents.teamsGallery.youNeedTwoAgents")}>{tr("agents.teamsGallery.aTeamNeedsA")}</Callout>{/if}
 
 <TeamEditor bind:open={editorOpen} editing={null} />
 

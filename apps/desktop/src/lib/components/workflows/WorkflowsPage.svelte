@@ -5,7 +5,7 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { workflows } from "../../stores/workflows.svelte.ts";
-  import { Badge, Button, Callout, Drawer, EmptyState, Field, Icon, IconButton, Input, Modal, PageHeader, Stat, Switch, TriggerChip } from "../../ui/index.ts";
+  import { Badge, Button, Callout, Drawer, EmptyState, Field, Icon, IconButton, Input, Modal, Page, PageHeader, Stat, Switch, TriggerChip } from "../../ui/index.ts";
   import DeleteWorkflow from "./DeleteWorkflow.svelte";
   import { barHeights, barTone, chipKind, ms, savedText, slugify, missingWords } from "../../workflow.ts";
 
@@ -98,136 +98,134 @@
   let deleting = $state(false);
 </script>
 
-<div class="h-full overflow-y-auto">
-  <div class="mx-auto max-w-[1100px] p-6">
-    <PageHeader title={tr("common.workflows")} subtitle={tr("workflows.workflowsPage.triggersAgentsConditionsAnd")} glow>
+<Page fill>
+  <PageHeader title={tr("common.workflows")} subtitle={tr("workflows.workflowsPage.triggersAgentsConditionsAnd")} glow>
+    {#snippet actions()}
+      <Button icon="store" onclick={openTemplates}>{tr("workflows.workflowsPage.templates")}</Button>
+      <Button variant="primary" icon="plus" onclick={() => (creating = true)}>{tr("workflows.workflowsPage.newWorkflow")}</Button>
+    {/snippet}
+  </PageHeader>
+
+  {#if workflows.error && !overview}
+    <Callout tone="err" title={tr("workflows.workflowsPage.workflowsCouldNotBe")}>{workflows.error}</Callout>
+  {:else if overview && !overview.host.running}
+    <Callout tone="warn" title={tr("workflows.workflowsPage.schedulesAndWebhooksAre")} class="mb-5">{tr("workflows.workflowsPage.thePartOfRanzip")}</Callout>
+  {/if}
+
+  {#if overview && cards.length === 0}
+    <EmptyState class="flex-1" icon="workflow" title={tr("workflows.workflowsPage.noWorkflowsYet")} text={tr("workflows.workflowsPage.aWorkflowStartsOn")}>
       {#snippet actions()}
-        <Button icon="store" onclick={openTemplates}>{tr("workflows.workflowsPage.templates")}</Button>
-        <Button variant="primary" icon="plus" onclick={() => (creating = true)}>{tr("workflows.workflowsPage.newWorkflow")}</Button>
+        <Button variant="primary" icon="store" onclick={openTemplates}>{tr("workflows.workflowsPage.browseTemplates")}</Button>
+        <Button icon="plus" onclick={() => (creating = true)}>{tr("workflows.workflowsPage.newWorkflow")}</Button>
       {/snippet}
-    </PageHeader>
+    </EmptyState>
+  {:else if figures}
+    <div class="tile-grid mb-5">
+      <Stat icon="workflow" label={tr("workflows.workflowsPage.activeWorkflows")} value={figures.active} detail={figures.paused ? tr("workflows.workflowsPage.paused", { count: figures.paused }) : tr("workflows.workflowsPage.nonePaused")} />
+      <Stat
+        icon="play"
+        label={tr("workflows.workflowsPage.runsThisWeek")}
+        value={figures.runs_week}
+        detail={figures.finished_percent === null ? tr("workflows.workflowsPage.noneEnded") : tr("workflows.workflowsPage.finished", { percent: fmt.percent(figures.finished_percent / 100) })}
+      />
+      <Stat
+        icon="shield"
+        label={tr("workflows.workflowsPage.waitingForPeople")}
+        value={figures.waiting}
+        detail={figures.oldest_wait_ms === null ? tr("workflows.workflowsPage.nothingWaiting") : tr("workflows.workflowsPage.oldest", { time: ms(Math.max(figures.oldest_wait_ms, 60_000)) })}
+      />
+      <Stat
+        icon="clock"
+        label={tr("workflows.workflowsPage.timeSaved")}
+        value={figures.saved_minutes === null ? "—" : savedText(figures.saved_minutes)}
+        detail={figures.saved_minutes === null ? tr("workflows.workflowsPage.setSaved") : tr("workflows.workflowsPage.estimated")}
+      />
+    </div>
 
-    {#if workflows.error && !overview}
-      <Callout tone="err" title={tr("workflows.workflowsPage.workflowsCouldNotBe")}>{workflows.error}</Callout>
-    {:else if overview && !overview.host.running}
-      <Callout tone="warn" title={tr("workflows.workflowsPage.schedulesAndWebhooksAre")} class="mb-5">{tr("workflows.workflowsPage.thePartOfRanzip")}</Callout>
-    {/if}
-
-    {#if overview && cards.length === 0}
-      <EmptyState icon="workflow" title={tr("workflows.workflowsPage.noWorkflowsYet")} text={tr("workflows.workflowsPage.aWorkflowStartsOn")}>
-        {#snippet actions()}
-          <Button variant="primary" icon="store" onclick={openTemplates}>{tr("workflows.workflowsPage.browseTemplates")}</Button>
-          <Button icon="plus" onclick={() => (creating = true)}>{tr("workflows.workflowsPage.newWorkflow")}</Button>
-        {/snippet}
-      </EmptyState>
-    {:else if figures}
-      <div class="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon="workflow" label={tr("workflows.workflowsPage.activeWorkflows")} value={figures.active} detail={figures.paused ? tr("workflows.workflowsPage.paused", { count: figures.paused }) : tr("workflows.workflowsPage.nonePaused")} />
-        <Stat
-          icon="play"
-          label={tr("workflows.workflowsPage.runsThisWeek")}
-          value={figures.runs_week}
-          detail={figures.finished_percent === null ? tr("workflows.workflowsPage.noneEnded") : tr("workflows.workflowsPage.finished", { percent: fmt.percent(figures.finished_percent / 100) })}
-        />
-        <Stat
-          icon="shield"
-          label={tr("workflows.workflowsPage.waitingForPeople")}
-          value={figures.waiting}
-          detail={figures.oldest_wait_ms === null ? tr("workflows.workflowsPage.nothingWaiting") : tr("workflows.workflowsPage.oldest", { time: ms(Math.max(figures.oldest_wait_ms, 60_000)) })}
-        />
-        <Stat
-          icon="clock"
-          label={tr("workflows.workflowsPage.timeSaved")}
-          value={figures.saved_minutes === null ? "—" : savedText(figures.saved_minutes)}
-          detail={figures.saved_minutes === null ? tr("workflows.workflowsPage.setSaved") : tr("workflows.workflowsPage.estimated")}
-        />
-      </div>
-
-      <section aria-label={tr("workflows.workflowsPage.allWorkflows")} class="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
-        <header class="flex items-center gap-3 border-b border-line-soft bg-panel-2 px-4 py-3">
-          <Icon name="list" size={15} class="text-accent-ink" />
-          <h2 class="flex-1 text-base font-semibold">{tr("workflows.workflowsPage.allWorkflows")}</h2>
-          <div class="w-60"><Input bind:value={filter} icon="search" placeholder={tr("workflows.workflowsPage.filter")} size="sm" aria-label={tr("workflows.workflowsPage.filterWorkflows")} /></div>
-        </header>
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[860px] text-left text-base">
-            <thead>
-              <tr class="border-b border-line-soft text-2xs font-semibold tracking-wider text-faint uppercase">
-                <th scope="col" class="px-4 py-2.5 font-semibold">{tr("workflows.workflowsPage.workflow")}</th>
-                <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.startsOn")}</th>
-                <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.last14Runs")}</th>
-                <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.version")}</th>
-                <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.state")}</th>
-                <th scope="col" class="px-3 py-2.5 font-semibold">{tr("common.on")}</th>
-                <th scope="col" class="w-20 px-3 py-2.5"><span class="sr-only">{tr("common.open")}</span></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-line-soft">
-              {#each shown as card (card.workflow.id)}
-                {@const heights = barHeights(card.bars)}
-                <tr class="transition duration-150 hover:bg-hover">
-                  <td class="px-4 py-3">
-                    <button type="button" class="block min-w-0 text-left outline-none focus-visible:underline" onclick={() => open(card)}>
-                      <span class="block truncate font-medium">{card.workflow.draft.name}</span>
-                      <span class="block truncate text-xs text-muted">{card.workflow.draft.group || tr("workflows.workflowsPage.noGroup")}{card.unpublished_changes && card.workflow.live_version ? tr("workflows.workflowsPage.unpublishedChanges") : ""}</span>
-                    </button>
-                    {#if card.missed > 0}<p class="mt-0.5 text-xs text-warn">{tr("workflows.workflowsPage.missedRunsWhileRanzip", { count: card.missed })}</p>{/if}
-                  </td>
-                  <td class="px-3 py-3">
-                    <div class="flex flex-wrap gap-1.5">
-                      {#each card.triggers as trigger (trigger.step)}
-                        <TriggerChip kind={chipKind(trigger.kind === "after_workflow" ? "after_workflow" : (trigger.kind as "manual"))} label={trigger.label} />
+    <section aria-label={tr("workflows.workflowsPage.allWorkflows")} class="overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
+      <header class="flex items-center gap-3 border-b border-line-soft bg-panel-2 px-4 py-3">
+        <Icon name="list" size={15} class="text-accent-ink" />
+        <h2 class="flex-1 text-base font-semibold">{tr("workflows.workflowsPage.allWorkflows")}</h2>
+        <div class="w-60"><Input bind:value={filter} icon="search" placeholder={tr("workflows.workflowsPage.filter")} size="sm" aria-label={tr("workflows.workflowsPage.filterWorkflows")} /></div>
+      </header>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[860px] text-left text-base">
+          <thead>
+            <tr class="border-b border-line-soft text-2xs font-semibold tracking-wider text-faint uppercase">
+              <th scope="col" class="px-4 py-2.5 font-semibold">{tr("workflows.workflowsPage.workflow")}</th>
+              <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.startsOn")}</th>
+              <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.last14Runs")}</th>
+              <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.version")}</th>
+              <th scope="col" class="px-3 py-2.5 font-semibold">{tr("workflows.workflowsPage.state")}</th>
+              <th scope="col" class="px-3 py-2.5 font-semibold">{tr("common.on")}</th>
+              <th scope="col" class="w-20 px-3 py-2.5"><span class="sr-only">{tr("common.open")}</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line-soft">
+            {#each shown as card (card.workflow.id)}
+              {@const heights = barHeights(card.bars)}
+              <tr class="transition duration-150 hover:bg-hover">
+                <td class="px-4 py-3">
+                  <button type="button" class="block min-w-0 text-left outline-none focus-visible:underline" onclick={() => open(card)}>
+                    <span class="block truncate font-medium">{card.workflow.draft.name}</span>
+                    <span class="block truncate text-xs text-muted">{card.workflow.draft.group || tr("workflows.workflowsPage.noGroup")}{card.unpublished_changes && card.workflow.live_version ? tr("workflows.workflowsPage.unpublishedChanges") : ""}</span>
+                  </button>
+                  {#if card.missed > 0}<p class="mt-0.5 text-xs text-warn">{tr("workflows.workflowsPage.missedRunsWhileRanzip", { count: card.missed })}</p>{/if}
+                </td>
+                <td class="px-3 py-3">
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each card.triggers as trigger (trigger.step)}
+                      <TriggerChip kind={chipKind(trigger.kind === "after_workflow" ? "after_workflow" : (trigger.kind as "manual"))} label={trigger.label} />
+                    {/each}
+                  </div>
+                </td>
+                <td class="px-3 py-3">
+                  {#if card.bars.length === 0}
+                    <span class="text-xs text-faint">{tr("common.noRunsYet")}</span>
+                  {:else}
+                    <span class="flex h-5.5 items-end gap-0.5" role="img" aria-label={tr("workflows.workflowsPage.lastRunsFinishedFailed", { length: card.bars.length, length2: card.bars.filter((b) => b.state === 'completed').length, length3: card.bars.filter((b) => b.state === 'failed').length, length4: card.bars.filter((b) => b.state === 'waiting' || b.waited).length })}>
+                      {#each card.bars as bar, i (bar.run)}
+                        <i class="block w-1.25 rounded-xs {BAR[barTone(bar)]}" style:height="{heights[i]}%" title={bar.waited ? tr("workflows.workflowsPage.waitedForAPerson", { state: bar.state, duration: ms(bar.ms) }) : tr("workflows.workflowsPage.barTitle", { state: bar.state, duration: ms(bar.ms) })}></i>
                       {/each}
-                    </div>
-                  </td>
-                  <td class="px-3 py-3">
-                    {#if card.bars.length === 0}
-                      <span class="text-xs text-faint">{tr("common.noRunsYet")}</span>
-                    {:else}
-                      <span class="flex h-5.5 items-end gap-0.5" role="img" aria-label={tr("workflows.workflowsPage.lastRunsFinishedFailed", { length: card.bars.length, length2: card.bars.filter((b) => b.state === 'completed').length, length3: card.bars.filter((b) => b.state === 'failed').length, length4: card.bars.filter((b) => b.state === 'waiting' || b.waited).length })}>
-                        {#each card.bars as bar, i (bar.run)}
-                          <i class="block w-1.25 rounded-xs {BAR[barTone(bar)]}" style:height="{heights[i]}%" title={bar.waited ? tr("workflows.workflowsPage.waitedForAPerson", { state: bar.state, duration: ms(bar.ms) }) : tr("workflows.workflowsPage.barTitle", { state: bar.state, duration: ms(bar.ms) })}></i>
-                        {/each}
-                      </span>
-                    {/if}
-                  </td>
-                  <td class="px-3 py-3"><Badge tone="muted" variant="outline">{card.workflow.live_version ? `v${card.workflow.live_version}` : tr("workflows.draftWord")}</Badge></td>
-                  <td class="px-3 py-3">
-                    {#if card.health.kind === "waiting"}<Badge tone="warn" dot>{tr("workflows.workflowsPage.waitingCount", { count: card.health.count })}</Badge>
-                    {:else if card.health.kind === "failed"}<Badge tone="err" dot>{tr("workflows.workflowsPage.failedCount", { count: card.health.count })}</Badge>
-                    {:else if card.health.kind === "paused"}<Badge tone="muted">{tr("common.paused")}</Badge>
-                    {:else}<Badge tone="ok" dot>{tr("workflows.workflowsPage.healthy")}</Badge>{/if}
-                  </td>
-                  <td class="px-3 py-3">
-                    <Switch
-                      checked={card.workflow.enabled}
-                      disabled={!card.workflow.live_version}
-                      aria-label={card.workflow.enabled ? tr("workflows.workflowsPage.switchIsOn", { name: card.workflow.draft.name }) : tr("workflows.workflowsPage.switchIsOff", { name: card.workflow.draft.name })}
-                      title={card.workflow.live_version ? undefined : tr("workflows.workflowsPage.publishAVersionFirst")}
-                      onchange={(e) => void toggle(card, e.currentTarget.checked)}
-                    />
-                  </td>
-                  <td class="px-3 py-3">
-                    <div class="flex justify-end gap-1">
-                      <IconButton size="sm" icon="trash" label={tr("workflows.workflowsPage.delete", { name: card.workflow.draft.name })} onclick={() => { doomed = { id: card.workflow.id, name: card.workflow.draft.name }; deleting = true; }} />
-                      <IconButton size="sm" icon="chevron-right" label={tr("workflows.workflowsPage.open2", { name: card.workflow.draft.name })} onclick={() => open(card)} />
-                    </div>
-                  </td>
-                </tr>
-              {:else}
-                <tr><td colspan="7" class="px-4 py-8 text-center text-base text-muted">{tr("workflows.workflowsPage.noWorkflowMatches", { filter })}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-        <footer class="border-t border-line-soft bg-panel-2 px-4 py-2.5 text-xs text-muted">
-          <Rich id="workflows.workflowsPage.schedulesAndWebhooksRun">{#snippet command()}<code class="mono">ranzip serve</code>{/snippet}</Rich>
-          {#if cards.length > 0 && figures.waiting > 0}<span class="text-warn"> {tr("workflows.workflowsPage.runsAreWaitingFor", { count: figures.waiting })}</span>{/if}
-        </footer>
-      </section>
-    {/if}
-  </div>
-</div>
+                    </span>
+                  {/if}
+                </td>
+                <td class="px-3 py-3"><Badge tone="muted" variant="outline">{card.workflow.live_version ? `v${card.workflow.live_version}` : tr("workflows.draftWord")}</Badge></td>
+                <td class="px-3 py-3">
+                  {#if card.health.kind === "waiting"}<Badge tone="warn" dot>{tr("workflows.workflowsPage.waitingCount", { count: card.health.count })}</Badge>
+                  {:else if card.health.kind === "failed"}<Badge tone="err" dot>{tr("workflows.workflowsPage.failedCount", { count: card.health.count })}</Badge>
+                  {:else if card.health.kind === "paused"}<Badge tone="muted">{tr("common.paused")}</Badge>
+                  {:else}<Badge tone="ok" dot>{tr("workflows.workflowsPage.healthy")}</Badge>{/if}
+                </td>
+                <td class="px-3 py-3">
+                  <Switch
+                    checked={card.workflow.enabled}
+                    disabled={!card.workflow.live_version}
+                    aria-label={card.workflow.enabled ? tr("workflows.workflowsPage.switchIsOn", { name: card.workflow.draft.name }) : tr("workflows.workflowsPage.switchIsOff", { name: card.workflow.draft.name })}
+                    title={card.workflow.live_version ? undefined : tr("workflows.workflowsPage.publishAVersionFirst")}
+                    onchange={(e) => void toggle(card, e.currentTarget.checked)}
+                  />
+                </td>
+                <td class="px-3 py-3">
+                  <div class="flex justify-end gap-1">
+                    <IconButton size="sm" icon="trash" label={tr("workflows.workflowsPage.delete", { name: card.workflow.draft.name })} onclick={() => { doomed = { id: card.workflow.id, name: card.workflow.draft.name }; deleting = true; }} />
+                    <IconButton size="sm" icon="chevron-right" label={tr("workflows.workflowsPage.open2", { name: card.workflow.draft.name })} onclick={() => open(card)} />
+                  </div>
+                </td>
+              </tr>
+            {:else}
+              <tr><td colspan="7" class="px-4 py-8 text-center text-base text-muted">{tr("workflows.workflowsPage.noWorkflowMatches", { filter })}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <footer class="border-t border-line-soft bg-panel-2 px-4 py-2.5 text-xs text-muted">
+        <Rich id="workflows.workflowsPage.schedulesAndWebhooksRun">{#snippet command()}<code class="mono">ranzip serve</code>{/snippet}</Rich>
+        {#if cards.length > 0 && figures.waiting > 0}<span class="text-warn"> {tr("workflows.workflowsPage.runsAreWaitingFor", { count: figures.waiting })}</span>{/if}
+      </footer>
+    </section>
+  {/if}
+</Page>
 
 <DeleteWorkflow bind:open={deleting} id={doomed.id} name={doomed.name} ondone={() => workflows.refresh()} />
 

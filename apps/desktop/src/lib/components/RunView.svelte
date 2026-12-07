@@ -6,7 +6,7 @@
   import { usd } from "../shell.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, EmptyState, Icon, IconButton, KeyValue, List, ListRow, Markdown, ReasoningBlock, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
+  import { Badge, Button, Callout, Card, EmptyState, Icon, IconButton, KeyValue, List, ListRow, Markdown, Page, ReasoningBlock, Sparkbar, Stat, Tabs, ToolCallCard, TreeView } from "../ui/index.ts";
   import { type Execution, type TreeApproval, errorText, runTree, treeApprovals, treeNotes, type TreeNote } from "../api.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { buildTree, totals } from "../tree.ts";
@@ -128,230 +128,228 @@
   </div>
 {:else if run && detail}
   <DeleteRuns bind:open={deleting} runs={[run]} />
-  <div class="h-full overflow-y-auto">
-    <div class="mx-auto w-full max-w-[1200px] p-6">
-      <header class="relative mb-5">
-        <span class="glow -top-20 -left-16 size-56" aria-hidden="true"></span>
-        <nav aria-label={t("runView.whereYouAre")} class="relative flex flex-wrap items-center gap-2 text-sm text-muted">
-          <button type="button" class="inline-flex items-center gap-1 transition hover:text-fg" onclick={() => store.showRuns()}><Icon name="history" size={13} />{t("common.runs")}</button>
-          <Icon name="chevron-right" size={12} class="text-faint" />
-          <span class="mono selectable" title={run.id}>{shortId(run.id)}</span>
-          <IconButton label={t("runView.copyTheRunId")} icon="copy" size="sm" onclick={() => copyId(run.id)} />
-          <StatusBadge state={run.state} />
-          {#if run.parent}
-            <button type="button" class="inline-flex h-5 items-center gap-1.5 rounded-full bg-hover px-2 text-xs font-medium text-muted transition hover:text-fg" title={t("runView.openTheRunThat")} onclick={() => void store.select(run.root ?? run.parent!)}>
-              <Icon name="branch" size={12} /> {t("runView.subRunLevel", { level: run.depth ?? 1 })}
-            </button>
+  <Page>
+    <header class="relative mb-5">
+      <span class="glow -top-20 -left-16 size-56" aria-hidden="true"></span>
+      <nav aria-label={t("runView.whereYouAre")} class="relative flex flex-wrap items-center gap-2 text-sm text-muted">
+        <button type="button" class="inline-flex items-center gap-1 transition hover:text-fg" onclick={() => store.showRuns()}><Icon name="history" size={13} />{t("common.runs")}</button>
+        <Icon name="chevron-right" size={12} class="text-faint" />
+        <span class="mono selectable" title={run.id}>{shortId(run.id)}</span>
+        <IconButton label={t("runView.copyTheRunId")} icon="copy" size="sm" onclick={() => copyId(run.id)} />
+        <StatusBadge state={run.state} />
+        {#if run.parent}
+          <button type="button" class="inline-flex h-5 items-center gap-1.5 rounded-full bg-hover px-2 text-xs font-medium text-muted transition hover:text-fg" title={t("runView.openTheRunThat")} onclick={() => void store.select(run.root ?? run.parent!)}>
+            <Icon name="branch" size={12} /> {t("runView.subRunLevel", { level: run.depth ?? 1 })}
+          </button>
+        {/if}
+        {#if run.agent}
+          <button type="button" class="inline-flex h-5 items-center gap-1.5 rounded-full bg-accent-soft px-2 text-xs font-medium text-accent-ink transition hover:bg-select" title={t("runView.openAndThisConversation", { slug: run.agent.slug })} onclick={() => store.showAgents(run.agent!.slug, "chat", run.conversation ?? null, team)}>
+            <Icon name={team ? "users" : "bot"} size={12} /> {team ?? run.agent.slug} · v{run.agent.version}
+          </button>
+        {/if}
+      </nav>
+      <div class="relative mt-2 flex flex-wrap items-end justify-between gap-4">
+        <div class="min-w-0 flex-1">
+          <h1 class="selectable text-3xl leading-tight font-semibold tracking-tight break-words text-balance">{run.request.prompt}</h1>
+          <p class="mt-1.5 text-base text-muted">
+            {t("runView.started", { time: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{t("runView.askedAgents", { who: team ?? run.agent?.slug ?? t("runView.thisRun"), count: helpers })}{/if}
+            {#if run.request.metadata?.task}
+              {" · "}<Rich id="runView.fromTask">
+                {#snippet task()}<button type="button" class="mono rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "", "board", run.request.metadata?.task ?? null)}>{run.request.metadata?.task}</button>{/snippet}
+              </Rich>
+            {:else if run.request.metadata?.project_manager}
+              {" · "}<Rich id="runView.planning">
+                {#snippet project()}<button type="button" class="mono rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "")}>{run.request.metadata?.project}</button>{/snippet}
+              </Rich>
+            {/if}
+            {#if run.request.metadata?.workflow_run}
+              {" · "}<Rich id="runView.fromWorkflow">
+                {#snippet workflow()}<button type="button" class="rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showWorkflows("run", null, run.request.metadata?.workflow_run ?? null)}>{run.request.metadata?.workflow ?? t("runView.aWorkflow")}</button>{/snippet}
+              </Rich>
+            {/if}
+          </p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          {#if run.state === "paused"}<Button variant="primary" icon="play" disabled={store.busy} onclick={() => store.resume()}>{t("runView.resume")}</Button>{/if}
+          {#if isLive(run.state)}<Button icon="pause" disabled={store.busy} onclick={() => store.pause()}>{t("runView.pause")}</Button>{/if}
+          {#if !isFinished(run.state)}<Button variant="danger" icon="x" disabled={store.busy} onclick={() => store.cancel()}>{t("common.cancel")}</Button>{/if}
+          {#if isFinished(run.state) && !run.parent}
+            <Button variant="ghost" icon="refresh" onclick={() => (replayOpen = true)}>{t("runView.replay")}</Button>
           {/if}
-          {#if run.agent}
-            <button type="button" class="inline-flex h-5 items-center gap-1.5 rounded-full bg-accent-soft px-2 text-xs font-medium text-accent-ink transition hover:bg-select" title={t("runView.openAndThisConversation", { slug: run.agent.slug })} onclick={() => store.showAgents(run.agent!.slug, "chat", run.conversation ?? null, team)}>
-              <Icon name={team ? "users" : "bot"} size={12} /> {team ?? run.agent.slug} · v{run.agent.version}
-            </button>
+          {#if run.conversation}
+            <Button variant="ghost" icon="message" onclick={() => (run.agent ? store.showAgents(run.agent.slug, "chat", run.conversation ?? null, team) : store.continueConversation())}>{t("runView.continueInChat")}</Button>
           {/if}
-        </nav>
-        <div class="relative mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div class="min-w-0 flex-1">
-            <h1 class="selectable text-3xl leading-tight font-semibold tracking-tight break-words text-balance">{run.request.prompt}</h1>
-            <p class="mt-1.5 text-base text-muted">
-              {t("runView.started", { time: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{t("runView.askedAgents", { who: team ?? run.agent?.slug ?? t("runView.thisRun"), count: helpers })}{/if}
-              {#if run.request.metadata?.task}
-                {" · "}<Rich id="runView.fromTask">
-                  {#snippet task()}<button type="button" class="mono rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "", "board", run.request.metadata?.task ?? null)}>{run.request.metadata?.task}</button>{/snippet}
-                </Rich>
-              {:else if run.request.metadata?.project_manager}
-                {" · "}<Rich id="runView.planning">
-                  {#snippet project()}<button type="button" class="mono rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showProjects(run.request.metadata?.project ?? "")}>{run.request.metadata?.project}</button>{/snippet}
-                </Rich>
-              {/if}
-              {#if run.request.metadata?.workflow_run}
-                {" · "}<Rich id="runView.fromWorkflow">
-                  {#snippet workflow()}<button type="button" class="rounded font-medium text-accent-ink outline-none hover:underline focus-visible:underline" onclick={() => store.showWorkflows("run", null, run.request.metadata?.workflow_run ?? null)}>{run.request.metadata?.workflow ?? t("runView.aWorkflow")}</button>{/snippet}
-                </Rich>
-              {/if}
+          {#if !run.parent}<Button variant="ghost" icon="trash" onclick={() => (deleting = true)}>{t("common.delete")}</Button>{/if}
+        </div>
+      </div>
+    </header>
+
+    <div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stat icon="cpu" label={t("runView.modelSteps")} value={detail.summary.model_calls} detail={t("runView.providers", { count: providerCount(detail.summary.steps) })} />
+      <Stat icon="wrench" label={t("runView.toolCalls")} value={run.usage.tool_calls} detail={t("runView.approvedByYou", { count: approvedByYou })} />
+      <Stat icon="sparkles" label={t("runView.tokens")} value={fmt.number(tokens(run.usage))} detail={t("runView.tokensInOut", { input: fmt.number(run.usage.input_tokens), output: fmt.number(run.usage.output_tokens) })} />
+      <Stat icon="clock" label={t("runView.workTime")} value={duration(run.active_ms)} detail={t("runView.costWithoutWaiting", { cost: usd(run.usage.cost_micros) })} />
+    </div>
+
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div class="min-w-0 space-y-5">
+        {#if run.result}
+          <Card title={t("runView.result")} icon="check-circle">
+            {#if run.agent}<Markdown text={run.result.text} />{:else}<pre class="selectable font-sans text-md leading-relaxed whitespace-pre-wrap">{run.result.text}</pre>{/if}
+          </Card>
+        {/if}
+        {#if run.replay}<ReplayCompare original={run.replay.of} replay={run} recorded={run.replay.tools === "recorded"} />{/if}
+        {#if notes.length}
+          <Card title={t("runView.sharedNotes")} icon="book">
+            <ul class="space-y-3">
+              {#each notes as note (note.key)}
+                <li>
+                  <p class="flex items-baseline gap-2 text-sm"><span class="mono font-medium">{note.key}</span><span class="text-xs text-faint">{t("runView.noteVersion", { version: note.version })}</span></p>
+                  <p class="selectable mt-0.5 max-h-32 overflow-y-auto text-sm whitespace-pre-wrap text-muted">{note.value}</p>
+                </li>
+              {/each}
+            </ul>
+          </Card>
+        {/if}
+        {#if thoughts.length}
+          <div class="space-y-2">
+            {#each thoughts as thought (thought.seq)}
+              <p class="text-xs text-faint">{t("runView.reasoningOfStep", { step: thought.step })}</p>
+              <ReasoningBlock text={thought.text} cut={thought.cut} />
+            {/each}
+          </div>
+        {/if}
+        {#if run.failure}
+          <Callout tone="err" title={t("runView.itDidNotFinish")}><span class="selectable">{said(run.failure.message)}</span></Callout>
+        {/if}
+        {#if run.state === "cancelled"}
+          <Callout tone="muted" icon="stop" title={t("common.cancelled")}>{run.cancel_reason ?? ""}</Callout>
+        {/if}
+
+        <Tabs {tabs} bind:value={() => tab, (v) => (chosen = v)} label={t("runView.runDetails")} />
+
+        {#if tab === "tree" && tree && sums}
+          <div class="space-y-3">
+            <TreeView root={tree} selected={run.id} {look} now={store.now} onselect={(id) => id !== run.id && void store.select(id)} />
+            <p class="text-xs text-muted tabular-nums">
+              {t("runView.theCostAndTokens", {
+                totals: [
+                  t("runView.runCount", { count: sums.runs }),
+                  t("runView.done", { count: sums.done }),
+                  sums.working ? t("runView.working", { count: sums.working }) : null,
+                  sums.waiting ? t("runView.waitingForYou", { waiting: sums.waiting }) : null,
+                  sums.failed ? t("runView.failedCount", { count: sums.failed }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              })}
             </p>
           </div>
-          <div class="flex shrink-0 items-center gap-2">
-            {#if run.state === "paused"}<Button variant="primary" icon="play" disabled={store.busy} onclick={() => store.resume()}>{t("runView.resume")}</Button>{/if}
-            {#if isLive(run.state)}<Button icon="pause" disabled={store.busy} onclick={() => store.pause()}>{t("runView.pause")}</Button>{/if}
-            {#if !isFinished(run.state)}<Button variant="danger" icon="x" disabled={store.busy} onclick={() => store.cancel()}>{t("common.cancel")}</Button>{/if}
-            {#if isFinished(run.state) && !run.parent}
-              <Button variant="ghost" icon="refresh" onclick={() => (replayOpen = true)}>{t("runView.replay")}</Button>
-            {/if}
-            {#if run.conversation}
-              <Button variant="ghost" icon="message" onclick={() => (run.agent ? store.showAgents(run.agent.slug, "chat", run.conversation ?? null, team) : store.continueConversation())}>{t("runView.continueInChat")}</Button>
-            {/if}
-            {#if !run.parent}<Button variant="ghost" icon="trash" onclick={() => (deleting = true)}>{t("common.delete")}</Button>{/if}
-          </div>
-        </div>
-      </header>
-
-      <div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon="cpu" label={t("runView.modelSteps")} value={detail.summary.model_calls} detail={t("runView.providers", { count: providerCount(detail.summary.steps) })} />
-        <Stat icon="wrench" label={t("runView.toolCalls")} value={run.usage.tool_calls} detail={t("runView.approvedByYou", { count: approvedByYou })} />
-        <Stat icon="sparkles" label={t("runView.tokens")} value={fmt.number(tokens(run.usage))} detail={t("runView.tokensInOut", { input: fmt.number(run.usage.input_tokens), output: fmt.number(run.usage.output_tokens) })} />
-        <Stat icon="clock" label={t("runView.workTime")} value={duration(run.active_ms)} detail={t("runView.costWithoutWaiting", { cost: usd(run.usage.cost_micros) })} />
-      </div>
-
-      <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div class="min-w-0 space-y-5">
-          {#if run.result}
-            <Card title={t("runView.result")} icon="check-circle">
-              {#if run.agent}<Markdown text={run.result.text} />{:else}<pre class="selectable font-sans text-md leading-relaxed whitespace-pre-wrap">{run.result.text}</pre>{/if}
-            </Card>
-          {/if}
-          {#if run.replay}<ReplayCompare original={run.replay.of} replay={run} recorded={run.replay.tools === "recorded"} />{/if}
-          {#if notes.length}
-            <Card title={t("runView.sharedNotes")} icon="book">
-              <ul class="space-y-3">
-                {#each notes as note (note.key)}
-                  <li>
-                    <p class="flex items-baseline gap-2 text-sm"><span class="mono font-medium">{note.key}</span><span class="text-xs text-faint">{t("runView.noteVersion", { version: note.version })}</span></p>
-                    <p class="selectable mt-0.5 max-h-32 overflow-y-auto text-sm whitespace-pre-wrap text-muted">{note.value}</p>
-                  </li>
-                {/each}
-              </ul>
-            </Card>
-          {/if}
-          {#if thoughts.length}
-            <div class="space-y-2">
-              {#each thoughts as thought (thought.seq)}
-                <p class="text-xs text-faint">{t("runView.reasoningOfStep", { step: thought.step })}</p>
-                <ReasoningBlock text={thought.text} cut={thought.cut} />
-              {/each}
-            </div>
-          {/if}
-          {#if run.failure}
-            <Callout tone="err" title={t("runView.itDidNotFinish")}><span class="selectable">{said(run.failure.message)}</span></Callout>
-          {/if}
-          {#if run.state === "cancelled"}
-            <Callout tone="muted" icon="stop" title={t("common.cancelled")}>{run.cancel_reason ?? ""}</Callout>
-          {/if}
-
-          <Tabs {tabs} bind:value={() => tab, (v) => (chosen = v)} label={t("runView.runDetails")} />
-
-          {#if tab === "tree" && tree && sums}
-            <div class="space-y-3">
-              <TreeView root={tree} selected={run.id} {look} now={store.now} onselect={(id) => id !== run.id && void store.select(id)} />
-              <p class="text-xs text-muted tabular-nums">
-                {t("runView.theCostAndTokens", {
-                  totals: [
-                    t("runView.runCount", { count: sums.runs }),
-                    t("runView.done", { count: sums.done }),
-                    sums.working ? t("runView.working", { count: sums.working }) : null,
-                    sums.waiting ? t("runView.waitingForYou", { waiting: sums.waiting }) : null,
-                    sums.failed ? t("runView.failedCount", { count: sums.failed }) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                })}
-              </p>
-            </div>
-          {:else if tab === "steps"}
-            <section aria-label={t("runView.steps")} class="space-y-2.5">
-              <h2 class="flex items-center gap-2 text-base font-semibold"><Icon name="list" size={14} class="text-muted" />{t("runView.stepsOf", { who: team ?? run.agent?.slug ?? t("runView.thisRun") })}</h2>
-              {#each steps as item, i (i)}
-                {#if item.kind === "tool" && item.call}
-                  <ToolCallCard tool={item.title} status={item.call.status === "delegated" ? "started" : item.call.status} args={item.call.arguments} result={resultText(item.call.result)} error={item.call.error} />
-                {:else}
-                  <div class="flex items-center gap-2.5 rounded-xl border border-line bg-panel-2 px-3 py-2">
-                    <span class="grid size-6 shrink-0 place-items-center rounded-md bg-panel text-muted shadow-1"><Icon name={item.kind === "model" ? "cpu" : "wrench"} size={13} /></span>
-                    <span class="mono min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
-                    <span class="mono text-xs text-muted tabular-nums">{duration(item.ms)}</span>
-                  </div>
-                {/if}
+        {:else if tab === "steps"}
+          <section aria-label={t("runView.steps")} class="space-y-2.5">
+            <h2 class="flex items-center gap-2 text-base font-semibold"><Icon name="list" size={14} class="text-muted" />{t("runView.stepsOf", { who: team ?? run.agent?.slug ?? t("runView.thisRun") })}</h2>
+            {#each steps as item, i (i)}
+              {#if item.kind === "tool" && item.call}
+                <ToolCallCard tool={item.title} status={item.call.status === "delegated" ? "started" : item.call.status} args={item.call.arguments} result={resultText(item.call.result)} error={item.call.error} />
               {:else}
-                <p class="text-base text-muted">{t("runView.noStepsYet")}</p>
-              {/each}
-              <p class="flex items-center gap-1.5 pt-1 text-xs {detail.summary.fallbacks > 0 ? 'text-warn' : 'text-muted'}">
-                <Icon name={detail.summary.fallbacks > 0 ? "route" : "check"} size={13} />
-                {detail.summary.fallbacks > 0 ? t("runView.switchedModelTimeS", { count: detail.summary.fallbacks }) : t("runView.noFallbackWasNeeded")}
-              </p>
-            </section>
-          {:else if tab === "events"}
-            <Card title={t("runView.whatHappened")} icon="history"><Timeline events={store.events} /></Card>
-          {:else if tab === "context"}
-            {#if context?.recall || context?.segments}
-              <Card title={t("runView.context")} icon="book">
-                {#if context.recall?.degraded}<Callout tone="warn" class="mb-3">{t("runView.searchWasWeakerThan", { degraded: said(context.recall.degraded) })}</Callout>{/if}
-                {#if context.recall?.scrubbed}<p class="mb-3 text-xs text-muted">{t("runView.somethingThisRunUsed")}</p>{/if}
-                {#if used.length}
-                  <ul class="space-y-2">
-                    {#each used as item (item.id + item.kind)}
-                      <li class="rounded-lg border border-line bg-panel p-3">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <Badge tone={item.kind === "fact" ? "accent" : item.kind === "chunk" ? "info" : "muted"}>{kindLabel[item.kind]}</Badge>
-                          <span class="selectable mono truncate text-xs text-muted">{item.label}</span>
-                          {#each item.found_by as by}<Badge tone="muted">{by}</Badge>{/each}
-                          <span class="ml-auto text-xs text-muted tabular-nums">{t("runView.tokenCount", { count: item.tokens })}</span>
-                        </div>
-                        <p class="selectable mt-1.5 line-clamp-3 text-sm text-fg/90">{item.text}</p>
-                      </li>
-                    {/each}
-                  </ul>
-                {:else}
-                  <p class="text-sm text-muted">{t("runView.memoryAddedNothingTo")}</p>
-                {/if}
-                {#if context.segments?.length}
-                  <p class="mt-4 mb-1.5 text-xs font-medium text-muted">{context.token_factor && context.token_factor !== 1 ? t("runView.whatTheFirstRequestScaled", { factor: fmt.number(context.token_factor, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) : t("runView.whatTheFirstRequest")}</p>
-                  <div class="flex flex-wrap gap-1.5">
-                    {#each context.segments as segment, i (i)}<Badge tone={segment.kept ? "muted" : "warn"}>{[segment.origin, fmt.number(segment.tokens), segment.kept ? null : t("runView.leftOut")].filter(Boolean).join(" · ")}</Badge>{/each}
-                  </div>
-                {/if}
-              </Card>
+                <div class="flex items-center gap-2.5 rounded-xl border border-line bg-panel-2 px-3 py-2">
+                  <span class="grid size-6 shrink-0 place-items-center rounded-md bg-panel text-muted shadow-1"><Icon name={item.kind === "model" ? "cpu" : "wrench"} size={13} /></span>
+                  <span class="mono min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
+                  <span class="mono text-xs text-muted tabular-nums">{duration(item.ms)}</span>
+                </div>
+              {/if}
             {:else}
-              <p class="text-base text-muted">{t("runView.theContextIsBuilt")}</p>
-            {/if}
-          {:else}
-            <Card title={t("runView.cost")} icon="dollar">
-              <KeyValue
-                items={[
-                  { key: t("runView.key.cost"), value: usd(run.usage.cost_micros), mono: true },
-                  { key: t("runView.key.inputTokens"), value: fmt.number(run.usage.input_tokens), mono: true },
-                  { key: t("runView.key.outputTokens"), value: fmt.number(run.usage.output_tokens), mono: true },
-                  { key: t("runView.key.modelCalls"), value: run.usage.model_calls, mono: true },
-                  { key: t("runView.key.toolCalls"), value: run.usage.tool_calls, mono: true },
-                ]}
-              />
-              {#if tree && tree.children.length}
-                <p class="mt-4 mb-2 text-2xs font-semibold tracking-wider text-faint uppercase">{t("runView.whereItWent")}</p>
+              <p class="text-base text-muted">{t("runView.noStepsYet")}</p>
+            {/each}
+            <p class="flex items-center gap-1.5 pt-1 text-xs {detail.summary.fallbacks > 0 ? 'text-warn' : 'text-muted'}">
+              <Icon name={detail.summary.fallbacks > 0 ? "route" : "check"} size={13} />
+              {detail.summary.fallbacks > 0 ? t("runView.switchedModelTimeS", { count: detail.summary.fallbacks }) : t("runView.noFallbackWasNeeded")}
+            </p>
+          </section>
+        {:else if tab === "events"}
+          <Card title={t("runView.whatHappened")} icon="history"><Timeline events={store.events} /></Card>
+        {:else if tab === "context"}
+          {#if context?.recall || context?.segments}
+            <Card title={t("runView.context")} icon="book">
+              {#if context.recall?.degraded}<Callout tone="warn" class="mb-3">{t("runView.searchWasWeakerThan", { degraded: said(context.recall.degraded) })}</Callout>{/if}
+              {#if context.recall?.scrubbed}<p class="mb-3 text-xs text-muted">{t("runView.somethingThisRunUsed")}</p>{/if}
+              {#if used.length}
                 <ul class="space-y-2">
-                  {#each family as member (member.id)}
-                    <li class="flex items-center gap-3 text-sm">
-                      <span class="min-w-0 flex-1 truncate">{look(member).name}{member.id === run.id ? "" : ` · ${member.request.prompt.slice(0, 40)}`}</span>
-                      <Sparkbar value={member.usage.cost_micros} max={run.root ? (family.find((f) => f.id === run.root)?.usage.cost_micros ?? 1) : run.usage.cost_micros} label={t("common.shareOfTheCost", { name: look(member).name })} />
-                      <span class="mono w-16 text-right text-xs text-muted tabular-nums">{usd(member.usage.cost_micros)}</span>
+                  {#each used as item (item.id + item.kind)}
+                    <li class="rounded-lg border border-line bg-panel p-3">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={item.kind === "fact" ? "accent" : item.kind === "chunk" ? "info" : "muted"}>{kindLabel[item.kind]}</Badge>
+                        <span class="selectable mono truncate text-xs text-muted">{item.label}</span>
+                        {#each item.found_by as by}<Badge tone="muted">{by}</Badge>{/each}
+                        <span class="ml-auto text-xs text-muted tabular-nums">{t("runView.tokenCount", { count: item.tokens })}</span>
+                      </div>
+                      <p class="selectable mt-1.5 line-clamp-3 text-sm text-fg/90">{item.text}</p>
                     </li>
                   {/each}
                 </ul>
+              {:else}
+                <p class="text-sm text-muted">{t("runView.memoryAddedNothingTo")}</p>
+              {/if}
+              {#if context.segments?.length}
+                <p class="mt-4 mb-1.5 text-xs font-medium text-muted">{context.token_factor && context.token_factor !== 1 ? t("runView.whatTheFirstRequestScaled", { factor: fmt.number(context.token_factor, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) : t("runView.whatTheFirstRequest")}</p>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each context.segments as segment, i (i)}<Badge tone={segment.kept ? "muted" : "warn"}>{[segment.origin, fmt.number(segment.tokens), segment.kept ? null : t("runView.leftOut")].filter(Boolean).join(" · ")}</Badge>{/each}
+                </div>
               {/if}
             </Card>
+          {:else}
+            <p class="text-base text-muted">{t("runView.theContextIsBuilt")}</p>
           {/if}
-        </div>
-
-        <!-- Narrow windows stack the columns: what waits for a person comes first, not under the steps. -->
-        <aside class="min-w-0 space-y-5 {run.state === 'waiting_for_approval' ? 'max-lg:order-first' : ''}" aria-label={t("runView.thisRun2")}>
-          {#each asked as ask (ask.id)}<ServerAskCard {ask} />{/each}
-          {#each pending as approval (approval.id)}<ApprovalCard {approval} />{/each}
-          {#if familyError}<Callout tone="warn" title={t("runView.treeNotLoaded")}>{familyError}</Callout>{/if}
-          <TreeApprovals items={waitingBelow} onanswered={() => { void loadFamily(); void store.select(run.id); }} />
-          <Card title={t("runView.thisRun2")} icon="shield">
+        {:else}
+          <Card title={t("runView.cost")} icon="dollar">
             <KeyValue
               items={[
-                { key: t("runView.key.startedBy"), value: run.agent ? `${team ?? run.agent.slug} v${run.agent.version}` : t("runView.you") },
-                { key: t("runView.key.model"), value: run.request.model, mono: true },
-                { key: t("runView.key.steps"), value: t("runView.ofTheLoop", { count: run.iteration }), mono: false },
-                { key: t("runView.key.toolsAsked"), value: run.tool_calls_requested, mono: true },
                 { key: t("runView.key.cost"), value: usd(run.usage.cost_micros), mono: true },
+                { key: t("runView.key.inputTokens"), value: fmt.number(run.usage.input_tokens), mono: true },
+                { key: t("runView.key.outputTokens"), value: fmt.number(run.usage.output_tokens), mono: true },
+                { key: t("runView.key.modelCalls"), value: run.usage.model_calls, mono: true },
+                { key: t("runView.key.toolCalls"), value: run.usage.tool_calls, mono: true },
               ]}
             />
-            {#if tree}<p class="mt-3 text-xs text-muted">{t("runView.budgetsAndPermissionsOnly")}</p>{/if}
+            {#if tree && tree.children.length}
+              <p class="mt-4 mb-2 text-2xs font-semibold tracking-wider text-faint uppercase">{t("runView.whereItWent")}</p>
+              <ul class="space-y-2">
+                {#each family as member (member.id)}
+                  <li class="flex items-center gap-3 text-sm">
+                    <span class="min-w-0 flex-1 truncate">{look(member).name}{member.id === run.id ? "" : ` · ${member.request.prompt.slice(0, 40)}`}</span>
+                    <Sparkbar value={member.usage.cost_micros} max={run.root ? (family.find((f) => f.id === run.root)?.usage.cost_micros ?? 1) : run.usage.cost_micros} label={t("common.shareOfTheCost", { name: look(member).name })} />
+                    <span class="mono w-16 text-right text-xs text-muted tabular-nums">{usd(member.usage.cost_micros)}</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           </Card>
-        </aside>
+        {/if}
       </div>
+
+      <!-- Narrow windows stack the columns: what waits for a person comes first, not under the steps. -->
+      <aside class="min-w-0 space-y-5 {run.state === 'waiting_for_approval' ? 'max-lg:order-first' : ''}" aria-label={t("runView.thisRun2")}>
+        {#each asked as ask (ask.id)}<ServerAskCard {ask} />{/each}
+        {#each pending as approval (approval.id)}<ApprovalCard {approval} />{/each}
+        {#if familyError}<Callout tone="warn" title={t("runView.treeNotLoaded")}>{familyError}</Callout>{/if}
+        <TreeApprovals items={waitingBelow} onanswered={() => { void loadFamily(); void store.select(run.id); }} />
+        <Card title={t("runView.thisRun2")} icon="shield">
+          <KeyValue
+            items={[
+              { key: t("runView.key.startedBy"), value: run.agent ? `${team ?? run.agent.slug} v${run.agent.version}` : t("runView.you") },
+              { key: t("runView.key.model"), value: run.request.model, mono: true },
+              { key: t("runView.key.steps"), value: t("runView.ofTheLoop", { count: run.iteration }), mono: false },
+              { key: t("runView.key.toolsAsked"), value: run.tool_calls_requested, mono: true },
+              { key: t("runView.key.cost"), value: usd(run.usage.cost_micros), mono: true },
+            ]}
+          />
+          {#if tree}<p class="mt-3 text-xs text-muted">{t("runView.budgetsAndPermissionsOnly")}</p>{/if}
+        </Card>
+      </aside>
     </div>
-  </div>
+  </Page>
 {:else}
-  <div class="mx-auto max-w-4xl space-y-4 p-6" aria-busy="true" aria-label={t("common.loading")}>
+  <div class="space-y-4 p-6" aria-busy="true" aria-label={t("common.loading")}>
     <div class="skeleton h-6 w-24"></div>
     <div class="skeleton h-8 w-2/3"></div>
     <div class="grid grid-cols-4 gap-3"><div class="skeleton h-20"></div><div class="skeleton h-20"></div><div class="skeleton h-20"></div><div class="skeleton h-20"></div></div>

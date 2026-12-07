@@ -6,7 +6,7 @@
   import { toast } from "../../stores/toast.svelte.ts";
   import { ago } from "../../format.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { Avatar, Badge, Button, Callout, Card, Chip, EmptyState, Icon, Modal, PageHeader, Skeleton, Field, Input, Textarea } from "../../ui/index.ts";
+  import { Avatar, Badge, Button, Callout, Card, Chip, EmptyState, Field, Icon, Input, Modal, Page, PageHeader, Skeleton, Textarea } from "../../ui/index.ts";
   import AgentCreate from "./AgentCreate.svelte";
   import AgentPage from "./AgentPage.svelte";
   import DeleteAgent from "./DeleteAgent.svelte";
@@ -43,6 +43,8 @@
     }
   }
   let starting = $state(false);
+  let teamImportOpen = $state(false);
+  let teamEditorOpen = $state(false);
   let importOpen = $state(false);
   let file = $state("");
   let rename = $state("");
@@ -85,121 +87,122 @@
 {:else if agents.section === "teams" && agents.teamSlug}
   <TeamPage slug={agents.teamSlug} />
 {:else}
-  <div class="h-full overflow-y-auto">
-    <div class="mx-auto max-w-[1100px] p-8">
-      <PageHeader
-        title={agents.section === "teams" ? tr("common.teams") : tr("common.agents")}
-        subtitle={agents.section === "teams"
-          ? tr("agents.agents.agentsThatWorkTogether")
-          : tr("agents.agents.reusableAiWorkersEach")}
-        glow
-      >
-        {#snippet actions()}
-          {#if agents.section === "agents"}
-            <Button icon="download" onclick={() => (importOpen = true)}>{tr("agents.agents.importAFile")}</Button>
-            <Button variant="primary" icon="plus" onclick={() => (starting = true)}>{tr("agents.newAgent.title")}</Button>
-          {/if}
-        {/snippet}
-      </PageHeader>
-
-      {#if agents.error}<Callout tone="err" title={tr("agents.agents.agentsCouldNotBe")}>{agents.error}</Callout>{/if}
-
-      {#if agents.section === "teams"}
-        <TeamsGallery />
-      {:else if !agents.loaded}
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{#each [0, 1, 2] as i (i)}<Skeleton class="h-40 rounded-2xl" />{/each}</div>
-      {:else}
-        {#if filters.length > 1}
-          <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label={tr("common.show")}>
-            {#each filters as f (f.value)}
-              <Chip selected={show === f.value} onclick={() => (show = f.value)}>{f.label}</Chip>
-            {/each}
-          </div>
-        {/if}
-        {#if show === "archived"}
-          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={tr("agents.agents.yourAgents")}>
-            {#each agents.archived as card (card.slug)}
-              <li class="shadow-card flex flex-col rounded-2xl border border-line bg-panel">
-                <button type="button" onclick={() => agents.open(card.slug)} class="flex flex-1 flex-col rounded-t-2xl p-4 text-left transition hover:bg-hover">
-                  <span class="flex items-start gap-3">
-                    <Avatar emoji={card.emoji} color={card.color} image={card.image} size="lg" />
-                    <span class="min-w-0 flex-1">
-                      <span class="block truncate text-lg font-semibold">{card.name}</span>
-                      <span class="mono block truncate text-xs text-faint">{card.slug}</span>
-                    </span>
-                  </span>
-                  <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{card.description || tr("common.noDescriptionYet")}</span>
-                </button>
-                <div class="flex justify-end gap-1.5 border-t border-line px-4 py-3">
-                  <Button size="sm" icon="archive" onclick={() => restore(card.slug)}>{tr("agents.agentPage.restore")}</Button>
-                  <Button size="sm" variant="danger" icon="trash" onclick={() => { doomed = { slug: card.slug, name: card.name }; deleting = true; }}>{tr("common.delete")}</Button>
-                </div>
-              </li>
-            {/each}
-          </ul>
-        {:else if agents.cards.length === 0}
-          <EmptyState icon="bot" title={tr("agents.agents.noAgentsYet")} text={tr("agents.agents.startFromAReady")} />
+  <Page fill>
+    <PageHeader
+      title={agents.section === "teams" ? tr("common.teams") : tr("common.agents")}
+      subtitle={agents.section === "teams"
+        ? tr("agents.agents.agentsThatWorkTogether")
+        : tr("agents.agents.reusableAiWorkersEach")}
+      glow
+    >
+      {#snippet actions()}
+        {#if agents.section === "agents"}
+          <Button icon="download" onclick={() => (importOpen = true)}>{tr("agents.agents.importAFile")}</Button>
+          <Button variant="primary" icon="plus" onclick={() => (starting = true)}>{tr("agents.newAgent.title")}</Button>
         {:else}
-          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={tr("agents.agents.yourAgents")}>
-            {#each listed as card (card.slug)}
-              <li>
-              <button
-                type="button"
-                onclick={() => agents.open(card.slug)}
-                class="group shadow-card flex h-full w-full flex-col rounded-2xl border border-line bg-panel p-4 text-left transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3"
-              >
+          <Button icon="download" onclick={() => (teamImportOpen = true)}>{tr("agents.teamsGallery.importFile")}</Button>
+          <Button variant="primary" icon="plus" onclick={() => (teamEditorOpen = true)} disabled={agents.cards.length < 2}>{tr("agents.teamsGallery.newTeam")}</Button>
+        {/if}
+      {/snippet}
+    </PageHeader>
+
+    {#if agents.error}<Callout tone="err" title={tr("agents.agents.agentsCouldNotBe")}>{agents.error}</Callout>{/if}
+
+    {#if agents.section === "teams"}
+      <TeamsGallery bind:importOpen={teamImportOpen} bind:editorOpen={teamEditorOpen} />
+    {:else if !agents.loaded}
+      <div class="card-grid">{#each [0, 1, 2] as i (i)}<Skeleton class="h-40 rounded-2xl" />{/each}</div>
+    {:else}
+      {#if filters.length > 1}
+        <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label={tr("common.show")}>
+          {#each filters as f (f.value)}
+            <Chip selected={show === f.value} onclick={() => (show = f.value)}>{f.label}</Chip>
+          {/each}
+        </div>
+      {/if}
+      {#if show === "archived"}
+        <ul class="card-grid" aria-label={tr("agents.agents.yourAgents")}>
+          {#each agents.archived as card (card.slug)}
+            <li class="shadow-card flex flex-col rounded-2xl border border-line bg-panel">
+              <button type="button" onclick={() => agents.open(card.slug)} class="flex flex-1 flex-col rounded-t-2xl p-4 text-left transition hover:bg-hover">
                 <span class="flex items-start gap-3">
                   <Avatar emoji={card.emoji} color={card.color} image={card.image} size="lg" />
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-lg font-semibold">{card.name}</span>
                     <span class="mono block truncate text-xs text-faint">{card.slug}</span>
                   </span>
-                  <Icon name="chevron-right" size={16} class="mt-1 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent-ink" />
                 </span>
                 <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{card.description || tr("common.noDescriptionYet")}</span>
-                <span class="mt-4 flex flex-wrap items-center gap-1.5">
-                  <Badge tone="accent">v{card.version}</Badge>
-                  <Badge tone="muted">{card.default_model}</Badge>
-                  {#if card.skills.length}<Badge tone="muted">{tr("agents.agents.skillCount", { count: card.skills.length })}</Badge>{/if}
-                </span>
               </button>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-
-        {#if free.length}
-          <section class="mt-10" aria-labelledby="templates-title">
-            <div class="mb-3 flex items-baseline gap-3">
-              <h2 id="templates-title" class="text-xl font-semibold">{tr("agents.agents.addFromTemplates")}</h2>
-              <p class="text-sm text-muted">{tr("agents.agents.readyMadeAgentsThey")}</p>
-            </div>
-            <TemplatePicker templates={free} list="grid gap-4 sm:grid-cols-2">
-              {#snippet item(t)}
-                <Card interactive class="h-full">
-                  <div class="flex items-start gap-3">
-                    <Avatar emoji={t.emoji} color={t.color} size="lg" />
-                    <div class="min-w-0 flex-1">
-                      <h4 class="text-md font-semibold">{t.name}</h4>
-                      <p class="mt-0.5 text-sm text-muted">{t.description}</p>
-                      <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint">
-                        {#if t.skills.length}<Icon name="file-text" size={12} /> {fmt.series(t.skills)} <span aria-hidden="true">·</span>{/if} <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
-                      </p>
-                    </div>
-                    <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
-                  </div>
-                </Card>
-              {/snippet}
-            </TemplatePicker>
-          </section>
-        {/if}
-
-        {#if store.runs.some((r) => r.agent)}
-          <p class="mt-8 text-xs text-faint">{tr("agents.agents.runsMadeByAgents")}</p>
-        {/if}
+              <div class="flex justify-end gap-1.5 border-t border-line px-4 py-3">
+                <Button size="sm" icon="archive" onclick={() => restore(card.slug)}>{tr("agents.agentPage.restore")}</Button>
+                <Button size="sm" variant="danger" icon="trash" onclick={() => { doomed = { slug: card.slug, name: card.name }; deleting = true; }}>{tr("common.delete")}</Button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {:else if agents.cards.length === 0}
+        <EmptyState class="flex-1" icon="bot" title={tr("agents.agents.noAgentsYet")} text={tr("agents.agents.startFromAReady")} />
+      {:else}
+        <ul class="card-grid" aria-label={tr("agents.agents.yourAgents")}>
+          {#each listed as card (card.slug)}
+            <li>
+            <button
+              type="button"
+              onclick={() => agents.open(card.slug)}
+              class="group shadow-card flex h-full w-full flex-col rounded-2xl border border-line bg-panel p-4 text-left transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3"
+            >
+              <span class="flex items-start gap-3">
+                <Avatar emoji={card.emoji} color={card.color} image={card.image} size="lg" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-lg font-semibold">{card.name}</span>
+                  <span class="mono block truncate text-xs text-faint">{card.slug}</span>
+                </span>
+                <Icon name="chevron-right" size={16} class="mt-1 text-faint transition group-hover:translate-x-0.5 group-hover:text-accent-ink" />
+              </span>
+              <span class="mt-3 line-clamp-2 min-h-[2.6em] text-base text-muted">{card.description || tr("common.noDescriptionYet")}</span>
+              <span class="mt-4 flex flex-wrap items-center gap-1.5">
+                <Badge tone="accent">v{card.version}</Badge>
+                <Badge tone="muted">{card.default_model}</Badge>
+                {#if card.skills.length}<Badge tone="muted">{tr("agents.agents.skillCount", { count: card.skills.length })}</Badge>{/if}
+              </span>
+            </button>
+            </li>
+          {/each}
+        </ul>
       {/if}
-    </div>
-  </div>
+
+      {#if free.length}
+        <section class="mt-10" aria-labelledby="templates-title">
+          <div class="mb-3 flex items-baseline gap-3">
+            <h2 id="templates-title" class="text-xl font-semibold">{tr("agents.agents.addFromTemplates")}</h2>
+            <p class="text-sm text-muted">{tr("agents.agents.readyMadeAgentsThey")}</p>
+          </div>
+          <TemplatePicker templates={free} list="card-grid">
+            {#snippet item(t)}
+              <Card interactive class="h-full">
+                <div class="flex items-start gap-3">
+                  <Avatar emoji={t.emoji} color={t.color} size="lg" />
+                  <div class="min-w-0 flex-1">
+                    <h4 class="text-md font-semibold">{t.name}</h4>
+                    <p class="mt-0.5 text-sm text-muted">{t.description}</p>
+                    <p class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-faint">
+                      {#if t.skills.length}<Icon name="file-text" size={12} /> {fmt.series(t.skills)} <span aria-hidden="true">·</span>{/if} <Icon name="flask" size={12} /> {tr("agents.agents.checkCount", { count: t.cases })}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="subtle" icon="plus" loading={adding === t.id} onclick={() => add(t.id)} aria-label={tr("common.addNamed", { name: t.name })}>{tr("common.add")}</Button>
+                </div>
+              </Card>
+            {/snippet}
+          </TemplatePicker>
+        </section>
+      {/if}
+
+      {#if store.runs.some((r) => r.agent)}
+        <p class="mt-8 text-xs text-faint">{tr("agents.agents.runsMadeByAgents")}</p>
+      {/if}
+    {/if}
+  </Page>
 
   <NewAgent bind:open={starting} />
 

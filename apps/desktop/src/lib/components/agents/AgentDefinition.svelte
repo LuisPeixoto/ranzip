@@ -5,7 +5,7 @@
   import { type AgentDetail, type AgentSpec, agentSave, errorText } from "../../api.ts";
   import { agents } from "../../stores/agents.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Button, Callout, Input } from "../../ui/index.ts";
+  import { Button, Callout, Input, Page } from "../../ui/index.ts";
   import AgentForm from "./AgentForm.svelte";
 
   let { detail }: { detail: AgentDetail } = $props();
@@ -40,19 +40,17 @@
   }
 </script>
 
-<div class="h-full overflow-y-auto">
-  <div class="mx-auto flex max-w-3xl flex-col gap-5 p-8 pb-28">
-    {#if error}<Callout tone="err" title={t("agents.agentDefinition.thisCouldNotBe")}>{error}</Callout>{/if}
-    <AgentForm bind:spec original={current} />
-  </div>
+<Page class="flex flex-col gap-5">
+  {#if error}<Callout tone="err" title={t("agents.agentDefinition.thisCouldNotBe")}>{error}</Callout>{/if}
+  <AgentForm bind:spec original={current} />
 
-  <div class="pointer-events-none sticky bottom-0 z-10 flex justify-center px-8 pb-5">
-    <div class="pointer-events-auto flex w-full max-w-3xl items-center gap-3 rounded-2xl border border-line bg-panel/95 p-3 shadow-3 backdrop-blur">
+  {#snippet footer()}
+    <div class="pointer-events-auto flex w-full items-center gap-3 rounded-2xl border border-line bg-panel/95 p-3 shadow-3 backdrop-blur">
       <div class="min-w-0 flex-1">
         <Input bind:value={note} placeholder={dirty ? t("agents.agentDefinition.whyThisChangeOptional") : t("agents.agentDefinition.noChangesYet")} aria-label={t("agents.agentDefinition.noteForTheVersion")} disabled={!dirty} />
       </div>
       <Button onclick={reset} disabled={!dirty || saving}>{t("agents.agentDefinition.discard")}</Button>
       <Button variant="primary" icon="check" loading={saving} disabled={!dirty} onclick={save}>{t("agents.agentDefinition.saveAsV", { version: detail.agent.current_version + 1 })}</Button>
     </div>
-  </div>
-</div>
+  {/snippet}
+</Page>

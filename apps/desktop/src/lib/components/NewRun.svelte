@@ -18,7 +18,7 @@
   import { store } from "../stores/runs.svelte.ts";
   import { ago, duration, shorten } from "../format.ts";
   import { destination, grantSummary, providerName } from "../newRun.ts";
-  import { Avatar, Badge, BrandLogo, Button, Callout, Card, Checkbox, Chip, Field, Icon, Input, KeyValue, Kbd, Modal, PageHeader, Segmented, Select, Switch, Textarea } from "../ui/index.ts";
+  import { Avatar, Badge, BrandLogo, Button, Callout, Card, Checkbox, Chip, Field, Icon, Input, Kbd, KeyValue, Modal, Page, PageHeader, Segmented, Select, Switch, Textarea } from "../ui/index.ts";
   import StatusBadge from "./StatusBadge.svelte";
 
   const examples = [
@@ -275,11 +275,11 @@
 
 <svelte:window onkeydown={onkey} />
 
-<form class="h-full overflow-y-auto" onsubmit={submit}>
-  <div class="mx-auto max-w-[1100px] p-6">
+<form class="h-full min-h-0" onsubmit={submit}>
+  <Page>
     <PageHeader title={tr("common.newRun")} subtitle={tr("newRun.sayWhatYouWant")} glow />
 
-    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="grid items-start gap-5 @page-wide:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)]">
       <div class="min-w-0 space-y-5">
         {#if agents.cards.length || workflowChoices.length}
           <section aria-label={tr("newRun.runAs")} class="space-y-3">
@@ -297,7 +297,7 @@
               />
             </div>
             {#if mode === "team"}
-              <ul class="grid gap-2.5 sm:grid-cols-2" aria-label={tr("common.teams")}>
+              <ul class="card-grid" aria-label={tr("common.teams")}>
                 {#each agents.teams as t (t.team.slug)}
                   {@const on = choice === `team:${t.team.slug}`}
                   <li>
@@ -310,7 +310,7 @@
                 {/each}
               </ul>
             {:else if mode === "workflow"}
-              <ul class="grid gap-2.5 sm:grid-cols-2" aria-label={tr("common.workflows")}>
+              <ul class="card-grid" aria-label={tr("common.workflows")}>
                 {#each workflowChoices as c (c.workflow.id)}
                   {@const on = choice === `workflow:${c.workflow.id}`}
                   <li>
@@ -324,7 +324,7 @@
               </ul>
               <p class="text-sm text-muted"><Rich id="newRun.whatYouWriteBelow">{#snippet payload()}<code class="mono">trigger.payload.prompt</code>{/snippet}</Rich></p>
             {:else if mode === "agent"}
-              <ul class="grid gap-2.5 sm:grid-cols-2" aria-label={tr("common.agents")}>
+              <ul class="card-grid" aria-label={tr("common.agents")}>
                 {#each agents.cards as c (c.slug)}
                   {@const on = choice === c.slug}
                   <li>
@@ -570,7 +570,7 @@
         {/if}
       </aside>
     </div>
-  </div>
+  </Page>
 </form>
 
 <Modal bind:open={savingAs} title={tr("newRun.saveAsWorkflow")} icon="workflow" size="sm">

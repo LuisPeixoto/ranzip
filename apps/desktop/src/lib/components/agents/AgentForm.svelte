@@ -21,6 +21,9 @@
   const how = $derived(modeOf(spec) === "off" ? t("learning.card.off") : modeOf(spec) === "suggest" ? t("learning.card.suggest") : t("learning.card.automatic"));
 </script>
 
+<!-- Two columns where there is room: who the agent is and how it thinks, then what it may reach and its limits. -->
+<div class="grid items-start gap-5 @page-wide:grid-cols-2">
+<div class="flex min-w-0 flex-col gap-5">
 <Card title={t("agents.agentDefinition.whoItIs")} icon="user">
   <div class="space-y-4">
     <AvatarPicker face={spec.avatar} onchange={(avatar) => (spec.avatar = avatar)} />
@@ -57,6 +60,8 @@
   </div>
 </Card>
 
+</div>
+<div class="flex min-w-0 flex-col gap-5">
 <AccessEditor {spec} onchange={apply} />
 
 <Card title={t("agents.agentDefinition.limitsAndMemory")} icon="sliders">
@@ -98,3 +103,5 @@
     {/if}
   </div>
 </Card>
+</div>
+</div>
