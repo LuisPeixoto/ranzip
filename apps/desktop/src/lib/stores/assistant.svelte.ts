@@ -6,10 +6,13 @@ import { type UnlistenFn } from "@tauri-apps/api/event";
 import {
   type AssistantConversation,
   type AssistantReadiness,
+  type EraseReport,
   type Plan,
   type PlanView,
   type ThreadRun,
   assistantAsk,
+  assistantConversationDelete,
+  assistantConversationRename,
   assistantConversations,
   assistantReady,
   assistantThread,
@@ -260,6 +263,51 @@ class AssistantStore {
     } finally {
       this.sending = false;
     }
+  }
+
+  /** Name a conversation, or with an empty name go back to its first question. Returns whether it was done. */
+  async rename(conversation: string, title: string): Promise<boolean> {
+    try {
+      await assistantConversationRename(conversation, title);
+      await this.loadConversations();
+      return true;
+    } catch (error) {
+      toast.err(errorText(error));
+      return false;
+    }
+  }
+
+  /** Delete a conversation with its runs and plans. One that is still answering is stopped first. Returns the report, or null when it
+   * was refused (and said why). */
+  async remove(conversation: string): Promise<EraseReport | null> {
+    try {
+      const going = this.conversations.find((c) => c.conversation === conversation)?.going ?? false;
+      const report = await assistantConversationDelete(conversation, going);
+      if (this.active === conversation) await this.select(null);
+      await this.loadConversations();
+      return report;
+    } catch (error) {
+      toast.err(errorText(error));
+      return null;
+    }
+  }
+
+  /** Delete every conversation, one at a time: one that cannot be deleted now (a plan of it is being applied) is left and counted. */
+  async removeAll(): Promise<{ deleted: number; kept: number }> {
+    let deleted = 0;
+    let kept = 0;
+    for (const c of [...this.conversations]) {
+      try {
+        const report = await assistantConversationDelete(c.conversation, c.going);
+        if (report.deleted.length > 0) deleted += 1;
+        else kept += 1;
+      } catch {
+        kept += 1;
+      }
+    }
+    await this.select(null);
+    await this.loadConversations();
+    return { deleted, kept };
   }
 
   /** Stop the run that is answering: a way out of one that is stuck, or that the person no longer wants. */
