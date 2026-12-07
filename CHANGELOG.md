@@ -5,6 +5,45 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-07
+
+Phase 19: work. You give ZORIX a goal; agents do it in rounds, on a copy of your repository, inside limits you approved once, and hand you something you can check.
+
+For an upgrade: **the database moves to schema 27** (two new tables, `works` and `work_events`) the first time 0.19.0 opens a data folder, and 0.18.0 and older refuse it afterwards.
+Nothing already there changes.
+
+### Added
+
+- **Work** ([the guide](docs/work.md), [ADR-0092](docs/adr/0092-work-and-its-rounds.md)): a goal with its criteria, activities, the questions that wait for you, problems found, a deliverable and a journal, kept
+  across rounds. Close the app and say *continue*: it goes on from where it stopped. A question ends the round and the next one starts with your answer; a failure is told to the next round; three failed
+  rounds, or two that change nothing, ask you.
+- **An envelope you approve once** ([ADR-0093](docs/adr/0093-the-envelope-and-the-policy.md)): money, time, rounds, agents, what they may reach and the commands they may run without asking. Starting work is always a step of its own
+  in a plan, and approving it is approving the envelope. Pushing, pull requests, messages, deleting, connecting and fetching dependencies are outside every envelope. Only you widen it, and only from the next round.
+- **Real work on a copy** ([ADR-0094](docs/adr/0094-commands-and-the-isolated-copy.md)): the agents work in a clone of your repository on a branch of its own, run commands (`exec.run`, no shell) in the operating system's
+  sandbox with the network off, and hand over a branch. The proof that tests passed is read from the commands that ran. *Take the branch* adds it to your repository as a new branch; nothing is merged or pushed.
+  New tools: `workspace.search`, `workspace.edit`, `workspace.read` by range, `exec.run`, `exec.fetch` (always asks).
+- **Research on the web** ([ADR-0095](docs/adr/0095-looking-things-up-on-the-web.md)): `web.search` through Brave Search or Tavily, which you connect in **Settings › Web search**, and `web.read`, only on hosts an envelope lists.
+- **Lessons that wait for you**: what a job taught is proposed to memory and used nowhere until you approve it; approved lessons are offered to later work on the same repository, with their age.
+- **The Work screen**, a work card under the conversation that started it, questions and spent envelopes in the **Inbox** and the bell, and **Settings › Web search**.
+- **The assistant starts work**: `start_work` (always asks), `continue_work`, `extend_work` (always asks), `stop_work`, and reads it with `works.list` and `works.get`.
+- **`zorix work`** (`list`, `show`, `continue [--wait]`, `pause`, `stop`, `extend`, `answer`, `diff`, `deliver`, `discard`): answering, widening, taking the branch and deleting the copy need you at a terminal, with no `--yes`.
+  **`zorix mcp serve`** adds `zorix.works`, `zorix.work_control` and, with `--allow-approvals`, `zorix.answer_work`; starting work and widening an envelope are never offered.
+- **Conversations with the assistant can be renamed and deleted**, and the list reads every run, not the newest 500 ([#163](https://github.com/LuisPeixoto/zorix/issues/163), [#160](https://github.com/LuisPeixoto/zorix/issues/160)).
+- **Tests for it**: scripted scenarios with real services (research, continuing, a failed round, a coordinator that tries more than it may), refusals next to every success, a test that every built-in tool is in the tools guide and that
+  the assistant's catalogue agrees with the sensitivity table ([#164](https://github.com/LuisPeixoto/zorix/issues/164)) ([the audit](docs/audits/phase-19-work.md)).
+
+### Changed
+
+- The sandbox of local MCP servers moved to `zorix-sandbox`, with the same behaviour; the commands of work use it too.
+- The roadmap: the Command Center is now Phase 20 and the Marketplace Phase 21.
+
+### Known limits
+
+- On Windows the sandbox cannot limit files or the network, so a command always asks you.
+- A copy starts from the last commit, not from your uncommitted changes.
+- Work was not run with a real model, nor `exec.run` on a real Windows machine ([#173](https://github.com/LuisPeixoto/zorix/issues/173)); the Portuguese, Spanish and Chinese texts were not read by native speakers ([#174](https://github.com/LuisPeixoto/zorix/issues/174)).
+- The other gaps are issues [#166](https://github.com/LuisPeixoto/zorix/issues/166) to [#172](https://github.com/LuisPeixoto/zorix/issues/172) and [#175](https://github.com/LuisPeixoto/zorix/issues/175).
+
 ## [0.18.0] - 2026-12-06
 
 Phase 18: the assistant. A conversation that knows ZORIX and sets things up through plans you approve.

@@ -1,4 +1,4 @@
-<!-- zorix-readme-version: 0.18.0 -->
+<!-- zorix-readme-version: 0.19.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="ZORIX logo" /></p>
 
 <h1 align="center">ZORIX</h1>
@@ -20,7 +20,7 @@ puntos de control y un registro completo, sin importar qué modelo haga el traba
 > la **orquestación**, los **flujos**, los **proyectos** y la **organización de colaboradores**; las fases 10 a 14 los auditaron contra las
 > [pautas de ingeniería](docs/engineering-guidelines.md) y terminaron lo que había quedado pendiente; la fase 15 amplió las
 > [formas de llegar a un modelo](docs/connections.md); la fase 16 puso bajo tu control a los agentes, su memoria y lo que se conserva; la fase 17 auditó cada pantalla y añadió
-> **Português (Brasil), Español y 简体中文**; y la fase 18 añadió el [asistente](docs/assistant.md), una conversación que lo prepara todo con planes que tú apruebas. A continuación vienen el Command Center y el Marketplace (consulta la [hoja de ruta](docs/roadmap.md)).
+> **Português (Brasil), Español y 简体中文**; la fase 18 añadió el [asistente](docs/assistant.md), una conversación que lo prepara todo con planes que tú apruebas, y la fase 19 añadió el [trabajo](docs/work.md): agentes que hacen una tarea en rondas, dentro de límites que apruebas una vez. A continuación vienen el Command Center y el Marketplace (consulta la [hoja de ruta](docs/roadmap.md)).
 > **Un proveedor en la nube recibe la conversación de una ejecución**; usa `--local-only` para mantenerlo todo en tu computadora.
 
 Un modelo puede ser muy potente, pero la verdadera fortaleza está en la **integración, la orquestación y el control**. ZORIX es la
@@ -72,6 +72,9 @@ registra todo. No depende de un modelo ni de un proveedor en particular, y el n�
 - **Di lo que quieres; aprueba lo que se hace.** El [asistente](docs/assistant.md) lee tus agentes, equipos, flujos, proyectos y ejecuciones, y cuando algo debe cambiar
   escribe un **plan** que lees antes: qué crea, qué reutiliza, qué no puede hacer y qué te seguirá preguntando. No tiene ninguna herramienta que escriba; solo tú apruebas un plan, y borrar,
   ampliar accesos, conectar, gastar y los disparadores sin supervisión preguntan cada uno otra vez. Desde la app (⌘J en cualquier pantalla), con `zorix assistant` o por MCP.
+- **Entrega un objetivo; revisa lo que vuelve.** El [trabajo](docs/work.md) lo hacen agentes en rondas, sobre una copia de tu repositorio, dentro de un sobre que apruebas una vez: dinero, tiempo,
+  agentes y los comandos que pueden ejecutar sin preguntar. Los comandos corren en el sandbox del sistema operativo, sin red; la prueba de que pasaron las pruebas se lee de lo que se ejecutó, y te llevas una branch para revisar.
+  Push, pull requests, mensajes, eliminar y descargar dependencias siempre preguntan. Cierra la app y continúa después; desde la app, con `zorix work` o por MCP.
 - **En tu idioma.** La app sigue el idioma de tu sistema y habla inglés, [Português (Brasil), Español y 简体中文](docs/translating.md), con fechas, números y dinero escritos como los escribe tu idioma. Las correcciones de un hablante nativo son bienvenidas.
 - **Una sola base de código, tres sistemas.** Núcleo en Rust, shell en Tauri, probado en macOS, Windows y Linux.
 - **Acotado.** Iteraciones, llamadas a herramientas, tokens, costo, tiempo, tamaño de la salida: cada límite es explícito y falla con un motivo claro.
@@ -137,6 +140,7 @@ Las guías están escritas en inglés. Estas son las diez más útiles para empe
 - [Proyectos](docs/projects.md): tareas que los agentes toman, el tablero, la línea de tiempo y el gestor.
 - [Organización de colaboradores](docs/workforce.md): colaboradores, departamentos, autonomía, presupuestos y la semana del gestor.
 - [El asistente](docs/assistant.md): planes que apruebas, lo que aún te pregunta y [lo que puede hacer](docs/assistant-capabilities.md).
+- [El trabajo](docs/work.md): rondas, el sobre, la copia y la branch, lo que siempre pregunta y sus límites.
 - [Línea de comandos](docs/cli.md): cada comando, opción y código de salida.
 - [App de escritorio](docs/desktop.md): la app hecha con Tauri.
 - [Solución de problemas](docs/troubleshooting.md): síntoma, causa y solución.

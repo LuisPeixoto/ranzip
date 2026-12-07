@@ -1,4 +1,4 @@
-<!-- zorix-readme-version: 0.18.0 -->
+<!-- zorix-readme-version: 0.19.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do ZORIX" /></p>
 
 <h1 align="center">ZORIX</h1>
@@ -20,7 +20,7 @@ checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio
 > a **orquestração**, os **fluxos**, os **projetos** e a **organização de colaboradores**; as fases 10 a 14 auditaram tudo isso segundo as
 > [diretrizes de engenharia](docs/engineering-guidelines.md) e concluíram o que havia ficado pendente; a fase 15 ampliou os
 > [caminhos até um modelo](docs/connections.md); a fase 16 colocou os agentes, a memória deles e o que fica guardado sob o seu controle; a fase 17 revisou todas as telas e acrescentou
-> **Português (Brasil), Español e 简体中文**; e a fase 18 trouxe o [assistente](docs/assistant.md), uma conversa que prepara tudo por meio de planos que você aprova. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
+> **Português (Brasil), Español e 简体中文**; a fase 18 trouxe o [assistente](docs/assistant.md), uma conversa que prepara tudo por meio de planos que você aprova, e a fase 19 trouxe o [trabalho](docs/work.md): agentes que fazem um serviço em rodadas, dentro de limites que você aprova uma vez. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
 > **Um provedor na nuvem recebe a conversa de uma execução**; use `--local-only` para manter tudo no seu computador.
 
 Um modelo pode ser poderoso, mas a verdadeira força está na **integração, na orquestração e no controle**. O ZORIX é a
@@ -72,6 +72,9 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
 - **Diga o que quer; aprove o que será feito.** O [assistente](docs/assistant.md) lê os seus agentes, equipes, fluxos, projetos e execuções e, quando algo precisa mudar,
   escreve um **plano** que você lê antes: o que cria, o que reaproveita, o que não consegue fazer e o que ainda vai perguntar. Ele não tem nenhuma ferramenta que escreve; só você aprova um plano, e apagar,
   ampliar acessos, conectar, gastar e gatilhos sem ninguém olhando perguntam cada um de novo. Pelo app (⌘J em qualquer tela), por `zorix assistant` ou por MCP.
+- **Entregue um objetivo; confira o que volta.** O [trabalho](docs/work.md) é feito por agentes em rodadas, numa cópia do seu repositório, dentro de um envelope que você aprova uma vez: dinheiro, tempo,
+  agentes e os comandos que podem executar sem perguntar. Os comandos rodam no sandbox do sistema operacional, sem rede; a prova de que os testes passaram é lida do que rodou, e você leva uma branch para revisar.
+  Push, pull requests, mensagens, apagar e baixar dependências sempre perguntam. Feche o app e continue depois; no app, com `zorix work` ou por MCP.
 - **No seu idioma.** O app segue o idioma do seu sistema e fala inglês, [Português (Brasil), Español e 简体中文](docs/translating.md), com datas, números e valores escritos como o seu idioma os escreve. As correções de quem fala o idioma como língua nativa são bem-vindas.
 - **Uma base de código, três sistemas.** Núcleo em Rust, shell em Tauri, testado em macOS, Windows e Linux.
 - **Com limites.** Iterações, chamadas de ferramentas, tokens, custo, tempo, tamanho da saída: todo limite é explícito e falha com um motivo claro.
@@ -142,6 +145,7 @@ Os guias são escritos em inglês. Estes são os dez mais úteis para começar:
 - [Projetos](docs/projects.md): tarefas que os agentes assumem, o quadro, a linha do tempo e o gerente.
 - [Organização de colaboradores](docs/workforce.md): colaboradores, departamentos, autonomia, orçamentos e a semana do gerente.
 - [O assistente](docs/assistant.md): planos que você aprova, o que ainda pergunta e [o que ele sabe fazer](docs/assistant-capabilities.md).
+- [O trabalho](docs/work.md): rodadas, o envelope, a cópia e a branch, o que sempre pergunta e os limites.
 - [Linha de comando](docs/cli.md): cada comando, opção e código de saída.
 - [App desktop](docs/desktop.md): o app em Tauri.
 - [Solução de problemas](docs/troubleshooting.md): sintoma, causa e correção.
