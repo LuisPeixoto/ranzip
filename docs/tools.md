@@ -64,6 +64,10 @@ They exist to prove the architecture. Use `zorix tools` to list them.
 | `workspace.search` | Finds files by name (`glob`) and lines of text in them (`pattern`, as text or a regular expression), only in files the run may read. It leaves out what git ignores, `.git`, links and files that are not text, reads at most 1 MiB of a file, and says when it stopped early (200 results, 20,000 files, 8 seconds) | read-only |
 | `workspace.write` | Creates or replaces a file (256 KiB at most) | **asks first** |
 | `workspace.edit` | Changes a text file (UTF-8, 1 MiB at most) by replacing a piece of text that is in it exactly once, or every one with `replace_all`; keeps the file's permissions and refuses to overwrite a change made meanwhile | **asks first** |
+| `exec.run` | Runs one program with its arguments in the workspace (no shell), in the operating system's sandbox with no network, and returns its exit code and output; caches and build output go to a folder of their own | **asks first** (an approved envelope can name the commands) |
+| `exec.fetch` | Prepares the dependencies of a project with a fixed command (`cargo fetch`, `npm ci --ignore-scripts`, …): the one step with the network on | **asks a person, always** |
+| `web.search` | Searches the web with the service a person connected (Brave Search or Tavily): title, address and snippet of each result. The query leaves this computer, so the service's host has to be granted | read-only |
+| `web.read` | Reads a web page as text (HTML turned into plain text) on a granted host, over HTTPS | read-only |
 | `git.status`, `git.diff`, `git.log` | The repository of the workspace: branch, changed files, diff, latest commits | read-only |
 | `git.branch`, `git.commit` | Creates or switches a branch; commits the named files | **asks first** |
 | `git.push` | Sends one commit to a configured remote, never forced | **asks a person** |
