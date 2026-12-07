@@ -55,7 +55,11 @@ pub async fn workflow_settings_set(
         old.shutdown().await;
     }
     let tickers = || -> Vec<Arc<dyn zorix_workflows::host::Ticker>> {
-        vec![zorix_projects::runtime::ticker(&services.projects), zorix_workforce::runtime::ticker(&services.workforce)]
+        vec![
+            zorix_projects::runtime::ticker(&services.projects),
+            zorix_workforce::runtime::ticker(&services.workforce),
+            zorix_work::runtime::ticker(&services.work),
+        ]
     };
     let started = services.workflows.start_host_with(services.secrets.clone(), listen, tickers()).await;
     match started {
