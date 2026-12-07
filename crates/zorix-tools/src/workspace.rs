@@ -5,7 +5,7 @@
 //! still inside the workspace root. A tool that runs without a configured workspace refuses every call.
 
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
@@ -18,6 +18,14 @@ pub const MAX_READ_BYTES: usize = 64 * 1024;
 pub const MAX_WRITE_BYTES: usize = 256 * 1024;
 /// Most entries `workspace.list` returns.
 pub const MAX_LIST_ENTRIES: usize = 200;
+/// Most lines `workspace.read` returns in one call when it is asked for a range of lines, and how many it returns when `lines` is left out.
+pub const MAX_READ_LINES: usize = 2000;
+/// How many lines a read of a range returns when it does not say.
+pub const DEFAULT_READ_LINES: usize = 400;
+/// Most bytes of a file looked through to count its lines: past this the total is not given.
+pub const MAX_LINE_SCAN_BYTES: u64 = 32 * 1024 * 1024;
+/// The furthest line or byte a read may start at.
+pub const MAX_READ_START: u64 = 1 << 40;
 
 /// Names Windows keeps for devices, with or without an extension (`CON.txt` is still the console). Besides the classic ones: the
 /// zero forms, the console input and output handles and the superscript digits, which Windows reads as digits.
@@ -293,8 +301,58 @@ pub fn list(root: &Path, grants: &Grants, path: &str) -> Result<Value, ToolError
     Ok(json!({ "path": path.display(), "entries": shown, "total": total, "truncated": total > MAX_LIST_ENTRIES }))
 }
 
-/// Read a file of the workspace as text.
+/// What part of a file to read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReadRange {
+    /// Start at this byte (0 is the start of the file).
+    pub offset: Option<u64>,
+    /// Start at this line (1 is the first line).
+    pub start_line: Option<u64>,
+    /// How many lines to return from `start_line`.
+    pub lines: Option<usize>,
+}
+
+impl ReadRange {
+    /// The range a call's arguments ask for. A read that gives none starts at the beginning, as it always did.
+    pub fn from_arguments(args: &Value) -> Result<Self, ToolError> {
+        let number = |key: &str, max: u64| -> Result<Option<u64>, ToolError> {
+            match args.get(key) {
+                None | Some(Value::Null) => Ok(None),
+                Some(value) => match value.as_u64() {
+                    Some(n) if n <= max => Ok(Some(n)),
+                    _ => Err(failed(format!("`{key}` must be a whole number from 0 to {max}."))),
+                },
+            }
+        };
+        let range = Self {
+            offset: number("offset", MAX_READ_START)?,
+            start_line: number("start_line", MAX_READ_START)?,
+            lines: number("lines", MAX_READ_LINES as u64)?.map(|n| n as usize),
+        };
+        if range.start_line == Some(0) {
+            return Err(failed("`start_line` counts from 1."));
+        }
+        if range.lines == Some(0) {
+            return Err(failed("`lines` must be at least 1."));
+        }
+        if range.offset.is_some() && (range.start_line.is_some() || range.lines.is_some()) {
+            return Err(failed("Ask for bytes with `offset`, or for lines with `start_line` and `lines`, not both."));
+        }
+        if range.lines.is_some() && range.start_line.is_none() {
+            return Err(failed("`lines` needs `start_line`."));
+        }
+        Ok(range)
+    }
+}
+
+/// Read a file of the workspace as text: its first [`MAX_READ_BYTES`].
 pub fn read(root: &Path, grants: &Grants, path: &str) -> Result<Value, ToolError> {
+    read_range(root, grants, path, ReadRange::default())
+}
+
+/// Read part of a file of the workspace as text: from a byte, or a range of lines. A reply never holds more than [`MAX_READ_BYTES`]; when
+/// there is more, it says where to go on (`next_offset`, or `next_line`).
+pub fn read_range(root: &Path, grants: &Grants, path: &str, range: ReadRange) -> Result<Value, ToolError> {
     let root = fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
     let path = RelativePath::parse(path)?;
     require(grants, Action::Read, &path)?;
@@ -304,16 +362,114 @@ pub fn read(root: &Path, grants: &Grants, path: &str) -> Result<Value, ToolError
         return Err(failed(format!("{} is not a file.", path.display())));
     }
     // The size is the opened file's own, so it belongs to the bytes that are read even if the name is replaced meanwhile.
-    let opened = ask_again(Result::is_ok, || fs::File::open(&file)).map_err(cannot)?;
+    let mut opened = ask_again(Result::is_ok, || fs::File::open(&file)).map_err(cannot)?;
     let size = opened.metadata().map(|m| m.len()).unwrap_or(0);
+    if let Some(start_line) = range.start_line {
+        return read_lines(opened, &path, size, start_line, range.lines.unwrap_or(DEFAULT_READ_LINES)).map_err(cannot);
+    }
+    let offset = range.offset.unwrap_or(0);
+    if offset > size {
+        return Err(failed(format!("{} has {size} bytes; it cannot be read from byte {offset}.", path.display())));
+    }
+    opened.seek(SeekFrom::Start(offset)).map_err(cannot)?;
     let mut buffer = Vec::new();
     opened.take(MAX_READ_BYTES as u64).read_to_end(&mut buffer).map_err(cannot)?;
-    Ok(json!({
+    let end = offset + buffer.len() as u64;
+    let mut reply = json!({
         "path": path.display(),
         "content": String::from_utf8_lossy(&buffer),
         "bytes": size,
-        "truncated": size > MAX_READ_BYTES as u64,
-    }))
+        "truncated": end < size,
+    });
+    if range.offset.is_some() {
+        reply["offset"] = json!(offset);
+        if end < size {
+            reply["next_offset"] = json!(end);
+        }
+    }
+    Ok(reply)
+}
+
+/// Read one line into `line`, keeping at most [`MAX_READ_BYTES`] + 1 bytes of it, and return how long it really was (0 at the end of the file).
+/// A file that is one endless line is read through in pieces and never held.
+fn read_one_line(reader: &mut impl BufRead, line: &mut Vec<u8>) -> std::io::Result<usize> {
+    line.clear();
+    let (mut total, mut piece) = (0, Vec::new());
+    loop {
+        piece.clear();
+        let n = reader.by_ref().take(MAX_READ_BYTES as u64).read_until(b'\n', &mut piece)?;
+        if n == 0 {
+            return Ok(total);
+        }
+        total += n;
+        let room = (MAX_READ_BYTES + 1).saturating_sub(line.len());
+        line.extend_from_slice(&piece[..piece.len().min(room)]);
+        if piece.ends_with(b"\n") {
+            return Ok(total);
+        }
+    }
+}
+
+/// Read `count` lines from `start_line` (1-based), at most [`MAX_READ_BYTES`] of them, and count the lines of the file when it is small
+/// enough to look through.
+fn read_lines(file: fs::File, path: &RelativePath, size: u64, start_line: u64, count: usize) -> std::io::Result<Value> {
+    let mut reader = BufReader::new(file);
+    let mut line = Vec::new();
+    let mut number = 0u64;
+    let mut text = String::new();
+    let (mut first, mut last) = (None, 0u64);
+    let mut next_line = None;
+    let mut scanned = 0u64;
+    let mut counted_all = true;
+    loop {
+        let n = read_one_line(&mut reader, &mut line)?;
+        if n == 0 {
+            break;
+        }
+        scanned += n as u64;
+        number += 1;
+        if number < start_line {
+            if scanned > MAX_LINE_SCAN_BYTES {
+                counted_all = false;
+                break;
+            }
+            continue;
+        }
+        if next_line.is_some() {
+            // The reply is full: keep counting only while the file is small.
+            if scanned > MAX_LINE_SCAN_BYTES {
+                counted_all = false;
+                break;
+            }
+            continue;
+        }
+        let shown = &line[..line.len().min(MAX_READ_BYTES)];
+        let cut = line.len() > MAX_READ_BYTES;
+        if (number - start_line) as usize >= count || text.len() + shown.len() > MAX_READ_BYTES {
+            next_line = Some(number);
+            continue;
+        }
+        first.get_or_insert(number);
+        last = number;
+        text.push_str(&String::from_utf8_lossy(shown));
+        if cut {
+            text.push_str(" […]\n");
+        }
+    }
+    let total = counted_all.then_some(number);
+    let mut reply = json!({
+        "path": path.display(),
+        "content": text,
+        "bytes": size,
+        "start_line": first.unwrap_or(start_line),
+        "end_line": if first.is_some() { json!(last) } else { Value::Null },
+        "total_lines": total,
+        "truncated": next_line.is_some(),
+    });
+    if let Some(next) = next_line {
+        reply["next_line"] = json!(next);
+    }
+    Ok(reply)
 }
 
 /// Write (create or replace) a file of the workspace.
@@ -398,6 +554,15 @@ fn path_schema(extra: Option<(&str, Value)>) -> Value {
     json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false })
 }
 
+fn read_schema() -> Value {
+    let mut schema = path_schema(None);
+    schema["properties"]["offset"] = json!({"type": "integer", "minimum": 0, "description": "Start at this byte"});
+    schema["properties"]["start_line"] =
+        json!({"type": "integer", "minimum": 1, "description": "Start at this line (the first is 1)"});
+    schema["properties"]["lines"] = json!({"type": "integer", "minimum": 1, "maximum": MAX_READ_LINES, "description": "How many lines to return from start_line (400 if left out)"});
+    schema
+}
+
 impl ListTool {
     /// A new tool.
     pub fn new() -> Self {
@@ -418,8 +583,8 @@ impl ReadTool {
         let mut spec = ToolSpec::new(
             "workspace.read",
             "Read file",
-            "Reads a text file of the workspace (the first 64 KiB).",
-            path_schema(None),
+            "Reads a text file of the workspace: the first 64 KiB, or from a byte `offset`, or `lines` lines from `start_line` (counted from 1, at most 2000). A reply says where to go on.",
+            read_schema(),
         );
         spec.annotations = ToolAnnotations::safe_read();
         Self { spec }
@@ -474,7 +639,8 @@ impl Tool for ReadTool {
 
     async fn call(&self, ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
         let (root, grants, path) = (root_of(ctx)?, ctx.grants.clone(), text(&args, "path").to_string());
-        blocking(move || read(&root, &grants, &path)).await
+        let range = ReadRange::from_arguments(&args)?;
+        blocking(move || read_range(&root, &grants, &path, range)).await
     }
 }
 
@@ -914,5 +1080,151 @@ mod tests {
         assert_eq!(ReadTool::new().call(&ctx, json!({"path": "x.txt"})).await.unwrap()["content"], "hi");
         assert_eq!(ListTool::new().call(&ctx, json!({"path": "."})).await.unwrap()["total"], 1);
         assert!(WriteTool::new().spec().requires_approval);
+    }
+
+    fn numbered(count: usize) -> String {
+        (1..=count).map(|n| format!("line {n}\n")).collect()
+    }
+
+    fn lines(dir: &Path, start_line: u64, lines: Option<usize>) -> Value {
+        let range = ReadRange { start_line: Some(start_line), lines, ..ReadRange::default() };
+        read_range(dir, &grants(), "code.txt", range).unwrap()
+    }
+
+    #[test]
+    fn a_file_larger_than_one_reply_is_read_on_by_its_byte() {
+        let dir = tempfile::tempdir().unwrap();
+        let body: String = (0..150_000).map(|n| char::from(b'a' + (n % 26) as u8)).collect();
+        fs::write(dir.path().join("code.txt"), &body).unwrap();
+        let first = read(dir.path(), &grants(), "code.txt").unwrap();
+        assert_eq!(
+            (first["content"].as_str().unwrap().len(), first["truncated"].clone()),
+            (MAX_READ_BYTES, json!(true))
+        );
+        assert!(first.get("next_offset").is_none(), "a read that asked for no range says nothing new");
+        let mut got = String::new();
+        let mut offset = 0u64;
+        loop {
+            let reply =
+                read_range(dir.path(), &grants(), "code.txt", ReadRange { offset: Some(offset), ..Default::default() })
+                    .unwrap();
+            got.push_str(reply["content"].as_str().unwrap());
+            assert_eq!(reply["offset"], json!(offset));
+            match reply.get("next_offset") {
+                Some(next) => offset = next.as_u64().unwrap(),
+                None => {
+                    assert_eq!(reply["truncated"], json!(false));
+                    break;
+                }
+            }
+        }
+        assert_eq!(got, body, "the pieces together are the file");
+        let end =
+            read_range(dir.path(), &grants(), "code.txt", ReadRange { offset: Some(150_000), ..Default::default() })
+                .unwrap();
+        assert_eq!(end["content"], "");
+        let past =
+            read_range(dir.path(), &grants(), "code.txt", ReadRange { offset: Some(150_001), ..Default::default() });
+        assert!(message(past).contains("cannot be read from byte"));
+    }
+
+    #[test]
+    fn a_range_of_lines_comes_with_where_it_ends_and_where_to_go_on() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("code.txt"), numbered(1000)).unwrap();
+        let reply = lines(dir.path(), 10, Some(3));
+        assert_eq!(reply["content"], "line 10\nline 11\nline 12\n");
+        assert_eq!((reply["start_line"].clone(), reply["end_line"].clone()), (json!(10), json!(12)));
+        assert_eq!(
+            (reply["total_lines"].clone(), reply["truncated"].clone(), reply["next_line"].clone()),
+            (json!(1000), json!(true), json!(13))
+        );
+        let rest = lines(dir.path(), 998, None);
+        assert_eq!(rest["content"], "line 998\nline 999\nline 1000\n");
+        assert_eq!((rest["truncated"].clone(), rest.get("next_line")), (json!(false), None));
+        assert_eq!(lines(dir.path(), 1, None)["end_line"], json!(DEFAULT_READ_LINES), "400 lines when it is not said");
+        let beyond = lines(dir.path(), 5000, Some(10));
+        assert_eq!(
+            (beyond["content"].clone(), beyond["end_line"].clone(), beyond["total_lines"].clone()),
+            (json!(""), Value::Null, json!(1000))
+        );
+    }
+
+    #[test]
+    fn lines_are_cut_at_the_size_of_a_reply_and_one_endless_line_is_cut_without_losing_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let wide = format!("{}\n", "w".repeat(999));
+        fs::write(dir.path().join("code.txt"), wide.repeat(2000)).unwrap();
+        let reply = lines(dir.path(), 1, Some(MAX_READ_LINES));
+        assert!(reply["content"].as_str().unwrap().len() <= MAX_READ_BYTES);
+        assert_eq!(reply["truncated"], json!(true));
+        let next = reply["next_line"].as_u64().unwrap();
+        assert!(next > 60 && next < 70, "the reply held about 64 lines of 1000 bytes: {next}");
+        assert_eq!(lines(dir.path(), next, Some(1))["start_line"], json!(next));
+        // One line of 200 KiB, then two short ones.
+        let endless = format!("{}\nsecond\nthird\n", "e".repeat(200_000));
+        fs::write(dir.path().join("code.txt"), endless).unwrap();
+        let first = lines(dir.path(), 1, Some(1));
+        assert!(first["content"].as_str().unwrap().contains(" […]"), "{first}");
+        assert!(first["content"].as_str().unwrap().len() <= MAX_READ_BYTES + 16);
+        let second = lines(dir.path(), 2, Some(1));
+        assert_eq!(
+            (second["content"].clone(), second["total_lines"].clone()),
+            (json!("second\n"), json!(3)),
+            "the long line was one line"
+        );
+    }
+
+    #[test]
+    fn a_read_asks_for_a_range_in_one_way_and_nothing_odd() {
+        let range = |args: Value| ReadRange::from_arguments(&args);
+        assert_eq!(range(json!({"path": "a"})).unwrap(), ReadRange::default());
+        assert_eq!(range(json!({"offset": 5})).unwrap().offset, Some(5));
+        assert_eq!(
+            range(json!({"start_line": 3, "lines": 7})).unwrap(),
+            ReadRange { start_line: Some(3), lines: Some(7), offset: None }
+        );
+        for bad in [
+            json!({"offset": 1, "start_line": 1}),
+            json!({"offset": 1, "lines": 2}),
+            json!({"start_line": 0}),
+            json!({"start_line": 1, "lines": 0}),
+            json!({"start_line": 1, "lines": MAX_READ_LINES + 1}),
+            json!({"lines": 5}),
+            json!({"offset": -1}),
+            json!({"offset": "1"}),
+            json!({"offset": 1.5}),
+            json!({"offset": MAX_READ_START + 1}),
+        ] {
+            assert!(range(bad.clone()).is_err(), "{bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_read_tool_takes_a_range_through_the_trait_and_still_needs_the_grant() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("code.txt"), numbered(50)).unwrap();
+        let mut ctx = ToolContext {
+            execution_id: ExecutionId::new(),
+            root: None,
+            tenant: TenantId::local(),
+            call_id: ToolCallId("c".into()),
+            grants: grants(),
+            cancel: tokio_util::sync::CancellationToken::new(),
+            workspace_root: Some(dir.path().to_path_buf()),
+            conversation: None,
+            agent: None,
+            host: None,
+        };
+        let reply =
+            ReadTool::new().call(&ctx, json!({"path": "code.txt", "start_line": 49, "lines": 5})).await.unwrap();
+        assert_eq!(reply["content"], "line 49\nline 50\n");
+        assert!(ReadTool::new().call(&ctx, json!({"path": "code.txt", "start_line": 0})).await.is_err());
+        ctx.grants = Grants::none();
+        assert!(
+            ReadTool::new().call(&ctx, json!({"path": "code.txt", "start_line": 1})).await.is_err(),
+            "no grant, no lines"
+        );
+        assert!(ReadTool::new().spec().annotations.read_only);
     }
 }
