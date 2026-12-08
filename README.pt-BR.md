@@ -16,11 +16,11 @@ checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio
 
 ![Ranzip esperando a sua aprovação antes de uma ferramenta mudar qualquer coisa](docs/screenshots/run-approval-pt-BR-light.png)
 
-> **Status: em desenvolvimento inicial.** As fases 1 a 18 estão concluídas: o **runtime**, os **provedores**, a **memória**, as **ferramentas e integrações**, os **agentes**,
+> **Status: em desenvolvimento inicial.** As fases 1 a 20 estão concluídas: o **runtime**, os **provedores**, a **memória**, as **ferramentas e integrações**, os **agentes**,
 > a **orquestração**, os **fluxos**, os **projetos** e a **organização de colaboradores**; as fases 10 a 14 auditaram tudo isso segundo as
 > [diretrizes de engenharia](docs/engineering-guidelines.md) e concluíram o que havia ficado pendente; a fase 15 ampliou os
 > [caminhos até um modelo](docs/connections.md); a fase 16 colocou os agentes, a memória deles e o que fica guardado sob o seu controle; a fase 17 revisou todas as telas e acrescentou
-> **Português (Brasil), Español e 简体中文**; a fase 18 trouxe o [assistente](docs/assistant.md), uma conversa que prepara tudo por meio de planos que você aprova, e a fase 19 trouxe o [trabalho](docs/work.md): agentes que fazem um serviço em rodadas, dentro de limites que você aprova uma vez. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
+> **Português (Brasil), Español e 简体中文**; a fase 18 trouxe o [assistente](docs/assistant.md), uma conversa que prepara tudo por meio de planos que você aprova, e a fase 19 trouxe o [trabalho](docs/work.md): agentes que fazem um serviço em rodadas, dentro de limites que você aprova uma vez. A fase 20 deu ao produto o novo nome, a nova marca e as novas cores, e telas que usam a janela inteira. Em seguida vêm o Command Center e o Marketplace (veja o [roadmap](docs/roadmap.md)).
 > **Um provedor na nuvem recebe a conversa de uma execução**; use `--local-only` para manter tudo no seu computador.
 
 Um modelo pode ser poderoso, mas a verdadeira força está na **integração, na orquestração e no controle**. O Ranzip é a
