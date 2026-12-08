@@ -15,11 +15,11 @@ checkpoints and a complete record, whichever model does the thinking.</p>
 
 ![Ranzip waiting for your approval before a tool changes anything](docs/images/ui-approval.png)
 
-> **Status: early development.** Phases 1 to 18 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
+> **Status: early development.** Phases 1 to 20 are done: the **runtime**, **providers**, **memory**, **tools and integrations**, **agents**,
 > **orchestration**, **workflows**, **projects** and the **workforce**; phases 10 to 14 audited them against the
 > [engineering guidelines](docs/engineering-guidelines.md) and finished what was deferred; phase 15 widened the
 > [ways to reach a model](docs/connections.md); phase 16 put agents, their memory and what is kept under your control; and phase 17 audited every screen and added
-> **Português (Brasil), Español and 简体中文**; phase 18 added the [assistant](docs/assistant.md), a conversation that sets things up through plans you approve, and phase 19 added [work](docs/work.md): agents that do a job in rounds, inside limits you approve once. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
+> **Português (Brasil), Español and 简体中文**; phase 18 added the [assistant](docs/assistant.md), a conversation that sets things up through plans you approve, and phase 19 added [work](docs/work.md): agents that do a job in rounds, inside limits you approve once. Phase 20 gave the product its new name, mark and colours, and screens that use the whole window. Next come the Command Center and the Marketplace (see the [roadmap](docs/roadmap.md)).
 > **A cloud provider receives the conversation of a run**; use `--local-only` to keep everything on your computer.
 
 A model can be powerful, but the real strength is in **integration, orchestration and control**. Ranzip is the
