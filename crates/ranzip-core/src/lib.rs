@@ -21,6 +21,7 @@ pub mod execution;
 pub mod ids;
 pub mod integrations;
 pub mod learning;
+pub mod ledger;
 pub mod memory;
 pub mod message;
 pub mod model;
@@ -93,6 +94,7 @@ pub use integrations::{
     SandboxFolder, SandboxMode, ServerSandbox, ToolTrust, valid_name,
 };
 pub use learning::{LearnChange, LearnedItem, Learning, LearningMode, LearningPass, LearningRun, PERSON_LABEL};
+pub use ledger::{Assignment, LedgerStore, Spend, UsageBy, UsageQuery, UsageRow};
 pub use memory::{
     ChunkView, Corpus, DocState, DocStatus, DocumentWrite, KnowledgeRoot, MAX_WAITING_PER_SCOPE, MemoryChange,
     MemoryFilter, MemoryItem, MemoryKind, MemoryOptions, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus,

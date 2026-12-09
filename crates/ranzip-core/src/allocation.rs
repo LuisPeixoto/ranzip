@@ -244,6 +244,18 @@ impl Degree {
     }
 }
 
+impl FromStr for Degree {
+    type Err = Error;
+    fn from_str(s: &str) -> Result<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "low" => Ok(Degree::Low),
+            "medium" => Ok(Degree::Medium),
+            "high" => Ok(Degree::High),
+            other => Err(invalid(format!("“{other}” is not low, medium or high."))),
+        }
+    }
+}
+
 impl fmt::Display for Degree {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())

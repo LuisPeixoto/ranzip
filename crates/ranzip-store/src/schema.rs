@@ -729,6 +729,103 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (work, seq)
     ) STRICT, WITHOUT ROWID;
     ",
+    // 28: what each model response cost and what became of each delegated task (ADR-0099). Numbers and ids only, never text, so
+    // erasing a run leaves nothing of what it said. The rows are written in the same transaction as the event they come from; the
+    // ones for runs that already exist are made here from their events and marked `backfilled`, because a run whose events were
+    // compacted away cannot give them back. Older builds must not open the database: they would delete a run and leave its rows.
+    r#"
+    CREATE TABLE model_usage (
+        execution_id TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        tenant TEXT NOT NULL,
+        root TEXT NOT NULL,
+        root_agent TEXT,
+        agent TEXT,
+        team TEXT,
+        work TEXT,
+        project TEXT,
+        activity TEXT,
+        model TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        class TEXT,
+        input_tokens INTEGER NOT NULL,
+        output_tokens INTEGER NOT NULL,
+        cost_micros INTEGER NOT NULL,
+        at INTEGER NOT NULL,
+        eval INTEGER NOT NULL DEFAULT 0,
+        backfilled INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (execution_id, seq)
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX model_usage_by_time ON model_usage (tenant, at);
+    CREATE INDEX model_usage_by_root ON model_usage (root);
+    CREATE INDEX model_usage_by_agent ON model_usage (tenant, agent, at);
+    CREATE INDEX model_usage_by_root_agent ON model_usage (tenant, root_agent, at);
+    CREATE TABLE assignments (
+        child TEXT PRIMARY KEY,
+        tenant TEXT NOT NULL,
+        root TEXT NOT NULL,
+        parent TEXT NOT NULL,
+        agent TEXT,
+        team TEXT,
+        work TEXT,
+        project TEXT,
+        activity TEXT,
+        kind TEXT,
+        complexity TEXT,
+        risk TEXT,
+        class TEXT,
+        model TEXT,
+        attempt INTEGER NOT NULL,
+        outcome TEXT NOT NULL,
+        failure_kind TEXT,
+        limit_kind TEXT,
+        escalated_from TEXT,
+        cost_micros INTEGER NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        eval INTEGER NOT NULL DEFAULT 0,
+        backfilled INTEGER NOT NULL DEFAULT 0
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX assignments_by_time ON assignments (tenant, started_at);
+    CREATE INDEX assignments_by_root ON assignments (root);
+    CREATE TEMP TABLE ledger_runs AS
+        SELECT id, tenant, COALESCE(root, id) AS top, parent, state, created_at,
+               json_extract(doc, '$.agent.slug') AS agent, json_extract(doc, '$.agent.team') AS team,
+               json_extract(doc, '$.request.metadata."work"') AS work, json_extract(doc, '$.request.metadata."project"') AS project,
+               json_extract(doc, '$.request.metadata."alloc.activity"') AS activity,
+               json_extract(doc, '$.request.metadata."alloc.class"') AS class,
+               json_extract(doc, '$.request.metadata."alloc.kind"') AS kind,
+               json_extract(doc, '$.request.metadata."alloc.complexity"') AS complexity,
+               json_extract(doc, '$.request.metadata."alloc.risk"') AS risk,
+               json_extract(doc, '$.request.metadata."alloc.tries"') AS tries,
+               json_extract(doc, '$.request.metadata."alloc.escalated_from"') AS escalated_from,
+               json_extract(doc, '$.request.metadata."ranzip.eval"') IS NOT NULL AS eval,
+               json_extract(doc, '$.request.model') AS model, json_extract(doc, '$.failure.kind') AS failure_kind,
+               json_extract(doc, '$.failure.limit') AS limit_kind, json_extract(doc, '$.usage.cost_micros') AS cost,
+               json_extract(doc, '$.updated_at') AS updated_at
+        FROM executions WHERE json_valid(doc);
+    INSERT OR IGNORE INTO model_usage
+        (execution_id, seq, tenant, root, root_agent, agent, team, work, project, activity, model, provider, class,
+         input_tokens, output_tokens, cost_micros, at, eval, backfilled)
+    SELECT e.execution_id, e.seq, x.tenant, x.top, r.agent, x.agent, x.team, x.work, x.project, x.activity,
+           COALESCE(json_extract(e.payload, '$.model'), ''), COALESCE(json_extract(e.payload, '$.provider'), ''), x.class,
+           COALESCE(json_extract(e.payload, '$.usage.input_tokens'), 0),
+           COALESCE(json_extract(e.payload, '$.usage.output_tokens'), 0),
+           COALESCE(json_extract(e.payload, '$.usage.cost_micros'), 0),
+           e.at, x.eval, 1
+    FROM events e JOIN ledger_runs x ON x.id = e.execution_id
+    LEFT JOIN ledger_runs r ON r.id = x.top
+    WHERE e.kind = 'execution.model.responded' AND json_valid(e.payload);
+    INSERT OR IGNORE INTO assignments
+        (child, tenant, root, parent, agent, team, work, project, activity, kind, complexity, risk, class, model, attempt,
+         outcome, failure_kind, limit_kind, escalated_from, cost_micros, started_at, ended_at, eval, backfilled)
+    SELECT x.id, x.tenant, x.top, x.parent, x.agent, x.team, x.work, x.project, x.activity, x.kind, x.complexity, x.risk, x.class,
+           NULLIF(x.model, ''), MAX(0, MIN(1000, COALESCE(CAST(x.tries AS INTEGER), 0))) + 1,
+           x.state, x.failure_kind, x.limit_kind, x.escalated_from, COALESCE(x.cost, 0), x.created_at,
+           CASE WHEN x.state IN ('completed', 'failed', 'cancelled') THEN x.updated_at END, x.eval, 1
+    FROM ledger_runs x WHERE x.parent IS NOT NULL;
+    DROP TABLE ledger_runs;
+    "#,
 ];
 
 /// The newest schema version this build knows.
@@ -1433,6 +1530,66 @@ mod tests {
         let settings: u32 = conn.query_row("SELECT COUNT(*) FROM org_settings", [], |r| r.get(0)).unwrap();
         assert_eq!(settings, 1);
     }
+
+    #[test]
+    fn a_database_of_schema_27_upgrades_with_a_ledger_rebuilt_from_its_events_and_marked_approximate() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(27) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        let top = r#"{"agent":{"slug":"boss","team":"platform"},"request":{"model":"big/smart","metadata":{"work":"w1"}},"usage":{"cost_micros":300},"updated_at":50}"#;
+        let child = r#"{"agent":{"slug":"kid"},"request":{"model":"big/cheap","metadata":{"alloc.class":"economy","alloc.kind":"code","alloc.complexity":"medium","alloc.tries":"1","ranzip.eval":"r"}},"failure":{"kind":"validation"},"usage":{"cost_micros":40},"updated_at":60}"#;
+        conn.execute("INSERT INTO executions (id, tenant, conversation, state, version, idempotency_key, created_at, doc, parent, root) VALUES ('top','local',NULL,'completed',1,NULL,10,?1,NULL,NULL)", [top]).unwrap();
+        conn.execute("INSERT INTO executions (id, tenant, conversation, state, version, idempotency_key, created_at, doc, parent, root) VALUES ('kid','local',NULL,'failed',1,NULL,11,?1,'top','top')", [child]).unwrap();
+        for (execution, payload) in [
+            (
+                "top",
+                r#"{"model":"big/smart","provider":"big","usage":{"input_tokens":100,"output_tokens":10,"cost_micros":300}}"#,
+            ),
+            (
+                "kid",
+                r#"{"model":"big/cheap","provider":"big","usage":{"input_tokens":50,"output_tokens":5,"cost_micros":40}}"#,
+            ),
+        ] {
+            conn.execute(
+                "INSERT INTO events (execution_id, at, schema_version, kind, payload) VALUES (?1, 20, 1, 'execution.model.responded', ?2)",
+                [execution, payload],
+            )
+            .unwrap();
+        }
+        migrate(&mut conn).unwrap();
+        assert_eq!(version(&conn), LATEST);
+        let (calls, cost, approximate): (i64, i64, i64) = conn
+            .query_row("SELECT COUNT(*), SUM(cost_micros), MIN(backfilled) FROM model_usage", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .unwrap();
+        assert_eq!((calls, cost, approximate), (2, 340, 1));
+        let (agent, root_agent, team, work): (String, String, Option<String>, Option<String>) = conn
+            .query_row("SELECT agent, root_agent, team, work FROM model_usage WHERE execution_id = 'kid'", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })
+            .unwrap();
+        assert_eq!((agent.as_str(), root_agent.as_str(), team, work), ("kid", "boss", None, None));
+        let (eval, class, attempt, outcome, failure, ended): (i64, String, i64, String, String, i64) = conn
+            .query_row(
+                "SELECT eval, class, attempt, outcome, failure_kind, ended_at FROM assignments WHERE child = 'kid'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            (eval, class.as_str(), attempt, outcome.as_str(), failure.as_str(), ended),
+            (1, "economy", 2, "failed", "validation", 60)
+        );
+        let roots: i64 = conn.query_row("SELECT COUNT(*) FROM assignments", [], |r| r.get(0)).unwrap();
+        assert_eq!(roots, 1, "only a delegated run is an assignment");
+        // Running it again changes nothing.
+        migrate(&mut conn).unwrap();
+        let again: i64 = conn.query_row("SELECT COUNT(*) FROM model_usage", [], |r| r.get(0)).unwrap();
+        assert_eq!(again, 2);
+    }
 }
 
 #[cfg(test)]
@@ -1630,6 +1787,6 @@ mod real_data {
         let conn = Connection::open(&path).unwrap();
         let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(applied, LATEST);
-        assert_eq!(LATEST, 27);
+        assert_eq!(LATEST, 28);
     }
 }
