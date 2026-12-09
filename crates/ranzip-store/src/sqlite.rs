@@ -317,6 +317,7 @@ impl ExecutionRepository for SqliteRepository {
             )
             .map_err(storage)?;
             let events = append_events(&tx, stored.id, events)?;
+            crate::ledger::project(&tx, &stored, &events)?;
             tx.commit().map_err(storage)?;
             Ok(CreateOutcome::Created(Committed { execution: stored, events }))
         })
@@ -355,6 +356,7 @@ impl ExecutionRepository for SqliteRepository {
             )
             .map_err(storage)?;
             let events = append_events(&tx, id, commit.events)?;
+            crate::ledger::project(&tx, &stored, &events)?;
             write_records(&tx, id, commit.checkpoint.as_ref(), &commit.tool_calls, &commit.approvals)?;
             tx.commit().map_err(storage)?;
             Ok(Committed { execution: stored, events })

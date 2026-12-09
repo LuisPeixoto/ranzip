@@ -450,6 +450,7 @@ fn run(
                     crate::memory::scrub(&tx, &[operation_key(execution)])?;
                 }
                 tx.execute("DELETE FROM operations WHERE execution_id = ?1", params![id]).map_err(storage)?;
+                crate::ledger::erase(&tx, &id)?;
                 tx.execute("DELETE FROM plans WHERE proposed_by = ?1", params![id]).map_err(storage)?;
                 tx.execute("DELETE FROM executions WHERE id = ?1", params![id]).map_err(storage)?;
             } else {
