@@ -108,6 +108,9 @@ impl UsageQuery {
     }
 }
 
+/// The most lines a spend report holds. A report with this many lines may have left some out, so its total is only a lower bound.
+pub const MOST_USAGE_ROWS: usize = 500;
+
 /// One line of a report.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UsageRow {

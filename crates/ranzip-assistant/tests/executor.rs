@@ -888,6 +888,8 @@ async fn the_policy_that_chooses_models_changes_only_when_a_person_says_so_step_
         json!({"op": "set_allocation_policy", "no_advanced_cap": true, "advanced_weekly_cap_micros": 1}),
         json!({"op": "set_allocation_policy", "class_models": {"economy": ["has spaces and \u{7}"]}}),
         json!({"op": "set_allocation_policy", "max_class": "enormous"}),
+        // One model in two classes would be told apart by the order they are written in.
+        json!({"op": "set_allocation_policy", "class_models": {"economy": ["a/b"], "advanced": ["a/b"]}}),
     ] {
         let draft: Result<PlanDraft, _> =
             serde_json::from_value(json!({"title": "Bad", "steps": [{"operation": bad}]}));
@@ -907,10 +909,11 @@ async fn a_worker_is_given_a_rank_a_class_and_a_model_as_a_step_that_asks_becaus
         "department": "engineering", "autonomy": "suggest"});
     assert_eq!(approved(&executor, &proposed(&w, &[hire]).await).await.status, PlanStatus::Done);
 
-    // A rank alone changes no money, so the plan's approval covers it.
+    // A rank is read as a class for the hard and the planning tasks, so it asks on its own, like a class or a model.
     let rank = proposed(&w, &[json!({"op": "edit_worker", "agent": "writer", "rank": "strategic"})]).await;
-    assert!(rank.steps[0].sensitivity.is_empty());
-    assert_eq!(approved(&executor, &rank).await.status, PlanStatus::Done);
+    assert_eq!(rank.steps[0].sensitivity, [Sensitivity::SetsBudget]);
+    let waiting = approved(&executor, &rank).await;
+    assert_eq!(answered(&executor, &waiting, 0, true).await.status, PlanStatus::Done);
     // A class or a model can cost more, so it asks on its own.
     let class = proposed(&w, &[json!({"op": "edit_worker", "agent": "writer", "class": "advanced"})]).await;
     assert_eq!(class.steps[0].sensitivity, [Sensitivity::SetsBudget]);

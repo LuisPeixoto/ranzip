@@ -96,7 +96,7 @@ pub use integrations::{
     SandboxFolder, SandboxMode, ServerSandbox, ToolTrust, valid_name,
 };
 pub use learning::{LearnChange, LearnedItem, Learning, LearningMode, LearningPass, LearningRun, PERSON_LABEL};
-pub use ledger::{Assignment, LedgerStore, Spend, TaskRecord, UsageBy, UsageQuery, UsageRow};
+pub use ledger::{Assignment, LedgerStore, MOST_USAGE_ROWS, Spend, TaskRecord, UsageBy, UsageQuery, UsageRow};
 pub use memory::{
     ChunkView, Corpus, DocState, DocStatus, DocumentWrite, KnowledgeRoot, MAX_WAITING_PER_SCOPE, MemoryChange,
     MemoryFilter, MemoryItem, MemoryKind, MemoryOptions, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus,

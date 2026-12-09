@@ -329,7 +329,11 @@ impl WorkService {
             },
             now,
         )?;
-        let given = request.structure.clone();
+        // An empty arrangement says nothing, and one a person gave is never labelled as derived from the organisation.
+        let given = request.structure.clone().filter(|s| !s.is_empty()).map(|mut s| {
+            s.derived = false;
+            s
+        });
         work.set_structure(given, now)?;
         if work.structure.is_none() {
             let organisation = self.organisation.lock().clone();

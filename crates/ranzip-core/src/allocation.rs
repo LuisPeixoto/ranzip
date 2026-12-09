@@ -326,12 +326,22 @@ impl AllocationPolicy {
         if self.max_escalations > MAX_ESCALATIONS {
             return Err(invalid(format!("A task is tried again {MAX_ESCALATIONS} times at most.")));
         }
+        let mut listed: BTreeMap<&str, ModelClass> = BTreeMap::new();
         for (class, models) in &self.class_models {
             if models.len() > MAX_CLASS_MODELS {
                 return Err(invalid(format!("The {class} class lists {MAX_CLASS_MODELS} models at most.")));
             }
             for model in models {
                 check_selector(model)?;
+                // A model that is in two classes would be told apart by the order they are written in, so it is in one.
+                if let Some(other) = listed.insert(model.trim(), *class)
+                    && other != *class
+                {
+                    return Err(invalid(format!(
+                        "{} is listed in the {other} class and in the {class} class; it is in one.",
+                        model.trim()
+                    )));
+                }
             }
         }
         Ok(())

@@ -270,3 +270,19 @@ async fn the_coordinator_may_lower_a_class_or_leave_it_but_never_raise_it_and_th
     });
     assert!(w.service.create(rich).await.is_ok());
 }
+
+#[tokio::test]
+async fn an_empty_arrangement_says_nothing_and_one_a_person_gave_is_never_labelled_as_derived() {
+    let w = world(vec![]).await;
+    w.service.set_organisation(Some(Arc::new(Firm)));
+    let mut empty = request(&w);
+    empty.structure = Some(Structure { members: vec![], derived: false });
+    let work = w.service.create(empty).await.unwrap();
+    assert!(work.structure.as_ref().is_some_and(|s| s.derived && s.members.len() == 2), "the organisation's was used");
+
+    let mut false_label = request(&w);
+    false_label.structure =
+        Some(Structure { members: vec![member("coder", Rank::Specialist, None, "")], derived: true });
+    let work = w.service.create(false_label).await.unwrap();
+    assert!(!work.structure.unwrap().derived);
+}

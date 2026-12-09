@@ -569,6 +569,23 @@ impl WorkforceService {
         Ok(next)
     }
 
+    /// Change how models are chosen and nothing else, reading the settings and writing them under the same lock, so that a budget or a
+    /// department changed meanwhile is not put back.
+    pub async fn change_allocation(
+        &self,
+        change: impl FnOnce(&mut ranzip_core::AllocationPolicy),
+        by: &str,
+    ) -> Result<OrgSettings> {
+        let _lock = self.gate.lock().await;
+        let mut next = self.org.settings(&self.tenant).await?;
+        change(&mut next.allocation);
+        let workers = self.org.workers(&self.tenant).await?;
+        validate_org(&next, &workers)?;
+        let event = self.draft(OrgEventKind::SettingsChanged, None, "How models are chosen changed", by, None);
+        self.org.put_settings(&self.tenant, &next, &[event]).await?;
+        Ok(next)
+    }
+
     /// Every worker, by hiring time.
     pub async fn workers(&self) -> Result<Vec<Worker>> {
         self.org.workers(&self.tenant).await

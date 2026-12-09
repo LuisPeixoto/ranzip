@@ -1010,9 +1010,10 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         }
         // It sets what the models of delegated work cost and may reach, so a person approves it as a step of its own.
         Operation::SetAllocationPolicy { .. } => found.extend([S::ChangesTrusted, S::SetsBudget]),
-        Operation::EditWorker { autonomy, weekly_budget_micros, still_ask, class, model, .. } => {
-            // A class or a model of its own can cost more, so it asks like a budget does.
-            if class.is_some() || model.is_some() {
+        Operation::EditWorker { autonomy, weekly_budget_micros, still_ask, rank, class, model, .. } => {
+            // A rank, a class or a model of its own can cost more (a rank is read as a class for the hard and the planning tasks), so
+            // each asks like a budget does.
+            if rank.is_some() || class.is_some() || model.is_some() {
                 found.push(S::SetsBudget);
             }
             let freer =
