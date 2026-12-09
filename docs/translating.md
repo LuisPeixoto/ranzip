@@ -41,6 +41,9 @@ The same word for the same thing, everywhere:
 | workforce (screen) | Organização | Organización | 组织 |
 | organisation (sidebar group) | Estrutura | Estructura | 架构 |
 | worker | colaborador | colaborador | 员工 |
+| rank (of a worker) | cargo | rango | 职级 |
+| model class (economy, standard, advanced) | classe | clase | 等级 |
+| allocation (of models) | alocação | asignación | 分配 |
 | provider | provedor | proveedor | 提供商 |
 | skill | habilidade | habilidad | 技能 |
 | approval | aprovação | aprobación | 审批 |

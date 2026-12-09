@@ -69,6 +69,8 @@ pub struct Services {
     pub workforce: Arc<ranzip_workforce::WorkforceService>,
     /// The work agents do in rounds, inside an envelope a person approved.
     pub work: Arc<ranzip_work::WorkService>,
+    /// What was spent, how models did and what could be saved, read from the ledger.
+    pub reports: ranzip_workforce::reports::Reports,
     /// What starts workflows by itself while the app is open: schedules, events and (when on) webhooks.
     pub host: tokio::sync::Mutex<Option<Arc<ranzip_workflows::WorkflowHost>>>,
     /// Sign-ins that are waiting for the browser, so they can be cancelled.
@@ -358,6 +360,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         projects,
         workforce,
         work,
+        reports: ranzip_workforce::runtime::reports(home, TenantId::local()).map_err(ui)?,
         host: tokio::sync::Mutex::new(host),
         logins: Mutex::new(HashMap::new()),
         sign_in_pages: Arc::default(),

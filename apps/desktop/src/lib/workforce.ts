@@ -4,6 +4,7 @@ import type { ActivityLine, AutonomyLevel, Figures, Notice, Overview, WorkerView
 import { usd } from "./shell.ts";
 import type { UiTone } from "./ui/tone.ts";
 import { fmt, t } from "./i18n/index.ts";
+import { rankLabel } from "./allocation.ts";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Levels
@@ -294,6 +295,8 @@ export interface OrgNode {
   image?: string | null;
   status: "ok" | "warn" | "err" | null;
   human: boolean;
+  /** The rank of the worker when a person gave it one, as a word. */
+  rank?: string;
   figures: Figure[];
   label: string;
 }
@@ -335,6 +338,7 @@ export function orgNodes(overview: Pick<Overview, "workers" | "you"> & { setting
       image: v.avatar.image,
       status: v.status,
       human: false,
+      rank: v.worker.rank ? rankLabel(v.worker.rank) : undefined,
       figures,
       label: `${v.name}, ${v.worker.role}, ${levelLabel(v.worker.autonomy)}${v.status ? `, ${STATUS_TEXT[v.status].toLowerCase()}` : ""}. ${figures.map(([value, caption]) => `${value} ${caption}`).join(", ")}`,
     });

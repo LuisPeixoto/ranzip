@@ -6,6 +6,7 @@
   import { shorten } from "../../format.ts";
   import { Avatar, AutonomyDial, Badge, Button, Icon, IconButton, Sparkbar, Stat } from "../../ui/index.ts";
   import { evalText, levelsUnder, limitsSentence, lineTime, money, onTimeText } from "../../workforce.ts";
+  import { classLabel, classTone, rankLabel } from "../../allocation.ts";
   import AssignTaskModal from "./AssignTaskModal.svelte";
 
   let { overview, id, onclose }: { overview: Overview; id: string; onclose: () => void } = $props();
@@ -60,6 +61,12 @@
       <IconButton icon="x" label={t("common.close")} onclick={onclose} />
     </header>
     <div class="flex flex-col gap-5 p-4">
+      {#if w.rank || w.class}
+        <div class="flex flex-wrap gap-1.5" aria-label={t("allocation.worker.title")}>
+          {#if w.rank}<Badge tone="muted">{rankLabel(w.rank)}</Badge>{/if}
+          {#if w.class}<Badge tone={classTone(w.class)}>{classLabel(w.class)}</Badge>{/if}
+        </div>
+      {/if}
       <div class="grid grid-cols-3 gap-2">
         <Stat compact label={t("common.tasks")} value={view.figures.tasks} />
         <Stat compact label={w.manager || view.reports.length > 0 ? t("common.onTime") : view.own.eval !== null ? t("workforce.workerPanel.eval") : t("common.onTime")} value={w.manager || view.reports.length > 0 || view.own.eval === null ? onTimeText(view.figures.on_time_done, view.figures.on_time_all) : evalText(view.own.eval)} />

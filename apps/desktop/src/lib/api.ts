@@ -1486,6 +1486,18 @@ export interface WorkDeliverable {
   delivered_at: number | null;
 }
 
+export interface WorkMember {
+  agent: string;
+  rank: Rank;
+  reports_to?: string | null;
+  class?: ModelClass | null;
+  responsibility?: string;
+}
+export interface WorkStructure {
+  members: WorkMember[];
+  derived: boolean;
+}
+
 export interface Work {
   id: string;
   title: string;
@@ -1507,6 +1519,8 @@ export interface Work {
   decisions: WorkDecision[];
   problems: { round: number; text: string; at: number }[];
   deliverable: WorkDeliverable | null;
+  /** How its agents are arranged: given by a person, set by the coordinator or derived from the organisation. */
+  structure?: WorkStructure | null;
   created_at: number;
   updated_at: number;
 }
@@ -2259,6 +2273,10 @@ export interface WorkerSchedule {
 }
 
 export type WorkerKind = "agent" | "team";
+/** How much responsibility a worker carries. */
+export type Rank = "strategic" | "specialist" | "operational";
+/** How capable a model must be, from the cheapest. */
+export type ModelClass = "economy" | "standard" | "advanced";
 export interface Worker {
   tenant: string;
   agent: string;
@@ -2274,6 +2292,12 @@ export interface Worker {
   task_time_ms: number;
   still_ask: string[];
   schedule: WorkerSchedule;
+  /** Set by a person; derived from who reports to it when absent. */
+  rank?: Rank | null;
+  /** The class of model it works with; its rank's when absent. */
+  class?: ModelClass | null;
+  /** A model it prefers, among the ones its agent allows. */
+  model?: string | null;
   revision: number;
   hired_at: number;
   updated_at: number;
@@ -2286,6 +2310,18 @@ export interface Department {
   lead: string | null;
 }
 
+/** How models are chosen for delegated work, Work and workers' runs. */
+export interface AllocationPolicy {
+  enabled: boolean;
+  /** The models of each class, best first; a class that is left out takes what is connected. */
+  class_models?: Partial<Record<ModelClass, string[]>>;
+  max_class: ModelClass;
+  /** The most the advanced models may cost in a week, in millionths of a dollar. */
+  advanced_weekly_cap_micros?: number | null;
+  escalation: boolean;
+  max_escalations: number;
+}
+
 export interface OrgSettings {
   weekly_budget_micros: number | null;
   default_level: AutonomyLevel;
@@ -2293,6 +2329,7 @@ export interface OrgSettings {
   seen_until?: number | null;
   /** The day a week of budgets and spend starts. */
   week_start?: Day;
+  allocation?: AllocationPolicy;
 }
 
 export interface Figures {
@@ -2421,6 +2458,10 @@ export interface WorkerFields {
   task_time_ms: number;
   still_ask: string[];
   schedule_enabled: boolean;
+  /** Carried as it is: leaving them out would take them away. */
+  rank: Rank | null;
+  class: ModelClass | null;
+  model: string | null;
 }
 
 export interface SettingsFields {
@@ -2428,20 +2469,28 @@ export interface SettingsFields {
   default_level: AutonomyLevel;
   departments: Department[];
   week_start: Day;
+  /** Left out, how models are chosen stays as it is. */
+  allocation?: AllocationPolicy;
 }
 
 const fillDepartment = (d: Department): Department => ({ ...d, description: d.description ?? "", lead: d.lead ?? null });
+export const DEFAULT_POLICY: AllocationPolicy = { enabled: true, class_models: {}, max_class: "advanced", advanced_weekly_cap_micros: null, escalation: true, max_escalations: 2 };
+const fillPolicy = (p: AllocationPolicy | undefined): AllocationPolicy => ({ ...DEFAULT_POLICY, ...p, class_models: p?.class_models ?? {}, advanced_weekly_cap_micros: p?.advanced_weekly_cap_micros ?? null });
 const fillSettings = (s: OrgSettings): OrgSettings => ({
   ...s,
   weekly_budget_micros: s.weekly_budget_micros ?? null,
   departments: s.departments.map(fillDepartment),
   week_start: s.week_start ?? "mon",
+  allocation: fillPolicy(s.allocation),
 });
 const fillWorker = (w: Worker): Worker => ({
   ...w,
   reports_to: w.reports_to ?? null,
   weekly_budget_micros: w.weekly_budget_micros ?? null,
   still_ask: w.still_ask ?? [],
+  rank: w.rank ?? null,
+  class: w.class ?? null,
+  model: w.model ?? null,
 });
 const fillFigures = (f: Figures): Figures => ({ ...f, eval: f.eval ?? null });
 const fillWorkerView = (v: WorkerView): WorkerView => ({
@@ -2493,6 +2542,53 @@ export const workerMove = (agent: string, department: string) => invoke<Worker>(
 export const workerEdit = (agent: string, fields: WorkerFields) => invoke<Worker>("worker_edit", { agent, fields }).then(fillWorker);
 export const workerFire = (agent: string) => invoke<void>("worker_fire", { agent });
 export const workforceSettingsSave = (fields: SettingsFields) => invoke<OrgSettings>("workforce_settings_save", { fields }).then(fillSettings);
+// What was spent, and how models did (ADR-0099).
+export type UsageBy = "agent" | "team" | "project" | "work" | "activity" | "model" | "provider";
+export const USAGE_BY: UsageBy[] = ["model", "agent", "team", "project", "work", "activity", "provider"];
+export type ActivityKind = "plan" | "research" | "code" | "review" | "write" | "operate" | "other";
+export type Degree = "low" | "medium" | "high";
+export interface UsageLine {
+  key: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_micros: number;
+  share: number;
+  approximate: boolean;
+}
+export interface UsageReport {
+  by: UsageBy;
+  days: number;
+  total: { calls: number; input_tokens: number; output_tokens: number; cost_micros: number; approximate: boolean };
+  rows: UsageLine[];
+}
+export interface QualityRow {
+  model: string;
+  kind: ActivityKind;
+  tasks: number;
+  first_try_ok: number;
+  rate: number;
+  escalated: number;
+  avg_cost_micros: number;
+}
+export interface Saving {
+  kind: ActivityKind;
+  complexity: Degree;
+  from: ModelClass;
+  to: ModelClass;
+  tasks: number;
+  measured: number;
+  rate: number;
+  saved_micros: number;
+}
+export interface SavingsReport {
+  days: number;
+  savings: Saving[];
+  saved_micros: number;
+}
+export const usageReport = (by: UsageBy, days: number) => invoke<UsageReport>("usage_report", { by, days });
+export const usageQuality = (days: number) => invoke<QualityRow[]>("usage_quality", { days });
+export const usageSavings = (days: number) => invoke<SavingsReport>("usage_savings", { days });
 export const workforceActivity = (limit = 100) => invoke<ActivityLine[]>("workforce_activity", { limit }).then((l) => l.map(fillActivity));
 export const workforceNotices = () => invoke<Notice[]>("workforce_notices").then((n) => n.map((x) => ({ ...x, run: x.run ?? null })));
 export const workforceMarkSeen = () => invoke<void>("workforce_mark_seen");

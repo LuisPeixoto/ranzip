@@ -2,6 +2,7 @@
 
 use ranzip_core::{AgentSlug, OrgReport, OrgSettings, Worker};
 use ranzip_workforce::import::OrgPreview;
+use ranzip_workforce::reports::{QualityRow, SavingsReport, UsageReport};
 use ranzip_workforce::{ActivityLine, NewWorker, Notice, Overview, SettingsFields, WorkerDetail, WorkerFields};
 use tauri::State;
 
@@ -113,4 +114,23 @@ pub async fn worker_report(
     prompt: Option<String>,
 ) -> Result<OrgReport, UiError> {
     state.services()?.workforce.write_report(&slug(&agent)?, prompt.as_deref()).await.map_err(text)
+}
+
+/// Where the money went, grouped by agent, team, project, work, activity, model or provider, over the last `days` days.
+#[tauri::command]
+pub async fn usage_report(state: State<'_, AppState>, by: String, days: u32) -> Result<UsageReport, UiError> {
+    let by = by.parse::<ranzip_core::UsageBy>().map_err(text)?;
+    state.services()?.reports.usage(by, days).await.map_err(text)
+}
+
+/// How each model did on each kind of work over the last `days` days.
+#[tauri::command]
+pub async fn usage_quality(state: State<'_, AppState>, days: u32) -> Result<Vec<QualityRow>, UiError> {
+    state.services()?.reports.quality(days).await.map_err(text)
+}
+
+/// Where a cheaper class has done as well as the one used, and what moving the work would have saved.
+#[tauri::command]
+pub async fn usage_savings(state: State<'_, AppState>, days: u32) -> Result<SavingsReport, UiError> {
+    state.services()?.reports.savings(days).await.map_err(text)
 }

@@ -9,6 +9,7 @@
   import { ActivityList, Badge, Button, Callout, Card, ConfirmDelete, EmptyState, EnvelopeCard, Icon, KeyValue, PageHeader, Sparkbar, Tabs } from "../../ui/index.ts";
   import ChangesDialog from "./ChangesDialog.svelte";
   import ExtendDialog from "./ExtendDialog.svelte";
+  import WorkOrganisation from "./WorkOrganisation.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
   import TakeBranchDialog from "./TakeBranchDialog.svelte";
 
@@ -159,6 +160,8 @@
                 </div>
               </div>
             {/if}
+
+            <WorkOrganisation work={item} events={work.events} now={store.now} />
 
             <ActivityList activities={item.activities} />
 
