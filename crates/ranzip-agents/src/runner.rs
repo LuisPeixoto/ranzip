@@ -310,6 +310,9 @@ pub async fn prepare(
 
     // 5. Labels: the agent's, the request's, and which version made the run.
     let mut metadata = spec.metadata.clone();
+    // What allocation decided is written only by whoever plans the run (the ask), never by an agent's own labels: escalation trusts
+    // those, and a label an author wrote must not say a model was chosen for the agent or on which class.
+    metadata.retain(|key, _| !key.starts_with("alloc."));
     metadata.extend(ask.metadata);
     metadata.remove(ranzip_core::PERSON_LABEL);
     if ask.from_person && ask.parent.is_none() {

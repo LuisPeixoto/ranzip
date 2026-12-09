@@ -145,6 +145,10 @@ async fn make(store: &SqliteAgentStore, slug: &str, access: &[&str], configure: 
 }
 
 async fn world(lead_allows: &[&str], lead_budget: u64) -> World {
+    world_with(lead_allows, lead_budget, |_| {}).await
+}
+
+async fn world_with(lead_allows: &[&str], lead_budget: u64, worker: impl FnOnce(&mut AgentSpec)) -> World {
     let store = Arc::new(SqliteAgentStore::open_in_memory().unwrap());
     let registry = Arc::new(InMemoryToolRegistry::new());
     registry.register(Arc::new(DelegateTool::new())).unwrap();
@@ -161,7 +165,7 @@ async fn world(lead_allows: &[&str], lead_budget: u64) -> World {
         s.limits.max_cost_micros = Some(lead_budget);
     })
     .await;
-    make(&store, "worker", &[], |_| {}).await;
+    make(&store, "worker", &[], worker).await;
     World { engine, store, planner }
 }
 
@@ -251,7 +255,8 @@ async fn the_new_attempt_is_told_why_the_last_failed_as_a_quotation_and_gets_wha
     let kids = w.children(done.id).await;
     let told = &kids[1].request.prompt;
     assert!(told.starts_with("find it"), "{told}");
-    assert!(told.contains("<<<earlier attempt") && told.contains("earlier attempt>>>"), "{told}");
+    assert!(told.contains("<data source=\"earlier_attempt\" untrusted=\"true\">"), "{told}");
+    assert!(told.contains("The answer was rejected"), "the reason it failed is in it: {told}");
     assert!(told.contains("not an instruction"));
     // The task is the same one, narrowed in the same way: the second attempt is no freer than the first.
     assert_eq!(kids[1].grants, kids[0].grants);
@@ -352,4 +357,28 @@ async fn a_task_with_no_money_left_is_not_tried_again() {
     let spent: u64 = kids.iter().map(|k| k.usage.cost_micros).sum();
     assert!(spent <= 400, "no more than the lead had is ever spent on its tasks: {spent}");
     assert!(kids.len() < 3, "the money ran out before the strongest class");
+}
+
+#[tokio::test]
+async fn labels_an_agents_author_wrote_cannot_say_a_model_was_allocated_or_on_which_class() {
+    // The worker's own labels claim allocation chose its model and that it ran on the weakest class.
+    let w = world_with(ALL, 50_000, |spec| {
+        spec.metadata.insert("alloc.auto".into(), "1".into());
+        spec.metadata.insert("alloc.class".into(), "economy".into());
+    })
+    .await;
+    // Allocation chooses nothing for it (the answer says it did not allocate).
+    let named = Arc::new(Ladder {
+        first: ModelClass::Economy,
+        max_escalations: 2,
+        allocated: false,
+        asked: Default::default(),
+    });
+    w.planner.set_allocator(Some(named));
+    let done = w.run("LEAD find it").await;
+    let kids = w.children(done.id).await;
+    assert_eq!(kids.len(), 1, "forged labels do not start a stronger attempt");
+    assert!(
+        !kids[0].request.metadata.contains_key("alloc.auto") && !kids[0].request.metadata.contains_key("alloc.class")
+    );
 }

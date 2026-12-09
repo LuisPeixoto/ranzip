@@ -409,6 +409,27 @@ impl Engine {
             .unwrap_or_default())
     }
 
+    /// Every attempt at every task of the call a suspended run is waiting for: the latest of each and the ones before it.
+    async fn delegated_attempts(&self, parent_id: ExecutionId) -> Result<Vec<ExecutionId>> {
+        let records = self.inner.repository.tool_calls(parent_id).await?;
+        Ok(records
+            .into_iter()
+            .find(|r| r.status == ToolCallStatus::Delegated)
+            .and_then(|record| record.result)
+            .as_ref()
+            .and_then(|result| result["delegated"].as_array())
+            .map(|list| {
+                list.iter()
+                    .flat_map(|d| match d["attempts"].as_array() {
+                        Some(all) if !all.is_empty() => all.iter().collect::<Vec<_>>(),
+                        _ => vec![&d["child"]],
+                    })
+                    .filter_map(|v| v.as_str().and_then(|s| s.parse().ok()))
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
     /// The request that repeats a finished run on `model`: the same words, the same agent version, the same permissions,
     /// workspace and limits. It is not part of a conversation and has no parent. The caller creates and starts it.
     pub async fn replay_request(
@@ -486,7 +507,8 @@ impl Engine {
         me: ExecutionId,
     ) -> Result<Borrowed> {
         let (mut left, mut lent) = (Borrowed::default(), Borrowed::default());
-        for id in self.delegated_children(parent).await? {
+        // Every attempt counts for what it borrowed, the ones that were tried again too: what they took is not there to take again.
+        for id in self.delegated_attempts(parent).await? {
             let Some(child) = self.inner.repository.get(tenant, id).await? else { continue };
             lent.tool_calls += child.borrowed.tool_calls;
             lent.tokens += child.borrowed.tokens;
@@ -597,14 +619,25 @@ impl Engine {
         for child in children.iter().chain(earlier.iter().flatten()) {
             rolled.add(&child.usage);
         }
-        // The children ran side by side, so the tree worked for as long as the longest of them, and that is time of the parent's.
-        // The attempts at one task ran one after the other.
-        let worked = children
-            .iter()
-            .enumerate()
-            .map(|(i, child)| earlier[i].iter().fold(child.active_ms, |sum, e| sum.saturating_add(e.active_ms)))
-            .max()
-            .unwrap_or(0);
+        // The children ran side by side, so the tree worked for as long as the longest of them, and that is time of the parent's. When
+        // some were tried again, that happened only after all of them had ended, so each round of attempts adds the longest in it.
+        let rounds = earlier.iter().map(Vec::len).max().unwrap_or(0) + 1;
+        let worked = (0..rounds)
+            .map(|round| {
+                children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, child)| {
+                        // The attempt of a task in this round, counted from the first; the last is the one in `children`.
+                        earlier[i].get(round).map_or_else(
+                            || if round == earlier[i].len() { child.active_ms } else { 0 },
+                            |e| e.active_ms,
+                        )
+                    })
+                    .max()
+                    .unwrap_or(0)
+            })
+            .fold(0u64, u64::saturating_add);
         if over {
             let settled = self
                 .update(parent_id, |execution, now| {
@@ -705,8 +738,13 @@ impl Engine {
         if entries.iter().zip(children).any(|(entry, child)| entry["child"].as_str() != Some(&child.id.to_string())) {
             return Ok(Escalation::Waiting);
         }
+        // The parent may have been cancelled while this waited: then nothing is made for it.
+        if repository.load(parent.id).await?.is_none_or(|p| p.state != ExecutionState::WaitingForChildren) {
+            return Ok(Escalation::Waiting);
+        }
         let root = parent.root.unwrap_or(parent.id);
-        let mut descendants = repository.descendants(&parent.tenant, root).await?.len();
+        let existing = repository.descendants(&parent.tenant, root).await?;
+        let mut made = 0usize;
         let mut ancestors = Vec::new();
         let mut next = parent.parent;
         while let Some(id) = next {
@@ -732,7 +770,10 @@ impl Engine {
                 .filter(|list: &Vec<String>| !list.is_empty())
                 .unwrap_or_else(|| vec![failed.id.to_string()]);
             let tries = (attempts.len() - 1).min(usize::from(u8::MAX)) as u8;
-            if descendants + 1 > MAX_DESCENDANTS {
+            let key = format!("{}:e{}", child_key(&parent.id.to_string(), record.call_id.0.as_str(), i), tries + 1);
+            // An attempt that an earlier try already made (found again by its key) takes no room of its own.
+            let used = existing.iter().filter(|e| e.idempotency_key.as_deref() != Some(key.as_str())).count() + made;
+            if used + 1 > MAX_DESCENDANTS {
                 stays[i] = Some(StayReason::NoRoom);
                 continue;
             }
@@ -741,13 +782,12 @@ impl Engine {
                 task: failed.request.prompt.clone(),
                 ..DelegateTask::default()
             });
-            let key = format!("{}:e{}", child_key(&parent.id.to_string(), record.call_id.0.as_str(), i), tries + 1);
             let asked = ReplanRequest {
                 context: PlanContext {
                     parent,
                     call_id: record.call_id.0.as_str(),
                     ancestors: ancestors.clone(),
-                    descendants,
+                    descendants: used,
                 },
                 task: &task,
                 index: i,
@@ -769,8 +809,15 @@ impl Engine {
                     planned.new.conversation = None;
                     planned.new.idempotency_key = Some(key.clone());
                     let model = planned.new.request.model.clone();
-                    let created = self.create(planned.new).await?;
-                    descendants += 1;
+                    // A new attempt that cannot be made leaves the task failed, as it was: the call settles with what it has.
+                    let created = match self.create(planned.new).await {
+                        Ok(created) => created,
+                        Err(error) => {
+                            tracing::warn!(execution = %failed.id, %error, "a failed task could not be started again");
+                            continue;
+                        }
+                    };
+                    made += 1;
                     events.push(self.event(
                         EventKind::ChildEscalated,
                         json!({
@@ -808,7 +855,8 @@ impl Engine {
             })
             .await;
         match done {
-            Ok(_) | Err(Error::InvalidInput(_)) => Ok(Escalation::Waiting),
+            Ok(_) => Ok(Escalation::Waiting),
+            Err(Error::InvalidInput(message)) if message == ALREADY => Ok(Escalation::Waiting),
             Err(other) => Err(other),
         }
     }
