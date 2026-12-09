@@ -56,7 +56,8 @@ impl ModelAllocator for WorkforceAllocator {
         if !policy.enabled {
             return None;
         }
-        let workers = self.org.workers(request.tenant).await.unwrap_or_default();
+        // Without the organisation the worker behind the agent is unknown, and what it prefers or is held to cannot be honoured.
+        let workers = self.org.workers(request.tenant).await.ok()?;
         let worker = workers.iter().find(|w| w.agent == *request.agent);
         let has_reports = workers.iter().any(|w| w.reports_to.as_ref() == Some(request.agent));
         let rank = worker.map_or(Rank::Specialist, |w| w.effective_rank(has_reports));
@@ -66,11 +67,12 @@ impl ModelAllocator for WorkforceAllocator {
         }
         let now = self.clock.now();
         let since = |days: i64| Timestamp(now.millis() - days * DAY_MS);
-        // A ledger that cannot be read leaves the choice to the rule alone: no record means no learning, never a refusal.
+        // Past work that cannot be read leaves the choice to the rule alone: no record means no learning, never a refusal.
         let class_stats = self.ledger.class_stats(request.tenant, since(STATS_DAYS)).await.unwrap_or_default();
         let model_stats = self.ledger.model_stats(request.tenant, since(STATS_DAYS)).await.unwrap_or_default();
+        // A week of spend that cannot be read is taken as spent, so that the cap holds rather than lifts.
         let advanced_spent =
-            self.ledger.spent(request.tenant, &Spend::Advanced, since(WEEK_DAYS)).await.unwrap_or_default();
+            self.ledger.spent(request.tenant, &Spend::Advanced, since(WEEK_DAYS)).await.unwrap_or(u64::MAX);
         let choice = allocate(&AllocationInput {
             profile: request.profile,
             rank,

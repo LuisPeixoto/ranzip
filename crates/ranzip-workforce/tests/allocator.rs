@@ -99,7 +99,7 @@ impl Rig {
                 allowed: &allowed,
                 profile,
                 at_least: None,
-                share_micros: None,
+                share_micros: Some(5_000_000),
                 key,
                 activity: None,
             })
@@ -185,9 +185,9 @@ async fn a_workers_own_model_and_class_come_before_the_rank_and_a_policy_that_is
 async fn the_week_of_advanced_spend_is_read_from_the_ledger() {
     let r = rig();
     r.hire("lead", |w| w.rank = Some(Rank::Strategic)).await;
-    r.policy(|p| p.advanced_weekly_cap_micros = Some(1_000_000)).await;
+    r.policy(|p| p.advanced_weekly_cap_micros = Some(100_000_000)).await;
     assert_eq!(r.ask("lead", plan_hard(), "k").await.unwrap().selector, "a/big");
-    r.spend_on_advanced(1_000_000).await;
+    r.spend_on_advanced(100_000_000).await;
     let after = r.ask("lead", plan_hard(), "k").await.unwrap();
     assert_ne!(after.selector, "a/big", "the week's money for advanced models is spent");
     assert!(

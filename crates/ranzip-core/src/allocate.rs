@@ -240,10 +240,13 @@ fn option_of(models: &[ModelOption], class: ModelClass) -> impl Iterator<Item = 
     models.iter().filter(move |m| m.class == class)
 }
 
+/// Whether a model's calls fit the money the task has. A model with no known price cannot be shown to fit a limited share, so it does
+/// not: its calls would be recorded as free and the limit would never stop it.
 fn fits(option: &ModelOption, share: Option<u64>) -> bool {
     match (share, option.call_cost_micros) {
         (Some(share), Some(call)) => call.saturating_mul(CALLS_PER_SHARE) <= share,
-        _ => true,
+        (Some(_), None) => false,
+        (None, _) => true,
     }
 }
 
@@ -270,9 +273,17 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
         })
         .collect();
     // The week's money for the advanced models: once it is spent they are out for every task, a retry included.
-    let advanced_blocked = policy.advanced_weekly_cap_micros.is_some_and(|cap| input.advanced_spent_micros >= cap);
+    // It is also out when the task's own share could take it past the cap, or when the share is unlimited or the price unknown: the
+    // spend of such a task could not be shown to stay under the cap.
+    let advanced_blocked = |m: &ModelOption| {
+        policy.advanced_weekly_cap_micros.is_some_and(|cap| {
+            input.advanced_spent_micros >= cap
+                || input.share_micros.is_none_or(|share| input.advanced_spent_micros.saturating_add(share) > cap)
+                || m.call_cost_micros.is_none()
+        })
+    };
     let usable =
-        |m: &ModelOption| m.class <= policy.max_class && !(advanced_blocked && m.class == ModelClass::Advanced);
+        |m: &ModelOption| m.class <= policy.max_class && !(m.class == ModelClass::Advanced && advanced_blocked(m));
     let skipped = |m: &ModelOption| {
         let (mut n, mut ok) = (0u32, 0u32);
         for s in input.model_stats.iter().filter(|s| s.selector == m.selector && s.kind == input.profile.kind) {
@@ -312,7 +323,10 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
         class = policy.max_class;
         reasons.push(Why::PolicyCap);
     }
-    if class == ModelClass::Advanced && advanced_blocked {
+    if class == ModelClass::Advanced
+        && policy.advanced_weekly_cap_micros.is_some()
+        && !models.iter().any(|m| m.class == ModelClass::Advanced && usable(m))
+    {
         class = ModelClass::Standard;
         reasons.push(Why::AdvancedBudget);
     }
@@ -601,13 +615,32 @@ mod tests {
         let c = allocate(&input(hard, Rank::Strategic, &capped, &m));
         assert_eq!(c.class, ModelClass::Standard);
         assert!(c.reasons.contains(&Why::PolicyCap));
-        let budget = AllocationPolicy { advanced_weekly_cap_micros: Some(1_000_000), ..AllocationPolicy::default() };
+        let budget = AllocationPolicy { advanced_weekly_cap_micros: Some(100_000_000), ..AllocationPolicy::default() };
         let mut i = input(hard, Rank::Strategic, &budget, &m);
+        i.share_micros = Some(10_000_000);
         assert_eq!(allocate(&i).class, ModelClass::Advanced);
-        i.advanced_spent_micros = 1_000_000;
+        // A task whose share could take the week past the cap, or whose share is not limited, is not given the expensive class.
+        i.advanced_spent_micros = 95_000_000;
         let c = allocate(&i);
         assert_eq!(c.class, ModelClass::Standard);
         assert!(c.reasons.contains(&Why::AdvancedBudget));
+        i.advanced_spent_micros = 0;
+        i.share_micros = None;
+        assert_eq!(allocate(&i).class, ModelClass::Standard, "no limit on the task, so no showing that the cap holds");
+        i.advanced_spent_micros = 100_000_000;
+        i.share_micros = Some(1_000_000);
+        assert_eq!(allocate(&i).class, ModelClass::Standard, "the week is spent");
+    }
+
+    #[test]
+    fn a_model_with_no_known_price_is_not_given_to_a_task_with_a_limited_share() {
+        let m = vec![opt("a/new", ModelClass::Standard, None), opt("a/mid", ModelClass::Standard, Some(10_000))];
+        let policy = AllocationPolicy::default();
+        let mut i = input(ActivityProfile::default(), Rank::Specialist, &policy, &m);
+        i.share_micros = Some(10_000_000);
+        assert_eq!(allocate(&i).selector, "a/mid", "its calls would be recorded as free, so no limit could stop it");
+        i.share_micros = None;
+        assert!(allocate(&i).allocated);
     }
 
     #[test]
@@ -787,6 +820,7 @@ mod tests {
         let m = vec![opt("a/tiny", ModelClass::Economy, Some(1)), opt("a/big", ModelClass::Advanced, Some(2))];
         let hard = profile(ActivityKind::Code, Degree::High, Degree::High);
         let mut i = input(hard, Rank::Specialist, &policy, &m);
+        i.share_micros = Some(500);
         i.advanced_spent_micros = 1_000;
         let c = allocate(&i);
         assert_ne!(c.selector, "a/big", "{c:?}");
@@ -796,24 +830,28 @@ mod tests {
         assert_ne!(allocate(&i).selector, "a/big");
         // Before it is spent, the same task gets the advanced model.
         i.at_least = None;
-        i.advanced_spent_micros = 999;
+        i.advanced_spent_micros = 400;
         assert_eq!(allocate(&i).selector, "a/big");
+        // And not when the task's share could take the week past the cap.
+        i.advanced_spent_micros = 999;
+        assert_ne!(allocate(&i).selector, "a/big");
     }
 
     #[test]
     fn a_worker_model_is_held_to_the_money_the_week_and_the_task_have_and_to_its_record() {
-        let policy = AllocationPolicy { advanced_weekly_cap_micros: Some(1_000), ..AllocationPolicy::default() };
+        let policy = AllocationPolicy { advanced_weekly_cap_micros: Some(100_000_000), ..AllocationPolicy::default() };
         let m = models();
         let p = profile(ActivityKind::Code, Degree::Medium, Degree::Medium);
         let mut i = input(p, Rank::Specialist, &policy, &m);
         i.worker_model = Some("a/big");
+        i.share_micros = Some(10_000_000);
         assert_eq!(allocate(&i).selector, "a/big");
-        i.advanced_spent_micros = 1_000;
+        i.advanced_spent_micros = 100_000_000;
         assert_ne!(allocate(&i).selector, "a/big", "the week's money for advanced models is spent");
         i.advanced_spent_micros = 0;
-        i.share_micros = Some(1_000);
+        i.share_micros = Some(1);
         assert_ne!(allocate(&i).selector, "a/big", "the task has no money for it");
-        i.share_micros = None;
+        i.share_micros = Some(10_000_000);
         let bad = [ModelStat { selector: "a/big".into(), kind: ActivityKind::Code, samples: 9, first_try_ok: 1 }];
         i.model_stats = &bad;
         assert_ne!(allocate(&i).selector, "a/big", "it did this kind of task badly");
