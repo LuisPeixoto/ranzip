@@ -33,6 +33,13 @@ pub struct ModelOption {
     pub call_cost_micros: Option<u64>,
 }
 
+/// Where the models that may be used come from: the router. Kept as a trait so allocation can be given to the workforce without it
+/// knowing about providers.
+pub trait ModelCatalog: Send + Sync {
+    /// The models a task could be given: connected, enabled and allowed by `allowed` (empty means any), cheapest known price first.
+    fn usable_models(&self, allowed: &[String]) -> Vec<ModelOption>;
+}
+
 /// What past work shows about a class on a kind of activity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClassStat {

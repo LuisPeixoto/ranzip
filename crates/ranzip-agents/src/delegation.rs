@@ -4,9 +4,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use ranzip_core::delegation::meta;
 use ranzip_core::{
-    Action, AgentStore, DelegateRequest, DelegateTask, DelegationPlanner, EVAL_LABEL, Execution, Grants, Limits,
-    MAX_DEPTH, Permission, PlanContext, PlannedChild, workspace_grant,
+    Action, AgentStore, AllocationRequest, DelegateRequest, DelegateTask, DelegationPlanner, EVAL_LABEL, Execution,
+    Grants, Limits, MAX_DEPTH, ModelAllocator, Permission, PlanContext, PlannedChild, child_key, model_allowed,
+    shared_models, workspace_grant,
 };
 use serde_json::json;
 
@@ -16,12 +18,70 @@ use crate::runner::{AgentAsk, ModelResolver, RunnerError, prepare};
 pub struct AgentPlanner {
     store: Arc<dyn AgentStore>,
     resolver: Arc<dyn ModelResolver>,
+    /// Chooses the model of each child (ADR-0098). Given after both this planner and the workforce exist; with none, every child uses
+    /// its agent's own model, as before.
+    allocator: parking_lot::RwLock<Option<Arc<dyn ModelAllocator>>>,
 }
 
 impl AgentPlanner {
     /// A planner that finds agents in `store` and resolves models with `resolver`.
     pub fn new(store: Arc<dyn AgentStore>, resolver: Arc<dyn ModelResolver>) -> Self {
-        Self { store, resolver }
+        Self { store, resolver, allocator: parking_lot::RwLock::new(None) }
+    }
+
+    /// Let `allocator` choose the model of the children this planner makes. Replaces the one given before, if any.
+    pub fn set_allocator(&self, allocator: Option<Arc<dyn ModelAllocator>>) {
+        *self.allocator.write() = allocator;
+    }
+
+    /// The model for one child, when the allocator has a better one than the agent's own, with the metadata that says why. The choice
+    /// is only kept when every model its name can resolve to is one the agent and the run that asked both allow: allocation narrows,
+    /// it never widens.
+    async fn allocate(
+        &self,
+        tenant: &ranzip_core::TenantId,
+        slug: &ranzip_core::AgentSlug,
+        agent_default: &str,
+        agent_allowed: &[String],
+        parent: &Execution,
+        task: &DelegateTask,
+        share_micros: Option<u64>,
+        key: &str,
+    ) -> Option<(String, std::collections::BTreeMap<String, String>)> {
+        let allocator = self.allocator.read().clone()?;
+        let above: Vec<String> =
+            parent.agent.as_ref().map(|a| a.allowed_models.clone()).unwrap_or_else(|| vec!["*".to_string()]);
+        let allowed = shared_models(agent_allowed, &above);
+        if allowed.is_empty() {
+            return None;
+        }
+        let activity =
+            task.activity.as_deref().or_else(|| parent.request.metadata.get(meta::ACTIVITY).map(String::as_str));
+        let choice = allocator
+            .allocate(&AllocationRequest {
+                tenant,
+                agent: slug,
+                agent_default,
+                allowed: &allowed,
+                profile: task.profile(),
+                at_least: None,
+                share_micros,
+                key,
+                activity,
+            })
+            .await
+            .filter(|c| c.allocated)?;
+        // Every model the name can fall back to must be one both lists allow.
+        let candidates = self.resolver.candidates(&choice.selector).ok()?;
+        if candidates.is_empty() || candidates.iter().any(|(p, n)| !model_allowed(&allowed, p.as_deref(), n)) {
+            return None;
+        }
+        let mut metadata = std::collections::BTreeMap::new();
+        metadata.insert(meta::ALLOCATED.to_string(), "1".to_string());
+        metadata.insert(meta::CLASS.to_string(), choice.class.as_str().to_string());
+        metadata
+            .insert(meta::REASONS.to_string(), choice.reasons.iter().map(|w| w.code()).collect::<Vec<_>>().join(","));
+        Some((choice.selector, metadata))
     }
 }
 
@@ -139,7 +199,7 @@ impl DelegationPlanner for AgentPlanner {
         chain.extend(context.ancestors.iter().filter_map(|e| e.agent.as_ref()).map(|a| a.slug.to_string()));
 
         let mut planned = Vec::with_capacity(request.tasks.len());
-        for (task, limits) in request.tasks.iter().zip(limits) {
+        for (index, (task, limits)) in request.tasks.iter().zip(limits).enumerate() {
             let slug = task.agent.trim();
             let may = parent.grants.allows(&Permission::new(Action::Execute, format!("agent:{slug}")));
             if !may {
@@ -195,12 +255,49 @@ impl DelegationPlanner for AgentPlanner {
             if let Some(by) = &parent.agent {
                 metadata.insert("delegated_by".to_string(), by.slug.to_string());
             }
+            // What the delegating agent said about the task, and where the piece of work it belongs to is, go down with it so that the
+            // ledger can count what it cost and how it turned out.
+            for (key, value) in [
+                (meta::KIND, task.kind.map(|k| k.to_string())),
+                (meta::COMPLEXITY, task.complexity.map(|d| d.to_string())),
+                (meta::RISK, task.risk.map(|d| d.to_string())),
+                (meta::ACTIVITY, task.activity.clone()),
+            ] {
+                if let Some(value) = value {
+                    metadata.insert(key.to_string(), value);
+                }
+            }
+            for key in [meta::WORK, meta::PROJECT, meta::ACTIVITY] {
+                if let Some(value) = parent.request.metadata.get(key)
+                    && !metadata.contains_key(key)
+                {
+                    metadata.insert(key.to_string(), value.clone());
+                }
+            }
+            let slug_parsed = parsed.clone();
+            let own_key = child_key(&parent.id.to_string(), context.call_id, index);
+            let chosen = self
+                .allocate(
+                    tenant,
+                    &slug_parsed,
+                    &model,
+                    &version.spec.models.allowed,
+                    parent,
+                    task,
+                    limits.max_cost_micros,
+                    &own_key,
+                )
+                .await;
+            if let Some((_, extra)) = &chosen {
+                metadata.extend(extra.clone());
+            }
             // An evaluation's label is inherited, so a sub-run is never recorded as past work either.
             if let Some(label) = parent.request.metadata.get(EVAL_LABEL) {
                 metadata.insert(EVAL_LABEL.to_string(), label.clone());
             }
             let ask = AgentAsk {
                 prompt: task.task.clone(),
+                model: chosen.map(|(selector, _)| selector),
                 input: handoff(task),
                 // The parent's grants, memory and limits only narrow what the child agent has.
                 narrow: Some(parent.grants.clone()),

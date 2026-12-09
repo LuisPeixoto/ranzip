@@ -55,8 +55,8 @@ pub use agent::{
 };
 pub use agent_permissions::{AgentPermissions, MAX_PERMISSION_PATTERNS, PermissionLevel, lists_tool};
 pub use allocate::{
-    AllocationInput, Choice, ClassStat, EXPLORE_PERCENT, Escalation, MIN_STAT_SAMPLES, ModelOption, ModelStat,
-    StayReason, Why, allocate, decide as decide_escalation, is_capability_failure,
+    AllocationInput, Choice, ClassStat, EXPLORE_PERCENT, Escalation, MIN_STAT_SAMPLES, ModelCatalog, ModelOption,
+    ModelStat, StayReason, Why, allocate, decide as decide_escalation, is_capability_failure,
 };
 pub use allocation::{
     ActivityKind, ActivityProfile, AllocationPolicy, Degree, MAX_CLASS_MODELS, MAX_ESCALATIONS, MAX_STRUCTURE_MEMBERS,

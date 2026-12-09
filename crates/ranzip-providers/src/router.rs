@@ -692,3 +692,9 @@ impl ModelGateway for Router {
         })
     }
 }
+
+impl ranzip_core::ModelCatalog for Router {
+    fn usable_models(&self, allowed: &[String]) -> Vec<ranzip_core::ModelOption> {
+        Router::usable_models(self, allowed)
+    }
+}
