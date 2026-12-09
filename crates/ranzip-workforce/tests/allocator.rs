@@ -102,6 +102,8 @@ impl Rig {
                 share_micros: Some(5_000_000),
                 key,
                 activity: None,
+                rank: None,
+                structure_class: None,
             })
             .await
     }

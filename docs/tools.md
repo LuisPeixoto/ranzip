@@ -72,6 +72,7 @@ They exist to prove the architecture. Use `ranzip tools` to list them.
 | `work.ask` | Asks the person a question and ends the round; the next round starts with the answer. The answer is a person's, never the model's | for the coordinator of a work only |
 | `work.deliver` | Hands over the work: a summary and the `call_id`s of the commands that prove it. The service checks that they are commands of this round that exited 0, and works out the diff itself | for the coordinator of a work only |
 | `work.lesson` | Proposes a lesson for later work. It waits for a person's review in Memory | for the coordinator of a work only |
+| `work.organise` | Arranges the agents of the work: each one's rank, class of model, who it reports to and what it is responsible for. Only agents the envelope names; it changes which model is chosen from the next round on, never what anyone may do | for the coordinator of a work only |
 | `git.status`, `git.diff`, `git.log` | The repository of the workspace: branch, changed files, diff, latest commits | read-only |
 | `git.branch`, `git.commit` | Creates or switches a branch; commits the named files | **asks first** |
 | `git.push` | Sends one commit to a configured remote, never forced | **asks a person** |

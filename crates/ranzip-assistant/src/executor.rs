@@ -778,6 +778,7 @@ impl Executor {
                         envelope: envelope.clone(),
                         approved_by: by,
                         repository: repository.as_ref().map(std::path::PathBuf::from),
+                        structure: None,
                     })
                     .await
                     .map_err(said)?;

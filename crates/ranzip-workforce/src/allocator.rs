@@ -60,7 +60,8 @@ impl ModelAllocator for WorkforceAllocator {
         let workers = self.org.workers(request.tenant).await.ok()?;
         let worker = workers.iter().find(|w| w.agent == *request.agent);
         let has_reports = workers.iter().any(|w| w.reports_to.as_ref() == Some(request.agent));
-        let rank = worker.map_or(Rank::Specialist, |w| w.effective_rank(has_reports));
+        // The rank in this piece of work, when it has one, is the more specific.
+        let rank = request.rank.or_else(|| worker.map(|w| w.effective_rank(has_reports))).unwrap_or(Rank::Specialist);
         let models = self.catalog.usable_models(request.allowed);
         if models.is_empty() {
             return None;
@@ -78,7 +79,7 @@ impl ModelAllocator for WorkforceAllocator {
             rank,
             worker_class: worker.and_then(|w| w.class),
             worker_model: worker.and_then(|w| w.model.as_deref()),
-            structure_class: None,
+            structure_class: request.structure_class,
             agent_default: request.agent_default,
             policy: &policy,
             models: &models,

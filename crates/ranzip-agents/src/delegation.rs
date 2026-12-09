@@ -59,6 +59,13 @@ impl AgentPlanner {
         }
         let activity =
             task.activity.as_deref().or_else(|| parent.request.metadata.get(meta::ACTIVITY).map(String::as_str));
+        // What the structure of the work says about this agent, when the run is a piece of work or below one: its rank there, and the
+        // class somebody set for it, if anybody did.
+        let member = parent
+            .request
+            .metadata
+            .get(meta::STRUCTURE)
+            .and_then(|line| ranzip_core::Structure::decode_lines(line).get(slug.as_str()).copied());
         let choice = allocator
             .allocate(&AllocationRequest {
                 tenant,
@@ -70,6 +77,8 @@ impl AgentPlanner {
                 share_micros,
                 key,
                 activity,
+                rank: member.map(|m| m.rank),
+                structure_class: member.and_then(|m| m.class),
             })
             .await
             .filter(|c| c.allocated)?;
@@ -374,7 +383,7 @@ impl AgentPlanner {
                     metadata.insert(key.to_string(), value);
                 }
             }
-            for key in [meta::WORK, meta::PROJECT, meta::ACTIVITY] {
+            for key in [meta::WORK, meta::PROJECT, meta::ACTIVITY, meta::STRUCTURE] {
                 if let Some(value) = parent.request.metadata.get(key)
                     && !metadata.contains_key(key)
                 {

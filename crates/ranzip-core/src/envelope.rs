@@ -69,6 +69,7 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "work.ask",
     "work.deliver",
     "work.lesson",
+    "work.organise",
 ];
 
 /// The tools an envelope never lets run without asking, whatever the tool says about itself: everything that sends something out of the

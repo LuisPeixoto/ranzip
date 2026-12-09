@@ -39,6 +39,7 @@ pub mod scratch;
 pub mod secret;
 pub mod settings;
 pub mod state;
+pub mod structure;
 pub mod time;
 pub mod tokens;
 pub mod tool;
@@ -143,6 +144,7 @@ pub use settings::{
     SettingsCell, SettingsStore, TelemetrySettings, WorkflowErase,
 };
 pub use state::{ExecutionState, InvalidTransition, Trigger, transition};
+pub use structure::{Balance as StructureBalance, MemberLine, Organisation};
 pub use time::{Clock, ManualClock, SystemClock, Timestamp};
 pub use tokens::{Calibration, InMemoryCalibration, NoCalibration, TokenCalibration, TokenSample};
 pub use tool::{
