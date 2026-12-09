@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-09
+
 Phase 21: a hierarchical workforce and intelligent model allocation. Workers have a rank, delegated work gets the class of model it needs, a task that
 fails for want of capability is tried again on a stronger model, and what each model costs and how well it does is kept and reported.
 
