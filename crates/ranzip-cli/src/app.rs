@@ -185,13 +185,14 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     }
     let settings = SettingsCell::new(saved);
     let kept_settings = settings.clone();
+    let planner = hub.planner(router.clone());
     let engine = stack
         .install(
             Engine::builder(repository, gateway)
                 .tools(registry)
                 // A call to a tool of a server that is still connecting waits for it.
                 .arrivals(Arc::new(hub.manager.clone()))
-                .delegation(hub.planner(router.clone()))
+                .delegation(planner.clone())
                 .calibration(calibration.clone())
                 .settings(settings)
                 .config(config),
@@ -209,6 +210,10 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     let workforce =
         ranzip_workforce::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone(), &projects)?;
     let work = ranzip_work::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone())?;
+    // Delegated work gets the model that is enough for it, within the lists of whoever asked (ADR-0098).
+    let allocator = ranzip_workforce::runtime::allocator(home, router.clone())?;
+    planner.set_allocator(Some(allocator.clone()));
+    workforce.set_allocator(Some(allocator));
     // What work learns waits in memory for a person, and what a person approved is offered to later work.
     work.set_lessons(Arc::new(ranzip_work::MemoryLessons::new(
         memory.clone(),

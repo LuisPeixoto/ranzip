@@ -12,6 +12,7 @@ use ranzip_core::{
     Role, TenantId, Timestamp, Tool, ToolAnnotations, ToolCallId, ToolCallRequest, ToolContext, ToolError,
     ToolRegistry, ToolSpec, Usage,
 };
+use ranzip_core::{ActivityProfile, AllocationRequest, Choice, ModelAllocator, ModelClass, Why};
 use ranzip_runtime::{Engine, EngineConfig, InMemoryToolRegistry, MemoryRepository};
 use ranzip_store::SqliteAgentStore;
 use serde_json::{Value, json};
@@ -80,6 +81,16 @@ impl ModelGateway for ByPrompt {
         if prompt == "EVIL" {
             return Ok(say(&request, HOSTILE_ANSWER.to_string()));
         }
+        if prompt.starts_with("PROFILE") {
+            return Ok(match result {
+                Some(_) => say(&request, "profiled".into()),
+                None => call(
+                    &request,
+                    "agents.delegate",
+                    json!({"tasks": [{"agent": "researcher", "task": "look", "kind": "code", "complexity": "high", "risk": "low", "activity": "act-1"}]}),
+                ),
+            });
+        }
         if prompt.starts_with("NARROW") {
             return Ok(match result {
                 Some(_) => say(&request, "narrowed".into()),
@@ -145,6 +156,7 @@ impl ModelGateway for ByPrompt {
 struct World {
     engine: Engine,
     store: Arc<SqliteAgentStore>,
+    planner: Arc<AgentPlanner>,
 }
 
 fn tenant() -> TenantId {
@@ -171,10 +183,10 @@ async fn world() -> World {
     let config = EngineConfig { workers: 3, lease_ttl_ms: 1_000, ..EngineConfig::default() };
     let engine = Engine::builder(Arc::new(MemoryRepository::new()), Arc::new(ByPrompt))
         .tools(registry)
-        .delegation(planner)
+        .delegation(planner.clone())
         .config(config)
         .build();
-    World { engine, store }
+    World { engine, store, planner }
 }
 
 impl World {
@@ -821,4 +833,130 @@ async fn a_run_is_refused_with_an_envelope_that_could_not_be_approved() {
     let new = w.ask("lead", AgentAsk { prompt: "hello".into(), envelope: Some(bad), ..AgentAsk::default() }).await;
     let refused = w.engine.create(new).await.unwrap_err();
     assert!(refused.to_string().contains("reaches outside the work"), "{refused}");
+}
+
+/// An allocator that gives every task the same answer and remembers what it was asked.
+struct Fixed {
+    answer: Option<Choice>,
+    asked: parking_lot::Mutex<Vec<(String, ActivityProfile, Option<String>, Vec<String>, Option<u64>)>>,
+}
+
+impl Fixed {
+    fn new(selector: &str, allocated: bool) -> Arc<Self> {
+        Arc::new(Self {
+            answer: Some(Choice {
+                selector: selector.into(),
+                class: ModelClass::Advanced,
+                reasons: vec![Why::WorkerClass],
+                allocated,
+            }),
+            asked: Default::default(),
+        })
+    }
+}
+
+#[async_trait]
+impl ModelAllocator for Fixed {
+    async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice> {
+        self.asked.lock().push((
+            request.agent.to_string(),
+            request.profile,
+            request.activity.map(str::to_string),
+            request.allowed.to_vec(),
+            request.share_micros,
+        ));
+        self.answer.clone()
+    }
+}
+
+fn child(tree: &[ranzip_core::Execution]) -> &ranzip_core::Execution {
+    tree.iter().find(|e| e.parent.is_some()).expect("a child")
+}
+
+#[tokio::test]
+async fn an_allocated_model_is_used_by_the_child_and_the_reasons_are_recorded_with_it() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher"], |s| {
+        s.models.allowed = vec!["demo".into(), "big/*".into()];
+        s.limits.max_cost_micros = Some(10_000);
+    })
+    .await;
+    make(&w.store, "researcher", &[], |_| {}).await;
+    let allocator = Fixed::new("big/smart", true);
+    w.planner.set_allocator(Some(allocator.clone()));
+    let done = w.run("lead", "PROFILE").await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let tree = w.tree(done.id).await;
+    let kid = child(&tree);
+    assert_eq!(kid.request.model, "big/smart");
+    let meta = &kid.request.metadata;
+    assert_eq!(meta.get("alloc.auto").map(String::as_str), Some("1"));
+    assert_eq!(meta.get("alloc.class").map(String::as_str), Some("advanced"));
+    assert_eq!(meta.get("alloc.reasons").map(String::as_str), Some("worker_class"));
+    assert_eq!(meta.get("alloc.kind").map(String::as_str), Some("code"));
+    assert_eq!(meta.get("alloc.complexity").map(String::as_str), Some("high"));
+    assert_eq!(meta.get("alloc.risk").map(String::as_str), Some("low"));
+    assert_eq!(meta.get("alloc.activity").map(String::as_str), Some("act-1"));
+    // The allocator was told what the delegating agent said, who would do it, what both lists allow and how much money it has.
+    let asked = allocator.asked.lock();
+    assert_eq!(asked.len(), 1);
+    let (agent, profile, activity, allowed, share) = &asked[0];
+    assert_eq!(agent, "researcher");
+    assert_eq!(
+        (profile.kind, profile.complexity, profile.risk),
+        (ranzip_core::ActivityKind::Code, ranzip_core::Degree::High, ranzip_core::Degree::Low)
+    );
+    assert_eq!(activity.as_deref(), Some("act-1"));
+    assert!(allowed.iter().any(|p| p == "big/*"), "{allowed:?}");
+    assert!(share.is_some(), "the share the child has is given");
+}
+
+#[tokio::test]
+async fn a_model_the_run_above_does_not_allow_is_never_used_whatever_the_allocator_says() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher"], |s| s.models.allowed = vec!["demo".into()]).await;
+    make(&w.store, "researcher", &[], |_| {}).await;
+    w.planner.set_allocator(Some(Fixed::new("anthropic/the-most-expensive", true)));
+    let done = w.run("lead", "PROFILE").await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let tree = w.tree(done.id).await;
+    let kid = child(&tree);
+    assert_eq!(kid.request.model, "demo", "the agent's own model, nothing refused and nothing widened");
+    assert!(!kid.request.metadata.contains_key("alloc.auto") && !kid.request.metadata.contains_key("alloc.class"));
+    // What the delegating agent said is still kept, for what it says about the task.
+    assert_eq!(kid.request.metadata.get("alloc.kind").map(String::as_str), Some("code"));
+}
+
+#[tokio::test]
+async fn an_answer_that_is_not_an_allocation_and_no_allocator_leave_the_agents_own_model() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher"], |s| s.models.allowed = vec!["demo".into(), "big/*".into()]).await;
+    make(&w.store, "researcher", &[], |_| {}).await;
+    let unset = w.run("lead", "PROFILE").await;
+    assert_eq!(child(&w.tree(unset.id).await).request.model, "demo");
+    w.planner.set_allocator(Some(Fixed::new("big/smart", false)));
+    let off = w.run("lead", "PROFILE").await;
+    let tree = w.tree(off.id).await;
+    assert_eq!(child(&tree).request.model, "demo");
+    assert!(!child(&tree).request.metadata.contains_key("alloc.auto"));
+    w.planner.set_allocator(None);
+    let again = w.run("lead", "PROFILE").await;
+    assert_eq!(child(&w.tree(again.id).await).request.model, "demo");
+}
+
+#[tokio::test]
+async fn the_models_of_the_agent_and_the_run_above_bound_what_the_allocator_may_choose_from() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher"], |s| {
+        s.models.allowed = vec!["demo".into(), "big/*".into(), "small/*".into()]
+    })
+    .await;
+    make(&w.store, "researcher", &[], |s| s.models.allowed = vec!["demo".into(), "big/smart".into()]).await;
+    let allocator = Fixed::new("big/smart", true);
+    w.planner.set_allocator(Some(allocator.clone()));
+    let done = w.run("lead", "PROFILE").await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    let mut allowed = allocator.asked.lock()[0].3.clone();
+    allowed.sort();
+    assert_eq!(allowed, ["big/smart", "demo"], "only what both allow");
 }

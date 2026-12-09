@@ -242,13 +242,14 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         Arc::new(ranzip_core::SystemClock),
         stop_background.clone(),
     );
+    let planner = hub.planner(router.clone());
     let engine = memory
         .install(
             Engine::builder(repository, gateway)
                 .tools(registry)
                 // A run that resumes while a server is still connecting waits for its tool.
                 .arrivals(Arc::new(hub.manager.clone()))
-                .delegation(hub.planner(router.clone()))
+                .delegation(planner.clone())
                 .calibration(calibration.clone())
                 .settings(app_settings.clone())
                 .config(config),
@@ -287,6 +288,10 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     .map_err(ui)?;
     let work =
         ranzip_work::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone()).map_err(ui)?;
+    // Delegated work gets the model that is enough for it, within the lists of whoever asked (ADR-0098).
+    let allocator = ranzip_workforce::runtime::allocator(home, router.clone()).map_err(ui)?;
+    planner.set_allocator(Some(allocator.clone()));
+    workforce.set_allocator(Some(allocator));
     // What work learns waits in memory for a person, and what a person approved is offered to later work.
     work.set_lessons(Arc::new(ranzip_work::MemoryLessons::new(
         memory_store.clone(),
