@@ -9,6 +9,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 use crate::agent::AgentSlug;
+use crate::allocation::{AllocationPolicy, ModelClass, Rank, check_selector};
 use crate::autonomy::AutonomyLevel;
 use crate::error::{Error, Result};
 use crate::ids::{ExecutionId, OrgReportId, TenantId};
@@ -135,6 +136,15 @@ pub struct Worker {
     /// Its plan and report schedule (used by managers).
     #[serde(default)]
     pub schedule: WorkerSchedule,
+    /// How much responsibility it carries. When absent it is derived: a worker others report to is strategic, any other a specialist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank: Option<Rank>,
+    /// The class of model it works with, when it differs from its rank's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<ModelClass>,
+    /// A model it prefers, which must be one its agent allows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     /// Goes up with every write, for optimistic writes. The store sets it.
     #[serde(default)]
     pub revision: u64,
@@ -166,6 +176,9 @@ impl Worker {
             task_time_ms: DEFAULT_TASK_TIME_MS,
             still_ask: Vec::new(),
             schedule: WorkerSchedule::default(),
+            rank: None,
+            class: None,
+            model: None,
             revision: 0,
             hired_at: now,
             updated_at: now,
@@ -204,7 +217,21 @@ impl Worker {
         if self.reports_to.as_ref() == Some(&self.agent) {
             return Err(invalid("A worker cannot report to itself."));
         }
+        if let Some(model) = &self.model {
+            check_selector(model)?;
+        }
         Ok(())
+    }
+
+    /// Its rank: the one it was given, or strategic when others report to it and a specialist when not. `has_reports` says whether
+    /// anybody reports to it.
+    pub fn effective_rank(&self, has_reports: bool) -> Rank {
+        self.rank.unwrap_or(if has_reports { Rank::Strategic } else { Rank::Specialist })
+    }
+
+    /// The class of model it works with: its own, or its rank's.
+    pub fn effective_class(&self, has_reports: bool) -> ModelClass {
+        self.class.unwrap_or_else(|| self.effective_rank(has_reports).class())
     }
 }
 
@@ -225,6 +252,9 @@ pub struct OrgSettings {
     /// The day a week of budgets and spend starts.
     #[serde(default, skip_serializing_if = "Day::is_monday")]
     pub week_start: Day,
+    /// How models are chosen for the work of the organisation (ADR-0098).
+    #[serde(default, skip_serializing_if = "AllocationPolicy::is_default")]
+    pub allocation: AllocationPolicy,
 }
 
 impl Default for OrgSettings {
@@ -246,6 +276,7 @@ impl Default for OrgSettings {
             ],
             seen_until: None,
             week_start: Day::Mon,
+            allocation: AllocationPolicy::default(),
         }
     }
 }
@@ -259,6 +290,7 @@ impl OrgSettings {
         if self.departments.len() > MAX_DEPARTMENTS {
             return Err(invalid(format!("There are {MAX_DEPARTMENTS} departments at most.")));
         }
+        self.allocation.validate()?;
         let mut seen = BTreeSet::new();
         for d in &self.departments {
             if AgentSlug::new(d.slug.clone()).is_err() {
@@ -567,6 +599,45 @@ mod tests {
 
     fn message(result: Result<()>) -> String {
         result.unwrap_err().to_string()
+    }
+
+    #[test]
+    fn a_worker_written_before_ranks_opens_with_none_and_its_rank_is_derived() {
+        let old = r#"{"tenant":"local","agent":"forge","role":"Dev","department":"engineering","autonomy":"ask","task_time_ms":7200000,"hired_at":1,"updated_at":1}"#;
+        let w: Worker = serde_json::from_str(old).unwrap();
+        assert_eq!((w.rank, w.class, w.model.clone()), (None, None, None));
+        assert_eq!(w.effective_rank(false), crate::allocation::Rank::Specialist);
+        assert_eq!(w.effective_rank(true), crate::allocation::Rank::Strategic);
+        assert_eq!(w.effective_class(true), crate::allocation::ModelClass::Advanced);
+        assert_eq!(w.effective_class(false), crate::allocation::ModelClass::Standard);
+        let text = serde_json::to_string(&w).unwrap();
+        assert!(!text.contains("rank") && !text.contains("class") && !text.contains("model"), "{text}");
+    }
+
+    #[test]
+    fn a_rank_and_a_class_given_win_over_the_derived_ones_and_a_model_must_be_well_formed() {
+        let mut w = worker("forge", "engineering", None, AutonomyLevel::Ask, None);
+        w.rank = Some(crate::allocation::Rank::Operational);
+        assert_eq!(w.effective_class(true), crate::allocation::ModelClass::Economy);
+        w.class = Some(crate::allocation::ModelClass::Advanced);
+        assert_eq!(w.effective_class(false), crate::allocation::ModelClass::Advanced);
+        w.model = Some("anthropic/claude-haiku-5-5".into());
+        w.validate().unwrap();
+        w.model = Some("two words".into());
+        assert!(w.validate().is_err());
+        w.model = Some(String::new());
+        assert!(w.validate().is_err());
+    }
+
+    #[test]
+    fn the_settings_keep_a_default_policy_out_of_the_record_and_refuse_a_bad_one() {
+        let json = serde_json::to_string(&OrgSettings::default()).unwrap();
+        assert!(!json.contains("allocation"), "{json}");
+        let again: OrgSettings = serde_json::from_str(&json).unwrap();
+        assert!(again.allocation.is_default());
+        let mut bad = OrgSettings::default();
+        bad.allocation.advanced_weekly_cap_micros = Some(0);
+        assert!(validate_org(&bad, &[]).is_err());
     }
 
     #[test]
