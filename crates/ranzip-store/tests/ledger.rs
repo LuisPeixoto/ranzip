@@ -273,3 +273,100 @@ async fn compacting_a_run_keeps_its_ledger_and_deleting_it_takes_it() {
         }
     }
 }
+
+#[tokio::test]
+async fn what_a_run_says_about_itself_is_checked_before_the_ledger_keeps_it() {
+    let d = db();
+    let boss = d.make("boss", None, &[], 10).await;
+    let huge = "w".repeat(10_000);
+    let hostile: Vec<(&str, &str)> = vec![
+        ("work", huge.as_str()),
+        ("project", "has space; DROP TABLE"),
+        (meta::ACTIVITY, "ok-id_1.2:3"),
+        (meta::CLASS, "ADVANCED"),
+        (meta::KIND, "Code"),
+        (meta::COMPLEXITY, "enormous"),
+        (meta::RISK, "Low"),
+        (meta::TRIES, "9223372036854775807"),
+        (meta::ESCALATED_FROM, "<script>"),
+    ];
+    let kid = d.make("kid", Some((boss.id, boss.id)), &hostile, 11).await;
+    let kid = d.respond(&kid, "big/smart", 5, 12).await;
+    d.end(&kid, S::Completed, None, 13).await;
+
+    let tree = d.ledger.assignments(&tenant(), boss.id).await.unwrap();
+    let a = &tree[0];
+    assert_eq!((a.kind.as_deref(), a.complexity.as_deref(), a.risk.as_deref()), (Some("code"), None, Some("low")));
+    assert_eq!(a.class.as_deref(), Some("advanced"), "a word is written the way the enumeration writes it");
+    assert_eq!((a.attempt, a.escalated_from.as_deref()), (1001, None), "a count is bounded and an id must be an id");
+    let by_work = d.ledger.usage(&tenant(), &UsageQuery::new(UsageBy::Work, since(0))).await.unwrap();
+    assert_eq!(by_work[0].key, "", "a work id that is not an id is not kept");
+    let by_project = d.ledger.usage(&tenant(), &UsageQuery::new(UsageBy::Project, since(0))).await.unwrap();
+    assert_eq!(by_project[0].key, "");
+    let by_activity = d.ledger.usage(&tenant(), &UsageQuery::new(UsageBy::Activity, since(0))).await.unwrap();
+    assert_eq!(by_activity[0].key, "ok-id_1.2:3");
+}
+
+#[tokio::test]
+async fn a_persons_erase_takes_what_a_run_was_for_and_keeps_its_numbers() {
+    let d = db();
+    let boss = d.make("boss", None, &[("work", "w1")], 10).await;
+    let kid_meta = [("work", "w1"), (meta::ACTIVITY, "a1"), (meta::KIND, "code"), (meta::CLASS, "economy")];
+    let kid = d.make("kid", Some((boss.id, boss.id)), &kid_meta, 11).await;
+    let kid = d.respond(&kid, "big/cheap", 40, 12).await;
+    d.end(&kid, S::Completed, None, 13).await;
+    d.end(&boss, S::Completed, None, 14).await;
+    SqliteRetention::open(&d.path()).unwrap().erase(&tenant(), &[boss.id]).await.unwrap();
+
+    let works = d.ledger.usage(&tenant(), &UsageQuery::new(UsageBy::Work, since(0))).await.unwrap();
+    assert_eq!(
+        works.iter().map(|r| (r.key.as_str(), r.cost_micros)).collect::<Vec<_>>(),
+        [("", 40)],
+        "spend does not move"
+    );
+    let tree = d.ledger.assignments(&tenant(), boss.id).await.unwrap();
+    assert_eq!(tree.len(), 1);
+    assert_eq!((tree[0].kind.clone(), tree[0].escalated_from.clone(), tree[0].cost_micros), (None, None, 40));
+    assert!(
+        d.ledger.class_stats(&tenant(), since(0)).await.unwrap().is_empty(),
+        "what it was for is gone, so it teaches nothing"
+    );
+}
+
+#[tokio::test]
+async fn running_out_of_money_or_time_and_a_retry_with_no_count_are_not_evidence_about_a_class() {
+    let d = db();
+    let boss = d.make("boss", None, &[], 10).await;
+    let tagged = |extra: &[(&'static str, &'static str)]| {
+        let mut all = vec![(meta::CLASS, "economy"), (meta::KIND, "code"), (meta::COMPLEXITY, "low")];
+        all.extend_from_slice(extra);
+        all
+    };
+    let limit = |kind: ranzip_core::LimitKind| {
+        let mut f = Failure::new(FailureKind::LimitExceeded, "A limit was reached.");
+        f.limit = Some(kind);
+        f
+    };
+    let run = |extra: Vec<(&'static str, &'static str)>, failure: Option<Failure>| {
+        let (d, boss) = (&d, boss.id);
+        async move {
+            let child = d.make("kid", Some((boss, boss)), &extra, 11).await;
+            let mut next = child.clone();
+            next.state = if failure.is_some() { S::Failed } else { S::Completed };
+            next.failure = failure;
+            d.repo.commit(Commit::new(next, child.version)).await.unwrap();
+        }
+    };
+    run(tagged(&[]), Some(limit(ranzip_core::LimitKind::Iterations))).await;
+    run(tagged(&[]), Some(limit(ranzip_core::LimitKind::ToolCalls))).await;
+    run(tagged(&[]), Some(limit(ranzip_core::LimitKind::Cost))).await;
+    run(tagged(&[]), Some(limit(ranzip_core::LimitKind::ActiveTime))).await;
+    // A retry that says where it came from but not how many times it was tried is still a retry.
+    run(tagged(&[(meta::ESCALATED_FROM, "earlier")]), None).await;
+    let stats = d.ledger.class_stats(&tenant(), since(0)).await.unwrap();
+    assert_eq!(
+        (stats[0].samples, stats[0].first_try_ok),
+        (2, 0),
+        "only the two limits a stronger model could change: {stats:?}"
+    );
+}

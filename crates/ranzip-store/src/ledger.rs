@@ -22,8 +22,40 @@ const MOST_ROWS: usize = 500;
 /// The most assignments one tree returns.
 const MOST_ASSIGNMENTS: usize = 500;
 
-fn text(execution: &Execution, key: &str) -> Option<String> {
-    execution.request.metadata.get(key).filter(|v| !v.is_empty()).cloned()
+/// The most characters of an id kept in the ledger.
+const MAX_ID: usize = 128;
+
+/// A value that is an id (letters, digits, dashes, dots, colons and underscores, not too long), or nothing. Run metadata can be set by
+/// whoever starts a run, so what the ledger keeps from it is checked here and never trusted.
+fn ident(value: &str) -> Option<String> {
+    (!value.is_empty()
+        && value.chars().count() <= MAX_ID
+        && value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':')))
+    .then(|| value.to_string())
+}
+
+/// A model's name as the router writes it, or nothing.
+fn selector(value: &str) -> Option<String> {
+    (!value.is_empty()
+        && value.chars().count() <= 2 * MAX_ID
+        && value.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':' | '/' | '@' | '+')))
+    .then(|| value.to_string())
+}
+
+/// An id out of the run's metadata.
+fn id_of(execution: &Execution, key: &str) -> Option<String> {
+    execution.request.metadata.get(key).and_then(|v| ident(v))
+}
+
+/// A word out of the run's metadata that must be one of an enumeration, written the way the enumeration writes it, so that `Low` and
+/// `low` are one group.
+fn word_of<T: std::str::FromStr>(execution: &Execution, key: &str, name: impl Fn(T) -> &'static str) -> Option<String> {
+    execution.request.metadata.get(key).and_then(|v| v.parse::<T>().ok()).map(|v| name(v).to_string())
+}
+
+/// A count that fits what the database keeps.
+fn int(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
 }
 
 /// Write what `execution` and the `events` just recorded for it add to the ledger. Called inside the same transaction.
@@ -33,20 +65,26 @@ pub(crate) fn project(tx: &Transaction<'_>, execution: &Execution, events: &[Exe
     let agent = execution.agent.as_ref().map(|a| a.slug.to_string());
     let team = execution.agent.as_ref().and_then(|a| a.team.clone());
     let eval = execution.request.metadata.contains_key(EVAL_LABEL);
-    let work = text(execution, meta::WORK);
-    let project_id = text(execution, meta::PROJECT);
-    let activity = text(execution, meta::ACTIVITY);
-    let class = text(execution, meta::CLASS);
+    let work = id_of(execution, meta::WORK);
+    let project_id = id_of(execution, meta::PROJECT);
+    let activity = id_of(execution, meta::ACTIVITY);
+    let class = word_of(execution, meta::CLASS, ModelClass::as_str);
 
     let mut responded = events.iter().filter(|e| e.kind == EventKind::ModelResponded).peekable();
     if responded.peek().is_some() {
         let root_agent: Option<String> = if root == id {
             agent.clone()
         } else {
-            tx.query_row("SELECT json_extract(doc, '$.agent.slug') FROM executions WHERE id = ?1", params![root], |r| {
-                r.get(0)
-            })
-            .unwrap_or(None)
+            match tx.query_row(
+                "SELECT json_extract(doc, '$.agent.slug') FROM executions WHERE id = ?1",
+                params![root],
+                |r| r.get::<_, Option<String>>(0),
+            ) {
+                Ok(slug) => slug,
+                // A tree whose top is gone has no agent to charge.
+                Err(rusqlite::Error::QueryReturnedNoRows) => None,
+                Err(error) => return Err(storage(error)),
+            }
         };
         let mut insert = tx
             .prepare_cached(
@@ -59,7 +97,8 @@ pub(crate) fn project(tx: &Transaction<'_>, execution: &Execution, events: &[Exe
         for event in responded {
             let usage: Usage =
                 event.payload.get("usage").and_then(|u| serde_json::from_value(u.clone()).ok()).unwrap_or_default();
-            let said = |key: &str| event.payload.get(key).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+            let said =
+                |key: &str| event.payload.get(key).and_then(|v| v.as_str()).and_then(selector).unwrap_or_default();
             insert
                 .execute(params![
                     id,
@@ -75,9 +114,9 @@ pub(crate) fn project(tx: &Transaction<'_>, execution: &Execution, events: &[Exe
                     said("model"),
                     said("provider"),
                     class,
-                    usage.input_tokens as i64,
-                    usage.output_tokens as i64,
-                    usage.cost_micros as i64,
+                    int(usage.input_tokens),
+                    int(usage.output_tokens),
+                    int(usage.cost_micros),
                     event.at.millis(),
                     eval,
                 ])
@@ -87,21 +126,20 @@ pub(crate) fn project(tx: &Transaction<'_>, execution: &Execution, events: &[Exe
 
     if let Some(parent) = execution.parent {
         let ended = execution.state.is_terminal().then(|| execution.updated_at.millis());
-        let model = Some(execution.request.model.clone()).filter(|m| !m.is_empty());
-        let tries: i64 = text(execution, meta::TRIES).and_then(|t| t.parse().ok()).unwrap_or(0);
-        let failure = execution
-            .failure
-            .as_ref()
-            .and_then(|f| serde_json::to_value(f.kind).ok())
-            .and_then(|v| v.as_str().map(str::to_string));
+        let model = selector(&execution.request.model);
+        let tries: i64 =
+            execution.request.metadata.get(meta::TRIES).and_then(|t| t.trim().parse().ok()).unwrap_or(0).clamp(0, 1000);
+        let word = |value: Option<serde_json::Value>| value.and_then(|v| v.as_str().map(str::to_string));
+        let failure = word(execution.failure.as_ref().and_then(|f| serde_json::to_value(f.kind).ok()));
+        let limit = word(execution.failure.as_ref().and_then(|f| f.limit).and_then(|l| serde_json::to_value(l).ok()));
         tx.execute(
             "INSERT INTO assignments
              (child, tenant, root, parent, agent, team, work, project, activity, kind, complexity, risk, class, model, attempt,
-              outcome, failure_kind, escalated_from, cost_micros, started_at, ended_at, eval, backfilled)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, 0)
+              outcome, failure_kind, limit_kind, escalated_from, cost_micros, started_at, ended_at, eval, backfilled)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, 0)
              ON CONFLICT(child) DO UPDATE SET
-                outcome = excluded.outcome, failure_kind = excluded.failure_kind, cost_micros = excluded.cost_micros,
-                ended_at = excluded.ended_at, backfilled = 0",
+                outcome = excluded.outcome, failure_kind = excluded.failure_kind, limit_kind = excluded.limit_kind,
+                cost_micros = excluded.cost_micros, ended_at = excluded.ended_at, backfilled = 0",
             params![
                 id,
                 execution.tenant.as_str(),
@@ -112,16 +150,17 @@ pub(crate) fn project(tx: &Transaction<'_>, execution: &Execution, events: &[Exe
                 work,
                 project_id,
                 activity,
-                text(execution, meta::KIND),
-                text(execution, meta::COMPLEXITY),
-                text(execution, meta::RISK),
+                word_of(execution, meta::KIND, ActivityKind::as_str),
+                word_of(execution, meta::COMPLEXITY, Degree::as_str),
+                word_of(execution, meta::RISK, Degree::as_str),
                 class,
                 model,
                 tries + 1,
                 execution.state.as_str(),
                 failure,
-                text(execution, meta::ESCALATED_FROM),
-                execution.usage.cost_micros as i64,
+                limit,
+                id_of(execution, meta::ESCALATED_FROM),
+                int(execution.usage.cost_micros),
                 execution.created_at.millis(),
                 ended,
                 eval,
@@ -132,8 +171,25 @@ pub(crate) fn project(tx: &Transaction<'_>, execution: &Execution, events: &[Exe
     Ok(())
 }
 
-/// Remove what the ledger holds for a run that is being erased.
-pub(crate) fn erase(tx: &Transaction<'_>, id: &str) -> Result<()> {
+/// What a person's erase of a run takes from the ledger: everything that says what the run was part of or what it was for. The
+/// numbers stay, as the numbers of the run do (ADR-0086), so spend and budgets do not move.
+pub(crate) fn unlink(tx: &Db, id: &str) -> Result<()> {
+    tx.execute(
+        "UPDATE model_usage SET work = NULL, project = NULL, activity = NULL WHERE execution_id = ?1",
+        params![id],
+    )
+    .map_err(storage)?;
+    tx.execute(
+        "UPDATE assignments SET work = NULL, project = NULL, activity = NULL, kind = NULL, complexity = NULL, risk = NULL,
+                escalated_from = NULL WHERE child = ?1",
+        params![id],
+    )
+    .map_err(storage)?;
+    Ok(())
+}
+
+/// Remove the rows of a run that is being deleted together with its numbers (retention in Delete mode).
+pub(crate) fn erase(tx: &Db, id: &str) -> Result<()> {
     tx.execute("DELETE FROM model_usage WHERE execution_id = ?1", params![id]).map_err(storage)?;
     tx.execute("DELETE FROM assignments WHERE child = ?1", params![id]).map_err(storage)?;
     Ok(())
@@ -197,7 +253,7 @@ fn column(by: UsageBy) -> &'static str {
 
 /// A task that ended in a way that says something about the model: it finished, or it failed for a reason a stronger model could
 /// change. An outage, a refusal or a cancel says nothing about the class.
-const COUNTS: &str = "attempt = 1 AND eval = 0 AND (outcome = 'completed' OR (outcome = 'failed' AND failure_kind IN ('validation', 'tool', 'limit_exceeded')))";
+const COUNTS: &str = "attempt = 1 AND escalated_from IS NULL AND eval = 0 AND (outcome = 'completed' OR (outcome = 'failed' AND (failure_kind IN ('validation', 'tool') OR (failure_kind = 'limit_exceeded' AND limit_kind IN ('iterations', 'tool_calls')))))";
 
 #[async_trait]
 impl LedgerStore for SqliteLedger {
