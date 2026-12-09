@@ -399,6 +399,23 @@ fn text(work: &Work) -> String {
     if let Some(space) = &work.workspace {
         let _ = writeln!(out, "  branch {} (from {})", one_line(&space.branch), shorten(&one_line(&space.base), 12));
     }
+    if let Some(structure) = &work.structure {
+        let _ = writeln!(
+            out,
+            "  organisation ({}):",
+            if structure.derived { "from your organisation" } else { "arranged" }
+        );
+        for m in &structure.members {
+            let class = structure.class_of(m.agent.as_str()).map(|c| c.to_string()).unwrap_or_default();
+            let boss = m.reports_to.as_ref().map(|b| format!(", reports to {b}")).unwrap_or_default();
+            let what = if m.responsibility.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", shorten(&one_line(&m.responsibility), 120))
+            };
+            let _ = writeln!(out, "    {} ({}, {class} models{boss}){what}", m.agent, m.rank);
+        }
+    }
     for r in &work.rounds {
         let how = r.summary.as_deref().or(r.failure.as_deref()).unwrap_or("");
         let _ = writeln!(out, "  round {} {:?}: {}", r.number, r.state, shorten(&one_line(how), 160));

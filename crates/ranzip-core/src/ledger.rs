@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 use crate::allocate::{ClassStat, ModelStat};
+use crate::allocation::{ActivityKind, Degree, ModelClass};
 use crate::error::{Error, Result};
 use crate::ids::{ExecutionId, TenantId};
 use crate::time::Timestamp;
@@ -171,6 +172,36 @@ pub struct Assignment {
     pub ended_at: Option<Timestamp>,
 }
 
+/// One delegated task as the reports see it: what was asked of its first try, and what trying again cost.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskRecord {
+    /// The model the first try used, when it is known.
+    pub model: Option<String>,
+    /// The class the model was chosen for.
+    pub class: Option<ModelClass>,
+    /// What kind of activity it was said to be.
+    pub kind: Option<ActivityKind>,
+    /// How hard it was said to be.
+    pub complexity: Option<Degree>,
+    /// Whether the first try was right: it finished.
+    pub first_try_ok: bool,
+    /// How many times it was tried again on a stronger class.
+    pub escalations: u32,
+    /// What the first try cost, in millionths of a dollar.
+    pub cost_micros: u64,
+    /// What the tries after it cost.
+    pub extra_micros: u64,
+    /// When it began.
+    pub started_at: Timestamp,
+}
+
+impl TaskRecord {
+    /// What the whole task cost.
+    pub fn total_micros(&self) -> u64 {
+        self.cost_micros.saturating_add(self.extra_micros)
+    }
+}
+
 /// Reads of the ledger. Every call carries the tenant; nothing crosses tenants.
 #[async_trait]
 pub trait LedgerStore: Send + Sync {
@@ -185,6 +216,9 @@ pub trait LedgerStore: Send + Sync {
     async fn model_stats(&self, tenant: &TenantId, since: Timestamp) -> Result<Vec<ModelStat>>;
     /// The tasks delegated in the tree of `root`, in the order they began.
     async fn assignments(&self, tenant: &TenantId, root: ExecutionId) -> Result<Vec<Assignment>>;
+    /// The most recent tasks that ended in a way that says something about the model, newest first, at most `limit`: what the first
+    /// try used and did, and how often and at what cost it was tried again. Evaluation runs and cancelled ones are left out.
+    async fn tasks(&self, tenant: &TenantId, since: Timestamp, limit: usize) -> Result<Vec<TaskRecord>>;
 }
 
 #[cfg(test)]

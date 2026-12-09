@@ -112,6 +112,8 @@ pub enum Command {
     /// Workers: hire, edit and watch the agents of your organisation, and ask a manager to plan the week or write the report.
     #[command(subcommand)]
     Worker(WorkerCommand),
+    /// What was spent and by whom, how each model did on each kind of work, and where a cheaper class has done as well.
+    Usage(UsageArgs),
     /// Show an execution and everything it started, as a tree.
     Tree(IdArg),
     /// Skills: folders of instructions and scripts an agent loads when it needs them.
@@ -3271,6 +3273,9 @@ pub enum OrgCommand {
     Show,
     /// Change the weekly budget for everyone or the level new workers start at.
     Settings(OrgSettingsArgs),
+    /// How models are chosen for delegated work: which class each task gets, the most capable class, the money for the advanced ones and
+    /// whether a task that fails is tried again on a stronger class. Without options, shows the policy.
+    Policy(OrgPolicyArgs),
     /// Departments: groups of workers.
     #[command(subcommand)]
     Dept(DeptCommand),
@@ -3314,6 +3319,33 @@ pub struct OrgSettingsArgs {
     /// The day a week of budgets and spend starts: monday to sunday.
     #[arg(long, value_name = "DAY")]
     pub week_start: Option<String>,
+}
+
+/// Options for `org policy`. Only what you give changes.
+#[derive(Debug, Args)]
+pub struct OrgPolicyArgs {
+    /// Let Ranzip choose the model of delegated work.
+    #[arg(long, conflicts_with = "off")]
+    pub on: bool,
+    /// Stop choosing: a delegated task uses the model of its agent, as before.
+    #[arg(long)]
+    pub off: bool,
+    /// The models of a class, best first: `economy=openai/gpt-mini,local/small`. `economy=none` takes the models that are connected.
+    /// Repeat for several classes.
+    #[arg(long = "class", value_name = "CLASS=MODELS")]
+    pub classes: Vec<String>,
+    /// The most capable class a choice may reach: economy, standard or advanced.
+    #[arg(long, value_name = "CLASS")]
+    pub max_class: Option<String>,
+    /// The most the advanced models may cost in a week, in dollars, or `none`.
+    #[arg(long, value_name = "USD")]
+    pub advanced_cap: Option<String>,
+    /// Try a task again on the next class when it fails for want of capability: `on` or `off`.
+    #[arg(long, value_name = "STATE")]
+    pub escalation: Option<String>,
+    /// The most times one task is tried again.
+    #[arg(long, value_name = "N")]
+    pub max_escalations: Option<u8>,
 }
 
 /// What `ranzip org dept` does.
@@ -3443,6 +3475,15 @@ pub struct WorkerHireArgs {
     /// An access pattern whose calls always ask, such as `repo:acme/web:write`. Repeat for several.
     #[arg(long, value_name = "ACCESS")]
     pub still_ask: Vec<String>,
+    /// How much responsibility it carries: strategic, specialist or operational. Derived from who reports to it when not said.
+    #[arg(long, value_name = "RANK")]
+    pub rank: Option<String>,
+    /// The class of model it works with: economy, standard or advanced. Its rank's when not said.
+    #[arg(long, value_name = "CLASS")]
+    pub class: Option<String>,
+    /// A model it prefers, which its agent must allow.
+    #[arg(long, value_name = "MODEL")]
+    pub model: Option<String>,
 }
 
 /// Options for `worker edit`. Only what you give changes.
@@ -3474,6 +3515,15 @@ pub struct WorkerEditArgs {
     /// Replace the access patterns that always ask. Repeat for several; `none` clears them.
     #[arg(long, value_name = "ACCESS")]
     pub still_ask: Vec<String>,
+    /// How much responsibility it carries: strategic, specialist or operational, or `none` to derive it from who reports to it.
+    #[arg(long, value_name = "RANK")]
+    pub rank: Option<String>,
+    /// The class of model it works with: economy, standard or advanced, or `none` for its rank's.
+    #[arg(long, value_name = "CLASS")]
+    pub class: Option<String>,
+    /// A model it prefers (its agent must allow it), or `none`.
+    #[arg(long, value_name = "MODEL")]
+    pub model: Option<String>,
 }
 
 /// Options for `worker level`.
@@ -3503,4 +3553,51 @@ pub struct WorkerScheduleArgs {
     pub worker: String,
     /// `on` or `off`.
     pub state: String,
+}
+
+/// Options for `usage`.
+#[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub struct UsageArgs {
+    /// What to group the spend by: agent, team, project, work, activity, model or provider.
+    #[arg(long, value_name = "BY", default_value = "model")]
+    pub by: String,
+    /// How many days to look back.
+    #[arg(long, value_name = "DAYS", default_value_t = 7)]
+    pub days: u32,
+    /// What to show instead of the spend.
+    #[command(subcommand)]
+    pub command: Option<UsageCommand>,
+}
+
+/// What `ranzip usage` shows besides the spend.
+#[derive(Debug, Subcommand)]
+pub enum UsageCommand {
+    /// How each model did on each kind of work: tasks, right the first time, tried again and what they cost.
+    Quality(UsageDaysArgs),
+    /// Where a more capable class was used and a cheaper one has done as well, and what moving that work would have saved.
+    Savings(UsageDaysArgs),
+    /// What a kind of task usually costs on each class, from the tasks seen.
+    Estimate(UsageEstimateArgs),
+}
+
+/// A period.
+#[derive(Debug, Args)]
+pub struct UsageDaysArgs {
+    /// How many days to look back.
+    #[arg(long, value_name = "DAYS", default_value_t = 30)]
+    pub days: u32,
+}
+
+/// Options for `usage estimate`.
+#[derive(Debug, Args)]
+pub struct UsageEstimateArgs {
+    /// The kind of activity: plan, research, code, review, write, operate or other.
+    pub kind: String,
+    /// How hard: low, medium or high. Every difficulty when not said.
+    #[arg(long, value_name = "DEGREE")]
+    pub complexity: Option<String>,
+    /// How many days to look back.
+    #[arg(long, value_name = "DAYS", default_value_t = 30)]
+    pub days: u32,
 }

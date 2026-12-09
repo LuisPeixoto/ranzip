@@ -7,7 +7,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ranzip_core::{
-    AgentSlug, AutonomyLevel, Day, Department, OrgSettings, SystemClock, TenantId, Timestamp, WorkerKind,
+    AgentSlug, AutonomyLevel, Day, Department, ModelClass, OrgSettings, Rank, SystemClock, TenantId, Timestamp,
+    WorkerKind,
 };
 use ranzip_store::{SqliteAgentStore, SqliteOrgStore, SqliteProjectStore, SqliteRepository, database_path};
 use ranzip_workforce::import::{ChangedField, RowAction, RowChange};
@@ -17,8 +18,8 @@ use ranzip_workforce::{
 
 use crate::app::{CliError, open_engine};
 use crate::cli::{
-    ActivityArgs, DeptCommand, NoticesArgs, OrgCommand, OrgImportArgs, OrgSettingsArgs, WorkerAskArgs, WorkerCommand,
-    WorkerEditArgs, WorkerHireArgs, WorkerLevelArgs, WorkerScheduleArgs,
+    ActivityArgs, DeptCommand, NoticesArgs, OrgCommand, OrgImportArgs, OrgPolicyArgs, OrgSettingsArgs, WorkerAskArgs,
+    WorkerCommand, WorkerEditArgs, WorkerHireArgs, WorkerLevelArgs, WorkerScheduleArgs,
 };
 use crate::follow::{Exit, Printer};
 use crate::projects::NoEngine;
@@ -108,6 +109,26 @@ fn budget_text(text: &str) -> Result<Option<u64>, CliError> {
     }
     let value: f64 = text.parse().map_err(|_| CliError(format!("“{text}” is not an amount of dollars.")))?;
     dollars(value).map(Some)
+}
+
+/// A rank, or none for "derive it".
+fn rank_of(text: &str) -> Result<Option<Rank>, CliError> {
+    match text.trim() {
+        "none" | "derived" => Ok(None),
+        other => other.parse().map(Some).map_err(CliError::from),
+    }
+}
+
+/// A class, or none for "its rank's".
+fn class_of(text: &str) -> Result<Option<ModelClass>, CliError> {
+    match text.trim() {
+        "none" | "derived" => Ok(None),
+        other => other.parse().map(Some).map_err(CliError::from),
+    }
+}
+
+fn model_of(text: &str) -> String {
+    text.trim().to_string()
 }
 
 fn minutes(value: u64) -> Result<u64, CliError> {
@@ -342,6 +363,7 @@ pub async fn org(home: &Path, tenant: TenantId, printer: Printer, command: OrgCo
             }
         }
         OrgCommand::Settings(args) => settings(&service, printer, args).await?,
+        OrgCommand::Policy(args) => policy(&service, printer, args).await?,
         OrgCommand::Dept(command) => dept(&service, printer, command).await?,
         OrgCommand::Export(args) => {
             let text = service.export_org().await?;
@@ -429,6 +451,89 @@ async fn settings(service: &WorkforceService, printer: Printer, args: OrgSetting
         }
     }
     Ok(())
+}
+
+async fn policy(service: &WorkforceService, printer: Printer, args: OrgPolicyArgs) -> Result<(), CliError> {
+    let current = service.settings().await?;
+    let mut policy = current.allocation.clone();
+    let mut changed = false;
+    if args.on || args.off {
+        policy.enabled = args.on;
+        changed = true;
+    }
+    for text in &args.classes {
+        let (class, models) = text
+            .split_once('=')
+            .ok_or_else(|| CliError(format!("“{text}” is not CLASS=MODELS. Try economy=provider/model.")))?;
+        let class: ModelClass = class.trim().parse().map_err(CliError::from)?;
+        let models: Vec<String> =
+            models.split(',').map(str::trim).filter(|m| !m.is_empty() && *m != "none").map(String::from).collect();
+        if models.is_empty() {
+            policy.class_models.remove(&class);
+        } else {
+            policy.class_models.insert(class, models);
+        }
+        changed = true;
+    }
+    if let Some(text) = &args.max_class {
+        policy.max_class = text.parse().map_err(CliError::from)?;
+        changed = true;
+    }
+    if let Some(text) = &args.advanced_cap {
+        policy.advanced_weekly_cap_micros = budget_text(text)?;
+        changed = true;
+    }
+    if let Some(text) = &args.escalation {
+        policy.escalation = match text.trim() {
+            "on" | "true" | "yes" => true,
+            "off" | "false" | "no" => false,
+            other => return Err(CliError(format!("“{other}” is not on or off."))),
+        };
+        changed = true;
+    }
+    if let Some(n) = args.max_escalations {
+        policy.max_escalations = n;
+        changed = true;
+    }
+    let saved = if changed {
+        let mut fields = fields_of(&current);
+        fields.allocation = Some(policy);
+        service.save_settings(fields, &by()).await?.allocation
+    } else {
+        policy
+    };
+    if printer.json {
+        print_json(&saved)?;
+    } else {
+        print_policy(&saved);
+    }
+    Ok(())
+}
+
+fn print_policy(p: &ranzip_core::AllocationPolicy) {
+    println!(
+        "Model choice   {}",
+        if p.enabled { "on: Ranzip chooses the model of delegated work" } else { "off: a task uses its agent's model" }
+    );
+    println!("Most capable   {}", p.max_class);
+    println!(
+        "Advanced cap   {}",
+        p.advanced_weekly_cap_micros.map(|c| format!("{} a week", usd(c))).unwrap_or_else(|| "none".into())
+    );
+    println!(
+        "Escalation     {}",
+        if p.escalation {
+            format!("on, up to {} time{} a task", p.max_escalations, if p.max_escalations == 1 { "" } else { "s" })
+        } else {
+            "off".into()
+        }
+    );
+    for class in ModelClass::ALL {
+        match p.class_models.get(&class) {
+            Some(models) => println!("{:<14} {}", class, models.join(", ")),
+            None => println!("{:<14} the models that are connected", class),
+        }
+    }
 }
 
 fn by() -> String {
@@ -579,9 +684,9 @@ async fn hire(service: &WorkforceService, printer: Printer, args: WorkerHireArgs
         weekly_budget_micros: args.budget.map(dollars).transpose()?,
         task_time_ms: args.task_time.map(minutes).transpose()?,
         still_ask: args.still_ask,
-        rank: None,
-        class: None,
-        model: None,
+        rank: args.rank.as_deref().map(rank_of).transpose()?.flatten(),
+        class: args.class.as_deref().map(class_of).transpose()?.flatten(),
+        model: args.model.as_deref().map(model_of),
     };
     let hired = service.hire(new, &by()).await?;
     if printer.json {
@@ -618,6 +723,15 @@ async fn edit(service: &WorkforceService, printer: Printer, args: WorkerEditArgs
     }
     if !args.still_ask.is_empty() {
         fields.still_ask = if args.still_ask == ["none"] { Vec::new() } else { args.still_ask };
+    }
+    if let Some(text) = args.rank {
+        fields.rank = rank_of(&text)?;
+    }
+    if let Some(text) = args.class {
+        fields.class = class_of(&text)?;
+    }
+    if let Some(text) = args.model {
+        fields.model = Some(model_of(&text)).filter(|m| m != "none");
     }
     let saved = service.edit(&agent, fields, &by()).await?;
     if printer.json {

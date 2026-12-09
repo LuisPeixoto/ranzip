@@ -11,7 +11,8 @@ use parking_lot::Mutex;
 use ranzip_core::delegation::meta;
 use ranzip_core::{
     ActivityKind, Assignment, ClassStat, Degree, EVAL_LABEL, Error, EventKind, Execution, ExecutionEvent, ExecutionId,
-    LedgerStore, ModelClass, ModelStat, Result, Spend, TenantId, Timestamp, Usage, UsageBy, UsageQuery, UsageRow,
+    LedgerStore, ModelClass, ModelStat, Result, Spend, TaskRecord, TenantId, Timestamp, Usage, UsageBy, UsageQuery,
+    UsageRow,
 };
 use rusqlite::{Connection as Db, Transaction, params, params_from_iter};
 
@@ -21,6 +22,8 @@ use crate::errors::storage;
 const MOST_ROWS: usize = 500;
 /// The most assignments one tree returns.
 const MOST_ASSIGNMENTS: usize = 500;
+/// The most tasks one report reads.
+const MOST_TASKS: usize = 5_000;
 
 /// The most characters of an id kept in the ledger.
 const MAX_ID: usize = 128;
@@ -411,6 +414,66 @@ impl LedgerStore for SqliteLedger {
                 })
                 .map_err(storage)?;
             rows.map(|r| r.map_err(storage)).collect()
+        })
+        .await
+    }
+
+    async fn tasks(&self, tenant: &TenantId, since: Timestamp, limit: usize) -> Result<Vec<TaskRecord>> {
+        let tenant = tenant.as_str().to_string();
+        let limit = limit.clamp(1, MOST_TASKS);
+        self.run(move |db| {
+            // The first try of each task is the row the model was chosen for. A later try points at the one it took over from, so
+            // the tries of a task are the rows reached from the first by following that pointer: at most `max_escalations` deep.
+            let sql = format!(
+                "WITH RECURSIVE firsts(child, model, class, kind, complexity, ok, cost, at) AS (
+                     SELECT child, model, class, kind, complexity, outcome = 'completed', cost_micros, started_at
+                     FROM assignments WHERE tenant = ?1 AND started_at >= ?2 AND {COUNTS}
+                     ORDER BY started_at DESC LIMIT ?3
+                 ), chain(top, child, cost, depth) AS (
+                     SELECT child, child, 0, 0 FROM firsts
+                     UNION ALL
+                     SELECT c.top, a.child, a.cost_micros, c.depth + 1
+                     FROM assignments a JOIN chain c ON a.escalated_from = c.child
+                     WHERE a.tenant = ?1 AND c.depth < 16
+                 )
+                 SELECT f.model, f.class, f.kind, f.complexity, f.ok, f.cost, f.at,
+                        (SELECT COUNT(*) FROM chain c WHERE c.top = f.child AND c.depth > 0),
+                        (SELECT COALESCE(SUM(c.cost), 0) FROM chain c WHERE c.top = f.child AND c.depth > 0)
+                 FROM firsts f ORDER BY f.at DESC"
+            );
+            let mut statement = db.prepare(&sql).map_err(storage)?;
+            let rows = statement
+                .query_map(params![tenant, since.millis(), limit as i64], |r| {
+                    Ok((
+                        r.get::<_, Option<String>>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, Option<String>>(2)?,
+                        r.get::<_, Option<String>>(3)?,
+                        r.get::<_, bool>(4)?,
+                        r.get::<_, i64>(5)?,
+                        r.get::<_, i64>(6)?,
+                        r.get::<_, i64>(7)?,
+                        r.get::<_, i64>(8)?,
+                    ))
+                })
+                .map_err(storage)?;
+            let mut tasks = Vec::new();
+            for row in rows {
+                let (model, class, kind, complexity, ok, cost, at, escalations, extra) = row.map_err(storage)?;
+                tasks.push(TaskRecord {
+                    model,
+                    // A word that is not one of ours is left out, never guessed.
+                    class: class.and_then(|c| c.parse().ok()),
+                    kind: kind.and_then(|k| k.parse().ok()),
+                    complexity: complexity.and_then(|c| c.parse().ok()),
+                    first_try_ok: ok,
+                    escalations: escalations.max(0) as u32,
+                    cost_micros: cost.max(0) as u64,
+                    extra_micros: extra.max(0) as u64,
+                    started_at: Timestamp(at),
+                });
+            }
+            Ok(tasks)
         })
         .await
     }
