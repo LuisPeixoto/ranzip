@@ -91,6 +91,10 @@ impl ModelAllocator for WorkforceAllocator {
         });
         choice.allocated.then_some(choice)
     }
+
+    async fn policy(&self, tenant: &ranzip_core::TenantId) -> Option<ranzip_core::AllocationPolicy> {
+        self.org.settings(tenant).await.ok().map(|s| s.allocation)
+    }
 }
 
 #[cfg(test)]

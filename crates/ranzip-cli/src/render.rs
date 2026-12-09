@@ -155,6 +155,14 @@ pub fn event_line(event: &ExecutionEvent) -> String {
         EventKind::ChildSettled => {
             format!("{} {} ({} µ$)", text(p, "agent"), text(p, "state"), count(p, "cost_micros"))
         }
+        EventKind::ChildEscalated => format!(
+            "{} tried again on {} instead of {} (attempt {}, after a {} failure)",
+            text(p, "agent"),
+            text(p, "to_model"),
+            text(p, "from_model"),
+            count(p, "attempt"),
+            text(p, "reason")
+        ),
         EventKind::ResultRejected => text(p, "reason"),
         EventKind::Completed => {
             format!("{} characters in {} step(s)", count(p, "result_chars"), count(p, "iterations"))

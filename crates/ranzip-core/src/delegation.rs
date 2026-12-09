@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::agent::AgentSlug;
-use crate::allocate::Choice;
-use crate::allocation::{ActivityKind, ActivityProfile, Degree, ModelClass};
+use crate::allocate::{Choice, StayReason};
+use crate::allocation::{ActivityKind, ActivityProfile, AllocationPolicy, Degree, ModelClass};
 use crate::execution::{Execution, FailureKind, NewExecution};
 use crate::ids::TenantId;
 use crate::state::ExecutionState;
@@ -231,6 +231,9 @@ pub struct ChildResult {
     /// The child this attempt took over from, when it is a retry on a stronger class.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub escalated_from: Option<String>,
+    /// Why a task that failed was not tried again on a stronger class (a code of [`crate::StayReason`]), when it could have been.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_escalated: Option<String>,
 }
 
 impl ChildResult {
@@ -263,6 +266,7 @@ impl ChildResult {
             attempts: None,
             failure_kind: child.failure.as_ref().map(|f| f.kind),
             escalated_from: child.request.metadata.get(meta::ESCALATED_FROM).cloned(),
+            not_escalated: None,
         }
     }
 }
@@ -294,6 +298,47 @@ pub struct PlanContext<'a> {
 pub trait DelegationPlanner: Send + Sync {
     /// The executions for these tasks, in the same order, or the reason the delegation is refused (a sentence for the model).
     async fn plan(&self, context: PlanContext<'_>, request: &DelegateRequest) -> Result<Vec<PlannedChild>, String>;
+
+    /// Whether a task that failed is tried again on a stronger class of model, and the execution that does it (ADR-0098). The default
+    /// never does: a planner that does not allocate has nothing stronger to offer. The engine asks only for a task of a call that is
+    /// waiting for its children, never for one that was cancelled, and it carries the answer out itself.
+    async fn replan(&self, _request: ReplanRequest<'_>) -> Result<Replan, String> {
+        Ok(Replan::Stay(StayReason::Off))
+    }
+}
+
+/// A task that failed, and what the planner needs to decide about trying it again.
+pub struct ReplanRequest<'a> {
+    /// Where the call comes from, as for [`DelegationPlanner::plan`].
+    pub context: PlanContext<'a>,
+    /// The task as it was asked.
+    pub task: &'a DelegateTask,
+    /// Its place among the tasks of the call.
+    pub index: usize,
+    /// The attempt that failed.
+    pub failed: &'a Execution,
+    /// How many times the task was already tried again.
+    pub tries: u8,
+    /// The idempotency key of the new attempt, which also seeds anything that must repeat after a restart.
+    pub key: &'a str,
+}
+
+/// What to do about a failed task.
+pub enum Replan {
+    /// Leave it failed, for this reason.
+    Stay(StayReason),
+    /// Try it again.
+    Retry(Box<Retry>),
+}
+
+/// A new attempt at a task, on a stronger class.
+pub struct Retry {
+    /// The execution to create. Its parent, root and depth are set by the runtime.
+    pub child: PlannedChild,
+    /// The class the failed attempt ran on, when known.
+    pub from: Option<ModelClass>,
+    /// The class of the new attempt.
+    pub to: ModelClass,
 }
 
 /// What an allocator is asked when a child is planned.
@@ -325,6 +370,11 @@ pub struct AllocationRequest<'a> {
 pub trait ModelAllocator: Send + Sync {
     /// The model for this task, or `None` to leave the agent's own.
     async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice>;
+
+    /// The policy that holds for the tenant, or `None` when there is none (then nothing is escalated).
+    async fn policy(&self, _tenant: &TenantId) -> Option<AllocationPolicy> {
+        None
+    }
 }
 
 /// The tool the model sees. The runtime handles its calls itself (it must suspend the caller), so [`Tool::call`] is never reached.

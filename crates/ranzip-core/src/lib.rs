@@ -72,7 +72,8 @@ pub use autonomy::{Autonomy, AutonomyLevel};
 pub use context::{ContextBuilder, ContextSegment, ContextSource, ExecutionView, Priority};
 pub use delegation::{
     AllocationRequest, ChildResult, DelegateRequest, DelegateTask, DelegateTool, DelegationPlanner, MAX_ACTIVITY_ID,
-    MAX_DEPTH, MAX_DESCENDANTS, MAX_TASKS, MAX_WEIGHT, ModelAllocator, PlanContext, PlannedChild, child_key,
+    MAX_DEPTH, MAX_DESCENDANTS, MAX_TASKS, MAX_WEIGHT, ModelAllocator, PlanContext, PlannedChild, Replan,
+    ReplanRequest, Retry, child_key,
 };
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use envelope::{EXEC_TOOL, Envelope, FETCH_TOOL, LIFTED_BY_ENVELOPE, NEVER_UNATTENDED, command_line};
