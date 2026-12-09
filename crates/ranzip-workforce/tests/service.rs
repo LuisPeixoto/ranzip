@@ -132,6 +132,9 @@ fn new_worker(agent: &str, dept: &str, boss: Option<&str>, level: AutonomyLevel)
         weekly_budget_micros: None,
         task_time_ms: None,
         still_ask: vec![],
+        rank: None,
+        class: None,
+        model: None,
     }
 }
 
@@ -245,6 +248,7 @@ async fn a_department_with_workers_cannot_be_removed_and_the_settings_keep_what_
         default_level: AutonomyLevel::Notify,
         departments: settings.departments.iter().filter(|d| d.slug != "operations").cloned().collect(),
         week_start: Day::Mon,
+        allocation: None,
     };
     let refused = rig.service.save_settings(fields.clone(), "you").await;
     assert!(refused.unwrap_err().to_string().contains("department “operations”, which does not exist"));
@@ -306,6 +310,7 @@ async fn the_week_of_budgets_starts_on_the_day_the_organisation_chose() {
         default_level: settings.default_level,
         departments: settings.departments,
         week_start: Day::Wed,
+        allocation: None,
     };
     rig.service.save_settings(fields, "you").await.unwrap();
     let overview = rig.service.overview().await.unwrap();
@@ -805,6 +810,7 @@ async fn moving_a_worker_changes_only_its_department_and_never_a_departments_lea
         default_level: settings.default_level,
         departments: settings.departments,
         week_start: settings.week_start,
+        allocation: None,
     };
     fields.departments.iter_mut().find(|d| d.slug == "operations").unwrap().lead = Some(slug("atlas"));
     rig.service.save_settings(fields, "you").await.unwrap();
@@ -871,4 +877,108 @@ async fn a_file_that_widens_what_a_worker_may_do_says_so_and_the_rules_hold_for_
     assert!(rig.service.import_org(&file.to_string(), &preview.fingerprint, "you").await.is_err());
     file["surprise"] = 1.into();
     assert!(rig.service.preview_org(&file.to_string()).await.is_err());
+}
+
+#[tokio::test]
+async fn a_rank_a_class_and_a_model_are_kept_and_a_model_the_agent_does_not_allow_is_refused() {
+    let rig = rig(&["atlas"]).await;
+    let tenant = TenantId::local();
+    // The agent allows only one provider.
+    let agent = rig.agents.agent_by_slug(&tenant, &slug("atlas")).await.unwrap().unwrap();
+    let version = rig.agents.version(&tenant, agent.id, agent.current_version).await.unwrap().unwrap();
+    let mut spec = version.spec.clone();
+    spec.models.allowed = vec!["anthropic/*".into(), "demo".into()];
+    rig.agents.save_version(&tenant, agent.id, spec, None, Timestamp(2)).await.unwrap();
+
+    let refused = rig
+        .service
+        .hire(
+            NewWorker {
+                model: Some("openai/gpt-x".into()),
+                ..new_worker("atlas", "operations", None, AutonomyLevel::Ask)
+            },
+            "you",
+        )
+        .await;
+    assert!(refused.unwrap_err().to_string().contains("does not allow the model openai/gpt-x"));
+
+    let hired = rig
+        .service
+        .hire(
+            NewWorker {
+                rank: Some(ranzip_core::Rank::Strategic),
+                class: Some(ranzip_core::ModelClass::Advanced),
+                model: Some("anthropic/claude-opus-5-5".into()),
+                ..new_worker("atlas", "operations", None, AutonomyLevel::Ask)
+            },
+            "you",
+        )
+        .await
+        .unwrap();
+    assert_eq!(hired.rank, Some(ranzip_core::Rank::Strategic));
+    assert_eq!(hired.class, Some(ranzip_core::ModelClass::Advanced));
+
+    // Editing what a screen showed keeps them, and a bad model is refused on edit too.
+    let mut fields = WorkerFields::of(&hired);
+    assert_eq!(fields.rank, Some(ranzip_core::Rank::Strategic));
+    fields.role = "Chief".into();
+    let kept = rig.service.edit(&slug("atlas"), fields.clone(), "you").await.unwrap();
+    assert_eq!(kept.model.as_deref(), Some("anthropic/claude-opus-5-5"));
+    fields.model = Some("openai/gpt-x".into());
+    assert!(rig.service.edit(&slug("atlas"), fields.clone(), "you").await.is_err());
+    fields.model = None;
+    fields.rank = None;
+    let cleared = rig.service.edit(&slug("atlas"), fields, "you").await.unwrap();
+    assert_eq!((cleared.rank, cleared.model), (None, None));
+}
+
+#[tokio::test]
+async fn the_allocation_policy_is_saved_with_the_settings_kept_when_absent_and_refused_when_bad() {
+    let rig = rig(&[]).await;
+    let settings = rig.service.settings().await.unwrap();
+    let fields = |allocation| SettingsFields {
+        weekly_budget_micros: settings.weekly_budget_micros,
+        default_level: settings.default_level,
+        departments: settings.departments.clone(),
+        week_start: settings.week_start,
+        allocation,
+    };
+    let policy = ranzip_core::AllocationPolicy {
+        max_class: ranzip_core::ModelClass::Standard,
+        escalation: false,
+        ..ranzip_core::AllocationPolicy::default()
+    };
+    let saved = rig.service.save_settings(fields(Some(policy.clone())), "you").await.unwrap();
+    assert_eq!(saved.allocation, policy);
+    // A save that says nothing about it keeps what is there.
+    let kept = rig.service.save_settings(fields(None), "you").await.unwrap();
+    assert_eq!(kept.allocation, policy);
+    let bad = ranzip_core::AllocationPolicy { advanced_weekly_cap_micros: Some(0), ..policy };
+    assert!(rig.service.save_settings(fields(Some(bad)), "you").await.is_err());
+    assert_eq!(rig.service.settings().await.unwrap().allocation.max_class, ranzip_core::ModelClass::Standard);
+}
+
+#[tokio::test]
+async fn an_org_file_carries_rank_class_and_model_and_the_preview_shows_a_change_of_them() {
+    let rig = rig(&["atlas"]).await;
+    rig.service.hire(new_worker("atlas", "operations", None, AutonomyLevel::Ask), "you").await.unwrap();
+    let text = r#"{"ranzip":"org/1","workers":[{"agent":"atlas","role":"atlas role","department":"operations","rank":"strategic","class":"advanced","model":"anthropic/claude-opus-5-5"}]}"#;
+    let preview = rig.service.preview_org(text).await.unwrap();
+    let row = &preview.rows[0];
+    assert_eq!(row.action, RowAction::Update);
+    let fields: Vec<ChangedField> = row.changes.iter().map(|c| c.field).collect();
+    assert!(
+        fields.contains(&ChangedField::Rank)
+            && fields.contains(&ChangedField::Class)
+            && fields.contains(&ChangedField::Model)
+    );
+    rig.service.import_org(text, &preview.fingerprint, "you").await.unwrap();
+    let worker = rig.service.worker(&slug("atlas")).await.unwrap();
+    assert_eq!(worker.rank, Some(ranzip_core::Rank::Strategic));
+    // And exporting writes them back.
+    let exported = rig.service.export_org().await.unwrap();
+    assert!(exported.contains("\"rank\": \"strategic\"") && exported.contains("claude-opus-5-5"), "{exported}");
+    // An unknown rank is refused as a whole.
+    let bad = text.replace("strategic", "emperor");
+    assert!(rig.service.preview_org(&bad).await.is_err());
 }
