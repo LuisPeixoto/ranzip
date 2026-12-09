@@ -51,3 +51,18 @@ pub fn open(
 pub fn ticker(service: &Arc<WorkforceService>) -> Arc<WorkforceTicker> {
     Arc::new(WorkforceTicker::new(service.clone()))
 }
+
+/// The allocator that chooses the model of delegated work (ADR-0098): it reads the organisation and the ledger of the database at
+/// `home` and the models that may be used from `catalog`. Give it to the planner with `AgentPlanner::set_allocator`.
+pub fn allocator(
+    home: &Path,
+    catalog: Arc<dyn ranzip_core::ModelCatalog>,
+) -> Result<Arc<crate::allocator::WorkforceAllocator>> {
+    let path = database_path(home);
+    Ok(Arc::new(crate::allocator::WorkforceAllocator::new(
+        Arc::new(SqliteOrgStore::open(&path)?),
+        Arc::new(ranzip_store::SqliteLedger::open(&path)?),
+        catalog,
+        Arc::new(SystemClock),
+    )))
+}

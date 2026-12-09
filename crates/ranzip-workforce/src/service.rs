@@ -9,11 +9,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use ranzip_core::delegation::meta;
 use ranzip_core::{
-    Agent, AgentSlug, AgentStore, Autonomy, AutonomyLevel, Avatar, Clock, Date, Day, EVAL_LABEL, Error, EventKind,
-    Execution, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, OrgEvent, OrgEventDraft, OrgEventKind,
-    OrgReport, OrgReportId, OrgSettings, OrgStore, Project, ProjectStore, ReportKind, ReportStatus, Result, Task,
-    TaskState, TenantId, Timestamp, Worker, WorkerKind, validate_org,
+    ActivityProfile, Agent, AgentSlug, AgentStore, AllocationRequest, Autonomy, AutonomyLevel, Avatar, Clock, Date,
+    Day, EVAL_LABEL, Error, EventKind, Execution, ExecutionId, ExecutionRepository, ExecutionState, ListFilter,
+    ModelAllocator, OrgEvent, OrgEventDraft, OrgEventKind, OrgReport, OrgReportId, OrgSettings, OrgStore, Project,
+    ProjectStore, ReportKind, ReportStatus, Result, Task, TaskState, TenantId, Timestamp, Worker, WorkerKind,
+    validate_org,
 };
 use ranzip_projects::RunShaper;
 use ranzip_workflows::launcher::{Outcome, RunRestrictor, RunStart, StepLauncher, Target};
@@ -407,6 +409,8 @@ pub struct WorkforceService {
     clock: Arc<dyn Clock>,
     timezone: Option<String>,
     model: parking_lot::Mutex<Option<String>>,
+    /// Chooses the model of a worker's run when nobody named one (ADR-0098). None leaves it to the agent.
+    allocator: parking_lot::RwLock<Option<Arc<dyn ModelAllocator>>>,
     pub(crate) gate: Mutex<()>,
 }
 
@@ -436,6 +440,7 @@ impl WorkforceService {
             clock,
             timezone: None,
             model: parking_lot::Mutex::new(None),
+            allocator: parking_lot::RwLock::new(None),
             gate: Mutex::new(()),
         }
     }
@@ -449,6 +454,52 @@ impl WorkforceService {
     /// Run plans and reports with this model instead of the agent's own. None leaves it to the agent.
     pub fn set_model(&self, model: Option<String>) {
         *self.model.lock() = model;
+    }
+
+    /// Let `allocator` choose the model of the runs the workforce starts for a worker when no model was named for them. A run a person
+    /// started with a model of their own keeps it.
+    pub fn set_allocator(&self, allocator: Option<Arc<dyn ModelAllocator>>) {
+        *self.allocator.write() = allocator;
+    }
+
+    /// Give `start` the model the allocator chooses, when it has none and the allocator has a better one than the agent's own.
+    async fn allocate_model(&self, slug: &AgentSlug, start: &mut RunStart) {
+        let Some(allocator) = self.allocator.read().clone() else { return };
+        if start.model.as_ref().is_some_and(|m| !m.trim().is_empty()) || !matches!(start.target, Target::Agent { .. }) {
+            return;
+        }
+        let Ok(Some(agent)) = self.agents.agent_by_slug(&self.tenant, slug).await else { return };
+        let Ok(Some(version)) = self.agents.version(&self.tenant, agent.id, agent.current_version).await else {
+            return;
+        };
+        let allowed = if version.spec.models.allowed.is_empty() {
+            vec!["*".to_string()]
+        } else {
+            version.spec.models.allowed.clone()
+        };
+        let Some(choice) = allocator
+            .allocate(&AllocationRequest {
+                tenant: &self.tenant,
+                agent: slug,
+                agent_default: &version.spec.models.default,
+                allowed: &allowed,
+                profile: ActivityProfile::default(),
+                at_least: None,
+                share_micros: start.max_cost_micros,
+                key: &start.key,
+                activity: None,
+            })
+            .await
+            .filter(|c| c.allocated)
+        else {
+            return;
+        };
+        start.metadata.insert(meta::ALLOCATED.into(), "1".into());
+        start.metadata.insert(meta::CLASS.into(), choice.class.as_str().into());
+        start
+            .metadata
+            .insert(meta::REASONS.into(), choice.reasons.iter().map(|w| w.code()).collect::<Vec<_>>().join(","));
+        start.model = Some(choice.selector);
     }
 
     /// The tenant it works for.
@@ -1515,6 +1566,7 @@ impl RunShaper for WorkforceService {
         start.max_cost_micros = max_cost_micros;
         start.max_active_ms = Some(max_active_ms);
         label(&mut start, &slug, autonomy, note);
+        self.allocate_model(&slug, &mut start).await;
         Ok(start)
     }
 }

@@ -982,3 +982,42 @@ async fn an_org_file_carries_rank_class_and_model_and_the_preview_shows_a_change
     let bad = text.replace("strategic", "emperor");
     assert!(rig.service.preview_org(&bad).await.is_err());
 }
+
+/// An allocator that always chooses the same model.
+struct Always(&'static str);
+
+#[async_trait]
+impl ranzip_core::ModelAllocator for Always {
+    async fn allocate(&self, request: &ranzip_core::AllocationRequest<'_>) -> Option<ranzip_core::Choice> {
+        assert_eq!(request.agent_default, "demo", "the agent's own model is what it falls back to");
+        Some(ranzip_core::Choice {
+            selector: self.0.into(),
+            class: ranzip_core::ModelClass::Economy,
+            reasons: vec![ranzip_core::Why::Rank { rank: ranzip_core::Rank::Operational }],
+            allocated: true,
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_workers_run_gets_the_model_the_allocator_chooses_unless_somebody_named_one() {
+    let rig = rig(&["forge"]).await;
+    rig.service.hire(new_worker("forge", "engineering", None, AutonomyLevel::Budgeted), "you").await.unwrap();
+    // With no allocator the agent keeps its own model.
+    assert_eq!(rig.service.shape(start_for("forge")).await.unwrap().model, None);
+
+    rig.service.set_allocator(Some(Arc::new(Always("big/tiny"))));
+    let chosen = rig.service.shape(start_for("forge")).await.unwrap();
+    assert_eq!(chosen.model.as_deref(), Some("big/tiny"));
+    assert_eq!(chosen.metadata.get("alloc.class").map(String::as_str), Some("economy"));
+    assert_eq!(chosen.metadata.get("alloc.auto").map(String::as_str), Some("1"));
+
+    // A model a person asked for is never replaced.
+    let mut named = start_for("forge");
+    named.model = Some("mine/chosen".into());
+    assert_eq!(rig.service.shape(named).await.unwrap().model.as_deref(), Some("mine/chosen"));
+    // An agent that is not a worker is left alone, and so is a run for no agent in particular.
+    let mut stranger = start_for("stranger");
+    stranger.model = None;
+    assert_eq!(rig.service.shape(stranger).await.unwrap().model, None);
+}
