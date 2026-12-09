@@ -553,7 +553,7 @@ impl Engine {
                     expected_output: None,
                     context: Vec::new(),
                     files: Vec::new(),
-                    weight: None,
+                    ..DelegateTask::default()
                 });
                 ChildResult::of(&task, child)
             })

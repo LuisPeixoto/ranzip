@@ -327,7 +327,7 @@ mod tests {
             expected_output: None,
             context: notes.iter().map(|n| n.to_string()).collect(),
             files: vec![],
-            weight: None,
+            ..DelegateTask::default()
         };
         assert_eq!(handoff(&task(None, &[])), None);
         assert_eq!(handoff(&task(Some(json!({"a": 1})), &[])), Some(json!({"a": 1})));
