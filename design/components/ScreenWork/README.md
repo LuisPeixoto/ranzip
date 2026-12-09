@@ -20,3 +20,4 @@ Where the work the agents do in rounds is followed: a list on the left, the piec
 - **Failed** says why in one sentence at the top of the body; the copy is kept and *Continue* is offered while the envelope has room.
 - **Discard** (delete the copy, keep the record) is in a menu of the header, with a confirmation that says what goes and what stays.
 - Everything a model or a person wrote (a goal, a summary, an activity, a question) is one line of data, cut at the end.
+- **Organisation** (see ScreenWorkOrganisation) sits above the activities when more than one agent works.
