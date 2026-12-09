@@ -12,6 +12,7 @@
   import { STATUS_TEXT, evalText, levelsUnder, limitsSentence, money, onTimeText, spendDelta, levelLabel } from "../../workforce.ts";
   import AssignTaskModal from "./AssignTaskModal.svelte";
   import HireWorkerModal from "./HireWorkerModal.svelte";
+  import WorkerModels from "./WorkerModels.svelte";
 
   const detail = $derived(workforce.detail);
   const view = $derived(detail?.view ?? null);
@@ -201,6 +202,8 @@
             <Button variant="primary" icon="check" disabled={!dirty || capError !== null || timeError !== null || busy} onclick={() => void save()}>{tr("common.save")}</Button>
           </div>
         </section>
+
+        {#if view.worker.kind !== "team"}<WorkerModels {view} />{/if}
 
         <section aria-label={tr("workforce.workerPage.thisWeek")} class="flex flex-col gap-2">
           <h2 class="text-2xs font-semibold tracking-wider text-faint uppercase">{tr("workforce.workerPage.thisWeek")}</h2>

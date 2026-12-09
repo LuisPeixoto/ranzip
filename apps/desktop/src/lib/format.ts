@@ -166,6 +166,12 @@ export function describeEvent(event: ExecEvent): EventView {
         tone: state === "completed" ? "ok" : state === "failed" ? "err" : "muted",
       };
     }
+    case "execution.child.escalated":
+      return {
+        title: t("format.agentSteppedUp", { agent: String(p.agent ?? t("format.anAgent")) }),
+        detail: t("format.steppedUpDetail", { from: String(p.from_model ?? p.from_class ?? "?"), to: String(p.to_model ?? p.to_class ?? "?"), attempt: Number(p.attempt ?? 2) }),
+        tone: "info",
+      };
     case "execution.budget.extended":
       return { title: t("format.budgetExtended"), detail: t("format.tookFromSiblings"), tone: "info" };
     case "execution.waiting_approval":

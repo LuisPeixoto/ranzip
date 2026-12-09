@@ -195,6 +195,7 @@
  "avoidExempt": [
   "agents.agentDefinition.onePerLineHttp",
   "said.isNotAFamilyOf_5704ed",
+  "said.isNotAWayTo_fce816",
   "said.lineIsNotAgentOr_61d43a",
   "said.removedNamesWhichIsNot_7b1f35",
   "said.stepStartsWithStartWith_3f65f1",

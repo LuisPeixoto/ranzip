@@ -155,5 +155,8 @@
   "settings.webSearch.brave",
   "settings.webSearch.tavily",
   "settings.webSearch.host"
+ ],
+ "avoidExempt": [
+  "said.isNotAWayTo_fce816"
  ]
 }
