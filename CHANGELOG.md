@@ -5,6 +5,53 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 21: a hierarchical workforce and intelligent model allocation. Workers have a rank, delegated work gets the class of model it needs, a task that
+fails for want of capability is tried again on a stronger model, and what each model costs and how well it does is kept and reported.
+
+For an upgrade: **the database moves to schema 28** (two new tables, `model_usage` and `assignments`) the first time 0.21.0 opens a data folder, and
+0.20.0 and older refuse it afterwards. Nothing already there changes; the figures of runs that already exist are filled in from their events and are
+marked approximate.
+
+### Added
+
+- **Ranks, classes and structures** ([ADR-0097](docs/adr/0097-ranks-classes-and-structures.md)): a worker may carry a rank (Strategic, Specialist or
+  Operational), a class of model (Economy, Standard or Advanced) and a preferred model. A piece of work has a structure of its agents. Nothing is required; a
+  missing rank is derived from who reports to the worker.
+- **Model allocation** ([ADR-0098](docs/adr/0098-allocation-and-escalation.md), [the guide](docs/allocation.md)): an agent that delegates says what kind of task it is, how complex and how risky, and
+  Ranzip chooses the cheapest class that is enough, within what the agent, the run above it and the policy allow. Each choice records why. It applies to
+  delegated tasks, to the rounds of a piece of work and to the runs the workforce starts for a worker. A run you start with a model keeps that model.
+- **Escalation**: a delegated task that fails for want of capability (an answer its check keeps rejecting, a tool that keeps failing, or running out of steps or
+  tool calls) is tried again once on the next class, up to two times by default. Outages, refusals, limits of cost, tokens or time, and cancels do not escalate.
+  The event `execution.child.escalated` records it, and `execution.child.settled` now carries the model, class, attempts and why a task was not tried again.
+- **Usage ledger** ([ADR-0099](docs/adr/0099-the-usage-ledger-and-quality.md)): every model response is recorded with the model that answered. `ranzip usage`
+  reports spend by agent, team, project, work, activity, model or provider over a day, a week or a month; `ranzip usage quality`, `savings` and `estimate` show how each
+  model did on each kind of task, where a cheaper class did as well, and what a kind of task costs.
+- **The policy** of allocation is set with `ranzip org policy`, in the Allocation tab of Workforce, or by the assistant in a plan step that asks you first.
+- **Work organisation**: `ranzip work show` prints the arrangement of the agents of a piece of work. Its coordinator may rearrange the envelope's agents (ranks, who
+  reports to whom, lower a class), and every change is written to the journal. The Work screen has an Organisation card.
+- **Command line**: `ranzip worker hire` and `ranzip worker edit` take `--rank`, `--class` and `--model`; `ranzip org policy` and `ranzip usage` are new.
+- **Assistant**: `set_allocation_policy`; `edit_worker` takes `rank`, `class` and `model`; `start_work` takes a `structure`; the reads `workers.list`, `org.structure`
+  and `usage.report`.
+- **MCP**: `ranzip.usage`, read only, offered with `--allow-runs --allow-read-runs`.
+- **Desktop**: Workforce › Allocation (the policy, usage by a period and grouping, how models did, savings); rank and class badges on the org chart and the worker's
+  page; the rank, class and preferred model of a worker are editable there; the plan card of a policy change. Translated into Português (Brasil), Español and 简体中文.
+
+### Changed
+
+- **A worker's weekly budget now also caps the runs it delegates.** A run the workforce starts is held to what is left of the week (or to what was asked, when
+  that is less), and what it delegates shares that limit. Their spend is counted once, as before.
+- **Delegated tasks may run on a model other than their agent's own**, always one the agent and the run above it allow. Turn it off with `ranzip org policy --off`
+  to get the agent's own model back.
+- **Database schema 28** is forward-only: a program older than 0.21 refuses a database made by 0.21, because it would delete a run and leave its figures behind.
+
+### Security
+
+- **Allocation and escalation are reviewed in [ADR-0098](docs/adr/0098-allocation-and-escalation.md)**: a model's own statement of a task's kind, complexity and risk
+  can raise its class by one step, within the caps, and nothing more; the labels that record an allocation are written by the planner only, and an agent's
+  own labels of that kind are dropped; a failed attempt's message reaches the next attempt as quoted data, cut and stripped of control characters; the cap on
+  advanced models is reserved when a task is planned; and a worker's preferred model must be one its agent allows.
+- **The usage ledger keeps numbers and ids only**, checked as they come in, and erasing a run keeps its numbers and removes what says what it was part of.
+
 ## [0.20.0] - 2026-12-07
 
 Phase 20: Ranzip. A new name, a new logo and colours, and screens that use the whole window.

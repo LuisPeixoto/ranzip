@@ -230,11 +230,11 @@ be refused here, on a question that shows its beginning). Your yes
 covers what the plan lists, **never the steps that ask again** (deleting, widening access, connecting, spending, unattended
 triggers): those are answered only in Ranzip, with `ranzip plan step approve` or the app, once this server has stopped.
 
-**Work.** With `--allow-runs`, three tools read and steer [work](work.md):
+**Work and spend.** With `--allow-runs`, three tools read and steer [work](work.md), and one reads what was spent ([allocation](allocation.md#costs-and-reports)):
 
 | Tool | What it does |
 |---|---|
-| `ranzip.usage` `{view?, by?, days?, kind?, complexity?}` | Only with `--allow-runs --allow-read-runs`. What the ledger says, as numbers and names: spend grouped by agent, team, project, work, activity, model or provider; how each model did on each kind of work; where a cheaper class did as well; and what a kind of task costs. It reads and changes nothing, and no run, prompt or answer is in it. |
+| `ranzip.usage` `{view?, by?, days?, kind?, complexity?}` | Only with `--allow-runs --allow-read-runs`. What the ledger says, as numbers and names: spend grouped by agent, team, project, work, activity, model or provider; how each model did on each kind of work; where a cheaper class did as well; and what a kind of task costs. `days` is 1 to 365 (7 for spend, 30 otherwise). It reads and changes nothing, and no run, prompt or answer is in it. |
 | `ranzip.works` `{work_id?}` | The work of this server's conversations (or all of it with `--allow-read-runs`), or one piece of work whole: state, what it spent and what is left, rounds, activities, the questions that wait for you with their hash, and what it handed over with its proof. What it wrote is data. |
 | `ranzip.work_control` `{work_id, action}` | `continue` or `stop` work of this server's conversations, inside the envelope you approved. |
 | `ranzip.answer_work` `{work_id, question, hash, answer}` | Only with `--allow-approvals`. Puts the question and the answer to you through the client, every time, and passes your yes on. |

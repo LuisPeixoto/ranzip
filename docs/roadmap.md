@@ -375,7 +375,7 @@ The product takes a new name, a new identity and screens that use the whole wind
   uses the canvas and Settings gets a section menu.
 - Every screenshot in the repository is taken again.
 
-## Phase 21 — Hierarchical AI Workforce & Intelligent Model Allocation · v0.21.0
+## ✅ Phase 21 — Hierarchical AI Workforce & Intelligent Model Allocation · v0.21.0
 
 The organisation stops being a picture. Agents have a **rank** of responsibility, every activity gets the **class of model** it needs, a failed activity **escalates** to a stronger model, and what each agent, team, project and model costs is kept and reported.
 Screens: Workforce › Allocation, rank and class on the org chart and the worker page, Work › Organisation. Built from OrgChart, WorkerCard, MetricTile, ChartPanel and KeyValue.
@@ -386,9 +386,18 @@ Screens: Workforce › Allocation, rank and class on the org chart and the worke
 - **Escalation:** an activity that fails for want of capability is tried again, once per step, on the next class, with what the failed attempt did and the reason recorded; outages, limits and refusals never escalate.
 - **Costs and quality:** every model response is recorded with the model that answered; usage by agent, team, project, work, activity, model and provider over a day, a week or a month; quality per model and kind of activity; estimates before a job; savings; limits and a cap for advanced models.
 - **Work uses it by itself:** the coordinator of a piece of work gets its organisation, the model of each round and delegation is chosen by the policy, and the balance of the crew is checked.
-- **The assistant organises it:** it can change the policy, ranks and classes in one plan step; `ranzip usage` and `ranzip.usage` read the figures.
+- **The assistant organises it:** it can change the policy, and the ranks, classes and models of workers, in plan steps that ask you first; `ranzip usage` and `ranzip.usage` read the figures.
 
-Decisions: [ADR-0097](adr/0097-ranks-classes-and-structures.md), [ADR-0098](adr/0098-allocation-and-escalation.md) (with the security review) and [ADR-0099](adr/0099-the-usage-ledger-and-quality.md). Schema 28.
+Decisions: [ADR-0097](adr/0097-ranks-classes-and-structures.md), [ADR-0098](adr/0098-allocation-and-escalation.md) (with the security review) and [ADR-0099](adr/0099-the-usage-ledger-and-quality.md). Schema 28. The guide is [allocation](allocation.md).
+
+**Not in this phase:**
+
+- A structure for a project as a whole (a structure is kept for one piece of work only).
+- An `allocation.preview` read tool, to show a choice before a task runs.
+- An `organise` plan operation: `edit_worker` and `start_work` cover it.
+- The model and cost of each member on the Work organisation card.
+- A daily budget for each agent, and people other than you (hiring them, sharing): Phase 22, with the Command Center.
+- `reports_to` changes still do not ask, although they can change a worker's derived rank. The step asks only for the autonomy and budget it touches.
 
 ## Phase 22 — Command Center · v0.22.0
 

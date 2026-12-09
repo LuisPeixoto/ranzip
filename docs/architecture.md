@@ -197,7 +197,9 @@ Workers, departments, settings, weekly plans and reports and the organisation's 
 starting a task's or a manager's run, and `ranzip_workflows::RunRestrictor` for workflows), for agents and for teams hired as workers,
 imports and exports the org chart, and starts a manager's plan and report. The level itself is applied by the policy engine: `AgentBinding.autonomy` is frozen into the run, and
 `DefaultPolicy` answers `Allow`, `AllowUnattended` or `Suggest` besides `Deny` and `RequireApproval`. A `WorkforceTicker` on the host's beat reads finished plans and reports, runs due schedules and
-records budget notices. See [workforce](workforce.md) and ADR-0038 and ADR-0039.
+records budget notices. `WorkforceAllocator` (`allocator.rs`) gathers the policy, the worker behind an agent, the models the router can use and the
+ledger's record, and hands them to the pure rule in `ranzip-core`; `reports.rs` reads the ledger for the usage, quality, savings and estimate reports.
+See [workforce](workforce.md), [allocation](allocation.md) and ADR-0038, ADR-0039 and ADR-0097.
 
 ## The assistant (ranzip-assistant)
 
@@ -212,10 +214,22 @@ and grants, and the run of one answer in a conversation). The command line, the 
 ## Work (ranzip-work)
 
 `ranzip-core` holds the model (`work.rs`: `Work`, rounds, decisions, activities, the deliverable and the transitions; `envelope.rs`) and the `WorkStore` trait that `ranzip-store` implements (schema 27:
-`works`, `work_events`). `ranzip-work` is the service: the built-in coordinator and its reserved tools (`work.progress|ask|deliver|lesson`), the rule that decides what comes after a round (`next_step`),
+`works`, `work_events`). `ranzip-work` is the service: the built-in coordinator and its reserved tools (`work.progress|ask|deliver|lesson|organise`), the rule that decides what comes after a round (`next_step`),
 the ticker that keeps rounds moving in the workflow host, and the lessons that wait in memory. It uses `ranzip-tools` (`copy`: the isolated clone, checkpoints, the patch and the delivery),
 `ranzip-sandbox` (`exec.run`, `exec.fetch` and the confinement, moved here from `ranzip-mcp`), `ranzip-integrations` (`web.search`, `web.read`) and the policy of `ranzip-runtime` (the envelope's step).
 See [work](work.md) and ADRs [0092](adr/0092-work-and-its-rounds.md) to [0095](adr/0095-looking-things-up-on-the-web.md).
+
+## Allocation and the ledger (ranzip-core, ranzip-agents, ranzip-store)
+
+The rules are pure functions in `ranzip-core`: `allocation.rs` (ranks, model classes, the policy, activity profiles), `allocate.rs` (the choice of a
+model and the decision whether a failed task is tried again; the caller gathers the facts, so every rule is a table in the tests), `structure.rs`
+(the arrangement of a piece of work and its balance) and `ledger.rs` (the types the reports read). `ranzip-agents` asks for the choice when it plans a
+delegated child, and keeps it inside the lists of the agent and of the run above it (`delegation.rs`). The engine's `reconcile_children` and `escalate`
+start a stronger attempt of a failed child through the same planner, under a key of its own, so a restart adopts it.
+
+`ranzip-store` writes the ledger (`ledger.rs`, tables `model_usage` and `assignments`, schema 28): the rows are projected from the events inside the
+transaction that commits them, so a run and its figures never disagree. Reads go through the `LedgerStore` trait. See [allocation](allocation.md),
+[persistence](persistence.md#the-usage-ledger-schema-28) and ADRs [0097](adr/0097-ranks-classes-and-structures.md) to [0099](adr/0099-the-usage-ledger-and-quality.md).
 
 ## Quality tooling (ranzip-bench, fuzz, ranzip-sim)
 

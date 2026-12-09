@@ -1,8 +1,8 @@
 # Workforce
 
-The workforce puts your agents in an organisation: each **worker** is an agent with a role, a department, someone to answer to, a level of **autonomy**, a weekly budget and a time for each task. A
-**virtual manager** plans the week and writes the report on Fridays. The design is in [ADR-0038](adr/0038-workers-are-records-over-agents.md) and
-[ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md).
+The workforce puts your agents in an organisation: each **worker** is an agent with a role, a department, someone to answer to, a level of **autonomy**, a weekly budget and a time for each task. It may also carry a **rank**, a **class of model** and a preferred model ([allocation](allocation.md)). A
+**virtual manager** plans the week and writes the report on Fridays. The design is in [ADR-0038](adr/0038-workers-are-records-over-agents.md),
+[ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md) and, for ranks and models, [ADR-0097](adr/0097-ranks-classes-and-structures.md) and [ADR-0098](adr/0098-allocation-and-escalation.md).
 
 ![The org chart](screenshots/workforce-chart-light.png)
 
@@ -18,6 +18,16 @@ The workforce puts your agents in an organisation: each **worker** is an agent w
 - A **department** groups workers for people to read, with an optional lead, who must be one of its workers (moving a lead elsewhere asks you to choose another first).
 - In the *Departments* view a card is dragged to another department (or focused and moved with **M**, the arrows and Enter). Only the department changes, and a department's lead is not moved until the department has another.
 - *Org settings* hold a weekly budget for everyone (empty means none), the level new workers start at (Ask) and the departments. A department with workers cannot be removed.
+
+## Ranks, classes and models
+
+- A **rank** says how much responsibility a worker carries: Strategic, Specialist or Operational. When a worker has none, it is Strategic if others
+  report to it, and a Specialist otherwise.
+- A **class** of model (Economy, Standard or Advanced) says how capable the model of its work must be. A **preferred model** is one its agent allows.
+- None of them changes autonomy, budgets or who may be asked. They change only which model the worker's delegated tasks and runs use. The
+  policy that decides this, and how it is recorded, is in [allocation](allocation.md).
+- Set them in the worker's page or panel on the desktop, or with `ranzip worker hire` and `ranzip worker edit`. A plan step that sets one asks you
+  first, as it does for a budget.
 
 ## Autonomy
 
@@ -44,6 +54,9 @@ before a change until the agent is *trusted*. In a workflow, an agent whose leve
 **Limits.** Every run of a worker gets its time for a task. Its cost limit is the smaller of what was asked and what is left of the worker's weekly budget and of the organisation's. When either
 week is spent, a new run **starts at Ask** and says why, so nothing changes without a person. A week starts on the day set in *Org settings* (Monday unless you change it), in the computer's time zone.
 
+**Changed in 0.21: the weekly budget also caps the runs a worker delegates.** A delegated run is given a share of the money its parent has left, and the parent's
+money is the cost limit above, so a worker's delegations cannot spend more than what is left of its week. Its spend is counted once, as before.
+
 ## What is measured
 
 Figures are derived from projects, executions and evaluations, never stored: open **tasks**, the share done **on time** (tasks with a due date that went to Done in the last 30 days on or before it),
@@ -63,8 +76,8 @@ slots that went by while it was off, and records a missed slot instead of runnin
 
 *Import* (or `ranzip org import FILE`) reads an `org/1` JSON file, as *Copy org file* or `ranzip org export` writes it, or a CSV whose
 first line is exactly `name,role,department,reports_to,kind` (names are short names or what people call them; `reports_to` empty or
-`you`; `kind` `agent` or `team`). It shows row by row what would happen, including every change to a level, budget, *still asks* list or
-manager flag, and applies **all of it or none**, only while the organisation is still as it was shown. Agents and teams are never
+`you`; `kind` `agent` or `team`). It shows row by row what would happen, including every change to a level, budget, *still asks* list, manager flag,
+rank, class or model, and applies **all of it or none**, only while the organisation is still as it was shown. Agents and teams are never
 created, nobody is removed, and a department a JSON file lists is added when missing. A file is at most 1 MB. Decision:
 [ADR-0072](adr/0072-org-chart-import.md).
 
@@ -76,19 +89,28 @@ without asking at Notify, budget warnings); it does not count in the bell, becau
 
 ![A worker](screenshots/worker-page-light.png)
 
+**Workforce › Allocation** is a tab of the screen. It holds the policy of [allocation](allocation.md#the-policy), which you can edit there, and
+the figures of the usage ledger for a period of 1, 7 or 30 days, grouped by agent, team, project, work, activity, model or provider: spend, how each
+model did on each kind of task, and what a cheaper class could have saved. The org chart and a worker's page show its rank and class as badges.
+
 ## The command line
 
 ```
 ranzip org export [--out FILE] | import FILE [--apply]
 ranzip org show | settings [--budget USD|none] [--level L] [--week-start DAY] | activity [--limit N] | notices [--read]
+ranzip org policy [--on|--off] [--class CLASS=MODELS]… [--max-class CLASS] [--advanced-cap USD|none] [--escalation on|off] [--max-escalations N]
 ranzip org dept add SLUG NAME [--description T] [--lead W] | edit SLUG [--name N] [--description T] [--lead W|none] | remove SLUG
 ranzip worker list | show W | fire W | level W LEVEL | schedule W on|off
-ranzip worker hire AGENT|TEAM [--team] --role R --dept D [--reports-to W|you] [--manager] [--level L] [--budget USD] [--task-time MIN] [--still-ask ACCESS]…
-ranzip worker edit W [--role R] [--dept D] [--reports-to W|you] [--manager BOOL] [--level L] [--budget USD|none] [--task-time MIN] [--still-ask ACCESS|none]…
+ranzip worker hire AGENT|TEAM [--team] --role R --dept D [--reports-to W|you] [--manager] [--level L] [--budget USD] [--task-time MIN] [--still-ask ACCESS]… [--rank RANK] [--class CLASS] [--model MODEL]
+ranzip worker edit W [--role R] [--dept D] [--reports-to W|you] [--manager BOOL] [--level L] [--budget USD|none] [--task-time MIN] [--still-ask ACCESS|none]… [--rank RANK|none] [--class CLASS|none] [--model MODEL|none]
 ranzip worker plan W [PROMPT] | report W [PROMPT]        # start a run and follow it
 ```
 
 Everything but `plan` and `report` needs no engine, so it works while the app is open. `--json` prints the same facts.
+
+`ranzip org policy` with no option shows the policy. `--class economy=openai/gpt-mini,local/small` sets the models of a class, best first, and
+`--class economy=none` goes back to the connected models. `--advanced-cap 5` caps the advanced models at five dollars in the last seven days, and
+`none` removes the cap. The rest of the options are described in [allocation](allocation.md#the-policy).
 
 ## Not here yet
 
