@@ -5,6 +5,7 @@
 pub mod access;
 pub mod agent;
 pub mod agent_permissions;
+pub mod allocation;
 pub mod approval;
 pub mod ask;
 pub mod autonomy;
@@ -51,6 +52,10 @@ pub use agent::{
     model_allowed, shared_models, valid_skill_name, validate_model_pattern,
 };
 pub use agent_permissions::{AgentPermissions, MAX_PERMISSION_PATTERNS, PermissionLevel, lists_tool};
+pub use allocation::{
+    ActivityKind, ActivityProfile, AllocationPolicy, Degree, MAX_CLASS_MODELS, MAX_ESCALATIONS, MAX_STRUCTURE_MEMBERS,
+    Member, ModelClass, Rank, Structure, check_selector, selector_allowed,
+};
 pub use approval::{Approval, ApprovalDecision, ApprovalStatus, call_hash, canonical_hash};
 pub use ask::{
     ASK_TIMEOUT, Answer, CallHost, ElicitReply, FieldKind, FormField, MAX_ASKS_PER_CALL, MAX_CHOICES, MAX_FIELDS,
