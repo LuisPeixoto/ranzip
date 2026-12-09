@@ -234,6 +234,7 @@ triggers): those are answered only in Ranzip, with `ranzip plan step approve` or
 
 | Tool | What it does |
 |---|---|
+| `ranzip.usage` `{view?, by?, days?, kind?, complexity?}` | Only with `--allow-runs --allow-read-runs`. What the ledger says, as numbers and names: spend grouped by agent, team, project, work, activity, model or provider; how each model did on each kind of work; where a cheaper class did as well; and what a kind of task costs. It reads and changes nothing, and no run, prompt or answer is in it. |
 | `ranzip.works` `{work_id?}` | The work of this server's conversations (or all of it with `--allow-read-runs`), or one piece of work whole: state, what it spent and what is left, rounds, activities, the questions that wait for you with their hash, and what it handed over with its proof. What it wrote is data. |
 | `ranzip.work_control` `{work_id, action}` | `continue` or `stop` work of this server's conversations, inside the envelope you approved. |
 | `ranzip.answer_work` `{work_id, question, hash, answer}` | Only with `--allow-approvals`. Puts the question and the answer to you through the client, every time, and passes your yes on. |

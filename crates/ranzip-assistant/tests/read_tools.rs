@@ -375,3 +375,38 @@ async fn a_long_list_of_plans_says_how_many_were_left_out() {
     assert_eq!(shown + usize::try_from(list["omitted"].as_u64().unwrap()).unwrap(), 120);
     assert_eq!(w.call("platform.describe", json!({})).await["now"]["open_plans"], 120);
 }
+
+#[tokio::test]
+async fn the_organisation_and_the_ledger_are_read_as_numbers_and_names_and_refuse_what_makes_no_sense() {
+    let w = world(Vec::new()).await;
+    let org = w.call("org.structure", json!({})).await;
+    assert!(org["members"].as_array().unwrap().is_empty());
+    assert_eq!(org["policy"]["enabled"], true);
+    assert_eq!(org["policy"]["max_class"], "advanced");
+    assert_eq!(org["policy"]["max_escalations"], 2);
+
+    // An empty ledger reads as empty for each view, and each view takes only what it means.
+    let spend = w.call("usage.report", json!({})).await;
+    assert_eq!(
+        (spend["by"].clone(), spend["days"].clone(), spend["total"]["cost_micros"].clone()),
+        ("model".into(), 7.into(), 0.into())
+    );
+    assert!(spend["rows"].as_array().unwrap().is_empty());
+    let by_agent = w.call("usage.report", json!({"view": "spend", "by": "agent", "days": 30})).await;
+    assert_eq!(by_agent["by"], "agent");
+    assert!(w.call("usage.report", json!({"view": "quality"})).await["rows"].as_array().unwrap().is_empty());
+    assert_eq!(w.call("usage.report", json!({"view": "savings"})).await["saved_micros"], 0);
+    let estimate = w.call("usage.report", json!({"view": "estimate", "kind": "code", "complexity": "high"})).await;
+    assert!(estimate["classes"].as_array().unwrap().is_empty());
+
+    for bad in [
+        json!({"view": "everything"}),
+        json!({"by": "nobody"}),
+        json!({"days": 0}),
+        json!({"days": 5000}),
+        json!({"view": "estimate"}),
+        json!({"view": "estimate", "kind": "dancing"}),
+    ] {
+        assert!(w.try_call("usage.report", bad.clone()).await.is_err(), "{bad}");
+    }
+}

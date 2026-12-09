@@ -494,6 +494,7 @@ fn with_store(w: &World, plans: Arc<dyn PlanStore>) -> Executor {
         providers: p.providers.clone(),
         resolver: p.resolver.clone(),
         clock: p.clock.clone(),
+        reports: p.reports.clone(),
     });
     Executor::new(platform, w.memory.clone(), w.workflows.engine.clone())
 }
@@ -847,4 +848,101 @@ async fn a_plan_that_only_waits_for_the_person_is_not_taken_up() {
     assert_eq!(first.plans.len(), 1, "it is moved to where it waits");
     let again = w.executor().recover().await.unwrap();
     assert!(again.plans.is_empty() && again.failed.is_empty());
+}
+
+#[tokio::test]
+async fn the_policy_that_chooses_models_changes_only_when_a_person_says_so_step_by_step_and_never_to_nonsense() {
+    let w = with_writer(Vec::new()).await;
+    let executor = w.executor();
+    let step = json!({"op": "set_allocation_policy", "max_class": "standard", "advanced_weekly_cap_micros": 5_000_000,
+        "max_escalations": 1, "class_models": {"economy": ["local/small"]}});
+    let plan = proposed(&w, std::slice::from_ref(&step)).await;
+    // It sets what trusted runs cost and may reach, so it asks again however the plan was approved.
+    assert_eq!(plan.steps[0].sensitivity, [Sensitivity::ChangesTrusted, Sensitivity::SetsBudget]);
+    let waiting = approved(&executor, &plan).await;
+    assert_eq!(statuses(&waiting)[0], StepStatus::Waiting, "{:?}", waiting.steps);
+    assert!(w.platform.workforce.settings().await.unwrap().allocation.is_default());
+
+    let done = answered(&executor, &waiting, 0, true).await;
+    assert_eq!(done.status, PlanStatus::Done, "{:?}", done.steps);
+    let policy = w.platform.workforce.settings().await.unwrap().allocation;
+    assert_eq!(
+        (policy.max_class, policy.advanced_weekly_cap_micros, policy.max_escalations),
+        (ranzip_core::ModelClass::Standard, Some(5_000_000), 1)
+    );
+    assert_eq!(policy.class_models[&ranzip_core::ModelClass::Economy], ["local/small"]);
+
+    // What is left out stays, an empty list clears a class and the cap can be taken away.
+    let next = json!({"op": "set_allocation_policy", "no_advanced_cap": true, "class_models": {"economy": []}});
+    let plan = proposed(&w, &[next]).await;
+    let waiting = approved(&executor, &plan).await;
+    assert_eq!(answered(&executor, &waiting, 0, true).await.status, PlanStatus::Done);
+    let policy = w.platform.workforce.settings().await.unwrap().allocation;
+    assert_eq!((policy.max_class, policy.advanced_weekly_cap_micros), (ranzip_core::ModelClass::Standard, None));
+    assert!(policy.class_models.is_empty());
+
+    // A refusal for each way to ask for nonsense: nothing is proposed and nothing changes.
+    for bad in [
+        json!({"op": "set_allocation_policy", "advanced_weekly_cap_micros": 0}),
+        json!({"op": "set_allocation_policy", "max_escalations": 200}),
+        json!({"op": "set_allocation_policy", "no_advanced_cap": true, "advanced_weekly_cap_micros": 1}),
+        json!({"op": "set_allocation_policy", "class_models": {"economy": ["has spaces and \u{7}"]}}),
+        json!({"op": "set_allocation_policy", "max_class": "enormous"}),
+        // One model in two classes would be told apart by the order they are written in.
+        json!({"op": "set_allocation_policy", "class_models": {"economy": ["a/b"], "advanced": ["a/b"]}}),
+    ] {
+        let draft: Result<PlanDraft, _> =
+            serde_json::from_value(json!({"title": "Bad", "steps": [{"operation": bad}]}));
+        let refused = match draft {
+            Err(_) => true,
+            Ok(draft) => w.platform.propose(chat("chat"), ExecutionId::new(), "demo", draft).await.is_err(),
+        };
+        assert!(refused, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn a_worker_is_given_a_rank_a_class_and_a_model_as_a_step_that_asks_because_it_can_cost_more() {
+    let w = with_writer(Vec::new()).await;
+    let executor = w.executor();
+    let hire = json!({"op": "hire_worker", "agent": "writer", "kind": "agent", "role": "Editor",
+        "department": "engineering", "autonomy": "suggest"});
+    assert_eq!(approved(&executor, &proposed(&w, &[hire]).await).await.status, PlanStatus::Done);
+
+    // A rank is read as a class for the hard and the planning tasks, so it asks on its own, like a class or a model.
+    let rank = proposed(&w, &[json!({"op": "edit_worker", "agent": "writer", "rank": "strategic"})]).await;
+    assert_eq!(rank.steps[0].sensitivity, [Sensitivity::SetsBudget]);
+    let waiting = approved(&executor, &rank).await;
+    assert_eq!(answered(&executor, &waiting, 0, true).await.status, PlanStatus::Done);
+    // A class or a model can cost more, so it asks on its own.
+    let class = proposed(&w, &[json!({"op": "edit_worker", "agent": "writer", "class": "advanced"})]).await;
+    assert_eq!(class.steps[0].sensitivity, [Sensitivity::SetsBudget]);
+    let waiting = approved(&executor, &class).await;
+    assert_eq!(answered(&executor, &waiting, 0, true).await.status, PlanStatus::Done);
+    let worker = w.platform.workforce.workers().await.unwrap().remove(0);
+    assert_eq!(
+        (worker.rank, worker.class),
+        (Some(ranzip_core::Rank::Strategic), Some(ranzip_core::ModelClass::Advanced))
+    );
+}
+
+#[tokio::test]
+async fn a_piece_of_work_may_arrange_its_agents_and_only_the_ones_its_envelope_names() {
+    let w = with_writer(Vec::new()).await;
+    let envelope = json!({"max_cost_micros": 1_000_000, "max_active_minutes": 10, "max_rounds": 2, "max_agents": 1,
+        "agents": ["writer"], "access": ["read:*"], "commands": [], "hosts": [], "disk_mb": 128});
+    let start = |structure: Value| {
+        json!({"op": "start_work", "title": "Write it", "goal": "Write something.", "kind": "research",
+            "envelope": envelope, "structure": structure})
+    };
+    let outside = start(json!({"members": [{"agent": "stranger", "rank": "strategic"}]}));
+    let draft: PlanDraft =
+        serde_json::from_value(json!({"title": "A plan", "steps": [{"operation": outside}]})).unwrap();
+    let refused = w.platform.propose(chat("chat"), ExecutionId::new(), "demo", draft).await.unwrap_err().to_string();
+    assert!(refused.contains("not one of the agents") || refused.contains("stranger"), "{refused}");
+
+    let inside =
+        start(json!({"members": [{"agent": "writer", "rank": "strategic", "responsibility": "Writes it all."}]}));
+    let plan = proposed(&w, &[inside]).await;
+    assert_eq!(plan.steps[0].sensitivity, [Sensitivity::Spends, Sensitivity::GrantsAutonomy]);
 }

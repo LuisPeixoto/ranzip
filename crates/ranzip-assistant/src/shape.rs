@@ -140,11 +140,30 @@ pub(crate) fn change_task(fields: &mut TaskFields, operation: &Operation, waits_
 
 /// Apply an `edit_worker` step.
 pub(crate) fn change_worker(fields: &mut WorkerFields, operation: &Operation) {
-    let Operation::EditWorker { role, department, reports_to, autonomy, weekly_budget_micros, still_ask, .. } =
-        operation
+    let Operation::EditWorker {
+        role,
+        department,
+        reports_to,
+        autonomy,
+        weekly_budget_micros,
+        still_ask,
+        rank,
+        class,
+        model,
+        ..
+    } = operation
     else {
         return;
     };
+    if rank.is_some() {
+        fields.rank = *rank;
+    }
+    if class.is_some() {
+        fields.class = *class;
+    }
+    if model.is_some() {
+        fields.model.clone_from(model);
+    }
     if let Some(role) = role {
         fields.role.clone_from(role);
     }
@@ -162,6 +181,46 @@ pub(crate) fn change_worker(fields: &mut WorkerFields, operation: &Operation) {
     }
     if let Some(still_ask) = still_ask {
         fields.still_ask.clone_from(still_ask);
+    }
+}
+
+/// Apply a `set_allocation_policy` step to the policy it changes.
+pub(crate) fn change_policy(policy: &mut ranzip_core::AllocationPolicy, operation: &Operation) {
+    let Operation::SetAllocationPolicy {
+        enabled,
+        class_models,
+        max_class,
+        advanced_weekly_cap_micros,
+        no_advanced_cap,
+        escalation,
+        max_escalations,
+    } = operation
+    else {
+        return;
+    };
+    if let Some(enabled) = enabled {
+        policy.enabled = *enabled;
+    }
+    for (class, models) in class_models.iter().flatten() {
+        if models.is_empty() {
+            policy.class_models.remove(class);
+        } else {
+            policy.class_models.insert(*class, models.clone());
+        }
+    }
+    if let Some(max_class) = max_class {
+        policy.max_class = *max_class;
+    }
+    if *no_advanced_cap {
+        policy.advanced_weekly_cap_micros = None;
+    } else if advanced_weekly_cap_micros.is_some() {
+        policy.advanced_weekly_cap_micros = *advanced_weekly_cap_micros;
+    }
+    if let Some(escalation) = escalation {
+        policy.escalation = *escalation;
+    }
+    if let Some(n) = max_escalations {
+        policy.max_escalations = *n;
     }
 }
 
@@ -195,7 +254,7 @@ pub(crate) fn delete_mark(draft: &WorkflowSpec, live: Option<&WorkflowSpec>, ena
 fn worker_seen(worker: &Worker) -> Value {
     json!({"hired": worker.hired_at, "role": worker.role, "department": worker.department,
         "reports_to": worker.reports_to, "autonomy": worker.autonomy, "budget": worker.weekly_budget_micros,
-        "still_ask": worker.still_ask})
+        "still_ask": worker.still_ask, "rank": worker.rank, "class": worker.class, "model": worker.model})
 }
 
 impl Platform {
@@ -312,6 +371,12 @@ impl Platform {
                     change_worker(&mut next, operation);
                     next == before
                 })
+            }
+            Operation::SetAllocationPolicy { .. } => {
+                let before = self.workforce.settings().await?.allocation;
+                let mut next = before.clone();
+                change_policy(&mut next, operation);
+                next == before
             }
             _ => false,
         })

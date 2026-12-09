@@ -74,6 +74,8 @@ pub struct Platform {
     pub resolver: Arc<dyn ModelResolver>,
     /// The time.
     pub clock: Arc<dyn Clock>,
+    /// What the ledger says: spend, quality, savings and estimates.
+    pub reports: Arc<ranzip_workforce::Reports>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,10 +102,12 @@ enum Op {
     PlansGet,
     WorksList,
     WorksGet,
+    UsageReport,
+    OrgStructure,
 }
 
 impl Op {
-    const ALL: [Op; 22] = [
+    const ALL: [Op; 24] = [
         Op::Describe,
         Op::AgentsList,
         Op::AgentsGet,
@@ -126,6 +130,8 @@ impl Op {
         Op::PlansGet,
         Op::WorksList,
         Op::WorksGet,
+        Op::UsageReport,
+        Op::OrgStructure,
     ];
 
     fn id(self) -> &'static str {
@@ -152,6 +158,8 @@ impl Op {
             Op::PlansGet => "plans.get",
             Op::WorksList => "works.list",
             Op::WorksGet => "works.get",
+            Op::UsageReport => "usage.report",
+            Op::OrgStructure => "org.structure",
         }
     }
 
@@ -175,6 +183,19 @@ impl Op {
             Op::ProjectsBoard => (one("project", "The project's key."), &["project"]),
             Op::ProjectsTask => (one("task", "The task's key, such as SITE-3."), &["task"]),
             Op::RunsGet | Op::RunsTree => (one("run", "The run's id."), &["run"]),
+            Op::UsageReport => (
+                json!({
+                    "view": {"type": "string", "enum": ["spend", "quality", "savings", "estimate"],
+                             "description": "What to read: spend (default), how each model did, where a cheaper class did as well, or what a kind of task costs."},
+                    "by": {"type": "string", "enum": ["agent", "team", "project", "work", "activity", "model", "provider"],
+                           "description": "For spend: what to group by. model when left out."},
+                    "days": {"type": "integer", "minimum": 1, "maximum": REPORT_DAYS, "description": "How many days back. 7 for spend and 30 for the rest when left out."},
+                    "kind": {"type": "string", "enum": ["plan", "research", "code", "review", "write", "operate", "other"],
+                             "description": "For an estimate: the kind of activity."},
+                    "complexity": {"type": "string", "enum": ["low", "medium", "high"], "description": "For an estimate: how hard. Any when left out."}
+                }),
+                &[],
+            ),
             Op::Report => {
                 let days = json!({
                     "type": "integer", "minimum": 1, "maximum": REPORT_DAYS,
@@ -459,6 +480,8 @@ impl Platform {
             Op::PlansGet => self.plan(word(args, "plan")?).await,
             Op::WorksList => self.work_list(ctx, args).await,
             Op::WorksGet => self.work(word(args, "work")?).await,
+            Op::UsageReport => self.usage_report(args).await,
+            Op::OrgStructure => self.org_structure().await,
         }
     }
 
@@ -652,6 +675,9 @@ impl Platform {
                 "manager": worker.manager,
                 "autonomy": plain(&worker.autonomy),
                 "weekly_budget_micros": worker.weekly_budget_micros,
+                "rank": worker.rank.map(|r| r.as_str()),
+                "class": worker.class.map(|c| c.as_str()),
+                "model": worker.model.as_deref().map(|m| clean(m, SHORT)),
                 "status": view.status,
             })
         });
@@ -665,6 +691,117 @@ impl Platform {
         out["departments"] = Value::Array(departments);
         out["spent_this_week_micros"] = json!(overview.week_micros);
         out["weekly_budget_micros"] = json!(overview.budget_micros);
+        Ok(out)
+    }
+
+    /// What the ledger says. Numbers and the names of things only: no run, prompt or answer is read.
+    async fn usage_report(&self, args: &Value) -> Result<Value, ToolError> {
+        let view = args.get("view").and_then(Value::as_str).unwrap_or("spend");
+        let days = match args.get("days") {
+            None => {
+                if view == "spend" {
+                    7
+                } else {
+                    30
+                }
+            }
+            Some(days) => days
+                .as_u64()
+                .filter(|d| (1..=REPORT_DAYS).contains(d))
+                .and_then(|d| u32::try_from(d).ok())
+                .ok_or_else(|| failed(format!("days is a number from 1 to {REPORT_DAYS}.")))?,
+        };
+        let reports = &self.reports;
+        match view {
+            "spend" => {
+                let by = args
+                    .get("by")
+                    .and_then(Value::as_str)
+                    .unwrap_or("model")
+                    .parse::<ranzip_core::UsageBy>()
+                    .map_err(|e| failed(e.to_string()))?;
+                let report = reports.usage(by, days).await.map_err(because)?;
+                let mut out = listing("rows", &report.rows, |row| {
+                    json!({"key": clean(&row.key, SHORT), "calls": row.calls, "input_tokens": row.input_tokens,
+                           "output_tokens": row.output_tokens, "cost_micros": row.cost_micros,
+                           "share": (row.share * 1000.0).round() / 1000.0, "approximate": row.approximate})
+                });
+                out["by"] = json!(report.by.as_str());
+                out["days"] = json!(days);
+                out["total"] = json!({"calls": report.total.calls, "cost_micros": report.total.cost_micros,
+                                      "approximate": report.total.approximate});
+                Ok(out)
+            }
+            "quality" => {
+                let rows = reports.quality(days).await.map_err(because)?;
+                let mut out = listing("rows", &rows, |row| {
+                    json!({"model": clean(&row.model, SHORT), "kind": row.kind.as_str(), "tasks": row.tasks,
+                           "first_try_ok": row.first_try_ok, "retried": row.escalated, "avg_cost_micros": row.avg_cost_micros})
+                });
+                out["days"] = json!(days);
+                Ok(out)
+            }
+            "savings" => {
+                let report = reports.savings(days).await.map_err(because)?;
+                let mut out = listing("savings", &report.savings, |s| {
+                    json!({"kind": s.kind.as_str(), "complexity": s.complexity.as_str(), "from": s.from.as_str(),
+                           "to": s.to.as_str(), "tasks": s.tasks, "measured": s.measured,
+                           "rate": (s.rate * 1000.0).round() / 1000.0, "saved_micros": s.saved_micros})
+                });
+                out["days"] = json!(days);
+                out["saved_micros"] = json!(report.saved_micros);
+                Ok(out)
+            }
+            "estimate" => {
+                let kind =
+                    word(args, "kind")?.parse::<ranzip_core::ActivityKind>().map_err(|e| failed(e.to_string()))?;
+                let complexity = args
+                    .get("complexity")
+                    .and_then(Value::as_str)
+                    .map(str::parse::<ranzip_core::Degree>)
+                    .transpose()
+                    .map_err(|e| failed(e.to_string()))?;
+                let rows = reports.estimate(kind, complexity, days).await.map_err(because)?;
+                let mut out = listing("classes", &rows, |e| {
+                    json!({"class": e.class.as_str(), "samples": e.samples, "median_micros": e.median_micros,
+                           "rate": (e.rate * 1000.0).round() / 1000.0})
+                });
+                out["days"] = json!(days);
+                Ok(out)
+            }
+            other => Err(failed(format!("“{other}” is not a view. Use spend, quality, savings or estimate."))),
+        }
+    }
+
+    /// The organisation as the allocation reads it: each worker's rank and class as they stand, and the policy.
+    async fn org_structure(&self) -> Result<Value, ToolError> {
+        let overview = self.workforce.overview().await.map_err(because)?;
+        let workers: Vec<_> = overview.workers.iter().map(|v| &v.worker).collect();
+        let mut out = listing("members", &workers, |worker| {
+            let has_reports = workers.iter().any(|w| w.reports_to.as_ref() == Some(&worker.agent));
+            let rank = worker.effective_rank(has_reports);
+            json!({
+                "agent": worker.agent.to_string(),
+                "role": clean(&worker.role, SHORT),
+                "rank": rank.as_str(),
+                "rank_set": worker.rank.is_some(),
+                "class": worker.class.unwrap_or_else(|| rank.class()).as_str(),
+                "class_set": worker.class.is_some(),
+                "model": worker.model.as_deref().map(|m| clean(m, SHORT)),
+                "reports_to": worker.reports_to.as_ref().map(AgentSlug::to_string),
+            })
+        });
+        let policy = &overview.settings.allocation;
+        out["policy"] = json!({
+            "enabled": policy.enabled,
+            "max_class": policy.max_class.as_str(),
+            "advanced_weekly_cap_micros": policy.advanced_weekly_cap_micros,
+            "escalation": policy.escalation,
+            "max_escalations": policy.max_escalations,
+            "class_models": policy.class_models.iter()
+                .map(|(class, models)| (class.as_str().to_string(), cleaned(models)))
+                .collect::<BTreeMap<_, _>>(),
+        });
         Ok(out)
     }
 

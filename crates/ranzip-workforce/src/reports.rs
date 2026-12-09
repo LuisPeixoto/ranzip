@@ -166,6 +166,8 @@ impl Reports {
 /// Add up the rows and say each one's share.
 pub fn usage_report(by: UsageBy, days: u32, rows: Vec<UsageRow>) -> UsageReport {
     let mut total = UsageRow { key: String::new(), ..UsageRow::default() };
+    // A report at its limit may have left lines out, so what it adds up to is a lower bound, and it says so.
+    total.approximate = rows.len() >= ranzip_core::MOST_USAGE_ROWS;
     for row in &rows {
         total.calls = total.calls.saturating_add(row.calls);
         total.input_tokens = total.input_tokens.saturating_add(row.input_tokens);

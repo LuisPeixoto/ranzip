@@ -294,7 +294,27 @@ async fn a_client_follows_only_the_runs_this_server_started_unless_the_person_al
     let open = home.client(&["--allow-runs", "--allow", "math.evaluate", "--allow-read-runs"]).await;
     let seen = call(&open, "ranzip.result", json!({"execution_id": earlier_id})).await;
     assert!(!seen.is_error && text_of(&seen).contains("391"), "{}", text_of(&seen));
+    // …and what was spent: numbers and names, read only, and never without that choice.
+    assert!(tool_names(&open).await.contains(&"ranzip.usage".to_string()));
+    let spend = call(&open, "ranzip.usage", json!({"by": "model", "days": 30})).await;
+    assert!(!spend.is_error, "{}", text_of(&spend));
+    let spend = spend.structured.expect("structured");
+    assert_eq!((spend["by"].clone(), spend["days"].clone()), ("model".into(), 30.into()));
+    assert!(spend["total"]["calls"].as_u64().unwrap() >= 1, "the earlier run is in the ledger: {spend}");
+    for bad in [json!({"view": "everything"}), json!({"days": 0}), json!({"by": "nobody"}), json!({"view": "estimate"})]
+    {
+        // Either the schema turns it away or the tool does.
+        let answer =
+            open.call_tool("ranzip.usage", bad.clone(), Duration::from_secs(60), &CancellationToken::new()).await;
+        assert!(answer.map_or(true, |a| a.is_error), "{bad}");
+    }
     open.close().await;
+    let closed = home.client(&["--allow-runs", "--allow", "math.evaluate"]).await;
+    assert!(
+        !tool_names(&closed).await.contains(&"ranzip.usage".to_string()),
+        "a client that may not read every run does not read spend"
+    );
+    closed.close().await;
 }
 
 #[test]

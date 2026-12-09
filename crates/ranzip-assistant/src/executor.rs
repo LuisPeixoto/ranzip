@@ -499,6 +499,9 @@ impl Executor {
             Operation::EditWorker { agent, .. } => {
                 platform.in_effect(operation).await?.then(|| Some(agent.to_string()))
             }
+            Operation::SetAllocationPolicy { .. } => {
+                platform.in_effect(operation).await?.then(|| Some("the allocation policy".to_string()))
+            }
             Operation::StartWork { title, .. } => {
                 let filter = ranzip_core::WorkFilter {
                     conversation: Some(plan.conversation.clone()),
@@ -728,6 +731,14 @@ impl Executor {
                 platform.workforce.edit(agent, fields, &by).await.map_err(said)?;
                 made(agent)
             }
+            Operation::SetAllocationPolicy { .. } => {
+                platform
+                    .workforce
+                    .change_allocation(|policy| shape::change_policy(policy, operation), &by)
+                    .await
+                    .map_err(said)?;
+                made(&"the allocation policy")
+            }
             Operation::AddServer { catalogue, name } => {
                 let (server, _) =
                     hub.add_from_catalog(catalogue, name.as_deref(), &HashMap::new()).await.map_err(said)?;
@@ -765,7 +776,7 @@ impl Executor {
                 let run = self.flows.start(StartRequest::manual(id, payload(input))).await.map_err(said)?;
                 made(&run.id)
             }
-            Operation::StartWork { title, goal, criteria, kind, repository, envelope } => {
+            Operation::StartWork { title, goal, criteria, kind, repository, envelope, structure } => {
                 let work = platform
                     .work
                     .create(ranzip_work::CreateWork {
@@ -778,7 +789,7 @@ impl Executor {
                         envelope: envelope.clone(),
                         approved_by: by,
                         repository: repository.as_ref().map(std::path::PathBuf::from),
-                        structure: None,
+                        structure: structure.clone(),
                     })
                     .await
                     .map_err(said)?;

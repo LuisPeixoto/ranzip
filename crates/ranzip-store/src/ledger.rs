@@ -19,7 +19,7 @@ use rusqlite::{Connection as Db, Transaction, params, params_from_iter};
 use crate::errors::storage;
 
 /// The most lines of a report.
-const MOST_ROWS: usize = 500;
+const MOST_ROWS: usize = ranzip_core::MOST_USAGE_ROWS;
 /// The most assignments one tree returns.
 const MOST_ASSIGNMENTS: usize = 500;
 /// The most tasks one report reads.

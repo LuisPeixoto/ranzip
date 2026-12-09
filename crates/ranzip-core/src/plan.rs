@@ -4,7 +4,7 @@
 //! answers it, and a deterministic executor applies exactly what was approved. Which steps still ask on their own is decided
 //! here, from the operation and from what exists now, never by the model.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::agent::AgentSlug;
 use crate::agent_permissions::PermissionLevel;
+use crate::allocation::{ModelClass, Rank, Structure};
 use crate::approval::canonical_hash;
 use crate::autonomy::AutonomyLevel;
 use crate::envelope::Envelope;
@@ -394,6 +395,40 @@ pub enum Operation {
         /// The whole new list of calls that always ask.
         #[serde(default)]
         still_ask: Option<Vec<String>>,
+        /// How much responsibility it carries.
+        #[serde(default)]
+        rank: Option<Rank>,
+        /// The class of model it works with.
+        #[serde(default)]
+        class: Option<ModelClass>,
+        /// A model it prefers, which its agent must allow.
+        #[serde(default)]
+        model: Option<String>,
+    },
+    /// Change how models are chosen for delegated work: which models each class has, the most capable class, the money for the
+    /// advanced ones and whether a task that fails is tried again on a stronger class. What is absent stays.
+    SetAllocationPolicy {
+        /// Whether Ranzip chooses the model of delegated work.
+        #[serde(default)]
+        enabled: Option<bool>,
+        /// The models of the classes named, best first; an empty list takes the models that are connected. Classes not named stay.
+        #[serde(default)]
+        class_models: Option<BTreeMap<ModelClass, Vec<String>>>,
+        /// The most capable class a choice may reach.
+        #[serde(default)]
+        max_class: Option<ModelClass>,
+        /// The most the advanced models may cost in a week, in millionths of a dollar.
+        #[serde(default)]
+        advanced_weekly_cap_micros: Option<u64>,
+        /// Take the cap away.
+        #[serde(default)]
+        no_advanced_cap: bool,
+        /// Whether a task that fails for want of capability is tried again on the next class.
+        #[serde(default)]
+        escalation: Option<bool>,
+        /// The most times one task is tried again.
+        #[serde(default)]
+        max_escalations: Option<u8>,
     },
     /// Add an MCP server of the catalogue. Its tools still wait for review.
     AddServer {
@@ -456,6 +491,10 @@ pub enum Operation {
         repository: Option<String>,
         /// The limits, the agents, what they may reach and the commands they may run without asking.
         envelope: Envelope,
+        /// How the agents are arranged: ranks, classes and who reports to whom. Derived from the organisation when absent. It names
+        /// only agents of the envelope and widens nothing.
+        #[serde(default)]
+        structure: Option<Structure>,
     },
     /// Go on with a piece of work from where it stopped, inside the envelope it has.
     ContinueWork {
@@ -646,6 +685,7 @@ impl Operation {
             Operation::StartWork { .. }
             | Operation::CreateTask { .. }
             | Operation::AddServer { .. }
+            | Operation::SetAllocationPolicy { .. }
             | Operation::Remember { .. }
             | Operation::NeedsYou { .. } => return None,
         })
@@ -706,7 +746,32 @@ impl Operation {
             Operation::RunAgent { prompt, .. } | Operation::RunTeam { prompt, .. } => {
                 sized("task", prompt, MAX_PROMPT)?
             }
-            Operation::StartWork { title, goal, criteria, repository, envelope, .. } => {
+            Operation::SetAllocationPolicy {
+                class_models,
+                max_escalations,
+                advanced_weekly_cap_micros,
+                no_advanced_cap,
+                ..
+            } => {
+                if *no_advanced_cap && advanced_weekly_cap_micros.is_some() {
+                    return Err(invalid("A plan either sets the cap of the advanced models or takes it away."));
+                }
+                let mut policy = crate::allocation::AllocationPolicy::default();
+                if let Some(models) = class_models {
+                    policy.class_models.clone_from(models);
+                }
+                if let Some(n) = max_escalations {
+                    policy.max_escalations = *n;
+                }
+                policy.advanced_weekly_cap_micros = *advanced_weekly_cap_micros;
+                policy.validate()?;
+            }
+            Operation::StartWork { title, goal, criteria, repository, envelope, structure, .. } => {
+                if let Some(structure) = structure {
+                    let agents: BTreeSet<AgentSlug> =
+                        envelope.agents.iter().filter_map(|a| AgentSlug::new(a).ok()).collect();
+                    structure.validate(Some(&agents))?;
+                }
                 sized("title", title, crate::work::MAX_TITLE)?;
                 sized("goal", goal, crate::work::MAX_GOAL)?;
                 if criteria.len() > crate::work::MAX_CRITERIA {
@@ -943,7 +1008,14 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         {
             found.push(S::WidensAccess)
         }
-        Operation::EditWorker { autonomy, weekly_budget_micros, still_ask, .. } => {
+        // It sets what the models of delegated work cost and may reach, so a person approves it as a step of its own.
+        Operation::SetAllocationPolicy { .. } => found.extend([S::ChangesTrusted, S::SetsBudget]),
+        Operation::EditWorker { autonomy, weekly_budget_micros, still_ask, rank, class, model, .. } => {
+            // A rank, a class or a model of its own can cost more (a rank is read as a class for the hard and the planning tasks), so
+            // each asks like a budget does.
+            if rank.is_some() || class.is_some() || model.is_some() {
+                found.push(S::SetsBudget);
+            }
             let freer =
                 autonomy.is_some_and(|a| a > AutonomyLevel::Ask && a > now.autonomy.unwrap_or(AutonomyLevel::Suggest));
             let asks_less =
