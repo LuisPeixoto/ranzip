@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.20.0 -->
+<!-- ranzip-readme-version: 0.21.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do Ranzip" /></p>
 
 <h1 align="center">Ranzip</h1>
