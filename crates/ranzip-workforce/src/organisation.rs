@@ -23,8 +23,8 @@ impl WorkforceOrganisation {
 
 #[async_trait]
 impl Organisation for WorkforceOrganisation {
-    async fn structure(&self, tenant: &TenantId, agents: &[String]) -> Structure {
-        let workers = self.org.workers(tenant).await.unwrap_or_default();
+    async fn structure(&self, tenant: &TenantId, agents: &[String]) -> Option<Structure> {
+        let workers = self.org.workers(tenant).await.ok()?;
         let slugs: Vec<AgentSlug> = agents.iter().filter_map(|a| AgentSlug::new(a).ok()).collect();
         let reports_inside = |agent: &AgentSlug| {
             workers.iter().any(|w| w.reports_to.as_ref() == Some(agent) && slugs.contains(&w.agent))
@@ -43,6 +43,6 @@ impl Organisation for WorkforceOrganisation {
                 }
             })
             .collect();
-        Structure { members, derived: true }
+        Some(Structure { members, derived: true })
     }
 }

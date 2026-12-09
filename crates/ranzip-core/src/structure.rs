@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use async_trait::async_trait;
 use serde::Serialize;
 
-use crate::allocation::{ModelClass, Structure};
+use crate::allocation::{ModelClass, Rank, Structure};
 use crate::ids::TenantId;
 use crate::work::{Activity, ActivityStatus};
 
@@ -47,6 +47,15 @@ pub enum Balance {
     },
 }
 
+/// What the line a run carries says of one member of the structure of a piece of work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MemberLine {
+    /// Its rank in this work.
+    pub rank: Rank,
+    /// The class somebody set for it, when somebody did.
+    pub class: Option<ModelClass>,
+}
+
 impl Structure {
     /// The class of models this agent works with in this structure, when it is in it: its own or its rank's.
     pub fn class_of(&self, agent: &str) -> Option<ModelClass> {
@@ -58,21 +67,32 @@ impl Structure {
         self.members.iter().any(|m| m.reports_to.as_ref().is_some_and(|b| b.as_str() == agent))
     }
 
-    /// The classes of the members as a line the runtime carries down with a run: `agent=class,agent=class`.
-    pub fn encode_classes(&self) -> String {
+    /// The ranks, and the classes a person or the coordinator set, as a line the runtime carries down with a run:
+    /// `agent=rank` or `agent=rank/class`. A class that nobody set is not in it: the planner works it out from the rank, the task and
+    /// what the worker behind the agent has, so a rank alone never makes every task of an agent use the best models.
+    pub fn encode_lines(&self) -> String {
         self.members
             .iter()
-            .map(|m| format!("{}={}", m.agent, m.class.unwrap_or_else(|| m.rank.class()).as_str()))
+            .map(|m| match m.class {
+                Some(class) => format!("{}={}/{}", m.agent, m.rank.as_str(), class.as_str()),
+                None => format!("{}={}", m.agent, m.rank.as_str()),
+            })
             .collect::<Vec<_>>()
             .join(",")
     }
 
-    /// What `encode_classes` made. A pair that is not one is left out.
-    pub fn decode_classes(line: &str) -> BTreeMap<String, ModelClass> {
+    /// What `encode_lines` made. A pair that is not one is left out.
+    pub fn decode_lines(line: &str) -> BTreeMap<String, MemberLine> {
         line.split(',')
             .filter_map(|pair| {
-                let (agent, class) = pair.split_once('=')?;
-                Some((agent.trim().to_string(), class.trim().parse().ok()?))
+                let (agent, rest) = pair.split_once('=')?;
+                let (rank, class) = match rest.split_once('/') {
+                    Some((rank, class)) => (rank, Some(class.trim().parse::<ModelClass>().ok()?)),
+                    None => (rest, None),
+                };
+                let agent = agent.trim();
+                let rank = rank.trim().parse().ok()?;
+                (!agent.is_empty()).then(|| (agent.to_string(), MemberLine { rank, class }))
             })
             .collect()
     }
@@ -109,8 +129,8 @@ impl Structure {
 pub trait Organisation: Send + Sync {
     /// The structure for these agents, with the ranks, classes, reporting lines and roles the organisation has for them, and a specialist
     /// for an agent it does not know. A line of reporting is kept only when both agents are among those asked about. It is marked as
-    /// derived.
-    async fn structure(&self, tenant: &TenantId, agents: &[String]) -> Structure;
+    /// derived. None when the organisation cannot be read: a snapshot of nothing is worse than none.
+    async fn structure(&self, tenant: &TenantId, agents: &[String]) -> Option<Structure>;
 }
 
 #[cfg(test)]
@@ -153,13 +173,16 @@ mod tests {
         assert_eq!(s.class_of("dev"), Some(ModelClass::Economy));
         assert_eq!(s.class_of("other"), None);
         assert!(s.has_reports("lead") && !s.has_reports("dev"));
-        let line = s.encode_classes();
-        assert_eq!(line, "lead=advanced,dev=economy");
-        assert_eq!(Structure::decode_classes(&line).get("dev"), Some(&ModelClass::Economy));
+        let line = s.encode_lines();
+        assert_eq!(line, "lead=strategic,dev=specialist/economy");
+        let back = Structure::decode_lines(&line);
+        assert_eq!(back.get("dev"), Some(&MemberLine { rank: Rank::Specialist, class: Some(ModelClass::Economy) }));
+        // A rank with no class set says so, so that it is no class at all.
+        assert_eq!(back.get("lead"), Some(&MemberLine { rank: Rank::Strategic, class: None }));
         // Whatever else arrives in that place is read for the pairs it holds and nothing more.
-        let odd = Structure::decode_classes("dev=huge,=,lead=standard,junk");
-        assert_eq!(odd.len(), 1);
-        assert_eq!(odd.get("lead"), Some(&ModelClass::Standard));
+        let odd = Structure::decode_lines("dev=specialist/huge,=,lead=standard,junk,qa=operational/economy");
+        assert_eq!(odd.len(), 1, "{odd:?}");
+        assert!(odd.contains_key("qa"));
     }
 
     #[test]

@@ -12,7 +12,7 @@ use ranzip_core::{
     Role, TenantId, Timestamp, Tool, ToolAnnotations, ToolCallId, ToolCallRequest, ToolContext, ToolError,
     ToolRegistry, ToolSpec, Usage,
 };
-use ranzip_core::{ActivityProfile, AllocationRequest, Choice, ModelAllocator, ModelClass, Why};
+use ranzip_core::{ActivityProfile, AllocationRequest, Choice, ModelAllocator, ModelClass, Rank, Why};
 use ranzip_runtime::{Engine, EngineConfig, InMemoryToolRegistry, MemoryRepository};
 use ranzip_store::SqliteAgentStore;
 use serde_json::{Value, json};
@@ -962,12 +962,12 @@ async fn the_models_of_the_agent_and_the_run_above_bound_what_the_allocator_may_
 }
 
 /// An allocator that only remembers the class the structure of the work gave the agent.
-struct Structured(parking_lot::Mutex<Vec<Option<ModelClass>>>);
+struct Structured(parking_lot::Mutex<Vec<(Option<Rank>, Option<ModelClass>)>>);
 
 #[async_trait]
 impl ModelAllocator for Structured {
     async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice> {
-        self.0.lock().push(request.structure_class);
+        self.0.lock().push((request.rank, request.structure_class));
         None
     }
 }
@@ -981,7 +981,7 @@ async fn the_class_a_structure_gives_an_agent_reaches_the_allocator_and_goes_dow
     w.planner.set_allocator(Some(seen.clone()));
     let metadata = std::collections::BTreeMap::from([(
         "alloc.structure".to_string(),
-        "researcher=advanced,other=economy".to_string(),
+        "researcher=strategic/advanced,other=operational".to_string(),
     )]);
     let new = w.ask("lead", AgentAsk { prompt: "PROFILE".into(), metadata, ..AgentAsk::default() }).await;
     let created = w.engine.create(new).await.unwrap();
@@ -991,11 +991,15 @@ async fn the_class_a_structure_gives_an_agent_reaches_the_allocator_and_goes_dow
         .expect("settles")
         .unwrap();
     assert_eq!(done.state, S::Completed, "{:?}", done.failure);
-    assert_eq!(seen.0.lock().clone(), [Some(ModelClass::Advanced)], "the class of the agent asked, not of the others");
+    assert_eq!(
+        seen.0.lock().clone(),
+        [(Some(Rank::Strategic), Some(ModelClass::Advanced))],
+        "the rank and class of the agent asked, not of the others"
+    );
     // The line travels to the child, so what it delegates in turn is arranged the same way.
     let tree = w.tree(done.id).await;
     assert_eq!(
         child(&tree).request.metadata.get("alloc.structure").map(String::as_str),
-        Some("researcher=advanced,other=economy")
+        Some("researcher=strategic/advanced,other=operational")
     );
 }

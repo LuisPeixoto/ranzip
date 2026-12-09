@@ -26,7 +26,7 @@ struct Firm;
 
 #[async_trait]
 impl Organisation for Firm {
-    async fn structure(&self, _tenant: &TenantId, agents: &[String]) -> Structure {
+    async fn structure(&self, _tenant: &TenantId, agents: &[String]) -> Option<Structure> {
         let has = |a: &str| agents.iter().any(|x| x == a);
         let mut members = Vec::new();
         if has("coder") {
@@ -35,7 +35,7 @@ impl Organisation for Firm {
         if has("reviewer") {
             members.push(member("reviewer", Rank::Operational, Some("coder"), "reads what the coder wrote"));
         }
-        Structure { members, derived: true }
+        Some(Structure { members, derived: true })
     }
 }
 
@@ -60,7 +60,7 @@ async fn a_piece_of_work_gets_the_arrangement_the_organisation_has_and_the_coord
     // The planner reads the classes from the run's labels, never from what a model says.
     assert_eq!(
         new.request.metadata.get("alloc.structure").map(String::as_str),
-        Some("coder=standard,reviewer=economy")
+        Some("coder=specialist,reviewer=operational")
     );
 }
 
@@ -113,11 +113,11 @@ async fn the_coordinator_rearranges_only_the_agents_of_the_envelope_and_it_is_on
     let after = w.service.get(work.id).await.unwrap();
     let structure = after.structure.as_ref().unwrap();
     assert!(!structure.derived, "a person or the coordinator set it");
-    assert_eq!(structure.class_of("coder"), Some(ModelClass::Advanced));
+    assert_eq!(structure.class_of("coder"), Some(ModelClass::Advanced), "a rank's class when none was set");
     let next = w.service.round_request(&after, 2).await.unwrap();
     assert_eq!(
         next.request.metadata.get("alloc.structure").map(String::as_str),
-        Some("coder=advanced,reviewer=standard")
+        Some("coder=strategic,reviewer=specialist")
     );
 
     // An agent the envelope does not name cannot be brought in, and nothing changes.
@@ -237,4 +237,36 @@ async fn the_coordinators_own_tool_arranges_the_agents_without_asking_and_refuse
     // It is on the record.
     let notes: Vec<String> = w.service.events(work.id, 0, 100).await.unwrap().into_iter().map(|e| e.text).collect();
     assert!(notes.iter().any(|n| n.contains("Organisation: 2 members")), "{notes:?}");
+}
+
+#[tokio::test]
+async fn the_coordinator_may_lower_a_class_or_leave_it_but_never_raise_it_and_the_journal_says_what_changed() {
+    let w = world(vec![]).await;
+    w.service.set_organisation(Some(Arc::new(Firm)));
+    let work = w.service.create(request(&w)).await.unwrap();
+
+    // The reviewer is operational, so it works with economy models: asking for advanced is refused and nothing changes.
+    let mut greedy = work.structure.clone().unwrap();
+    greedy.members.iter_mut().find(|m| m.agent.as_str() == "reviewer").unwrap().class = Some(ModelClass::Advanced);
+    let why = w.service.organise(work.id, greedy).await.unwrap_err().to_string();
+    assert!(why.contains("Only a person can give it advanced"), "{why}");
+    assert_eq!(w.service.get(work.id).await.unwrap().structure, work.structure);
+
+    // Lowering, and asking for what it has, are fine.
+    let mut lowered = work.structure.clone().unwrap();
+    lowered.members.iter_mut().find(|m| m.agent.as_str() == "coder").unwrap().class = Some(ModelClass::Economy);
+    lowered.members.iter_mut().find(|m| m.agent.as_str() == "reviewer").unwrap().class = Some(ModelClass::Economy);
+    w.service.organise(work.id, lowered).await.unwrap();
+    let notes: Vec<String> = w.service.events(work.id, 0, 100).await.unwrap().into_iter().map(|e| e.text).collect();
+    assert!(
+        notes.iter().any(|n| n.contains("coder: specialist/economy") && n.contains("reviewer: operational/economy")),
+        "{notes:?}"
+    );
+    // A person's own arrangement, given when the work was made, may give more.
+    let mut rich = request(&w);
+    rich.structure = Some(Structure {
+        members: vec![Member { class: Some(ModelClass::Advanced), ..member("reviewer", Rank::Operational, None, "") }],
+        derived: false,
+    });
+    assert!(w.service.create(rich).await.is_ok());
 }

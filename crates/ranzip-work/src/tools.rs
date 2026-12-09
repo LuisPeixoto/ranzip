@@ -99,7 +99,7 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                         "rank": {"type": "string", "enum": ["strategic", "specialist", "operational"]},
                         "class": {"type": "string", "enum": ["economy", "standard", "advanced"]},
                         "reports_to": {"type": "string", "description": "Another member of the arrangement."},
-                        "responsibility": {"type": "string", "maxLength": 300}
+                        "responsibility": {"type": "string", "maxLength": 200}
                     }, "required": ["agent", "rank"], "additionalProperties": false}}}),
                     vec!["members"],
                 ),

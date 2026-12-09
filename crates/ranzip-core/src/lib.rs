@@ -144,7 +144,7 @@ pub use settings::{
     SettingsCell, SettingsStore, TelemetrySettings, WorkflowErase,
 };
 pub use state::{ExecutionState, InvalidTransition, Trigger, transition};
-pub use structure::{Balance as StructureBalance, Organisation};
+pub use structure::{Balance as StructureBalance, MemberLine, Organisation};
 pub use time::{Clock, ManualClock, SystemClock, Timestamp};
 pub use tokens::{Calibration, InMemoryCalibration, NoCalibration, TokenCalibration, TokenSample};
 pub use tool::{
