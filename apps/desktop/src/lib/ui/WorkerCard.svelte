@@ -56,7 +56,7 @@
     <Avatar {emoji} {color} {image} {human} {initials} {status} class="size-8 rounded-xl {human ? 'rounded-full!' : ''}" />
     <span class="min-w-0">
       <span class="block truncate text-base font-semibold">{name}</span>
-      <span class="line-clamp-2 block text-xs leading-snug text-muted">{role}{#if rank} <span class="ml-0.5 inline-block rounded-full bg-hover px-1.5 text-2xs font-medium text-muted">{rank}</span>{/if}</span>
+      <span class="line-clamp-2 block text-xs leading-snug text-muted">{role}{#if rank}<span class="sr-only">, </span> <span class="ml-0.5 inline-block rounded-full bg-hover px-1.5 text-2xs font-medium text-muted">{rank}</span>{/if}</span>
     </span>
   </span>
   <span class="flex justify-between border-t border-line-soft pt-2 text-2xs text-muted">

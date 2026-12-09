@@ -340,7 +340,7 @@ export function orgNodes(overview: Pick<Overview, "workers" | "you"> & { setting
       human: false,
       rank: v.worker.rank ? rankLabel(v.worker.rank) : undefined,
       figures,
-      label: `${v.name}, ${v.worker.role}, ${levelLabel(v.worker.autonomy)}${v.status ? `, ${STATUS_TEXT[v.status].toLowerCase()}` : ""}. ${figures.map(([value, caption]) => `${value} ${caption}`).join(", ")}`,
+      label: `${v.name}, ${v.worker.role}${v.worker.rank ? `, ${t("allocation.worker.rank")}: ${rankLabel(v.worker.rank)}` : ""}, ${levelLabel(v.worker.autonomy)}${v.status ? `, ${STATUS_TEXT[v.status].toLowerCase()}` : ""}. ${figures.map(([value, caption]) => `${value} ${caption}`).join(", ")}`,
     });
   }
   return nodes;

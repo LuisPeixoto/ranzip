@@ -83,6 +83,7 @@ pub fn run() {
             workforce_commands::org_import,
             workforce_commands::worker_fire,
             workforce_commands::workforce_settings_save,
+            workforce_commands::workforce_allocation_save,
             workforce_commands::workforce_activity,
             workforce_commands::workforce_notices,
             workforce_commands::workforce_mark_seen,

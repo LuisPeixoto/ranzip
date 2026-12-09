@@ -62,7 +62,7 @@
     </header>
     <div class="flex flex-col gap-5 p-4">
       {#if w.rank || w.class}
-        <div class="flex flex-wrap gap-1.5" aria-label={t("allocation.worker.title")}>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("allocation.worker.title")}>
           {#if w.rank}<Badge tone="muted">{rankLabel(w.rank)}</Badge>{/if}
           {#if w.class}<Badge tone={classTone(w.class)}>{classLabel(w.class)}</Badge>{/if}
         </div>

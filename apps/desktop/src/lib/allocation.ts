@@ -95,10 +95,15 @@ export function draftOf(policy: AllocationPolicy | undefined): PolicyDraft {
 const splitModels = (text: string): string[] => text.split(/[\s,;]+/).filter((m) => m !== "");
 
 /** What a person typed as a policy, or the word that says what is wrong. The core checks it again. */
-export function policyOf(draft: PolicyDraft): { policy: AllocationPolicy } | { problem: Key } {
-  const cap = usdToMicros(draft.cap);
+export function policyOf(draft: PolicyDraft, stored?: AllocationPolicy): { policy: AllocationPolicy } | { problem: Key } {
+  // A value that was not touched is kept as it is stored, even one the form would not accept (a cap set from the command line above
+  // what a person types here), so that another field can still be changed.
+  const untouchedCap = stored !== undefined && draft.cap === draftOf(stored).cap;
+  const cap = untouchedCap ? (stored.advanced_weekly_cap_micros ?? null) : usdToMicros(draft.cap);
   if (cap === undefined) return { problem: "allocation.problem.cap" };
-  const tries = Number(draft.maxEscalations.trim() === "" ? NaN : draft.maxEscalations);
+  const typed = /^\s*\d+\s*$/.test(draft.maxEscalations) ? Number(draft.maxEscalations) : NaN;
+  // The number of tries is not asked about while stepping up is off: the field is disabled and keeps what it had.
+  const tries = !draft.escalation && Number.isNaN(typed) ? (stored?.max_escalations ?? DEFAULT_POLICY.max_escalations) : typed;
   if (!Number.isInteger(tries) || tries < 0 || tries > MAX_ESCALATIONS) return { problem: "allocation.problem.tries" };
   const class_models: Partial<Record<ModelClass, string[]>> = {};
   const seen = new Map<string, ModelClass>();
@@ -158,10 +163,27 @@ export function memberRows(structure: WorkStructure, activities: Pick<WorkActivi
     }
   };
   place(null, 0);
+  // Members that sit in a loop are never reached from the top; they are shown rather than lost.
+  for (const m of members) {
+    if (placed.has(m.agent)) continue;
+    placed.add(m.agent);
+    const own = activities.filter((a) => a.owner === m.agent);
+    rows.push({
+      agent: m.agent,
+      depth: 0,
+      rank: m.rank,
+      class: m.class ?? null,
+      boss: m.reports_to ?? null,
+      responsibility: m.responsibility ?? "",
+      doing: own.filter((a) => a.status === "doing").length,
+      done: own.filter((a) => a.status === "done").length,
+      blocked: own.filter((a) => a.status === "blocked").length,
+    });
+  }
   return rows;
 }
 
 /** What the coordinator and the planner wrote about the arrangement in the journal of a piece of work, oldest first. */
-export function arrangementNotes(events: { at: number; kind: string; text: string }[]): { at: number; text: string }[] {
-  return events.filter((e) => e.kind === "organised").map((e) => ({ at: e.at, text: e.text }));
+export function arrangementNotes(events: { seq: number; at: number; kind: string; text: string }[]): { seq: number; at: number; text: string }[] {
+  return events.filter((e) => e.kind === "organised").map((e) => ({ seq: e.seq, at: e.at, text: e.text }));
 }

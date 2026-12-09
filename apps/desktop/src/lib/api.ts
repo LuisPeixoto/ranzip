@@ -2541,6 +2541,7 @@ export const orgImport = (contents: string, fingerprint: string) => invoke<OrgPr
 export const workerMove = (agent: string, department: string) => invoke<Worker>("worker_move", { agent, department }).then(fillWorker);
 export const workerEdit = (agent: string, fields: WorkerFields) => invoke<Worker>("worker_edit", { agent, fields }).then(fillWorker);
 export const workerFire = (agent: string) => invoke<void>("worker_fire", { agent });
+export const workforceAllocationSave = (policy: AllocationPolicy) => invoke<OrgSettings>("workforce_allocation_save", { policy }).then(fillSettings);
 export const workforceSettingsSave = (fields: SettingsFields) => invoke<OrgSettings>("workforce_settings_save", { fields }).then(fillSettings);
 // What was spent, and how models did (ADR-0099).
 export type UsageBy = "agent" | "team" | "project" | "work" | "activity" | "model" | "provider";

@@ -44,7 +44,7 @@
 </script>
 
 <section class="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4 shadow-card" aria-label={t("allocation.worker.title")}>
-  <h3 class="text-2xs font-semibold tracking-wider text-faint uppercase">{t("allocation.worker.title")}</h3>
+  <h3 class="text-2xs font-semibold tracking-wider text-muted uppercase">{t("allocation.worker.title")}</h3>
   <div class="grid grid-cols-2 gap-3">
     <Field label={t("allocation.worker.rank")}>
       {#snippet children({ id })}
@@ -64,7 +64,7 @@
     </Field>
   </div>
   <Field label={t("allocation.worker.model")} hint={t("allocation.worker.modelHint")}>
-    {#snippet children({ id })}<Input {id} mono bind:value={model} placeholder={t("allocation.policy.automatic")} />{/snippet}
+    {#snippet children({ id, describedby })}<Input {id} aria-describedby={describedby} mono bind:value={model} placeholder={t("allocation.policy.automatic")} />{/snippet}
   </Field>
   <p class="text-xs text-muted">{t("allocation.worker.costNote")}</p>
   <Button variant="primary" size="sm" class="self-start" disabled={busy || !changed} onclick={save}>{t("common.save")}</Button>

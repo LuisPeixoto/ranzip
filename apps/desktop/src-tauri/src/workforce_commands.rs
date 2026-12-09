@@ -76,6 +76,15 @@ pub async fn workforce_settings_save(
     state.services()?.workforce.save_settings(fields, "you").await.map_err(text)
 }
 
+/// Change how models are chosen and nothing else, so that a budget or a department changed meanwhile is not put back.
+#[tauri::command]
+pub async fn workforce_allocation_save(
+    state: State<'_, AppState>,
+    policy: ranzip_core::AllocationPolicy,
+) -> Result<OrgSettings, UiError> {
+    state.services()?.workforce.change_allocation(|current| *current = policy, "you").await.map_err(text)
+}
+
 /// What the workers did, newest first.
 #[tauri::command]
 pub async fn workforce_activity(

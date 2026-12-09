@@ -66,15 +66,25 @@ test("the members of a piece of work stand under who they report to, with what e
   assert.equal(rows[3].boss, "ghost");
 });
 
-test("a chain that loops cannot be drawn twice or forever", () => {
+test("a chain that loops is shown once, not twice or forever, and not lost", () => {
   const structure: WorkStructure = { derived: true, members: [{ agent: "a", rank: "specialist", reports_to: "b" }, { agent: "b", rank: "specialist", reports_to: "a" }] };
-  assert.deepEqual(memberRows(structure, []), []);
+  assert.deepEqual(memberRows(structure, []).map((r) => [r.agent, r.depth]), [["a", 0], ["b", 0]]);
+});
+
+test("a cap the form would not take is kept while it is not touched, and a tries field that is off is not asked about", () => {
+  const stored = { ...DEFAULT_POLICY, advanced_weekly_cap_micros: 250_000_000_000, max_escalations: 3 };
+  const same = policyOf(draftOf(stored), stored);
+  assert.ok("policy" in same && same.policy.advanced_weekly_cap_micros === 250_000_000_000);
+  assert.ok("problem" in policyOf({ ...draftOf(stored), cap: "260000" }, stored));
+  const off = policyOf({ ...draftOf(stored), escalation: false, maxEscalations: "" }, stored);
+  assert.ok("policy" in off && off.policy.max_escalations === 3 && !off.policy.escalation);
+  assert.ok("problem" in policyOf({ ...draftOf(stored), maxEscalations: "0x2" }, stored));
 });
 
 test("only the lines about the arrangement are read from the journal", () => {
   const notes = arrangementNotes([
-    { at: 1, kind: "round_started", text: "Round 1 started." },
-    { at: 2, kind: "organised", text: "3 members arranged (coder is now standard)." },
+    { seq: 1, at: 1, kind: "round_started", text: "Round 1 started." },
+    { seq: 2, at: 2, kind: "organised", text: "3 members arranged (coder is now standard)." },
   ]);
-  assert.deepEqual(notes, [{ at: 2, text: "3 members arranged (coder is now standard)." }]);
+  assert.deepEqual(notes, [{ seq: 2, at: 2, text: "3 members arranged (coder is now standard)." }]);
 });

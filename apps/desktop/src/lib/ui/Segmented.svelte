@@ -9,10 +9,18 @@
   const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
 
   function onkey(event: KeyboardEvent) {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
+    const last = options.length - 1;
+    const next =
+      event.key === "ArrowRight" || event.key === "ArrowDown" ? (index + 1) % options.length
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index - 1 + options.length) % options.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? last
+      : -1;
+    if (next < 0) return;
     event.preventDefault();
-    value = options[(index + step + options.length) % options.length].value;
+    value = options[next].value;
+    // The focus goes with the choice, or it stays on a button that is no longer the one chosen.
+    (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   }
 </script>
 
