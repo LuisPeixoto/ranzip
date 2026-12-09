@@ -72,3 +72,12 @@ pub fn allocator(
 pub fn organisation(home: &Path) -> Result<Arc<crate::organisation::WorkforceOrganisation>> {
     Ok(Arc::new(crate::organisation::WorkforceOrganisation::new(Arc::new(SqliteOrgStore::open(&database_path(home))?))))
 }
+
+/// What the ledger of the database at `home` says, read for a person: spend, quality, savings and estimates.
+pub fn reports(home: &Path, tenant: ranzip_core::TenantId) -> Result<crate::reports::Reports> {
+    Ok(crate::reports::Reports::new(
+        Arc::new(ranzip_store::SqliteLedger::open(&database_path(home))?),
+        Arc::new(SystemClock),
+        tenant,
+    ))
+}

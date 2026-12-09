@@ -8,6 +8,7 @@
 pub mod allocator;
 pub mod import;
 pub mod organisation;
+pub mod reports;
 pub mod rules;
 pub mod runtime;
 pub mod service;
@@ -15,6 +16,7 @@ pub mod tools;
 
 pub use allocator::WorkforceAllocator;
 pub use organisation::WorkforceOrganisation;
+pub use reports::Reports;
 pub use service::{
     ActivityLine, Figures, NewWorker, Notice, OpenTask, Overview, SettingsFields, WorkerDetail, WorkerFields,
     WorkerView, WorkforceService, YouView,

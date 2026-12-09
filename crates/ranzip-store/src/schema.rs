@@ -788,6 +788,7 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX assignments_by_time ON assignments (tenant, started_at);
     CREATE INDEX assignments_by_root ON assignments (root);
+    CREATE INDEX assignments_by_escalation ON assignments (escalated_from) WHERE escalated_from IS NOT NULL;
     CREATE TEMP TABLE ledger_runs AS
         SELECT id, tenant, COALESCE(root, id) AS top, parent, state, created_at,
                json_extract(doc, '$.agent.slug') AS agent, json_extract(doc, '$.agent.team') AS team,

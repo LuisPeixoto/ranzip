@@ -370,3 +370,59 @@ async fn running_out_of_money_or_time_and_a_retry_with_no_count_are_not_evidence
         "only the two limits a stronger model could change: {stats:?}"
     );
 }
+
+#[tokio::test]
+async fn a_task_reads_as_its_first_try_with_what_trying_again_cost_and_leaves_out_what_says_nothing_about_a_model() {
+    let d = db();
+    let boss = d.make("boss", None, &[], 10).await;
+    let profile = |class: &'static str| -> Vec<(&'static str, &'static str)> {
+        vec![(meta::CLASS, class), (meta::KIND, "code"), (meta::COMPLEXITY, "high"), (meta::RISK, "low")]
+    };
+    // Economy failed, standard failed, advanced did it: one task, two escalations.
+    let first = d.make("a", Some((boss.id, boss.id)), &profile("economy"), 11).await;
+    let first_done = d.respond(&first, "small/fast", 100, 12).await;
+    d.end(&first_done, S::Failed, Some(FailureKind::Validation), 13).await;
+    let id = first.id.to_string();
+    let mut second = profile("standard");
+    second.extend([(meta::TRIES, "1"), (meta::ESCALATED_FROM, id.as_str())]);
+    let second = d.make("a", Some((boss.id, boss.id)), &second, 14).await;
+    let second_done = d.respond(&second, "mid/model", 300, 15).await;
+    d.end(&second_done, S::Failed, Some(FailureKind::Tool), 16).await;
+    let id = second.id.to_string();
+    let mut third = profile("advanced");
+    third.extend([(meta::TRIES, "2"), (meta::ESCALATED_FROM, id.as_str())]);
+    let third = d.make("a", Some((boss.id, boss.id)), &third, 17).await;
+    let third_done = d.respond(&third, "big/smart", 900, 18).await;
+    d.end(&third_done, S::Completed, None, 19).await;
+    // A task that worked the first time, an outage and an evaluation.
+    let easy = d.make("b", Some((boss.id, boss.id)), &profile("economy"), 20).await;
+    let easy_done = d.respond(&easy, "small/fast", 50, 21).await;
+    d.end(&easy_done, S::Completed, None, 22).await;
+    let outage = d.make("c", Some((boss.id, boss.id)), &profile("economy"), 23).await;
+    d.end(&outage, S::Failed, Some(FailureKind::Model), 24).await;
+    let mut evaluated = profile("economy");
+    evaluated.push((EVAL_LABEL, "run-1"));
+    let eval = d.make("e", Some((boss.id, boss.id)), &evaluated, 25).await;
+    d.end(&eval, S::Completed, None, 26).await;
+
+    let tasks = d.ledger.tasks(&tenant(), since(0), 100).await.unwrap();
+    assert_eq!(tasks.len(), 2, "{tasks:?}");
+    // Newest first.
+    assert_eq!((tasks[0].first_try_ok, tasks[0].escalations, tasks[0].total_micros()), (true, 0, 50));
+    let hard = &tasks[1];
+    assert!(!hard.first_try_ok);
+    assert_eq!((hard.escalations, hard.cost_micros, hard.extra_micros), (2, 100, 1200));
+    assert_eq!(
+        (hard.class, hard.kind, hard.complexity),
+        (
+            Some(ranzip_core::ModelClass::Economy),
+            Some(ranzip_core::ActivityKind::Code),
+            Some(ranzip_core::Degree::High)
+        )
+    );
+    assert_eq!(hard.model.as_deref(), Some("big/smart"));
+    // A window and a limit are respected.
+    assert_eq!(d.ledger.tasks(&tenant(), since(15), 100).await.unwrap().len(), 1);
+    assert_eq!(d.ledger.tasks(&tenant(), since(0), 1).await.unwrap().len(), 1);
+    assert!(d.ledger.tasks(&TenantId::new("someone-else").unwrap(), since(0), 100).await.unwrap().is_empty());
+}
