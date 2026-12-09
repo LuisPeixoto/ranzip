@@ -61,6 +61,7 @@ event_kinds! {
     WaitingChildren => "execution.waiting_children",
     ChildStarted => "execution.child.started",
     ChildSettled => "execution.child.settled",
+    ChildEscalated => "execution.child.escalated",
     ApprovalGranted => "execution.approval.granted",
     ApprovalDenied => "execution.approval.denied",
     ResultRejected => "execution.result.rejected",

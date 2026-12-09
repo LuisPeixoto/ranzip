@@ -38,7 +38,8 @@ and later modules follow executions through events, with one mechanism ([ADR-000
 | `execution.waiting_approval` | Suspended for a person | `approval_id`, `call_id`, `tool`, `arguments`, `call_hash`, `reason`, `person_only` (true: only a person may answer, as for `memory.remember`), `source`, `definition_hash` (the pinned definition of the tool), `summary` (a sentence about this call, from the tool), `outcome_unknown: true` after a crash |
 | `execution.waiting_children` | Suspended for the agents it asked | `call_id`, `children` (ids), `tasks` |
 | `execution.child.started` | A sub-run was created and started (one per task) | `child`, `agent`, `depth`, `task` (first 200 characters) |
-| `execution.child.settled` | A sub-run finished and its result was handed back | `child`, `agent`, `state`, `steps`, `tool_calls`, `cost_micros` |
+| `execution.child.settled` | A sub-run finished and its result was handed back | `child`, `agent`, `state`, `steps`, `tool_calls`, `cost_micros`, `model`, `class`, `attempts`, `not_escalated` |
+| `execution.child.escalated` | A delegated task failed in a way a stronger model can change and was started again on the next class (ADR-0098) | `child` (the new attempt), `from` (the one that failed), `agent`, `attempt`, `from_class`, `to_class`, `from_model`, `to_model`, `reason` |
 | `execution.approval.granted` / `.denied` | A person answered | `approval_id`, `tool`, `decided_by`, `note` |
 | `execution.result.rejected` | A validator rejected the answer | `validator`, `reason`, `attempt` |
 | `execution.checkpoint` | A durability point before suspending | `step` |

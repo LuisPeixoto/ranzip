@@ -14,10 +14,11 @@ use ranzip_core::{
     AppSettings, Approval, ApprovalDecision, ApprovalId, ApprovalStatus, Borrowed, ChildResult, Clock, Commit,
     ContextBuilder, ContextSettings, CreateOutcome, DelegateRequest, DelegateTask, DelegationPlanner, Error, EventKind,
     EventPublisher, Execution, ExecutionDetail, ExecutionEngine, ExecutionEvent, ExecutionId, ExecutionRepository,
-    ExecutionScheduler, ExecutionState, InvalidTransition, ListFilter, MAX_DEPTH, ModelGateway, NewEvent, NewExecution,
-    NoCalibration, PolicyDecision, PolicyEngine, PolicyRequest, RecoveryReport, Replay, ReplayTools, Result,
-    ResultValidator, SettingsCell, SystemClock, TenantId, Timestamp, TokenCalibration, ToolCallRecord, ToolCallStatus,
-    ToolRegistry, ToolSpec, Trigger, Usage,
+    ExecutionScheduler, ExecutionState, InvalidTransition, ListFilter, MAX_DEPTH, MAX_DESCENDANTS, ModelGateway,
+    NewEvent, NewExecution, NoCalibration, PlanContext, PolicyDecision, PolicyEngine, PolicyRequest, RecoveryReport,
+    Replan, ReplanRequest, Replay, ReplayTools, Result, ResultValidator, Retry, SettingsCell, StayReason, SystemClock,
+    TenantId, Timestamp, TokenCalibration, ToolCallRecord, ToolCallStatus, ToolRegistry, ToolSpec, Trigger, Usage,
+    child_key,
 };
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
@@ -283,6 +284,14 @@ impl Change {
     }
 }
 
+/// What came of looking at the tasks of a call that failed.
+enum Escalation {
+    /// Some were started again on a stronger class, or somebody else is doing it: the call waits for them.
+    Waiting,
+    /// Nothing more is tried. For each task, why a failed one was not tried again.
+    Settle(Vec<Option<StayReason>>),
+}
+
 /// The execution engine. Cheap to clone: clones share the same workers and state.
 #[derive(Clone)]
 pub struct Engine {
@@ -542,6 +551,19 @@ impl Engine {
             }
         }
         let tasks = DelegateRequest::parse(&record.arguments).map(|r| r.tasks).unwrap_or_default();
+        // A task that failed on a class of model that was not enough is tried again on a stronger one before anything is settled.
+        let mut stays: Vec<Option<StayReason>> = vec![None; children.len()];
+        if !over {
+            match self.escalate(&parent, &children, &tasks).await? {
+                Escalation::Waiting => {
+                    self.start_delegated(&parent.tenant, parent_id).await?;
+                    return Ok(true);
+                }
+                Escalation::Settle(reasons) => stays = reasons,
+            }
+        }
+        // The attempts before the last of each task were children too: what they used is the parent's, and they ran one after the other.
+        let earlier = self.earlier_attempts(&parent.tenant, &record, children.len()).await?;
         let results: Vec<ChildResult> = children
             .iter()
             .enumerate()
@@ -555,15 +577,34 @@ impl Engine {
                     files: Vec::new(),
                     ..DelegateTask::default()
                 });
-                ChildResult::of(&task, child)
+                let mut result = ChildResult::of(&task, child);
+                if !earlier[i].is_empty() {
+                    result.attempts = Some(earlier[i].len() as u32 + 1);
+                }
+                // Only a reason that says a stronger model was the way out and could not be used is worth recording.
+                result.not_escalated = stays[i]
+                    .filter(|r| {
+                        matches!(
+                            r,
+                            StayReason::TriedEnough | StayReason::AtTheTop | StayReason::NoRoom | StayReason::NoMoney
+                        )
+                    })
+                    .map(|r| r.code().to_string());
+                result
             })
             .collect();
         let mut rolled = Usage::default();
-        for child in &children {
+        for child in children.iter().chain(earlier.iter().flatten()) {
             rolled.add(&child.usage);
         }
         // The children ran side by side, so the tree worked for as long as the longest of them, and that is time of the parent's.
-        let worked = children.iter().map(|child| child.active_ms).max().unwrap_or(0);
+        // The attempts at one task ran one after the other.
+        let worked = children
+            .iter()
+            .enumerate()
+            .map(|(i, child)| earlier[i].iter().fold(child.active_ms, |sum, e| sum.saturating_add(e.active_ms)))
+            .max()
+            .unwrap_or(0);
         if over {
             let settled = self
                 .update(parent_id, |execution, now| {
@@ -613,12 +654,173 @@ impl Engine {
         }
     }
 
+    /// The attempts before the latest at each of the `count` tasks of a call that is waiting for its children, oldest first.
+    async fn earlier_attempts(
+        &self,
+        tenant: &TenantId,
+        record: &ToolCallRecord,
+        count: usize,
+    ) -> Result<Vec<Vec<Execution>>> {
+        let mut all = vec![Vec::new(); count];
+        let entries = record.result.as_ref().and_then(|r| r["delegated"].as_array());
+        for (i, entry) in entries.into_iter().flatten().enumerate().take(count) {
+            let ids: Vec<ExecutionId> = entry["attempts"]
+                .as_array()
+                .map(|list| list.iter().filter_map(|a| a.as_str().and_then(|s| s.parse().ok())).collect())
+                .unwrap_or_default();
+            // The last of the list is the latest, which the caller already has.
+            for id in ids.iter().take(ids.len().saturating_sub(1)) {
+                if let Some(attempt) = self.inner.repository.get(tenant, *id).await? {
+                    all[i].push(attempt);
+                }
+            }
+        }
+        Ok(all)
+    }
+
+    /// Try again, on a stronger class of model, the tasks of a call that failed in a way a stronger model can change (ADR-0098). The
+    /// planner decides and builds the new attempt through the same path as the first, so it is narrowed again by everything above it;
+    /// the engine creates it, records it in the call and starts it. Each new attempt has a key of its own, so after a crash the one
+    /// already made is found again and not made twice. Only one thing at a time makes children: see `Inner::delegating`.
+    async fn escalate(&self, parent: &Execution, children: &[Execution], tasks: &[DelegateTask]) -> Result<Escalation> {
+        let settle = |stays: Vec<Option<StayReason>>| Ok(Escalation::Settle(stays));
+        let mut stays: Vec<Option<StayReason>> = vec![None; children.len()];
+        let Some(planner) = self.inner.planner.clone() else { return settle(stays) };
+        if !children.iter().any(|c| c.state == ExecutionState::Failed) {
+            return settle(stays);
+        }
+        let repository = &self.inner.repository;
+        let _counting = self.inner.delegating.lock().await;
+        // Read again under the lock: somebody else may have escalated while this waited for it.
+        let Some(record) =
+            repository.tool_calls(parent.id).await?.into_iter().find(|r| r.status == ToolCallStatus::Delegated)
+        else {
+            return settle(stays);
+        };
+        let mut entries: Vec<Value> =
+            record.result.as_ref().and_then(|r| r["delegated"].as_array()).cloned().unwrap_or_default();
+        if entries.len() != children.len() {
+            return settle(stays);
+        }
+        if entries.iter().zip(children).any(|(entry, child)| entry["child"].as_str() != Some(&child.id.to_string())) {
+            return Ok(Escalation::Waiting);
+        }
+        let root = parent.root.unwrap_or(parent.id);
+        let mut descendants = repository.descendants(&parent.tenant, root).await?.len();
+        let mut ancestors = Vec::new();
+        let mut next = parent.parent;
+        while let Some(id) = next {
+            if ancestors.len() > MAX_DEPTH as usize + 1 {
+                break;
+            }
+            match repository.load(id).await? {
+                Some(above) => {
+                    next = above.parent;
+                    ancestors.push(above);
+                }
+                None => break,
+            }
+        }
+        let mut events = Vec::new();
+        for (i, failed) in children.iter().enumerate() {
+            if failed.state != ExecutionState::Failed {
+                continue;
+            }
+            let attempts: Vec<String> = entries[i]["attempts"]
+                .as_array()
+                .map(|list| list.iter().filter_map(|a| a.as_str().map(str::to_string)).collect())
+                .filter(|list: &Vec<String>| !list.is_empty())
+                .unwrap_or_else(|| vec![failed.id.to_string()]);
+            let tries = (attempts.len() - 1).min(usize::from(u8::MAX)) as u8;
+            if descendants + 1 > MAX_DESCENDANTS {
+                stays[i] = Some(StayReason::NoRoom);
+                continue;
+            }
+            let task = tasks.get(i).cloned().unwrap_or_else(|| DelegateTask {
+                agent: failed.agent.as_ref().map(|a| a.slug.to_string()).unwrap_or_default(),
+                task: failed.request.prompt.clone(),
+                ..DelegateTask::default()
+            });
+            let key = format!("{}:e{}", child_key(&parent.id.to_string(), record.call_id.0.as_str(), i), tries + 1);
+            let asked = ReplanRequest {
+                context: PlanContext {
+                    parent,
+                    call_id: record.call_id.0.as_str(),
+                    ancestors: ancestors.clone(),
+                    descendants,
+                },
+                task: &task,
+                index: i,
+                failed,
+                tries,
+                key: &key,
+            };
+            match planner.replan(asked).await {
+                Err(why) => {
+                    tracing::info!(execution = %failed.id, %why, "a failed task was not tried again");
+                }
+                Ok(Replan::Stay(reason)) => stays[i] = Some(reason),
+                Ok(Replan::Retry(retry)) => {
+                    let Retry { child: mut planned, from, to } = *retry;
+                    planned.new.tenant = Some(parent.tenant.clone());
+                    planned.new.parent = Some(parent.id);
+                    planned.new.root = Some(root);
+                    planned.new.depth = parent.depth + 1;
+                    planned.new.conversation = None;
+                    planned.new.idempotency_key = Some(key.clone());
+                    let model = planned.new.request.model.clone();
+                    let created = self.create(planned.new).await?;
+                    descendants += 1;
+                    events.push(self.event(
+                        EventKind::ChildEscalated,
+                        json!({
+                            "child": created.id, "from": failed.id, "agent": task.agent, "attempt": tries + 2,
+                            "from_class": from, "to_class": to, "from_model": failed.request.model, "to_model": model,
+                            "reason": failed.failure.as_ref().map(|f| f.kind),
+                        }),
+                    ));
+                    events.push(self.event(
+                        EventKind::ChildStarted,
+                        json!({
+                            "child": created.id, "agent": task.agent, "depth": created.depth,
+                            "task": task.task.chars().take(200).collect::<String>(),
+                        }),
+                    ));
+                    let mut list = attempts;
+                    list.push(created.id.to_string());
+                    entries[i]["child"] = json!(created.id);
+                    entries[i]["attempts"] = json!(list);
+                }
+            }
+        }
+        if events.is_empty() {
+            return settle(stays);
+        }
+        let mut changed = record.clone();
+        changed.result = Some(json!({ "delegated": entries }));
+        const ALREADY: &str = "the children were already settled";
+        let done = self
+            .update(parent.id, |execution, _| {
+                if execution.state != ExecutionState::WaitingForChildren {
+                    return Err(Error::InvalidInput(ALREADY.into()));
+                }
+                Ok(Change { events: events.clone(), tool_calls: vec![changed.clone()], ..Change::default() })
+            })
+            .await;
+        match done {
+            Ok(_) | Err(Error::InvalidInput(_)) => Ok(Escalation::Waiting),
+            Err(other) => Err(other),
+        }
+    }
+
     fn settled_event(&self, result: &ChildResult) -> NewEvent {
         self.event(
             EventKind::ChildSettled,
             json!({
                 "child": result.child_id, "agent": result.agent, "state": result.state,
                 "steps": result.steps, "tool_calls": result.tool_calls, "cost_micros": result.cost_micros,
+                "model": result.model, "class": result.class, "attempts": result.attempts.unwrap_or(1),
+                "not_escalated": result.not_escalated,
             }),
         )
     }
