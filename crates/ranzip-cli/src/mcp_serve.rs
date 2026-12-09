@@ -148,6 +148,13 @@ pub async fn serve(home: &Path, tenant: TenantId, args: McpServeArgs) -> Result<
         tools.push(Arc::new(AgentsTool { store: agent_store.clone(), tenant: tenant.clone(), spec: agents_spec() }));
     }
     tools.push(Arc::new(ProvidersTool { home: home.to_path_buf(), spec: providers_spec() }));
+    // What was spent and how models did says how much and what for, so it is read only where a client may read every run too.
+    if args.allow_read_runs {
+        tools.push(Arc::new(UsageTool { home: home.to_path_buf(), tenant: tenant.clone(), spec: usage_spec() }));
+        instructions.push_str(
+            " ranzip.usage reads what was spent and by whom, how each model did on each kind of work and where a cheaper class did as well: numbers and names only.",
+        );
+    }
     instructions.push_str(" ranzip.agents lists the agents a person made: who they are and what they are for.");
     instructions.push_str(" ranzip.providers lists the model providers and accounts that are set up, never a key.");
     for tool in &tools {
@@ -561,6 +568,77 @@ impl Tool for ProvidersTool {
         .await
         .map_err(|e| failed(e.to_string()))?
         .map_err(failed)
+    }
+}
+
+struct UsageTool {
+    home: PathBuf,
+    tenant: TenantId,
+    spec: ToolSpec,
+}
+
+fn usage_spec() -> ToolSpec {
+    let mut spec = ToolSpec::new(
+        "ranzip.usage",
+        "Read what Ranzip spent",
+        "What the ledger of Ranzip says, as numbers and names: `view` spend (default, grouped `by` agent, team, project, work, activity,          model or provider), quality (how each model did on each kind of work), savings (where a cheaper class did as well) or estimate          (what a `kind` of task costs on each class). `days` looks back 1 to 365 days. It reads and changes nothing.",
+        json!({"type": "object", "properties": {
+            "view": {"type": "string", "enum": ["spend", "quality", "savings", "estimate"]},
+            "by": {"type": "string", "enum": ["agent", "team", "project", "work", "activity", "model", "provider"]},
+            "days": {"type": "integer", "minimum": 1, "maximum": 365},
+            "kind": {"type": "string", "enum": ["plan", "research", "code", "review", "write", "operate", "other"]},
+            "complexity": {"type": "string", "enum": ["low", "medium", "high"]}
+        }, "additionalProperties": false}),
+    );
+    spec.annotations = ToolAnnotations::safe_read();
+    spec
+}
+
+#[async_trait]
+impl Tool for UsageTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    async fn call(&self, _ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
+        let text = |key: &str| args.get(key).and_then(Value::as_str);
+        let view = text("view").unwrap_or("spend");
+        let days = match args.get("days") {
+            None => {
+                if view == "spend" {
+                    7
+                } else {
+                    30
+                }
+            }
+            Some(days) => days
+                .as_u64()
+                .and_then(|d| u32::try_from(d).ok())
+                .ok_or_else(|| failed("days is a number from 1 to 365."))?,
+        };
+        let reports =
+            ranzip_workforce::runtime::reports(&self.home, self.tenant.clone()).map_err(|e| failed(e.to_string()))?;
+        let said = |e: ranzip_core::Error| failed(e.to_string());
+        let value = match view {
+            "spend" => {
+                let by = text("by").unwrap_or("model").parse::<ranzip_core::UsageBy>().map_err(said)?;
+                serde_json::to_value(reports.usage(by, days).await.map_err(said)?)
+            }
+            "quality" => serde_json::to_value(reports.quality(days).await.map_err(said)?),
+            "savings" => serde_json::to_value(reports.savings(days).await.map_err(said)?),
+            "estimate" => {
+                let kind = text("kind")
+                    .ok_or_else(|| failed("An estimate needs the kind of activity."))?
+                    .parse::<ranzip_core::ActivityKind>()
+                    .map_err(said)?;
+                let complexity = text("complexity").map(str::parse::<ranzip_core::Degree>).transpose().map_err(said)?;
+                serde_json::to_value(reports.estimate(kind, complexity, days).await.map_err(said)?)
+            }
+            other => return Err(failed(format!("“{other}” is not a view. Use spend, quality, savings or estimate."))),
+        };
+        let value = value.map_err(|e| failed(e.to_string()))?;
+        // A list is wrapped, so that a result is always an object.
+        Ok(if value.is_array() { json!({"rows": value}) } else { value })
     }
 }
 
