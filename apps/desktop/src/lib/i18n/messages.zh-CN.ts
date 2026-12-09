@@ -494,7 +494,7 @@ export const zhCN = {
   "allocation.policy.discard": "放弃我的修改",
   "allocation.policy.enabled": "按工作选择模型",
   "allocation.policy.escalation": "用更强的模型重试",
-  "allocation.policy.escalationHint": "仅当任务未通过检查时，并且在其剩余预算之内。",
+  "allocation.policy.escalationHint": "仅当任务因能力不足而失败时（检查未通过、工具失败或达到步数上限），并且在其剩余预算之内。",
   "allocation.policy.intro": "委派、工作和员工会使用能完成任务的最便宜等级。你自己发起的运行会沿用你选择的模型。",
   "allocation.policy.maxClass": "任务最高可达",
   "allocation.policy.maxClassHint": "除非你在这里修改，否则任何任务都不会超过这个等级。",

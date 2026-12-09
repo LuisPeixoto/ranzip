@@ -247,7 +247,7 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "edit_worker",
                 "Changes a worker. What is left out stays.",
-                "autonomy above Ask grows, the budget grows, fewer calls always ask, or it is given a class or a model of its own",
+                "autonomy above Ask grows, the budget grows, fewer calls always ask, or it is given a rank, a class or a model of its own",
                 r#"{"op":"edit_worker","agent":"code-reviewer","role":"Senior reviewer","rank":"specialist","class":"standard"}"#,
             ),
             op(

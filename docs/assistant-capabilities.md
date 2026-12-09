@@ -120,7 +120,7 @@ Agents and teams hired as workers, with a role, a department, a manager, autonom
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
 | `hire_worker` | Makes an agent or a team a worker of the organisation. | When its autonomy is above Ask or it is given a weekly budget, or a team gets more freedom or money than its lead had |
-| `edit_worker` | Changes a worker. What is left out stays. | When autonomy above Ask grows, the budget grows, fewer calls always ask, or it is given a class or a model of its own |
+| `edit_worker` | Changes a worker. What is left out stays. | When autonomy above Ask grows, the budget grows, fewer calls always ask, or it is given a rank, a class or a model of its own |
 | `set_allocation_policy` | Changes how models are chosen for delegated work: the models of each class, the most capable class, the weekly cap for the advanced models, and whether a task that fails is tried again on a stronger class. What is left out stays. | Always |
 
 - Use a department that workers.list shows.

@@ -497,7 +497,7 @@ export const en = {
   "allocation.policy.discard": "Discard my changes",
   "allocation.policy.enabled": "Choose models by the work",
   "allocation.policy.escalation": "Try again on a stronger model",
-  "allocation.policy.escalationHint": "Only when a task fails its checks, inside what is left of its budget.",
+  "allocation.policy.escalationHint": "Only when a task fails for want of capability (a failed check, a tool that failed or a limit on steps), inside what is left of its budget.",
   "allocation.policy.intro": "Delegations, work and workers get the cheapest class that does the job. A run you start yourself keeps the model you chose.",
   "allocation.policy.maxClass": "Most a task may reach",
   "allocation.policy.maxClassHint": "No task goes above this class unless you change it here.",
