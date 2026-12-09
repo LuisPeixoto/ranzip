@@ -95,6 +95,9 @@
           task_time_ms,
           still_ask: worker.worker.still_ask,
           schedule_enabled: worker.worker.schedule.enabled,
+          rank: worker.worker.rank ?? null,
+          class: worker.worker.class ?? null,
+          model: worker.worker.model ?? null,
         });
         toast.ok(t("common.saved"));
       } else {

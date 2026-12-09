@@ -874,6 +874,8 @@ pub enum WorkEventKind {
     Done,
     /// The work failed.
     Failed,
+    /// The arrangement of the agents was set or changed.
+    Organised,
     /// Something a person or the service wanted to leave on record.
     Note,
 }

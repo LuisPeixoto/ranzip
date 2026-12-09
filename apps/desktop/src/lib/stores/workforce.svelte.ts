@@ -21,7 +21,7 @@ import {
 import { toast } from "./toast.svelte.ts";
 
 export type WorkforceSection = "overview" | "worker";
-export const WORKFORCE_TABS = ["chart", "departments", "list", "activity"] as const;
+export const WORKFORCE_TABS = ["chart", "departments", "list", "activity", "allocation"] as const;
 export type WorkforceTab = (typeof WORKFORCE_TABS)[number];
 
 class WorkforceStore {
@@ -97,6 +97,9 @@ class WorkforceStore {
       task_time_ms: w.task_time_ms,
       still_ask: w.still_ask,
       schedule_enabled: w.schedule.enabled,
+      rank: w.rank ?? null,
+      class: w.class ?? null,
+      model: w.model ?? null,
     };
     try {
       await workerEdit(agent, change(current));

@@ -235,7 +235,7 @@ const PLACES: NeedsPlace[] = ["integrations", "providers", "settings"];
 
 /** The fields a person must see to say yes, shown on the row itself: what an agent may reach and do, how freely a worker acts and
  * what it may spend, who leads, whether a trigger is on. The rest is behind the row's details. */
-const FACTS = ["level", "model", "access", "tools", "autonomy", "weekly_budget_micros", "still_ask", "enabled", "lead", "members", "manager", "assignee"];
+const FACTS = ["level", "model", "access", "tools", "autonomy", "weekly_budget_micros", "still_ask", "enabled", "lead", "members", "manager", "assignee", "rank", "class", "max_class", "advanced_weekly_cap_micros", "no_advanced_cap", "escalation", "max_escalations", "class_models"];
 
 const TASK_STATE: Record<string, Key> = {
   backlog: "plan.taskState.backlog",
@@ -267,6 +267,7 @@ const OP_TITLE: Record<string, Key> = {
   delete_task: "plan.op.delete_task",
   hire_worker: "plan.op.hire_worker",
   edit_worker: "plan.op.edit_worker",
+  set_allocation_policy: "plan.op.set_allocation_policy",
   add_server: "plan.op.add_server",
   remember: "plan.op.remember",
   run_agent: "plan.op.run_agent",
@@ -331,6 +332,7 @@ const GROUP: Record<string, { section: SectionId; icon: IconName }> = {
   delete_task: { section: "remove", icon: "trash" },
   hire_worker: { section: "create", icon: "user" },
   edit_worker: { section: "change", icon: "user" },
+  set_allocation_policy: { section: "change", icon: "sliders" },
   add_server: { section: "create", icon: "plug" },
   remember: { section: "create", icon: "book" },
   run_agent: { section: "run", icon: "play" },

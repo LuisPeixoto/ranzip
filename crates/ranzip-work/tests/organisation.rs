@@ -236,7 +236,7 @@ async fn the_coordinators_own_tool_arranges_the_agents_without_asking_and_refuse
     assert!(structure.member(&slug("reviewer")).unwrap().reports_to.as_ref().is_some_and(|b| b.as_str() == "coder"));
     // It is on the record.
     let notes: Vec<String> = w.service.events(work.id, 0, 100).await.unwrap().into_iter().map(|e| e.text).collect();
-    assert!(notes.iter().any(|n| n.contains("Organisation: 2 members")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.contains("2 members arranged")), "{notes:?}");
 }
 
 #[tokio::test]

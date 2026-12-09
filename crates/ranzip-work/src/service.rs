@@ -1007,10 +1007,10 @@ impl WorkService {
             })
             .await?;
         let said = format!(
-            "Organisation: {count} members arranged{}.",
+            "{count} members arranged{}.",
             if changes.is_empty() { String::new() } else { format!(" ({changes})") }
         );
-        self.note(id, WorkEventKind::Note, &said.chars().take(500).collect::<String>()).await;
+        self.note(id, WorkEventKind::Organised, &said.chars().take(500).collect::<String>()).await;
         Ok(count)
     }
 

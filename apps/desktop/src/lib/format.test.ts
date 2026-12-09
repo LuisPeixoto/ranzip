@@ -29,6 +29,10 @@ test("waiting for sub-runs reads as work in progress, not as a stop", () => {
   assert.equal(describeEvent(event("execution.child.settled", { agent: "writer", state: "failed", steps: 1 })).tone, "err");
   assert.equal(describeEvent(event("execution.child.started", { agent: "researcher", task: "Find it." })).title, "researcher started");
   assert.equal(eventIcon("execution.child.settled"), "branch");
+  const stepped = describeEvent(event("execution.child.escalated", { agent: "coder", from_model: "a/small", to_model: "a/big", attempt: 2 }));
+  assert.equal(stepped.title, "coder stepped up");
+  assert.equal(stepped.detail, "Tried again on a/big instead of a/small (attempt 2)");
+  assert.equal(eventIcon("execution.child.escalated"), "branch");
 });
 
 test("live and finished states do not overlap", () => {

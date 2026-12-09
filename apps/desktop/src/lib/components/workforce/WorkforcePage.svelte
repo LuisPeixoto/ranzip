@@ -5,6 +5,7 @@
   import { Button, Callout, EmptyState, Icon, LogStream, OrgChart, Page, PageHeader, Segmented, Stat } from "../../ui/index.ts";
   import { YOU, orgNodes } from "../../workforce.ts";
   import { usd } from "../../shell.ts";
+  import AllocationView from "./AllocationView.svelte";
   import DepartmentBoard from "./DepartmentBoard.svelte";
   import HireWorkerModal from "./HireWorkerModal.svelte";
   import ImportOrgModal from "./ImportOrgModal.svelte";
@@ -23,6 +24,7 @@
     { value: "departments", label: t("workforce.departments.departments"), icon: "kanban" },
     { value: "list", label: t("workforce.workforcePage.list"), icon: "list" },
     { value: "activity", label: t("workforce.workforcePage.activity"), icon: "activity" },
+    { value: "allocation", label: t("allocation.tab"), icon: "gauge" },
   ];
   let tab = $state<string>(workforce.tab);
   $effect(() => {
@@ -102,6 +104,8 @@
           {:else if tab === "list"}
             <WorkerList {overview} selected={workforce.selected} onselect={(id) => (workforce.selected = id)} />
             <p class="text-xs text-muted">{t("workforce.workforcePage.aManagerSTasks")}</p>
+          {:else if tab === "allocation"}
+            <AllocationView />
           {:else}
             <LogStream {lines} now={store.now} scope="all workers" empty={t("workforce.workforcePage.nothingYetWorkersShow")} onopen={openLine} />
           {/if}

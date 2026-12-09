@@ -74,6 +74,7 @@
                 color={n.color}
                 status={n.status}
                 human={n.human}
+                rank={n.rank}
                 figures={n.figures}
                 selected={selected === n.id}
                 label={n.label}
