@@ -226,6 +226,9 @@ impl Router {
     /// The chat models a task could be given right now, as allocation sees them (ADR-0098): the provider is connected and on, the policy
     /// and `allowed` let it through, it can use tools, and it is not turned off. Each has a class from its catalogue tier and what a
     /// typical call costs (20 000 tokens in, 2 000 out), which is nothing on this computer and unknown when the price is.
+    ///
+    /// An empty `allowed` means any model, as everywhere. A caller that has the list two runs share (`shared_models`) must not pass
+    /// it when it is empty, because an empty answer there means they share **nothing**: it must give no models at all.
     pub fn usable_models(&self, allowed: &[String]) -> Vec<ranzip_core::ModelOption> {
         let table = self.table();
         let typical =

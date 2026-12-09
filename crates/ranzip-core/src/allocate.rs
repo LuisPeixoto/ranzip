@@ -62,7 +62,18 @@ pub struct ModelStat {
 }
 
 fn rate(ok: u32, samples: u32) -> f64 {
-    if samples == 0 { 0.0 } else { f64::from(ok) / f64::from(samples) }
+    if samples == 0 { 0.0 } else { f64::from(ok.min(samples)) / f64::from(samples) }
+}
+
+/// The record of a class on a kind and complexity of task: every entry that matches, added up, so that the answer does not depend on
+/// how the entries came or on a repeated one.
+fn class_record(stats: &[ClassStat], class: ModelClass, kind: ActivityKind, complexity: Degree) -> (u32, u32) {
+    stats
+        .iter()
+        .filter(|s| s.class == class && s.kind == kind && s.complexity == complexity)
+        .fold((0u32, 0u32), |(n, ok), s| {
+            (n.saturating_add(s.samples), ok.saturating_add(s.first_try_ok.min(s.samples)))
+        })
 }
 
 /// Why a choice came out as it did. Typed, recorded on the task and shown, never free text.
@@ -177,10 +188,13 @@ pub struct AllocationInput<'a> {
 pub struct Choice {
     /// The model, as the router resolves it.
     pub selector: String,
-    /// Its class.
+    /// Its class. When `allocated` is false it is only the class that was wanted.
     pub class: ModelClass,
     /// Why, in the order it was decided.
     pub reasons: Vec<Why>,
+    /// Whether the model is one of those given (true), or the agent's own because allocation is off or no model could be used (false).
+    /// Only an allocated choice is one that escalation may change.
+    pub allocated: bool,
 }
 
 /// The class the task starts from, before the policy, the money and the record are weighed.
@@ -215,7 +229,7 @@ fn wanted_class(input: &AllocationInput<'_>, reasons: &mut Vec<Why>) -> ModelCla
     class
 }
 
-fn option_of<'a>(models: &'a [ModelOption], class: ModelClass) -> impl Iterator<Item = &'a ModelOption> {
+fn option_of(models: &[ModelOption], class: ModelClass) -> impl Iterator<Item = &ModelOption> {
     models.iter().filter(move |m| m.class == class)
 }
 
@@ -235,17 +249,47 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
             selector: input.agent_default.to_string(),
             class: ModelClass::Standard,
             reasons: vec![Why::Off],
+            allocated: false,
         };
     }
     let floor = input.at_least;
+    // The policy's own lists say which class a model belongs to, whatever the catalogue's tier says.
+    let models: Vec<ModelOption> = input
+        .models
+        .iter()
+        .map(|m| {
+            let listed = policy.class_models.iter().find(|(_, names)| names.contains(&m.selector)).map(|(c, _)| *c);
+            ModelOption { class: listed.unwrap_or(m.class), ..m.clone() }
+        })
+        .collect();
+    // The week's money for the advanced models: once it is spent they are out for every task, a retry included.
+    let advanced_blocked = policy.advanced_weekly_cap_micros.is_some_and(|cap| input.advanced_spent_micros >= cap);
+    let usable =
+        |m: &ModelOption| m.class <= policy.max_class && !(advanced_blocked && m.class == ModelClass::Advanced);
+    let skipped = |m: &ModelOption| {
+        let (mut n, mut ok) = (0u32, 0u32);
+        for s in input.model_stats.iter().filter(|s| s.selector == m.selector && s.kind == input.profile.kind) {
+            n = n.saturating_add(s.samples);
+            ok = ok.saturating_add(s.first_try_ok.min(s.samples));
+        }
+        n >= MIN_STAT_SAMPLES && rate(ok, n) < SKIP_BELOW_SUCCESS
+    };
 
-    // A model the worker prefers wins, unless a failed attempt asks for a stronger class than it is.
+    // A model the worker prefers wins, unless a failed attempt asks for a stronger class than it is, or it is out of what is allowed to
+    // be spent, or it has done this kind of task badly.
     if let Some(wanted) = input.worker_model
-        && let Some(found) = input.models.iter().find(|m| m.selector == wanted)
+        && let Some(found) = models.iter().find(|m| m.selector == wanted)
         && floor.is_none_or(|f| found.class >= f)
-        && found.class <= policy.max_class
+        && usable(found)
+        && fits(found, input.share_micros)
+        && !skipped(found)
     {
-        return Choice { selector: found.selector.clone(), class: found.class, reasons: vec![Why::WorkerModel] };
+        return Choice {
+            selector: found.selector.clone(),
+            class: found.class,
+            reasons: vec![Why::WorkerModel],
+            allocated: true,
+        };
     }
 
     let mut class = wanted_class(input, &mut reasons);
@@ -261,39 +305,35 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
         class = policy.max_class;
         reasons.push(Why::PolicyCap);
     }
-    if class == ModelClass::Advanced
-        && policy.advanced_weekly_cap_micros.is_some_and(|cap| input.advanced_spent_micros >= cap)
-        && floor.is_none_or(|f| f < ModelClass::Advanced)
-    {
+    if class == ModelClass::Advanced && advanced_blocked {
         class = ModelClass::Standard;
         reasons.push(Why::AdvancedBudget);
     }
 
-    // What past work shows: a cheaper class that does this kind of task right the first time is used. Never for a risky task
-    // and never when a failed attempt asks for more.
+    // What past work shows: a cheaper class that does this kind of task right the first time is used. Never for a risky task and
+    // never when a failed attempt asks for more. Only a class that has a model to give.
+    let mut stepped = false;
     if floor.is_none()
         && input.profile.risk != Degree::High
         && let Some(down) = class.down()
-        && let Some(stat) = input.class_stats.iter().find(|s| {
-            s.class == down
-                && s.kind == input.profile.kind
-                && s.complexity == input.profile.complexity
-                && s.samples >= MIN_STAT_SAMPLES
-        })
-        && rate(stat.first_try_ok, stat.samples) >= STEP_DOWN_SUCCESS
+        && models.iter().any(|m| m.class == down && usable(m))
     {
-        class = down;
-        reasons.push(Why::LearnedStepDown {
-            success_percent: (rate(stat.first_try_ok, stat.samples) * 100.0).round() as u32,
-        });
+        let (samples, ok) = class_record(input.class_stats, down, input.profile.kind, input.profile.complexity);
+        if samples >= MIN_STAT_SAMPLES && rate(ok, samples) >= STEP_DOWN_SUCCESS {
+            class = down;
+            stepped = true;
+            reasons.push(Why::LearnedStepDown { success_percent: (rate(ok, samples) * 100.0).round() as u32 });
+        }
     }
 
-    // A small, fixed share of choices tries a cheaper class so that it is measured on harder work too.
-    if floor.is_none()
+    // A small, fixed share of choices tries a cheaper class so that it is measured on harder work too. Not on top of a step down: the
+    // class below that one has no record to learn from yet.
+    if !stepped
+        && floor.is_none()
         && input.profile.risk != Degree::High
         && input.roll < EXPLORE_PERCENT
         && let Some(down) = class.down()
-        && option_of(input.models, down).next().is_some()
+        && models.iter().any(|m| m.class == down && usable(m))
     {
         class = down;
         reasons.push(Why::Explored);
@@ -302,8 +342,8 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
     // The money the task has: a class whose call costs too much for the share goes down, but never below what a failed attempt asks.
     let lowest = floor.unwrap_or(ModelClass::Economy);
     while class > lowest {
-        let cheapest_fits = option_of(input.models, class).any(|m| fits(m, input.share_micros));
-        if cheapest_fits || option_of(input.models, class).next().is_none() {
+        let cheapest_fits = option_of(&models, class).any(|m| usable(m) && fits(m, input.share_micros));
+        if cheapest_fits || option_of(&models, class).next().is_none() {
             break;
         }
         let Some(down) = class.down() else { break };
@@ -312,22 +352,20 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
     }
 
     // A model of the class: the policy's list first, then the cheapest that has not done this kind of task badly.
-    let skipped = |m: &ModelOption| {
-        input.model_stats.iter().any(|s| {
-            s.selector == m.selector
-                && s.kind == input.profile.kind
-                && s.samples >= MIN_STAT_SAMPLES
-                && rate(s.first_try_ok, s.samples) < SKIP_BELOW_SUCCESS
-        })
-    };
     let pick = |class: ModelClass, reasons: &mut Vec<Why>| -> Option<ModelOption> {
-        let listed = policy.class_models.get(&class).into_iter().flatten();
-        for name in listed {
-            if let Some(m) =
-                input.models.iter().find(|m| &m.selector == name && m.class == class && fits(m, input.share_micros))
+        let note = |reasons: &mut Vec<Why>, m: &ModelOption| {
+            let why = Why::SkippedModel { selector: m.selector.clone() };
+            if !reasons.contains(&why) {
+                reasons.push(why);
+            }
+        };
+        for name in policy.class_models.get(&class).into_iter().flatten() {
+            if let Some(m) = models
+                .iter()
+                .find(|m| &m.selector == name && m.class == class && usable(m) && fits(m, input.share_micros))
             {
                 if skipped(m) {
-                    reasons.push(Why::SkippedModel { selector: m.selector.clone() });
+                    note(reasons, m);
                     continue;
                 }
                 reasons.push(Why::Listed);
@@ -335,7 +373,7 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
             }
         }
         let mut candidates: Vec<&ModelOption> =
-            option_of(input.models, class).filter(|m| fits(m, input.share_micros)).collect();
+            option_of(&models, class).filter(|m| usable(m) && fits(m, input.share_micros)).collect();
         // Known prices first, cheapest first; then by name so that the answer never depends on the order given.
         candidates.sort_by(|a, b| {
             a.call_cost_micros
@@ -346,7 +384,7 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
         });
         for m in candidates {
             if skipped(m) {
-                reasons.push(Why::SkippedModel { selector: m.selector.clone() });
+                note(reasons, m);
                 continue;
             }
             return Some(m.clone());
@@ -354,7 +392,7 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
         None
     };
     if let Some(m) = pick(class, &mut reasons) {
-        return Choice { selector: m.selector, class: m.class, reasons };
+        return Choice { selector: m.selector, class: m.class, reasons, allocated: true };
     }
 
     // None of that class: the nearest class that has one, going up first (never past the policy) and then down.
@@ -376,11 +414,11 @@ pub fn allocate(input: &AllocationInput<'_>) -> Choice {
     for c in tried {
         if let Some(m) = pick(c, &mut reasons) {
             reasons.push(Why::NearestClass);
-            return Choice { selector: m.selector, class: m.class, reasons };
+            return Choice { selector: m.selector, class: m.class, reasons, allocated: true };
         }
     }
     reasons.push(Why::NoModel);
-    Choice { selector: input.agent_default.to_string(), class, reasons }
+    Choice { selector: input.agent_default.to_string(), class, reasons, allocated: false }
 }
 
 /// What to do about a task that failed.
@@ -734,6 +772,130 @@ mod tests {
             allocate(&input(p, Rank::Operational, &policy, &m)),
             allocate(&input(p, Rank::Operational, &policy, &reversed))
         );
+    }
+
+    #[test]
+    fn a_spent_advanced_budget_holds_for_the_nearest_class_search_and_for_a_retry() {
+        let policy = AllocationPolicy { advanced_weekly_cap_micros: Some(1_000), ..AllocationPolicy::default() };
+        let m = vec![opt("a/tiny", ModelClass::Economy, Some(1)), opt("a/big", ModelClass::Advanced, Some(2))];
+        let hard = profile(ActivityKind::Code, Degree::High, Degree::High);
+        let mut i = input(hard, Rank::Specialist, &policy, &m);
+        i.advanced_spent_micros = 1_000;
+        let c = allocate(&i);
+        assert_ne!(c.selector, "a/big", "{c:?}");
+        assert_eq!(c.selector, "a/tiny");
+        // A retry that asks for the advanced class gets none of it either: the money for it is spent.
+        i.at_least = Some(ModelClass::Advanced);
+        assert_ne!(allocate(&i).selector, "a/big");
+        // Before it is spent, the same task gets the advanced model.
+        i.at_least = None;
+        i.advanced_spent_micros = 999;
+        assert_eq!(allocate(&i).selector, "a/big");
+    }
+
+    #[test]
+    fn a_worker_model_is_held_to_the_money_the_week_and_the_task_have_and_to_its_record() {
+        let policy = AllocationPolicy { advanced_weekly_cap_micros: Some(1_000), ..AllocationPolicy::default() };
+        let m = models();
+        let p = profile(ActivityKind::Code, Degree::Medium, Degree::Medium);
+        let mut i = input(p, Rank::Specialist, &policy, &m);
+        i.worker_model = Some("a/big");
+        assert_eq!(allocate(&i).selector, "a/big");
+        i.advanced_spent_micros = 1_000;
+        assert_ne!(allocate(&i).selector, "a/big", "the week's money for advanced models is spent");
+        i.advanced_spent_micros = 0;
+        i.share_micros = Some(1_000);
+        assert_ne!(allocate(&i).selector, "a/big", "the task has no money for it");
+        i.share_micros = None;
+        let bad = [ModelStat { selector: "a/big".into(), kind: ActivityKind::Code, samples: 9, first_try_ok: 1 }];
+        i.model_stats = &bad;
+        assert_ne!(allocate(&i).selector, "a/big", "it did this kind of task badly");
+    }
+
+    #[test]
+    fn a_step_down_and_an_exploration_do_not_stack_and_a_step_down_needs_a_model_below() {
+        let policy = AllocationPolicy::default();
+        let m = models();
+        let plan = profile(ActivityKind::Plan, Degree::High, Degree::Medium);
+        let stat = ClassStat {
+            class: ModelClass::Standard,
+            kind: ActivityKind::Plan,
+            complexity: Degree::High,
+            samples: 10,
+            first_try_ok: 9,
+        };
+        let stats = [stat];
+        let mut i = input(plan, Rank::Strategic, &policy, &m);
+        i.class_stats = &stats;
+        i.roll = 0;
+        let c = allocate(&i);
+        assert_eq!(c.class, ModelClass::Standard, "one class below the rule at most: {c:?}");
+        assert!(!c.reasons.contains(&Why::Explored));
+        // Standard did well, but there is no standard model: nothing pretends to step down.
+        let no_mid: Vec<ModelOption> = m.iter().filter(|o| o.class != ModelClass::Standard).cloned().collect();
+        let mut j = input(plan, Rank::Strategic, &policy, &no_mid);
+        j.class_stats = &stats;
+        let c = allocate(&j);
+        assert!(!c.reasons.iter().any(|w| matches!(w, Why::LearnedStepDown { .. })), "{c:?}");
+        assert_eq!(c.class, ModelClass::Advanced);
+    }
+
+    #[test]
+    fn the_policy_list_decides_the_class_of_a_model_over_the_catalogue() {
+        let mut policy = AllocationPolicy::default();
+        policy.class_models.insert(ModelClass::Advanced, vec!["a/mid".into()]);
+        let m = models();
+        let hard = profile(ActivityKind::Plan, Degree::High, Degree::High);
+        let c = allocate(&input(hard, Rank::Strategic, &policy, &m));
+        assert_eq!((c.selector.as_str(), c.class), ("a/mid", ModelClass::Advanced));
+        assert!(c.reasons.contains(&Why::Listed));
+        // And it is no longer a standard model: with none of that class the nearest one above it is used, and said to be.
+        let ordinary = profile(ActivityKind::Code, Degree::Medium, Degree::Medium);
+        let c = allocate(&input(ordinary, Rank::Specialist, &policy, &m));
+        assert_eq!(c.class, ModelClass::Advanced);
+        assert!(c.reasons.contains(&Why::NearestClass));
+    }
+
+    #[test]
+    fn a_skipped_model_is_said_once_and_the_record_does_not_depend_on_repeats_or_inflated_counts() {
+        let mut policy = AllocationPolicy::default();
+        policy.class_models.insert(ModelClass::Economy, vec!["a/tiny".into()]);
+        let m = models();
+        let bad = [ModelStat { selector: "a/tiny".into(), kind: ActivityKind::Operate, samples: 8, first_try_ok: 1 }];
+        let op = profile(ActivityKind::Operate, Degree::Medium, Degree::Medium);
+        let mut o = input(op, Rank::Operational, &policy, &m);
+        o.model_stats = &bad;
+        let c = allocate(&o);
+        let said = c.reasons.iter().filter(|w| matches!(w, Why::SkippedModel { .. })).count();
+        assert_eq!((said, c.selector.as_str()), (1, "a/small"));
+        // Two entries add up, so splitting a record cannot change the answer; a count above the samples is clipped.
+        let half = |ok| ClassStat {
+            class: ModelClass::Economy,
+            kind: ActivityKind::Code,
+            complexity: Degree::Medium,
+            samples: 3,
+            first_try_ok: ok,
+        };
+        let p = profile(ActivityKind::Code, Degree::Medium, Degree::Medium);
+        let two = [half(3), half(3)];
+        let plain = AllocationPolicy::default();
+        let mut i = input(p, Rank::Specialist, &plain, &m);
+        i.class_stats = &two;
+        assert_eq!(allocate(&i).class, ModelClass::Economy);
+        let lying = [half(1000)];
+        i.class_stats = &lying;
+        assert_eq!(allocate(&i).class, ModelClass::Standard, "3 samples are too few, however many it claims");
+    }
+
+    #[test]
+    fn only_a_real_choice_is_marked_allocated() {
+        let policy = AllocationPolicy::default();
+        let m = models();
+        let p = profile(ActivityKind::Code, Degree::Medium, Degree::Medium);
+        assert!(allocate(&input(p, Rank::Specialist, &policy, &m)).allocated);
+        assert!(!allocate(&input(p, Rank::Specialist, &policy, &[])).allocated);
+        let off = AllocationPolicy { enabled: false, ..AllocationPolicy::default() };
+        assert!(!allocate(&input(p, Rank::Specialist, &off, &m)).allocated);
     }
 
     #[test]
