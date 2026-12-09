@@ -759,6 +759,7 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX model_usage_by_time ON model_usage (tenant, at);
     CREATE INDEX model_usage_by_root ON model_usage (root);
     CREATE INDEX model_usage_by_agent ON model_usage (tenant, agent, at);
+    CREATE INDEX model_usage_by_root_agent ON model_usage (tenant, root_agent, at);
     CREATE TABLE assignments (
         child TEXT PRIMARY KEY,
         tenant TEXT NOT NULL,
@@ -777,6 +778,7 @@ const MIGRATIONS: &[&str] = &[
         attempt INTEGER NOT NULL,
         outcome TEXT NOT NULL,
         failure_kind TEXT,
+        limit_kind TEXT,
         escalated_from TEXT,
         cost_micros INTEGER NOT NULL,
         started_at INTEGER NOT NULL,
@@ -786,38 +788,43 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX assignments_by_time ON assignments (tenant, started_at);
     CREATE INDEX assignments_by_root ON assignments (root);
+    CREATE TEMP TABLE ledger_runs AS
+        SELECT id, tenant, COALESCE(root, id) AS top, parent, state, created_at,
+               json_extract(doc, '$.agent.slug') AS agent, json_extract(doc, '$.agent.team') AS team,
+               json_extract(doc, '$.request.metadata."work"') AS work, json_extract(doc, '$.request.metadata."project"') AS project,
+               json_extract(doc, '$.request.metadata."alloc.activity"') AS activity,
+               json_extract(doc, '$.request.metadata."alloc.class"') AS class,
+               json_extract(doc, '$.request.metadata."alloc.kind"') AS kind,
+               json_extract(doc, '$.request.metadata."alloc.complexity"') AS complexity,
+               json_extract(doc, '$.request.metadata."alloc.risk"') AS risk,
+               json_extract(doc, '$.request.metadata."alloc.tries"') AS tries,
+               json_extract(doc, '$.request.metadata."alloc.escalated_from"') AS escalated_from,
+               json_extract(doc, '$.request.metadata."ranzip.eval"') IS NOT NULL AS eval,
+               json_extract(doc, '$.request.model') AS model, json_extract(doc, '$.failure.kind') AS failure_kind,
+               json_extract(doc, '$.failure.limit') AS limit_kind, json_extract(doc, '$.usage.cost_micros') AS cost,
+               json_extract(doc, '$.updated_at') AS updated_at
+        FROM executions WHERE json_valid(doc);
     INSERT OR IGNORE INTO model_usage
         (execution_id, seq, tenant, root, root_agent, agent, team, work, project, activity, model, provider, class,
          input_tokens, output_tokens, cost_micros, at, eval, backfilled)
-    SELECT e.execution_id, e.seq, x.tenant, COALESCE(x.root, x.id), json_extract(r.doc, '$.agent.slug'),
-           json_extract(x.doc, '$.agent.slug'), json_extract(x.doc, '$.agent.team'),
-           json_extract(x.doc, '$.request.metadata."work"'), json_extract(x.doc, '$.request.metadata."project"'),
-           json_extract(x.doc, '$.request.metadata."alloc.activity"'),
-           COALESCE(json_extract(e.payload, '$.model'), ''), COALESCE(json_extract(e.payload, '$.provider'), ''),
-           json_extract(x.doc, '$.request.metadata."alloc.class"'),
+    SELECT e.execution_id, e.seq, x.tenant, x.top, r.agent, x.agent, x.team, x.work, x.project, x.activity,
+           COALESCE(json_extract(e.payload, '$.model'), ''), COALESCE(json_extract(e.payload, '$.provider'), ''), x.class,
            COALESCE(json_extract(e.payload, '$.usage.input_tokens'), 0),
            COALESCE(json_extract(e.payload, '$.usage.output_tokens'), 0),
            COALESCE(json_extract(e.payload, '$.usage.cost_micros'), 0),
-           e.at, json_extract(x.doc, '$.request.metadata."ranzip.eval"') IS NOT NULL, 1
-    FROM events e JOIN executions x ON x.id = e.execution_id
-    LEFT JOIN executions r ON r.id = COALESCE(x.root, x.id)
-    WHERE e.kind = 'execution.model.responded';
+           e.at, x.eval, 1
+    FROM events e JOIN ledger_runs x ON x.id = e.execution_id
+    LEFT JOIN ledger_runs r ON r.id = x.top
+    WHERE e.kind = 'execution.model.responded' AND json_valid(e.payload);
     INSERT OR IGNORE INTO assignments
         (child, tenant, root, parent, agent, team, work, project, activity, kind, complexity, risk, class, model, attempt,
-         outcome, failure_kind, escalated_from, cost_micros, started_at, ended_at, eval, backfilled)
-    SELECT x.id, x.tenant, COALESCE(x.root, x.parent), x.parent,
-           json_extract(x.doc, '$.agent.slug'), json_extract(x.doc, '$.agent.team'),
-           json_extract(x.doc, '$.request.metadata."work"'), json_extract(x.doc, '$.request.metadata."project"'),
-           json_extract(x.doc, '$.request.metadata."alloc.activity"'),
-           json_extract(x.doc, '$.request.metadata."alloc.kind"'), json_extract(x.doc, '$.request.metadata."alloc.complexity"'),
-           json_extract(x.doc, '$.request.metadata."alloc.risk"'), json_extract(x.doc, '$.request.metadata."alloc.class"'),
-           NULLIF(json_extract(x.doc, '$.request.model'), ''),
-           COALESCE(CAST(json_extract(x.doc, '$.request.metadata."alloc.tries"') AS INTEGER), 0) + 1,
-           x.state, json_extract(x.doc, '$.failure.kind'), json_extract(x.doc, '$.request.metadata."alloc.escalated_from"'),
-           COALESCE(json_extract(x.doc, '$.usage.cost_micros'), 0), x.created_at,
-           CASE WHEN x.state IN ('completed', 'failed', 'cancelled') THEN json_extract(x.doc, '$.updated_at') END,
-           json_extract(x.doc, '$.request.metadata."ranzip.eval"') IS NOT NULL, 1
-    FROM executions x WHERE x.parent IS NOT NULL;
+         outcome, failure_kind, limit_kind, escalated_from, cost_micros, started_at, ended_at, eval, backfilled)
+    SELECT x.id, x.tenant, x.top, x.parent, x.agent, x.team, x.work, x.project, x.activity, x.kind, x.complexity, x.risk, x.class,
+           NULLIF(x.model, ''), MAX(0, MIN(1000, COALESCE(CAST(x.tries AS INTEGER), 0))) + 1,
+           x.state, x.failure_kind, x.limit_kind, x.escalated_from, COALESCE(x.cost, 0), x.created_at,
+           CASE WHEN x.state IN ('completed', 'failed', 'cancelled') THEN x.updated_at END, x.eval, 1
+    FROM ledger_runs x WHERE x.parent IS NOT NULL;
+    DROP TABLE ledger_runs;
     "#,
 ];
 
