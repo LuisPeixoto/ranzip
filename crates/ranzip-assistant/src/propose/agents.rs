@@ -296,6 +296,9 @@ impl Sim {
                 autonomy,
                 weekly_budget_micros,
                 still_ask,
+                rank,
+                class,
+                model,
             } => {
                 let mut worker = self.worker(agent)?.clone();
                 let before = WorkerFields::of(&worker);
@@ -320,7 +323,22 @@ impl Sim {
                 if let Some(still_ask) = still_ask {
                     worker.still_ask.clone_from(still_ask);
                 }
+                if rank.is_some() {
+                    worker.rank = *rank;
+                }
+                if class.is_some() {
+                    worker.class = *class;
+                }
+                if model.is_some() {
+                    worker.model.clone_from(model);
+                }
                 self.place_worker(worker)?;
+            }
+            Operation::SetAllocationPolicy { .. } => {
+                let mut policy = self.settings.allocation.clone();
+                shape::change_policy(&mut policy, operation);
+                policy.validate().map_err(rule)?;
+                self.settings.allocation = policy;
             }
             _ => {}
         }

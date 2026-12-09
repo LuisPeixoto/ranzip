@@ -222,8 +222,21 @@ pub const CAPABILITIES: &[Capability] = &[
     Capability {
         id: "workforce",
         title: "Workforce",
-        what: "Agents and teams hired as workers, with a role, a department, a manager, autonomy and a weekly budget.",
-        read_tools: &[("workers.list", "The workers, departments, autonomy, budgets and what each spent this week.")],
+        what: "Agents and teams hired as workers, with a role, a department, a manager, autonomy and a weekly budget; how much responsibility each carries and the class of model it works with; and how models are chosen for delegated work.",
+        read_tools: &[
+            (
+                "workers.list",
+                "The workers, departments, autonomy, budgets, ranks, classes and what each spent this week.",
+            ),
+            (
+                "org.structure",
+                "Each worker's rank and class as they stand (and whether somebody set them), who reports to whom, and the policy that chooses models.",
+            ),
+            (
+                "usage.report",
+                "What the ledger says: spend by agent, team, project, work, activity, model or provider; how each model did on each kind of work; where a cheaper class did as well; and what a kind of task costs.",
+            ),
+        ],
         operations: &[
             op(
                 "hire_worker",
@@ -234,8 +247,14 @@ pub const CAPABILITIES: &[Capability] = &[
             op(
                 "edit_worker",
                 "Changes a worker. What is left out stays.",
-                "autonomy above Ask grows, the budget grows, or fewer calls always ask",
-                r#"{"op":"edit_worker","agent":"code-reviewer","role":"Senior reviewer"}"#,
+                "autonomy above Ask grows, the budget grows, fewer calls always ask, or it is given a class or a model of its own",
+                r#"{"op":"edit_worker","agent":"code-reviewer","role":"Senior reviewer","rank":"specialist","class":"standard"}"#,
+            ),
+            op(
+                "set_allocation_policy",
+                "Changes how models are chosen for delegated work: the models of each class, the most capable class, the weekly cap for the advanced models, and whether a task that fails is tried again on a stronger class. What is left out stays.",
+                ALWAYS,
+                r#"{"op":"set_allocation_policy","max_class":"standard","advanced_weekly_cap_micros":5000000,"max_escalations":1}"#,
             ),
         ],
         limits: &["Use a department that workers.list shows."],
@@ -328,7 +347,7 @@ pub const CAPABILITIES: &[Capability] = &[
         operations: &[
             op(
                 "start_work",
-                "Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking.",
+                "Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking. It may also arrange the agents (`structure`: rank, class and who reports to whom for agents of the envelope); left out, it is derived from the organisation.",
                 ALWAYS,
                 r#"{"op":"start_work","title":"Limit per user","goal":"Make the rate limit count per user, with tests.","criteria":["cargo test passes"],"kind":"software","repository":"/Users/me/code/api","envelope":{"max_cost_micros":5000000,"max_active_minutes":60,"max_rounds":6,"max_agents":3,"agents":["coder","reviewer"],"access":["read:*","write:src/*","exec:workspace"],"commands":[["cargo","test"]],"hosts":[],"disk_mb":2048}}"#,
             ),
@@ -375,7 +394,7 @@ pub const CAPABILITIES: &[Capability] = &[
 /// What a person may ask for that Ranzip cannot do yet. A plan lists such things in `not_possible`.
 pub const NOT_YET: &[&str] = &[
     "Inviting people, giving them roles or sharing work with them.",
-    "Daily budgets and dashboards of spend across providers.",
+    "Daily budgets, and previewing which model a task would be given before it runs.",
     "A marketplace to publish or install agents and workflows from others.",
     "Changing the program's settings from a plan: send the person to Settings with needs_you.",
     "Creating or editing a connection that needs a password or a key: send the person to Integrations with needs_you.",

@@ -19,7 +19,7 @@ use ranzip_core::{
 };
 use ranzip_projects::{Move, NewProject, NewTask, ProjectFields, TaskFields};
 use ranzip_workflows::{StartRequest, WorkflowEngine, WorkflowService};
-use ranzip_workforce::{NewWorker, WorkerFields};
+use ranzip_workforce::{NewWorker, SettingsFields, WorkerFields};
 use serde_json::{Value, json};
 
 use crate::shape;
@@ -499,6 +499,9 @@ impl Executor {
             Operation::EditWorker { agent, .. } => {
                 platform.in_effect(operation).await?.then(|| Some(agent.to_string()))
             }
+            Operation::SetAllocationPolicy { .. } => {
+                platform.in_effect(operation).await?.then(|| Some("the allocation policy".to_string()))
+            }
             Operation::StartWork { title, .. } => {
                 let filter = ranzip_core::WorkFilter {
                     conversation: Some(plan.conversation.clone()),
@@ -728,6 +731,20 @@ impl Executor {
                 platform.workforce.edit(agent, fields, &by).await.map_err(said)?;
                 made(agent)
             }
+            Operation::SetAllocationPolicy { .. } => {
+                let settings = platform.workforce.settings().await.map_err(said)?;
+                let mut policy = settings.allocation.clone();
+                shape::change_policy(&mut policy, operation);
+                let fields = SettingsFields {
+                    weekly_budget_micros: settings.weekly_budget_micros,
+                    default_level: settings.default_level,
+                    departments: settings.departments.clone(),
+                    week_start: settings.week_start,
+                    allocation: Some(policy),
+                };
+                platform.workforce.save_settings(fields, &by).await.map_err(said)?;
+                made(&"the allocation policy")
+            }
             Operation::AddServer { catalogue, name } => {
                 let (server, _) =
                     hub.add_from_catalog(catalogue, name.as_deref(), &HashMap::new()).await.map_err(said)?;
@@ -765,7 +782,7 @@ impl Executor {
                 let run = self.flows.start(StartRequest::manual(id, payload(input))).await.map_err(said)?;
                 made(&run.id)
             }
-            Operation::StartWork { title, goal, criteria, kind, repository, envelope } => {
+            Operation::StartWork { title, goal, criteria, kind, repository, envelope, structure } => {
                 let work = platform
                     .work
                     .create(ranzip_work::CreateWork {
@@ -778,7 +795,7 @@ impl Executor {
                         envelope: envelope.clone(),
                         approved_by: by,
                         repository: repository.as_ref().map(std::path::PathBuf::from),
-                        structure: None,
+                        structure: structure.clone(),
                     })
                     .await
                     .map_err(said)?;

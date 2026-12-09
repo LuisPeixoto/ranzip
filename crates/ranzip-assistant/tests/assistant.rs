@@ -159,6 +159,7 @@ fn with_resolver(w: &World, resolver: Arc<dyn ModelResolver>) -> Platform {
         providers: p.providers.clone(),
         resolver,
         clock: p.clock.clone(),
+        reports: p.reports.clone(),
     }
 }
 

@@ -67,8 +67,9 @@ pub fn open(parts: Parts<'_>) -> Result<Assistant> {
         Arc::new(move || ProvidersConfig::load(&path).map(|config| provider_statuses(&config, &secrets)))
     };
     let executions: Arc<dyn ExecutionEngine> = Arc::new(parts.engine.clone());
+    let tenant = parts.tenant;
     let platform = Arc::new(Platform {
-        tenant: parts.tenant,
+        tenant: tenant.clone(),
         hub: parts.hub,
         projects: parts.projects,
         workflows: parts.workflows.service.clone(),
@@ -79,6 +80,7 @@ pub fn open(parts: Parts<'_>) -> Result<Assistant> {
         providers,
         resolver: parts.resolver,
         clock: Arc::new(SystemClock),
+        reports: Arc::new(ranzip_workforce::runtime::reports(parts.home, tenant.clone())?),
     });
     register(&platform)?;
     let executor = Arc::new(Executor::new(platform.clone(), parts.memory, parts.workflows.engine.clone()));

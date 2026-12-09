@@ -87,6 +87,7 @@ pub async fn world_with(turns: Vec<Turn>, providers: ProviderList) -> World {
         plans: plans.clone(),
         providers,
         clock: Arc::new(SystemClock),
+        reports: Arc::new(ranzip_workforce::runtime::reports(home, TenantId::local()).unwrap()),
     });
     let tools = platform_tools(Arc::downgrade(&platform));
     World { platform, tools, hub, projects, workflows, engine, plans, memory, _dir: dir }

@@ -222,7 +222,9 @@ impl Sim {
             | Operation::MoveTask { .. }
             | Operation::CommentTask { .. }
             | Operation::DeleteTask { .. } => self.task_step(platform, index, operation).await,
-            Operation::HireWorker { .. } | Operation::EditWorker { .. } => self.worker_step(platform, operation),
+            Operation::HireWorker { .. } | Operation::EditWorker { .. } | Operation::SetAllocationPolicy { .. } => {
+                self.worker_step(platform, operation)
+            }
             Operation::AddServer { catalogue, name } => {
                 self.add_server(index, catalogue, name)?;
                 Ok(Known::default())

@@ -109,16 +109,19 @@ Tasks of a project, for you, an agent or a team, with priority, dates and what t
 
 ## Workforce
 
-Agents and teams hired as workers, with a role, a department, a manager, autonomy and a weekly budget.
+Agents and teams hired as workers, with a role, a department, a manager, autonomy and a weekly budget; how much responsibility each carries and the class of model it works with; and how models are chosen for delegated work.
 
 | Read tool | Returns |
 | --- | --- |
-| `workers.list` | The workers, departments, autonomy, budgets and what each spent this week. |
+| `workers.list` | The workers, departments, autonomy, budgets, ranks, classes and what each spent this week. |
+| `org.structure` | Each worker's rank and class as they stand (and whether somebody set them), who reports to whom, and the policy that chooses models. |
+| `usage.report` | What the ledger says: spend by agent, team, project, work, activity, model or provider; how each model did on each kind of work; where a cheaper class did as well; and what a kind of task costs. |
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
 | `hire_worker` | Makes an agent or a team a worker of the organisation. | When its autonomy is above Ask or it is given a weekly budget, or a team gets more freedom or money than its lead had |
-| `edit_worker` | Changes a worker. What is left out stays. | When autonomy above Ask grows, the budget grows, or fewer calls always ask |
+| `edit_worker` | Changes a worker. What is left out stays. | When autonomy above Ask grows, the budget grows, fewer calls always ask, or it is given a class or a model of its own |
+| `set_allocation_policy` | Changes how models are chosen for delegated work: the models of each class, the most capable class, the weekly cap for the advanced models, and whether a task that fails is tried again on a stronger class. What is left out stays. | Always |
 
 - Use a department that workers.list shows.
 
@@ -184,7 +187,7 @@ A goal done in rounds by a coordinator and the agents of an envelope, in a copy 
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `start_work` | Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking. | Always |
+| `start_work` | Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking. It may also arrange the agents (`structure`: rank, class and who reports to whom for agents of the envelope); left out, it is derived from the organisation. | Always |
 | `continue_work` | Goes on with a piece of work that was paused, stopped or ended, from where it stopped, inside the envelope it has. | No |
 | `extend_work` | Gives a piece of work a wider envelope. It applies from the next round. | Always |
 | `stop_work` | Stops a piece of work. What it did stays in its copy, to be read or continued. | No |
@@ -207,7 +210,7 @@ The plans proposed here and how far each got.
 ## Not possible yet
 
 - Inviting people, giving them roles or sharing work with them.
-- Daily budgets and dashboards of spend across providers.
+- Daily budgets, and previewing which model a task would be given before it runs.
 - A marketplace to publish or install agents and workflows from others.
 - Changing the program's settings from a plan: send the person to Settings with needs_you.
 - Creating or editing a connection that needs a password or a key: send the person to Integrations with needs_you.
