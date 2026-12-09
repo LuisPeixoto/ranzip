@@ -7,7 +7,11 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::execution::{Execution, NewExecution};
+use crate::agent::AgentSlug;
+use crate::allocate::Choice;
+use crate::allocation::{ActivityKind, ActivityProfile, Degree, ModelClass};
+use crate::execution::{Execution, FailureKind, NewExecution};
+use crate::ids::TenantId;
 use crate::state::ExecutionState;
 use crate::tool::{Tool, ToolAnnotations, ToolContext, ToolError, ToolSpec};
 
@@ -25,8 +29,37 @@ pub const MAX_DESCENDANTS: usize = 32;
 /// Longest task text, in characters.
 pub const MAX_TASK_CHARS: usize = 20_000;
 
+/// What allocation records on a child's request, so it is kept with the run and read back when the child ends (ADR-0098).
+pub mod meta {
+    /// Set to `1` when the child's model was chosen by allocation, not named by a person or an agent's default.
+    pub const ALLOCATED: &str = "alloc.auto";
+    /// The class the model was chosen from.
+    pub const CLASS: &str = "alloc.class";
+    /// The codes of the reasons, in order, separated by commas.
+    pub const REASONS: &str = "alloc.reasons";
+    /// The kind of activity the delegating agent said.
+    pub const KIND: &str = "alloc.kind";
+    /// The complexity it said.
+    pub const COMPLEXITY: &str = "alloc.complexity";
+    /// The risk it said.
+    pub const RISK: &str = "alloc.risk";
+    /// The activity of a piece of work the task belongs to.
+    pub const ACTIVITY: &str = "alloc.activity";
+    /// How many times the task was tried again on a stronger class before this attempt.
+    pub const TRIES: &str = "alloc.tries";
+    /// The child this attempt replaces, when it is a retry.
+    pub const ESCALATED_FROM: &str = "alloc.escalated_from";
+    /// The work a run belongs to, so its spend is counted for it.
+    pub const WORK: &str = "work";
+    /// The project a run belongs to.
+    pub const PROJECT: &str = "project";
+}
+
+/// The longest id of an activity a task may name.
+pub const MAX_ACTIVITY_ID: usize = 64;
+
 /// One thing to ask of one agent.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DelegateTask {
     /// The agent's slug.
     pub agent: String,
@@ -47,6 +80,30 @@ pub struct DelegateTask {
     /// How large its share of the budget is beside the other tasks of the call, from 1 (the default) to [`MAX_WEIGHT`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight: Option<u32>,
+    /// What kind of activity it is. Together with `complexity` and `risk` it helps Ranzip give the task a model that is enough for it
+    /// and no dearer (ADR-0098). It decides nothing about what the agent may do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ActivityKind>,
+    /// How hard it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub complexity: Option<Degree>,
+    /// How much a wrong result would cost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk: Option<Degree>,
+    /// The activity of the piece of work this task is for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<String>,
+}
+
+impl DelegateTask {
+    /// What the task says about itself, with the usual value for what it leaves out.
+    pub fn profile(&self) -> ActivityProfile {
+        ActivityProfile {
+            kind: self.kind.unwrap_or_default(),
+            complexity: self.complexity.unwrap_or_default(),
+            risk: self.risk.unwrap_or_default(),
+        }
+    }
 }
 
 /// The arguments of [`TOOL`].
@@ -86,6 +143,15 @@ impl DelegateRequest {
             if task.weight.is_some_and(|w| !(1..=MAX_WEIGHT).contains(&w)) {
                 return Err(format!("A task's weight is from 1 to {MAX_WEIGHT}."));
             }
+            if let Some(activity) = &task.activity
+                && (activity.is_empty()
+                    || activity.chars().count() > MAX_ACTIVITY_ID
+                    || !activity.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
+            {
+                return Err(format!(
+                    "The activity of a task is an id of 1 to {MAX_ACTIVITY_ID} letters, digits, dashes, dots and underscores."
+                ));
+            }
         }
         Ok(request)
     }
@@ -108,7 +174,11 @@ impl DelegateRequest {
                             "expected_output": {"type": "object", "description": "A JSON Schema the answer must satisfy."},
                             "context": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 2000}, "description": "Notes to pass on."},
                             "files": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 512}, "description": "Workspace patterns the agent may read."},
-                            "weight": {"type": "integer", "minimum": 1, "maximum": MAX_WEIGHT, "description": "The size of this task's share of the budget beside the others (default 1). Give more to the harder tasks."}
+                            "weight": {"type": "integer", "minimum": 1, "maximum": MAX_WEIGHT, "description": "The size of this task's share of the budget beside the others (default 1). Give more to the harder tasks."},
+                            "kind": {"type": "string", "enum": ["plan", "research", "code", "review", "write", "operate", "other"], "description": "What kind of work it is. Helps pick a model that is enough for it."},
+                            "complexity": {"type": "string", "enum": ["low", "medium", "high"], "description": "How hard it is. Say high only when it needs the most capable model."},
+                            "risk": {"type": "string", "enum": ["low", "medium", "high"], "description": "How costly a wrong result would be."},
+                            "activity": {"type": "string", "maxLength": MAX_ACTIVITY_ID, "description": "The id of the activity of the work this task belongs to, when there is one."}
                         },
                         "required": ["agent", "task"],
                         "additionalProperties": false
@@ -146,6 +216,21 @@ pub struct ChildResult {
     pub cost_micros: u64,
     /// Its execution, to look at.
     pub child_id: String,
+    /// The model it was asked to use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The class that model was chosen from, when allocation chose it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<ModelClass>,
+    /// How many attempts the task took, counting the ones on a weaker class that failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempts: Option<u32>,
+    /// What kind of failure it was, when it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_kind: Option<FailureKind>,
+    /// The child this attempt took over from, when it is a retry on a stronger class.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub escalated_from: Option<String>,
 }
 
 impl ChildResult {
@@ -173,6 +258,11 @@ impl ChildResult {
             tool_calls: child.usage.tool_calls,
             cost_micros: child.usage.cost_micros,
             child_id: child.id.to_string(),
+            model: Some(child.request.model.clone()).filter(|m| !m.is_empty()),
+            class: child.request.metadata.get(meta::CLASS).and_then(|c| c.parse().ok()),
+            attempts: None,
+            failure_kind: child.failure.as_ref().map(|f| f.kind),
+            escalated_from: child.request.metadata.get(meta::ESCALATED_FROM).cloned(),
         }
     }
 }
@@ -204,6 +294,37 @@ pub struct PlanContext<'a> {
 pub trait DelegationPlanner: Send + Sync {
     /// The executions for these tasks, in the same order, or the reason the delegation is refused (a sentence for the model).
     async fn plan(&self, context: PlanContext<'_>, request: &DelegateRequest) -> Result<Vec<PlannedChild>, String>;
+}
+
+/// What an allocator is asked when a child is planned.
+pub struct AllocationRequest<'a> {
+    /// The owner.
+    pub tenant: &'a TenantId,
+    /// The agent that will do the task.
+    pub agent: &'a AgentSlug,
+    /// That agent's own model: what is used when the allocator has no better one.
+    pub agent_default: &'a str,
+    /// The models the agent and the run that asked it both allow. Empty means any.
+    pub allowed: &'a [String],
+    /// What the delegating agent said about the task.
+    pub profile: ActivityProfile,
+    /// The least class the choice may have, when a failed attempt is being tried again.
+    pub at_least: Option<ModelClass>,
+    /// The money the child has, when it is limited.
+    pub share_micros: Option<u64>,
+    /// The child's key: the same task always gets the same exploration roll.
+    pub key: &'a str,
+    /// The activity of the work the task is for, when there is one.
+    pub activity: Option<&'a str>,
+}
+
+/// Chooses the model of a delegated child (ADR-0098). Implemented by the workforce and given to the planner after both exist; with none,
+/// every child uses its agent's own model, as before. It only narrows: the planner checks what it returns against everything the
+/// run above allows and keeps the agent's own model when the answer does not pass.
+#[async_trait]
+pub trait ModelAllocator: Send + Sync {
+    /// The model for this task, or `None` to leave the agent's own.
+    async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice>;
 }
 
 /// The tool the model sees. The runtime handles its calls itself (it must suspend the caller), so [`Tool::call`] is never reached.
@@ -298,6 +419,64 @@ mod tests {
         assert_eq!(schema["required"], json!(["tasks"]));
         assert_eq!(schema["properties"]["tasks"]["maxItems"], MAX_TASKS);
         assert_eq!(schema["properties"]["tasks"]["items"]["required"], json!(["agent", "task"]));
+    }
+
+    #[test]
+    fn what_a_task_says_about_itself_is_read_as_words_and_taken_as_medium_when_it_says_nothing() {
+        let ok = DelegateRequest::parse(&json!({"tasks": [
+            {"agent": "a", "task": "x", "kind": "code", "complexity": "high", "risk": "low", "activity": "act-1.a_b"},
+            {"agent": "b", "task": "y"}
+        ]}))
+        .unwrap();
+        let p = ok.tasks[0].profile();
+        assert_eq!((p.kind, p.complexity, p.risk), (ActivityKind::Code, Degree::High, Degree::Low));
+        assert_eq!(ok.tasks[0].activity.as_deref(), Some("act-1.a_b"));
+        assert_eq!(ok.tasks[1].profile(), ActivityProfile::default());
+        assert_eq!(ok.tasks[1].profile().complexity, Degree::Medium);
+    }
+
+    #[test]
+    fn a_word_a_model_invents_is_refused_with_a_sentence_and_so_is_a_bad_activity_id() {
+        for bad in [json!({"kind": "rm -rf"}), json!({"complexity": "enormous"}), json!({"risk": 3})] {
+            let mut t = task("a", "x");
+            t.as_object_mut().unwrap().extend(bad.as_object().unwrap().clone());
+            assert!(DelegateRequest::parse(&json!({"tasks": [t]})).unwrap_err().contains("not valid"));
+        }
+        for bad in ["", "has space", "a/b", &"x".repeat(MAX_ACTIVITY_ID + 1)] {
+            let mut t = task("a", "x");
+            t["activity"] = json!(bad);
+            assert!(DelegateRequest::parse(&json!({"tasks": [t]})).unwrap_err().contains("activity"), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn the_schema_lists_the_words_a_model_may_use_for_a_profile() {
+        let schema = DelegateRequest::schema();
+        let props = &schema["properties"]["tasks"]["items"]["properties"];
+        assert_eq!(props["complexity"]["enum"], json!(["low", "medium", "high"]));
+        assert_eq!(props["kind"]["enum"].as_array().unwrap().len(), 7);
+        assert_eq!(schema["properties"]["tasks"]["items"]["additionalProperties"], false);
+    }
+
+    #[test]
+    fn a_finished_child_reports_the_model_it_used_the_class_and_how_it_failed() {
+        let mut new = NewExecution::default();
+        new.request.model = "a/small".into();
+        new.request.metadata.insert(meta::CLASS.into(), "economy".into());
+        new.request.metadata.insert(meta::ESCALATED_FROM.into(), "child-0".into());
+        let mut child = Execution::new(crate::ids::ExecutionId::new(), new, crate::time::Timestamp(0));
+        child.state = ExecutionState::Failed;
+        child.failure = Some(crate::execution::Failure::new(FailureKind::Validation, "Rejected too many times."));
+        let result =
+            ChildResult::of(&DelegateTask { agent: "a".into(), task: "t".into(), ..Default::default() }, &child);
+        assert_eq!(result.model.as_deref(), Some("a/small"));
+        assert_eq!(result.class, Some(ModelClass::Economy));
+        assert_eq!(result.failure_kind, Some(FailureKind::Validation));
+        assert_eq!(result.escalated_from.as_deref(), Some("child-0"));
+        // An older record, written before these fields, still reads.
+        let old = r#"{"agent":"a","version":1,"task":"t","state":"completed","answer":"x","structured":null,"error":null,"steps":1,"tool_calls":0,"cost_micros":5,"child_id":"c"}"#;
+        let again: ChildResult = serde_json::from_str(old).unwrap();
+        assert_eq!((again.model, again.class, again.attempts), (None, None, None));
     }
 
     #[test]
