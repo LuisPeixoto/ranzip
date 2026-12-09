@@ -94,6 +94,8 @@
     "components/ScreenWorkforce/README.md",
     "components/ScreenWorkforceActivity/README.md",
     "components/ScreenWorkforceActivity/preview.html",
+    "components/ScreenWorkforceAllocation/README.md",
+    "components/ScreenWorkforceAllocation/preview.html",
     "components/ScreenWorkforceList/README.md",
     "components/ScreenWorkforceList/preview.html",
     "components/Sparkbar/README.md",
@@ -178,6 +180,8 @@
     "components/ScreenWork/preview.html",
     "components/ScreenWorkDecision/README.md",
     "components/ScreenWorkDecision/preview.html",
+    "components/ScreenWorkOrganisation/README.md",
+    "components/ScreenWorkOrganisation/preview.html",
     "components/ScreenAssistant/README.md",
     "components/ScreenAssistant/preview.html",
     "components/ScreenAssistantPanel/README.md",
@@ -434,6 +438,12 @@
       "page": true
     },
     {
+      "name": "ScreenWorkOrganisation",
+      "group": "Screens",
+      "summary": "How a piece of work is arranged: who leads and who reports to whom, the class and model each member works with, what each costs, the steps up and what changed.",
+      "page": true
+    },
+    {
       "name": "ScreenCommandCenter",
       "group": "Screens",
       "summary": "The home of an operator: live figures, spend against budget, everything waiting for a person, the health of every connection and the live log.",
@@ -611,6 +621,12 @@
       "name": "ScreenWorkforceActivity",
       "group": "Screens",
       "summary": "What the workers did as it happens: a live stream of calls that ran without asking, proposals, waiting approvals, budget warnings, level changes and the weekly plan and report.",
+      "page": true
+    },
+    {
+      "name": "ScreenWorkforceAllocation",
+      "group": "Screens",
+      "summary": "How models are chosen for the work: the policy, spend by model, agent or project, how each model did on each kind of work, and where a cheaper class did as well.",
       "page": true
     },
     {

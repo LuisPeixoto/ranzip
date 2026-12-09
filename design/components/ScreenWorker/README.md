@@ -7,3 +7,4 @@ One worker: how it is doing, how free it is, and what it did this week.
 - **Autonomy**: the dial, the weekly budget, the time for each task and the access patterns that always ask, whatever the level. A worker cannot be freer than who it reports to, and its budget cannot be larger than theirs. Tools that always ask still ask at every level.
 - **Schedule** and *Plan the week* and *Write the report* appear for a virtual manager. The schedule is off until you turn it on and runs only while the app or `ranzip serve` is open. **Reports to** and **Latest report** appear for a manager.
 - **This week** is a LogStream of the worker's own lines.
+- **Rank and models.** A card with the worker's **rank**, the **class** of model it works with and an optional **model**, each with *Automatic* as a choice. A model is chosen among the ones the agent may use. Changing a class or a model can cost more, so it is saved with the same care as a budget.
