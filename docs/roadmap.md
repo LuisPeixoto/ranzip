@@ -7,7 +7,7 @@ Phases 1 to 9 built the product. Phases 10 to 14 made sure what was built meets 
 fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16 puts
 agents, their memory and what is kept under the person's control, and Phase 17 finishes the interface and adds its languages. Phase 18
 puts a conversational assistant over the whole platform, and Phase 19 turns Ranzip into a place where agents do real work for you; the
-new name, brand and responsive layout come in Phase 20; the dashboards of the Command Center and the Marketplace come after them, on a base that has been audited.
+new name, brand and responsive layout come in Phase 20, and Phase 21 gives the organisation a rank and a model for every responsibility; the dashboards of the Command Center and the Marketplace come after them, on a base that has been audited.
 
 ## ✅ Phase 1 — Harness Runtime · v0.1.0
 
@@ -38,7 +38,7 @@ HTML and PDF folders, with citations) and **past work**, found by keyword search
 model, by meaning (Ollama, OpenAI, Gemini). What was retrieved is frozen per execution. Token counts are learned per model from the
 usage providers report. Scopes: global, project, conversation. Guides: [memory](memory.md), [knowledge](knowledge.md).
 
-Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 21.
+Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 22.
 
 ## ✅ Phase 4 — Tool & Integration Engine · v0.4.0
 
@@ -108,7 +108,7 @@ Decisions: [ADR-0033](adr/0033-workflows-are-versioned-graphs-that-create-execut
 The screens add *Workflow run* to the design system, logged in `design/local-additions.md`.
 
 The **pull request** action and the **new ticket** event arrived with Phase 12. Per-period budgets and sub-workflows arrived in Phase 14. Later: an
-**on-call rotation** as the approver (needs people and accounts, Phase 21).
+**on-call rotation** as the approver (needs people and accounts, Phase 22).
 
 ## ✅ Phase 8 — Task & Project Management · v0.8.0
 
@@ -125,9 +125,9 @@ Guide: [projects](projects.md). Shipped: the model and store (schema 7), `ranzip
 Decisions: [ADR-0036](adr/0036-projects-and-tasks-are-records-that-create-runs.md) (projects and tasks are records that create runs; fixed lanes; *Needs you* is derived)
 and [ADR-0037](adr/0037-project-tools-and-the-manager.md) (project tools and the manager; a move to Done always asks).
 The screens add *Projects*, the project's *List*, *Deliverables* and *History*, *Task* and *New project* to the design system, and dependency arrows to the timeline,
-logged in `design/local-additions.md`. Until accounts exist (Phase 21) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
+logged in `design/local-additions.md`. Until accounts exist (Phase 22) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
 
-Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 21).
+Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 22).
 
 ## ✅ Phase 9 — AI Workforce Management · v0.9.0
 
@@ -145,7 +145,7 @@ and [ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md) (autonomy is decid
 The screens add the Workforce *List* and *Activity* tabs, *Worker*, *Hire a worker* and *Org settings* to the design system, logged in `design/local-additions.md`.
 
 Moving workers between departments, teams as workers and importing an org chart arrived in Phase 14. Later: people other than you and
-hiring them, and a **daily** budget (Phase 21, with the Command Center).
+hiring them, and a **daily** budget (Phase 22, with the Command Center).
 
 ## How a quality phase works
 
@@ -215,7 +215,7 @@ Completed: **skills with packages**, pinned, approved and sandboxed, native code
 **custom lanes** ([ADR-0068](adr/0068-project-lanes.md), schema 21), **repeating tasks** ([ADR-0069](adr/0069-repeating-tasks.md)) and **project files** ([ADR-0070](adr/0070-project-files.md)) ·
 **teams as workers** ([ADR-0071](adr/0071-teams-as-workers.md)), moving workers between departments and **org chart import** ([ADR-0072](adr/0072-org-chart-import.md)) · the first Python run no longer times out.
 
-**What is left, each tracked:** an **on-call rotation** and people (Phase 21) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/ranzip/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/ranzip/issues/26)) ·
+**What is left, each tracked:** an **on-call rotation** and people (Phase 22) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/ranzip/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/ranzip/issues/26)) ·
 webhooks were not received from real GitHub or GitLab services.
 
 ## ✅ Phase 15 — Model connections · v0.15.0
@@ -375,7 +375,22 @@ The product takes a new name, a new identity and screens that use the whole wind
   uses the canvas and Settings gets a section menu.
 - Every screenshot in the repository is taken again.
 
-## Phase 21 — Command Center · v0.21.0
+## Phase 21 — Hierarchical AI Workforce & Intelligent Model Allocation · v0.21.0
+
+The organisation stops being a picture. Agents have a **rank** of responsibility, every activity gets the **class of model** it needs, a failed activity **escalates** to a stronger model, and what each agent, team, project and model costs is kept and reported.
+Screens: Workforce › Allocation, rank and class on the org chart and the worker page, Work › Organisation. Built from OrgChart, WorkerCard, MetricTile, ChartPanel and KeyValue.
+
+- **Ranks and structures:** *Strategic*, *Specialist* and *Operational* ranks, optional on every worker; a structure of members for one project or one piece of work, made by Ranzip from the organisation when you give none. Nothing is rigid or required.
+- **A model for each responsibility:** the models of a worker, a class (*Economy*, *Standard*, *Advanced*) or a rank; advanced models for planning and hard or risky decisions, cheap ones for routine work; a policy that names the models of each class or lets Ranzip choose from what is connected.
+- **Delegation that allocates:** a superior says what kind of activity it is, how complex and how risky; Ranzip picks the cheapest model that is enough, never one the agent, its parent or the policy does not allow, and records why.
+- **Escalation:** an activity that fails for want of capability is tried again, once per step, on the next class, with what the failed attempt did and the reason recorded; outages, limits and refusals never escalate.
+- **Costs and quality:** every model response is recorded with the model that answered; usage by agent, team, project, work, activity, model and provider over a day, a week or a month; quality per model and kind of activity; estimates before a job; savings; limits and a cap for advanced models.
+- **Work uses it by itself:** the coordinator of a piece of work gets its organisation, the model of each round and delegation is chosen by the policy, and the balance of the crew is checked.
+- **The assistant organises it:** it can change the policy, ranks and classes in one plan step; `ranzip usage` and `ranzip.usage` read the figures.
+
+Decisions: [ADR-0097](adr/0097-ranks-classes-and-structures.md), [ADR-0098](adr/0098-allocation-and-escalation.md) (with the security review) and [ADR-0099](adr/0099-the-usage-ledger-and-quality.md). Schema 28.
+
+## Phase 22 — Command Center · v0.22.0
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
 Screens: Overview, Logs and traces, Settings (permissions and policy, members, secrets, retention, updates). Built from MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow and KeyValue.
@@ -386,7 +401,7 @@ Screens: Overview, Logs and traces, Settings (permissions and policy, members, s
 - Per-provider latency (p95) and spend; today's budget in the sidebar.
 - **Accounts, people and roles** (Owner, Approver, Viewer), behind the existing repository trait (the tenant is already part of every record). They unlock what earlier phases deferred: *Share* on projects, hiring people as workers, on-call rotations as workflow approvers, memory shared between people, and the **daily budget**.
 
-## Phase 22 — Marketplace & Ecosystem · v0.22.0
+## Phase 23 — Marketplace & Ecosystem · v0.23.0
 
 Sharing agents, skills, integrations and workflows.
 Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callout and Modal.
@@ -395,12 +410,12 @@ Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callou
 - Every item lists the permissions it asks for before install, and nothing is granted until a person says so.
 - The listing page and the publish flow.
 
-**Numbering.** Phase 16 was added in December 2026, and the assistant took Phase 18 afterwards. Architecture decisions and audits written before call the interface phase 16 and the Command Center 17 or 18; the Autonomous AI Work Environment took Phase 19 in December 2026, and the new name and layout took Phase 20, so the Command Center is now Phase 21 and the Marketplace Phase 22.
+**Numbering.** Phase 16 was added in December 2026, and the assistant took Phase 18 afterwards. Architecture decisions and audits written before call the interface phase 16 and the Command Center 17 or 18; the Autonomous AI Work Environment took Phase 19 in December 2026, and the new name and layout took Phase 20, and Hierarchical AI Workforce & Intelligent Model Allocation took Phase 21, so the Command Center is now Phase 22 and the Marketplace Phase 23.
 
 ## Across phases
 
 - **Signed releases and automatic updates** (see [distribution](distribution.md)).
-- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 21).
+- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 22).
 
 ## Ideas
 
