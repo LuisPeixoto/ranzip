@@ -268,6 +268,9 @@ fn change_text(change: &RowChange) -> String {
         ChangedField::StillAsk => ("always asks", "nothing"),
         ChangedField::Manager => ("manager", "no"),
         ChangedField::TaskTime => ("minutes for a task", "none"),
+        ChangedField::Rank => ("rank", "derived"),
+        ChangedField::Class => ("model class", "its rank's"),
+        ChangedField::Model => ("model", "none"),
     };
     let value = |v: &Option<String>| match (v, change.field) {
         (Some(v), ChangedField::Budget) => v.parse().map_or_else(|_| v.clone(), usd),
@@ -384,6 +387,7 @@ fn fields_of(settings: &OrgSettings) -> SettingsFields {
         default_level: settings.default_level,
         departments: settings.departments.clone(),
         week_start: settings.week_start,
+        allocation: None,
     }
 }
 
@@ -575,6 +579,9 @@ async fn hire(service: &WorkforceService, printer: Printer, args: WorkerHireArgs
         weekly_budget_micros: args.budget.map(dollars).transpose()?,
         task_time_ms: args.task_time.map(minutes).transpose()?,
         still_ask: args.still_ask,
+        rank: None,
+        class: None,
+        model: None,
     };
     let hired = service.hire(new, &by()).await?;
     if printer.json {

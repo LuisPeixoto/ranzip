@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ranzip_core::{
-    AgentSlug, AutonomyLevel, Department, Error, MAX_WORKERS, OrgEventKind, OrgSettings, Result, Worker, WorkerKind,
-    canonical_hash, validate_org,
+    AgentSlug, AutonomyLevel, Department, Error, MAX_WORKERS, ModelClass, OrgEventKind, OrgSettings, Rank, Result,
+    Worker, WorkerKind, canonical_hash, validate_org,
 };
 use serde::{Deserialize, Serialize};
 
@@ -66,6 +66,15 @@ pub struct FileWorker {
     /// What always asks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub still_ask: Option<Vec<String>>,
+    /// How much responsibility it carries (ADR-0097).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank: Option<Rank>,
+    /// The class of model it works with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<ModelClass>,
+    /// A model it prefers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 /// What an import would do with one row.
@@ -98,6 +107,12 @@ pub enum ChangedField {
     Manager,
     /// The time for a task, in minutes.
     TaskTime,
+    /// How much responsibility it carries.
+    Rank,
+    /// The class of model it works with.
+    Class,
+    /// The model it prefers.
+    Model,
 }
 
 /// A value before and after; none means no limit or nothing, and a hire has no value before.
@@ -283,12 +298,18 @@ fn widening(before: Option<&Worker>, after: &Worker) -> Vec<RowChange> {
     let asks: Read = |w| (!w.still_ask.is_empty()).then(|| w.still_ask.join(", "));
     let manager: Read = |w| Some(w.manager.to_string());
     let minutes: Read = |w| Some((w.task_time_ms / 60_000).to_string());
-    let fields: [(ChangedField, Read); 5] = [
+    let rank: Read = |w| w.rank.map(|r| r.as_str().to_string());
+    let class: Read = |w| w.class.map(|c| c.as_str().to_string());
+    let model: Read = |w| w.model.clone();
+    let fields: [(ChangedField, Read); 8] = [
         (ChangedField::Level, level),
         (ChangedField::Budget, budget),
         (ChangedField::StillAsk, asks),
         (ChangedField::Manager, manager),
         (ChangedField::TaskTime, minutes),
+        (ChangedField::Rank, rank),
+        (ChangedField::Class, class),
+        (ChangedField::Model, model),
     ];
     fields
         .into_iter()
@@ -297,8 +318,10 @@ fn widening(before: Option<&Worker>, after: &Worker) -> Vec<RowChange> {
             match before {
                 // For a hire, what it starts with: its level, its money and whether it manages.
                 None => (matches!(field, ChangedField::Level | ChangedField::Budget)
-                    || (field == ChangedField::Manager && after.manager))
-                    .then_some(RowChange { field, before: None, after: new }),
+                    || (field == ChangedField::Manager && after.manager)
+                    || (matches!(field, ChangedField::Rank | ChangedField::Class | ChangedField::Model)
+                        && new.is_some()))
+                .then_some(RowChange { field, before: None, after: new }),
                 Some(old) => {
                     let old = read(old);
                     (old != new).then_some(RowChange { field, before: old, after: new })
@@ -398,6 +421,9 @@ impl WorkforceService {
                 worker.weekly_budget_micros = row.weekly_budget_micros.or(worker.weekly_budget_micros);
                 worker.task_time_ms = row.task_time_ms.unwrap_or(worker.task_time_ms);
                 worker.still_ask = row.still_ask.clone().unwrap_or(worker.still_ask);
+                worker.rank = row.rank.or(worker.rank);
+                worker.class = row.class.or(worker.class);
+                worker.model = row.model.clone().or(worker.model);
                 worker.validate().map_err(|e| e.to_string())?;
                 preview.department = department.name;
                 preview.reports_to = worker.reports_to.as_ref().map(|b| names.label(b)).unwrap_or_default();
@@ -500,6 +526,9 @@ impl WorkforceService {
                     weekly_budget_micros: w.weekly_budget_micros,
                     task_time_ms: Some(w.task_time_ms),
                     still_ask: Some(w.still_ask),
+                    rank: w.rank,
+                    class: w.class,
+                    model: w.model,
                 })
                 .collect(),
         };
