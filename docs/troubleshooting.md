@@ -148,6 +148,40 @@ and `RANZIP_SECRETS=env`.
 That is a fallback: the first candidate was unavailable, rate limited, refused or lacked the key. The `execution.model.fallback`
 event says why; `ranzip show <id>` lists the models that served the run. A model named exactly (`provider/model`) never falls back.
 
+## A task used a model I did not expect
+
+Ranzip chose it from the worker's rank, class and preferred model, from the structure of a piece of work, and from what the record shows about
+the model. The policy sets the most a task may reach. To see why:
+
+- Run `ranzip show <ID> --json` and look at `execution.request.metadata`: `alloc.class` is the class and `alloc.reasons` lists the codes of the choice
+  ([allocation](allocation.md#why-it-is-recorded)). A run with no `alloc.auto` was not chosen by allocation: it used its agent's own model.
+- Look at the worker's page or `ranzip worker show W`, and at the policy (`ranzip org policy`, or Workforce › Allocation). A preferred model is used
+  first when it is allowed and fits the task's money.
+- For a piece of work, `ranzip work show` lists the organisation, which may set a class for an agent.
+- A run you start with a model of your own keeps that model. To give every delegated task its agent's own model, turn allocation off with
+  `ranzip org policy --off`.
+
+## A task stepped up to a stronger model
+
+A task that failed for want of capability (an answer its check kept rejecting, a tool that kept failing, or running out of steps or tool calls)
+is tried again once on the next class. That is expected ([allocation](allocation.md#escalation)). The parent's result shows `attempts` of 2 or more
+and `escalated_from`, and the event `execution.child.escalated` shows the classes it moved between. The cost of the failed attempt is in the parent's
+total too.
+
+To stop it, run `ranzip org policy --escalation off`. If a task stayed on a weaker model when you expected a stronger one, the result says why in
+`not_escalated`: `tried_enough` (the tries are used up), `at_the_top` (the policy's highest class is reached), `no_room` (the tree has 32 runs
+below its root) or `no_money` (nothing is left of its money, tokens or time).
+
+## The usage report is short or says approximate
+
+- A figure marked `~`, or a note that some figures are rebuilt from older records, comes from runs that existed before 0.21. Their rows were made
+  from their events when the database was upgraded. A run whose events were removed before the upgrade has no rows at all, so it is not counted.
+- A report holds at most 500 lines. At that limit its total is a lower bound. Try a shorter period, or a grouping with fewer lines.
+- Evaluation runs are not in the usage or quality figures.
+- A run deleted by retention in *Delete* mode takes its rows with it, so a period that held it is shorter now.
+- A model with no known price records a cost of zero. Check its price in [providers](providers.md) before you read that as free.
+- Quality and savings count first tries only, and a class or model with few tasks says little. The policy does not learn from fewer than five.
+
 ## A run did not use something I told it to remember
 
 Look at `ranzip show <id> --context` (or **Context** in the run view). Memory is chosen once, when the run starts: a fact added

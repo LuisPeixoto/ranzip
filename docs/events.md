@@ -49,6 +49,11 @@ and later modules follow executions through events, with one mechanism ([ADR-000
 | `execution.failed` | Finished with an error | `kind`, `message`, `limit`, `usage` |
 | `execution.cancelled` | Stopped on request | `reason` |
 
+The fields of the two child events, in short: `execution.child.settled` gives the `model` and `class` the child ran on, and `attempts` (1 when it
+was not tried again). Its `not_escalated` is set only when a stronger model was the way out and could not be used: `tried_enough`, `at_the_top`,
+`no_room` or `no_money`. In `execution.child.escalated`, `reason` is the failure kind that allowed the new attempt (`validation`, `tool` or
+`limit_exceeded`). See [allocation](allocation.md#escalation).
+
 Live text and live reasoning (what a model is writing, and thinking, while it is still at it) are **not events**: they are never stored and have no sequence number. It reaches a
 screen through `ExecutionEngine::live()`, pieces may be dropped when a reader is slow, and the stored `execution.model.responded` is the record that replaces
 whatever was drawn. Runs made by an agent record it in the execution (`agent`, `version`, `hash`) and in `execution.created`; evaluation runs carry the metadata

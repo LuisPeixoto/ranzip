@@ -9,7 +9,8 @@ check. This page is the guide; the decisions behind it are [ADR-0092](adr/0092-w
 
 Work starts from a **plan step**. Tell the [assistant](assistant.md) what you want (*make the rate limit count per user, with tests*, or *compare
 three queue libraries and recommend one*); it proposes one `start_work` step with the smallest envelope that does it. The step is always sensitive:
-approving it **is** approving the envelope, and the card shows the envelope whole.
+approving it **is** approving the envelope, and the card shows the envelope whole. The step may also arrange the agents of the envelope (a
+*structure*: each one's rank, class of model and who it reports to); left out, Ranzip derives one from your organisation.
 
 ## The envelope
 
@@ -34,11 +35,23 @@ Always asked, whatever the envelope says: pushing, opening a pull request, sendi
 4. **Software is handed over with proof**: a command that ran and exited 0, read by Ranzip from what ran, plus the diff worked out from the copy.
 5. You see a **branch** and a diff. **Take the branch** adds it to your repository as a new branch (nothing is merged or pushed); then merge it yourself.
 
+## Who does the work
+
+A piece of work has an **organisation**: the agents of its envelope, each with a rank, the class of model it works with, who it reports to and
+what it is responsible for. The coordinator reads it in its instructions, and may rearrange it among the envelope's agents: change ranks and who
+reports to whom, and lower a class. It cannot raise a class, add an agent from outside the envelope, or widen the envelope.
+
+Each round's model is chosen by the policy as a planning task. Unless the work's settings name a model, a round normally uses the Advanced class,
+within the policy and any cap. Models for the agents' own tasks are chosen the same way. The rules, and why each choice is recorded, are in
+[allocation](allocation.md#work-and-structures).
+
 ## Follow it
 
-- **Work screen** (sidebar, under Assistant): the list, and for one piece of work the goal, money, time and rounds used, activities, rounds, journal, what it made and the envelope. Questions
-  and a spent envelope appear in the **Inbox** and on the bell; the **assistant** shows a work card under the conversation that started it.
+- **Work screen** (sidebar, under Assistant): the list, and for one piece of work the goal, money, time and rounds used, activities, rounds, journal, what it made and the envelope.
+  The **Organisation** card shows each agent's rank, class (or that it follows its rank), responsibility and activities, and the last four changes to the arrangement.
+  Questions and a spent envelope appear in the **Inbox** and on the bell; the **assistant** shows a work card under the conversation that started it.
 - **Command line:** `ranzip work list|show|continue [--wait]|pause|stop|extend|answer|diff|deliver|discard` ([the reference](cli.md#ranzip-work)).
+  `ranzip work show` prints the organisation as well.
   `answer`, `extend`, `deliver` and `discard` need you at a terminal and have no `--yes`.
 - **MCP:** `ranzip.works` reads, `ranzip.work_control` continues or stops, `ranzip.answer_work` passes on your answer after asking you. Starting work and widening an envelope are never offered ([MCP](mcp.md)).
 - **Settings › Web search** connects Brave Search or Tavily, with the key in the keychain, so that work can look things up.
@@ -62,7 +75,8 @@ same repository, with their age.
 - The network is on only for `exec.fetch`, all or nothing, and what the project's files and caches say decides some of what it runs.
 - A round may use a lot of disk before it is stopped; the envelope's disk limit is checked while a round runs and between rounds.
 - Retention does not know which work a run belongs to; a work whose run was deleted is marked failed, not stuck.
-- Translations of the new screens were written by the project's assistant and have not been read by native speakers.
+- Translations of the new screens have not been read by native speakers.
+- The figures that say how well a model does are a proxy: see [allocation](allocation.md#quality-is-a-proxy).
 
 ## Troubleshooting
 

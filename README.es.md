@@ -16,11 +16,11 @@ puntos de control y un registro completo, sin importar qué modelo haga el traba
 
 ![Ranzip esperando tu aprobación antes de que una herramienta cambie algo](docs/screenshots/run-approval-es-light.png)
 
-> **Estado: desarrollo temprano.** Las fases 1 a 20 están terminadas: el **runtime**, los **proveedores**, la **memoria**, las **herramientas e integraciones**, los **agentes**,
+> **Estado: desarrollo temprano.** Las fases 1 a 21 están terminadas: el **runtime**, los **proveedores**, la **memoria**, las **herramientas e integraciones**, los **agentes**,
 > la **orquestación**, los **flujos**, los **proyectos** y la **organización de colaboradores**; las fases 10 a 14 los auditaron contra las
 > [pautas de ingeniería](docs/engineering-guidelines.md) y terminaron lo que había quedado pendiente; la fase 15 amplió las
 > [formas de llegar a un modelo](docs/connections.md); la fase 16 puso bajo tu control a los agentes, su memoria y lo que se conserva; la fase 17 auditó cada pantalla y añadió
-> **Português (Brasil), Español y 简体中文**; la fase 18 añadió el [asistente](docs/assistant.md), una conversación que lo prepara todo con planes que tú apruebas, y la fase 19 añadió el [trabajo](docs/work.md): agentes que hacen una tarea en rondas, dentro de límites que apruebas una vez. La fase 20 dio al producto su nuevo nombre, marca y colores, y pantallas que usan toda la ventana. A continuación vienen el Command Center y el Marketplace (consulta la [hoja de ruta](docs/roadmap.md)).
+> **Português (Brasil), Español y 简体中文**; la fase 18 añadió el [asistente](docs/assistant.md), una conversación que lo prepara todo con planes que tú apruebas, y la fase 19 añadió el [trabajo](docs/work.md): agentes que hacen una tarea en rondas, dentro de límites que apruebas una vez. La fase 20 dio al producto su nuevo nombre, marca y colores, y pantallas que usan toda la ventana. La fase 21 dio a los trabajadores un rango, y a los modelos del trabajo delegado una clase: cada tarea recibe la clase más barata que basta, y se muestra cuánto cuesta cada modelo y qué tan bien rinde ([asignación de modelos](docs/allocation.md)). A continuación vienen el Command Center y el Marketplace (consulta la [hoja de ruta](docs/roadmap.md)).
 > **Un proveedor en la nube recibe la conversación de una ejecución**; usa `--local-only` para mantenerlo todo en tu computadora.
 
 Un modelo puede ser muy potente, pero la verdadera fortaleza está en la **integración, la orquestación y el control**. Ranzip es la

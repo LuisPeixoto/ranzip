@@ -87,6 +87,7 @@ in the Inbox count of the sidebar, and is bound to its own fingerprint:
 | starts a run, runs a workflow or moves a task to *In progress* | it spends |
 | turns on a workflow that starts by itself | it runs with nobody watching |
 | hires a worker above *Ask*, or with a budget | it may act, or spend, alone |
+| changes how models are chosen, or gives a worker a rank, class or model | a stronger model costs more |
 
 Ranzip works this out from the step itself, never from what the assistant says about it, and works it out again when the step is
 about to be applied: a step that became sensitive since you approved the plan asks first. A step you refuse is skipped, and so is
@@ -96,7 +97,9 @@ every step that depends on it; the rest goes on.
 
 Everything is a step of a closed list of operations, each applied by the same service the screens use: agents (from scratch or from a
 template), teams, workflows (a draft, then publishing and turning on), projects and tasks (priorities, owners, dependencies, due dates,
-moves, comments), workers, catalogue MCP servers, facts to remember, runs, and deleting what you chose to archive first. The list, with
+moves, comments), workers (with their rank, class and preferred model), the policy that chooses models for delegated work ([allocation](allocation.md)),
+catalogue MCP servers, facts to remember, runs, and deleting what you chose to archive first. A piece of work can be started with an arrangement of
+its agents (a `structure`), as [work](work.md) describes. The list, with
 what each one asks again for, is generated from the code in [what the assistant can do](assistant-capabilities.md); a test fails when it
 falls behind, so a new capability cannot reach Ranzip without the assistant knowing it.
 
@@ -143,7 +146,8 @@ These five are run, scripted, in the tests ([testing](testing.md#the-assistant))
 
 A conversation is a series of ordinary runs of a built-in agent, so the history, cost, limits and cancelling are the ones of any run. Its
 instructions and its tools are written in code, `crates/ranzip-assistant`, and cannot be edited: **read tools** (`platform.describe`, the
-lists and details of each area, runs and their failures, the inbox, plans, a report) plus `memory.search`, `knowledge.search` and
+lists and details of each area, runs and their failures, the inbox, plans, a report, the organisation with its ranks and classes, and the usage
+ledger) plus `memory.search`, `knowledge.search` and
 `plan.propose`. Text that came from people, models or other tools comes back to it wrapped as untrusted data and bounded by items and bytes.
 
 `plan.propose` validates the plan (a closed list of typed operations, references between steps, no duplicates of what exists, a workflow passes

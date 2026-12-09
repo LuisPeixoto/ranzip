@@ -100,7 +100,7 @@ keep it going.
 | Command | What it does |
 |---|---|
 | `ranzip work list [--open] [--conversation ID]` | Work, newest first, with state, rounds and money spent. |
-| `ranzip work show <ID>` | Where it stands, what it spent and what is left, the envelope, rounds, activities, problems, questions and what it handed over. What a model wrote is shown on one line. |
+| `ranzip work show <ID>` | Where it stands, what it spent and what is left, the envelope, its organisation (each agent's rank, class of model and who it reports to), rounds, activities, problems, questions and what it handed over. What a model wrote is shown on one line. |
 | `ranzip work continue <ID> [--wait] [--model M]` | Goes on from where it stopped, also after a pause, a stop or a failure. `--wait` keeps the rounds moving here until it is over or needs you (exit 0 done, 1 failed, 3 waiting for you, 4 stopped, 5 paused). |
 | `ranzip work pause <ID>` and `ranzip work stop <ID>` | End the round that is going. A stop keeps the copy. |
 | `ranzip work extend <ID> --envelope FILE [--wait]` | Widens the envelope from a JSON file, after showing the one it has and the one it would have. **Needs you at a terminal**; no `--yes`. |
@@ -313,9 +313,36 @@ Projects: list, create, show, edit, lanes, export, import, archive, restore, rem
 
 ### `ranzip org …`, `ranzip worker …`
 
-The workforce: `org show`, `settings`, `dept add|edit|remove`, `export [--out FILE]`, `import FILE [--apply]`, `activity` and `notices`;
-`worker list`, `hire` (`--team` for a team), `show`, `edit`, `level`, `fire`, `schedule`, `plan` and `report`. `worker plan` and `report` start a
-run and follow it (exit 3 when it waits for a person); the rest needs no engine. See [workforce](workforce.md#the-command-line).
+The workforce: `org show`, `settings`, `policy`, `dept add|edit|remove`, `export [--out FILE]`, `import FILE [--apply]`, `activity` and `notices`;
+`worker list`, `hire` (`--team` for a team), `show`, `edit`, `level`, `fire`, `schedule`, `plan` and `report`. `worker hire` and `worker edit` take
+`--rank`, `--class` and `--model` (`none` clears one). `worker plan` and `report` start a run and follow it (exit 3 when it waits for a person);
+the rest needs no engine. See [workforce](workforce.md#the-command-line).
+
+`ranzip org policy` shows how models are chosen for delegated work, or changes it. Only what you give changes:
+
+| Option | What it does |
+|---|---|
+| `--on` / `--off` | Choose models by the work, or use each agent's own model |
+| `--class CLASS=MODELS` | The models of a class, best first, comma-separated. Repeat for several classes. `economy=none` goes back to the connected models |
+| `--max-class CLASS` | The most capable class a choice may reach: `economy`, `standard` or `advanced` |
+| `--advanced-cap USD` | The most the advanced models may cost in the last seven days; `none` removes the cap |
+| `--escalation on\|off` | Whether a task that fails for want of capability is tried again on a stronger class |
+| `--max-escalations N` | How many times one task may be tried again, 0 to 4 |
+
+See [allocation](allocation.md).
+
+### `ranzip usage …`
+
+What was spent, and how the models did. It reads the ledger and needs no engine, so it works while the app is open.
+
+| Command | What it does |
+|---|---|
+| `ranzip usage [--by BY] [--days N]` | Spend, grouped by `agent`, `team`, `project`, `work`, `activity`, `model` (the default) or `provider`, for the last `N` days (7 by default; 1 to 365) |
+| `ranzip usage quality [--days N]` | How each model did on each kind of task: tasks, the share right the first time, tasks tried again and the average cost (30 days by default) |
+| `ranzip usage savings [--days N]` | Where the advanced class was used and a cheaper class did as well, and what that would have saved (30 days) |
+| `ranzip usage estimate KIND [--complexity low\|medium\|high] [--days N]` | What a task of `KIND` (`plan`, `research`, `code`, `review`, `write`, `operate` or `other`) costs on each class (30 days) |
+
+The subcommands take their own `--days`. `--json` prints the figures. The figures are described in [allocation](allocation.md#costs-and-reports).
 
 ### `ranzip mcp …`
 

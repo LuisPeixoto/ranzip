@@ -178,6 +178,29 @@ A write goes through only for the revision it read, so a plan stopped in one pla
 upgrades it in one transaction, a test does it from the committed `schema25.sql`, and a program older than 0.18 refuses the database, because it
 would delete a run and leave its plans behind.
 
+### Work (schema 27)
+
+| Table | Holds |
+|---|---|
+| `works` | One row per piece of work: its id, tenant, the conversation it came from, status, when it was made, a `revision` for optimistic writes and the whole work as JSON |
+| `work_events` | The journal of a work, in order: its sequence, time, kind and text. Only ever added to |
+
+A piece of work outlives the conversation that started it. Opening a schema-26 database upgrades it in one transaction, and a program older than 0.19
+refuses the database, because it would not know to wait for a round.
+
+### The usage ledger (schema 28)
+
+| Table | Holds |
+|---|---|
+| `model_usage` | One row for each model response: the run and its sequence, the root of its tree, the agent, team, project, work and activity it belonged to, the model and provider that answered, its class, tokens, cost and time |
+| `assignments` | One row for each delegated task: its root, parent, agent, team, kind, complexity, risk, class, model, attempt, outcome, the kind of failure, where it was escalated from, cost and times |
+
+Both hold numbers and ids, never text. The rows are written in the same transaction as the events they come from, and a response is counted once.
+Erasing a run takes away what says what the run was part of (its work, project, activity and kind) and keeps its numbers, so spend and budgets
+do not move; deleting a run entirely, by retention, deletes its rows. When the database is opened by 0.21, the rows of runs that already exist are
+made from their events and marked approximate: a run whose events were removed before the upgrade has none. A program older than 0.21 refuses the
+database, because it would delete a run and leave its rows behind. See [allocation](allocation.md#costs-and-reports).
+
 ### Records an older program cannot read (schema 21)
 
 No table changes. Projects may now have their own lanes, tasks the run that made them, and workflows period budgets and steps that make

@@ -32,6 +32,14 @@ the agent's access (`agent:researcher`, or `agent:*`) or by running a [team](tea
 | `expected_output` | A JSON Schema the child's answer must satisfy. The child runs with it as its output schema, so a wrong shape is rejected and retried like any answer, and `structured` carries the parsed result |
 | `context` | Short notes the child should know. They are part of its task, not of a conversation |
 | `files` | Workspace patterns the child may read. They can only narrow what the parent can read |
+| `weight` | How large its share of the parent's remaining budget is beside the other tasks, from 1 to 10 (default 1) |
+| `kind` | What kind of activity it is: `plan`, `research`, `code`, `review`, `write`, `operate` or `other`. Optional |
+| `complexity` | How hard it is: `low`, `medium` or `high`. Optional |
+| `risk` | How much a wrong result would cost: `low`, `medium` or `high`. Optional |
+| `activity` | The id of the activity of the piece of work this task is for. Optional |
+
+`kind`, `complexity`, `risk` and `activity` help Ranzip choose a model that is enough for the task and no dearer. They are enumerations, and they
+decide nothing about what the agent may do. See [allocation](allocation.md).
 
 A call takes **1 to 8** tasks and runs them **at the same time** (fan-out). The parent then waits for all of them (fan-in).
 
@@ -58,6 +66,9 @@ What the parent receives, one entry per task:
 A child that **failed or was cancelled is reported, not raised**: the parent's model reads `state` and `error` and decides what to do
 (ask again, ask someone else, answer with what it has).
 
+An entry can also carry `model` and `class` (the model the child ran on, when it was chosen by allocation), `attempts` (when the task was
+tried more than once), `failure_kind`, `escalated_from` and `not_escalated`. See [choosing a model](#choosing-a-model-and-trying-again).
+
 If Ranzip stops while a parent waits, recovery looks at its children: it starts the ones the stop left unstarted, settles the parent
 if all of them are finished, and otherwise leaves the parent waiting while each child recovers on its own. A sub-run that was never
 started and whose parent is over is cancelled. A parent has no time limit of its own while it waits: each child is bounded by its
@@ -71,7 +82,7 @@ A child can never do more than the run that asked it ([ADR-0030](adr/0030-budget
 |---|---|
 | Permissions | The child's grants are its own agent's grants **intersected** with the parent's. An agent that is allowed to use `http:example.org` on its own still cannot use it for a parent that cannot |
 | Who may be asked | The parent's `agent:` entries (or its team's members). Asking an agent that is already above in the chain (a loop), an archived agent, or one the parent may not ask is refused with a reason the model sees |
-| Models | A child may use only what its own list **and** the list of the run that asked it both allow, so the list of the top of the tree holds at every depth, for routing and for [sampling](mcp.md) too. Two lists that share nothing stop the delegation, and every model the child could be routed to must also be allowed by the parent |
+| Models | A child may use only what its own list **and** the list of the run that asked it both allow, so the list of the top of the tree holds at every depth, for routing and for [sampling](mcp.md) too. Two lists that share nothing stop the delegation, and every model the child could be routed to must also be allowed by the parent. Within those lists, [allocation](allocation.md) may give a child a model other than its agent's own |
 | Budget | The parent's **remaining** cost, tokens and tool calls are split among the children of one call by each task's `weight` (1 to 10, default 1); when they cannot give every child something, the call is refused. A child that passes its share first takes what its **finished** siblings did not spend, up to its agent's own limits ([ADR-0058](adr/0058-adaptive-budget-shares.md)). Steps and active time are the smaller of the child agent's limit and what the parent has **left** |
 | Roll-up | When children finish, their cost, tokens, model calls and tool calls are added to the parent, and the active time of the longest of them (they run side by side). A limit that is passed stops the parent at its next step |
 | Memory | A child's memory switches are narrowed by the parent's. A child has no conversation |
@@ -82,6 +93,17 @@ A child can never do more than the run that asked it ([ADR-0030](adr/0030-budget
 | Depth | 3 levels below the root |
 | Tasks in one call | 8 |
 | Runs below one root | 32 |
+
+## Choosing a model, and trying again
+
+With allocation on (the default), a child may run on a model other than its agent's own: the cheapest class that is enough for its task, chosen
+from the lists above. The rules are in [allocation](allocation.md#how-a-model-is-chosen).
+
+A child that fails in a way a stronger model can change (an answer its check rejected too many times, a tool that keeps failing, or running out of steps or tool calls) is
+**tried again once** on the next class, with the same limits narrowed from the parent and the failure message quoted to it as data. The
+policy allows up to two tries by default (four at most). Outages, refusals, limits of cost, tokens or time, and cancels are never tried again.
+The failed attempt keeps its cost in the parent's total, and `execution.child.escalated` records the new attempt
+([events](events.md)).
 
 ## Shared notes
 
@@ -117,8 +139,8 @@ handing work over is not lost: its children are not started, and any that were c
 
 ## Events
 
-A tree adds three events to the parent's history: `execution.waiting_children`, `execution.child.started` and
-`execution.child.settled` ([events](events.md)). Each child has its own full history; `ranzip run --follow` merges them, marking the
+A tree adds these events to the parent's history: `execution.waiting_children`, `execution.child.started`, `execution.child.settled` and,
+when a task is tried again, `execution.child.escalated` ([events](events.md)). Each child has its own full history; `ranzip run --follow` merges them, marking the
 lines of a sub-run with `↳` and its agent.
 
 ## What it does not do

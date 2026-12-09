@@ -494,7 +494,7 @@ export const ptBR = {
   "allocation.policy.discard": "Descartar minhas alterações",
   "allocation.policy.enabled": "Escolher modelos conforme o trabalho",
   "allocation.policy.escalation": "Tentar de novo com um modelo mais forte",
-  "allocation.policy.escalationHint": "Só quando uma tarefa falha nas verificações, dentro do que sobrou do orçamento dela.",
+  "allocation.policy.escalationHint": "Só quando uma tarefa falha por falta de capacidade (uma verificação que falhou, uma ferramenta que falhou ou um limite de passos), dentro do que sobrou do orçamento dela.",
   "allocation.policy.intro": "Delegações, trabalho e colaboradores recebem a classe mais barata que resolve. Uma execução que você inicia mantém o modelo que escolheu.",
   "allocation.policy.maxClass": "O máximo que uma tarefa pode alcançar",
   "allocation.policy.maxClassHint": "Nenhuma tarefa passa desta classe a menos que você mude aqui.",

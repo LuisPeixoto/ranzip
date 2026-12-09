@@ -494,7 +494,7 @@ export const es = {
   "allocation.policy.discard": "Descartar mis cambios",
   "allocation.policy.enabled": "Elegir modelos según el trabajo",
   "allocation.policy.escalation": "Reintentar con un modelo más fuerte",
-  "allocation.policy.escalationHint": "Solo cuando una tarea falla sus comprobaciones, dentro de lo que le queda de presupuesto.",
+  "allocation.policy.escalationHint": "Solo cuando una tarea falla por falta de capacidad (una comprobación fallida, una herramienta que falló o un límite de pasos), dentro de lo que le queda de presupuesto.",
   "allocation.policy.intro": "Las delegaciones, el trabajo y los colaboradores reciben la clase más barata que cumple. Una ejecución que inicias tú conserva el modelo que elegiste.",
   "allocation.policy.maxClass": "Lo máximo que puede alcanzar una tarea",
   "allocation.policy.maxClassHint": "Ninguna tarea pasa de esta clase a menos que lo cambies aquí.",

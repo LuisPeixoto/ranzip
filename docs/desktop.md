@@ -194,7 +194,8 @@ An agent's definition says [how freely it works](agents.md#what-it-may-do-withou
 **Work**, under Assistant in the sidebar, lists the work the agents do in rounds and opens one: its goal, money, time and rounds used, activities, rounds, journal, what it made and its envelope
 ([the guide](work.md)). A question or a spent envelope waits in a dialog, bound to the fingerprint that was shown; the Inbox and the bell count them. *See changes* shows the files and the patch
 of one; *Take the branch* adds the branch to your repository after you read what was handed over and what proved it. Work started from a conversation also has a card under it. **Settings › Web search**
-connects Brave Search or Tavily, with the key in the keychain. Conversations with the assistant can be renamed and deleted.
+connects Brave Search or Tavily, with the key in the keychain. Conversations with the assistant can be renamed and deleted. A piece of work also has an
+**Organisation** card: each agent's rank, class of model, responsibility and activities, and the last changes to the arrangement ([allocation](allocation.md#work-and-structures)).
 
 ## The assistant (version 0.18)
 
@@ -252,6 +253,20 @@ open. See [projects](projects.md). `RANZIP_START_VIEW=projects` also accepts `pr
 dial, what it did this week, its budget). A worker has a page with its figures, autonomy, schedule, open tasks and week; *Hire a worker* and *Org settings* are modals. The Inbox lists what the workers did
 that is worth a look. See [workforce](workforce.md). `RANZIP_START_VIEW=workforce` also accepts `workforce:list`, `workforce:activity`, `workforce:SLUG` and
 `workforce:SLUG/page`.
+
+## Allocation (version 0.21)
+
+- **Workforce › Allocation** is a tab of the Workforce screen. At the top, *Choosing models* holds the policy: whether models are chosen by the work,
+  the models of each class (Economy, Standard, Advanced), the most a task may reach, the advanced cap for a week, and whether a task is tried again on a
+  stronger model and how many times. Each setting has a short hint.
+- Below it, the usage ledger for a period of 1, 7 or 30 days, grouped by agent, team, project, work, activity, model or provider: spend and calls,
+  how each model did on each kind of work (right the first time, tried again, average cost), and where a cheaper class did as well, with an estimate of
+  what that would have saved.
+- **Rank and class badges** show on the org chart and on the worker's page and panel. On a worker's page, **Rank and models** sets its rank, class of
+  model and preferred model. *Automatic* means Ranzip decides from the rank, and a preferred model must be one its agent allows.
+- **The plan card** of a policy change shows the change as a step that asks you, like any other plan step ([assistant](assistant.md)).
+- The guide is [allocation](allocation.md). Its limits apply here too: a proxy for quality, averages for savings, and translations that have not been read by
+  native speakers.
 
 ## Workflows (version 0.7)
 
