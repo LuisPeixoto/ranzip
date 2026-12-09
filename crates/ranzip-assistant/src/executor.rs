@@ -715,6 +715,9 @@ impl Executor {
                     weekly_budget_micros: *weekly_budget_micros,
                     task_time_ms: None,
                     still_ask: still_ask.clone(),
+                    rank: None,
+                    class: None,
+                    model: None,
                 };
                 platform.workforce.hire(new, &by).await.map_err(said)?;
                 made(agent)

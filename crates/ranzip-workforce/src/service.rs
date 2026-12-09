@@ -67,6 +67,15 @@ pub struct NewWorker {
     /// What always asks.
     #[serde(default)]
     pub still_ask: Vec<String>,
+    /// How much responsibility it carries; derived when absent.
+    #[serde(default)]
+    pub rank: Option<ranzip_core::Rank>,
+    /// The class of model it works with; its rank's when absent.
+    #[serde(default)]
+    pub class: Option<ranzip_core::ModelClass>,
+    /// A model it prefers, which its agent must allow.
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 /// What a person may change about a worker. All of it is replaced; a screen sends what it showed.
@@ -95,6 +104,15 @@ pub struct WorkerFields {
     /// Whether the plan and report run on their own.
     #[serde(default)]
     pub schedule_enabled: bool,
+    /// How much responsibility it carries; derived when absent.
+    #[serde(default)]
+    pub rank: Option<ranzip_core::Rank>,
+    /// The class of model it works with; its rank's when absent.
+    #[serde(default)]
+    pub class: Option<ranzip_core::ModelClass>,
+    /// A model it prefers, which its agent must allow.
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 impl WorkerFields {
@@ -110,6 +128,9 @@ impl WorkerFields {
             task_time_ms: worker.task_time_ms,
             still_ask: worker.still_ask.clone(),
             schedule_enabled: worker.schedule.enabled,
+            rank: worker.rank,
+            class: worker.class,
+            model: worker.model.clone(),
         }
     }
 }
@@ -127,6 +148,9 @@ pub struct SettingsFields {
     /// The day a week of budgets and spend starts.
     #[serde(default)]
     pub week_start: Day,
+    /// How models are chosen; what it is now when absent.
+    #[serde(default)]
+    pub allocation: Option<ranzip_core::AllocationPolicy>,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -483,6 +507,7 @@ impl WorkforceService {
             departments: fields.departments,
             seen_until: current.seen_until,
             week_start: fields.week_start,
+            allocation: fields.allocation.unwrap_or(current.allocation),
         };
         let workers = self.org.workers(&self.tenant).await?;
         validate_org(&next, &workers)?;
@@ -516,6 +541,22 @@ impl WorkforceService {
         Ok(agent)
     }
 
+    /// A model a worker prefers must be one its agent allows (ADR-0098). It is checked again whenever a model is chosen.
+    async fn check_preferred_model(&self, worker: &Worker) -> Result<()> {
+        let Some(model) = &worker.model else { return Ok(()) };
+        let Some(agent) = self.agents.agent_by_slug(&self.tenant, &worker.agent).await? else { return Ok(()) };
+        let Some(version) = self.agents.version(&self.tenant, agent.id, agent.current_version).await? else {
+            return Ok(());
+        };
+        if ranzip_core::selector_allowed(&version.spec.models.allowed, model) == Some(false) {
+            return Err(invalid(format!(
+                "{} does not allow the model {model}. Add it to the models the agent may use first.",
+                worker.agent
+            )));
+        }
+        Ok(())
+    }
+
     /// Make an agent a worker.
     pub async fn hire(&self, new: NewWorker, by: &str) -> Result<Worker> {
         let _lock = self.gate.lock().await;
@@ -540,6 +581,10 @@ impl WorkforceService {
         worker.weekly_budget_micros = new.weekly_budget_micros;
         worker.task_time_ms = new.task_time_ms.unwrap_or(worker.task_time_ms);
         worker.still_ask = new.still_ask;
+        worker.rank = new.rank;
+        worker.class = new.class;
+        worker.model = new.model;
+        self.check_preferred_model(&worker).await?;
         let mut all = workers;
         if all.iter().any(|w| w.agent == worker.agent) {
             return Err(invalid(format!("{} is already a worker.", worker.agent)));
@@ -571,6 +616,10 @@ impl WorkforceService {
         next.weekly_budget_micros = fields.weekly_budget_micros;
         next.task_time_ms = fields.task_time_ms;
         next.still_ask = fields.still_ask;
+        next.rank = fields.rank;
+        next.class = fields.class;
+        next.model = fields.model;
+        self.check_preferred_model(&next).await?;
         if fields.schedule_enabled && !stored.schedule.enabled {
             // Turning it on does not run the slots that went by while it was off.
             next.schedule.last_plan = Some(self.now());
