@@ -223,6 +223,46 @@ impl Router {
         catalog.list().filter(|m| !table.config.removed.contains(&m.provider)).cloned().collect()
     }
 
+    /// The chat models a task could be given right now, as allocation sees them (ADR-0098): the provider is connected and on, the policy
+    /// and `allowed` let it through, it can use tools, and it is not turned off. Each has a class from its catalogue tier and what a
+    /// typical call costs (20 000 tokens in, 2 000 out), which is nothing on this computer and unknown when the price is.
+    ///
+    /// An empty `allowed` means any model, as everywhere. A caller that has the list two runs share (`shared_models`) must not pass
+    /// it when it is empty, because an empty answer there means they share **nothing**: it must give no models at all.
+    pub fn usable_models(&self, allowed: &[String]) -> Vec<ranzip_core::ModelOption> {
+        let table = self.table();
+        let typical =
+            ranzip_core::Usage { input_tokens: 20_000, output_tokens: 2_000, ..ranzip_core::Usage::default() };
+        let catalog = table.catalog.read();
+        let mut out: Vec<ranzip_core::ModelOption> = Vec::new();
+        for info in catalog.list() {
+            let Some(entry) = table.providers.get(&info.provider) else { continue };
+            if !entry.config.enabled
+                || table.config.policy.refuses(&info.provider).is_some()
+                || (table.config.local_only && !entry.local)
+                || info.disabled
+                || info.kind == crate::catalog::ModelKind::Embeddings
+                || !info.tools
+                || !ranzip_core::model_allowed(allowed, Some(&info.provider), &info.id)
+            {
+                continue;
+            }
+            let call_cost_micros = match &info.price {
+                Some(price) => Some(price.cost_micros(&typical)),
+                None => entry.local.then_some(0),
+            };
+            let tier = Some(info.tier).filter(|t| *t > 0);
+            out.push(ranzip_core::ModelOption {
+                selector: format!("{}/{}", info.provider, info.id),
+                class: ranzip_core::ModelClass::of_tier(tier),
+                call_cost_micros,
+            });
+        }
+        out.sort_by(|a, b| a.selector.cmp(&b.selector));
+        out.dedup_by(|a, b| a.selector == b.selector);
+        out
+    }
+
     /// Turn what a person typed into candidates. `phase` picks the route's list for that phase, when it has one.
     pub fn resolve(&self, selector: &str, phase: StepPhase) -> Result<Resolved, String> {
         self.table().resolve(selector, phase, 0)

@@ -656,3 +656,25 @@ fn the_models_of_a_removed_provider_are_not_offered() {
     assert!(router.known_models().iter().all(|m| m.provider != "gemini"));
     assert!(router.known_models().iter().any(|m| m.provider == "big"));
 }
+
+#[test]
+fn usable_models_are_the_connected_chat_models_with_tools_that_the_list_allows_with_a_class_and_a_call_cost() {
+    let w = world("", vec![]);
+    let all = w.router.usable_models(&[]);
+    let names: Vec<&str> = all.iter().map(|m| m.selector.as_str()).collect();
+    // "plain" cannot use tools, so it is out; the others are connected.
+    assert_eq!(names, ["big/cheap", "big/smart", "home/local", "other/tiny"]);
+    let get = |n: &str| all.iter().find(|m| m.selector == n).unwrap();
+    assert_eq!(get("big/smart").class, ranzip_core::ModelClass::Advanced);
+    assert_eq!(get("big/cheap").class, ranzip_core::ModelClass::Economy);
+    assert_eq!(get("other/tiny").class, ranzip_core::ModelClass::Economy);
+    // 20 000 tokens in and 2 000 out at $10 and $40 per million: 200 000 + 80 000 millionths.
+    assert_eq!(get("big/smart").call_cost_micros, Some(280_000));
+    // A model on this computer costs nothing; a cloud model with no price has an unknown cost.
+    assert_eq!(get("home/local").call_cost_micros, Some(0));
+    assert_eq!(get("other/tiny").call_cost_micros, None);
+    // The allow-list narrows it, and an unknown list entry adds nothing.
+    let only = w.router.usable_models(&["big/cheap".to_string()]);
+    assert_eq!(only.iter().map(|m| m.selector.as_str()).collect::<Vec<_>>(), ["big/cheap"]);
+    assert!(w.router.usable_models(&["nobody/none".to_string()]).is_empty());
+}
