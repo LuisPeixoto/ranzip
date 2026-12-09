@@ -38,6 +38,7 @@ impl AgentPlanner {
     /// The model for one child, when the allocator has a better one than the agent's own, with the metadata that says why. The choice
     /// is only kept when every model its name can resolve to is one the agent and the run that asked both allow: allocation narrows,
     /// it never widens.
+    #[allow(clippy::too_many_arguments)]
     async fn allocate(
         &self,
         tenant: &ranzip_core::TenantId,
@@ -229,7 +230,7 @@ impl DelegationPlanner for AgentPlanner {
         };
         // Money and tokens are the task's share for all its attempts together: the next one gets what the last did not use.
         let left = |limit: Option<u64>, used: u64| limit.map(|limit| limit.saturating_sub(used));
-        let mut limits = failed.limits.clone();
+        let mut limits = failed.limits;
         limits.max_cost_micros = left(limits.max_cost_micros, failed.usage.cost_micros);
         limits.max_total_tokens = left(limits.max_total_tokens, failed.usage.total_tokens());
         // The attempts one after the other share the time too: what the failed one took is gone.

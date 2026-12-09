@@ -836,9 +836,12 @@ async fn a_run_is_refused_with_an_envelope_that_could_not_be_approved() {
 }
 
 /// An allocator that gives every task the same answer and remembers what it was asked.
+/// What an allocator was asked: the agent, the profile, the activity, the allowed models and the share.
+type Asked = (String, ActivityProfile, Option<String>, Vec<String>, Option<u64>);
+
 struct Fixed {
     answer: Option<Choice>,
-    asked: parking_lot::Mutex<Vec<(String, ActivityProfile, Option<String>, Vec<String>, Option<u64>)>>,
+    asked: parking_lot::Mutex<Vec<Asked>>,
 }
 
 impl Fixed {
