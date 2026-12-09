@@ -213,7 +213,10 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     // Delegated work gets the model that is enough for it, within the lists of whoever asked (ADR-0098).
     let allocator = ranzip_workforce::runtime::allocator(home, router.clone())?;
     planner.set_allocator(Some(allocator.clone()));
-    workforce.set_allocator(Some(allocator));
+    workforce.set_allocator(Some(allocator.clone()));
+    // The coordinator of a piece of work gets a model that suits planning, and the work an arrangement of its agents (ADR-0097).
+    work.set_allocator(Some(allocator));
+    work.set_organisation(Some(ranzip_workforce::runtime::organisation(home)?));
     // What work learns waits in memory for a person, and what a person approved is offered to later work.
     work.set_lessons(Arc::new(ranzip_work::MemoryLessons::new(
         memory.clone(),

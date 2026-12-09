@@ -361,6 +361,10 @@ pub struct Work {
     pub problems: Vec<Problem>,
     /// What it handed over.
     pub deliverable: Option<WorkDeliverable>,
+    /// Who of the agents of the envelope has which rank and class in this work. Not part of the envelope: it changes which model is
+    /// chosen, not what anyone may do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure: Option<crate::allocation::Structure>,
     /// When it was made.
     pub created_at: Timestamp,
     /// When it last changed.
@@ -486,6 +490,7 @@ impl Work {
             decisions: Vec::new(),
             problems: Vec::new(),
             deliverable: None,
+            structure: None,
             created_at: now,
             updated_at: now,
             revision: 0,
@@ -752,6 +757,19 @@ impl Work {
             }
         }
         self.activities = cleaned;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    /// Set how the agents of the envelope are arranged in this work, or take the arrangement away. Only agents the envelope names may
+    /// be in it: a structure changes which model is chosen, never who may be asked.
+    pub fn set_structure(&mut self, structure: Option<crate::allocation::Structure>, now: Timestamp) -> Result<()> {
+        if let Some(structure) = &structure {
+            let allowed: BTreeSet<crate::agent::AgentSlug> =
+                self.envelope.agents.iter().filter_map(|a| crate::agent::AgentSlug::new(a).ok()).collect();
+            structure.validate(Some(&allowed))?;
+        }
+        self.structure = structure;
         self.updated_at = now;
         Ok(())
     }

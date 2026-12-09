@@ -32,10 +32,11 @@ enum Op {
     Ask,
     Deliver,
     Lesson,
+    Organise,
 }
 
 impl Op {
-    const ALL: [Op; 4] = [Op::Progress, Op::Ask, Op::Deliver, Op::Lesson];
+    const ALL: [Op; 5] = [Op::Progress, Op::Ask, Op::Deliver, Op::Lesson, Op::Organise];
 
     fn id(self) -> &'static str {
         match self {
@@ -43,6 +44,7 @@ impl Op {
             Op::Ask => "work.ask",
             Op::Deliver => "work.deliver",
             Op::Lesson => "work.lesson",
+            Op::Organise => "work.organise",
         }
     }
 }
@@ -89,6 +91,17 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                     json!({"text": {"type": "string", "minLength": 1, "maxLength": 500},
                            "scope": {"type": "string", "enum": ["project", "global"], "description": "project (default) or global."}}),
                     vec!["text"],
+                ),
+                Op::Organise => (
+                    "Arranges the agents of this piece of work: each one's rank (strategic, specialist or operational), the class of model it works with when it is not its rank's (economy, standard or advanced), who it reports to and what it is responsible for. Send the whole arrangement each time. Only the agents the envelope names can be in it. It changes which model is chosen for their tasks from the next round on, never what they may do.",
+                    json!({"members": {"type": "array", "maxItems": 32, "items": {"type": "object", "properties": {
+                        "agent": {"type": "string"},
+                        "rank": {"type": "string", "enum": ["strategic", "specialist", "operational"]},
+                        "class": {"type": "string", "enum": ["economy", "standard", "advanced"]},
+                        "reports_to": {"type": "string", "description": "Another member of the arrangement."},
+                        "responsibility": {"type": "string", "maxLength": 300}
+                    }, "required": ["agent", "rank"], "additionalProperties": false}}}),
+                    vec!["members"],
                 ),
             };
             let mut spec = ToolSpec::new(
@@ -156,6 +169,36 @@ fn activities_of(args: &Value) -> Result<Vec<Activity>, ToolError> {
         .collect()
 }
 
+fn structure_of(args: &Value) -> Result<ranzip_core::Structure, ToolError> {
+    use ranzip_core::{AgentSlug, Member, ModelClass, Rank};
+    let list = args.get("members").and_then(Value::as_array).ok_or_else(|| failed("`members` is a list."))?;
+    let slug = |text: &str| AgentSlug::new(text).map_err(|_| failed(format!("“{text}” is not an agent's name.")));
+    let members = list
+        .iter()
+        .map(|item| {
+            let object = item.as_object().ok_or_else(|| failed("A member is an object."))?;
+            if let Some(unknown) = object
+                .keys()
+                .find(|k| !matches!(k.as_str(), "agent" | "rank" | "class" | "reports_to" | "responsibility"))
+            {
+                return Err(failed(format!("`{unknown}` is not part of a member.")));
+            }
+            let get = |key: &str| object.get(key).and_then(Value::as_str);
+            Ok(Member {
+                agent: slug(get("agent").ok_or_else(|| failed("A member has an agent."))?)?,
+                rank: get("rank")
+                    .ok_or_else(|| failed("A member has a rank."))?
+                    .parse::<Rank>()
+                    .map_err(|e| failed(e.to_string()))?,
+                class: get("class").map(|c| c.parse::<ModelClass>()).transpose().map_err(|e| failed(e.to_string()))?,
+                reports_to: get("reports_to").map(slug).transpose()?,
+                responsibility: get("responsibility").unwrap_or_default().to_string(),
+            })
+        })
+        .collect::<Result<Vec<_>, ToolError>>()?;
+    Ok(ranzip_core::Structure { members, derived: false })
+}
+
 fn strings(args: &Value, key: &str) -> Result<Vec<String>, ToolError> {
     match args.get(key) {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -187,6 +230,7 @@ impl Tool for WorkTool {
             Op::Ask => &["question", "options"],
             Op::Deliver => &["summary", "evidence"],
             Op::Lesson => &["text", "scope"],
+            Op::Organise => &["members"],
         };
         if let Some(unknown) = args.as_object().and_then(|o| o.keys().find(|k| !allowed.contains(&k.as_str()))) {
             return Err(failed(format!("`{unknown}` is not something {} takes.", self.op.id())));
@@ -214,6 +258,10 @@ impl Tool for WorkTool {
                 Ok(
                     json!({"handed_over": true, "proofs": kept.evidence.len(), "next": "End your turn with a short summary. The platform takes what the work changed from the copy itself."}),
                 )
+            }
+            Op::Organise => {
+                let count = service.organise(id, structure_of(&args)?).await.map_err(refuse)?;
+                Ok(json!({"members": count, "next": "It takes effect when the next round starts."}))
             }
             Op::Lesson => {
                 let global = args.get("scope").and_then(Value::as_str) == Some("global");

@@ -960,3 +960,42 @@ async fn the_models_of_the_agent_and_the_run_above_bound_what_the_allocator_may_
     allowed.sort();
     assert_eq!(allowed, ["big/smart", "demo"], "only what both allow");
 }
+
+/// An allocator that only remembers the class the structure of the work gave the agent.
+struct Structured(parking_lot::Mutex<Vec<Option<ModelClass>>>);
+
+#[async_trait]
+impl ModelAllocator for Structured {
+    async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice> {
+        self.0.lock().push(request.structure_class);
+        None
+    }
+}
+
+#[tokio::test]
+async fn the_class_a_structure_gives_an_agent_reaches_the_allocator_and_goes_down_with_the_work() {
+    let w = world().await;
+    make(&w.store, "lead", &["agent:researcher"], |s| s.models.allowed = vec!["demo".into()]).await;
+    make(&w.store, "researcher", &[], |_| {}).await;
+    let seen = Arc::new(Structured(Default::default()));
+    w.planner.set_allocator(Some(seen.clone()));
+    let metadata = std::collections::BTreeMap::from([(
+        "alloc.structure".to_string(),
+        "researcher=advanced,other=economy".to_string(),
+    )]);
+    let new = w.ask("lead", AgentAsk { prompt: "PROFILE".into(), metadata, ..AgentAsk::default() }).await;
+    let created = w.engine.create(new).await.unwrap();
+    w.engine.start(&tenant(), created.id).await.unwrap();
+    let done = tokio::time::timeout(Duration::from_secs(10), w.engine.settle(&tenant(), created.id))
+        .await
+        .expect("settles")
+        .unwrap();
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    assert_eq!(seen.0.lock().clone(), [Some(ModelClass::Advanced)], "the class of the agent asked, not of the others");
+    // The line travels to the child, so what it delegates in turn is arranged the same way.
+    let tree = w.tree(done.id).await;
+    assert_eq!(
+        child(&tree).request.metadata.get("alloc.structure").map(String::as_str),
+        Some("researcher=advanced,other=economy")
+    );
+}

@@ -488,6 +488,8 @@ impl WorkforceService {
                 share_micros: start.max_cost_micros,
                 key: &start.key,
                 activity: None,
+                rank: None,
+                structure_class: None,
             })
             .await
             .filter(|c| c.allocated)

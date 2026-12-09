@@ -49,6 +49,8 @@ pub mod meta {
     pub const TRIES: &str = "alloc.tries";
     /// The child this attempt replaces, when it is a retry.
     pub const ESCALATED_FROM: &str = "alloc.escalated_from";
+    /// The classes the structure of a piece of work gives its agents, as `agent=class,agent=class`.
+    pub const STRUCTURE: &str = "alloc.structure";
     /// The work a run belongs to, so its spend is counted for it.
     pub const WORK: &str = "work";
     /// The project a run belongs to.
@@ -361,6 +363,10 @@ pub struct AllocationRequest<'a> {
     pub key: &'a str,
     /// The activity of the work the task is for, when there is one.
     pub activity: Option<&'a str>,
+    /// The rank the caller gives the agent when it is no worker (the coordinator of a piece of work is strategic).
+    pub rank: Option<crate::allocation::Rank>,
+    /// The class the structure of the work gives the agent, when the work has one.
+    pub structure_class: Option<ModelClass>,
 }
 
 /// Chooses the model of a delegated child (ADR-0098). Implemented by the workforce and given to the planner after both exist; with none,

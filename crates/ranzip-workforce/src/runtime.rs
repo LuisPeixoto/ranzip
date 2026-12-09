@@ -66,3 +66,9 @@ pub fn allocator(
         Arc::new(SystemClock),
     )))
 }
+
+/// Where the structure of a piece of work comes from when a person gave none: the workers of the database at `home`. Give it to the
+/// work service with `WorkService::set_organisation`.
+pub fn organisation(home: &Path) -> Result<Arc<crate::organisation::WorkforceOrganisation>> {
+    Ok(Arc::new(crate::organisation::WorkforceOrganisation::new(Arc::new(SqliteOrgStore::open(&database_path(home))?))))
+}

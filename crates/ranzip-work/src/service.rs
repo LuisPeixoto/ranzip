@@ -96,6 +96,8 @@ pub struct CreateWork {
     pub approved_by: String,
     /// The repository to make a copy of, when the work is on code.
     pub repository: Option<PathBuf>,
+    /// How the agents of the envelope are arranged, when a person gave an arrangement. Without one it is derived from the organisation.
+    pub structure: Option<ranzip_core::Structure>,
 }
 
 /// What comes after a round.
@@ -192,6 +194,10 @@ pub struct WorkService {
     exec: ExecConfig,
     settings: Mutex<WorkSettings>,
     lessons: Mutex<Arc<dyn Lessons>>,
+    /// Chooses the model of the coordinator when nobody named one (ADR-0098).
+    allocator: Mutex<Option<Arc<dyn ranzip_core::ModelAllocator>>>,
+    /// Where the structure of a piece of work comes from when a person gave none (ADR-0097).
+    organisation: Mutex<Option<Arc<dyn ranzip_core::Organisation>>>,
 }
 
 impl WorkService {
@@ -214,7 +220,19 @@ impl WorkService {
             exec: ExecConfig { state_dir: home.join("exec"), data_home: home.to_path_buf() },
             settings: Mutex::new(WorkSettings::default()),
             lessons: Mutex::new(Arc::new(NoLessons)),
+            allocator: Mutex::new(None),
+            organisation: Mutex::new(None),
         }
+    }
+
+    /// Let `allocator` choose the model of the coordinator of each round when no model was named for it.
+    pub fn set_allocator(&self, allocator: Option<Arc<dyn ranzip_core::ModelAllocator>>) {
+        *self.allocator.lock() = allocator;
+    }
+
+    /// Where the structure of a piece of work comes from when a person gave none.
+    pub fn set_organisation(&self, organisation: Option<Arc<dyn ranzip_core::Organisation>>) {
+        *self.organisation.lock() = organisation;
     }
 
     /// Where lessons come from and go to.
@@ -311,6 +329,18 @@ impl WorkService {
             },
             now,
         )?;
+        let given = request.structure.clone();
+        work.set_structure(given, now)?;
+        if work.structure.is_none() {
+            let organisation = self.organisation.lock().clone();
+            if let Some(organisation) = organisation {
+                let derived = organisation.structure(&self.tenant, &work.envelope.agents).await;
+                // What the organisation says is kept only if it makes a structure that holds; otherwise the work has none.
+                if !derived.is_empty() {
+                    let _ = work.set_structure(Some(derived), now);
+                }
+            }
+        }
         let dir = self.copies_dir().join(work.id.to_string());
         if let Some(repository) = &request.repository {
             let copy = copy::make_copy(repository, &dir.join("tree"), &branch_name(&work), &CancellationToken::new())
@@ -370,6 +400,49 @@ impl WorkService {
         Ok(model.to_string())
     }
 
+    /// The model of a round and what says why. A model a person named wins; otherwise the allocator chooses one that suits planning
+    /// and deciding (the first round is the hardest), within what the router can use. Without an allocator, the default model.
+    async fn round_model(&self, number: u32) -> Result<(String, std::collections::BTreeMap<String, String>)> {
+        let named = self.settings.lock().model.as_deref().map(str::trim).is_some_and(|m| !m.is_empty());
+        let allocator = self.allocator.lock().clone();
+        let mut metadata = std::collections::BTreeMap::new();
+        if !named && let Some(allocator) = allocator {
+            let coordinator = ranzip_core::AgentSlug::new("coordinator").map_err(|e| Error::Internal(e.to_string()))?;
+            let profile = ranzip_core::ActivityProfile {
+                kind: ranzip_core::ActivityKind::Plan,
+                complexity: if number <= 1 { ranzip_core::Degree::High } else { ranzip_core::Degree::Medium },
+                risk: ranzip_core::Degree::Medium,
+            };
+            let key = format!("work-round:{number}");
+            let allowed = vec!["*".to_string()];
+            let asked = ranzip_core::AllocationRequest {
+                tenant: &self.tenant,
+                agent: &coordinator,
+                agent_default: "default",
+                allowed: &allowed,
+                profile,
+                at_least: None,
+                share_micros: None,
+                key: &key,
+                activity: None,
+                rank: Some(ranzip_core::Rank::Strategic),
+                structure_class: None,
+            };
+            if let Some(choice) = allocator.allocate(&asked).await.filter(|c| c.allocated)
+                && self.resolver.candidates(&choice.selector).is_ok_and(|c| !c.is_empty())
+            {
+                metadata.insert(ranzip_core::delegation::meta::ALLOCATED.to_string(), "1".to_string());
+                metadata.insert(ranzip_core::delegation::meta::CLASS.to_string(), choice.class.as_str().to_string());
+                metadata.insert(
+                    ranzip_core::delegation::meta::REASONS.to_string(),
+                    choice.reasons.iter().map(|w| w.code()).collect::<Vec<_>>().join(","),
+                );
+                return Ok((choice.selector, metadata));
+            }
+        }
+        Ok((self.model()?, metadata))
+    }
+
     /// The run that does a round. The caller creates and starts it.
     pub async fn round_request(&self, work: &Work, number: u32) -> Result<NewExecution> {
         let settings = self.settings.lock().clone();
@@ -379,6 +452,12 @@ impl WorkService {
         let mut metadata = std::collections::BTreeMap::new();
         metadata.insert(coordinator::LABEL.to_string(), work.id.to_string());
         metadata.insert("work_round".to_string(), number.to_string());
+        // The structure tells the planner which class each agent of this work works with.
+        if let Some(structure) = &work.structure {
+            metadata.insert(ranzip_core::delegation::meta::STRUCTURE.to_string(), structure.encode_classes());
+        }
+        let (model, chosen) = self.round_model(number).await?;
+        metadata.extend(chosen);
         let workspace = self.workspace_dir(work);
         std::fs::create_dir_all(&workspace)
             .map_err(|e| Error::Storage(format!("The folder of the work is missing: {e}")))?;
@@ -388,7 +467,7 @@ impl WorkService {
             request: TaskRequest {
                 instructions: Some(coordinator::INSTRUCTIONS.to_string()),
                 prompt: coordinator::prompt(work, number, &lessons),
-                model: self.model()?,
+                model,
                 metadata,
                 ..TaskRequest::default()
             },
@@ -887,6 +966,18 @@ impl WorkService {
         let number =
             work.running_round().map(|r| r.number).ok_or_else(|| Error::InvalidInput("No round is running.".into()))?;
         Ok((work, number))
+    }
+
+    /// Set how the agents of the envelope are arranged, from the person or from the coordinator. Only agents of the envelope may be
+    /// in it, and it is on the record. It takes effect when the next round starts.
+    pub async fn organise(&self, id: WorkId, structure: ranzip_core::Structure) -> Result<usize> {
+        let now = self.now();
+        let count = structure.members.len();
+        let mut set = structure;
+        set.derived = false;
+        self.update(id, |w| w.set_structure(Some(set.clone()), now)).await?;
+        self.note(id, WorkEventKind::Note, &format!("Organisation: {count} members arranged.")).await;
+        Ok(count)
     }
 
     /// The coordinator lists the activities, with owners and what they wait for.

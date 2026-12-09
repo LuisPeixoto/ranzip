@@ -10,7 +10,7 @@ use ranzip_core::{Action, Grants, Permission, Work, WorkKind};
 pub const LABEL: &str = "work";
 
 /// The tools only the coordinator has.
-pub const TOOLS: [&str; 4] = ["work.progress", "work.ask", "work.deliver", "work.lesson"];
+pub const TOOLS: [&str; 5] = ["work.progress", "work.ask", "work.deliver", "work.lesson", "work.organise"];
 
 /// Whether a tool is one of the coordinator's.
 pub fn is_work_tool(id: &str) -> bool {
@@ -30,6 +30,10 @@ and the problems. Continue from there; do not start over.
 - Split the work into parts that make sense, not into as many parts as possible. Reuse the agents the envelope names; give each part \
 to the agent that fits it. Ask agents that do not depend on each other in the same agents.delegate call, so they work in parallel.
 - Keep the list of activities up to date with work.progress: each has an owner and what it waits for.
+- Read the ORGANISATION: each agent has a rank (strategic, specialist or operational) and a class of model that follows from it, so give the \
+hard and risky parts to the ones with more responsibility and the routine parts to the others. When the balance shows an agent with too \
+much, another with nothing, or a part nobody has, rearrange it with work.organise. It only arranges the agents the envelope names, and \
+it takes effect from the next round.
 - Share what you learn with the others in the notebook (scratch.write), so nobody repeats an investigation.
 - Before you hand anything over, have another agent review what one agent made, and settle what they disagree about.
 - Run the checks that prove the goal was met (the tests, the build) with exec.run, and keep their call ids. If something fails, find out \
@@ -115,6 +119,42 @@ fn line(text: &str, chars: usize) -> String {
     flat.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(chars).collect()
 }
 
+/// The agents of the work with their rank, class of model, who they report to and what they are for, and what the balance shows. What
+/// the responsibilities say was written by a person or the organisation, and is cut to one line like anything else that came from outside.
+fn organisation_section(work: &Work, structure: &ranzip_core::Structure) -> String {
+    let mut out = String::from("ORGANISATION\n");
+    out.push_str("- you coordinate, as the strategic member\n");
+    for member in &structure.members {
+        let class = member.class.unwrap_or_else(|| member.rank.class());
+        let boss = member.reports_to.as_ref().map(|b| format!(", reports to {b}")).unwrap_or_default();
+        let what = if member.responsibility.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", line(&member.responsibility, 160))
+        };
+        out.push_str(&format!("- {} ({}, {} models{boss}){what}\n", member.agent, member.rank, class.as_str()));
+    }
+    let balance = structure.balance(&work.activities);
+    if !balance.is_empty() {
+        out.push_str("BALANCE\n");
+        for found in balance {
+            let text = match found {
+                ranzip_core::StructureBalance::Overloaded { agent, open } => {
+                    format!("{agent} has {open} activities that are not done")
+                }
+                ranzip_core::StructureBalance::Idle { agent } => format!("{agent} has nothing to do"),
+                ranzip_core::StructureBalance::Unowned { activity } => format!("activity {activity} has no owner"),
+                ranzip_core::StructureBalance::NotAMember { activity, agent } => {
+                    format!("activity {activity} is owned by {agent}, who is not in the organisation")
+                }
+            };
+            out.push_str(&format!("- {text}\n"));
+        }
+    }
+    out.push('\n');
+    out
+}
+
 /// The record a round starts from: what the person asked, what the envelope allows, and where the work stands. It is data the
 /// coordinator reads, not instructions to it beyond the goal.
 pub fn prompt(work: &Work, number: u32, lessons: &[String]) -> String {
@@ -130,6 +170,9 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String]) -> String {
         out.push('\n');
     }
     out.push_str(&format!("KIND\n{}\n\n", kind_line(work.kind)));
+    if let Some(structure) = work.structure.as_ref().filter(|s| !s.is_empty()) {
+        out.push_str(&organisation_section(work, structure));
+    }
     out.push_str("ENVELOPE\n");
     out.push_str(&format!("- agents you may ask: {}\n", work.envelope.agents.join(", ")));
     if work.envelope.commands.is_empty() {
