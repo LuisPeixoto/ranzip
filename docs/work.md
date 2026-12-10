@@ -68,6 +68,12 @@ copy and what builds made there and keeps the record.
 A round may propose a **lesson** (a command that works, a decision). It waits in **Memory** for your say and is used nowhere until you approve it; approved lessons are offered to later work on the
 same repository, with their age.
 
+## What a round remembers
+
+A round starts from the record: the goal, the last three rounds told in full (up to 4,000 characters each), the older ones in short, the activities, the answers, the problems and the lessons.
+The shared notebook (`scratch.write`) lasts one round. What later rounds must know (the architecture, the decisions and why, the plan, how to run and test) is kept in the repository, in `docs/`,
+where the coordinator is told to write it, so it is reviewed with the code.
+
 ## Problems
 
 The coordinator keeps the problems the work finds with `work.problem`: each has a number, a severity (critical, high, medium, low), an owner, a status (open, investigating,
