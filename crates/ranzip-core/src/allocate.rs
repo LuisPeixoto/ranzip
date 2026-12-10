@@ -504,11 +504,12 @@ pub fn is_capability_failure(kind: FailureKind, limit: Option<LimitKind>) -> boo
     }
 }
 
-/// Decide what to do about a failed task. `class` is the class it ran on and `tries` how many times it was already tried again.
+/// Decide what to do about a failed task. `unavailable` says the model could not be reached or no longer exists. `class` is the class it ran on and `tries` how many times it was already tried again.
 /// `allocated` says whether allocation chose its model (a model a person named is left alone).
 pub fn decide(
     kind: FailureKind,
     limit: Option<LimitKind>,
+    unavailable: bool,
     class: ModelClass,
     tries: u8,
     allocated: bool,
@@ -520,7 +521,9 @@ pub fn decide(
     if !allocated {
         return Escalation::Stay { reason: StayReason::NotAllocated };
     }
-    if !is_capability_failure(kind, limit) {
+    // A model that could not be reached, or no longer exists, is tried again on the next class too: that is another model, so the task
+    // is not lost to an outage or to the limit of one provider. A refusal, a wrong key or an invalid request still never moves it.
+    if !(is_capability_failure(kind, limit) || (unavailable && kind == FailureKind::Model)) {
         return Escalation::Stay { reason: StayReason::NotCapability };
     }
     if tries >= policy.max_escalations {
@@ -947,7 +950,7 @@ mod tests {
     fn only_failures_a_stronger_model_can_change_are_tried_again() {
         use FailureKind::*;
         let policy = AllocationPolicy::default();
-        let go = |kind, limit| decide(kind, limit, ModelClass::Economy, 0, true, &policy);
+        let go = |kind, limit| decide(kind, limit, false, ModelClass::Economy, 0, true, &policy);
         let retry = Escalation::Retry { class: ModelClass::Standard };
         assert_eq!(go(Validation, None), retry);
         assert_eq!(go(Tool, None), retry);
@@ -967,16 +970,47 @@ mod tests {
     }
 
     #[test]
+    fn a_model_that_could_not_be_reached_is_tried_again_on_the_next_class_and_nothing_else_about_a_model_is() {
+        use FailureKind::*;
+        let policy = AllocationPolicy::default();
+        let retry = Escalation::Retry { class: ModelClass::Standard };
+        assert_eq!(decide(Model, None, true, ModelClass::Economy, 0, true, &policy), retry);
+        // Only a model failure is moved by an outage: nothing else says it is one, and an answer or a limit is not.
+        assert_eq!(
+            decide(Internal, None, true, ModelClass::Economy, 0, true, &policy),
+            Escalation::Stay { reason: StayReason::NotCapability }
+        );
+        // The same limits as for any escalation: a person's model, the count, the top class and a policy that is off.
+        assert_eq!(
+            decide(Model, None, true, ModelClass::Economy, 0, false, &policy),
+            Escalation::Stay { reason: StayReason::NotAllocated }
+        );
+        assert_eq!(
+            decide(Model, None, true, ModelClass::Economy, 2, true, &policy),
+            Escalation::Stay { reason: StayReason::TriedEnough }
+        );
+        assert_eq!(
+            decide(Model, None, true, ModelClass::Advanced, 0, true, &policy),
+            Escalation::Stay { reason: StayReason::AtTheTop }
+        );
+        let off = AllocationPolicy { escalation: false, ..AllocationPolicy::default() };
+        assert_eq!(
+            decide(Model, None, true, ModelClass::Economy, 0, true, &off),
+            Escalation::Stay { reason: StayReason::Off }
+        );
+    }
+
+    #[test]
     fn escalation_goes_one_class_at_a_time_up_to_the_policy_and_the_count() {
         let policy = AllocationPolicy::default();
-        let d = |class, tries| decide(FailureKind::Validation, None, class, tries, true, &policy);
+        let d = |class, tries| decide(FailureKind::Validation, None, false, class, tries, true, &policy);
         assert_eq!(d(ModelClass::Economy, 0), Escalation::Retry { class: ModelClass::Standard });
         assert_eq!(d(ModelClass::Standard, 1), Escalation::Retry { class: ModelClass::Advanced });
         assert_eq!(d(ModelClass::Standard, 2), Escalation::Stay { reason: StayReason::TriedEnough });
         assert_eq!(d(ModelClass::Advanced, 0), Escalation::Stay { reason: StayReason::AtTheTop });
         let capped = AllocationPolicy { max_class: ModelClass::Standard, ..AllocationPolicy::default() };
         assert_eq!(
-            decide(FailureKind::Tool, None, ModelClass::Standard, 0, true, &capped),
+            decide(FailureKind::Tool, None, false, ModelClass::Standard, 0, true, &capped),
             Escalation::Stay { reason: StayReason::AtTheTop }
         );
     }
@@ -985,16 +1019,16 @@ mod tests {
     fn escalation_is_off_when_the_policy_says_so_and_for_a_model_a_person_named() {
         let off = AllocationPolicy { escalation: false, ..AllocationPolicy::default() };
         assert_eq!(
-            decide(FailureKind::Validation, None, ModelClass::Economy, 0, true, &off),
+            decide(FailureKind::Validation, None, false, ModelClass::Economy, 0, true, &off),
             Escalation::Stay { reason: StayReason::Off }
         );
         let disabled = AllocationPolicy { enabled: false, ..AllocationPolicy::default() };
         assert_eq!(
-            decide(FailureKind::Validation, None, ModelClass::Economy, 0, true, &disabled),
+            decide(FailureKind::Validation, None, false, ModelClass::Economy, 0, true, &disabled),
             Escalation::Stay { reason: StayReason::Off }
         );
         assert_eq!(
-            decide(FailureKind::Validation, None, ModelClass::Economy, 0, false, &AllocationPolicy::default()),
+            decide(FailureKind::Validation, None, false, ModelClass::Economy, 0, false, &AllocationPolicy::default()),
             Escalation::Stay { reason: StayReason::NotAllocated }
         );
     }

@@ -224,7 +224,7 @@ impl DelegationPlanner for AgentPlanner {
         let Some(failure) = &failed.failure else { return Ok(Replan::Stay(StayReason::NotCapability)) };
         // Without the class it ran on there is nothing to be stronger than.
         let Some(from_class) = from.filter(|_| allocated) else { return Ok(Replan::Stay(StayReason::NotAllocated)) };
-        let to = match decide(failure.kind, failure.limit, from_class, tries, allocated, &policy) {
+        let to = match decide(failure.kind, failure.limit, failure.unavailable, from_class, tries, allocated, &policy) {
             Escalation::Retry { class } => class,
             Escalation::Stay { reason } => return Ok(Replan::Stay(reason)),
         };
