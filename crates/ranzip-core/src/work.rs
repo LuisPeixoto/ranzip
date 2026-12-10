@@ -577,6 +577,9 @@ impl Verdict {
 /// One decision of the coordinator about one approval.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Judgement {
+    /// The round it was made in.
+    #[serde(default)]
+    pub round: u32,
     /// The approval it decided.
     pub approval: String,
     /// The agent that asked, when it was an agent.

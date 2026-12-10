@@ -136,11 +136,8 @@ impl<'a> Call<'a> {
     }
 
     fn held_reason(&self) -> String {
-        if self.tool.requires_approval {
-            format!("{} asks for approval on every call.", self.tool.id)
-        } else {
-            format!("{} can change or remove data.", self.tool.id)
-        }
+        let [every_call, destructive] = ranzip_core::default_hold_reasons(&self.tool.id);
+        if self.tool.requires_approval { every_call } else { destructive }
     }
 
     /// Only a person who is looking may approve it, whatever any level says.
@@ -307,20 +304,33 @@ impl PolicyEngine for DefaultPolicy {
             (None, decision) => decision,
         };
         // A piece of work: the mode its envelope was approved with decides what happens to a call that would need a yes (ADR-0102).
-        // Only such a call is touched; what the grants refuse was refused above, whatever the mode.
-        match (decision, request.execution.envelope.as_ref().map(|e| e.permissions)) {
-            (PolicyDecision::RequireApproval { .. }, Some(PermissionMode::Bypass)) if tool.approval_by_person_only => {
-                deny(format!(
-                    "This work asks nobody, and {} is one only a person may approve, so it is refused. Do it another way inside the envelope.",
-                    tool.id
-                ))
+        // Only a call the tool itself holds is touched. What a person chose to ask about stays: an explicit rule, an agent's own list of
+        // what it always asks, a worker's list. What the grants refuse was refused above, whatever the mode.
+        let mode = request.execution.envelope.as_ref().map(|e| e.permissions);
+        match (decision, mode) {
+            (PolicyDecision::RequireApproval { reason }, Some(PermissionMode::Bypass)) => {
+                if ranzip_core::never_unattended(&tool.id) {
+                    deny(format!(
+                        "This work asks nobody, and {} is one that never runs without a person, so it is refused. Do it another way inside the envelope.",
+                        tool.id
+                    ))
+                } else if tool.approval_by_person_only {
+                    deny(format!(
+                        "This work asks nobody, and {} is one only a person may approve, so it is refused. Do it another way inside the envelope.",
+                        tool.id
+                    ))
+                } else if rule_asks.is_none() && ranzip_core::default_hold_reasons(&tool.id).contains(&reason) {
+                    PolicyDecision::AllowUnattended {
+                        reason: format!(
+                            "{} ran without asking: the person who approved this work chose that nobody is asked.",
+                            tool.id
+                        ),
+                    }
+                } else {
+                    // A reason a person chose to ask about stays a reason to ask.
+                    PolicyDecision::RequireApproval { reason }
+                }
             }
-            (PolicyDecision::RequireApproval { .. }, Some(PermissionMode::Bypass)) => PolicyDecision::AllowUnattended {
-                reason: format!(
-                    "{} ran without asking: the person who approved this work chose that nobody is asked.",
-                    tool.id
-                ),
-            },
             // Manual waits for a person; automatic waits for the coordinator, which decides or hands it to a person.
             (decision, _) => decision,
         }
@@ -1168,6 +1178,33 @@ mod tests {
         let mut outside = in_mode(PermissionMode::Bypass);
         outside.envelope = None;
         assert_eq!(kind(decide_with(&policy, &outside, &exec_tool(), &json!({"program": "ls"}))), Kind::Ask);
+    }
+
+    #[test]
+    fn bypass_keeps_what_a_person_chose_to_ask_about_and_what_never_runs_without_one() {
+        let policy = DefaultPolicy::default();
+        // An agent's own list of what it always asks about stays a reason to ask, even when nobody is asked about the rest.
+        let mut listed = in_mode(PermissionMode::Bypass);
+        listed.agent.as_mut().unwrap().permissions.as_mut().unwrap().always_ask = vec!["workspace.write".into()];
+        assert_eq!(kind(decide(&policy, &listed, &lifted_write())), Kind::Ask, "always_ask is a floor");
+        // An explicit rule of the policy too.
+        let ruled = DefaultPolicy::new(Policy {
+            rules: vec![Rule {
+                tool: "exec.run".into(),
+                effect: Effect::RequireApproval,
+                reason: Some("by rule".into()),
+            }],
+            ..Policy::default()
+        });
+        let unlisted = json!({"program": "ls", "args": []});
+        assert_eq!(kind(decide_with(&ruled, &in_mode(PermissionMode::Bypass), &exec_tool(), &unlisted)), Kind::Ask);
+        // A tool that never runs without a person is refused, even when it is not marked as only a person may approve it.
+        for id in ["tasks.move", "http.request", "mcp.files.write_file", "git.push", "slack.send_message"] {
+            let mut tool = asks_by_itself();
+            tool.id = id.into();
+            tool.approval_by_person_only = false;
+            assert_eq!(kind(decide(&policy, &in_mode(PermissionMode::Bypass), &tool)), Kind::Refused, "{id}");
+        }
     }
 
     fn install_tool() -> ToolSpec {

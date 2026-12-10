@@ -385,6 +385,21 @@ fn public_host(host: &str) -> bool {
         && !name.chars().all(|c| c.is_ascii_digit() || c == '.')
 }
 
+/// Whether the tool is one that never runs unattended, whatever the envelope or the permission mode says ([`NEVER_UNATTENDED`]).
+pub fn never_unattended(tool_id: &str) -> bool {
+    NEVER_UNATTENDED.iter().any(|pattern| match pattern.strip_suffix('*') {
+        Some(prefix) => tool_id.starts_with(prefix),
+        None => *pattern == tool_id,
+    })
+}
+
+/// Why the default policy holds a call for a person when nothing but the tool itself asks: the two sentences, written once so that
+/// the policy that says one and the coordinator that decides what it may approve (ADR-0102) read the same words. Any other reason to
+/// ask (an explicit rule, an agent's own list of what it always asks about, a worker's level) is not one of these.
+pub fn default_hold_reasons(tool_id: &str) -> [String; 2] {
+    [format!("{tool_id} asks for approval on every call."), format!("{tool_id} can change or remove data.")]
+}
+
 /// What a person approved for a piece of work.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -712,10 +727,7 @@ impl Envelope {
     /// `exec.run` also reads `cwd`, `timeout_seconds` and `max_output_bytes`, which this does not judge: the tool itself keeps the folder
     /// inside the copy of the repository (no `..`, no links), clamps the limits and never looks for the program in the folder it runs in.
     pub fn covers_call(&self, tool_id: &str, arguments: &Value) -> bool {
-        let never = NEVER_UNATTENDED.iter().any(|pattern| match pattern.strip_suffix('*') {
-            Some(prefix) => tool_id.starts_with(prefix),
-            None => *pattern == tool_id,
-        });
+        let never = never_unattended(tool_id);
         let lifted = LIFTED_BY_ENVELOPE.iter().any(|pattern| match pattern.strip_suffix('*') {
             Some(prefix) => tool_id.starts_with(prefix),
             None => *pattern == tool_id,

@@ -79,7 +79,7 @@ pub use delegation::{
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use envelope::{
     EXEC_TOOL, Envelope, FETCH_TOOL, INSTALL_TOOL, LIFTED_BY_ENVELOPE, LIFTED_OPEN_WORLD, NEVER_UNATTENDED,
-    PermissionMode, command_line,
+    PermissionMode, command_line, default_hold_reasons, never_unattended,
 };
 pub use error::{Error, Result};
 pub use estimate::{EstimateBasis, EstimateInput, MAX_SAMPLES, MIN_SAMPLES, RunEstimate, RunSample, estimate_run};

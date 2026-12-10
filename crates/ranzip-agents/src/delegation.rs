@@ -172,6 +172,7 @@ pub fn work_grants_for_a_member(parent: &Grants, own: Grants) -> Grants {
     parent
         .iter()
         .filter(|p| !(p.action == Action::UseTool && p.resource.starts_with("work.")))
+        .filter(|p| !(p.action == Action::Execute && p.resource == "work:round"))
         .fold(own, |grants, p| grants.with(p.clone()))
 }
 
@@ -499,7 +500,8 @@ mod tests {
             .with(Permission::use_tool("exec.run"))
             .with(Permission::new(Action::Execute, "exec:workspace"))
             .with(Permission::use_tool("work.deliver"))
-            .with(Permission::use_tool("work.problem"));
+            .with(Permission::use_tool("work.problem"))
+            .with(Permission::new(Action::Execute, "work:round"));
         let own = Grants::none().with(Permission::use_tool("agents.delegate"));
         let member = work_grants_for_a_member(&parent, own);
         assert!(member.allows(&Permission::use_tool("agents.delegate")), "what it had stays");
@@ -511,6 +513,7 @@ mod tests {
             !member.allows(&Permission::use_tool("work.deliver"))
                 && !member.allows(&Permission::use_tool("work.problem"))
         );
+        assert!(!member.allows(&Permission::new(Action::Execute, "work:round")), "nor the right that opens them");
         assert!(!member.allows(&Permission::use_tool("git.push")), "nothing the work was not granted");
     }
 
