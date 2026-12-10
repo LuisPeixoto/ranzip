@@ -38,6 +38,8 @@ repository, the operating system's confinement, or `work deliver`, which only yo
 (`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. An interpreter may be named (`node`) so that it runs the files of the
 project, never with code on the command line (`node -e`).
 
+A work is not handed over while a critical or high problem stands (open, investigating, or fixed without a command that proves it); each is proved, or left on purpose with the reason (`wont_fix`).
+
 The agents a work delegates to each get at least 120 steps, whatever the coordinator has left; their money share, the time, the tool calls and the 32 sub-runs of the work still bound them.
 
 ## What happens
