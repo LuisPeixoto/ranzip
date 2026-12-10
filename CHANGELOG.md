@@ -7,6 +7,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- `ranzip work report <ID> [--out FILE]`: the report of a piece of work in Markdown, made only from records (goal, organisation, rounds, problems, proof, cost by agent, model and provider, tries and escalations, journal).
 - **Problems with a life** ([ADR-0101](docs/adr/0101-problems-with-a-life.md)): the coordinator of a work records problems with `work.problem`, each with a severity, an owner, a cause, a fix and a
   status. A problem is verified only by a command of the round that ran after the fix and exited 0, read from the record of the run. `ranzip work show`, the assistant and MCP show them.
 - **`exec.install`** ([ADR-0100](docs/adr/0100-installing-packages-inside-the-envelope.md)): adds npm packages of the public registry to a project and installs them, with no install scripts. A piece of work whose

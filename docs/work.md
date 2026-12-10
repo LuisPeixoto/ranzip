@@ -80,6 +80,12 @@ The coordinator keeps the problems the work finds with `work.problem`: each has 
 fixed, verified, wont_fix), a cause, a fix and a retest. A problem is **verified** only by a command of the round that ran after the fix and exited 0; Ranzip reads that from its own record, so saying
 so is not enough ([ADR-0101](adr/0101-problems-with-a-life.md)). `ranzip work show` lists them, and so do the assistant and MCP.
 
+## The report
+
+`ranzip work report <ID>` writes the story of a piece of work as Markdown (`--out FILE` keeps it): the goal and how it was to be tested, who did what and with which model, the rounds, the problems
+and how each one ended, the commands that proved it, what it cost by agent, model and provider, what had to be tried again, and the journal. It is made only from records (the work, the ledger, the
+runs); a number in it is one Ranzip counted, not one a model said. Costs a provider does not price (a free model) show as zero.
+
 ## Limits
 
 - On Windows the sandbox cannot limit files or the network, so a command there always asks you.
