@@ -21,10 +21,11 @@ approving it **is** approving the envelope, and the card shows the envelope whol
 | May reach | The folders and services its agents may use (the same entries an agent has). |
 | Commands | The start of a command line it may run without asking, such as `cargo test`. A shell, an interpreter with inline code and commands that fetch or publish are refused. |
 | Web | The hosts it may reach. With none, it has no web at all. |
+| Packages | `exec:install:npm` in *May reach* lets its agents add npm packages of the public registry with `exec.install`, without install scripts ([ADR-0100](adr/0100-installing-packages-inside-the-envelope.md)). |
 | Disk | The size its copy may grow to. |
 
 Always asked, whatever the envelope says: pushing, opening a pull request, sending a message, deleting, connecting something and fetching dependencies
-(`exec.fetch`). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. The wall is the operating system's confinement.
+(`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. The wall is the operating system's confinement.
 
 ## What happens
 
@@ -72,7 +73,7 @@ same repository, with their age.
 - On Windows the sandbox cannot limit files or the network, so a command there always asks you.
 - A copy starts from the last commit.
 - The proof says a command exited 0, not that it covers every criterion: read the diff.
-- The network is on only for `exec.fetch`, all or nothing, and what the project's files and caches say decides some of what it runs.
+- The network is on only for `exec.fetch` and `exec.install`, all or nothing, and what the project's files and caches say decides some of what it runs.
 - A round may use a lot of disk before it is stopped; the envelope's disk limit is checked while a round runs and between rounds.
 - Retention does not know which work a run belongs to; a work whose run was deleted is marked failed, not stuck.
 - Translations of the new screens have not been read by native speakers.
