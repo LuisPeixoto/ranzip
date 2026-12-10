@@ -15,6 +15,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- A round of a long build is told what the last three rounds decided in full (4,000 characters each, from 1,200) and the older ones in short, and the coordinator is told to keep what later rounds must know in `docs/` of the repository, because the shared notebook lasts one round.
 - The assistant may work 30 minutes on one answer instead of 10. A plan of dozens of steps, written by a slow model and sent back by the checks, did not fit in ten.
 - A delegated task whose model is gone, or that the provider kept limiting or failing through every retry, is tried again on the next class like a task a
   stronger model could do better (`Failure.unavailable`, ADR-0098). Before, a rate-limited free model ended the activity. A wrong key, a refusal and an invalid request still stop it.
