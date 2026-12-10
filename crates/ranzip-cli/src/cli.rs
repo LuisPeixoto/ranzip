@@ -2300,6 +2300,8 @@ pub enum WorkCommand {
     Answer(WorkAnswerArgs),
     /// What the work changed: the files, or the patch of one file.
     Diff(WorkDiffArgs),
+    /// The calls the work made to models, oldest first: each answer with its model, provider and cost, each retry and why, each run that failed.
+    Calls(WorkCallsArgs),
     /// Write the report of the work, made only from records: goal, organisation, rounds, problems, proof, cost by agent, model and provider, tries and journal.
     Report(WorkReportArgs),
     /// Add the work's branch to your repository, after reading what it handed over. Needs you at a terminal.
@@ -2313,6 +2315,16 @@ pub enum WorkCommand {
 pub struct WorkIdArg {
     /// The work's id.
     pub id: ranzip_core::WorkId,
+}
+
+/// Options for `work calls`.
+#[derive(Debug, Args)]
+pub struct WorkCallsArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// Only the retries and the failures.
+    #[arg(long)]
+    pub failed: bool,
 }
 
 /// Options for `work report`.

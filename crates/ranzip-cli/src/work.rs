@@ -42,6 +42,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             app.shutdown().await;
             Ok(Exit::Done)
         }
+        WorkCommand::Calls(args) => calls_of(home, &tenant, printer, args).await,
         WorkCommand::Report(args) => report_of(home, &tenant, args).await,
         WorkCommand::Continue(args) => {
             let app = open_engine(home, &tenant, &args.model)?;
@@ -524,6 +525,42 @@ async fn report_of(home: &Path, tenant: &TenantId, args: crate::cli::WorkReportA
             println!("Report written to {}.", path.display());
         }
         None => print!("{text}"),
+    }
+    app.shutdown().await;
+    Ok(Exit::Done)
+}
+
+/// `ranzip work calls`: what the models were asked and answered, from the events of the runs of every round.
+async fn calls_of(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: crate::cli::WorkCallsArgs,
+) -> Result<Exit, CliError> {
+    use ranzip_work::calls::{CallKind, describe, lines_of};
+    let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+    let work = app.work.get(args.id).await?;
+    let mut lines = Vec::new();
+    for round in &work.rounds {
+        let Some(root) = round.execution else { continue };
+        for run in app.engine.tree(tenant, root).await? {
+            let events = app.engine.events(tenant, run.id, 0).await?;
+            lines.extend(lines_of(&run, &events));
+        }
+    }
+    lines.sort_by_key(|l| l.at);
+    if args.failed {
+        lines.retain(|l| l.kind != CallKind::Answer);
+    }
+    if printer.json {
+        println!("{}", serde_json::to_string(&lines).map_err(|e| CliError(e.to_string()))?);
+    } else {
+        for line in &lines {
+            println!("{}", describe(line));
+        }
+        if lines.is_empty() {
+            println!("No calls.");
+        }
     }
     app.shutdown().await;
     Ok(Exit::Done)
