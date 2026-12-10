@@ -147,6 +147,18 @@ impl Reports {
         Ok(usage_report(by, days, rows))
     }
 
+    /// Where the money of one piece of work went, grouped by `by`, since it began (`since`, in milliseconds).
+    pub async fn usage_of_work(&self, work: &str, by: UsageBy, since: Timestamp) -> Result<Vec<UsageRow>> {
+        let mut query = UsageQuery::new(by, since);
+        query.work = Some(work.to_string());
+        self.ledger.usage(&self.tenant, &query).await
+    }
+
+    /// The tasks delegated in the tree of the run `root`, in the order they began, tries and escalations included.
+    pub async fn assignments_of(&self, root: ranzip_core::ExecutionId) -> Result<Vec<ranzip_core::Assignment>> {
+        self.ledger.assignments(&self.tenant, root).await
+    }
+
     /// How each model did on each kind of work in the last `days` days.
     pub async fn quality(&self, days: u32) -> Result<Vec<QualityRow>> {
         Ok(quality(&self.tasks(days).await?))

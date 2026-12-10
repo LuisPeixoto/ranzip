@@ -42,6 +42,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             app.shutdown().await;
             Ok(Exit::Done)
         }
+        WorkCommand::Report(args) => report_of(home, &tenant, args).await,
         WorkCommand::Continue(args) => {
             let app = open_engine(home, &tenant, &args.model)?;
             if let Err(error) = app.hub.manager.start_all().await {
@@ -487,4 +488,43 @@ fn text(work: &Work) -> String {
 
 fn kind(work: &Work) -> String {
     serde_json::to_value(work.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
+}
+
+/// `ranzip work report`: the report of a piece of work, from its record and the ledger.
+async fn report_of(home: &Path, tenant: &TenantId, args: crate::cli::WorkReportArgs) -> Result<Exit, CliError> {
+    use ranzip_core::UsageBy;
+    let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+    let work = app.work.get(args.id).await?;
+    let events = app.work.events(args.id, 0, 10_000).await?;
+    let reports = ranzip_workforce::runtime::reports(home, tenant.clone())?;
+    let id = work.id.to_string();
+    // The ledger is asked from before the work was approved, so nothing it spent is left out.
+    let since = ranzip_core::Timestamp(work.approved_at.millis().saturating_sub(60_000));
+    let by_agent = reports.usage_of_work(&id, UsageBy::Agent, since).await?;
+    let by_model = reports.usage_of_work(&id, UsageBy::Model, since).await?;
+    let by_provider = reports.usage_of_work(&id, UsageBy::Provider, since).await?;
+    let mut assignments = Vec::new();
+    for round in &work.rounds {
+        if let Some(root) = round.execution {
+            assignments.extend(reports.assignments_of(root).await?);
+        }
+    }
+    let text = ranzip_work::report::render(&ranzip_work::report::ReportData {
+        work: &work,
+        by_agent,
+        by_model,
+        by_provider,
+        assignments,
+        events,
+    });
+    match args.out {
+        Some(path) => {
+            std::fs::write(&path, &text)
+                .map_err(|e| CliError(format!("The report could not be written to {}: {e}", path.display())))?;
+            println!("Report written to {}.", path.display());
+        }
+        None => print!("{text}"),
+    }
+    app.shutdown().await;
+    Ok(Exit::Done)
 }
