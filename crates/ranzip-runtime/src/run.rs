@@ -829,6 +829,10 @@ impl Run {
                 Ok(Err(ModelError::Provider { kind, message, retry_after_ms })) if kind.is_temporary() => {
                     (message, retry_after_ms)
                 }
+                Ok(Err(ModelError::Provider { kind: ranzip_core::ModelErrorKind::NotFound, message, .. })) => {
+                    // The model is gone from the provider: another one may do the task.
+                    return Err(self.fail(Failure::unavailable(message)).await);
+                }
                 Ok(Err(ModelError::Provider { message, .. })) => {
                     return Err(self.fail(Failure::new(FailureKind::Model, message)).await);
                 }
@@ -847,7 +851,7 @@ impl Run {
             sink.reset();
             if attempt == limits.max_model_attempts {
                 let why = format!("The model failed {attempt} times in a row. Last error: {message}");
-                return Err(self.fail(Failure::new(FailureKind::Model, why)).await);
+                return Err(self.fail(Failure::unavailable(why)).await);
             }
             let delay = self.engine.inner.config.retry.delay_ms(attempt, retry_after, seed);
             let event = self

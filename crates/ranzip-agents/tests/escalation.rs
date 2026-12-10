@@ -8,8 +8,9 @@ use async_trait::async_trait;
 use ranzip_agents::{AgentAsk, AgentPlanner, ModelResolver, prepare};
 use ranzip_core::{
     AgentSlug, AgentSpec, AgentStore, AllocationPolicy, AllocationRequest, Choice, DelegateTool, ExecutionEngine,
-    ExecutionId, ExecutionState as S, FinishReason, ModelAllocator, ModelClass, ModelError, ModelGateway, ModelRequest,
-    ModelResponse, Role, TenantId, Timestamp, ToolCallId, ToolCallRequest, ToolRegistry, Usage, Why,
+    ExecutionId, ExecutionState as S, FinishReason, ModelAllocator, ModelClass, ModelError, ModelErrorKind,
+    ModelGateway, ModelRequest, ModelResponse, Role, TenantId, Timestamp, ToolCallId, ToolCallRequest, ToolRegistry,
+    Usage, Why,
 };
 use ranzip_runtime::{Engine, EngineConfig, InMemoryToolRegistry, MemoryRepository};
 use ranzip_store::SqliteAgentStore;
@@ -83,6 +84,15 @@ impl ModelGateway for Models {
         let model = request.model.as_str();
         if model.contains("down") {
             return Err(ModelError::Permanent("the provider refused".into()));
+        }
+        if model.contains("gone") {
+            return Err(ModelError::provider(ModelErrorKind::NotFound, "no such model"));
+        }
+        if model.contains("limited") {
+            return Err(ModelError::provider(ModelErrorKind::RateLimited, "free usage limit reached"));
+        }
+        if model.contains("badkey") {
+            return Err(ModelError::provider(ModelErrorKind::Auth, "the key is wrong"));
         }
         if model.contains("big") {
             return Ok(say(&request, r#"{"ok": true}"#));
@@ -381,4 +391,52 @@ async fn labels_an_agents_author_wrote_cannot_say_a_model_was_allocated_or_on_wh
     assert!(
         !kids[0].request.metadata.contains_key("alloc.auto") && !kids[0].request.metadata.contains_key("alloc.class")
     );
+}
+
+/// The first try is on `weak`, a model that fails the way its name says; a stronger class is the working models of `Ladder`.
+struct Failing(&'static str);
+
+#[async_trait]
+impl ModelAllocator for Failing {
+    async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice> {
+        let (selector, class) = match request.at_least {
+            None | Some(ModelClass::Economy) => (self.0, ModelClass::Economy),
+            Some(ModelClass::Standard) => ("mid/y", ModelClass::Standard),
+            Some(ModelClass::Advanced) => ("big/z", ModelClass::Advanced),
+        };
+        Some(Choice { selector: selector.into(), class, reasons: vec![Why::WorkerClass], allocated: true })
+    }
+
+    async fn policy(&self, _tenant: &TenantId) -> Option<AllocationPolicy> {
+        Some(AllocationPolicy::default())
+    }
+}
+
+#[tokio::test]
+async fn a_task_whose_model_is_gone_or_stays_rate_limited_moves_to_the_next_class_and_a_wrong_key_does_not() {
+    for (weak, reason) in [("gone/x", "no such model"), ("limited/x", "free usage limit reached")] {
+        let w = world(&["demo", "gone/*", "limited/*", "mid/*", "big/*"], 50_000).await;
+        w.planner.set_allocator(Some(Arc::new(Failing(weak))));
+        let done = w.run("LEAD find it").await;
+        let kids = w.children(done.id).await;
+        // The first try fails for want of the model, the middle class answers words that are not the data asked for, the top one works.
+        assert_eq!(kids.len(), 3, "{weak}");
+        assert_eq!(kids[0].state, S::Failed, "{weak}");
+        assert!(kids[0].failure.as_ref().unwrap().message.contains(reason), "{weak}");
+        assert!(kids[0].failure.as_ref().unwrap().unavailable, "{weak}");
+        assert_eq!(kids[1].request.metadata.get("alloc.escalated_from"), Some(&kids[0].id.to_string()), "{weak}");
+        assert_eq!(kids[1].request.model, "mid/y", "{weak}");
+        assert_eq!(kids[2].state, S::Completed, "{weak}");
+        let kinds = w.event_kinds(done.id).await;
+        assert_eq!(kinds.iter().filter(|k| *k == "execution.child.escalated").count(), 2, "{weak}: {kinds:?}");
+    }
+
+    // The key is wrong whatever model is asked: a stronger one cannot change it, so the task stays failed.
+    let w = world(&["demo", "badkey/*", "mid/*", "big/*"], 50_000).await;
+    w.planner.set_allocator(Some(Arc::new(Failing("badkey/x"))));
+    let done = w.run("LEAD find it").await;
+    let kids = w.children(done.id).await;
+    assert_eq!(kids.len(), 1, "a wrong key is not a reason to change the model");
+    assert!(!kids[0].failure.as_ref().unwrap().unavailable);
+    assert_eq!(kids[0].state, S::Failed);
 }

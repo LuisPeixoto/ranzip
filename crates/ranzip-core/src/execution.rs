@@ -211,17 +211,26 @@ pub struct Failure {
     /// Which limit, when `kind` is `LimitExceeded`.
     #[serde(default)]
     pub limit: Option<LimitKind>,
+    /// True when the model could not be reached or no longer exists (an outage or a limit of the provider that outlasted every retry),
+    /// as opposed to an answer that was refused or wrong. Another model may do what this one could not (ADR-0098).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unavailable: bool,
 }
 
 impl Failure {
     /// A failure of some kind.
     pub fn new(kind: FailureKind, message: impl Into<String>) -> Self {
-        Self { kind, message: message.into(), limit: None }
+        Self { kind, message: message.into(), limit: None, unavailable: false }
     }
 
     /// A limit was reached.
     pub fn limit(limit: LimitKind, message: impl Into<String>) -> Self {
-        Self { kind: FailureKind::LimitExceeded, message: message.into(), limit: Some(limit) }
+        Self { kind: FailureKind::LimitExceeded, message: message.into(), limit: Some(limit), unavailable: false }
+    }
+
+    /// The model could not be reached, or does not exist (see [`Failure::unavailable`]).
+    pub fn unavailable(message: impl Into<String>) -> Self {
+        Self { kind: FailureKind::Model, message: message.into(), limit: None, unavailable: true }
     }
 }
 
