@@ -5,6 +5,11 @@ use crate::permission::{
     Action, Grants, Permission, network_grant, tool_grant, validate_workspace_pattern, workspace_grant,
 };
 
+/// The tools that read the files a `read:` entry names.
+const READ_TOOLS: [&str; 3] = ["workspace.read", "workspace.list", "workspace.search"];
+/// The tools that change the files a `write:` entry names.
+const WRITE_TOOLS: [&str; 2] = ["workspace.write", "workspace.edit"];
+
 fn tools(patterns: &[&str]) -> Vec<Permission> {
     patterns.iter().map(|p| tool_grant(p).expect("a fixed tool pattern is valid")).collect()
 }
@@ -249,7 +254,11 @@ pub fn compile_entry(entry: &str) -> Result<Vec<Permission>, String> {
         "read" | "write" => {
             validate_workspace_pattern(rest)?;
             let action = if family == "read" { Action::Read } else { Action::Write };
-            Ok(vec![workspace_grant(action, rest)?])
+            // The right on the files comes with the tools that use it, as `exec:` and `agent:` do: an agent given `read:src/*` can
+            // read those files without also being given the tool by name. Which files stays decided by the pattern alone.
+            let mut grants = vec![workspace_grant(action, rest)?];
+            grants.extend(tools(if family == "read" { &READ_TOOLS[..] } else { &WRITE_TOOLS[..] }));
+            Ok(grants)
         }
         other => Err(format!(
             "“{other}” is not a family of access (http, repo, jira, chat, db, code, mcp, agent, project, task, org, git, git-push, read, write)."
@@ -274,6 +283,27 @@ mod tests {
 
     fn has(grants: &[Permission], action: Action, resource: &str) -> bool {
         grants.iter().any(|g| g.action == action && g.resource == resource)
+    }
+
+    #[test]
+    fn reading_or_writing_files_grants_the_tools_that_do_it_and_only_on_those_files() {
+        let read = compile_access(&["read:src/*".into()]).unwrap();
+        for tool in READ_TOOLS {
+            assert!(read.allows(&Permission::use_tool(tool)), "{tool}");
+        }
+        for tool in WRITE_TOOLS {
+            assert!(!read.allows(&Permission::use_tool(tool)), "reading is not writing: {tool}");
+        }
+        assert!(read.allows(&Permission::new(Action::Read, "workspace:src/main.rs")));
+        assert!(!read.allows(&Permission::new(Action::Read, "workspace:secrets/key")), "only the files named");
+        assert!(!read.allows(&Permission::new(Action::Write, "workspace:src/main.rs")));
+        let write = compile_access(&["write:docs/*".into()]).unwrap();
+        for tool in WRITE_TOOLS {
+            assert!(write.allows(&Permission::use_tool(tool)), "{tool}");
+        }
+        assert!(write.allows(&Permission::new(Action::Write, "workspace:docs/a.md")));
+        assert!(!write.allows(&Permission::new(Action::Write, "workspace:src/main.rs")));
+        assert!(!write.allows(&Permission::use_tool("exec.run")), "nothing else comes with it");
     }
 
     #[test]
