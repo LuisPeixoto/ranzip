@@ -28,6 +28,9 @@ pub struct ProviderEntry {
     pub local: bool,
     /// How to ask it which models it offers, when it can say.
     pub discover: Option<Arc<dyn crate::adapter::Discover>>,
+    /// True when the provider needs a key, is not on this computer and no key can be found for it. Allocation never offers its
+    /// models (a call would only fail with an authentication error); a person who names one still gets that error.
+    pub missing_key: bool,
 }
 
 /// Names the account a call to a provider used. Implemented by the layer that keeps accounts.
@@ -223,7 +226,8 @@ impl Router {
         catalog.list().filter(|m| !table.config.removed.contains(&m.provider)).cloned().collect()
     }
 
-    /// The chat models a task could be given right now, as allocation sees them (ADR-0098): the provider is connected and on, the policy
+    /// The chat models a task could be given right now, as allocation sees them (ADR-0098): the provider is connected (it has the key it
+    /// needs) and on, the policy
     /// and `allowed` let it through, it can use tools, and it is not turned off. Each has a class from its catalogue tier and what a
     /// typical call costs (20 000 tokens in, 2 000 out), which is nothing on this computer and unknown when the price is.
     ///
@@ -238,6 +242,7 @@ impl Router {
         for info in catalog.list() {
             let Some(entry) = table.providers.get(&info.provider) else { continue };
             if !entry.config.enabled
+                || entry.missing_key
                 || table.config.policy.refuses(&info.provider).is_some()
                 || (table.config.local_only && !entry.local)
                 || info.disabled

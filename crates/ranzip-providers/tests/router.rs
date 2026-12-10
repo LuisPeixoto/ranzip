@@ -115,7 +115,7 @@ fn entry(name: &str, kind: ProviderKind, url: Option<&str>, gateway: Arc<dyn Mod
     let config =
         ProviderConfig { name: name.into(), base_url: url.map(str::to_string), ..ProviderConfig::builtin(kind) };
     let local = config.is_local();
-    ProviderEntry { config, gateway, local, discover: None }
+    ProviderEntry { config, gateway, local, discover: None, missing_key: false }
 }
 
 fn catalog() -> Catalog {
@@ -677,4 +677,25 @@ fn usable_models_are_the_connected_chat_models_with_tools_that_the_list_allows_w
     let only = w.router.usable_models(&["big/cheap".to_string()]);
     assert_eq!(only.iter().map(|m| m.selector.as_str()).collect::<Vec<_>>(), ["big/cheap"]);
     assert!(w.router.usable_models(&["nobody/none".to_string()]).is_empty());
+}
+
+#[test]
+fn a_provider_that_needs_a_key_and_has_none_offers_no_model_to_allocation() {
+    // `big` is a cloud provider with no key: allocation must not pick it, or the activity fails with an authentication error.
+    let mut w = world("", vec![]);
+    let mut keyless = entry("big", ProviderKind::Anthropic, Some("https://big.example.com"), w.big.clone());
+    keyless.missing_key = true;
+    w.router = Router::new(
+        vec![
+            keyless,
+            entry("other", ProviderKind::OpenaiChat, Some("https://other.example.com/v1"), w.other.clone()),
+            entry("home", ProviderKind::Ollama, Some("http://127.0.0.1:11434"), w.home.clone()),
+        ],
+        config_of(""),
+        catalog(),
+    );
+    let names: Vec<String> = w.router.usable_models(&[]).into_iter().map(|m| m.selector).collect();
+    assert_eq!(names, ["home/local", "other/tiny"]);
+    // A person who names the model still gets the authentication error that says what is missing, so the catalogue is untouched.
+    assert!(w.router.known_models().iter().any(|m| m.provider == "big"));
 }

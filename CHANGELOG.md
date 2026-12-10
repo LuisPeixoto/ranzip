@@ -5,6 +5,11 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- A provider that needs a key and has none no longer offers its models to allocation. Before, a task whose class the policy did not list could be given a
+  built-in cloud model with no key and fail with an authentication error. A person who names such a model still gets that error, which says what is missing.
+
 ## [0.21.0] - 2026-12-09
 
 Phase 21: a hierarchical workforce and intelligent model allocation. Workers have a rank, delegated work gets the class of model it needs, a task that
