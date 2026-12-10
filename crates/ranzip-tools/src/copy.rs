@@ -135,7 +135,7 @@ async fn open_copy(dir: &Path, cancel: &CancellationToken) -> Result<Repo, ToolE
 }
 
 /// Make a copy of the repository at `source` in `dir` (which must not exist yet), on a new branch `branch` started at the commit the
-/// repository is at. The repository must be the top of a plain repository whose configuration can run nothing.
+/// repository is at (or at an empty commit of its own, when the repository has none yet). The repository must be the top of a plain repository whose configuration can run nothing.
 pub async fn make_copy(
     source: &Path,
     dir: &Path,
@@ -144,11 +144,12 @@ pub async fn make_copy(
 ) -> Result<WorkCopy, ToolError> {
     plain_name("branch", branch)?;
     let original = Repo::open(Some(source), cancel).await?;
-    let base = original
-        .ok(["rev-parse", "--verify", "-q", "HEAD^{commit}"], cancel)
-        .await
-        .map_err(|_| failed("The repository has no commit yet, so there is nothing to copy. Make a first commit."))?;
-    let base = base.stdout.trim().to_string();
+    // A repository with no commit yet (a new project) is copied too: the copy starts from an empty commit of its own, so the work has a
+    // base to be measured from. That commit is never in the person's repository until the branch is delivered.
+    let base = match original.ok(["rev-parse", "--verify", "-q", "HEAD^{commit}"], cancel).await {
+        Ok(found) => Some(found.stdout.trim().to_string()),
+        Err(_) => None,
+    };
     let dirty =
         !original.ok(["status", "--porcelain=v1", "-z", "--untracked-files=normal"], cancel).await?.stdout.is_empty();
     if dir.exists() {
@@ -196,17 +197,51 @@ pub async fn make_copy(
                 // The copy knows nowhere to send anything, and nothing of the original's address.
                 copy.ok(["remote", "remove", "origin"], cancel).await?;
                 copy.ok(["config", "core.longpaths", "true"], cancel).await?;
-                copy.ok(["switch", "--quiet", "--create", branch, base.as_str()], cancel).await?;
-                Ok::<(), ToolError>(())
+                match &base {
+                    Some(base) => {
+                        copy.ok(["switch", "--quiet", "--create", branch, base.as_str()], cancel).await?;
+                        Ok::<String, ToolError>(base.clone())
+                    }
+                    None => {
+                        copy.ok(["switch", "--quiet", "--orphan", branch], cancel).await?;
+                        let started = copy
+                            .run(
+                                [
+                                    "-c",
+                                    "user.name=Ranzip",
+                                    "-c",
+                                    "user.email=ranzip@localhost",
+                                    "-c",
+                                    "commit.gpgsign=false",
+                                    "commit",
+                                    "--allow-empty",
+                                    "--no-verify",
+                                    "--quiet",
+                                    "--file=-",
+                                ],
+                                Some(&format!("Start of {branch}")),
+                                cancel,
+                                LOCAL_TIMEOUT,
+                            )
+                            .await?;
+                        if !started.ok {
+                            return Err(failed(format!("The first commit of the copy failed: {}", started.stderr)));
+                        }
+                        Ok(copy.ok(["rev-parse", "HEAD"], cancel).await?.stdout.trim().to_string())
+                    }
+                }
             }
             .await
         }
         Err(e) => Err(e),
     };
-    if let Err(e) = made {
-        let _ = std::fs::remove_dir_all(&dir);
-        return Err(e);
-    }
+    let base = match made {
+        Ok(base) => base,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(e);
+        }
+    };
     Ok(WorkCopy { dir, branch: branch.to_string(), base, dirty })
 }
 
