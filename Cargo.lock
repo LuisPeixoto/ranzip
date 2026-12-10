@@ -5115,6 +5115,7 @@ dependencies = [
  "ranzip-store",
  "ranzip-tools",
  "ranzip-workflows",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",

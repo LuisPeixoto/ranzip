@@ -5,6 +5,7 @@
 //! inside the envelope and takes a person's questions, answers, pauses and wider envelopes. The coordinator's tools ([`tools`]) change
 //! only the record of the piece of work their run belongs to.
 
+pub mod calls;
 pub mod coordinator;
 pub mod report;
 pub mod runtime;
