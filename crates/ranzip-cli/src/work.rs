@@ -44,6 +44,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
         }
         WorkCommand::Calls(args) => calls_of(home, &tenant, printer, args).await,
         WorkCommand::Report(args) => report_of(home, &tenant, args).await,
+        WorkCommand::Problem(args) => problem_of(home, &tenant, printer, args).await,
         WorkCommand::Continue(args) => {
             let app = open_engine(home, &tenant, &args.model)?;
             if let Err(error) = app.hub.manager.start_all().await {
@@ -561,6 +562,30 @@ async fn calls_of(
         if lines.is_empty() {
             println!("No calls.");
         }
+    }
+    app.shutdown().await;
+    Ok(Exit::Done)
+}
+
+/// `ranzip work problem`: a finding from outside the work becomes an open problem the next round has to fix and prove.
+async fn problem_of(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: crate::cli::WorkProblemArgs,
+) -> Result<Exit, CliError> {
+    let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+    let number = app
+        .work
+        .report_problem(
+            args.id,
+            ranzip_core::NewProblem { text: args.text, severity: args.severity, owner: args.owner, cause: args.cause },
+        )
+        .await?;
+    if printer.json {
+        println!("{}", serde_json::json!({"problem": number}));
+    } else {
+        println!("Problem {number} is open. Go on with: ranzip work continue {} --wait", args.id);
     }
     app.shutdown().await;
     Ok(Exit::Done)

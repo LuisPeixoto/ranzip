@@ -1049,6 +1049,21 @@ impl WorkService {
         Ok(problem)
     }
 
+    /// A person, or a check made from outside the work, reports a problem it found in what the work made. It starts open, so the next
+    /// round has to deal with it and prove the fix: a work that ended is not finished while a finding like this is open.
+    pub async fn report_problem(&self, id: WorkId, new: ranzip_core::NewProblem) -> Result<u32> {
+        let now = self.now();
+        let text = new.text.clone();
+        let (_, number) = self
+            .update(id, |w| {
+                let round = w.rounds.last().map_or(0, |r| r.number);
+                w.record_problem(round, new.clone(), now)
+            })
+            .await?;
+        self.note(id, WorkEventKind::Problem, &text).await;
+        Ok(number)
+    }
+
     /// The coordinator changes a problem. A retest is a call id of this round: what it ran and how it ended is read from the record.
     pub async fn change_problem(
         &self,
