@@ -1,4 +1,4 @@
-//! The coordinator's own tools: `work.progress`, `work.ask`, `work.deliver` and `work.lesson`, and the ticker that keeps rounds moving.
+//! The coordinator's own tools: `work.progress`, `work.ask`, `work.deliver`, `work.lesson`, `work.organise` and `work.problem`, and the ticker that keeps rounds moving.
 //!
 //! They change one thing only, the record of the piece of work the run belongs to, found from the run at the top of its tree and never
 //! from what the model says. They need a right (`execute work:round`) that no access entry can name, so no agent is given them.
@@ -33,10 +33,11 @@ enum Op {
     Deliver,
     Lesson,
     Organise,
+    Problem,
 }
 
 impl Op {
-    const ALL: [Op; 5] = [Op::Progress, Op::Ask, Op::Deliver, Op::Lesson, Op::Organise];
+    const ALL: [Op; 6] = [Op::Progress, Op::Ask, Op::Deliver, Op::Lesson, Op::Organise, Op::Problem];
 
     fn id(self) -> &'static str {
         match self {
@@ -45,6 +46,7 @@ impl Op {
             Op::Deliver => "work.deliver",
             Op::Lesson => "work.lesson",
             Op::Organise => "work.organise",
+            Op::Problem => "work.problem",
         }
     }
 }
@@ -102,6 +104,19 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                         "responsibility": {"type": "string", "maxLength": 200}
                     }, "required": ["agent", "rank"], "additionalProperties": false}}}),
                     vec!["members"],
+                ),
+                Op::Problem => (
+                    "Keeps the problems this piece of work found, each with its life. `record` adds one (what it is, its severity, who has it, its cause if known) and gives its number. `update` changes one: its status (open, investigating, fixed, verified, wont_fix), owner, severity, cause or fix. A problem is `fixed` only with a fix said, and `verified` only when you give `retest_call`, the call id of an exec.run of this round that ran after the fix and exited 0: the platform reads what ran and how it ended from its own record. `wont_fix` needs its reason in the cause or the fix.",
+                    json!({"action": {"type": "string", "enum": ["record", "update"]},
+                           "id": {"type": "integer", "minimum": 1, "description": "The problem's number, for update."},
+                           "text": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "What the problem is, for record."},
+                           "severity": {"type": "string", "enum": ["critical", "high", "medium", "low"]},
+                           "owner": {"type": "string", "maxLength": 100, "description": "The agent that has it."},
+                           "status": {"type": "string", "enum": ["open", "investigating", "fixed", "verified", "wont_fix"]},
+                           "cause": {"type": "string", "maxLength": 2000},
+                           "fix": {"type": "string", "maxLength": 2000},
+                           "retest_call": {"type": "string", "maxLength": 200, "description": "The call id of the exec.run that proves the fix."}}),
+                    vec!["action"],
                 ),
             };
             let mut spec = ToolSpec::new(
@@ -231,6 +246,7 @@ impl Tool for WorkTool {
             Op::Deliver => &["summary", "evidence"],
             Op::Lesson => &["text", "scope"],
             Op::Organise => &["members"],
+            Op::Problem => &["action", "id", "text", "severity", "owner", "status", "cause", "fix", "retest_call"],
         };
         if let Some(unknown) = args.as_object().and_then(|o| o.keys().find(|k| !allowed.contains(&k.as_str()))) {
             return Err(failed(format!("`{unknown}` is not something {} takes.", self.op.id())));
@@ -262,6 +278,52 @@ impl Tool for WorkTool {
             Op::Organise => {
                 let count = service.organise(id, structure_of(&args)?).await.map_err(refuse)?;
                 Ok(json!({"members": count, "next": "It takes effect when the next round starts."}))
+            }
+            Op::Problem => {
+                let said = |key: &str| args.get(key).and_then(Value::as_str);
+                let parse = |key: &str| -> Result<Option<String>, ToolError> { Ok(said(key).map(str::to_string)) };
+                let severity =
+                    parse("severity")?.map(|v| v.parse::<ranzip_core::Severity>()).transpose().map_err(refuse)?;
+                match said("action") {
+                    Some("record") => {
+                        let number = service
+                            .record_problem(
+                                id,
+                                ranzip_core::NewProblem {
+                                    text: text("text"),
+                                    severity: severity.unwrap_or_default(),
+                                    owner: parse("owner")?,
+                                    cause: parse("cause")?,
+                                },
+                            )
+                            .await
+                            .map_err(refuse)?;
+                        Ok(json!({"problem": number, "status": "open"}))
+                    }
+                    Some("update") => {
+                        let number = args
+                            .get("id")
+                            .and_then(Value::as_u64)
+                            .and_then(|n| u32::try_from(n).ok())
+                            .ok_or_else(|| failed("`id` is the problem's number."))?;
+                        let status = parse("status")?
+                            .map(|v| v.parse::<ranzip_core::ProblemStatus>())
+                            .transpose()
+                            .map_err(refuse)?;
+                        let change = ranzip_core::ProblemChange {
+                            id: number,
+                            status,
+                            severity,
+                            owner: parse("owner")?,
+                            cause: parse("cause")?,
+                            fix: parse("fix")?,
+                            retest: None,
+                        };
+                        let now = service.change_problem(id, change, said("retest_call")).await.map_err(refuse)?;
+                        Ok(json!({"problem": number, "status": now.as_str()}))
+                    }
+                    _ => Err(failed("`action` is record or update.")),
+                }
             }
             Op::Lesson => {
                 let global = args.get("scope").and_then(Value::as_str) == Some("global");

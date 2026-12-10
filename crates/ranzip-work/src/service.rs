@@ -1039,6 +1039,41 @@ impl WorkService {
         Ok(count)
     }
 
+    /// The coordinator records a problem the work found. Returns its number.
+    pub async fn record_problem(&self, id: WorkId, new: ranzip_core::NewProblem) -> Result<u32> {
+        let (_, number) = self.running_round(id).await?;
+        let now = self.now();
+        let text = new.text.clone();
+        let (_, problem) = self.update(id, |w| w.record_problem(number, new.clone(), now)).await?;
+        self.note(id, WorkEventKind::Problem, &text).await;
+        Ok(problem)
+    }
+
+    /// The coordinator changes a problem. A retest is a call id of this round: what it ran and how it ended is read from the record.
+    pub async fn change_problem(
+        &self,
+        id: WorkId,
+        mut change: ranzip_core::ProblemChange,
+        retest_call: Option<&str>,
+    ) -> Result<ranzip_core::ProblemStatus> {
+        if let Some(call) = retest_call {
+            let (work, number) = self.running_round(id).await?;
+            let execution = work
+                .rounds
+                .iter()
+                .find(|r| r.number == number)
+                .and_then(|r| r.execution)
+                .ok_or_else(|| Error::InvalidInput("The round has no run.".into()))?;
+            let calls = self.calls_of(execution).await?;
+            change.retest = Some(proof_of_call(&calls, call)?);
+        }
+        let now = self.now();
+        let number = change.id;
+        let (_, status) = self.update(id, |w| w.change_problem(change.clone(), now)).await?;
+        self.note(id, WorkEventKind::Problem, &format!("Problem {number} is {}.", status.as_str())).await;
+        Ok(status)
+    }
+
     /// The coordinator asks a person. The question waits; when the round ends, the work waits for the answer.
     pub async fn ask_person(&self, id: WorkId, question: &str, options: &[String]) -> Result<u32> {
         let (_, number) = self.running_round(id).await?;
@@ -1075,31 +1110,7 @@ impl WorkService {
             if proof.iter().any(|e: &Evidence| &e.call_id == id) {
                 continue;
             }
-            let call = calls
-                .iter()
-                .find(|c| c.call_id.0 == *id)
-                .ok_or_else(|| Error::InvalidInput(format!("The call {id} is not one of this round's.")))?;
-            if call.tool != ranzip_core::EXEC_TOOL {
-                return Err(Error::InvalidInput(format!("The call {id} is not a command that ran.")));
-            }
-            if call.status != ToolCallStatus::Succeeded {
-                return Err(Error::InvalidInput(format!("The call {id} did not run.")));
-            }
-            let exit = call
-                .result
-                .as_ref()
-                .and_then(|r| r.get("exit_code"))
-                .and_then(Value::as_i64)
-                .and_then(|n| i32::try_from(n).ok())
-                .ok_or_else(|| {
-                    Error::InvalidInput(format!("The call {id} did not end by itself, so it proves nothing."))
-                })?;
-            proof.push(Evidence {
-                call_id: id.clone(),
-                command: ranzip_core::command_line(&call.arguments).unwrap_or_default(),
-                exit_code: exit,
-                at: call.finished_at.unwrap_or(call.requested_at),
-            });
+            proof.push(proof_of_call(&calls, id)?);
         }
         if work.kind == WorkKind::Software && !proof.iter().any(|e| e.exit_code == 0) {
             return Err(Error::InvalidInput(
@@ -1150,6 +1161,33 @@ impl WorkService {
             "delivered": work.deliverable.is_some(),
         })
     }
+}
+
+/// What a command that ran says, read from the record of the run: the call must be an `exec.run` of this round that ended by itself.
+fn proof_of_call(calls: &[ranzip_core::ToolCallRecord], id: &str) -> Result<Evidence> {
+    let call = calls
+        .iter()
+        .find(|c| c.call_id.0 == id)
+        .ok_or_else(|| Error::InvalidInput(format!("The call {id} is not one of this round's.")))?;
+    if call.tool != ranzip_core::EXEC_TOOL {
+        return Err(Error::InvalidInput(format!("The call {id} is not a command that ran.")));
+    }
+    if call.status != ToolCallStatus::Succeeded {
+        return Err(Error::InvalidInput(format!("The call {id} did not run.")));
+    }
+    let exit = call
+        .result
+        .as_ref()
+        .and_then(|r| r.get("exit_code"))
+        .and_then(Value::as_i64)
+        .and_then(|n| i32::try_from(n).ok())
+        .ok_or_else(|| Error::InvalidInput(format!("The call {id} did not end by itself, so it proves nothing.")))?;
+    Ok(Evidence {
+        call_id: id.to_string(),
+        command: ranzip_core::command_line(&call.arguments).unwrap_or_default(),
+        exit_code: exit,
+        at: call.finished_at.unwrap_or(call.requested_at),
+    })
 }
 
 /// What an arrangement changes, in words, and a refusal when it would give a member a class above the one it has.

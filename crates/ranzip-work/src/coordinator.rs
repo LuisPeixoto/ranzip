@@ -10,7 +10,8 @@ use ranzip_core::{Action, Grants, Permission, Work, WorkKind};
 pub const LABEL: &str = "work";
 
 /// The tools only the coordinator has.
-pub const TOOLS: [&str; 5] = ["work.progress", "work.ask", "work.deliver", "work.lesson", "work.organise"];
+pub const TOOLS: [&str; 6] =
+    ["work.progress", "work.ask", "work.deliver", "work.lesson", "work.organise", "work.problem"];
 
 /// Whether a tool is one of the coordinator's.
 pub fn is_work_tool(id: &str) -> bool {
@@ -34,6 +35,10 @@ to the agent that fits it. Ask agents that do not depend on each other in the sa
 hard and risky parts to the ones with more responsibility and the routine parts to the others. When the balance shows an agent with too \
 much, another with nothing, or a part nobody has, rearrange it with work.organise. It only arranges the agents the envelope names, and \
 it takes effect from the next round.
+- Record every problem found, by you or by an agent (a failing build or test, a bug, a flaw in security, a requirement left out), with work.problem: \
+its severity (critical, high, medium, low), the agent that has it and, when known, its cause. When it is fixed, say what fixed it; it is \
+verified only when you give the call id of an exec.run that ran after the fix and passed. Do not hand over with a critical or high problem \
+that is not verified, unless you say why in the problem and the summary.
 - Share what you learn with the others in the notebook (scratch.write), so nobody repeats an investigation.
 - Before you hand anything over, have another agent review what one agent made, and settle what they disagree about.
 - Run the checks that prove the goal was met (the tests, the build) with exec.run, and keep their call ids. If something fails, find out \
@@ -243,8 +248,27 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String]) -> String {
     }
     if !work.problems.is_empty() {
         out.push_str("PROBLEMS FOUND\n");
-        for p in work.problems.iter().rev().take(10).rev() {
-            out.push_str(&format!("- (round {}) {}\n", p.round, line(&p.text, 300)));
+        // Every problem still to be dealt with, and the last few that are closed.
+        let closed: Vec<_> = work.problems.iter().filter(|p| p.status.is_closed()).collect();
+        let shown = work
+            .problems
+            .iter()
+            .filter(|p| !p.status.is_closed())
+            .chain(closed.iter().skip(closed.len().saturating_sub(5)).copied());
+        for p in shown {
+            let mut said = format!("- #{} [{} · {}", p.id, p.severity.as_str(), p.status.as_str());
+            if let Some(owner) = &p.owner {
+                said.push_str(&format!(" · {}", line(owner, 60)));
+            }
+            said.push_str(&format!("] (round {}) {}", p.round, line(&p.text, 300)));
+            if let Some(cause) = &p.cause {
+                said.push_str(&format!(" — cause: {}", line(cause, 200)));
+            }
+            if let Some(fix) = &p.fix {
+                said.push_str(&format!(" — fix: {}", line(fix, 200)));
+            }
+            out.push_str(&said);
+            out.push('\n');
         }
         out.push('\n');
     }
