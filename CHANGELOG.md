@@ -5,6 +5,12 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **`exec.install`** ([ADR-0100](docs/adr/0100-installing-packages-inside-the-envelope.md)): adds npm packages of the public registry to a project and installs them, with no install scripts. A piece of work whose
+  envelope holds `exec:install:npm` runs it without asking at every call, so a new project can get its dependencies; the packages are checked as plain names and versions, and everything that points elsewhere asks a person.
+  `exec.fetch` is unchanged and still always asks.
+
 ### Fixed
 
 - A piece of work can start in a repository with no commit yet. The copy begins with an empty commit of its own and the branch is delivered as usual; before, a new

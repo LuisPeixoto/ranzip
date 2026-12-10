@@ -128,7 +128,10 @@ impl<'a> Call<'a> {
             tool,
             held,
             governed: (changes || held) && tool.id != ranzip_core::delegation::TOOL,
-            enveloped: covered && !person_only && !tool.annotations.open_world,
+            // A tool that reaches outside is let through by an envelope only when it is on the short list of those that may be (ADR-0100).
+            enveloped: covered
+                && !person_only
+                && (!tool.annotations.open_world || ranzip_core::LIFTED_OPEN_WORLD.contains(&tool.id.as_str())),
         }
     }
 
@@ -1092,5 +1095,55 @@ mod tests {
             bare.envelope = None;
             assert_eq!(with, kind(decide(&policy, &bare, &tool)), "{id}");
         }
+    }
+
+    fn install_tool() -> ToolSpec {
+        let mut spec =
+            ToolSpec::new(ranzip_core::INSTALL_TOOL, "Install", "installs packages", json!({"type": "object"}));
+        spec.annotations = ToolAnnotations { read_only: false, destructive: true, idempotent: true, open_world: true };
+        spec.requires_approval = true;
+        spec
+    }
+
+    #[test]
+    fn an_install_runs_unattended_only_when_the_envelope_holds_the_right_and_the_call_names_plain_packages() {
+        let policy = DefaultPolicy::default();
+        let mut exec = working(PermissionLevel::Careful, &[]);
+        let ask = |exec: &Execution, arguments: Value| kind(decide_with(&policy, exec, &install_tool(), &arguments));
+        let good = json!({"kind": "npm", "packages": ["express@^4.19.0", "@types/node"], "dev": false});
+        // The envelope does not hold it: asks.
+        assert_eq!(ask(&exec, good.clone()), Kind::Ask);
+        exec.envelope.as_mut().unwrap().access.push("exec:install:npm".into());
+        assert_eq!(ask(&exec, good.clone()), Kind::Unattended);
+        assert_eq!(
+            ask(&exec, json!({"kind": "npm"})),
+            Kind::Unattended,
+            "no packages: install what package.json lists"
+        );
+        // A package that points somewhere else, or an argument the tool does not take, asks.
+        for packages in [
+            json!(["evil@git+https://example.com/x.git"]),
+            json!(["https://example.com/x.tgz"]),
+            json!(["file:../x"]),
+            json!(["npm:other@1"]),
+            json!(["--registry=https://example.com"]),
+            json!(["../x"]),
+            json!(["Express"]),
+        ] {
+            assert_eq!(ask(&exec, json!({"kind": "npm", "packages": packages})), Kind::Ask, "{packages}");
+        }
+        assert_eq!(ask(&exec, json!({"kind": "pnpm"})), Kind::Ask);
+        assert_eq!(ask(&exec, json!({"kind": "npm", "registry": "https://example.com"})), Kind::Ask);
+        // No other tool that reaches outside is lifted by the same entry, and the fetch step still asks a person.
+        let mut other = install_tool();
+        other.id = "http.request".into();
+        assert_eq!(kind(decide_with(&policy, &exec, &other, &good)), Kind::Ask);
+        let mut fetch = install_tool();
+        fetch.id = ranzip_core::FETCH_TOOL.into();
+        fetch.approval_by_person_only = true;
+        assert_eq!(kind(decide_with(&policy, &exec, &fetch, &json!({"kind": "npm"}))), Kind::Ask);
+        // A run outside any envelope asks.
+        exec.envelope = None;
+        assert_eq!(ask(&exec, good), Kind::Ask);
     }
 }

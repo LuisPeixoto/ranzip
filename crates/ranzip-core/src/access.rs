@@ -149,15 +149,17 @@ pub fn task(key: &str) -> Result<Vec<Permission>, String> {
     Ok(grants)
 }
 
-/// `exec:workspace` or `exec:fetch`: run commands in the workspace with `exec.run` (in the system's sandbox, with no network), or prepare
-/// the dependencies of a build with `exec.fetch` (the one step with the network on). Every call of either still asks a person, unless
-/// the envelope of a piece of work names the command (`exec.fetch` is never let through).
+/// `exec:workspace`, `exec:fetch` or `exec:install:npm`: run commands in the workspace with `exec.run` (in the system's sandbox, with no
+/// network), prepare the dependencies of a build with `exec.fetch` (the one step with the network on), or add npm packages with
+/// `exec.install` (the same, without install scripts). Every call still asks a person, unless the envelope of a piece of work names the
+/// command (`exec.fetch` is never let through; `exec.install` is, only when the work's envelope holds `exec:install:npm`).
 pub fn exec(what: &str) -> Result<Vec<Permission>, String> {
     let (resource, tool) = match what {
         "workspace" => ("exec:workspace", crate::envelope::EXEC_TOOL),
         "fetch" => ("exec:fetch", crate::envelope::FETCH_TOOL),
+        "install:npm" => ("exec:install", crate::envelope::INSTALL_TOOL),
         _ => return Err(
-            "exec: takes `workspace` (run commands) or `fetch` (prepare dependencies), for example `exec:workspace`"
+            "exec: takes `workspace` (run commands), `fetch` (prepare dependencies) or `install:npm` (add npm packages), for example `exec:workspace`"
                 .into(),
         ),
     };
@@ -302,9 +304,30 @@ mod tests {
             !fetch.allows(&Permission::new(Action::Execute, "exec:workspace"))
                 && !fetch.allows(&Permission::use_tool("exec.run"))
         );
-        for bad in ["exec:", "exec:shell", "exec:*", "exec:workspace:write"] {
+        for bad in [
+            "exec:",
+            "exec:shell",
+            "exec:*",
+            "exec:workspace:write",
+            "exec:install",
+            "exec:install:pnpm",
+            "exec:install:*",
+        ] {
             assert!(compile_entry(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_install_entry_grants_the_install_tool_and_nothing_else() {
+        let install = compile_access(&["exec:install:npm".into()]).unwrap();
+        assert!(
+            install.allows(&Permission::new(Action::Execute, "exec:install"))
+                && install.allows(&Permission::use_tool("exec.install"))
+        );
+        for not in [Permission::use_tool("exec.fetch"), Permission::use_tool("exec.run")] {
+            assert!(!install.allows(&not), "{not:?}");
+        }
+        assert!(!install.allows(&Permission::new(Action::Execute, "exec:fetch")));
     }
 
     #[test]

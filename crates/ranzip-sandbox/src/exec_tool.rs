@@ -6,8 +6,9 @@
 //! (ADR-0093). Where the system cannot confine files and the network (Windows) a person must approve each call, and the approval card
 //! says so.
 //!
-//! `exec.fetch` is the one step with the network on: it prepares the dependencies of a build with a fixed command (`cargo fetch`,
+//! `exec.fetch` is the step with the network on: it prepares the dependencies of a build with a fixed command (`cargo fetch`,
 //! `npm ci --ignore-scripts`, …) so that the commands that follow can work offline. It always asks a person, and no envelope lifts it.
+//! `exec.install` is the same for adding npm packages to a new project; a work's envelope may lift it, and only it (ADR-0100).
 
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
@@ -493,39 +494,165 @@ impl Tool for FetchTool {
                 "{file} would make {kind} run something other than a fetch, so Ranzip does not fetch for this project. Prepare it by hand, or remove that."
             )));
         }
-        let _slot = gate().acquire().await.map_err(|_| failed("Commands cannot be run now."))?;
-        let config = self.config.clone();
-        let native = tokio::task::spawn_blocking({
-            let root = root.clone();
-            move || {
-                let native = confinement(&config, &root, true)?;
-                clear_settings(&native.own_dir);
-                Ok::<_, ToolError>(native)
-            }
-        })
-        .await
-        .map_err(|e| failed(format!("The command could not be prepared: {e}")))??;
-        let spec = CommandSpec {
-            program: words[0].to_string(),
-            args: words[1..].iter().map(|w| w.to_string()).collect(),
+        networked(
+            &self.config,
+            ctx,
+            &root,
             cwd,
-            env: environment(&native, false),
-            timeout: Duration::from_secs(MAX_SECONDS),
-            max_output: DEFAULT_OUTPUT_BYTES,
-            allow_unconfined: true,
-        };
-        let outcome = tokio::select! {
-            _ = ctx.cancel.cancelled() => return Err(failed("Cancelled.")),
-            outcome = native.run(spec) => outcome.map_err(|e| failed(e.0))?,
-        };
-        sanitize(&root);
-        Ok(ran(&outcome, ctx))
+            words[0].to_string(),
+            words[1..].iter().map(|w| w.to_string()).collect(),
+        )
+        .await
     }
 }
 
-/// `exec.run` and `exec.fetch`.
+/// Run one program with the network on, in the confinement of the copy: the shared body of the two tools that reach the network.
+async fn networked(
+    config: &ExecConfig,
+    ctx: &ToolContext,
+    root: &Path,
+    cwd: PathBuf,
+    program: String,
+    args: Vec<String>,
+) -> Result<Value, ToolError> {
+    let _slot = gate().acquire().await.map_err(|_| failed("Commands cannot be run now."))?;
+    let config = config.clone();
+    let native = tokio::task::spawn_blocking({
+        let root = root.to_path_buf();
+        move || {
+            let native = confinement(&config, &root, true)?;
+            clear_settings(&native.own_dir);
+            Ok::<_, ToolError>(native)
+        }
+    })
+    .await
+    .map_err(|e| failed(format!("The command could not be prepared: {e}")))??;
+    let spec = CommandSpec {
+        program,
+        args,
+        cwd,
+        env: environment(&native, false),
+        timeout: Duration::from_secs(MAX_SECONDS),
+        max_output: DEFAULT_OUTPUT_BYTES,
+        allow_unconfined: true,
+    };
+    let outcome = tokio::select! {
+        _ = ctx.cancel.cancelled() => return Err(failed("Cancelled.")),
+        outcome = native.run(spec) => outcome.map_err(|e| failed(e.0))?,
+    };
+    sanitize(root);
+    Ok(ran(&outcome, ctx))
+}
+
+/// Settings of an npm project that would send an install somewhere else than the public registry, or give it credentials, or change how
+/// it reaches the network. `exec.install` does not run for such a project: a person can prepare it by hand.
+fn risky_install_file(cwd: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(cwd.join(".npmrc")).ok()?;
+    let words = [
+        "script-shell",
+        "node-options",
+        "git=",
+        "registry",
+        "proxy",
+        "cafile",
+        "ca=",
+        "strict-ssl",
+        "_auth",
+        "prefix",
+        "globalconfig",
+        "userconfig",
+        "//",
+    ];
+    words.iter().any(|w| text.contains(w)).then(|| ".npmrc".to_string())
+}
+
+/// The command `exec.install` runs: fixed but for the packages, which are checked names and versions. The registry is named here so no
+/// setting of the project or of the environment chooses another, and install scripts never run.
+fn install_command(request: &ranzip_core::envelope::InstallRequest) -> Vec<String> {
+    let mut words: Vec<String> =
+        ["npm", "install", "--ignore-scripts", "--no-audit", "--no-fund", "--registry=https://registry.npmjs.org/"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+    if request.dev {
+        words.push("--save-dev".into());
+    }
+    words.extend(request.packages.iter().cloned());
+    words
+}
+
+/// The `exec.install` tool.
+pub struct InstallTool {
+    config: ExecConfig,
+    spec: ToolSpec,
+}
+
+impl InstallTool {
+    /// A new tool.
+    pub fn new(config: ExecConfig) -> Self {
+        let schema = json!({
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["npm"], "description": "The package manager: npm"},
+                "packages": {"type": "array", "maxItems": ranzip_core::envelope::MAX_INSTALL_PACKAGES, "items": {"type": "string", "maxLength": 300}, "description": "Packages of the public registry as `name` or `name@version` (for example `express@^4.19.0`); leave out to install what package.json lists and make the lock file when there is none"},
+                "dev": {"type": "boolean", "description": "Add them as development dependencies"},
+                "cwd": {"type": "string", "maxLength": 512, "description": "The folder of the project in the workspace (the top of it if left out)"}
+            },
+            "required": ["kind"],
+            "additionalProperties": false
+        });
+        let mut spec = ToolSpec::new(
+            ranzip_core::INSTALL_TOOL,
+            "Install npm packages",
+            "Adds packages of the public npm registry to the project (package.json and the lock file) and installs them, with the network on and no install scripts, so that exec.run can then build and test without the network. A person approves each call unless the work's envelope holds exec:install:npm.",
+            schema,
+        );
+        spec.source = ToolSource::Sandbox;
+        spec.timeout_ms = (MAX_SECONDS + 60) * 1000;
+        spec.max_output_bytes = 192 * 1024;
+        spec.requires_approval = true;
+        spec.annotations = ToolAnnotations { read_only: false, destructive: true, idempotent: true, open_world: true };
+        spec.required_permissions = vec![Permission::new(Action::Execute, "exec:install")];
+        Self { config, spec }
+    }
+}
+
+#[async_trait]
+impl Tool for InstallTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    fn describe_call(&self, args: &Value) -> Option<String> {
+        let request = ranzip_core::envelope::install_request(args).ok()?;
+        Some(format!(
+            "Install with “{}”. It uses the network, and no install scripts run.{}",
+            shown_line(&install_command(&request)),
+            caution()
+        ))
+    }
+
+    async fn call(&self, ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
+        let request = ranzip_core::envelope::install_request(&args).map_err(failed)?;
+        let root = workspace_of(ctx)?;
+        let cwd = inside(&root, &request.cwd)?;
+        if let Some(file) = risky_install_file(&cwd) {
+            return Err(failed(format!(
+                "{file} would send npm to another registry or change how it reaches the network, so Ranzip does not install for this project. Prepare it by hand, or remove that."
+            )));
+        }
+        let words = install_command(&request);
+        networked(&self.config, ctx, &root, cwd, words[0].clone(), words[1..].to_vec()).await
+    }
+}
+
+/// `exec.run`, `exec.fetch` and `exec.install`.
 pub fn exec_tools(config: ExecConfig) -> Vec<Arc<dyn Tool>> {
-    vec![Arc::new(RunTool::new(config.clone())), Arc::new(FetchTool::new(config))]
+    vec![
+        Arc::new(RunTool::new(config.clone())),
+        Arc::new(FetchTool::new(config.clone())),
+        Arc::new(InstallTool::new(config)),
+    ]
 }
 
 #[cfg(all(test, unix))]
@@ -727,7 +854,7 @@ mod tests {
         assert_eq!(run.spec().id, ranzip_core::EXEC_TOOL);
         assert_eq!(fetch.spec().id, ranzip_core::FETCH_TOOL);
         let ids: Vec<String> = exec_tools(rig.config).iter().map(|t| t.spec().id.clone()).collect();
-        assert_eq!(ids, ["exec.run", "exec.fetch"]);
+        assert_eq!(ids, ["exec.run", "exec.fetch", "exec.install"]);
     }
 
     #[tokio::test]
@@ -874,5 +1001,69 @@ mod tests {
         clear_settings(&state);
         assert!(!state.join(".npmrc").exists() && !state.join("cargo/config.toml").exists());
         assert!(fetch_command("pnpm").unwrap().contains(&"--ignore-pnpmfile"));
+    }
+
+    #[test]
+    fn the_install_command_is_fixed_but_for_the_packages_and_never_runs_install_scripts_or_asks_another_registry() {
+        let request = ranzip_core::envelope::install_request(
+            &json!({"kind": "npm", "packages": ["express@^4.19.0", "@types/node"], "dev": true}),
+        )
+        .unwrap();
+        let words = install_command(&request);
+        assert_eq!(
+            words,
+            [
+                "npm",
+                "install",
+                "--ignore-scripts",
+                "--no-audit",
+                "--no-fund",
+                "--registry=https://registry.npmjs.org/",
+                "--save-dev",
+                "express@^4.19.0",
+                "@types/node"
+            ]
+        );
+        let plain = install_command(&ranzip_core::envelope::install_request(&json!({"kind": "npm"})).unwrap());
+        assert!(!plain.contains(&"--save-dev".to_string()) && plain.len() == 6);
+    }
+
+    #[tokio::test]
+    async fn the_install_tool_refuses_what_is_not_a_plain_package_and_a_project_that_changes_where_npm_goes_before_any_network_is_used()
+     {
+        let rig = rig();
+        let tool = InstallTool::new(rig.config.clone());
+        let c = ctx(&rig.root);
+        assert_eq!(tool.spec().id, ranzip_core::INSTALL_TOOL);
+        // Asks like any call that reaches outside, but a person is not the only one who may answer, so an envelope can lift it.
+        assert!(
+            tool.spec().requires_approval && !tool.spec().approval_by_person_only && tool.spec().annotations.open_world
+        );
+        for bad in [
+            json!({"kind": "npm", "packages": ["git+https://example.com/x.git"]}),
+            json!({"kind": "npm", "packages": ["--registry=https://example.com"]}),
+            json!({"kind": "npm", "packages": ["x"], "args": ["--evil"]}),
+            json!({"kind": "pnpm"}),
+            json!({}),
+            json!({"kind": "npm", "cwd": ".."}),
+            json!({"kind": "npm", "cwd": ".git"}),
+        ] {
+            assert!(tool.call(&c, bad.clone()).await.is_err(), "{bad}");
+        }
+        for (file, body) in [
+            (".npmrc", "registry=https://example.com/\n"),
+            (".npmrc", "@scope:registry=https://example.com/\n"),
+            (".npmrc", "//example.com/:_authToken=abc\n"),
+            (".npmrc", "proxy=http://example.com\n"),
+            (".npmrc", "script-shell=/tmp/evil\n"),
+        ] {
+            std::fs::write(rig.root.join(file), body).unwrap();
+            let why = message(tool.call(&c, json!({"kind": "npm", "packages": ["express"]})).await);
+            assert!(why.contains(file) && why.contains("does not install"), "{body}: {why}");
+            std::fs::remove_file(rig.root.join(file)).unwrap();
+        }
+        let said = tool.describe_call(&json!({"kind": "npm", "packages": ["express"]})).unwrap();
+        assert!(said.contains("npm install --ignore-scripts") && said.contains("no install scripts run"), "{said}");
+        assert!(tool.describe_call(&json!({"kind": "npm", "packages": ["file:../x"]})).is_none());
     }
 }

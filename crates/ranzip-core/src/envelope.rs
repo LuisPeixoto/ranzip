@@ -48,6 +48,11 @@ pub const MAX_DISK_MB: u32 = 100_000;
 pub const EXEC_TOOL: &str = "exec.run";
 /// The tool that prepares the dependencies of a build with the network on. It reaches outside the computer, so it always asks.
 pub const FETCH_TOOL: &str = "exec.fetch";
+/// The tool that adds named packages to a project and installs them, with the network on and no install scripts (ADR-0100). It is the one
+/// tool that reaches the network and that an envelope may lift, and only for an ecosystem the person approved with the work.
+pub const INSTALL_TOOL: &str = "exec.install";
+/// The access entry that lets a work install npm packages without asking each time. Nothing else lifts [`INSTALL_TOOL`].
+pub const INSTALL_NPM_ACCESS: &str = "exec:install:npm";
 
 /// The tools an envelope may let run without asking a person, when the call is otherwise inside it. A tool that is not here asks as it
 /// always did, so a tool added later is held until someone decides it belongs. A pattern ending in `*` is a prefix.
@@ -55,6 +60,7 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "workspace.write",
     "workspace.edit",
     EXEC_TOOL,
+    INSTALL_TOOL,
     "git.branch",
     "git.commit",
     "code.run",
@@ -71,6 +77,10 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "work.lesson",
     "work.organise",
 ];
+
+/// The tools that reach the network and that an envelope may nevertheless lift, when [`Envelope::covers_call`] says the very call is
+/// inside it. Every other tool that reaches outside asks, whatever the envelope says.
+pub const LIFTED_OPEN_WORLD: &[&str] = &[INSTALL_TOOL];
 
 /// The tools an envelope never lets run without asking, whatever the tool says about itself: everything that sends something out of the
 /// computer or changes what lives elsewhere, a person's own say, and the way to reach the network. A pattern ending in `*` is a prefix.
@@ -108,6 +118,116 @@ pub fn command_line(arguments: &Value) -> Option<Vec<String>> {
         Some(_) => return None,
     };
     Some(std::iter::once(program).chain(rest).collect())
+}
+
+/// The most packages one call of [`INSTALL_TOOL`] names.
+pub const MAX_INSTALL_PACKAGES: usize = 32;
+
+/// What a call of [`INSTALL_TOOL`] asks for, checked: the packages are named by the registry's own names and plain versions, so nothing
+/// that points somewhere else (an address, a path, a git repository, another name) gets through.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstallRequest {
+    /// The package manager. Only `npm` for now.
+    pub kind: String,
+    /// The packages as `name` or `name@version`, in the order given.
+    pub packages: Vec<String>,
+    /// Whether they are development dependencies.
+    pub dev: bool,
+    /// The folder of the project in the workspace, relative to its top.
+    pub cwd: String,
+}
+
+/// A package name as the npm registry has it: lowercase, with an optional `@scope/`.
+fn npm_name(name: &str) -> bool {
+    fn part(text: &str) -> bool {
+        let mut chars = text.chars();
+        chars.next().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | '.'))
+    }
+    if name.len() > 214 {
+        return false;
+    }
+    match name.strip_prefix('@') {
+        Some(scoped) => scoped.split_once('/').is_some_and(|(scope, rest)| part(scope) && part(rest)),
+        None => part(name),
+    }
+}
+
+/// A version, range or tag as plain characters: `1.2.3`, `^1.2`, `~2`, `>=1 <3`, `latest`. Never a place.
+fn npm_version(version: &str) -> bool {
+    !version.is_empty()
+        && version.len() <= 64
+        && version
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '^' | '~' | '>' | '<' | '=' | '*'))
+        && version.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-' | '^' | '~' | '>' | '<' | '=' | '|' | ' ' | '*')
+        })
+}
+
+/// One package as `name` or `name@version`, or why it is refused.
+fn npm_package(spec: &str) -> Result<(), String> {
+    let (name, version) = match spec.strip_prefix('@') {
+        Some(rest) => match rest.split_once('@') {
+            Some((scoped, version)) => (format!("@{scoped}"), Some(version)),
+            None => (spec.to_string(), None),
+        },
+        None => match spec.split_once('@') {
+            Some((name, version)) => (name.to_string(), Some(version)),
+            None => (spec.to_string(), None),
+        },
+    };
+    if !npm_name(&name) {
+        return Err(format!(
+            "“{spec}” is not the name of a package from the registry (an address, a path, a git repository or another name is refused)"
+        ));
+    }
+    if let Some(version) = version
+        && !npm_version(version)
+    {
+        return Err(format!("“{spec}” does not have a plain version or range after the @"));
+    }
+    Ok(())
+}
+
+/// Read and check the arguments of a call of [`INSTALL_TOOL`].
+pub fn install_request(arguments: &Value) -> Result<InstallRequest, String> {
+    let object = arguments.as_object().ok_or("the arguments are not an object")?;
+    if let Some(unknown) = object.keys().find(|k| !matches!(k.as_str(), "kind" | "packages" | "dev" | "cwd")) {
+        return Err(format!("`{unknown}` is not something exec.install takes"));
+    }
+    let kind = object.get("kind").and_then(Value::as_str).unwrap_or_default();
+    if kind != "npm" {
+        return Err("`kind` is npm: that is the only package manager exec.install knows".into());
+    }
+    let packages = match object.get("packages") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => {
+            if items.len() > MAX_INSTALL_PACKAGES {
+                return Err(format!("name at most {MAX_INSTALL_PACKAGES} packages in a call"));
+            }
+            let mut list = Vec::with_capacity(items.len());
+            for item in items {
+                let spec = item.as_str().ok_or("`packages` is a list of text")?;
+                npm_package(spec)?;
+                list.push(spec.to_string());
+            }
+            list
+        }
+        Some(_) => return Err("`packages` is a list of text".into()),
+    };
+    let dev = match object.get("dev") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err("`dev` is true or false".into()),
+    };
+    let cwd = match object.get("cwd") {
+        None | Some(Value::Null) => ".".to_string(),
+        Some(Value::String(s)) if s.len() <= 512 && !s.contains('\0') => s.clone(),
+        Some(_) => return Err("`cwd` is text".into()),
+    };
+    Ok(InstallRequest { kind: kind.to_string(), packages, dev, cwd })
 }
 
 /// The families of access an envelope may hold. Everything that reaches outside the computer, or that a command could use to write
@@ -555,6 +675,9 @@ impl Envelope {
         if tool_id == EXEC_TOOL {
             return command_line(arguments).is_some_and(|argv| self.allows_command(&argv));
         }
+        if tool_id == INSTALL_TOOL {
+            return self.access.iter().any(|a| a == INSTALL_NPM_ACCESS) && install_request(arguments).is_ok();
+        }
         true
     }
 
@@ -917,5 +1040,70 @@ mod tests {
         ] {
             assert_eq!(command_line(&bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn an_install_names_packages_of_the_registry_and_never_a_place() {
+        let ok = |v: Value| install_request(&v).unwrap_or_else(|e| panic!("{v}: {e}"));
+        let got = ok(
+            json!({"kind": "npm", "packages": ["express", "express@4.19.2", "@types/node@^20", "left-pad@>=1 <2", "x@latest"], "dev": true, "cwd": "api"}),
+        );
+        assert_eq!((got.packages.len(), got.dev, got.cwd.as_str()), (5, true, "api"));
+        assert_eq!(ok(json!({"kind": "npm"})).cwd, ".");
+        for bad in [
+            json!({"kind": "npm", "packages": ["git+https://example.com/x.git"]}),
+            json!({"kind": "npm", "packages": ["x@git+ssh://example.com/x.git"]}),
+            json!({"kind": "npm", "packages": ["https://example.com/x.tgz"]}),
+            json!({"kind": "npm", "packages": ["x@https://example.com/x.tgz"]}),
+            json!({"kind": "npm", "packages": ["file:../x"]}),
+            json!({"kind": "npm", "packages": ["x@file:../x"]}),
+            json!({"kind": "npm", "packages": ["link:../x"]}),
+            json!({"kind": "npm", "packages": ["npm:other@1"]}),
+            json!({"kind": "npm", "packages": ["x@npm:other@1"]}),
+            json!({"kind": "npm", "packages": ["github:user/repo"]}),
+            json!({"kind": "npm", "packages": ["user/repo"]}),
+            json!({"kind": "npm", "packages": ["../x"]}),
+            json!({"kind": "npm", "packages": ["/abs/path"]}),
+            json!({"kind": "npm", "packages": ["-g"]}),
+            json!({"kind": "npm", "packages": ["--registry=https://example.com"]}),
+            json!({"kind": "npm", "packages": ["x y"]}),
+            json!({"kind": "npm", "packages": ["Express"]}),
+            json!({"kind": "npm", "packages": [""]}),
+            json!({"kind": "npm", "packages": ["x@"]}),
+            json!({"kind": "npm", "packages": [7]}),
+            json!({"kind": "npm", "packages": "express"}),
+            json!({"kind": "npm", "packages": ["x"], "dev": "yes"}),
+            json!({"kind": "npm", "registry": "https://example.com"}),
+            json!({"kind": "pnpm"}),
+            json!({"kind": "cargo"}),
+            json!({}),
+            json!("npm"),
+            json!({"kind": "npm", "cwd": 3}),
+        ] {
+            assert!(install_request(&bad).is_err(), "{bad} must be refused");
+        }
+        let many: Vec<String> = (0..=MAX_INSTALL_PACKAGES).map(|i| format!("pkg{i}")).collect();
+        assert!(install_request(&json!({"kind": "npm", "packages": many})).is_err());
+    }
+
+    #[test]
+    fn an_install_is_lifted_only_by_the_envelope_that_holds_the_right_and_the_fetch_never_is() {
+        let with = Envelope { access: vec!["read:*".into(), INSTALL_NPM_ACCESS.into()], ..good() };
+        assert_eq!(with.validate(), Ok(()));
+        let call = json!({"kind": "npm", "packages": ["express@^4"]});
+        assert!(with.covers_call(INSTALL_TOOL, &call));
+        assert!(!good().covers_call(INSTALL_TOOL, &call), "an envelope without the right does not lift it");
+        assert!(
+            !with.covers_call(INSTALL_TOOL, &json!({"kind": "npm", "packages": ["git+https://example.com/x.git"]}))
+        );
+        assert!(!with.covers_call(INSTALL_TOOL, &json!({"kind": "pnpm"})));
+        assert!(!with.covers_call(FETCH_TOOL, &json!({"kind": "npm"})), "the fetch step always asks");
+        assert!(LIFTED_OPEN_WORLD.contains(&INSTALL_TOOL) && !LIFTED_OPEN_WORLD.contains(&FETCH_TOOL));
+        assert!(!NEVER_UNATTENDED.contains(&INSTALL_TOOL));
+        // The right is part of the envelope a person approves, so it changes the hash.
+        assert_ne!(with.hash(), Envelope { access: vec!["read:*".into()], ..good() }.hash());
+        let granted = with.grants().unwrap();
+        assert!(granted.allows(&crate::permission::Permission::use_tool(INSTALL_TOOL)));
+        assert!(!good().grants().unwrap().allows(&crate::permission::Permission::use_tool(INSTALL_TOOL)));
     }
 }
