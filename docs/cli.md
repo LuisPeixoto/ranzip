@@ -108,6 +108,7 @@ keep it going.
 | `ranzip work diff <ID> [FILE]` | The files it changed, or the patch of one. |
 | `ranzip work calls <ID> [--failed]` | The calls the work made to models, oldest first: each answer with the model and provider that gave it, its tokens and cost; each retry and why; each run that failed. `--failed` keeps only the retries and failures. Read from the events of the runs. |
 | `ranzip work report <ID> [--out FILE]` | The report of the work in Markdown, made only from records: goal, organisation, rounds, problems and how each ended, the commands that proved it, cost by agent, model and provider, tries and escalations, and the journal. |
+| `ranzip work problem <ID> "<TEXT>" [--severity S] [--owner AGENT] [--cause TEXT]` | Report a problem found in what the work made (by a person, or by a check made from outside). It starts open; `work continue` gives it to the next round, which has to fix it and prove the fix with a command that ended with exit code 0. |
 | `ranzip work deliver <ID>` | Adds its branch to your repository as a new branch, after showing what was handed over and what proved it. Nothing is merged or pushed. **Needs you at a terminal.** |
 | `ranzip work discard <ID>` | Deletes the copy of the repository and what builds made there; the record stays. **Needs you at a terminal.** |
 

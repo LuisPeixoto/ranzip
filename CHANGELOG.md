@@ -7,6 +7,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- `ranzip work problem`: report a problem found from outside a work (a person, or a check run in a real browser). It starts open and the next round has to fix it and prove it; before, a finished work could not be told about a defect.
 - `ranzip work calls <ID> [--failed]`: the history of the calls a work made to models, with retries and failures, read from the events of its runs.
 - `ranzip work report <ID> [--out FILE]`: the report of a piece of work in Markdown, made only from records (goal, organisation, rounds, problems, proof, cost by agent, model and provider, tries and escalations, journal).
 - **Problems with a life** ([ADR-0101](docs/adr/0101-problems-with-a-life.md)): the coordinator of a work records problems with `work.problem`, each with a severity, an owner, a cause, a fix and a

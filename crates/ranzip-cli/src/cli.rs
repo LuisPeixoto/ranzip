@@ -2304,6 +2304,8 @@ pub enum WorkCommand {
     Calls(WorkCallsArgs),
     /// Write the report of the work, made only from records: goal, organisation, rounds, problems, proof, cost by agent, model and provider, tries and journal.
     Report(WorkReportArgs),
+    /// Report a problem found in what the work made, so the next round has to fix it and prove it. It goes on with `work continue`.
+    Problem(WorkProblemArgs),
     /// Add the work's branch to your repository, after reading what it handed over. Needs you at a terminal.
     Deliver(WorkIdArg),
     /// Delete the copy of the repository and what a build made there. Needs you at a terminal.
@@ -2325,6 +2327,24 @@ pub struct WorkCallsArgs {
     /// Only the retries and the failures.
     #[arg(long)]
     pub failed: bool,
+}
+
+/// Options for `work problem`.
+#[derive(Debug, Args)]
+pub struct WorkProblemArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// What is wrong, how to see it and what it breaks.
+    pub text: String,
+    /// How much it matters: critical, high, medium or low.
+    #[arg(long, default_value = "high")]
+    pub severity: ranzip_core::Severity,
+    /// The agent that should fix it.
+    #[arg(long)]
+    pub owner: Option<String>,
+    /// Why it happened, when known.
+    #[arg(long)]
+    pub cause: Option<String>,
 }
 
 /// Options for `work report`.

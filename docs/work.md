@@ -87,6 +87,10 @@ so is not enough ([ADR-0101](adr/0101-problems-with-a-life.md)). `ranzip work sh
 `ranzip work calls <ID>` lists what the work asked of models and what came back, from the events of every run of every round: each answer (the model and provider that answered, tokens, cost, how it ended),
 each retry with the reason the provider gave, and each run that ended in a failure. The ledger counts what was spent; this is the history, so a call that failed and cost nothing is there too.
 
+`ranzip work problem <ID> "<text>" --severity high` reports a problem found from outside the work, for example by running what it made in a real browser. It starts **open** and the next round is told about it with the others,
+so a work that ended is not finished while it is open. It is taken to `fixed` and `verified` the usual way, with a retest that the platform reads from the record. Reporting does not widen anything the work may do, so it needs no terminal;
+going on with the work is `work continue`.
+
 ## The report
 
 `ranzip work report <ID>` writes the story of a piece of work as Markdown (`--out FILE` keeps it): the goal and how it was to be tested, who did what and with which model, the rounds, the problems
