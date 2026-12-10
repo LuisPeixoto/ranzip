@@ -47,8 +47,9 @@ const ALSO_READS: [&str; 2] = ["memory.search", "knowledge.search"];
 /// The longest the name of a screen, and what is open on it.
 const SCREEN: usize = 40;
 const SUBJECT: usize = 200;
-/// The longest one answer may work, and one model call may take, in milliseconds.
-const ACTIVE_MS: u64 = 600_000;
+/// The longest one answer may work, and one model call may take, in milliseconds. Writing a plan of dozens of steps with a slow
+/// model takes minutes for each attempt the checks send back, so a ten minute ceiling stopped real plans before they were proposed.
+const ACTIVE_MS: u64 = 1_800_000;
 const MODEL_MS: u64 = 180_000;
 
 const INSTRUCTIONS: &str = "\
