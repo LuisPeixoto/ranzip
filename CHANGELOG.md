@@ -13,6 +13,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- A delegated task whose model is gone, or that the provider kept limiting or failing through every retry, is tried again on the next class like a task a
+  stronger model could do better (`Failure.unavailable`, ADR-0098). Before, a rate-limited free model ended the activity. A wrong key, a refusal and an invalid request still stop it.
 - A piece of work can start in a repository with no commit yet. The copy begins with an empty commit of its own and the branch is delivered as usual; before, a new
   project had to be given a first commit by hand.
 - `ranzip work continue --wait` no longer waits for ever when a round is waiting for an approval. It says who asked for what and how to answer, and exits 3, which

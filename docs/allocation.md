@@ -95,10 +95,13 @@ When a delegated task fails in a way a stronger model can change, Ranzip tries i
 
 - an answer that its check rejected too many times (`validation`);
 - a tool that failed in a way the model could not work around (`tool`);
-- running out of steps or of tool calls (`limit_exceeded` for iterations or tool calls).
+- running out of steps or of tool calls (`limit_exceeded` for iterations or tool calls);
+- a model that could not be reached: it does not exist any more (`not found`), or the provider kept failing or limiting it through every retry
+  (a rate limit, an overload). The next class holds other models, so the task is not lost to one model's outage. The new attempt is told the reason
+  like any other.
 
-It **never** escalates for an outage or a provider error, an internal error, a person refusing something, running out of cost, tokens or time, or a
-cancel. It escalates only a task whose model allocation chose. A model you named is left alone.
+It **never** escalates for a refusal of the provider, a wrong key or an invalid request (another model would be refused the same), an internal error,
+a person refusing something, running out of cost, tokens or time, or a cancel. It escalates only a task whose model allocation chose. A model you named is left alone.
 
 The new attempt is a new child, made by the same planner as the first one, so its permissions, models and limits are narrowed from the parent
 again. It is not a copy of the failed child. It is given:
