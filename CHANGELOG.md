@@ -7,6 +7,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- `ranzip work continue --wait` no longer waits for ever when a round is waiting for an approval. It says who asked for what and how to answer, and exits 3, which
+  also frees the data folder that `ranzip approve` needs. `WorkService::pending_approvals` gives the same list to other programs.
 - A provider that needs a key and has none no longer offers its models to allocation. Before, a task whose class the policy did not list could be given a
   built-in cloud model with no key and fail with an authentication error. A person who names such a model still gets that error, which says what is missing.
 

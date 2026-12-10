@@ -101,7 +101,7 @@ keep it going.
 |---|---|
 | `ranzip work list [--open] [--conversation ID]` | Work, newest first, with state, rounds and money spent. |
 | `ranzip work show <ID>` | Where it stands, what it spent and what is left, the envelope, its organisation (each agent's rank, class of model and who it reports to), rounds, activities, problems, questions and what it handed over. What a model wrote is shown on one line. |
-| `ranzip work continue <ID> [--wait] [--model M]` | Goes on from where it stopped, also after a pause, a stop or a failure. `--wait` keeps the rounds moving here until it is over or needs you (exit 0 done, 1 failed, 3 waiting for you, 4 stopped, 5 paused). |
+| `ranzip work continue <ID> [--wait] [--model M]` | Goes on from where it stopped, also after a pause, a stop or a failure. `--wait` keeps the rounds moving here until it is over or needs you (exit 0 done, 1 failed, 3 waiting for you, 4 stopped, 5 paused). When a round waits for an approval (a command outside the envelope, say) it prints who asked for what and the `ranzip approve` line to answer, and exits 3, so the data folder is free for the answer; then `work continue --wait` again. |
 | `ranzip work pause <ID>` and `ranzip work stop <ID>` | End the round that is going. A stop keeps the copy. |
 | `ranzip work extend <ID> --envelope FILE [--wait]` | Widens the envelope from a JSON file, after showing the one it has and the one it would have. **Needs you at a terminal**; no `--yes`. |
 | `ranzip work answer <ID> <QUESTION> "<TEXT>"` | Answers a question the work asked, after showing it. **Needs you at a terminal**; no `--yes`. |
