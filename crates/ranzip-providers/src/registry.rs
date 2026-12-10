@@ -244,7 +244,9 @@ pub fn build_router_with(
             ProviderKind::Sim => continue,
         };
         let local = instance.is_local();
-        entries.push(ProviderEntry { config: instance, gateway, local, discover });
+        // A keychain that cannot be read does not hide the provider: the call will say why it failed.
+        let missing_key = instance.kind.needs_key() && !local && matches!(secrets.present(&instance.name), Ok(false));
+        entries.push(ProviderEntry { config: instance, gateway, local, discover, missing_key });
     }
     if let Some(sim) = sim {
         entries.push(ProviderEntry {
@@ -252,6 +254,7 @@ pub fn build_router_with(
             gateway: sim,
             local: true,
             discover: None,
+            missing_key: false,
         });
     }
     let mut router = Router::new(entries, config.clone(), (*catalog).clone()).local_only(local_only);
