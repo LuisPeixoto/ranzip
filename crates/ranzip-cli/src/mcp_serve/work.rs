@@ -101,7 +101,17 @@ fn described(work: &Work) -> Value {
         .iter()
         .map(|d| json!({"id": d.id, "hash": d.hash, "question": one_line(&d.question, MAX_TEXT), "options": d.options.iter().map(|o| one_line(o, 120)).collect::<Vec<_>>()}))
         .collect::<Vec<_>>());
-    out["problems"] = json!(work.problems.iter().map(|p| json!(one_line(&p.text, MAX_TEXT))).collect::<Vec<_>>());
+    out["problems"] = json!(work
+        .problems
+        .iter()
+        .map(|p| json!({
+            "id": p.id, "round": p.round, "severity": p.severity.as_str(), "status": p.status.as_str(),
+            "owner": p.owner, "text": one_line(&p.text, MAX_TEXT),
+            "cause": p.cause.as_ref().map(|c| one_line(c, MAX_TEXT)),
+            "fix": p.fix.as_ref().map(|f| one_line(f, MAX_TEXT)),
+            "retest": p.retest.as_ref().map(|e| json!({"command": one_line(&e.command.join(" "), 200), "exit_code": e.exit_code})),
+        }))
+        .collect::<Vec<_>>());
     out["handed_over"] = json!(work.deliverable.as_ref().map(|d| json!({
         "summary": one_line(&d.summary, MAX_TEXT * 2),
         "files_changed": d.files_changed, "added": d.added, "removed": d.removed,

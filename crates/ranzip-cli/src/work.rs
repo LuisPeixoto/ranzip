@@ -461,7 +461,17 @@ fn text(work: &Work) -> String {
         let _ = writeln!(out, "  [{:?}] {}", a.status, shorten(&one_line(&a.title), 120));
     }
     for p in &work.problems {
-        let _ = writeln!(out, "  problem (round {}): {}", p.round, shorten(&one_line(&p.text), 160));
+        let who = p.owner.as_deref().map(|o| format!(" · {o}")).unwrap_or_default();
+        let proof = p.retest.as_ref().map(|e| format!(" · retest exit {}", e.exit_code)).unwrap_or_default();
+        let _ = writeln!(
+            out,
+            "  problem #{} [{} · {}{who}{proof}] (round {}): {}",
+            p.id,
+            p.severity.as_str(),
+            p.status.as_str(),
+            p.round,
+            shorten(&one_line(&p.text), 160)
+        );
     }
     for d in work.open_decisions() {
         let _ = writeln!(out, "  QUESTION {}: {}", d.id, shorten(&one_line(&d.question), 200));
