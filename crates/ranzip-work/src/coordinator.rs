@@ -9,6 +9,11 @@ use ranzip_core::{Action, Grants, Permission, Work, WorkKind};
 /// The label of the runs of the coordinator, and the key of the metadata that names the piece of work.
 pub const LABEL: &str = "work";
 
+/// How many of the last rounds are told in full in the record, and how long a summary is then and before.
+const RECENT_ROUNDS: usize = 3;
+const RECENT_SUMMARY: usize = 4_000;
+const OLD_SUMMARY: usize = 600;
+
 /// The tools only the coordinator has.
 pub const TOOLS: [&str; 6] =
     ["work.progress", "work.ask", "work.deliver", "work.lesson", "work.organise", "work.problem"];
@@ -39,7 +44,9 @@ it takes effect from the next round.
 its severity (critical, high, medium, low), the agent that has it and, when known, its cause. When it is fixed, say what fixed it; it is \
 verified only when you give the call id of an exec.run that ran after the fix and passed. Do not hand over with a critical or high problem \
 that is not verified, unless you say why in the problem and the summary.
-- Share what you learn with the others in the notebook (scratch.write), so nobody repeats an investigation.
+- Share what you learn with the others in the notebook (scratch.write), so nobody repeats an investigation. The notebook lasts one round: what the next \
+rounds must know (the architecture, the decisions and why, the plan, how to run and test) goes in the repository, in docs/, where it is kept and \
+reviewed with the code.
 - Before you hand anything over, have another agent review what one agent made, and settle what they disagree about.
 - Run the checks that prove the goal was met (the tests, the build) with exec.run, and keep their call ids. If something fails, find out \
 why and fix it; do not hand over what does not pass. If a command is not allowed, work.ask the person.
@@ -210,9 +217,12 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String]) -> String {
     let earlier: Vec<_> = work.rounds.iter().filter(|r| r.number < number).collect();
     if !earlier.is_empty() {
         out.push_str("EARLIER ROUNDS\n");
-        for round in earlier {
+        // The last rounds are told in full, since a round starts from what the one before decided; the older ones in short, so a long
+        // build does not fill the record with its own history.
+        let recent_from = earlier.len().saturating_sub(RECENT_ROUNDS);
+        for (n, round) in earlier.into_iter().enumerate() {
             let how = match (&round.summary, &round.failure) {
-                (Some(summary), _) => line(summary, 1200),
+                (Some(summary), _) => line(summary, if n >= recent_from { RECENT_SUMMARY } else { OLD_SUMMARY }),
                 (None, Some(why)) => format!("failed: {}", line(why, 600)),
                 (None, None) => "no summary".into(),
             };
@@ -417,6 +427,35 @@ mod tests {
             assert!(second.contains(must), "{must} in:\n{second}");
         }
         assert!(!second.contains("first round"));
+
+        // The last rounds are told at length, the older ones in short.
+        let mut long = work(&["read:*"], &[]);
+        for n in 1..=5u32 {
+            long.begin_round(Timestamp(i64::from(n) * 10)).unwrap();
+            long.finish_round(
+                n,
+                ranzip_core::RoundOutcome {
+                    state: ranzip_core::RoundState::Done,
+                    cost_micros: 1,
+                    active_ms: 1,
+                    summary: Some(format!("R{n} {}", "x".repeat(5_000))),
+                    failure: None,
+                    progress: true,
+                },
+                Timestamp(i64::from(n) * 10 + 1),
+            )
+            .unwrap();
+        }
+        let sixth = prompt(&long, 6, &[]);
+        let length_of = |n: u32| {
+            sixth
+                .lines()
+                .find(|l| l.starts_with(&format!("- round {n} ")))
+                .map(|l| l.chars().filter(|c| *c == 'x').count())
+                .unwrap_or(0)
+        };
+        assert_eq!((length_of(1), length_of(2)), (OLD_SUMMARY - 3, OLD_SUMMARY - 3));
+        assert_eq!((length_of(3), length_of(5)), (RECENT_SUMMARY - 3, RECENT_SUMMARY - 3));
         // Text that came from outside, with line breaks and a section title in it, cannot start a section of its own.
         let mut forged = work(&["read:*"], &[]);
         forged.begin_round(Timestamp(2)).unwrap();
