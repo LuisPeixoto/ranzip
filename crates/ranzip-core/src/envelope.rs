@@ -407,6 +407,56 @@ pub struct Envelope {
     pub hosts: Vec<String>,
     /// The most disk the copy of the repository and what a build makes may use, in megabytes.
     pub disk_mb: u32,
+    /// What happens to a call the envelope does not allow on its own (ADR-0102). Chosen by the person who approves the work.
+    ///
+    /// Left out of the record when it is the default, so the hash an earlier envelope was approved with does not change.
+    #[serde(default, skip_serializing_if = "PermissionMode::is_default")]
+    pub permissions: PermissionMode,
+}
+
+/// What happens, inside a piece of work, to a call that would need somebody's yes (ADR-0102). The person chooses it once, with the
+/// envelope; whatever the mode, nothing goes past the envelope's grants, its money and time, the copy of the repository and the
+/// operating system's confinement.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionMode {
+    /// Every such call waits for a person.
+    Manual,
+    /// The agent at the top of the work (its coordinator) approves it, refuses it, or hands it to a person. It may approve only calls
+    /// that stay inside the copy of the repository; a tool that reaches outside, or one only a person may approve, goes to a person.
+    #[default]
+    Automatic,
+    /// Nobody is asked: every agent of the work may use everything the envelope grants, without approvals. A tool only a person may
+    /// approve is refused, since nobody is asked.
+    Bypass,
+}
+
+impl PermissionMode {
+    /// Whether this is the mode an envelope has when none was chosen.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The word for it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::Automatic => "automatic",
+            Self::Bypass => "bypass",
+        }
+    }
+}
+
+impl std::str::FromStr for PermissionMode {
+    type Err = String;
+    fn from_str(text: &str) -> std::result::Result<Self, String> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "manual" => Ok(Self::Manual),
+            "automatic" | "auto" => Ok(Self::Automatic),
+            "bypass" | "ignore" => Ok(Self::Bypass),
+            other => Err(format!("“{other}” is not a permission mode: manual, automatic or bypass.")),
+        }
+    }
 }
 
 /// The name of a program as it is compared: lowercase, without a folder and without `.exe`, `.cmd` or `.bat`.
@@ -700,6 +750,19 @@ impl Envelope {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_mode_is_part_of_what_a_person_approves_and_the_default_leaves_the_old_hash_alone() {
+        let old = r#"{"max_cost_micros":1,"max_active_minutes":1,"max_rounds":1,"max_agents":1,"agents":[],"access":[],"commands":[],"hosts":[],"disk_mb":1}"#;
+        let base: Envelope = serde_json::from_str(old).unwrap();
+        // Written back, an envelope with the default mode has no new field: what was approved before still hashes the same.
+        assert!(!serde_json::to_string(&base).unwrap().contains("permissions"));
+        let manual = Envelope { permissions: PermissionMode::Manual, ..base.clone() };
+        let bypass = Envelope { permissions: PermissionMode::Bypass, ..base.clone() };
+        assert_ne!(base.hash(), manual.hash(), "changing the mode is a change of what was approved");
+        assert_ne!(manual.hash(), bypass.hash());
+        assert!(serde_json::to_string(&bypass).unwrap().contains(r#""permissions":"bypass""#));
+    }
+
     use super::*;
     use crate::permission::{Action, Permission};
 
@@ -714,6 +777,7 @@ mod tests {
             commands: vec![vec!["cargo".into(), "test".into()], vec!["npm".into(), "test".into()], vec!["node".into()]],
             hosts: vec!["docs.rs".into()],
             disk_mb: 4096,
+            permissions: Default::default(),
         }
     }
 

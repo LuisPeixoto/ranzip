@@ -9,7 +9,7 @@ use ranzip_core::{Envelope, ExecutionEngine, TenantId, Work, WorkFilter, WorkId,
 use serde_json::json;
 
 use crate::app::{App, CliError, open_engine};
-use crate::cli::{ModelArgs, WorkCommand, WorkExtendArgs, WorkListArgs};
+use crate::cli::{ModelArgs, WorkCommand, WorkExtendArgs, WorkListArgs, WorkModeArgs};
 use crate::follow::{Exit, Printer, ask as yes_or_no, decider};
 use crate::render::{on_terminal, shorten, visible};
 
@@ -44,6 +44,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
         }
         WorkCommand::Calls(args) => calls_of(home, &tenant, printer, args).await,
         WorkCommand::Report(args) => report_of(home, &tenant, args).await,
+        WorkCommand::Mode(args) => mode_of(home, tenant, printer, args).await,
         WorkCommand::Problem(args) => problem_of(home, &tenant, printer, args).await,
         WorkCommand::Continue(args) => {
             let app = open_engine(home, &tenant, &args.model)?;
@@ -297,6 +298,40 @@ async fn extend(home: &Path, tenant: TenantId, printer: Printer, args: WorkExten
     Ok(Exit::Done)
 }
 
+/// `ranzip work mode`: change only what happens to a call the envelope does not allow. The person reads the change and says yes.
+async fn mode_of(home: &Path, tenant: TenantId, printer: Printer, args: WorkModeArgs) -> Result<Exit, CliError> {
+    require_person("Changing who decides the calls of a work needs you at a terminal, so that you read it first.")?;
+    let app = open_engine(home, &tenant, &args.model)?;
+    let work = app.work.get(args.id).await?;
+    let mut envelope = work.envelope.clone();
+    envelope.permissions = args.mode;
+    eprintln!("“{}” has now: {}.", one_line(&work.title), work.envelope.permissions.as_str());
+    eprintln!("It would have: {}. {}", args.mode.as_str(), mode_meaning(args.mode));
+    if !yes_or_no("Change it? It applies from the next round.".into()).await {
+        eprintln!("Nothing was changed.");
+        app.shutdown().await;
+        return Ok(Exit::Waiting);
+    }
+    let work = app.work.extend(args.id, envelope, &decider()).await?;
+    say(printer, &work, &format!("The work now runs in {} mode.", args.mode.as_str()));
+    if args.wait {
+        let exit = wait(&app, args.id, printer).await?;
+        app.shutdown().await;
+        return Ok(exit);
+    }
+    app.shutdown().await;
+    Ok(Exit::Done)
+}
+
+fn mode_meaning(mode: ranzip_core::PermissionMode) -> &'static str {
+    use ranzip_core::PermissionMode::*;
+    match mode {
+        Manual => "Every call that needs a yes waits for you.",
+        Automatic => "The coordinator decides those calls and hands you only what it must.",
+        Bypass => "Nobody is asked: every agent may use everything the envelope grants.",
+    }
+}
+
 /// Keep the rounds moving until the work needs somebody or is over.
 async fn wait(app: &App, id: WorkId, printer: Printer) -> Result<Exit, CliError> {
     let mut seen = (0usize, String::new());
@@ -314,8 +349,8 @@ async fn wait(app: &App, id: WorkId, printer: Printer) -> Result<Exit, CliError>
             return Ok(report(&work, printer));
         }
         // A round that waits for a person's approval cannot go on by itself, and this program holds the data folder the answer needs:
-        // say what to answer and let go.
-        let pending = app.work.pending_approvals(id).await?;
+        // say what to answer and let go. In automatic mode only what the coordinator handed to a person counts.
+        let pending = app.work.approvals_for_person(id).await?;
         if !pending.is_empty() {
             return Ok(report_approvals(&work, &pending, printer));
         }
@@ -393,12 +428,13 @@ fn envelope_text(e: &Envelope) -> String {
     let list = |items: &[String]| if items.is_empty() { "none".to_string() } else { items.join(", ") };
     let commands: Vec<String> = e.commands.iter().map(|c| c.join(" ")).collect();
     format!(
-        "  money {} · {} min · {} rounds · {} agents at once · {} MB\n  agents: {}\n  access: {}\n  commands: {}\n  web hosts: {}\n",
+        "  money {} · {} min · {} rounds · {} agents at once · {} MB\n  permissions: {}\n  agents: {}\n  access: {}\n  commands: {}\n  web hosts: {}\n",
         money(e.max_cost_micros),
         e.max_active_minutes,
         e.max_rounds,
         e.max_agents,
         e.disk_mb,
+        e.permissions.as_str(),
         list(&e.agents),
         list(&e.access),
         list(&commands),

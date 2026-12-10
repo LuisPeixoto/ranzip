@@ -758,6 +758,7 @@ fn envelope(agents: &[&str], max_agents: u32) -> ranzip_core::Envelope {
         commands: vec![],
         hosts: vec![],
         disk_mb: 1024,
+        permissions: Default::default(),
     }
 }
 

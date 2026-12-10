@@ -972,6 +972,7 @@ fn seed_work(home: &Home, conversation: &str) -> ranzip_core::WorkId {
             commands: vec![],
             hosts: vec![],
             disk_mb: 256,
+            permissions: Default::default(),
         };
         let new = NewWork {
             tenant: TenantId::local(),

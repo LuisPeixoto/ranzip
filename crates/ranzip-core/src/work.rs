@@ -26,6 +26,8 @@ pub const MAX_ACTIVITIES: usize = 100;
 pub const MAX_DECISIONS: usize = 100;
 /// The most problems it keeps.
 pub const MAX_PROBLEMS: usize = 100;
+/// The most decisions of the coordinator a work keeps; the oldest go first.
+pub const MAX_JUDGEMENTS: usize = 500;
 /// The most times its envelope is changed.
 pub const MAX_EXTENSIONS: usize = 50;
 /// The most success criteria.
@@ -512,6 +514,12 @@ pub struct Work {
     /// chosen, not what anyone may do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structure: Option<crate::allocation::Structure>,
+    /// What the coordinator decided about calls that needed a yes, in automatic mode (ADR-0102). The newest are kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub judgements: Vec<Judgement>,
+    /// What deciding them cost, all of it: it counts against the envelope like a round.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub judging_cost_micros: u64,
     /// When it was made.
     pub created_at: Timestamp,
     /// When it last changed.
@@ -541,6 +549,51 @@ pub struct NewWork {
     pub envelope: Envelope,
     /// Who approved it.
     pub approved_by: String,
+}
+
+/// What the coordinator decided about a call that needed a yes (ADR-0102).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// It may run.
+    Approve,
+    /// It is refused, with the reason the agent reads.
+    Deny,
+    /// A person decides it.
+    Person,
+}
+
+impl Verdict {
+    /// The word for it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Approve => "approve",
+            Self::Deny => "deny",
+            Self::Person => "person",
+        }
+    }
+}
+
+/// One decision of the coordinator about one approval.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Judgement {
+    /// The approval it decided.
+    pub approval: String,
+    /// The agent that asked, when it was an agent.
+    #[serde(default)]
+    pub agent: Option<String>,
+    /// The tool it asked for.
+    pub tool: String,
+    /// What was decided.
+    pub verdict: Verdict,
+    /// Why.
+    pub reason: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// A limit of the envelope that is spent.
@@ -648,10 +701,28 @@ impl Work {
             problems: Vec::new(),
             deliverable: None,
             structure: None,
+            judgements: Vec::new(),
+            judging_cost_micros: 0,
             created_at: now,
             updated_at: now,
             revision: 0,
         })
+    }
+
+    /// What the coordinator decided about this approval, if it did.
+    pub fn judgement(&self, approval: &str) -> Option<&Judgement> {
+        self.judgements.iter().rev().find(|j| j.approval == approval)
+    }
+
+    /// Keep a decision of the coordinator and what it cost. The reason is cut to a length; the oldest decisions go first when full.
+    pub fn record_judgement(&mut self, mut judgement: Judgement, cost_micros: u64, now: Timestamp) {
+        judgement.reason = judgement.reason.chars().take(MAX_TEXT).collect();
+        if self.judgements.len() >= MAX_JUDGEMENTS {
+            self.judgements.remove(0);
+        }
+        self.judgements.push(judgement);
+        self.judging_cost_micros = self.judging_cost_micros.saturating_add(cost_micros);
+        self.updated_at = now;
     }
 
     /// Whether the envelope still hashes to what was approved: a record whose envelope was edited is not trusted.
@@ -661,7 +732,12 @@ impl Work {
 
     /// What has been spent so far: money, time in milliseconds, and rounds.
     pub fn spent(&self) -> (u64, u64, u32) {
-        let cost = self.rounds.iter().map(|r| r.cost_micros).fold(0u64, u64::saturating_add);
+        let cost = self
+            .rounds
+            .iter()
+            .map(|r| r.cost_micros)
+            .fold(0u64, u64::saturating_add)
+            .saturating_add(self.judging_cost_micros);
         let time = self.rounds.iter().map(|r| r.active_ms).fold(0u64, u64::saturating_add);
         (cost, time, self.rounds.len() as u32)
     }
@@ -1190,6 +1266,7 @@ mod tests {
             commands: vec![vec!["cargo".into(), "test".into()]],
             hosts: vec![],
             disk_mb: 1024,
+            permissions: Default::default(),
         }
     }
 

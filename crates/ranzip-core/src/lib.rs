@@ -79,7 +79,7 @@ pub use delegation::{
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use envelope::{
     EXEC_TOOL, Envelope, FETCH_TOOL, INSTALL_TOOL, LIFTED_BY_ENVELOPE, LIFTED_OPEN_WORLD, NEVER_UNATTENDED,
-    command_line,
+    PermissionMode, command_line,
 };
 pub use error::{Error, Result};
 pub use estimate::{EstimateBasis, EstimateInput, MAX_SAMPLES, MIN_SAMPLES, RunEstimate, RunSample, estimate_run};
@@ -155,9 +155,9 @@ pub use tool::{
     ToolSpec,
 };
 pub use work::{
-    Activity, ActivityStatus, Decision, Evidence, Extension, NewProblem, NewWork, Problem, ProblemChange,
-    ProblemStatus, Remaining, Round, RoundOutcome, RoundState, Severity, Spent, Work, WorkDeliverable, WorkEvent,
-    WorkEventKind, WorkFilter, WorkKind, WorkStatus, WorkStore, Workspace,
+    Activity, ActivityStatus, Decision, Evidence, Extension, Judgement, NewProblem, NewWork, Problem, ProblemChange,
+    ProblemStatus, Remaining, Round, RoundOutcome, RoundState, Severity, Spent, Verdict, Work, WorkDeliverable,
+    WorkEvent, WorkEventKind, WorkFilter, WorkKind, WorkStatus, WorkStore, Workspace,
 };
 pub use workflow::{
     Ask, BudgetPeriod, CodeHost, Confirm, Confirmation, Day, Edge, EventOn, Fired, MAX_ACTIVE_STEPS, MAX_CHAIN,

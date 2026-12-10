@@ -7,6 +7,7 @@
 
 pub mod calls;
 pub mod coordinator;
+pub mod judge;
 pub mod report;
 pub mod runtime;
 pub mod service;
