@@ -186,7 +186,8 @@ pub fn model_allowed(patterns: &[String], provider: Option<&str>, model: &str) -
 pub fn shared_models(own: &[String], above: &[String]) -> Vec<String> {
     let any = |list: &[String]| list.is_empty() || list.iter().any(|p| p == "*");
     if any(above) {
-        return own.to_vec();
+        // Both allow any model: say so, so that an empty list is never read as "none in common".
+        return if own.is_empty() { vec!["*".to_string()] } else { own.to_vec() };
     }
     if any(own) {
         return above.to_vec();
@@ -1300,6 +1301,9 @@ mod tests {
         assert_eq!(shared_models(&p(&["openai/a"]), &p(&["openai/*"])), p(&["openai/a"]));
         assert_eq!(shared_models(&p(&["demo"]), &p(&["sim/*"])), p(&["sim/demo"]));
         assert!(shared_models(&p(&["openai/*"]), &p(&["anthropic/*"])).is_empty(), "nothing in common");
+        // Two lists that both allow any model share any model, not none.
+        assert_eq!(shared_models(&p(&[]), &p(&["*"])), p(&["*"]));
+        assert_eq!(shared_models(&p(&[]), &p(&[])), p(&["*"]));
     }
 
     #[test]

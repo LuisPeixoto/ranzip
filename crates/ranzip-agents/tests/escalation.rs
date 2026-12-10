@@ -440,3 +440,19 @@ async fn a_task_whose_model_is_gone_or_stays_rate_limited_moves_to_the_next_clas
     assert!(!kids[0].failure.as_ref().unwrap().unavailable);
     assert_eq!(kids[0].state, S::Failed);
 }
+
+#[tokio::test]
+async fn a_lead_and_a_worker_that_both_allow_any_model_still_get_a_model_of_their_class() {
+    // Neither list names a model: both allow any. Allocation must still choose, not give up as if they shared none.
+    let w = world(&[], 50_000).await;
+    let ladder = Ladder::new(ModelClass::Economy, 2);
+    w.planner.set_allocator(Some(ladder.clone()));
+    let done = w.run("LEAD find it").await;
+    let kids = w.children(done.id).await;
+    assert!(!kids.is_empty(), "the lead delegated");
+    assert_eq!(
+        kids[0].request.model, "small/x",
+        "the first try is on the class the policy chose, not the agent's own model"
+    );
+    assert_eq!(kids[0].request.metadata.get("alloc.class").map(String::as_str), Some("economy"));
+}
