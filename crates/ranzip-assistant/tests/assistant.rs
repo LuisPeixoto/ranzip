@@ -187,6 +187,8 @@ async fn the_run_is_the_person_s_bounded_and_in_a_conversation_of_the_assistant(
     new.validate().unwrap();
     assert_eq!(new.request.prompt, "What is waiting for me?");
     assert_eq!((new.limits.max_iterations, new.limits.max_cost_micros), (7, Some(250_000)));
+    // A plan of dozens of steps, written by a slow model that has to correct it, needs more than ten minutes.
+    assert_eq!(new.limits.max_active_ms, 1_800_000);
     assert_eq!(new.grants, assistant_grants());
     assert!(new.agent.is_none() && new.workspace.is_none() && new.parent.is_none());
     assert!(new.conversation.as_ref().unwrap().as_str().starts_with("assistant-"));
