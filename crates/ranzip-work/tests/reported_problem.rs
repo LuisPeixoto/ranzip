@@ -38,3 +38,35 @@ async fn a_problem_reported_from_outside_is_open_and_the_next_round_is_told_abou
     assert!(refused.is_err());
     assert_eq!(w.service.get(work.id).await.unwrap().problems.len(), 1);
 }
+
+#[tokio::test]
+async fn a_work_is_not_handed_over_while_a_critical_or_high_problem_stands_but_a_low_one_does_not_stop_it() {
+    use ranzip_core::PermissionMode;
+    // A manual work whose coordinator waits for an answer keeps its round running.
+    let w = world(vec![Turn::call("exec.run", serde_json::json!({"program": "pwd", "args": []}))]).await;
+    let mut asked = request(&w);
+    asked.envelope.permissions = PermissionMode::Manual;
+    let work = w.service.create(asked).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let low = w
+        .service
+        .report_problem(
+            work.id,
+            NewProblem { text: "A typo.".into(), severity: Severity::Low, owner: None, cause: None },
+        )
+        .await
+        .unwrap();
+    let high = w
+        .service
+        .report_problem(
+            work.id,
+            NewProblem { text: "Login fails.".into(), severity: Severity::High, owner: None, cause: None },
+        )
+        .await
+        .unwrap();
+    let refused = w.service.hand_over(work.id, "All done.", &[]).await.unwrap_err().to_string();
+    assert!(refused.contains(&format!("#{high} (high, open)")), "{refused}");
+    assert!(!refused.contains(&format!("#{low} ")), "a low problem is not in the way: {refused}");
+    assert!(w.service.get(work.id).await.unwrap().deliverable.is_none(), "nothing was handed over");
+    w.service.stop(work.id).await.unwrap();
+}

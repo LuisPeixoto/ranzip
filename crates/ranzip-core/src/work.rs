@@ -1113,6 +1113,17 @@ impl Work {
         Ok(())
     }
 
+    /// The problems that stand in the way of handing the work over: a critical or high one that is still open, being looked at, or
+    /// fixed but not yet proved. A problem is out of the way when a command proved its fix, or when it was left as it is on purpose
+    /// with the reason said.
+    pub fn problems_in_the_way(&self) -> Vec<&Problem> {
+        self.problems
+            .iter()
+            .filter(|p| matches!(p.severity, Severity::Critical | Severity::High))
+            .filter(|p| !matches!(p.status, ProblemStatus::Verified | ProblemStatus::WontFix))
+            .collect()
+    }
+
     /// Keep what the work hands over. A deliverable has a summary, and no more proof than [`MAX_EVIDENCE`].
     pub fn set_deliverable(&mut self, mut deliverable: WorkDeliverable, now: Timestamp) -> Result<()> {
         deliverable.summary = text("The summary", &deliverable.summary, MAX_SUMMARY)?;

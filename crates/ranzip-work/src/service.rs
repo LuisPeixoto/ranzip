@@ -1300,6 +1300,17 @@ impl WorkService {
             .find(|r| r.number == number)
             .and_then(|r| r.execution)
             .ok_or_else(|| Error::InvalidInput("The round has no run.".into()))?;
+        let in_the_way = work.problems_in_the_way();
+        if !in_the_way.is_empty() {
+            let list: Vec<String> = in_the_way
+                .iter()
+                .map(|p| format!("#{} ({}, {})", p.id, p.severity.as_str(), p.status.as_str()))
+                .collect();
+            return Err(Error::InvalidInput(format!(
+                "The work cannot be handed over with these problems still standing: {}. Prove each fix with a command that ran after it (work.problem update with retest_call), or leave it as it is on purpose (wont_fix, with the reason), then hand the work over.",
+                list.join(", ")
+            )));
+        }
         let evidence = self.evidence(&work, execution, call_ids).await?;
         let now = self.now();
         let deliverable = WorkDeliverable {
