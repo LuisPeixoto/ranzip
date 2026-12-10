@@ -68,6 +68,12 @@ copy and what builds made there and keeps the record.
 A round may propose a **lesson** (a command that works, a decision). It waits in **Memory** for your say and is used nowhere until you approve it; approved lessons are offered to later work on the
 same repository, with their age.
 
+## Problems
+
+The coordinator keeps the problems the work finds with `work.problem`: each has a number, a severity (critical, high, medium, low), an owner, a status (open, investigating,
+fixed, verified, wont_fix), a cause, a fix and a retest. A problem is **verified** only by a command of the round that ran after the fix and exited 0; Ranzip reads that from its own record, so saying
+so is not enough ([ADR-0101](adr/0101-problems-with-a-life.md)). `ranzip work show` lists them, and so do the assistant and MCP.
+
 ## Limits
 
 - On Windows the sandbox cannot limit files or the network, so a command there always asks you.
