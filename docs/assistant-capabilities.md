@@ -187,7 +187,7 @@ A goal done in rounds by a coordinator and the agents of an envelope, in a copy 
 
 | Operation | What it does | Asks you again |
 | --- | --- | --- |
-| `start_work` | Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking. It may also arrange the agents (`structure`: rank, class and who reports to whom for agents of the envelope); left out, it is derived from the organisation. | Always |
+| `start_work` | Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking, and `permissions`: what happens to a call outside it (`manual`: a person decides every one; `automatic`, the default: the coordinator at the top decides and hands a person only what it must; `bypass`: nobody is asked, every agent may use all the envelope grants). Ask the person which one they want when they have not said. It may also arrange the agents (`structure`: rank, class and who reports to whom for agents of the envelope); left out, it is derived from the organisation. | Always |
 | `continue_work` | Goes on with a piece of work that was paused, stopped or ended, from where it stopped, inside the envelope it has. | No |
 | `extend_work` | Gives a piece of work a wider envelope. It applies from the next round. | Always |
 | `stop_work` | Stops a piece of work. What it did stays in its copy, to be read or continued. | No |

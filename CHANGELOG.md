@@ -7,6 +7,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- Permission modes of a work ([ADR-0102](docs/adr/0102-permission-modes-of-a-work.md)): `manual` (a person decides every call the envelope does not allow), `automatic` (the default: the coordinator at the top decides, approving only what stays inside the copy of the repository, and hands a person the rest) and `bypass` (nobody is asked; every agent of the work may use all the envelope grants). Chosen with the envelope, changed with `ranzip work mode`; the mode is part of what the person approves. The coordinator's decisions and their cost are kept with the work.
 - `ranzip work problem`: report a problem found from outside a work (a person, or a check run in a real browser). It starts open and the next round has to fix it and prove it; before, a finished work could not be told about a defect.
 - `ranzip work calls <ID> [--failed]`: the history of the calls a work made to models, with retries and failures, read from the events of its runs.
 - `ranzip work report <ID> [--out FILE]`: the report of a piece of work in Markdown, made only from records (goal, organisation, rounds, problems, proof, cost by agent, model and provider, tries and escalations, journal).
@@ -20,8 +21,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 - The class an allocation policy sets for each rank is now used when neither the agent nor the run that delegates names a list of models. Two lists that both meant "any model" were taken as sharing none, so allocation gave up and every agent of a work ran on the default model (the strongest), whatever its rank.
 - An agent given `read:PATTERN` or `write:PATTERN` can now use the file tools on those files. Before, the entry granted the files but not the `workspace.*` tools, so agents a plan made with `read:*` and `write:*` could not read or change a single file and the coordinator did all the work.
-- A work no longer waits for a person after it was approved. A call that is outside its envelope (a command it does not list, a tool only a person may approve) is refused at once with the reason, so the agent goes on another way or
-  asks with `work.ask`; before, one such call stopped the whole work until someone answered it at a terminal.
+- A work no longer stops for a person on every call its envelope does not name: that is now decided by its permission mode (see Added).
 - A round of a long build is told what the last three rounds decided in full (4,000 characters each, from 1,200) and the older ones in short, and the coordinator is told to keep what later rounds must know in `docs/` of the repository, because the shared notebook lasts one round.
 - The assistant may work 30 minutes on one answer instead of 10. A plan of dozens of steps, written by a slow model and sent back by the checks, did not fit in ten.
 - A delegated task whose model is gone, or that the provider kept limiting or failing through every retry, is tried again on the next class like a task a
