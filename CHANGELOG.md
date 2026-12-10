@@ -18,6 +18,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- An agent given `read:PATTERN` or `write:PATTERN` can now use the file tools on those files. Before, the entry granted the files but not the `workspace.*` tools, so agents a plan made with `read:*` and `write:*` could not read or change a single file and the coordinator did all the work.
 - A work no longer waits for a person after it was approved. A call that is outside its envelope (a command it does not list, a tool only a person may approve) is refused at once with the reason, so the agent goes on another way or
   asks with `work.ask`; before, one such call stopped the whole work until someone answered it at a terminal.
 - A round of a long build is told what the last three rounds decided in full (4,000 characters each, from 1,200) and the older ones in short, and the coordinator is told to keep what later rounds must know in `docs/` of the repository, because the shared notebook lasts one round.
