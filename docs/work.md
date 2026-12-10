@@ -38,6 +38,8 @@ repository, the operating system's confinement, or `work deliver`, which only yo
 (`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. An interpreter may be named (`node`) so that it runs the files of the
 project, never with code on the command line (`node -e`).
 
+The agents a work delegates to each get at least 120 steps, whatever the coordinator has left; their money share, the time, the tool calls and the 32 sub-runs of the work still bound them.
+
 ## What happens
 
 1. For a repository, Ranzip makes **a copy** (a clone, on a branch of its own, from the last commit; your uncommitted changes are not in it) and never touches your folder.

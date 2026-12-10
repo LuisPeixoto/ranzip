@@ -19,6 +19,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- An agent a work delegates to no longer gets only the steps its coordinator had left: a coordinator that delegated late (at step 180 of 200) gave a reviewer or a fixer 20 steps, and the task died half done. Inside a work every member gets at least 120 steps; the money share, the time, the tool calls and the 32 descendants of the work still bound it.
 - The class an allocation policy sets for each rank is now used when neither the agent nor the run that delegates names a list of models. Two lists that both meant "any model" were taken as sharing none, so allocation gave up and every agent of a work ran on the default model (the strongest), whatever its rank.
 - An agent given `read:PATTERN` or `write:PATTERN` can now use the file tools on those files. Before, the entry granted the files but not the `workspace.*` tools, so agents a plan made with `read:*` and `write:*` could not read or change a single file and the coordinator did all the work.
 - A work no longer stops for a person on every call its envelope does not name: that is now decided by its permission mode (see Added).

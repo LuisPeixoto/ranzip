@@ -166,6 +166,21 @@ pub fn child_limits(parent: &Execution, weights: &[u32]) -> Result<Vec<Limits>, 
         .collect()
 }
 
+/// The fewest steps a member of a work gets, whatever the coordinator has left: a child that inherits the steps its parent has not used
+/// is starved by a parent that delegates late (at step 180 of 200 it would get 20, and a review or a fix dies half done). The money
+/// share, the time, the tool calls and the descendants of the work still bound it.
+pub const WORK_MEMBER_STEPS: u32 = 120;
+
+/// A run inside a work: raise the steps of each child to [`WORK_MEMBER_STEPS`], never past what the work allows a run in one round.
+fn with_work_steps(parent: &Execution, mut limits: Vec<Limits>) -> Vec<Limits> {
+    if parent.envelope.is_some() {
+        for each in &mut limits {
+            each.max_iterations = each.max_iterations.max(WORK_MEMBER_STEPS);
+        }
+    }
+    limits
+}
+
 /// What a member of a work in bypass mode may do: its own grants and everything its parent has, except the tools only the coordinator
 /// of a work may use.
 pub fn work_grants_for_a_member(parent: &Grants, own: Grants) -> Grants {
@@ -204,7 +219,7 @@ impl DelegationPlanner for AgentPlanner {
     async fn plan(&self, context: PlanContext<'_>, request: &DelegateRequest) -> Result<Vec<PlannedChild>, String> {
         let parent = context.parent;
         let weights: Vec<u32> = request.tasks.iter().map(|t| t.weight.unwrap_or(1)).collect();
-        let limits = child_limits(parent, &weights)?;
+        let limits = with_work_steps(parent, child_limits(parent, &weights)?);
         if let Some(envelope) = &parent.envelope
             && request.tasks.len() > envelope.max_agents as usize
         {
@@ -580,6 +595,37 @@ mod tests {
         parent.limits.max_cost_micros = None;
         parent.iteration = 10;
         assert!(child_limits(&parent, &[1]).unwrap_err().contains("steps"));
+    }
+
+    #[test]
+    fn a_child_in_a_work_is_not_starved_of_steps_by_a_parent_that_delegates_late() {
+        let new = ranzip_core::NewExecution::default();
+        let mut parent = Execution::new(ranzip_core::ExecutionId::new(), new, ranzip_core::Timestamp(0));
+        parent.limits =
+            Limits { max_iterations: 200, max_tool_calls: 1_000, max_active_ms: 1_000, ..Limits::default() };
+        parent.iteration = 180;
+        let late = child_limits(&parent, &[1, 1]).unwrap();
+        assert_eq!(late[0].max_iterations, 20, "the share of what is left");
+        // Outside a work nothing changes.
+        assert_eq!(with_work_steps(&parent, late.clone())[0].max_iterations, 20);
+        // Inside one, no child gets less than the floor.
+        parent.envelope = Some(ranzip_core::Envelope {
+            max_cost_micros: 1,
+            max_active_minutes: 1,
+            max_rounds: 1,
+            max_agents: 2,
+            agents: vec![],
+            access: vec![],
+            commands: vec![],
+            hosts: vec![],
+            disk_mb: 1,
+            permissions: Default::default(),
+        });
+        let floored = with_work_steps(&parent, late);
+        assert!(floored.iter().all(|l| l.max_iterations == WORK_MEMBER_STEPS));
+        // A parent with more than the floor left keeps giving what it has.
+        parent.iteration = 0;
+        assert_eq!(with_work_steps(&parent, child_limits(&parent, &[1]).unwrap())[0].max_iterations, 200);
     }
 
     #[test]
