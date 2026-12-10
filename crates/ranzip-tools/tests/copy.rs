@@ -111,14 +111,34 @@ async fn a_copy_is_refused_where_it_could_do_harm_or_mean_nothing() {
     let refused = make_copy(&rig.original, &once("c"), "ranzip/work-x", &token()).await.unwrap_err().to_string();
     assert!(refused.contains("core.fsmonitor") || refused.contains("fsmonitor"), "{refused}");
     git(&rig.original, &["config", "--unset", "core.fsmonitor"]);
-    // A repository with no commit.
+    // Nothing was left half made.
+    assert!(!rig.copies.join("c3").exists());
+}
+
+#[tokio::test]
+async fn a_repository_with_no_commit_starts_the_copy_from_an_empty_commit_of_its_own_and_the_branch_can_still_be_delivered()
+ {
+    let rig = rig();
     let empty = rig.copies.join("empty-source");
     std::fs::create_dir_all(&empty).unwrap();
     git(&empty, &["init", "--quiet"]);
-    let none = make_copy(&empty, &once("d"), "ranzip/work-x", &token()).await.unwrap_err().to_string();
-    assert!(none.contains("no commit"), "{none}");
-    // Nothing was left half made.
-    assert!(!rig.copies.join("c3").exists() && !rig.copies.join("d4").exists());
+    let copy = make_copy(&empty, &rig.copies.join("w1"), "ranzip/work-new-1", &token()).await.unwrap();
+    // The first commit exists only in the copy, is empty, and is the base of everything the work does.
+    assert_eq!(git(&copy.dir, &["rev-parse", "HEAD"]), copy.base);
+    assert_eq!(git(&copy.dir, &["rev-list", "--count", "HEAD"]), "1");
+    assert_eq!(git(&copy.dir, &["ls-tree", "-r", "--name-only", "HEAD"]), "");
+    assert_eq!(git(&copy.dir, &["log", "-1", "--format=%an|%s"]), "Ranzip|Start of ranzip/work-new-1");
+    assert!(!git(&empty, &["status", "--porcelain=v1"]).contains("work-new-1"), "the repository was not touched");
+    write(&copy.dir.join("README.md"), "hello\n");
+    let tip = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().expect("something changed");
+    let changes = summary(&copy.dir, &copy.base, &copy.branch, &token()).await.unwrap();
+    assert_eq!(changes.total_files, 1);
+    let delivered = deliver(&empty, &copy.dir, &copy.branch, &tip, &token()).await.unwrap();
+    assert_eq!(delivered, tip);
+    assert_eq!(git(&empty, &["rev-parse", "refs/heads/ranzip/work-new-1"]), tip);
+    // A folder that is not a repository at all is still refused.
+    let plain = tempfile::tempdir().unwrap();
+    assert!(make_copy(plain.path(), &rig.copies.join("w2"), "ranzip/work-x", &token()).await.is_err());
 }
 
 #[tokio::test]

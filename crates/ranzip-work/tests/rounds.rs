@@ -12,6 +12,28 @@ use ranzip_core::{RoundState, WorkStatus};
 use ranzip_sim::Turn;
 use serde_json::json;
 
+// A new project: the repository has no commit yet.
+#[cfg(not(windows))]
+#[tokio::test]
+async fn a_piece_of_work_can_start_in_a_new_repository_that_has_no_commit_and_deliver_its_first_commits_as_a_branch() {
+    let w = world(the_round_that_works()).await;
+    let fresh = w.original.parent().unwrap().join("fresh");
+    std::fs::create_dir_all(&fresh).unwrap();
+    git(&fresh, &["init", "--quiet", "--initial-branch=main"]);
+    let mut asked = request(&w);
+    asked.repository = Some(fresh.clone());
+    let work = w.service.create(asked).await.unwrap();
+    let space = work.workspace.clone().unwrap();
+    assert!(Path::new(&space.copy).join(".git").exists(), "the copy is made");
+    w.service.start_round(work.id).await.unwrap();
+    let done = until(&w.service, work.id, |x| x.status == WorkStatus::Done).await;
+    let deliverable = done.deliverable.as_ref().unwrap();
+    assert_eq!((deliverable.files_changed, deliverable.added), (1, 1));
+    let tip = w.service.deliver_branch(work.id).await.unwrap();
+    assert_eq!(git(&fresh, &["rev-parse", &space.branch]), tip);
+    assert!(!fresh.join("src/two.rs").exists(), "the person's folder is as it was");
+}
+
 // Windows cannot hold a command in its sandbox, so there it asks: the test after this one.
 #[cfg(not(windows))]
 #[tokio::test]
