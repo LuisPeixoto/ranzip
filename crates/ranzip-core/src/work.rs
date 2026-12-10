@@ -292,15 +292,162 @@ pub struct Workspace {
     pub dirty: bool,
 }
 
-/// A problem the work found.
+/// How much a problem matters.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    /// The work cannot be trusted or used until it is fixed.
+    Critical,
+    /// A requirement is not met or a flaw is likely to hurt.
+    High,
+    /// Something is wrong that has a way around it.
+    #[default]
+    Medium,
+    /// A rough edge.
+    Low,
+}
+
+impl Severity {
+    /// The word used in records and tools.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Severity::Critical => "critical",
+            Severity::High => "high",
+            Severity::Medium => "medium",
+            Severity::Low => "low",
+        }
+    }
+}
+
+impl std::str::FromStr for Severity {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self> {
+        match text {
+            "critical" => Ok(Severity::Critical),
+            "high" => Ok(Severity::High),
+            "medium" => Ok(Severity::Medium),
+            "low" => Ok(Severity::Low),
+            other => invalid(format!("“{other}” is not a severity: critical, high, medium or low.")),
+        }
+    }
+}
+
+/// Where a problem stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemStatus {
+    /// Found, nobody on it yet.
+    #[default]
+    Open,
+    /// Someone is looking for the cause or the fix.
+    Investigating,
+    /// A fix was made, not yet proved.
+    Fixed,
+    /// A command that ran afterwards, and passed, proves the fix.
+    Verified,
+    /// Left as it is on purpose, with the reason in the cause or the fix.
+    WontFix,
+}
+
+impl ProblemStatus {
+    /// The word used in records and tools.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ProblemStatus::Open => "open",
+            ProblemStatus::Investigating => "investigating",
+            ProblemStatus::Fixed => "fixed",
+            ProblemStatus::Verified => "verified",
+            ProblemStatus::WontFix => "wont_fix",
+        }
+    }
+
+    /// True when nothing more is to be done about it.
+    pub fn is_closed(self) -> bool {
+        matches!(self, ProblemStatus::Verified | ProblemStatus::WontFix)
+    }
+}
+
+impl std::str::FromStr for ProblemStatus {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self> {
+        match text {
+            "open" => Ok(ProblemStatus::Open),
+            "investigating" => Ok(ProblemStatus::Investigating),
+            "fixed" => Ok(ProblemStatus::Fixed),
+            "verified" => Ok(ProblemStatus::Verified),
+            "wont_fix" => Ok(ProblemStatus::WontFix),
+            other => invalid(format!("“{other}” is not a status: open, investigating, fixed, verified or wont_fix.")),
+        }
+    }
+}
+
+/// A problem the work found, with its life: who has it, why it happened, what fixed it and the command that proved the fix.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Problem {
+    /// Its number in this work, from 1. Zero for a problem the platform noted before problems had numbers.
+    #[serde(default)]
+    pub id: u32,
     /// The round it was found in.
     pub round: u32,
     /// What it is.
     pub text: String,
     /// When.
     pub at: Timestamp,
+    /// How much it matters.
+    #[serde(default)]
+    pub severity: Severity,
+    /// The agent that has it.
+    #[serde(default)]
+    pub owner: Option<String>,
+    /// Where it stands.
+    #[serde(default)]
+    pub status: ProblemStatus,
+    /// Why it happened.
+    #[serde(default)]
+    pub cause: Option<String>,
+    /// What was done about it.
+    #[serde(default)]
+    pub fix: Option<String>,
+    /// When the fix was said. A command that ran before it proves nothing about it.
+    #[serde(default)]
+    pub fixed_at: Option<Timestamp>,
+    /// The command that ran afterwards, read from the record of the run and never from what a model said.
+    #[serde(default)]
+    pub retest: Option<Evidence>,
+}
+
+/// What is said when a problem is recorded.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewProblem {
+    /// What it is.
+    pub text: String,
+    /// How much it matters.
+    pub severity: Severity,
+    /// The agent that has it.
+    pub owner: Option<String>,
+    /// Why it happened, when known.
+    pub cause: Option<String>,
+}
+
+/// A change to a problem. What is left out stays as it was.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProblemChange {
+    /// Which problem.
+    pub id: u32,
+    /// Its new state.
+    pub status: Option<ProblemStatus>,
+    /// A new severity.
+    pub severity: Option<Severity>,
+    /// A new owner.
+    pub owner: Option<String>,
+    /// Why it happened.
+    pub cause: Option<String>,
+    /// What was done.
+    pub fix: Option<String>,
+    /// The proof read from the record of a run.
+    pub retest: Option<Evidence>,
 }
 
 /// A change to the envelope after it was first approved.
@@ -438,6 +585,16 @@ pub struct RoundOutcome {
 
 fn invalid<T>(what: impl Into<String>) -> Result<T> {
     Err(Error::InvalidInput(what.into()))
+}
+
+/// A short word or name: not empty, at most 100 characters, no control characters.
+fn word(what: &str, value: &str) -> Result<String> {
+    text(what, value, 100)
+}
+
+/// A piece of text that may be left empty, meaning there is none.
+fn text_of(what: &str, value: &str) -> Result<Option<String>> {
+    if value.trim().is_empty() { Ok(None) } else { text(what, value, MAX_TEXT).map(Some) }
 }
 
 /// A piece of text: not empty, not too long, no control characters but a line break and a tab.
@@ -774,15 +931,97 @@ impl Work {
         Ok(())
     }
 
-    /// Keep a problem the work found.
+    /// Keep a problem the work found, as the platform notes it: medium, with nobody on it.
     pub fn report_problem(&mut self, round: u32, what: &str, now: Timestamp) -> Result<()> {
-        let text = text("The problem", what, MAX_TEXT)?;
+        self.record_problem(round, NewProblem { text: what.to_string(), ..NewProblem::default() }, now).map(|_| ())
+    }
+
+    /// Keep a problem with its severity and owner. Returns its number. When the list is full a closed problem goes first, else the oldest.
+    pub fn record_problem(&mut self, round: u32, new: NewProblem, now: Timestamp) -> Result<u32> {
+        let text = text("The problem", &new.text, MAX_TEXT)?;
+        let owner = new.owner.as_deref().map(|o| word("The owner", o)).transpose()?;
+        let cause = new.cause.as_deref().map(|c| text_of("The cause", c)).transpose()?.flatten();
         if self.problems.len() >= MAX_PROBLEMS {
-            self.problems.remove(0);
+            let at = self.problems.iter().position(|p| p.status.is_closed()).unwrap_or(0);
+            self.problems.remove(at);
         }
-        self.problems.push(Problem { round, text, at: now });
+        let id = self.problems.iter().map(|p| p.id).max().unwrap_or(0) + 1;
+        self.problems.push(Problem {
+            id,
+            round,
+            text,
+            at: now,
+            severity: new.severity,
+            owner,
+            status: ProblemStatus::Open,
+            cause,
+            fix: None,
+            fixed_at: None,
+            retest: None,
+        });
         self.updated_at = now;
-        Ok(())
+        Ok(id)
+    }
+
+    /// Change a problem. It is `fixed` only with a fix said, and `verified` only with a retest that ended with exit code 0: a model's
+    /// word is not proof, so the retest is read from the record of a run by the caller.
+    pub fn change_problem(&mut self, change: ProblemChange, now: Timestamp) -> Result<ProblemStatus> {
+        let Some(at) = self.problems.iter().position(|p| p.id == change.id && change.id != 0) else {
+            return invalid(format!("There is no problem {} in this work.", change.id));
+        };
+        let mut next = self.problems[at].clone();
+        let retest_given = change.retest.is_some();
+        if let Some(severity) = change.severity {
+            next.severity = severity;
+        }
+        if let Some(owner) = &change.owner {
+            next.owner = Some(word("The owner", owner)?);
+        }
+        if let Some(cause) = &change.cause {
+            next.cause = text_of("The cause", cause)?;
+        }
+        if let Some(fix) = &change.fix {
+            next.fix = text_of("The fix", fix)?;
+            next.fixed_at = next.fix.as_ref().map(|_| now);
+            // A proof is of the fix that was made when it ran.
+            if !retest_given {
+                next.retest = None;
+            }
+        }
+        if let Some(retest) = change.retest {
+            next.retest = Some(retest);
+        }
+        if let Some(status) = change.status {
+            next.status = status;
+        } else if next.status == ProblemStatus::Verified && next.retest.is_none() {
+            // The fix changed, so what was proved is no longer the fix.
+            next.status = ProblemStatus::Fixed;
+        }
+        match next.status {
+            ProblemStatus::Fixed | ProblemStatus::Verified if next.fix.is_none() => {
+                return invalid("A problem that is fixed says what fixed it.");
+            }
+            ProblemStatus::Verified if !next.retest.as_ref().is_some_and(|e| e.exit_code == 0) => {
+                return invalid(
+                    "A problem is verified by a command that ran after the fix and passed: give the call id of that exec.run.",
+                );
+            }
+            ProblemStatus::Verified
+                if next.retest.as_ref().is_some_and(|e| next.fixed_at.is_some_and(|fixed| e.at < fixed)) =>
+            {
+                return invalid(
+                    "That command ran before the fix was made, so it proves nothing about it: run the check again.",
+                );
+            }
+            ProblemStatus::WontFix if next.cause.is_none() && next.fix.is_none() => {
+                return invalid("A problem left as it is says why, in its cause or its fix.");
+            }
+            _ => {}
+        }
+        let status = next.status;
+        self.problems[at] = next;
+        self.updated_at = now;
+        Ok(status)
     }
 
     /// Say where the work happens.
@@ -1184,6 +1423,108 @@ mod tests {
         assert!(w.extend(loose, "Luis", Timestamp(13)).is_err(), "it must be one that could be approved");
         assert!(w.extend(Envelope { max_rounds: 7, ..wider }, "", Timestamp(13)).is_err(), "somebody approves it");
         assert_eq!(w.remaining().cost_micros, 3_500_000);
+    }
+
+    fn proof(code: i32) -> Evidence {
+        Evidence {
+            call_id: "call-1".into(),
+            command: vec!["npm".into(), "test".into()],
+            exit_code: code,
+            at: Timestamp(9),
+        }
+    }
+
+    #[test]
+    fn a_problem_has_a_life_and_is_verified_only_by_a_command_that_passed_after_the_fix() {
+        let mut w = work();
+        let id = w
+            .record_problem(
+                2,
+                NewProblem {
+                    text: "login accepts any password".into(),
+                    severity: Severity::Critical,
+                    owner: Some("backend".into()),
+                    cause: None,
+                },
+                Timestamp(5),
+            )
+            .unwrap();
+        assert_eq!(id, 1);
+        assert_eq!(w.problems[0].status, ProblemStatus::Open);
+        assert_eq!(w.problems[0].severity, Severity::Critical);
+        let change = |c: ProblemChange| w.clone().change_problem(c, Timestamp(6));
+        // A fix is said before it is fixed, and proof comes from a run that passed.
+        assert!(change(ProblemChange { id, status: Some(ProblemStatus::Fixed), ..Default::default() }).is_err());
+        assert!(
+            change(ProblemChange {
+                id,
+                fix: Some("compare hashes".into()),
+                status: Some(ProblemStatus::Verified),
+                ..Default::default()
+            })
+            .is_err(),
+            "no retest"
+        );
+        assert!(
+            change(ProblemChange {
+                id,
+                fix: Some("compare hashes".into()),
+                status: Some(ProblemStatus::Verified),
+                retest: Some(proof(1)),
+                ..Default::default()
+            })
+            .is_err(),
+            "a retest that failed proves nothing"
+        );
+        assert!(
+            change(ProblemChange { id: 7, status: Some(ProblemStatus::Open), ..Default::default() }).is_err(),
+            "no such problem"
+        );
+        assert!(change(ProblemChange { id: 0, status: Some(ProblemStatus::Open), ..Default::default() }).is_err());
+        assert!(
+            change(ProblemChange { id, status: Some(ProblemStatus::WontFix), ..Default::default() }).is_err(),
+            "says why"
+        );
+
+        w.change_problem(
+            ProblemChange {
+                id,
+                status: Some(ProblemStatus::Investigating),
+                cause: Some("plain comparison".into()),
+                ..Default::default()
+            },
+            Timestamp(6),
+        )
+        .unwrap();
+        w.change_problem(
+            ProblemChange {
+                id,
+                fix: Some("compare hashes".into()),
+                status: Some(ProblemStatus::Fixed),
+                ..Default::default()
+            },
+            Timestamp(7),
+        )
+        .unwrap();
+        let status = w
+            .change_problem(
+                ProblemChange {
+                    id,
+                    status: Some(ProblemStatus::Verified),
+                    retest: Some(proof(0)),
+                    ..Default::default()
+                },
+                Timestamp(8),
+            )
+            .unwrap();
+        assert_eq!(status, ProblemStatus::Verified);
+        assert_eq!(w.problems[0].retest.as_ref().map(|e| e.exit_code), Some(0));
+        // A different fix is not proved by the old retest.
+        let again = w
+            .change_problem(ProblemChange { id, fix: Some("use scrypt".into()), ..Default::default() }, Timestamp(9))
+            .unwrap();
+        assert_eq!(again, ProblemStatus::Fixed, "it has to be proved again");
+        assert!(w.problems[0].retest.is_none());
     }
 
     #[test]

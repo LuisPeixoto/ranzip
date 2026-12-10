@@ -76,6 +76,7 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "work.deliver",
     "work.lesson",
     "work.organise",
+    "work.problem",
 ];
 
 /// The tools that reach the network and that an envelope may nevertheless lift, when [`Envelope::covers_call`] says the very call is

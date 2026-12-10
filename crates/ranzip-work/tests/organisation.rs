@@ -286,3 +286,47 @@ async fn an_empty_arrangement_says_nothing_and_one_a_person_gave_is_never_labell
     let work = w.service.create(false_label).await.unwrap();
     assert!(!work.structure.unwrap().derived);
 }
+
+#[tokio::test]
+async fn the_coordinator_records_problems_and_verifies_one_only_with_a_command_that_ran_after_the_fix() {
+    use common::until;
+    use ranzip_core::{ProblemStatus, Severity, WorkStatus};
+    use ranzip_sim::Turn;
+    use serde_json::json;
+
+    let w = world(vec![
+        Turn::call(
+            "work.problem",
+            json!({"action": "record", "text": "Login accepts any password", "severity": "critical", "owner": "coder"}),
+        ),
+        // No fix yet, and a command that is not one of this round's: both refused.
+        Turn::call("work.problem", json!({"action": "update", "id": 1, "status": "fixed"})),
+        Turn::call("work.problem", json!({"action": "update", "id": 1, "fix": "Compare hashes", "status": "fixed"})),
+        Turn::call("work.problem", json!({"action": "update", "id": 1, "status": "verified"})),
+        Turn::call(
+            "work.problem",
+            json!({"action": "update", "id": 1, "status": "verified", "retest_call": "call_9_9"}),
+        ),
+        Turn::call("exec.run", json!({"program": "echo", "args": ["retest"]})),
+        Turn::call(
+            "work.problem",
+            json!({"action": "update", "id": 1, "status": "verified", "retest_call": "call_6_0"}),
+        ),
+        Turn::call("work.problem", json!({"action": "update", "id": 4, "status": "fixed"})),
+        Turn::call("work.deliver", json!({"summary": "Fixed the login.", "evidence": ["call_6_0"]})),
+        Turn::Say("Done.".into()),
+    ])
+    .await;
+    let work = w.service.create(request(&w)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let done = until(&w.service, work.id, |x| x.status == WorkStatus::Done).await;
+    assert_eq!(done.problems.len(), 1);
+    let problem = &done.problems[0];
+    assert_eq!((problem.id, problem.severity, problem.owner.as_deref()), (1, Severity::Critical, Some("coder")));
+    assert_eq!(problem.status, ProblemStatus::Verified);
+    let retest = problem.retest.as_ref().expect("read from the record of the run");
+    assert_eq!((retest.exit_code, retest.call_id.as_str()), (0, "call_6_0"));
+    assert_eq!(retest.command.first().map(String::as_str), Some("echo"));
+    let notes: Vec<String> = w.service.events(work.id, 0, 100).await.unwrap().into_iter().map(|e| e.text).collect();
+    assert!(notes.iter().any(|n| n.contains("Problem 1 is verified")), "{notes:?}");
+}

@@ -1115,7 +1115,19 @@ impl Platform {
         out["rounds_list"] = Value::Array(rounds);
         out["activities"] = Value::Array(activities);
         out["questions"] = Value::Array(questions);
-        out["problems"] = work.problems.iter().map(|p| json!(data("work.problem", &p.text, SHORT))).collect();
+        out["problems"] = work
+            .problems
+            .iter()
+            .map(|p| {
+                json!({
+                    "id": p.id, "round": p.round, "severity": p.severity.as_str(), "status": p.status.as_str(),
+                    "owner": p.owner, "text": data("work.problem", &p.text, SHORT),
+                    "cause": p.cause.as_ref().map(|c| data("work.problem.cause", c, SHORT)),
+                    "fix": p.fix.as_ref().map(|f| data("work.problem.fix", f, SHORT)),
+                    "retest": p.retest.as_ref().map(|e| json!({"command": e.command, "exit_code": e.exit_code})),
+                })
+            })
+            .collect();
         out["omitted"] = json!(omitted_rounds + omitted_activities);
         out["deliverable"] = json!(work.deliverable.as_ref().map(|d| json!({
             "summary": data("work.deliverable", &d.summary, SHORT * 4),
