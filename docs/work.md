@@ -24,8 +24,10 @@ approving it **is** approving the envelope, and the card shows the envelope whol
 | Packages | `exec:install:npm` in *May reach* lets its agents add npm packages of the public registry with `exec.install`, without install scripts ([ADR-0100](adr/0100-installing-packages-inside-the-envelope.md)). |
 | Disk | The size its copy may grow to. |
 
-Always asked, whatever the envelope says: pushing, opening a pull request, sending a message, deleting, connecting something and fetching dependencies
-(`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. The wall is the operating system's confinement.
+**A work is approved once**, with its plan and its envelope, and then it runs without a person. A call outside the envelope is not left waiting: it is refused at once, with the reason, and the agent
+goes on another way inside the envelope or asks you with `work.ask` (and you can widen the envelope with `work extend`). Never allowed, whatever the envelope says: pushing, opening a pull request, sending a message,
+deleting, connecting something and fetching dependencies (`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says.
+The wall is the operating system's confinement. An interpreter may be named (`node`) so that it runs the files of the project, never with code on the command line (`node -e`).
 
 ## What happens
 
