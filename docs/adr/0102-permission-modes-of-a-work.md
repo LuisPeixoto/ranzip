@@ -35,6 +35,20 @@ What does not move, in every mode:
 - Refusals are tested as well as the successes: manual waits; automatic approves a local command, refuses on the coordinator's word, hands a call to a person, cannot approve a tool that reaches outside, and treats an unreadable
   answer as a refusal; bypass runs an unlisted command, refuses a person-only tool, gives a child the work's grants without the `work.*` tools, and leaves a call outside the grants refused.
 
+An independent security review of the change found, and this change fixed:
+
+- **What a person chose to ask about stays asked.** An explicit `RequireApproval` rule, an agent's own `always_ask` and a worker's `still_ask` are floors: bypass keeps asking about them and the coordinator hands them to a person. Only a call
+  the tool itself holds (the two reasons the default policy gives, written once in `default_hold_reasons`) is decided by a mode.
+- **Bypass refuses what never runs unattended.** Any tool in `NEVER_UNATTENDED` (`tasks.move`, `http.request`, `mcp.*`, `git.push`, …) is refused in bypass, as a tool only a person may approve already was.
+- **The coordinator sees all of what it approves.** A call longer than what it is shown is handed to a person without asking the model, and the request block cannot be closed from inside the arguments, in any spelling (`defuse_with`).
+- **A child never holds the right to open rounds** (`Execute work:round`), only the work's grants.
+- **Judging is bounded and consistent.** At most 200 decisions per round, none when the money or time is spent; the work is read again for each one, so a person who changes the mode or the envelope is obeyed from the next call; one
+  caller judges a work at a time; an approval a person answered first is left alone and not recorded as a hand-over.
+- Widening an envelope (`extend_work`) is shown as granting autonomy, because the envelope now carries the mode.
+
+Known limits, not closed here: an envelope written without `permissions` reads as `automatic` (the default, which keeps old approvals valid), so a person who wants manual must say so; the desktop app does not show the mode yet
+(the CLI and the assistant do); a round already running keeps the policy it started with, so `work mode manual` governs the next round and the decisions the coordinator has not made yet.
+
 Residual risk: in automatic mode a coordinator persuaded by what it read can approve a local command it should not; the sandbox and the copy bound what that command can reach, and the decision is on the record. Bypass trusts the
 agents with everything the envelope grants; choose it for work whose envelope is narrow.
 
