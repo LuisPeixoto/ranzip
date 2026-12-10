@@ -259,3 +259,30 @@ fn what_comes_after_a_round_is_decided_by_the_record_alone() {
     });
     assert_eq!(next_step(&delivered, now), Next::Finish);
 }
+
+#[tokio::test]
+async fn a_round_that_waits_for_an_approval_says_which_one_so_a_person_can_answer_it() {
+    let w =
+        world(vec![Turn::call("exec.run", json!({"program": "sh", "args": ["-c", "true"]})), Turn::Say("done".into())])
+            .await;
+    let work = w.service.create(request(&w)).await.unwrap();
+    let started = w.service.start_round(work.id).await.unwrap();
+    let execution = started.rounds[0].execution.unwrap();
+    assert!(w.service.pending_approvals(work.id).await.unwrap().is_empty(), "nothing waits yet");
+    let begun = Instant::now();
+    loop {
+        let run = w.engine.get(&TenantId::local(), execution).await.unwrap();
+        if run.state == ExecutionState::WaitingForApproval {
+            break;
+        }
+        assert!(begun.elapsed() < Duration::from_secs(30), "state {:?}", run.state);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let waiting = w.service.pending_approvals(work.id).await.unwrap();
+    assert_eq!(waiting.len(), 1, "{waiting:#?}");
+    assert_eq!(waiting[0].approval.tool, "exec.run");
+    assert_eq!(waiting[0].execution, execution);
+    // A work that is not running has nothing waiting.
+    w.service.stop(work.id).await.unwrap();
+    assert!(w.service.pending_approvals(work.id).await.unwrap().is_empty());
+}

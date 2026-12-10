@@ -310,6 +310,12 @@ async fn wait(app: &App, id: WorkId, printer: Printer) -> Result<Exit, CliError>
         if work.status != WorkStatus::Running {
             return Ok(report(&work, printer));
         }
+        // A round that waits for a person's approval cannot go on by itself, and this program holds the data folder the answer needs:
+        // say what to answer and let go.
+        let pending = app.work.pending_approvals(id).await?;
+        if !pending.is_empty() {
+            return Ok(report_approvals(&work, &pending, printer));
+        }
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_secs(1)) => {}
             _ = tokio::signal::ctrl_c() => {
@@ -318,6 +324,37 @@ async fn wait(app: &App, id: WorkId, printer: Printer) -> Result<Exit, CliError>
             }
         }
     }
+}
+
+/// Tell a person which approvals a round is waiting for, and how to answer them. Exits as waiting for a person.
+fn report_approvals(work: &Work, pending: &[ranzip_core::TreeApproval], printer: Printer) -> Exit {
+    if printer.json {
+        let items: Vec<_> = pending
+            .iter()
+            .map(|p| {
+                json!({
+                    "execution": p.execution.to_string(),
+                    "approval": p.approval.id.to_string(),
+                    "tool": p.approval.tool,
+                    "agent": p.agent,
+                })
+            })
+            .collect();
+        println!("{}", json!({"work": work.id.to_string(), "status": "waiting_approval", "approvals": items}));
+    } else {
+        eprintln!("“{}” waits for you to answer {} approval(s):", one_line(&work.title), pending.len());
+        for p in pending {
+            eprintln!(
+                "  {} asks for {} with {}",
+                p.agent.as_deref().unwrap_or("the coordinator"),
+                p.approval.tool,
+                one_line(&p.approval.arguments.to_string())
+            );
+            eprintln!("  Answer it with: ranzip approve {} {}   (or ranzip deny …)", p.execution, p.approval.id);
+        }
+        eprintln!("  Then go on with: ranzip work continue {} --wait", work.id);
+    }
+    Exit::Waiting
 }
 
 fn report(work: &Work, printer: Printer) -> Exit {

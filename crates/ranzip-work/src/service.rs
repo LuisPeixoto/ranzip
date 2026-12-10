@@ -278,6 +278,22 @@ impl WorkService {
             .ok_or_else(|| Error::Missing(format!("There is no piece of work {id}.")))
     }
 
+    /// The approvals a person must answer before the round that is going can go on, anywhere in the tree of its run. Empty when the
+    /// work is not running or nothing waits. The work stays `Running` while it waits, because the round is still its own: this is what
+    /// a program that follows it reads to tell a person, instead of waiting for ever.
+    pub async fn pending_approvals(&self, id: WorkId) -> Result<Vec<ranzip_core::TreeApproval>> {
+        let work = self.get(id).await?;
+        if work.status != WorkStatus::Running {
+            return Ok(Vec::new());
+        }
+        let Some(execution) = work.running_round().and_then(|r| r.execution) else { return Ok(Vec::new()) };
+        match self.engine.pending_in_tree(&self.tenant, execution).await {
+            Ok(pending) => Ok(pending),
+            Err(Error::Missing(_) | Error::NotFound(_)) => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Pieces of work, newest first.
     pub async fn list(&self, filter: &WorkFilter) -> Result<Vec<Work>> {
         self.store.works(&self.tenant, filter).await
