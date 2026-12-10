@@ -340,7 +340,7 @@ The team lists an agent that was deleted or archived. `ranzip team show NAME` na
 - **"The coordinator cannot use …"**: work needs a model. Choose one in Settings › Assistant, or pass `--model`. Until then a round cannot start.
 - **It waits for you with "the money is spent" (or the time, or the rounds)**: the envelope is used up. *Widen the envelope* in the Work screen (or `ranzip work extend`); a limit cannot go below what was used.
 - **A command waits for approval**: it is not in the envelope's commands, or it is a shell or an interpreter with inline code, which an envelope never holds. On Windows every command asks.
-- **"The repository has no commit yet"**: a work copies the last commit. Make a first commit.
+- **A new repository with no commit**: a work starts from an empty commit of its own in the copy, so a new project can begin in a folder that only had `git init`. The branch it delivers begins with that empty commit and has no history in common with anything of yours.
 - **"The repository already has a branch called …"**: give the work another title, or remove that branch.
 - **Software was not handed over**: it needs a command that ran in that round and exited 0 (`exec.run`). The coordinator is told, and goes on.
 - **The copy cannot be used**: it has alternates, a nested `.git` or a config key Ranzip will not trust; delete the copy and continue.

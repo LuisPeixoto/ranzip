@@ -7,6 +7,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- A piece of work can start in a repository with no commit yet. The copy begins with an empty commit of its own and the branch is delivered as usual; before, a new
+  project had to be given a first commit by hand.
 - `ranzip work continue --wait` no longer waits for ever when a round is waiting for an approval. It says who asked for what and how to answer, and exits 3, which
   also frees the data folder that `ranzip approve` needs. `WorkService::pending_approvals` gives the same list to other programs.
 - A provider that needs a key and has none no longer offers its models to allocation. Before, a task whose class the policy did not list could be given a
