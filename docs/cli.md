@@ -106,6 +106,7 @@ keep it going.
 | `ranzip work extend <ID> --envelope FILE [--wait]` | Widens the envelope from a JSON file, after showing the one it has and the one it would have. **Needs you at a terminal**; no `--yes`. |
 | `ranzip work answer <ID> <QUESTION> "<TEXT>"` | Answers a question the work asked, after showing it. **Needs you at a terminal**; no `--yes`. |
 | `ranzip work diff <ID> [FILE]` | The files it changed, or the patch of one. |
+| `ranzip work calls <ID> [--failed]` | The calls the work made to models, oldest first: each answer with the model and provider that gave it, its tokens and cost; each retry and why; each run that failed. `--failed` keeps only the retries and failures. Read from the events of the runs. |
 | `ranzip work report <ID> [--out FILE]` | The report of the work in Markdown, made only from records: goal, organisation, rounds, problems and how each ended, the commands that proved it, cost by agent, model and provider, tries and escalations, and the journal. |
 | `ranzip work deliver <ID>` | Adds its branch to your repository as a new branch, after showing what was handed over and what proved it. Nothing is merged or pushed. **Needs you at a terminal.** |
 | `ranzip work discard <ID>` | Deletes the copy of the repository and what builds made there; the record stays. **Needs you at a terminal.** |

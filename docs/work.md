@@ -80,6 +80,11 @@ The coordinator keeps the problems the work finds with `work.problem`: each has 
 fixed, verified, wont_fix), a cause, a fix and a retest. A problem is **verified** only by a command of the round that ran after the fix and exited 0; Ranzip reads that from its own record, so saying
 so is not enough ([ADR-0101](adr/0101-problems-with-a-life.md)). `ranzip work show` lists them, and so do the assistant and MCP.
 
+## The calls
+
+`ranzip work calls <ID>` lists what the work asked of models and what came back, from the events of every run of every round: each answer (the model and provider that answered, tokens, cost, how it ended),
+each retry with the reason the provider gave, and each run that ended in a failure. The ledger counts what was spent; this is the history, so a call that failed and cost nothing is there too.
+
 ## The report
 
 `ranzip work report <ID>` writes the story of a piece of work as Markdown (`--out FILE` keeps it): the goal and how it was to be tested, who did what and with which model, the rounds, the problems
