@@ -18,6 +18,7 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- The class an allocation policy sets for each rank is now used when neither the agent nor the run that delegates names a list of models. Two lists that both meant "any model" were taken as sharing none, so allocation gave up and every agent of a work ran on the default model (the strongest), whatever its rank.
 - An agent given `read:PATTERN` or `write:PATTERN` can now use the file tools on those files. Before, the entry granted the files but not the `workspace.*` tools, so agents a plan made with `read:*` and `write:*` could not read or change a single file and the coordinator did all the work.
 - A work no longer waits for a person after it was approved. A call that is outside its envelope (a command it does not list, a tool only a person may approve) is refused at once with the reason, so the agent goes on another way or
   asks with `work.ask`; before, one such call stopped the whole work until someone answered it at a terminal.
