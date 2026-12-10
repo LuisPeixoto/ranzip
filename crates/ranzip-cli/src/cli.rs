@@ -2300,6 +2300,8 @@ pub enum WorkCommand {
     Answer(WorkAnswerArgs),
     /// What the work changed: the files, or the patch of one file.
     Diff(WorkDiffArgs),
+    /// Write the report of the work, made only from records: goal, organisation, rounds, problems, proof, cost by agent, model and provider, tries and journal.
+    Report(WorkReportArgs),
     /// Add the work's branch to your repository, after reading what it handed over. Needs you at a terminal.
     Deliver(WorkIdArg),
     /// Delete the copy of the repository and what a build made there. Needs you at a terminal.
@@ -2311,6 +2313,16 @@ pub enum WorkCommand {
 pub struct WorkIdArg {
     /// The work's id.
     pub id: ranzip_core::WorkId,
+}
+
+/// Options for `work report`.
+#[derive(Debug, Args)]
+pub struct WorkReportArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// Write the Markdown to this file instead of printing it.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
 }
 
 /// Options for `work list`.

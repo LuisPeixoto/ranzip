@@ -6,6 +6,7 @@
 //! only the record of the piece of work their run belongs to.
 
 pub mod coordinator;
+pub mod report;
 pub mod runtime;
 pub mod service;
 pub mod tools;
