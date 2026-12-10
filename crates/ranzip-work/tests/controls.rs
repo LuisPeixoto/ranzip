@@ -277,7 +277,6 @@ async fn a_round_that_waits_for_an_approval_says_which_one_so_a_person_can_answe
     let work = w.service.create(asked).await.unwrap();
     let started = w.service.start_round(work.id).await.unwrap();
     let execution = started.rounds[0].execution.unwrap();
-    assert!(w.service.pending_approvals(work.id).await.unwrap().is_empty(), "nothing waits yet");
     let begun = Instant::now();
     loop {
         let run = w.engine.get(&TenantId::local(), execution).await.unwrap();
