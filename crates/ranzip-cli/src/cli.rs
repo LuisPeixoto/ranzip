@@ -2296,6 +2296,8 @@ pub enum WorkCommand {
     Stop(WorkIdArg),
     /// Widen the envelope from a JSON file, after reading it. Needs you at a terminal.
     Extend(WorkExtendArgs),
+    /// Change what happens to a call the envelope does not allow: `manual` (a person decides), `automatic` (the coordinator decides) or `bypass` (nobody is asked). Needs you at a terminal.
+    Mode(WorkModeArgs),
     /// Answer a question the work asked, after reading it. Needs you at a terminal.
     Answer(WorkAnswerArgs),
     /// What the work changed: the files, or the patch of one file.
@@ -2376,6 +2378,20 @@ pub struct WorkGoArgs {
     #[command(flatten)]
     pub model: ModelArgs,
     /// Keep the rounds moving here until the work is over or needs you.
+    #[arg(long)]
+    pub wait: bool,
+}
+
+/// Options for `work mode`.
+#[derive(Debug, Args)]
+pub struct WorkModeArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// manual, automatic or bypass.
+    pub mode: ranzip_core::PermissionMode,
+    #[command(flatten)]
+    pub model: ModelArgs,
+    /// Keep the rounds moving here afterwards.
     #[arg(long)]
     pub wait: bool,
 }

@@ -801,6 +801,7 @@ mod envelope_tests {
             commands: vec![vec!["cargo".into(), "test".into()]],
             hosts: vec![],
             disk_mb: 512,
+            permissions: Default::default(),
         }
     }
 

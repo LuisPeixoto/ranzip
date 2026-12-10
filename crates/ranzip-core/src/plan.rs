@@ -981,7 +981,8 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         | Operation::MoveTask { state: TaskState::InProgress, .. } => found.push(S::Spends),
         // Approving the step is approving the envelope: money, time, and commands that run without asking. It asks as a step of its own.
         Operation::StartWork { .. } => found.extend([S::Spends, S::GrantsAutonomy]),
-        Operation::ExtendWork { .. } => found.push(S::SetsBudget),
+        // An envelope also carries the permission mode, so widening it may widen who is asked.
+        Operation::ExtendWork { .. } => found.extend([S::SetsBudget, S::GrantsAutonomy]),
         Operation::EnableWorkflow { enabled: true, .. } => found.push(S::Unattended),
         Operation::PublishWorkflow { .. } if now.workflow_enabled || now.acts_without_asking => {
             found.push(S::Unattended)

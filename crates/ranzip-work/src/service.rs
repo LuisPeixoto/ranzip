@@ -198,6 +198,9 @@ pub struct WorkService {
     allocator: Mutex<Option<Arc<dyn ranzip_core::ModelAllocator>>>,
     /// Where the structure of a piece of work comes from when a person gave none (ADR-0097).
     organisation: Mutex<Option<Arc<dyn ranzip_core::Organisation>>>,
+    /// The pieces of work whose approvals the coordinator is deciding now, so that two callers (the tick and a waiting command) never
+    /// decide the same approval at once.
+    judging: Mutex<std::collections::HashSet<WorkId>>,
 }
 
 impl WorkService {
@@ -222,6 +225,7 @@ impl WorkService {
             lessons: Mutex::new(Arc::new(NoLessons)),
             allocator: Mutex::new(None),
             organisation: Mutex::new(None),
+            judging: Mutex::new(std::collections::HashSet::new()),
         }
     }
 
@@ -292,6 +296,155 @@ impl WorkService {
             Err(Error::Missing(_) | Error::NotFound(_)) => Ok(Vec::new()),
             Err(e) => Err(e),
         }
+    }
+
+    /// The approvals that wait for a person: all of them in manual mode, and in automatic mode only those the coordinator handed to a
+    /// person (it decides the rest itself).
+    pub async fn approvals_for_person(&self, id: WorkId) -> Result<Vec<ranzip_core::TreeApproval>> {
+        let work = self.get(id).await?;
+        let pending = self.pending_approvals(id).await?;
+        Ok(match work.envelope.permissions {
+            ranzip_core::PermissionMode::Automatic => pending
+                .into_iter()
+                .filter(|p| {
+                    work.judgement(&p.approval.id.to_string())
+                        .is_some_and(|j| j.verdict == ranzip_core::Verdict::Person)
+                })
+                .collect(),
+            _ => pending,
+        })
+    }
+
+    /// In automatic mode, let the coordinator decide every approval of the round's tree it has not decided yet (ADR-0102). Each is a
+    /// short run of the coordinator's model with no tools, made once per approval. One caller at a time per work.
+    async fn judge_pending(&self, id: WorkId, round_run: &ranzip_core::Execution) {
+        if !self.judging.lock().insert(id) {
+            return;
+        }
+        self.judge_all(id, round_run).await;
+        self.judging.lock().remove(&id);
+    }
+
+    async fn judge_all(&self, id: WorkId, round_run: &ranzip_core::Execution) {
+        use ranzip_core::{ApprovalDecision, Verdict};
+        let Ok(pending) = self.engine.pending_in_tree(&self.tenant, round_run.id).await else { return };
+        for item in pending {
+            // Read the work again for each one: a person may have changed the mode, widened the envelope or spent the money meanwhile.
+            let Ok(work) = self.get(id).await else { return };
+            if work.envelope.permissions != ranzip_core::PermissionMode::Automatic {
+                return;
+            }
+            let approval = item.approval.id.to_string();
+            if work.judgement(&approval).is_some() {
+                continue;
+            }
+            let round = work.rounds.last().map_or(0, |r| r.number);
+            let this_round = work.judgements.iter().filter(|j| j.round == round).count();
+            // Past its cap, out of money or time, or shown a call it cannot see whole: no model call, it goes to a person.
+            let unaffordable =
+                this_round >= crate::judge::MAX_PER_ROUND || work.exhausted().is_some() || !crate::judge::fits(&item);
+            let (answer, cost) = if unaffordable {
+                (String::new(), 0)
+            } else {
+                match self.ask_the_coordinator(&work, round_run, &item).await {
+                    Ok(done) => done,
+                    Err(e) => {
+                        tracing::warn!(work = %work.id, "the coordinator could not decide an approval: {e}");
+                        (String::new(), 0)
+                    }
+                }
+            };
+            let (mut verdict, mut reason) = if unaffordable {
+                (Verdict::Person, "The coordinator did not decide it (too many to judge, nothing left to spend, or too long to read).".to_string())
+            } else {
+                let (verdict, reason) = crate::judge::read(&answer);
+                crate::judge::bounded(&item, verdict, reason)
+            };
+            if verdict != Verdict::Person {
+                let decision = ApprovalDecision {
+                    approve: verdict == Verdict::Approve,
+                    decided_by: "coordinator".into(),
+                    note: Some(reason.clone()),
+                    call_hash: Some(item.approval.call_hash.clone()),
+                    automatic: true,
+                    remember: false,
+                };
+                if let Err(e) = self.engine.decide(&self.tenant, item.execution, item.approval.id, decision).await {
+                    let said = e.to_string();
+                    if said.contains("already answered") {
+                        // A person (or another caller) answered it first: that answer stands and there is nothing to record.
+                        continue;
+                    }
+                    // The engine refuses an automatic answer to a tool only a person may approve: it goes to a person.
+                    (verdict, reason) = (Verdict::Person, format!("A person must decide it: {said}"));
+                }
+            }
+            let now = self.now();
+            let record = crate::judge::judgement(&item, round, verdict, reason.clone(), now);
+            let _ = self
+                .update(work.id, |w| {
+                    w.record_judgement(record.clone(), cost, now);
+                    Ok(())
+                })
+                .await;
+            let who = item.agent.as_deref().unwrap_or("the coordinator");
+            self.note(
+                work.id,
+                WorkEventKind::Problem,
+                &format!("The coordinator decided {} for {who}: {} — {reason}", item.approval.tool, verdict.as_str()),
+            )
+            .await;
+        }
+    }
+
+    /// One short run of the coordinator's model that decides one approval. Returns its answer and what it cost.
+    async fn ask_the_coordinator(
+        &self,
+        work: &Work,
+        round_run: &ranzip_core::Execution,
+        item: &ranzip_core::TreeApproval,
+    ) -> Result<(String, u64)> {
+        let mut metadata = std::collections::BTreeMap::new();
+        metadata.insert(ranzip_core::delegation::meta::WORK.to_string(), work.id.to_string());
+        metadata.insert("work_judge".to_string(), item.approval.id.to_string());
+        let new = NewExecution {
+            tenant: Some(self.tenant.clone()),
+            request: TaskRequest {
+                instructions: Some(crate::judge::INSTRUCTIONS.to_string()),
+                prompt: crate::judge::prompt(work, item),
+                model: round_run.request.model.clone(),
+                metadata,
+                ..TaskRequest::default()
+            },
+            limits: Limits {
+                max_iterations: 2,
+                max_tool_calls: 1,
+                max_cost_micros: Some(work.remaining().cost_micros.clamp(1, 500_000)),
+                max_active_ms: MODEL_MS,
+                model_timeout_ms: MODEL_MS,
+                ..Limits::default()
+            },
+            idempotency_key: Some(format!("work:{}:judge:{}", work.id, item.approval.id)),
+            memory: MemoryOptions {
+                conversation: false,
+                long_term: false,
+                knowledge: RecallMode::Off,
+                operations: RecallMode::Off,
+            },
+            ..NewExecution::default()
+        };
+        let created = self.engine.create(new).await?;
+        if created.state == ExecutionState::Created {
+            self.engine.start(&self.tenant, created.id).await?;
+        }
+        let settled = tokio::time::timeout(
+            std::time::Duration::from_millis(MODEL_MS + 30_000),
+            self.engine.settle(&self.tenant, created.id),
+        )
+        .await
+        .map_err(|_| Error::Internal("The coordinator took too long to decide.".into()))??;
+        let answer = settled.result.as_ref().map(|r| r.text.clone()).unwrap_or_default();
+        Ok((answer, settled.usage.cost_micros))
     }
 
     /// Pieces of work, newest first.
@@ -642,6 +795,9 @@ impl WorkService {
             Err(e) => return Err(e),
         };
         if !run.state.is_terminal() {
+            if work.envelope.permissions == ranzip_core::PermissionMode::Automatic {
+                self.judge_pending(id, &run).await;
+            }
             if let Some(over) = self.over_disk(&work) {
                 self.end_round(&work, &over).await?;
                 let now = self.now();

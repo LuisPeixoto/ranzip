@@ -60,6 +60,7 @@ pub fn envelope() -> Envelope {
         commands: vec![vec!["echo".into()]],
         hosts: vec![],
         disk_mb: 512,
+        permissions: Default::default(),
     }
 }
 

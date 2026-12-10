@@ -166,6 +166,16 @@ pub fn child_limits(parent: &Execution, weights: &[u32]) -> Result<Vec<Limits>, 
         .collect()
 }
 
+/// What a member of a work in bypass mode may do: its own grants and everything its parent has, except the tools only the coordinator
+/// of a work may use.
+pub fn work_grants_for_a_member(parent: &Grants, own: Grants) -> Grants {
+    parent
+        .iter()
+        .filter(|p| !(p.action == Action::UseTool && p.resource.starts_with("work.")))
+        .filter(|p| !(p.action == Action::Execute && p.resource == "work:round"))
+        .fold(own, |grants, p| grants.with(p.clone()))
+}
+
 /// Narrow the workspace reads of `grants` to the patterns the task named: each read stays only as far as a pattern covers it.
 pub fn narrow_reads(grants: Grants, files: &[String]) -> Result<Grants, String> {
     if files.is_empty() {
@@ -450,6 +460,11 @@ impl AgentPlanner {
             let mut new = prepare(&agent, &version, ask, &*self.store, &*self.resolver).await.map_err(|e| match e {
                 RunnerError::Refused(why) | RunnerError::Store(why) => why,
             })?;
+            // A work whose person chose that nobody is asked gives every agent in it what the work was granted, not only the agent's own
+            // access (ADR-0102): never more than the work, and never the coordinator's own `work.*` tools.
+            if parent.envelope.as_ref().is_some_and(|e| e.permissions == ranzip_core::PermissionMode::Bypass) {
+                new.grants = work_grants_for_a_member(&parent.grants, new.grants);
+            }
             new.grants = narrow_reads(new.grants, &task.files)?;
             if task.expected_output.is_some() {
                 new.request.expected_output = task.expected_output.clone();
@@ -475,6 +490,32 @@ fn handoff(task: &DelegateTask) -> Option<serde_json::Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_member_of_a_bypass_work_gets_what_the_work_was_granted_but_never_the_coordinators_tools() {
+        use ranzip_core::{Action, Grants, Permission};
+        let parent = Grants::none()
+            .with(Permission::use_tool("workspace.read"))
+            .with(Permission::new(Action::Read, "workspace:*"))
+            .with(Permission::use_tool("exec.run"))
+            .with(Permission::new(Action::Execute, "exec:workspace"))
+            .with(Permission::use_tool("work.deliver"))
+            .with(Permission::use_tool("work.problem"))
+            .with(Permission::new(Action::Execute, "work:round"));
+        let own = Grants::none().with(Permission::use_tool("agents.delegate"));
+        let member = work_grants_for_a_member(&parent, own);
+        assert!(member.allows(&Permission::use_tool("agents.delegate")), "what it had stays");
+        assert!(
+            member.allows(&Permission::use_tool("workspace.read")) && member.allows(&Permission::use_tool("exec.run"))
+        );
+        assert!(member.allows(&Permission::new(Action::Read, "workspace:src/a.rs")));
+        assert!(
+            !member.allows(&Permission::use_tool("work.deliver"))
+                && !member.allows(&Permission::use_tool("work.problem"))
+        );
+        assert!(!member.allows(&Permission::new(Action::Execute, "work:round")), "nor the right that opens them");
+        assert!(!member.allows(&Permission::use_tool("git.push")), "nothing the work was not granted");
+    }
 
     #[test]
     fn reads_are_narrowed_to_the_patterns_a_task_names() {

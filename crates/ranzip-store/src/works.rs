@@ -308,6 +308,7 @@ mod tests {
             commands: vec![],
             hosts: vec![],
             disk_mb: 128,
+            permissions: Default::default(),
         }
     }
 

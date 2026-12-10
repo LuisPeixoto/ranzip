@@ -24,10 +24,19 @@ approving it **is** approving the envelope, and the card shows the envelope whol
 | Packages | `exec:install:npm` in *May reach* lets its agents add npm packages of the public registry with `exec.install`, without install scripts ([ADR-0100](adr/0100-installing-packages-inside-the-envelope.md)). |
 | Disk | The size its copy may grow to. |
 
-**A work is approved once**, with its plan and its envelope, and then it runs without a person. A call outside the envelope is not left waiting: it is refused at once, with the reason, and the agent
-goes on another way inside the envelope or asks you with `work.ask` (and you can widen the envelope with `work extend`). Never allowed, whatever the envelope says: pushing, opening a pull request, sending a message,
-deleting, connecting something and fetching dependencies (`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says.
-The wall is the operating system's confinement. An interpreter may be named (`node`) so that it runs the files of the project, never with code on the command line (`node -e`).
+**A work is approved once**, with its plan and its envelope, and then it should run without you. The envelope has a **permission mode**, chosen when you approve the work, that decides what happens to a call the envelope does not allow on its own
+([ADR-0102](adr/0102-permission-modes-of-a-work.md)):
+
+| Mode | What happens to such a call |
+| --- | --- |
+| `manual` | It waits for you. `work continue --wait` stops with the exact `ranzip approve` line. |
+| `automatic` (the default) | The coordinator, the agent at the top, decides: it approves what stays inside the copy of the repository (running a command, reading or changing files), refuses what does not serve the goal (the agent reads why and goes another way), or hands it to you. It can never approve what reaches outside, or what only a person may approve. Its decisions and what they cost are on the record (`work show`, `work report`). |
+| `bypass` | Nobody is asked. A call that would wait runs, and every agent of the work may use all the envelope grants, not only its own access. A tool only a person may approve is refused. Use it with a narrow envelope. |
+
+Change the mode with `ranzip work mode <ID> manual|automatic|bypass` (it shows the change and asks you), or with `work extend`. In every mode the grants stay the envelope: nothing goes past its access, hosts, money and time, the copy of the
+repository, the operating system's confinement, or `work deliver`, which only you can do. Never allowed, whatever the mode: pushing, opening a pull request, sending a message, deleting, connecting something and fetching dependencies
+(`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. An interpreter may be named (`node`) so that it runs the files of the
+project, never with code on the command line (`node -e`).
 
 ## What happens
 

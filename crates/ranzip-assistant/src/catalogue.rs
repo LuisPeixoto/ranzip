@@ -347,7 +347,7 @@ pub const CAPABILITIES: &[Capability] = &[
         operations: &[
             op(
                 "start_work",
-                "Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking. It may also arrange the agents (`structure`: rank, class and who reports to whom for agents of the envelope); left out, it is derived from the organisation.",
+                "Starts a piece of work. Approving this step is approving its envelope: the money, time, rounds, agents, access and commands it may use without asking, and `permissions`: what happens to a call outside it (`manual`: a person decides every one; `automatic`, the default: the coordinator at the top decides and hands a person only what it must; `bypass`: nobody is asked, every agent may use all the envelope grants). Ask the person which one they want when they have not said. It may also arrange the agents (`structure`: rank, class and who reports to whom for agents of the envelope); left out, it is derived from the organisation.",
                 ALWAYS,
                 r#"{"op":"start_work","title":"Limit per user","goal":"Make the rate limit count per user, with tests.","criteria":["cargo test passes"],"kind":"software","repository":"/Users/me/code/api","envelope":{"max_cost_micros":5000000,"max_active_minutes":60,"max_rounds":6,"max_agents":3,"agents":["coder","reviewer"],"access":["read:*","write:src/*","exec:workspace"],"commands":[["cargo","test"]],"hosts":[],"disk_mb":2048}}"#,
             ),

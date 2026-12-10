@@ -316,6 +316,7 @@ mod tests {
             commands: vec![vec!["cargo".into(), "test".into()]],
             hosts: hosts.iter().map(|h| h.to_string()).collect(),
             disk_mb: 1024,
+            permissions: Default::default(),
         };
         Work::new(
             NewWork {

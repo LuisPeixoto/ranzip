@@ -187,7 +187,7 @@ fn starting_and_widening_work_always_ask_and_the_rest_stays_inside_what_was_appr
         "repository": "/tmp/project", "envelope": envelope_json()}));
     assert_eq!(sensitivity(&start, &Known::default()), vec![Sensitivity::Spends, Sensitivity::GrantsAutonomy]);
     let extend = op(json!({"op": "extend_work", "work": id, "envelope": envelope_json()}));
-    assert_eq!(sensitivity(&extend, &Known::default()), vec![Sensitivity::SetsBudget]);
+    assert_eq!(sensitivity(&extend, &Known::default()), vec![Sensitivity::SetsBudget, Sensitivity::GrantsAutonomy]);
     // Going on and stopping stay inside the envelope a person already approved.
     assert!(sensitivity(&op(json!({"op": "continue_work", "work": id})), &Known::default()).is_empty());
     assert!(sensitivity(&op(json!({"op": "stop_work", "work": id})), &Known::default()).is_empty());

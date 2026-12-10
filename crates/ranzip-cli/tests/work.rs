@@ -38,6 +38,7 @@ fn envelope() -> Envelope {
         commands: vec![],
         hosts: vec![],
         disk_mb: 256,
+        permissions: Default::default(),
     }
 }
 

@@ -1104,6 +1104,7 @@ impl Platform {
                 "max_agents": work.envelope.max_agents,
                 "disk_mb": work.envelope.disk_mb,
             },
+            "permissions": work.envelope.permissions.as_str(),
             "agents": work.envelope.agents,
             "access": work.envelope.access,
             "commands": work.envelope.commands,

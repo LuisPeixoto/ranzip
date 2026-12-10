@@ -10,7 +10,7 @@
 
 use ranzip_core::{
     AgentPermissions, Autonomy, AutonomyLevel, Execution, Failure, Grants, LimitKind, Permission, PermissionLevel,
-    PolicyDecision, PolicyEngine, PolicyRequest, ToolSpec, lists_tool,
+    PermissionMode, PolicyDecision, PolicyEngine, PolicyRequest, ToolSpec, lists_tool,
 };
 use serde::{Deserialize, Serialize};
 
@@ -136,11 +136,8 @@ impl<'a> Call<'a> {
     }
 
     fn held_reason(&self) -> String {
-        if self.tool.requires_approval {
-            format!("{} asks for approval on every call.", self.tool.id)
-        } else {
-            format!("{} can change or remove data.", self.tool.id)
-        }
+        let [every_call, destructive] = ranzip_core::default_hold_reasons(&self.tool.id);
+        if self.tool.requires_approval { every_call } else { destructive }
     }
 
     /// Only a person who is looking may approve it, whatever any level says.
@@ -306,14 +303,36 @@ impl PolicyEngine for DefaultPolicy {
             },
             (None, decision) => decision,
         };
-        // A piece of work is approved once, with its plan and its envelope; after that it runs without a person. A call that would need a
-        // person's yes is refused at once, with the reason, and the agent goes on another way (or asks with `work.ask`). Nothing is
-        // loosened: only what would have waited is turned into a refusal.
-        match decision {
-            PolicyDecision::RequireApproval { reason } if request.execution.envelope.is_some() => deny(format!(
-                "This work runs without a person, and this call is outside what its envelope allows ({reason}). Use another way inside the envelope, or ask the person with work.ask to widen it."
-            )),
-            decision => decision,
+        // A piece of work: the mode its envelope was approved with decides what happens to a call that would need a yes (ADR-0102).
+        // Only a call the tool itself holds is touched. What a person chose to ask about stays: an explicit rule, an agent's own list of
+        // what it always asks, a worker's list. What the grants refuse was refused above, whatever the mode.
+        let mode = request.execution.envelope.as_ref().map(|e| e.permissions);
+        match (decision, mode) {
+            (PolicyDecision::RequireApproval { reason }, Some(PermissionMode::Bypass)) => {
+                if ranzip_core::never_unattended(&tool.id) {
+                    deny(format!(
+                        "This work asks nobody, and {} is one that never runs without a person, so it is refused. Do it another way inside the envelope.",
+                        tool.id
+                    ))
+                } else if tool.approval_by_person_only {
+                    deny(format!(
+                        "This work asks nobody, and {} is one only a person may approve, so it is refused. Do it another way inside the envelope.",
+                        tool.id
+                    ))
+                } else if rule_asks.is_none() && ranzip_core::default_hold_reasons(&tool.id).contains(&reason) {
+                    PolicyDecision::AllowUnattended {
+                        reason: format!(
+                            "{} ran without asking: the person who approved this work chose that nobody is asked.",
+                            tool.id
+                        ),
+                    }
+                } else {
+                    // A reason a person chose to ask about stays a reason to ask.
+                    PolicyDecision::RequireApproval { reason }
+                }
+            }
+            // Manual waits for a person; automatic waits for the coordinator, which decides or hands it to a person.
+            (decision, _) => decision,
         }
     }
 
@@ -510,7 +529,7 @@ mod tests {
         Allow,
         Unattended,
         Ask,
-        /// Refused at once: the run belongs to a work, which runs without a person.
+        /// Refused at once: the work asks nobody and the tool is one only a person may approve.
         Refused,
         Suggest,
     }
@@ -521,7 +540,7 @@ mod tests {
             PolicyDecision::AllowUnattended { .. } => Kind::Unattended,
             PolicyDecision::RequireApproval { .. } => Kind::Ask,
             PolicyDecision::Suggest { .. } => Kind::Suggest,
-            PolicyDecision::Deny { reason } if reason.contains("runs without a person") => Kind::Refused,
+            PolicyDecision::Deny { reason } if reason.contains("asks nobody") => Kind::Refused,
             PolicyDecision::Deny { reason } => panic!("denied: {reason}"),
         }
     }
@@ -926,6 +945,7 @@ mod tests {
             commands: vec![vec!["cargo".into(), "test".into()]],
             hosts: vec![],
             disk_mb: 512,
+            permissions: Default::default(),
         }
     }
 
@@ -987,10 +1007,10 @@ mod tests {
         let policy = DefaultPolicy::default();
         let exec = working(PermissionLevel::Careful, &[]);
         // `files.write` is a held tool like any other, but the envelope never named it, so a tool added later asks until it is decided.
-        assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Refused);
+        assert_eq!(kind(decide(&policy, &exec, &default_held())), Kind::Ask);
         let mut unknown = asks_by_itself();
         unknown.id = "something.new".into();
-        assert_eq!(kind(decide(&policy, &exec, &unknown)), Kind::Refused);
+        assert_eq!(kind(decide(&policy, &exec, &unknown)), Kind::Ask);
         assert_eq!(kind(decide(&policy, &exec, &lifted_write())), Kind::Unattended);
     }
 
@@ -1010,7 +1030,7 @@ mod tests {
             ("git", vec!["push"]),
             ("node", vec!["-e", "1"]),
         ] {
-            assert_eq!(kind(run(program, &args)), Kind::Refused, "{program} {args:?}");
+            assert_eq!(kind(run(program, &args)), Kind::Ask, "{program} {args:?}");
         }
         for arguments in [
             Value::Null,
@@ -1019,7 +1039,7 @@ mod tests {
             json!({"program": "cargo", "args": "test"}),
             json!({"program": "cargo", "args": ["test"], "shell": true}),
         ] {
-            assert_eq!(kind(decide_with(&policy, &exec, &exec_tool(), &arguments)), Kind::Refused, "{arguments}");
+            assert_eq!(kind(decide_with(&policy, &exec, &exec_tool(), &arguments)), Kind::Ask, "{arguments}");
         }
     }
 
@@ -1027,24 +1047,24 @@ mod tests {
     fn nothing_that_is_not_the_default_holding_a_call_is_loosened_by_an_envelope() {
         let policy = DefaultPolicy::default();
         // A tool only a person may approve, and one that reaches outside, ask inside the envelope too.
-        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &person_only())), Kind::Refused);
+        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &person_only())), Kind::Ask);
         let mut outside_world = lifted_write();
         outside_world.annotations.open_world = true;
-        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &outside_world)), Kind::Refused);
-        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Trusted, &[]), &person_only())), Kind::Refused);
+        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &outside_world)), Kind::Ask);
+        assert_eq!(kind(decide(&policy, &working(PermissionLevel::Trusted, &[]), &person_only())), Kind::Ask);
         // What an agent always asks about, and an agent that only suggests.
         assert_eq!(
             kind(decide(&policy, &working(PermissionLevel::Careful, &["workspace.write"]), &lifted_write())),
-            Kind::Refused
+            Kind::Ask
         );
         assert_eq!(kind(decide(&policy, &working(PermissionLevel::Suggest, &[]), &lifted_write())), Kind::Suggest);
         // A worker's level and the list it always asks about.
         let mut worker = working(PermissionLevel::Careful, &[]);
         worker.agent.as_mut().unwrap().autonomy = Some(Autonomy::new(AutonomyLevel::Ask));
-        assert_eq!(kind(decide(&policy, &worker, &lifted_write())), Kind::Refused);
+        assert_eq!(kind(decide(&policy, &worker, &lifted_write())), Kind::Ask);
         worker.agent.as_mut().unwrap().autonomy =
             Some(Autonomy { still_ask: vec!["write:*".into()], ..Autonomy::new(AutonomyLevel::Full) });
-        assert_eq!(kind(decide(&policy, &worker, &lifted_write())), Kind::Refused);
+        assert_eq!(kind(decide(&policy, &worker, &lifted_write())), Kind::Ask);
         // An explicit rule is a floor.
         let ruled = DefaultPolicy::new(Policy {
             rules: vec![Rule {
@@ -1054,7 +1074,7 @@ mod tests {
             }],
             ..Policy::default()
         });
-        assert_eq!(kind(decide(&ruled, &working(PermissionLevel::Careful, &[]), &lifted_write())), Kind::Refused);
+        assert_eq!(kind(decide(&ruled, &working(PermissionLevel::Careful, &[]), &lifted_write())), Kind::Ask);
     }
 
     #[test]
@@ -1067,7 +1087,7 @@ mod tests {
             always_ask: vec!["workspace.write".into()],
             ..Default::default()
         })];
-        assert_eq!(kind(decide(&policy, &child, &lifted_write())), Kind::Refused);
+        assert_eq!(kind(decide(&policy, &child, &lifted_write())), Kind::Ask);
         child.agent.as_mut().unwrap().bounds =
             vec![Some(ranzip_core::AgentPermissions { level: PermissionLevel::Suggest, ..Default::default() })];
         assert_eq!(kind(decide(&policy, &child, &lifted_write())), Kind::Suggest);
@@ -1100,14 +1120,90 @@ mod tests {
         ] {
             let mut tool = asks_by_itself();
             tool.id = id.into();
-            assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &tool)), Kind::Refused, "{id}");
-            // An agent a person chose to trust is as free with it as it was before, except that what would have waited for a person is
-            // refused inside a work, which runs without one.
+            assert_eq!(kind(decide(&policy, &working(PermissionLevel::Careful, &[]), &tool)), Kind::Ask, "{id}");
+            // An agent a person chose to trust is as free with it as it was before: the envelope neither adds to that nor takes it away.
             let mut bare = working(PermissionLevel::Trusted, &[]);
             let with = kind(decide(&policy, &bare, &tool));
             bare.envelope = None;
-            let without = kind(decide(&policy, &bare, &tool));
-            assert_eq!(with, if without == Kind::Ask { Kind::Refused } else { without }, "{id}");
+            assert_eq!(with, kind(decide(&policy, &bare, &tool)), "{id}");
+        }
+    }
+
+    /// A run of the work in `mode`, careful, with grants for everything.
+    fn in_mode(mode: PermissionMode) -> Execution {
+        let mut exec = working(PermissionLevel::Careful, &[]);
+        exec.envelope.as_mut().unwrap().permissions = mode;
+        exec
+    }
+
+    #[test]
+    fn manual_and_automatic_hold_what_needs_a_yes_and_bypass_runs_it_without_asking() {
+        let policy = DefaultPolicy::default();
+        let unlisted = json!({"program": "ls", "args": ["-la"]});
+        for mode in [PermissionMode::Manual, PermissionMode::Automatic] {
+            // Manual waits for a person, automatic for the coordinator: the policy holds the call in both.
+            assert_eq!(kind(decide_with(&policy, &in_mode(mode), &exec_tool(), &unlisted)), Kind::Ask, "{mode:?}");
+        }
+        let PolicyDecision::AllowUnattended { reason } =
+            decide_with(&policy, &in_mode(PermissionMode::Bypass), &exec_tool(), &unlisted)
+        else {
+            panic!("bypass runs an unlisted command without asking");
+        };
+        assert!(reason.contains("nobody is asked"), "the record says why: {reason}");
+        // What the envelope already allows runs unattended in every mode.
+        let listed = json!({"program": "cargo", "args": ["test"]});
+        for mode in [PermissionMode::Manual, PermissionMode::Automatic, PermissionMode::Bypass] {
+            assert_eq!(kind(decide_with(&policy, &in_mode(mode), &exec_tool(), &listed)), Kind::Unattended, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn bypass_never_widens_the_grants_nor_a_denial_and_refuses_what_only_a_person_may_approve() {
+        let policy = DefaultPolicy::default();
+        // A tool only a person may approve: nobody is asked, so it is refused.
+        assert_eq!(kind(decide(&policy, &in_mode(PermissionMode::Bypass), &person_only())), Kind::Refused);
+        // No grants: refused before any mode is looked at.
+        let mut bare = in_mode(PermissionMode::Bypass);
+        bare.grants = Grants::none();
+        assert!(matches!(decide(&policy, &bare, &lifted_write()), PolicyDecision::Deny { .. }));
+        // An agent's own never-list stays.
+        let mut turned_off = in_mode(PermissionMode::Bypass);
+        turned_off.agent.as_mut().unwrap().permissions.as_mut().unwrap().never = vec!["workspace.write".into()];
+        assert!(matches!(decide(&policy, &turned_off, &lifted_write()), PolicyDecision::Deny { .. }));
+        // An agent that only suggests still only suggests.
+        let mut suggests = in_mode(PermissionMode::Bypass);
+        suggests.agent.as_mut().unwrap().permissions.as_mut().unwrap().level = PermissionLevel::Suggest;
+        assert_eq!(kind(decide(&policy, &suggests, &lifted_write())), Kind::Suggest);
+        // Outside any work the mode does not exist: a held call asks.
+        let mut outside = in_mode(PermissionMode::Bypass);
+        outside.envelope = None;
+        assert_eq!(kind(decide_with(&policy, &outside, &exec_tool(), &json!({"program": "ls"}))), Kind::Ask);
+    }
+
+    #[test]
+    fn bypass_keeps_what_a_person_chose_to_ask_about_and_what_never_runs_without_one() {
+        let policy = DefaultPolicy::default();
+        // An agent's own list of what it always asks about stays a reason to ask, even when nobody is asked about the rest.
+        let mut listed = in_mode(PermissionMode::Bypass);
+        listed.agent.as_mut().unwrap().permissions.as_mut().unwrap().always_ask = vec!["workspace.write".into()];
+        assert_eq!(kind(decide(&policy, &listed, &lifted_write())), Kind::Ask, "always_ask is a floor");
+        // An explicit rule of the policy too.
+        let ruled = DefaultPolicy::new(Policy {
+            rules: vec![Rule {
+                tool: "exec.run".into(),
+                effect: Effect::RequireApproval,
+                reason: Some("by rule".into()),
+            }],
+            ..Policy::default()
+        });
+        let unlisted = json!({"program": "ls", "args": []});
+        assert_eq!(kind(decide_with(&ruled, &in_mode(PermissionMode::Bypass), &exec_tool(), &unlisted)), Kind::Ask);
+        // A tool that never runs without a person is refused, even when it is not marked as only a person may approve it.
+        for id in ["tasks.move", "http.request", "mcp.files.write_file", "git.push", "slack.send_message"] {
+            let mut tool = asks_by_itself();
+            tool.id = id.into();
+            tool.approval_by_person_only = false;
+            assert_eq!(kind(decide(&policy, &in_mode(PermissionMode::Bypass), &tool)), Kind::Refused, "{id}");
         }
     }
 
@@ -1126,7 +1222,7 @@ mod tests {
         let ask = |exec: &Execution, arguments: Value| kind(decide_with(&policy, exec, &install_tool(), &arguments));
         let good = json!({"kind": "npm", "packages": ["express@^4.19.0", "@types/node"], "dev": false});
         // The envelope does not hold it: asks.
-        assert_eq!(ask(&exec, good.clone()), Kind::Refused);
+        assert_eq!(ask(&exec, good.clone()), Kind::Ask);
         exec.envelope.as_mut().unwrap().access.push("exec:install:npm".into());
         assert_eq!(ask(&exec, good.clone()), Kind::Unattended);
         assert_eq!(
@@ -1144,18 +1240,18 @@ mod tests {
             json!(["../x"]),
             json!(["Express"]),
         ] {
-            assert_eq!(ask(&exec, json!({"kind": "npm", "packages": packages})), Kind::Refused, "{packages}");
+            assert_eq!(ask(&exec, json!({"kind": "npm", "packages": packages})), Kind::Ask, "{packages}");
         }
-        assert_eq!(ask(&exec, json!({"kind": "pnpm"})), Kind::Refused);
-        assert_eq!(ask(&exec, json!({"kind": "npm", "registry": "https://example.com"})), Kind::Refused);
+        assert_eq!(ask(&exec, json!({"kind": "pnpm"})), Kind::Ask);
+        assert_eq!(ask(&exec, json!({"kind": "npm", "registry": "https://example.com"})), Kind::Ask);
         // No other tool that reaches outside is lifted by the same entry, and the fetch step still asks a person.
         let mut other = install_tool();
         other.id = "http.request".into();
-        assert_eq!(kind(decide_with(&policy, &exec, &other, &good)), Kind::Refused);
+        assert_eq!(kind(decide_with(&policy, &exec, &other, &good)), Kind::Ask);
         let mut fetch = install_tool();
         fetch.id = ranzip_core::FETCH_TOOL.into();
         fetch.approval_by_person_only = true;
-        assert_eq!(kind(decide_with(&policy, &exec, &fetch, &json!({"kind": "npm"}))), Kind::Refused);
+        assert_eq!(kind(decide_with(&policy, &exec, &fetch, &json!({"kind": "npm"}))), Kind::Ask);
         // A run outside any envelope asks.
         exec.envelope = None;
         assert_eq!(ask(&exec, good), Kind::Ask);

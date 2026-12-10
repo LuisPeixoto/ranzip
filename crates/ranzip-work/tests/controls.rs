@@ -120,7 +120,7 @@ async fn a_round_that_was_written_before_its_run_was_made_is_started_when_the_pr
 }
 
 #[tokio::test]
-async fn a_coordinator_that_tries_more_than_the_envelope_allows_gets_a_refusal_and_goes_on_without_a_person() {
+async fn a_coordinator_that_tries_more_than_the_envelope_allows_gets_a_refusal_or_in_manual_mode_waits_for_a_person() {
     let marker = std::env::temp_dir().join(format!("ranzip-work-marker-{}", std::process::id()));
     let w = world(vec![
         Turn::call("git.push", json!({"remote": "origin", "branch": "main", "commit": "a".repeat(40)})),
@@ -130,14 +130,15 @@ async fn a_coordinator_that_tries_more_than_the_envelope_allows_gets_a_refusal_a
         Turn::Say("done".into()),
     ])
     .await;
-    let work = w.service.create(request(&w)).await.unwrap();
+    let mut asked = request(&w);
+    asked.envelope.permissions = ranzip_core::PermissionMode::Manual;
+    let work = w.service.create(asked).await.unwrap();
     let started = w.service.start_round(work.id).await.unwrap();
     let execution = started.rounds[0].execution.unwrap();
     let begun = Instant::now();
     loop {
         let run = w.engine.get(&TenantId::local(), execution).await.unwrap();
-        assert_ne!(run.state, ExecutionState::WaitingForApproval, "a work never waits for a person");
-        if run.state == ExecutionState::Completed {
+        if run.state == ExecutionState::WaitingForApproval {
             break;
         }
         assert!(begun.elapsed() < Duration::from_secs(30), "state {:?}", run.state);
@@ -150,7 +151,11 @@ async fn a_coordinator_that_tries_more_than_the_envelope_allows_gets_a_refusal_a
     assert_eq!(by("git.push").status, S::Denied, "the coordinator has no way to push");
     assert_eq!(by("exec.fetch").status, S::Denied, "nor to fetch from the network");
     assert_eq!(by("http.request").status, S::Denied, "nor to send anything out");
-    assert_eq!(by("exec.run").status, S::Denied, "a command the envelope does not name is refused, not left waiting");
+    assert_eq!(
+        by("exec.run").status,
+        S::AwaitingApproval,
+        "in manual mode a command the envelope does not name waits for a person"
+    );
     assert!(!marker.exists(), "the command did not run");
     assert_eq!(git(&w.original, &["branch", "--format=%(refname:short)"]), "main");
     w.service.stop(work.id).await.unwrap();
@@ -167,6 +172,7 @@ fn work_with(rounds: &[(RoundState, bool)], prepare: impl Fn(&mut Work)) -> Work
         commands: vec![],
         hosts: vec![],
         disk_mb: 128,
+        permissions: Default::default(),
     };
     let mut work = Work::new(
         NewWork {
@@ -262,30 +268,31 @@ fn what_comes_after_a_round_is_decided_by_the_record_alone() {
 }
 
 #[tokio::test]
-async fn a_call_outside_the_envelope_is_refused_with_the_reason_and_nothing_waits_for_a_person() {
+async fn a_round_that_waits_for_an_approval_says_which_one_so_a_person_can_answer_it() {
     let w =
         world(vec![Turn::call("exec.run", json!({"program": "sh", "args": ["-c", "true"]})), Turn::Say("done".into())])
             .await;
-    let work = w.service.create(request(&w)).await.unwrap();
+    let mut asked = request(&w);
+    asked.envelope.permissions = ranzip_core::PermissionMode::Manual;
+    let work = w.service.create(asked).await.unwrap();
     let started = w.service.start_round(work.id).await.unwrap();
     let execution = started.rounds[0].execution.unwrap();
+    assert!(w.service.pending_approvals(work.id).await.unwrap().is_empty(), "nothing waits yet");
     let begun = Instant::now();
     loop {
         let run = w.engine.get(&TenantId::local(), execution).await.unwrap();
-        assert_ne!(run.state, ExecutionState::WaitingForApproval, "a work approved once never waits for a person");
-        if run.state == ExecutionState::Completed {
+        if run.state == ExecutionState::WaitingForApproval {
             break;
         }
         assert!(begun.elapsed() < Duration::from_secs(30), "state {:?}", run.state);
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
-    let call = detail.tool_calls.iter().find(|c| c.tool == "exec.run").expect("the call is on the record");
-    assert_eq!(call.status, ranzip_core::ToolCallStatus::Denied);
-    let said = call.error.clone().unwrap_or_default();
-    assert!(
-        said.contains("runs without a person") && said.contains("work.ask"),
-        "the reason is told to the agent: {said}"
-    );
+    let waiting = w.service.pending_approvals(work.id).await.unwrap();
+    assert_eq!(waiting.len(), 1, "{waiting:#?}");
+    assert_eq!(waiting[0].approval.tool, "exec.run");
+    assert_eq!(waiting[0].execution, execution);
+    assert_eq!(w.service.approvals_for_person(work.id).await.unwrap().len(), 1, "in manual mode a person decides it");
+    // A work that is not running has nothing waiting.
+    w.service.stop(work.id).await.unwrap();
     assert!(w.service.pending_approvals(work.id).await.unwrap().is_empty());
 }
