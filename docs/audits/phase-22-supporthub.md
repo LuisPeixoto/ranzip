@@ -55,6 +55,12 @@ Found by the run, fixed on a branch of its own with a test that failed before th
 | R12 | 8 | A work was marked done with a high problem open, and its own proof showing `exit 1` | High | `fix/deliver-with-open-problems` |
 | R13 | 8 | The notebook lasted one round and summaries were cut at 1,200 characters, so a long build forgot its decisions | Low | `feat/work-notebook` |
 | R14 | 11 | No record of the calls a work made, their retries or failures; no report of a work | Low | `feat/work-calls`, `feat/work-report` |
+| R15 | 6 | `exec.install` read only the `.npmrc` of the folder it was called in, but npm takes its settings and its dependencies from the project's own folder: a `.npmrc` written at the root (or a dependency in `package.json` or a lock file that is an address, a git repository, `user/repo`, an alias or a path) went unseen and was fetched with the network on and nobody asked | High | `fix/install-project-files` |
+| R16 | 6 | In automatic mode a model that could not be reached while the coordinator decided an approval (a rate limit, an outage) refused the call for good: a failed run was read as an empty answer, and a retry would have reused the same idempotency key | Medium | `fix/judge-outage` |
+| R17 | 8 | The check that stops a hand-over while a critical or high problem stands was made on one read; a problem recorded after it (in the same round, or by a person while it ran) still let the work end as done | Medium | `fix/deliver-guard-recheck` |
+| R18 | 8 | A work with 100 problems dropped the oldest to make room, even an open critical one, which hid it from that same check | Low | `fix/problem-eviction` |
+
+R15 to R18 came from a last read of the code of the whole phase (a read-only reviewer, after the full gate had passed), not from the run: the gate and the run both missed them. The reviewer raised three more that are not fixed: a work whose envelope was written before the modes (no `permissions` key) is read as `automatic`, so an older work approved under "a person decides every call" now has the coordinator decide (a decision for the maintainer, because the other way changes the hash of every envelope written in this phase); the judge runs inside the loop that moves every work along, so a long judging blocks it; and the number of a dropped problem can be used again. One it raised, that `make_copy` treats any failure of `rev-parse` as a repository with no commit, could not be reproduced: a damaged ref, a missing object and a cancelled run are all refused later, and a test now says so (`test/copy-unreadable-head`).
 
 The permission modes were reviewed by a read-only security reviewer of the code (the review is in ADR-0102): it found a way for bypass to loosen a rule or a call that asks on purpose
 (fixed: explicit rules, `always_ask` and what never runs unattended stay floors), the work-control tools and `work:round` reaching children, a case-sensitive `</request>` that could close
@@ -126,3 +132,6 @@ Each is to be opened as an issue in the Phase 22 milestone; none is a security f
 | The same problem is updated again and again before its retest is run; the guard refuses each time, which costs steps |
 | The number of descendants (32) and the share of tool calls given to a child may be small for a work of this size |
 | A work whose process stopped between starting a round and driving it stays "running" until `work continue` |
+| A work whose envelope was written before the permission modes is read as `automatic` (see the paragraph after the findings) |
+| The judge of automatic mode runs inside the loop that moves every work along, one approval at a time |
+| The number of a dropped problem can be used again |
