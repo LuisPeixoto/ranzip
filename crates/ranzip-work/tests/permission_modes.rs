@@ -105,6 +105,39 @@ async fn automatic_refuses_when_the_coordinators_answer_cannot_be_read() {
 }
 
 #[tokio::test]
+async fn a_model_that_is_down_while_the_coordinator_decides_is_asked_again_and_the_call_is_not_refused() {
+    let w = world(vec![
+        unlisted(),
+        Turn::Fail(ranzip_sim::Failure::Permanent("the provider is down".into())),
+        Turn::Say(r#"{"decision": "approve", "reason": "it only prints the folder of the copy"}"#.into()),
+        Turn::Say("Done.".into()),
+    ])
+    .await;
+    let work = start(&w, PermissionMode::Automatic).await;
+    let (done, status) = follow(&w, &work, |now, s| {
+        s == Some(ToolCallStatus::Succeeded) || !now.judgements.is_empty() && s == Some(ToolCallStatus::Denied)
+    })
+    .await;
+    assert_eq!(status, Some(ToolCallStatus::Succeeded), "an outage is not an answer: {:?}", done.judgements);
+    assert_eq!(done.judgements[0].verdict, Verdict::Approve);
+}
+
+#[tokio::test]
+async fn a_coordinator_that_cannot_be_reached_hands_the_call_to_a_person_and_never_refuses_it() {
+    let down = || Turn::Fail(ranzip_sim::Failure::Permanent("the provider is down".into()));
+    let w = world(vec![unlisted(), down(), down(), down(), down(), down(), down(), down(), down(), down()]).await;
+    let work = start(&w, PermissionMode::Automatic).await;
+    let (done, status) = follow(&w, &work, |now, s| {
+        s == Some(ToolCallStatus::Denied) || now.judgements.iter().any(|j| j.verdict == Verdict::Person)
+    })
+    .await;
+    assert_ne!(status, Some(ToolCallStatus::Denied), "an outage is not a refusal: {:?}", done.judgements);
+    assert_eq!(done.judgements[0].verdict, Verdict::Person);
+    assert!(done.judgements[0].reason.contains("could not be reached"), "{:?}", done.judgements[0]);
+    assert_eq!(w.service.approvals_for_person(work.id).await.unwrap().len(), 1, "it waits for a person");
+}
+
+#[tokio::test]
 async fn what_the_coordinator_spends_deciding_counts_against_the_envelope() {
     let w = world(vec![
         unlisted(),

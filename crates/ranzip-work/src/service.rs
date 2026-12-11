@@ -201,6 +201,8 @@ pub struct WorkService {
     /// The pieces of work whose approvals the coordinator is deciding now, so that two callers (the tick and a waiting command) never
     /// decide the same approval at once.
     judging: Mutex<std::collections::HashSet<WorkId>>,
+    /// How many times the model could not be reached for each approval being judged.
+    judge_failures: Mutex<std::collections::HashMap<String, u8>>,
 }
 
 impl WorkService {
@@ -226,6 +228,7 @@ impl WorkService {
             allocator: Mutex::new(None),
             organisation: Mutex::new(None),
             judging: Mutex::new(std::collections::HashSet::new()),
+            judge_failures: Mutex::new(std::collections::HashMap::new()),
         }
     }
 
@@ -334,6 +337,11 @@ impl WorkService {
             if work.envelope.permissions != ranzip_core::PermissionMode::Automatic {
                 return;
             }
+            // A stop, a pause or the end of the round that went on while the model was being asked leaves nothing to decide.
+            if work.status != WorkStatus::Running || work.rounds.last().and_then(|r| r.execution) != Some(round_run.id)
+            {
+                return;
+            }
             let approval = item.approval.id.to_string();
             if work.judgement(&approval).is_some() {
                 continue;
@@ -343,19 +351,36 @@ impl WorkService {
             // Past its cap, out of money or time, or shown a call it cannot see whole: no model call, it goes to a person.
             let unaffordable =
                 this_round >= crate::judge::MAX_PER_ROUND || work.exhausted().is_some() || !crate::judge::fits(&item);
+            // A model that cannot be reached is not an answer: it is asked again (the next time round), and after a few tries the call
+            // goes to a person. It is never refused for it.
+            let mut unreachable = false;
             let (answer, cost) = if unaffordable {
                 (String::new(), 0)
             } else {
-                match self.ask_the_coordinator(&work, round_run, &item).await {
+                let attempt = self.judge_failures.lock().get(&approval).copied().unwrap_or(0);
+                match self.ask_the_coordinator(&work, round_run, &item, attempt).await {
                     Ok(done) => done,
                     Err(e) => {
                         tracing::warn!(work = %work.id, "the coordinator could not decide an approval: {e}");
+                        let tries = {
+                            let mut failures = self.judge_failures.lock();
+                            let tries = failures.entry(approval.clone()).or_insert(0);
+                            *tries += 1;
+                            *tries
+                        };
+                        if tries < crate::judge::MAX_TRIES {
+                            continue;
+                        }
+                        unreachable = true;
                         (String::new(), 0)
                     }
                 }
             };
+            self.judge_failures.lock().remove(&approval);
             let (mut verdict, mut reason) = if unaffordable {
                 (Verdict::Person, "The coordinator did not decide it (too many to judge, nothing left to spend, or too long to read).".to_string())
+            } else if unreachable {
+                (Verdict::Person, "The coordinator could not be reached to decide it, so a person must.".to_string())
             } else {
                 let (verdict, reason) = crate::judge::read(&answer);
                 crate::judge::bounded(&item, verdict, reason)
@@ -403,6 +428,7 @@ impl WorkService {
         work: &Work,
         round_run: &ranzip_core::Execution,
         item: &ranzip_core::TreeApproval,
+        attempt: u8,
     ) -> Result<(String, u64)> {
         let mut metadata = std::collections::BTreeMap::new();
         metadata.insert(ranzip_core::delegation::meta::WORK.to_string(), work.id.to_string());
@@ -424,7 +450,7 @@ impl WorkService {
                 model_timeout_ms: MODEL_MS,
                 ..Limits::default()
             },
-            idempotency_key: Some(format!("work:{}:judge:{}", work.id, item.approval.id)),
+            idempotency_key: Some(format!("work:{}:judge:{}:{attempt}", work.id, item.approval.id)),
             memory: MemoryOptions {
                 conversation: false,
                 long_term: false,
@@ -443,8 +469,11 @@ impl WorkService {
         )
         .await
         .map_err(|_| Error::Internal("The coordinator took too long to decide.".into()))??;
-        let answer = settled.result.as_ref().map(|r| r.text.clone()).unwrap_or_default();
-        Ok((answer, settled.usage.cost_micros))
+        // A run that failed (a provider down, a limit) has no answer: that is an outage to try again, not a reply to read.
+        let Some(result) = settled.result.as_ref() else {
+            return Err(Error::Internal("The coordinator did not answer.".into()));
+        };
+        Ok((result.text.clone(), settled.usage.cost_micros))
     }
 
     /// Pieces of work, newest first.
