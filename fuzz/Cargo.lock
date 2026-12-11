@@ -2986,10 +2986,10 @@ checksum = "a611d15b50743feb4c76b7d03edcb0e64f399c26961e4efe6975bc398be6aa3d"
 
 [[package]]
 name = "ranzip-agents"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "flate2",
  "futures-util",
  "jsonschema",
@@ -3015,7 +3015,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-core"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -3050,7 +3050,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-hub"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
@@ -3080,7 +3080,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-integrations"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -3110,10 +3110,10 @@ dependencies = [
 
 [[package]]
 name = "ranzip-mcp"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "getrandom 0.3.4",
@@ -3138,7 +3138,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-memory"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "globset",
@@ -3164,7 +3164,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-net"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "reqwest",
  "rustls",
@@ -3175,7 +3175,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-oauth"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -3194,7 +3194,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-projects"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "parking_lot",
@@ -3215,7 +3215,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-providers"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -3239,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-runtime"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -3256,7 +3256,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-sandbox"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "landlock",
@@ -3280,7 +3280,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-store"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "dirs",
@@ -3297,7 +3297,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-tools"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "globset",
@@ -3312,7 +3312,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-workflows"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -3340,7 +3340,7 @@ dependencies = [
 
 [[package]]
 name = "ranzip-workforce"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-trait",
  "parking_lot",
