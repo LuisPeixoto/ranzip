@@ -1263,6 +1263,7 @@ export const backend = {
   "said.theWebIdentityTokenFile_732d53": "The web identity token file is empty.",
   "said.theWebhookConnectionHasNo_cf6026": "The webhook connection has no valid address.",
   "said.theWebhookHasNoSigning_d13723": "The webhook {name} has no signing key stored.",
+  "said.theWorkAlreadyHoldsCritical_8aafee": "The work already holds {MAX_PROBLEMS} critical or high problems that are still open. Fix or settle some before recording another.",
   "said.theWorkCannotBeHanded_7be75f": "The work cannot be handed over with these problems still standing: {a1}. Prove each fix with a command that ran after it (work.problem update with retest_call), or leave it as it is on purpose (wont_fix, with the reason), then hand the work over.",
   "said.theWorkServiceIsNot_68786e": "The work service is not running.",
   "said.theWorkflowHostIsNot_025111": "The workflow host is not running.",

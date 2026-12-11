@@ -1262,6 +1262,7 @@ export const zhCNBackend = {
   "said.theWebIdentityTokenFile_732d53": "Web 身份 token 文件为空。",
   "said.theWebhookConnectionHasNo_cf6026": "webhook 连接没有有效的地址。",
   "said.theWebhookHasNoSigning_d13723": "webhook {name} 没有保存签名密钥。",
+  "said.theWorkAlreadyHoldsCritical_8aafee": "这项工作已有 {MAX_PROBLEMS} 个仍未关闭的严重或高优先级问题。请先修复或处理一些，再记录新的问题。",
   "said.theWorkCannotBeHanded_7be75f": "这些问题仍未解决，工作无法交付：{a1}。请用修复之后运行的命令证明每项修复（work.problem update 并带上 retest_call），或有意保持原样（wont_fix，并写明理由），然后再交付工作。",
   "said.theWorkServiceIsNot_68786e": "工作服务没有在运行。",
   "said.theWorkflowHostIsNot_025111": "工作流宿主未在运行。",

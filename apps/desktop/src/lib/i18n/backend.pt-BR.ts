@@ -1262,6 +1262,7 @@ export const ptBRBackend = {
   "said.theWebIdentityTokenFile_732d53": "O arquivo de token de identidade web está vazio.",
   "said.theWebhookConnectionHasNo_cf6026": "A conexão do webhook não tem um endereço válido.",
   "said.theWebhookHasNoSigning_d13723": "O webhook {name} não tem chave de assinatura guardada.",
+  "said.theWorkAlreadyHoldsCritical_8aafee": "O trabalho já tem {MAX_PROBLEMS} problemas críticos ou altos ainda abertos. Corrija ou resolva alguns antes de registrar outro.",
   "said.theWorkCannotBeHanded_7be75f": "O trabalho não pode ser entregue com estes problemas ainda abertos: {a1}. Prove cada correção com um comando que rodou depois dela (work.problem update com retest_call), ou deixe-o como está de propósito (wont_fix, com o motivo), e então entregue o trabalho.",
   "said.theWorkServiceIsNot_68786e": "O serviço de trabalho não está em funcionamento.",
   "said.theWorkflowHostIsNot_025111": "O host de fluxos não está em execução.",

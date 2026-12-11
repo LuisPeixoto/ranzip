@@ -1262,6 +1262,7 @@ export const esBackend = {
   "said.theWebIdentityTokenFile_732d53": "El archivo del token de identidad web está vacío.",
   "said.theWebhookConnectionHasNo_cf6026": "La conexión del webhook no tiene una dirección válida.",
   "said.theWebhookHasNoSigning_d13723": "El webhook {name} no tiene ninguna clave de firma guardada.",
+  "said.theWorkAlreadyHoldsCritical_8aafee": "El trabajo ya tiene {MAX_PROBLEMS} problemas críticos o altos todavía abiertos. Corrige o resuelve algunos antes de registrar otro.",
   "said.theWorkCannotBeHanded_7be75f": "El trabajo no se puede entregar con estos problemas todavía abiertos: {a1}. Prueba cada corrección con un comando que se ejecutó después de ella (work.problem update con retest_call), o déjalo como está a propósito (wont_fix, con el motivo), y luego entrega el trabajo.",
   "said.theWorkServiceIsNot_68786e": "El servicio de trabajo no está en funcionamiento.",
   "said.theWorkflowHostIsNot_025111": "El host de flujos no está en ejecución.",
