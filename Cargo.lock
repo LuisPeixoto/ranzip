@@ -4679,7 +4679,7 @@ dependencies = [
  "async-trait",
  "clap",
  "futures-util",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "parking_lot",
  "ranzip-agents",
  "ranzip-assistant",
@@ -4865,7 +4865,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "futures-util",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "jsonschema",
  "libc",
  "parking_lot",
@@ -4939,7 +4939,7 @@ name = "ranzip-oauth"
 version = "0.22.0"
 dependencies = [
  "base64 0.22.1",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "ranzip-core",
  "ranzip-net",
  "ranzip-providers",
@@ -5129,7 +5129,7 @@ version = "0.22.0"
 dependencies = [
  "async-trait",
  "axum",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "hmac 0.12.1",
  "jiff",
  "parking_lot",
@@ -6762,7 +6762,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.52.0",
