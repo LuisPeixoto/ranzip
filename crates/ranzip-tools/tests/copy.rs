@@ -142,6 +142,32 @@ async fn a_repository_with_no_commit_starts_the_copy_from_an_empty_commit_of_its
 }
 
 #[tokio::test]
+async fn a_repository_whose_head_cannot_be_read_is_refused_and_not_taken_for_a_new_project() {
+    // Only a branch that has no commit yet is a new project. A ref that is damaged, or a commit whose object is gone, is an error:
+    // starting from an empty commit would hide the history the work was meant to build on.
+    let rig = rig();
+    let head = git(&rig.original, &["rev-parse", "HEAD"]);
+    let object = rig.original.join(".git/objects").join(&head[..2]).join(&head[2..]);
+    let kept = rig.copies.parent().unwrap().join("moved-object");
+    std::fs::rename(&object, &kept).unwrap();
+    let gone = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-gone-1", &token()).await;
+    assert!(gone.is_err(), "a commit whose object is gone is not a new project");
+    assert!(!rig.copies.join("w1").exists(), "no copy was made");
+    std::fs::rename(&kept, &object).unwrap();
+    std::fs::write(rig.original.join(".git/refs/heads/main"), "not a hash\n").unwrap();
+    let damaged = make_copy(&rig.original, &rig.copies.join("w2"), "ranzip/work-damaged-1", &token()).await;
+    assert!(damaged.is_err(), "a damaged ref is not a new project");
+    assert!(!rig.copies.join("w2").exists(), "no copy was made");
+    // And a run that was cancelled is not one either.
+    let cancelled = token();
+    cancelled.cancel();
+    let fresh = rig.copies.parent().unwrap().join("empty-again");
+    std::fs::create_dir_all(&fresh).unwrap();
+    git(&fresh, &["init", "--quiet"]);
+    assert!(make_copy(&fresh, &rig.copies.join("w3"), "ranzip/work-cancelled-1", &cancelled).await.is_err());
+}
+
+#[tokio::test]
 async fn a_checkpoint_commits_the_work_as_ranzip_and_says_nothing_when_nothing_changed() {
     let rig = rig();
     let copy = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-demo-1", &token()).await.unwrap();
