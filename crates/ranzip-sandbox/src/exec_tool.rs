@@ -546,8 +546,8 @@ async fn networked(
 
 /// Settings of an npm project that would send an install somewhere else than the public registry, or give it credentials, or change how
 /// it reaches the network. `exec.install` does not run for such a project: a person can prepare it by hand.
-fn risky_install_file(cwd: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(cwd.join(".npmrc")).ok()?;
+fn risky_npmrc(dir: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(dir.join(".npmrc")) else { return false };
     let words = [
         "script-shell",
         "node-options",
@@ -563,7 +563,76 @@ fn risky_install_file(cwd: &Path) -> Option<String> {
         "userconfig",
         "//",
     ];
-    words.iter().any(|w| text.contains(w)).then(|| ".npmrc".to_string())
+    words.iter().any(|w| text.contains(w))
+}
+
+/// Whether a dependency of package.json is a plain version, range or tag of the registry. An address, a path, a git repository, a
+/// `user/repo`, an alias (`npm:`), a `link:` or a `workspace:` all name something else and are not.
+fn plain_dependency(spec: &str) -> bool {
+    !spec.contains([':', '/', '\\', '#', '@'])
+}
+
+fn all_plain(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::String(spec) => plain_dependency(spec),
+        serde_json::Value::Object(map) => map.values().all(all_plain),
+        _ => true,
+    }
+}
+
+/// Whether every `resolved` address of a lock file is on the public registry.
+fn lock_stays_on_the_registry(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(map) => map.iter().all(|(key, v)| match (key.as_str(), v) {
+            ("resolved", serde_json::Value::String(url)) => url.starts_with("https://registry.npmjs.org/"),
+            _ => lock_stays_on_the_registry(v),
+        }),
+        serde_json::Value::Array(items) => items.iter().all(lock_stays_on_the_registry),
+        _ => true,
+    }
+}
+
+/// What in the project `exec.install` would run on makes it refuse, if anything: the file's name. npm reads the settings and the
+/// dependencies of the project's own folder (the nearest one with a package.json, found going up from where it runs), and installs
+/// everything package.json and the lock file list, not only the packages asked for. So the files are read from there, and every
+/// folder between it and the root of the workspace is checked for a `.npmrc`, not only the folder the call named.
+fn risky_install_project(root: &Path, cwd: &Path) -> Option<String> {
+    let relative = |dir: &Path, name: &str| match dir.strip_prefix(root) {
+        Ok(rest) if !rest.as_os_str().is_empty() => format!("{}/{name}", rest.display()),
+        _ => name.to_string(),
+    };
+    let mut project = None;
+    for dir in cwd.ancestors() {
+        if risky_npmrc(dir) {
+            return Some(relative(dir, ".npmrc"));
+        }
+        if project.is_none() && dir.join("package.json").is_file() {
+            project = Some(dir);
+        }
+        if dir == root {
+            break;
+        }
+    }
+    let dir = project.unwrap_or(cwd);
+    if let Some(manifest) = std::fs::read_to_string(dir.join("package.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+    {
+        let sections =
+            ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides", "resolutions"];
+        if sections.iter().any(|name| manifest.get(name).is_some_and(|section| !all_plain(section))) {
+            return Some(relative(dir, "package.json"));
+        }
+    }
+    for lock in ["package-lock.json", "npm-shrinkwrap.json"] {
+        let value = std::fs::read_to_string(dir.join(lock))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+        if value.is_some_and(|value| !lock_stays_on_the_registry(&value)) {
+            return Some(relative(dir, lock));
+        }
+    }
+    None
 }
 
 /// The command `exec.install` runs: fixed but for the packages, which are checked names and versions. The registry is named here so no
@@ -636,7 +705,7 @@ impl Tool for InstallTool {
         let request = ranzip_core::envelope::install_request(&args).map_err(failed)?;
         let root = workspace_of(ctx)?;
         let cwd = inside(&root, &request.cwd)?;
-        if let Some(file) = risky_install_file(&cwd) {
+        if let Some(file) = risky_install_project(&root, &cwd) {
             return Err(failed(format!(
                 "{file} would send npm to another registry or change how it reaches the network, so Ranzip does not install for this project. Prepare it by hand, or remove that."
             )));
@@ -1065,5 +1134,72 @@ mod tests {
         let said = tool.describe_call(&json!({"kind": "npm", "packages": ["express"]})).unwrap();
         assert!(said.contains("npm install --ignore-scripts") && said.contains("no install scripts run"), "{said}");
         assert!(tool.describe_call(&json!({"kind": "npm", "packages": ["file:../x"]})).is_none());
+    }
+
+    #[tokio::test]
+    async fn the_install_tool_reads_the_files_npm_reads_and_not_only_those_of_the_folder_it_was_given() {
+        let rig = rig();
+        let tool = InstallTool::new(rig.config.clone());
+        let c = ctx(&rig.root);
+        let sub = json!({"kind": "npm", "cwd": "sub", "packages": ["express"]});
+        // npm takes the settings of the project's own folder (the nearest package.json), not of the sub-folder it is run from.
+        std::fs::write(rig.root.join("package.json"), "{}").unwrap();
+        for body in ["@types:registry=https://example.com/\n", "proxy=http://example.com\n"] {
+            std::fs::write(rig.root.join(".npmrc"), body).unwrap();
+            let why = message(tool.call(&c, sub.clone()).await);
+            assert!(why.contains(".npmrc") && why.contains("does not install"), "{body}: {why}");
+        }
+        std::fs::remove_file(rig.root.join(".npmrc")).unwrap();
+        // What package.json lists is installed too, whatever `packages` says, so it may name only plain versions of the registry.
+        for spec in [
+            "https://example.com/x.tgz",
+            "git+https://example.com/x.git",
+            "github:someone/x",
+            "someone/x",
+            "file:../x",
+            "link:../x",
+            "npm:other@1.0.0",
+            "workspace:*",
+        ] {
+            for section in ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] {
+                std::fs::write(rig.root.join("package.json"), json!({ section: {"x": spec} }).to_string()).unwrap();
+                for call in [sub.clone(), json!({"kind": "npm", "cwd": "sub"}), json!({"kind": "npm"})] {
+                    let why = message(tool.call(&c, call).await);
+                    assert!(
+                        why.contains("package.json") && why.contains("does not install"),
+                        "{section} {spec}: {why}"
+                    );
+                }
+            }
+        }
+        std::fs::write(
+            rig.root.join("package.json"),
+            json!({"overrides": {"x": {"y": "https://example.com/y.tgz"}}}).to_string(),
+        )
+        .unwrap();
+        assert!(message(tool.call(&c, sub.clone()).await).contains("package.json"));
+        // A lock file that fetches from anywhere but the public registry.
+        std::fs::write(rig.root.join("package.json"), json!({"dependencies": {"x": "^1.0.0"}}).to_string()).unwrap();
+        std::fs::write(
+            rig.root.join("package-lock.json"),
+            json!({"packages": {"node_modules/x": {"version": "1.0.0", "resolved": "https://example.com/x-1.0.0.tgz"}}}).to_string(),
+        )
+        .unwrap();
+        assert!(message(tool.call(&c, sub.clone()).await).contains("package-lock.json"));
+        // Plain versions, ranges and tags of the registry are not refused by these checks.
+        std::fs::write(
+            rig.root.join("package.json"),
+            json!({"dependencies": {"a": "^4.19.0", "b": "~1.2.3", "c": "latest", "d": "*", "e": "1.x", "f": ">=1 <2", "g": "1.0.0 || 2.0.0"},
+                   "devDependencies": {"h": "next"}})
+            .to_string(),
+        )
+        .unwrap();
+        std::fs::write(
+            rig.root.join("package-lock.json"),
+            json!({"packages": {"node_modules/a": {"version": "4.19.0", "resolved": "https://registry.npmjs.org/a/-/a-4.19.0.tgz"}}}).to_string(),
+        )
+        .unwrap();
+        assert_eq!(risky_install_project(&rig.root, &rig.root.join("sub")), None);
+        assert_eq!(risky_install_project(&rig.root, &rig.root), None);
     }
 }
