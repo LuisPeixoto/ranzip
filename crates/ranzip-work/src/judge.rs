@@ -14,6 +14,9 @@ const MAY_APPROVE: [&str; 6] =
 pub const MAX_ARGUMENTS: usize = 2_000;
 
 /// The most decisions the coordinator makes in one round, so an agent that keeps asking cannot run up a bill on the judge.
+/// How many times the coordinator is asked about one approval when the model cannot be reached, before a person is asked instead.
+pub const MAX_TRIES: u8 = 3;
+
 pub const MAX_PER_ROUND: usize = 200;
 
 /// What the coordinator is told it is doing.

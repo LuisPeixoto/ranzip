@@ -46,6 +46,8 @@ An independent security review of the change found, and this change fixed:
   caller judges a work at a time; an approval a person answered first is left alone and not recorded as a hand-over.
 - Widening an envelope (`extend_work`) is shown as granting autonomy, because the envelope now carries the mode.
 
+- **A model that cannot be reached is not an answer.** A later review found that a failed run of the coordinator (a provider down, a rate limit) was read as an empty answer and so refused the call for good. A failed run is now an error to try again, with its own idempotency key for each try; after three tries the call goes to a person, and it is refused only for an answer that arrived and could not be read. Judging stops when the work is no longer running that round.
+
 Known limits, not closed here: an envelope written without `permissions` reads as `automatic` (the default, which keeps old approvals valid), so a person who wants manual must say so; the desktop app does not show the mode yet
 (the CLI and the assistant do); a round already running keeps the policy it started with, so `work mode manual` governs the next round and the decisions the coordinator has not made yet.
 
