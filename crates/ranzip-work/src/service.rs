@@ -124,7 +124,9 @@ pub fn next_step(work: &Work, now: Timestamp) -> Next {
     if !work.open_decisions().is_empty() {
         return Next::Ask("A question is waiting for you.".into());
     }
-    if work.deliverable.is_some() {
+    // A hand-over closes the work only while no critical or high problem stands: one recorded after it (by the coordinator in the same
+    // round, or by a person while it ran) has to be dealt with by another round first.
+    if work.deliverable.is_some() && work.problems_in_the_way().is_empty() {
         return Next::Finish;
     }
     if let Some(spent) = work.exhausted() {
@@ -154,6 +156,20 @@ pub fn next_step(work: &Work, now: Timestamp) -> Next {
         ));
     }
     Next::Begin
+}
+
+/// Refuses with the list when a critical or high problem is still in the way of a hand-over.
+fn standing_problems(work: &Work) -> Result<()> {
+    let in_the_way = work.problems_in_the_way();
+    if in_the_way.is_empty() {
+        return Ok(());
+    }
+    let list: Vec<String> =
+        in_the_way.iter().map(|p| format!("#{} ({}, {})", p.id, p.severity.as_str(), p.status.as_str())).collect();
+    Err(Error::InvalidInput(format!(
+        "The work cannot be handed over with these problems still standing: {}. Prove each fix with a command that ran after it (work.problem update with retest_call), or leave it as it is on purpose (wont_fix, with the reason), then hand the work over.",
+        list.join(", ")
+    )))
 }
 
 fn tool_error(error: ToolError) -> Error {
@@ -1329,17 +1345,7 @@ impl WorkService {
             .find(|r| r.number == number)
             .and_then(|r| r.execution)
             .ok_or_else(|| Error::InvalidInput("The round has no run.".into()))?;
-        let in_the_way = work.problems_in_the_way();
-        if !in_the_way.is_empty() {
-            let list: Vec<String> = in_the_way
-                .iter()
-                .map(|p| format!("#{} ({}, {})", p.id, p.severity.as_str(), p.status.as_str()))
-                .collect();
-            return Err(Error::InvalidInput(format!(
-                "The work cannot be handed over with these problems still standing: {}. Prove each fix with a command that ran after it (work.problem update with retest_call), or leave it as it is on purpose (wont_fix, with the reason), then hand the work over.",
-                list.join(", ")
-            )));
-        }
+        standing_problems(&work)?;
         let evidence = self.evidence(&work, execution, call_ids).await?;
         let now = self.now();
         let deliverable = WorkDeliverable {
@@ -1352,7 +1358,13 @@ impl WorkService {
             at: now,
             delivered_at: None,
         };
-        let (saved, ()) = self.update(id, |w| w.set_deliverable(deliverable.clone(), now)).await?;
+        // Checked again on the fresh read that is written: a problem recorded since the first look is still in the way.
+        let (saved, ()) = self
+            .update(id, |w| {
+                standing_problems(w)?;
+                w.set_deliverable(deliverable.clone(), now)
+            })
+            .await?;
         self.note(id, WorkEventKind::Delivered, "A deliverable was handed over.").await;
         saved.deliverable.ok_or_else(|| Error::Internal("The deliverable was not kept.".into()))
     }
