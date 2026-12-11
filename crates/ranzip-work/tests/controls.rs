@@ -267,6 +267,49 @@ fn what_comes_after_a_round_is_decided_by_the_record_alone() {
     assert_eq!(next_step(&delivered, now), Next::Finish);
 }
 
+#[test]
+fn a_deliverable_does_not_finish_a_work_that_has_a_critical_or_high_problem_standing() {
+    use ranzip_core::{NewProblem, Severity};
+    let now = Timestamp(10_000);
+    let deliverable = || ranzip_core::WorkDeliverable {
+        summary: "done".into(),
+        evidence: vec![],
+        tip: None,
+        files_changed: 0,
+        added: 0,
+        removed: 0,
+        at: Timestamp(9),
+        delivered_at: None,
+    };
+    // A problem recorded after the hand-over (by the coordinator in the same round, or by a person while it ran) stands in the way.
+    let late = work_with(&[(RoundState::Done, true)], |w| {
+        w.set_deliverable(deliverable(), Timestamp(9)).unwrap();
+        w.record_problem(
+            1,
+            NewProblem {
+                text: "Found after the hand-over.".into(),
+                severity: Severity::Critical,
+                owner: None,
+                cause: None,
+            },
+            Timestamp(9),
+        )
+        .unwrap();
+    });
+    assert_eq!(next_step(&late, now), Next::Begin, "another round has to deal with it before the work is done");
+    // A low one does not.
+    let low = work_with(&[(RoundState::Done, true)], |w| {
+        w.set_deliverable(deliverable(), Timestamp(9)).unwrap();
+        w.record_problem(
+            1,
+            NewProblem { text: "A typo.".into(), severity: Severity::Low, owner: None, cause: None },
+            Timestamp(9),
+        )
+        .unwrap();
+    });
+    assert_eq!(next_step(&low, now), Next::Finish);
+}
+
 #[tokio::test]
 async fn a_round_that_waits_for_an_approval_says_which_one_so_a_person_can_answer_it() {
     let w =
