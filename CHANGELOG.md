@@ -5,6 +5,12 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-11
+
+Phase 22: Ranzip was put to one real test, a whole piece of software built from a request with real models and no simulated step (SupportHub, a help desk; the run, its cost and what it found are in [the audit](docs/audits/phase-22-supporthub.md)), and was fixed where the flow stopped.
+
+For an upgrade: **the database schema does not change** (it stays at 28). A piece of work whose envelope was written before the permission modes has no mode and is read as `automatic`, the new default; say `ranzip work mode <ID> manual` to keep every call for a person.
+
 ### Added
 
 - Permission modes of a work ([ADR-0102](docs/adr/0102-permission-modes-of-a-work.md)): `manual` (a person decides every call the envelope does not allow), `automatic` (the default: the coordinator at the top decides, approving only what stays inside the copy of the repository, and hands a person the rest) and `bypass` (nobody is asked; every agent of the work may use all the envelope grants). Chosen with the envelope, changed with `ranzip work mode`; the mode is part of what the person approves. The coordinator's decisions and their cost are kept with the work.
