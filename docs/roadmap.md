@@ -399,18 +399,29 @@ Decisions: [ADR-0097](adr/0097-ranks-classes-and-structures.md), [ADR-0098](adr/
 - A daily budget for each agent, and people other than you (hiring them, sharing): Phase 23, with the Command Center.
 - `reports_to` changes still do not ask, although they can change a worker's derived rank. The step asks only for the autonomy and budget it touches.
 
-## Phase 22 — Real-World Autonomous Software Engineering · v0.22.0
+## ✅ Phase 22 — Real-World Autonomous Software Engineering · v0.22.0
 
-Everything built so far is put to one real test: a person asks for a complete piece of software and Ranzip carries it from the request to a tested, audited and documented project, with real models and real agents and no simulated step.
+Everything built so far was put to one real test: a person asks for a complete piece of software and Ranzip carries it from the request to a tested, audited and documented project, with real models and real agents and no simulated step.
 The test project is **SupportHub**, a help desk (users and roles, customers, tickets with states, priorities and SLA, departments and queues, comments and history, in-app notifications, a dashboard, search and paging, and an audit trail), chosen because it needs every part of the platform at once.
 
-- **A complete flow:** the assistant reads the request and proposes a plan; the plan creates the project, its tasks and the team; a piece of work builds it on an isolated copy, runs its tests, records the problems it finds, and hands over a branch; an independent audit reads the code itself; the documentation is checked against the code.
-- **Models by rank on a real provider:** the strategic ranks use `deepseek-v4.1-flash` on OpenCode Go and the other ranks use a free model, found in the provider's real catalogue and tried before it is trusted. Every call, failure, retry, fallback and escalation is kept and can be listed.
-- **What the test is for:** it finds what is missing. Ranzip is fixed where the flow stopped, each fix with a test that failed first, and what could not be fixed is written down. Nothing is simulated to make a step pass.
+- **A complete flow, run once:** the assistant read the request and proposed a plan; a person approved it; a piece of work built the application on an isolated copy over ten rounds, ran its tests, recorded 60 problems with severity, owner, cause, fix and proof, and handed over a branch; the person delivered it. It cost $7.92 for 2,976 model calls. The branch was then checked apart from the run: clean clone, 241 tests, the HTTP API and a real browser.
+- **Models by rank on a real provider:** the coordinator and the strategic ranks used `deepseek-v4.1-flash` on OpenCode Go, and the lower ranks used the provider's other models, free ones included, chosen by the allocation policy. Every call, failure, retry and escalation is kept: `ranzip work calls`, `ranzip usage` and `ranzip work report`.
+- **Permission modes** ([ADR-0102](adr/0102-permission-modes-of-a-work.md)): `manual`, `automatic` (the coordinator decides) and `bypass`, so a work can run for hours without a person at every call and without widening what the person approved.
+- **Installing packages inside the envelope** ([ADR-0100](adr/0100-installing-packages-inside-the-envelope.md)), **problems with a life** ([ADR-0101](adr/0101-problems-with-a-life.md)), a repository with no commit as a starting point, `ranzip work report`, `ranzip work calls`, `ranzip work problem`, a notebook that lasts the rounds, a floor of steps for every member, and a work that cannot be handed over while a critical or high problem stands.
+- **What the test is for:** it found what was missing. Ranzip was fixed where the flow stopped, each fix with a test that failed first (fourteen findings, in [the audit](audits/phase-22-supporthub.md)), and what could not be fixed is written down. Nothing was simulated to make a step pass.
 
-Found before the run and fixed in this phase: a provider with no key counted as usable, a failing provider ended an activity instead of trying the next model, a round waiting for an approval looked busy and held the data folder, a new repository with no commit could not start work, a work could not fetch a dependency of a new project, work and projects knew nothing of each other, problems had no severity, owner or result, a lower agent could not ask its superior, and the record of model calls had no failures.
+What the run showed, without softening: the coordinator made two calls in three and spent 88% of the money; a third of the delegated attempts ended on a step or tool-call limit; the application's tests were green while its interface did not work until it was opened in a browser.
 
-The guide is [autonomous engineering](autonomous-engineering.md) and the report of the run is in [the audit](audits/phase-22-supporthub.md).
+The guide is [autonomous engineering](autonomous-engineering.md) and the report of the run is in [the audit](audits/phase-22-supporthub.md) and [its generated report](audits/phase-22-supporthub-report.md).
+
+**Not in this phase:**
+
+- A link between a work and a project's tasks (the plan's project and the work do not mirror each other); the plan called it `feat/work-project-link` and schema 29.
+- The Work screen showing the permission mode and the problems of a work.
+- A tool of its own for a lower agent to ask its superior (the `agent:` access and `agents.delegate` do it).
+- A notebook kept in the database between rounds (decisions go into the summaries and the repository).
+- Agents that can syntax-check a script, and a browser inside the work.
+- More than one application, more than one provider, Windows and Linux for the run.
 
 ## Phase 23 — Command Center · v0.23.0
 
