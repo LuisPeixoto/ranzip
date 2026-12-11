@@ -1021,7 +1021,31 @@ impl Work {
         let owner = new.owner.as_deref().map(|o| word("The owner", o)).transpose()?;
         let cause = new.cause.as_deref().map(|c| text_of("The cause", c)).transpose()?.flatten();
         if self.problems.len() >= MAX_PROBLEMS {
-            let at = self.problems.iter().position(|p| p.status.is_closed()).unwrap_or(0);
+            // A closed problem goes first, then an open low one, then an open medium one, the oldest of each. A critical or high problem
+            // that is still open is what stops a hand-over and is never dropped: with only those left, the new one is refused.
+            let rank = |p: &Problem| {
+                if p.status.is_closed() {
+                    0
+                } else {
+                    match p.severity {
+                        Severity::Low => 1,
+                        Severity::Medium => 2,
+                        _ => 3,
+                    }
+                }
+            };
+            let (at, least) = self
+                .problems
+                .iter()
+                .enumerate()
+                .min_by_key(|(at, p)| (rank(p), *at))
+                .map(|(at, p)| (at, rank(p)))
+                .unwrap_or((0, 0));
+            if least == 3 {
+                return invalid(format!(
+                    "The work already holds {MAX_PROBLEMS} critical or high problems that are still open. Fix or settle some before recording another."
+                ));
+            }
             self.problems.remove(at);
         }
         let id = self.problems.iter().map(|p| p.id).max().unwrap_or(0) + 1;
@@ -1616,6 +1640,41 @@ mod tests {
             .unwrap();
         assert_eq!(again, ProblemStatus::Fixed, "it has to be proved again");
         assert!(w.problems[0].retest.is_none());
+    }
+
+    #[test]
+    fn a_full_list_of_problems_never_drops_one_that_stands_in_the_way_of_a_hand_over() {
+        let new = |text: &str, severity| NewProblem { text: text.into(), severity, ..NewProblem::default() };
+        let mut w = work();
+        w.record_problem(1, new("the critical one", Severity::Critical), Timestamp(0)).unwrap();
+        w.record_problem(1, new("a low one", Severity::Low), Timestamp(1)).unwrap();
+        for n in 2..MAX_PROBLEMS {
+            w.record_problem(1, new(&format!("high {n}"), Severity::High), Timestamp(n as i64)).unwrap();
+        }
+        assert_eq!(w.problems.len(), MAX_PROBLEMS);
+        // A full list gives up a low problem before anything else, and the open critical one is still there and still in the way.
+        w.record_problem(1, new("one more high", Severity::High), Timestamp(500)).unwrap();
+        assert_eq!(w.problems.len(), MAX_PROBLEMS);
+        assert!(w.problems.iter().all(|p| p.text != "a low one"));
+        assert!(w.problems_in_the_way().iter().any(|p| p.text == "the critical one"));
+        // With nothing left that may go, the new problem is refused and nothing is lost.
+        let before: Vec<u32> = w.problems.iter().map(|p| p.id).collect();
+        assert!(w.record_problem(1, new("too many", Severity::Low), Timestamp(501)).is_err());
+        assert_eq!(w.problems.iter().map(|p| p.id).collect::<Vec<_>>(), before);
+        // A closed one goes first.
+        let id = w.problems[3].id;
+        w.change_problem(
+            ProblemChange {
+                id,
+                status: Some(ProblemStatus::WontFix),
+                cause: Some("by design".into()),
+                ..Default::default()
+            },
+            Timestamp(502),
+        )
+        .unwrap();
+        w.record_problem(1, new("room again", Severity::Critical), Timestamp(503)).unwrap();
+        assert!(w.problems.iter().all(|p| p.id != id));
     }
 
     #[test]

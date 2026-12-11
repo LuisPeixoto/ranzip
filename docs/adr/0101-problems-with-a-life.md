@@ -22,6 +22,8 @@ what fixed it and how that was shown, and it must not be possible to close one b
 - The refusals are tested: a problem that does not exist (and number 0, the platform's own old notes), a status that needs a fix, a retest, a call that is not the round's, a retest that ran before the fix, and an unknown field.
 - A model can still record a problem as low or leave it open. The records say what it said; the audit report (see the guide) lists every problem not verified, so that is visible to the person.
 
+- **The list is bounded, and what blocks a hand-over is not dropped.** A work keeps at most 100 problems. A review found that the oldest was dropped when the list was full even if it was an open critical one, which hid it from the check that stops a hand-over. A closed problem goes first, then an open low one, then an open medium one; an open critical or high problem is never dropped, and when only those are left the new problem is refused. Numbers are one more than the highest kept, so the number of a dropped problem can be used again.
+
 ## Consequences
 
 - A report can say how many problems were found, how severe, who had them and which were proved fixed.
