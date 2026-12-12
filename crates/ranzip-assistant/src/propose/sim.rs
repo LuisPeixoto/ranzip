@@ -247,8 +247,12 @@ impl Sim {
                 {
                     return Err(no(format!("{folder} is not a folder on this computer")));
                 }
-                // Past the person's ceiling is refused here, before anyone is asked to approve it (ADR-0103).
-                platform.work.hold_to_allowance(envelope, None).map_err(|e| no(e.to_string()))?;
+                // The ceiling, the keys, the programs, the remotes and the tools it will need are checked here, all at once, before anyone
+                // is asked to approve it, so nothing that is missing comes up in the middle of the task (ADR-0103).
+                let folder = repository.as_deref().map(std::path::Path::new);
+                if let Some(refusal) = platform.work.preflight(envelope, folder).await.refusal() {
+                    return Err(no(refusal));
+                }
                 Ok(Known::default())
             }
             Operation::ExtendWork { envelope, work, .. } => {
