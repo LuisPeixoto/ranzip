@@ -41,7 +41,7 @@ The goal of this phase: **one approval at the start, no interruption during the 
    `extend_work` and every other mode still ask.
 9. **Every refusal says what the agent can do** (`ranzip_core::refusal(what, instead)`): standing denials, bypass/contained refusals, outbox refusals, superior refusals, the refusal of a limit. A table test walks every refusal path of
    the policy and fails on one that does not.
-10. **The agent that delegates adjusts limits.** A task of `agents.delegate` may carry `limits: {steps, tool_calls}`, inside a work only and never more than the delegating run has left; money, time and tokens stay the share's.
+10. **The agent that delegates adjusts limits.** A task of `agents.delegate` may carry `limits: {steps, tool_calls}`, inside a work only, and each task never more than the delegating run has left. Steps and tool calls are the limits of each run, not a pool, so several tasks of one call may each ask for what is left; what bounds them together stays the share's money, time and tokens and the number of runs of the work.
 11. **A restore point for the one change a work makes to the person's repository.** The copy is the only place agents write; the repository receives one thing, a new branch at delivery. `undo_delivery` removes that branch, only while
     it is still at the delivered commit (compare-and-delete), never the branch that is checked out, and keeps the copy so the work can be delivered again.
 12. **Delivery from the app.** The Review section of the Work screen shows what changed, the problems, what agents above decided, and the outbox; one button delivers the branch and sends what the person chose (`work_finish`).
