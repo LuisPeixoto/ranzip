@@ -1,6 +1,6 @@
 # ADR-0094: Commands and the isolated copy
 
-Status: accepted (Phase 19). Related: [ADR-0092](0092-work-and-its-rounds.md), [ADR-0093](0093-the-envelope-and-the-policy.md), [ADR-0050](0050-sandbox-of-local-mcp-servers.md).
+Status: accepted (Phase 19); in a `contained` work any command runs in the copy ([ADR-0103](0103-permissions-without-interruption.md)), where the confinement is seen to work. Related: [ADR-0092](0092-work-and-its-rounds.md), [ADR-0093](0093-the-envelope-and-the-policy.md), [ADR-0050](0050-sandbox-of-local-mcp-servers.md).
 
 ## Context
 
