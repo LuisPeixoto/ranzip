@@ -39,6 +39,8 @@ report no price), a larger task, or other models.
 | 2 | 3 (product) | `ranzip work show` printed `commands: none` for a contained work, which reads as "every command asks". | Medium | the same branch: it says "any, inside the copy" and shows the outbox |
 | 3 | 8 (resilience) | A plan proposed with `ranzip assistant --model X` is checked against X, and `ranzip plan approve` in another process runs the work on the `default` alias. With no `default` set the approval is refused before anything starts, with the reason and what to do, but after the person has approved. | Low | not changed: it is a CLI-only effect of `--model` being per command. In the app the model is a setting and both steps agree. Set `[alias] default` or pass the same `--model` |
 | 4 | 11 (CI) | The Windows job failed Clippy on helpers of `one_approval.rs` that only its non-Windows test used. | Low | `fix/one-approval-test-windows` |
+| 5 | 11 (CI), 8 (resilience) | The preflight said "git is not installed" on Windows, which refused every plan there: the `PATH` lookup did not try `.exe`. | High on Windows | `fix/find-program-windows`, with a test |
+| 6 | 11 (CI) | **The Windows job was already red at the v0.22.0 release commit**: eight scripted tests in `ranzip-work` (`calls`, `organisation`, `permission_modes`, `report`, `rounds`) need a command to run, and on Windows `exec.run` refuses to run one because the system cannot confine it. Phase 23 added more of the same kind (the outbox tests) and one test whose path `git worktree add` rejects (`\\?\`). | Medium | `fix/windows-tests-that-need-a-command`: the path is fixed; the tests that need a command return early on Windows, and the Windows-only test whose premise is out of date ("a command waits for a person") is `#[ignore]` with the reason. **They are skipped there, not passing.** The real gap is the missing isolation of [ADR-0104](../adr/0104-isolating-commands-on-windows.md) |
 
 ## Checked, nothing found
 
@@ -54,7 +56,7 @@ report no price), a larger task, or other models.
 - A real model with a **price**: the free models report $0, so the cost accounting of a contained work was not exercised live.
 - A **release** of the two items. It is the person's action; it was not done here, so the real `git push` and `POST` of a release were proved
   with the scripted run (`one_approval.rs`) and not with a real model.
-- **Linux** (Landlock) and **Windows**: no run on either. Windows keeps asking for commands ([ADR-0104](../adr/0104-isolating-commands-on-windows.md)).
+- **Linux** (Landlock) and **Windows**: no run on either by hand. On Windows about twenty scripted tests that need a command to run are skipped (finding 6), so what Phase 23 does with commands is proved there only by the tests that do not need one. Windows keeps asking for commands ([ADR-0104](../adr/0104-isolating-commands-on-windows.md)).
 - **The screens**: no one looked at the review, deliver or Settings screens on a display, at 960×600, in the longest language, or with a
   screen reader. The translations were checked for structure, not read for naturalness.
 - Models other than the four free ones named above, and tasks longer than two rounds.
