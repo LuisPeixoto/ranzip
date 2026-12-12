@@ -439,6 +439,8 @@ The goal: **one approval at the start, no interruption during the task and at mo
 
 Decision: [ADR-0103](adr/0103-permissions-without-interruption.md), with its security review. Schema 29 (the outbox); the link between a work and a project's tasks, which was to use schema 29, moves to schema 30.
 
+The [audit](audits/phase-23-permissions.md) records a real run on free models: what it found (the coordinator was told every command asks, so it asked), what was fixed, and what it did not verify.
+
 ## Phase 24 — Command Center · v0.24.0
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
