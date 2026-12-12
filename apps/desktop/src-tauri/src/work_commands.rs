@@ -109,8 +109,8 @@ pub async fn work_get(state: State<'_, AppState>, id: String) -> Result<WorkView
     let services = state.services()?;
     let work = services.work.get(id_of(&id)?).await.map_err(text)?;
     let left = work.remaining();
-    // A program with nothing to send from (a test) has no outbox: it counts as empty.
-    let (outbox_open, outbox_in_doubt) = services.work.outbox_counts(work.id).await.unwrap_or((0, 0));
+    // A failure of the store is shown as one: an empty count would let a person finish a work with items that wait or may have gone out.
+    let (outbox_open, outbox_in_doubt) = services.work.outbox_counts(work.id).await.map_err(text)?;
     Ok(WorkView {
         outbox_open,
         outbox_in_doubt,
@@ -266,6 +266,8 @@ pub struct Finished {
     /// The branch that was added to the repository, when it was.
     branch: Option<String>,
     released: Vec<ReleasedRow>,
+    /// Why the items were not sent, when the branch was added but sending failed as a whole: what was done is still told.
+    error: Option<String>,
 }
 
 fn item_id(text_: &str) -> Result<ranzip_core::OutboxId, UiError> {
@@ -285,20 +287,25 @@ pub async fn work_finish(
     let services = state.services()?;
     let work_id = id_of(&id)?;
     let work = services.work.get(work_id).await.map_err(text)?;
+    // What the window sent is read before anything is done, so a bad id cannot come after the branch was added.
+    let chosen = items
+        .into_iter()
+        .map(|c| Ok(ranzip_work::outbox::Release { item: item_id(&c.item)?, call_hash: c.call_hash }))
+        .collect::<Result<Vec<_>, UiError>>()?;
     let pending = work.deliverable.as_ref().is_some_and(|d| d.delivered_at.is_none());
     let branch = if deliver && work.workspace.is_some() && pending {
         Some(services.work.deliver_branch(work_id).await.map_err(text)?)
     } else {
         None
     };
-    let chosen = items
-        .into_iter()
-        .map(|c| Ok(ranzip_work::outbox::Release { item: item_id(&c.item)?, call_hash: c.call_hash }))
-        .collect::<Result<Vec<_>, UiError>>()?;
-    let released = if chosen.is_empty() {
-        Vec::new()
+    // From here on the branch is in the repository: a failure to send is reported next to it, never instead of it.
+    let (released, error) = if chosen.is_empty() {
+        (Vec::new(), None)
     } else {
-        services.work.release(work_id, chosen, PERSON).await.map_err(text)?
+        match services.work.release(work_id, chosen, PERSON).await {
+            Ok(done) => (done, None),
+            Err(why) => (Vec::new(), Some(why.to_string())),
+        }
     };
     Ok(Finished {
         branch,
@@ -306,6 +313,7 @@ pub async fn work_finish(
             .into_iter()
             .map(|r| ReleasedRow { item: r.item.to_string(), state: r.state, said: r.said })
             .collect(),
+        error,
     })
 }
 

@@ -161,8 +161,12 @@ impl WorkService {
     }
 
     /// How many items are open and how many are in doubt, for the screens that only count.
+    ///
+    /// A program with nothing to send from (a test) has no outbox and counts as empty; any other failure of the store is an error,
+    /// never "nothing waits".
     pub async fn outbox_counts(&self, id: WorkId) -> Result<(u32, u32)> {
-        self.outbox_store()?.counts(self.tenant(), id).await
+        let Some(store) = self.outbox.lock().clone() else { return Ok((0, 0)) };
+        store.counts(self.tenant(), id).await
     }
 
     /// Send what a **person** chose, one by one. A refusal of one item does not stop the others. `by` says who: it is written on every
