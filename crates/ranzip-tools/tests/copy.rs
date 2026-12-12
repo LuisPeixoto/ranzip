@@ -233,9 +233,11 @@ async fn a_delivered_branch_is_taken_back_only_while_it_is_what_was_delivered_an
     let copy = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-demo-1", &token()).await.unwrap();
     write(&copy.dir.join("src/lib.rs"), "changed\n");
     let tip = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
-    // Nothing delivered, nothing to take back.
-    let none = undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap_err().to_string();
-    assert!(none.contains("nothing to take back"), "{none}");
+    // Nothing delivered, or the person already removed it: there is nothing to take back, and that is not a failure.
+    assert!(
+        !undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap(),
+        "no branch: it was not removed now"
+    );
     deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, &token()).await.unwrap();
     git(&rig.original, &["branch", "mine"]);
     write(&rig.original.join("README.md"), "# edited by the person meanwhile\n");
@@ -260,7 +262,13 @@ async fn a_delivered_branch_is_taken_back_only_while_it_is_what_was_delivered_an
         undeliver(&rig.original, "ranzip/no/../x", &tip, &token()).await.is_err(),
         "a name is checked like any other"
     );
-    undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap();
+    // A branch another working tree of the person has checked out is theirs to leave: it is not removed.
+    let elsewhere = rig.copies.join("elsewhere");
+    git(&rig.original, &["worktree", "add", "--quiet", elsewhere.to_str().unwrap(), "ranzip/work-demo-1"]);
+    let busy = undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap_err().to_string();
+    assert!(busy.contains("another working tree"), "{busy}");
+    git(&rig.original, &["worktree", "remove", "--force", elsewhere.to_str().unwrap()]);
+    assert!(undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap(), "removed now");
     let branches = git(&rig.original, &["branch", "--format=%(refname:short)"]);
     assert!(!branches.contains("work-demo"), "{branches}");
     assert!(branches.contains("mine") && branches.contains("main"), "{branches}");
