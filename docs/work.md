@@ -49,7 +49,7 @@ The agents a work delegates to each get at least 120 steps, whatever the coordin
    work, runs commands in the sandbox with the network off, and hands over. After each round the copy is committed as a checkpoint.
 3. A **question** ends the round and waits for you. A **failure** is tried again after a pause with the reason; three failed rounds, or two that change nothing, ask you.
 4. **Software is handed over with proof**: a command that ran and exited 0, read by Ranzip from what ran, plus the diff worked out from the copy.
-5. You see a **branch** and a diff. **Take the branch** adds it to your repository as a new branch (nothing is merged or pushed); then merge it yourself.
+5. You see a **branch** and a diff in the **Review**. **Deliver** adds the branch to your repository as a new branch (nothing is merged), and sends only the items of the outbox that you ticked; then merge the branch yourself. **Undo delivery** removes the branch again while it is still what was delivered.
 
 ## Who does the work
 

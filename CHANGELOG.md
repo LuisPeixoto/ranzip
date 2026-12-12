@@ -5,6 +5,15 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Review of a finished work** in the desktop app: what changed, the problems found, what agents above decided, and the outbox, with one **Deliver** that says exactly what it will do (the branch it adds, that nothing is merged, how many items go out) and shows what became of each item. **Undo delivery** removes the branch again while it is still what was delivered. An item that may already have gone out asks you and is never sent again by itself. An Inbox item opens the Review of a finished work that still has something to send.
+- **Settings › Permissions**: the ceiling a person sets once, edited as a form and saved only with *Save*; the envelope card shows the mode, the crew's access and the outbox, and a plan that starts a work shows the ceiling it proposes.
+
+### Changed
+
+- *Take the branch* is now part of **Deliver**, in the Review of the work.
+
 ## [0.22.0] - 2026-12-11
 
 Phase 22: Ranzip was put to one real test, a whole piece of software built from a request with real models and no simulated step (SupportHub, a help desk; the run, its cost and what it found are in [the audit](docs/audits/phase-22-supporthub.md)), and was fixed where the flow stopped.
