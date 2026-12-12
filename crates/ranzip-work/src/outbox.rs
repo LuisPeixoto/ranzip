@@ -113,11 +113,10 @@ impl OutboxRunner for RegistryRunner {
             host: None,
         };
         ToolExecutor::run(&*tool, &context, item.arguments.clone()).await.map_err(|error| SendFailure {
-            // After the call was made, running out of time, being cancelled or an unreadable answer say nothing about whether it arrived.
-            may_have_gone: matches!(
-                error,
-                CallError::TimedOut { .. } | CallError::Cancelled(_) | CallError::InvalidOutput { .. }
-            ),
+            // Once the call was made, nothing a tool reports says it did not arrive: a timeout, a cancel, an answer that cannot be read, but
+            // also a "failed" or a "retry" that is a connection lost while reading the reply to a request that was received. Only a
+            // refusal of the arguments, which is before the call, is known not to have gone out.
+            may_have_gone: !matches!(error, CallError::InvalidArguments { .. }),
             // What a tool says about a failure may echo what it was given: a person's screen and the record never keep a secret.
             message: ranzip_core::redact_text(&error.to_string()),
         })
