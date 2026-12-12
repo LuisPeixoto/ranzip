@@ -18,11 +18,11 @@ class InboxStore {
 
   /** Oldest ask first. */
   get all(): InboxItem[] {
-    return oldestFirst([...this.approvals, ...askItems(asks.list), ...this.waits, ...this.tasks, ...this.plans, ...workItems(work.rows), ...serverItems(integrations.servers)]);
+    return oldestFirst([...this.approvals, ...askItems(asks.list), ...this.waits, ...this.tasks, ...this.plans, ...workItems(work.rows), ...work.outboxInbox, ...serverItems(integrations.servers)]);
   }
 
   get count(): number {
-    return this.approvals.length + asks.list.length + this.waits.length + this.tasks.length + this.plans.length + work.waiting + serverItems(integrations.servers).length + learning.waiting.length;
+    return this.approvals.length + asks.list.length + this.waits.length + this.tasks.length + this.plans.length + work.waiting + work.outboxInbox.length + serverItems(integrations.servers).length + learning.waiting.length;
   }
 
   setWaits(waits: readonly WfWait[]): void {
