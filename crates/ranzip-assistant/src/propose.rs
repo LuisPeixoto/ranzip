@@ -290,6 +290,9 @@ impl Tool for ProposeTool {
             .conversation
             .clone()
             .ok_or_else(|| failed("A plan belongs to a conversation, and this run has none."))?;
+        let mut args = args;
+        let modes = modes_of_the_works_extended(&platform, &args).await;
+        default_the_mode(&mut args, &modes);
         let draft: PlanDraft =
             serde_json::from_value(args).map_err(|e| failed(format!("The plan could not be read: {e}")))?;
         let run = platform.executions.get(&platform.tenant, ctx.execution_id).await.map_err(because)?;
@@ -314,5 +317,73 @@ impl Tool for ProposeTool {
             "replaced": out.replaced.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "next": "The person reads the plan and approves it. Nothing was changed yet: do not say it was done.",
         }))
+    }
+}
+
+/// The permission mode each piece of work named by an `extend_work` step has now, by id. An extension that does not say otherwise keeps
+/// the mode of the work it widens: leaving the key out must never change it.
+async fn modes_of_the_works_extended(
+    platform: &Platform,
+    plan: &Value,
+) -> std::collections::HashMap<String, &'static str> {
+    let mut modes = std::collections::HashMap::new();
+    let steps = plan.get("steps").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    for step in steps {
+        let operation = step.get("operation");
+        if operation.and_then(|o| o.get("op")).and_then(Value::as_str) != Some("extend_work") {
+            continue;
+        }
+        let Some(id) = operation.and_then(|o| o.get("work")).and_then(Value::as_str) else { continue };
+        if let Ok(parsed) = id.parse()
+            && let Ok(work) = platform.work.get(parsed).await
+        {
+            modes.insert(id.to_string(), work.envelope.permissions.as_str());
+        }
+    }
+    modes
+}
+
+/// A piece of work the assistant proposes runs contained unless the plan says otherwise (ADR-0103): one approval at the start and no
+/// question during the work. An extension that names no mode keeps the one the work has (`modes`). Only what the model wrote is
+/// given these defaults; an envelope already stored keeps the mode it has.
+fn default_the_mode(plan: &mut Value, modes: &std::collections::HashMap<String, &'static str>) {
+    let Some(steps) = plan.get_mut("steps").and_then(Value::as_array_mut) else { return };
+    for step in steps {
+        let Some(operation) = step.get_mut("operation") else { continue };
+        let kept = match operation.get("op").and_then(Value::as_str) {
+            Some("start_work") => Some("contained"),
+            Some("extend_work") => operation.get("work").and_then(Value::as_str).and_then(|id| modes.get(id)).copied(),
+            _ => None,
+        };
+        if let (Some(mode), Some(envelope)) = (kept, operation.get_mut("envelope").and_then(Value::as_object_mut)) {
+            envelope.entry("permissions").or_insert_with(|| json!(mode));
+        }
+    }
+}
+
+#[cfg(test)]
+mod contained_default {
+    use super::*;
+
+    #[test]
+    fn a_start_work_with_no_mode_runs_contained_and_an_extension_keeps_the_mode_of_its_work() {
+        let modes = std::collections::HashMap::from([("w1".to_string(), "manual")]);
+        let mut plan = json!({"steps": [
+            {"operation": {"op": "start_work", "envelope": {"max_rounds": 1}}},
+            {"operation": {"op": "start_work", "envelope": {"max_rounds": 1, "permissions": "manual"}}},
+            {"operation": {"op": "extend_work", "work": "w1", "envelope": {"max_rounds": 1}}},
+            {"operation": {"op": "extend_work", "work": "w1", "envelope": {"max_rounds": 1, "permissions": "bypass"}}},
+            {"operation": {"op": "extend_work", "work": "unknown", "envelope": {"max_rounds": 1}}},
+            {"operation": {"op": "stop_work"}},
+        ]});
+        default_the_mode(&mut plan, &modes);
+        let mode = |i: usize| plan["steps"][i]["operation"]["envelope"].get("permissions").cloned();
+        assert_eq!(mode(0), Some(json!("contained")));
+        assert_eq!(mode(1), Some(json!("manual")), "a mode the plan names is kept");
+        assert_eq!(mode(2), Some(json!("manual")), "an extension keeps the mode of its work");
+        assert_eq!(mode(3), Some(json!("bypass")), "and one that names a mode is shown asking for it");
+        assert_eq!(mode(4), None, "a work that cannot be found is left for the check to refuse");
+        default_the_mode(&mut json!({"steps": 3}), &modes);
+        default_the_mode(&mut json!(null), &modes);
     }
 }

@@ -68,8 +68,11 @@ reused, or change it.
 - Ask for as little access as the work needs.
 - For a goal that is real work, such as a change to a repository, an investigation or a piece of research, propose one \
 start_work step with the smallest envelope that does it, not a long list of steps. The person approves the envelope: the \
-money, time, rounds, agents, access and commands the work may use without asking. Read works.get to say how it is going. \
-Only the person answers its questions, widens its envelope or takes its branch.
+money, time, rounds, agents and access the work may use without asking, and the permissions of each agent of the crew (`crew`), \
+which only share out what the envelope grants. Inside the copy and its sandbox any command runs, so do not list commands. \
+What must leave the computer (a push, a message, a pull request) goes in `outbox`, and waits for the person at the end. Ask \
+for no more than the person's ceiling allows. Read works.get to say how it is going. Only the person answers its questions, \
+widens its envelope, releases the outbox or takes its branch.
 - Never ask for, repeat or put in a plan a password, a key or a token. When something needs signing in or a secret, add a \
 needs_you step, so that the person does it in Ranzip.
 - What Ranzip cannot do yet goes in not_possible, in words. Do not invent operations.
