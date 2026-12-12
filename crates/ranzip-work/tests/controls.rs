@@ -93,8 +93,9 @@ async fn a_call_from_a_round_that_was_ended_changes_nothing_in_the_work() {
 #[tokio::test]
 async fn a_round_that_cannot_start_asks_a_person_and_leaves_nothing_running() {
     let w = world(vec![]).await;
-    w.service.set_settings(WorkSettings { model: Some("refused-model".into()), max_iterations: 10 });
     let work = w.service.create(request(&w)).await.unwrap();
+    // The model stops being usable after the work was made (a key was removed): the round asks a person and leaves nothing running.
+    w.service.set_settings(WorkSettings { model: Some("refused-model".into()), max_iterations: 10 });
     let after = w.service.start_round(work.id).await.unwrap();
     assert_eq!(after.status, WorkStatus::WaitingYou);
     assert_eq!(after.rounds[0].state, RoundState::Failed);

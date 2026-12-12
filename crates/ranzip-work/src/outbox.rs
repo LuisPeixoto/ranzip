@@ -36,6 +36,11 @@ pub trait OutboxRunner: Send + Sync {
         grants: &Grants,
         workspace: Option<PathBuf>,
     ) -> std::result::Result<Value, String>;
+
+    /// Whether the tool exists here, so a work is not started on an outbox that could never be sent.
+    fn knows(&self, _tool: &str) -> bool {
+        true
+    }
 }
 
 /// Sends through the tools of the program, held to the standing refusals of its policy.
@@ -54,6 +59,10 @@ impl RegistryRunner {
 
 #[async_trait]
 impl OutboxRunner for RegistryRunner {
+    fn knows(&self, tool: &str) -> bool {
+        self.registry.get(tool).is_some()
+    }
+
     async fn send(
         &self,
         item: &OutboxItem,

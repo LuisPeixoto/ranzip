@@ -615,6 +615,11 @@ impl WorkService {
     /// Make a piece of work the person approved, with its copy of the repository when it has one. Nothing is left behind when it fails.
     pub async fn create(&self, request: CreateWork) -> Result<Work> {
         self.hold_to_allowance(&request.envelope, None)?;
+        // Everything the work needs is checked once, here, so what is missing is said before it starts and not in the middle of it.
+        let checked = self.preflight(&request.envelope, request.repository.as_deref()).await;
+        if let Some(refusal) = checked.refusal() {
+            return Err(Error::InvalidInput(refusal));
+        }
         let now = self.now();
         let mut work = Work::new(
             NewWork {
@@ -671,6 +676,9 @@ impl WorkService {
             return Err(e);
         }
         self.note(work.id, WorkEventKind::Created, &format!("Approved by {}.", work.approved_by)).await;
+        for warning in checked.warnings() {
+            self.note(work.id, WorkEventKind::Note, &warning.sentence()).await;
+        }
         if let Some(space) = &work.workspace {
             let dirty = if space.dirty { " Changes not committed in the repository are not in it." } else { "" };
             self.note(work.id, WorkEventKind::CopyMade, &format!("A copy on {}.{dirty}", space.branch)).await;
@@ -695,6 +703,11 @@ impl WorkService {
 
     // ---------------------------------------------------------------------------------------------------------------
     // Rounds
+
+    /// Whether the coordinator has a model it can use. Used before a work starts, so a missing key is found then and not in round one.
+    pub(crate) fn model_check(&self) -> Result<String> {
+        self.model()
+    }
 
     fn model(&self) -> Result<String> {
         let settings = self.settings.lock().clone();
