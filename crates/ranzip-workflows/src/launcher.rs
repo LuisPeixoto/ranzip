@@ -600,7 +600,8 @@ mod tests {
                 ..Policy::default()
             });
             let error = call_registered_tool(&registry, &blocked, &tenant, &send("123456789")).await.unwrap_err();
-            assert_eq!(error, "No chat from here.");
+            assert!(error.starts_with("No chat from here."), "{error}");
+            assert!(error.contains(ranzip_core::INSTEAD), "a refusal says what to do instead: {error}");
             let offline = DefaultPolicy::new(Policy { allow_open_world: false, ..Policy::default() });
             let error = call_registered_tool(&registry, &offline, &tenant, &send("123456789")).await.unwrap_err();
             assert!(error.contains("reaches outside this computer"), "{error}");
