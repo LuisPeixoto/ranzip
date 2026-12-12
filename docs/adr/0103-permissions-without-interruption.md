@@ -1,6 +1,6 @@
 # ADR-0103: Permissions without interruption
 
-Status: accepted (Phase 23). Related: [ADR-0093](0093-the-envelope-and-the-policy.md), [ADR-0094](0094-commands-in-the-copy.md), [ADR-0102](0102-permission-modes-of-a-work.md), [ADR-0104](0104-isolating-commands-on-windows.md).
+Status: accepted (Phase 23). Related: [ADR-0093](0093-the-envelope-and-the-policy.md), [ADR-0094](0094-commands-and-the-isolated-copy.md), [ADR-0102](0102-permission-modes-of-a-work.md), [ADR-0104](0104-isolating-commands-on-windows.md).
 
 ## Context
 

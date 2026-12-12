@@ -1,6 +1,6 @@
 # ADR-0104: Isolating commands on Windows
 
-Status: proposed (Phase 23). Related: [ADR-0094](0094-commands-in-the-copy.md), [ADR-0103](0103-permissions-without-interruption.md).
+Status: proposed (Phase 23). Related: [ADR-0094](0094-commands-and-the-isolated-copy.md), [ADR-0103](0103-permissions-without-interruption.md).
 
 ## Context
 
