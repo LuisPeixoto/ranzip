@@ -317,6 +317,8 @@ mod tests {
             hosts: hosts.iter().map(|h| h.to_string()).collect(),
             disk_mb: 1024,
             permissions: Default::default(),
+            crew: Default::default(),
+            outbox: Default::default(),
         };
         Work::new(
             NewWork {

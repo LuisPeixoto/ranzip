@@ -309,6 +309,8 @@ mod tests {
             hosts: vec![],
             disk_mb: 128,
             permissions: Default::default(),
+            crew: Default::default(),
+            outbox: Default::default(),
         }
     }
 

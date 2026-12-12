@@ -9,7 +9,7 @@
 //! messages, webhooks, databases, MCP servers, HTTP writes), no shell, no program that runs a command it is given as text, and no
 //! way to widen itself. A person widens an envelope by approving a new one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -425,9 +425,12 @@ pub struct Envelope {
     pub agents: Vec<String>,
     /// What they may reach, as the access entries of an agent: `read:src/*`, `write:src/*`, `git:feat/*:write`, `project:ENG`, …
     pub access: Vec<String>,
-    /// The commands they may run, each as the start of a command line: `["cargo", "test"]` allows `cargo test --lib`.
+    /// The commands they may run, each as the start of a command line: `["cargo", "test"]` allows `cargo test --lib`. Only the modes
+    /// that read the text of a command use it; a contained work runs any command inside the copy, so a plan may leave it out.
+    #[serde(default)]
     pub commands: Vec<Vec<String>>,
     /// The hosts they may read pages from.
+    #[serde(default)]
     pub hosts: Vec<String>,
     /// The most disk the copy of the repository and what a build makes may use, in megabytes.
     pub disk_mb: u32,
@@ -436,6 +439,18 @@ pub struct Envelope {
     /// Left out of the record when it is the default, so the hash an earlier envelope was approved with does not change.
     #[serde(default, skip_serializing_if = "PermissionMode::is_default")]
     pub permissions: PermissionMode,
+    /// What each agent of the crew may reach in this work, by the agent's name: access entries, each inside the envelope's own
+    /// `access` (ADR-0103). The assistant sets them when it builds the crew. An agent the crew names gets exactly that; with no crew
+    /// at all every member gets what the work was granted; an agent the crew does not name keeps its own access, narrowed by its
+    /// parent, and what else it needs it asks its superiors for.
+    ///
+    /// Left out of the record when empty, so the hash an earlier envelope was approved with does not change.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub crew: BTreeMap<String, Vec<String>>,
+    /// What may wait in the outbox for the person instead of leaving the computer (ADR-0103), as entries such as `git-push:origin/main`
+    /// or `slack:#releases`. Empty (and left out of the record) when nothing may.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outbox: Vec<String>,
 }
 
 /// What happens, inside a piece of work, to a call that would need somebody's yes (ADR-0102). The person chooses it once, with the
@@ -659,6 +674,7 @@ impl Envelope {
                 }
             }
         }
+        self.validate_crew()?;
         if self.commands.len() > MAX_COMMANDS {
             return Err(format!("the envelope has more than {MAX_COMMANDS} commands"));
         }
@@ -672,6 +688,40 @@ impl Envelope {
             network_grant(host)?;
             if !public_host(host) {
                 return Err(format!("“{host}” is not a public host: name the site in full, such as docs.rs"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Each member of the crew is an agent of the envelope, with entries that are valid access and that the envelope's own access
+    /// already covers: a crew can only share out what the person approved, never add to it.
+    fn validate_crew(&self) -> Result<(), String> {
+        if self.crew.len() > MAX_AGENTS {
+            return Err(format!("the crew names more than {MAX_AGENTS} agents"));
+        }
+        let ceiling = self.grants()?;
+        for (agent, entries) in &self.crew {
+            if !self.allows_agent(agent) {
+                return Err(format!("the crew gives access to “{agent}”, which the envelope does not name"));
+            }
+            if entries.len() > MAX_ACCESS {
+                return Err(format!("“{agent}” has more than {MAX_ACCESS} access entries in the crew"));
+            }
+            for entry in entries {
+                let family = entry.split(':').next().unwrap_or_default();
+                if !FAMILIES.contains(&family) {
+                    return Err(format!("“{entry}” reaches outside the work, so a crew cannot give it to “{agent}”"));
+                }
+                if family == "repo" && entry.ends_with(":write") {
+                    return Err(format!("“{entry}” writes to a forge, which a crew cannot give"));
+                }
+                let wanted = compile_entry(entry)?;
+                let missing = ceiling.missing(&wanted);
+                if let Some(hit) = missing.first() {
+                    return Err(format!(
+                        "“{entry}” for “{agent}” is more than the envelope grants ({hit}): a crew only shares out what was approved"
+                    ));
+                }
             }
         }
         Ok(())
@@ -707,6 +757,8 @@ impl Envelope {
             access: sorted(&self.access),
             commands: commands.into_iter().collect(),
             hosts: sorted(&self.hosts.iter().map(|h| h.to_ascii_lowercase()).collect::<Vec<_>>()),
+            crew: self.crew.iter().map(|(agent, entries)| (agent.clone(), sorted(entries))).collect(),
+            outbox: sorted(&self.outbox),
             ..self.clone()
         }
     }
@@ -759,6 +811,19 @@ impl Envelope {
             return self.access.iter().any(|a| a == INSTALL_NPM_ACCESS) && install_request(arguments).is_ok();
         }
         true
+    }
+
+    /// What the envelope's crew gives one agent, as grants; `None` when the crew does not name it.
+    pub fn crew_grants(&self, agent: &str) -> Option<Result<Grants, String>> {
+        let entries = self.crew.get(agent)?;
+        let mut grants = Grants::none();
+        for entry in entries {
+            match compile_entry(entry) {
+                Ok(permissions) => permissions.into_iter().for_each(|p| grants = grants.clone().with(p)),
+                Err(e) => return Some(Err(e)),
+            }
+        }
+        Some(Ok(grants))
     }
 
     /// The grants the work gets: its access, the right to ask each of its agents and to reach its hosts. Never more than that.
@@ -822,6 +887,47 @@ mod tests {
         assert_ne!(base.hash(), contained.hash(), "the mode is part of what a person approves");
     }
 
+    #[test]
+    fn a_crew_can_only_share_out_what_the_envelope_grants_among_the_agents_it_names() {
+        let mut env = Envelope {
+            max_cost_micros: 1,
+            max_active_minutes: 1,
+            max_rounds: 1,
+            max_agents: 2,
+            agents: vec!["coder".into(), "reviewer".into()],
+            access: vec!["read:*".into(), "write:src/*".into(), "exec:workspace".into()],
+            disk_mb: 64,
+            ..Envelope::default()
+        };
+        let plain_hash = env.hash();
+        assert!(!serde_json::to_string(&env).unwrap().contains("crew"), "no crew, no new field, the old hash holds");
+        env.crew.insert("coder".into(), vec!["write:src/lib.rs".into(), "exec:workspace".into()]);
+        env.crew.insert("reviewer".into(), vec!["read:src/*".into()]);
+        assert!(env.validate().is_ok(), "{:?}", env.validate());
+        assert_ne!(plain_hash, env.hash(), "the crew is part of what a person approves");
+        for (agent, entry, why) in [
+            ("stranger", "read:*", "an agent the envelope does not name"),
+            ("coder", "write:docs/*", "more than the envelope grants"),
+            ("coder", "write:*", "wider than the envelope's own pattern"),
+            ("coder", "git-push:origin/main", "reaches outside the work"),
+            ("coder", "slack:#x", "a family that is not access"),
+            ("coder", "exec:fetch", "the way to the network, which the envelope never granted"),
+            ("coder", "repo:o/r:write", "writes to a forge"),
+        ] {
+            let mut bad = env.clone();
+            bad.crew.insert(agent.into(), vec![entry.into()]);
+            assert!(bad.validate().is_err(), "{why}: {agent} {entry}");
+        }
+        // Two crews that mean the same thing are equal and hash the same.
+        let mut again = env.clone();
+        again
+            .crew
+            .insert("coder".into(), vec!["exec:workspace".into(), "write:src/lib.rs".into(), "exec:workspace".into()]);
+        assert_eq!(env.hash(), again.hash());
+        assert!(env.crew_grants("coder").unwrap().unwrap().allows(&Permission::use_tool("exec.run")));
+        assert!(env.crew_grants("nobody").is_none());
+    }
+
     use super::*;
     use crate::permission::{Action, Permission};
 
@@ -837,6 +943,8 @@ mod tests {
             hosts: vec!["docs.rs".into()],
             disk_mb: 4096,
             permissions: Default::default(),
+            crew: Default::default(),
+            outbox: Default::default(),
         }
     }
 

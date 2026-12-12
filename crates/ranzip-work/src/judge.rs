@@ -231,6 +231,8 @@ mod tests {
                     hosts: vec![],
                     disk_mb: 64,
                     permissions: Default::default(),
+                    crew: Default::default(),
+                    outbox: Default::default(),
                 },
                 approved_by: "p".into(),
             },
