@@ -21,7 +21,7 @@ pub const ACCESS_FAMILIES: &[&str] =
     &["read", "write", "git", "agent", "project", "task", "org", "code", "repo", "exec"];
 
 /// The kinds of thing that leave the computer, which an allowance may let the outbox hold (ADR-0103). Each is the start of an outbox
-/// entry of an envelope: `slack:#releases` is of kind `slack`.
+/// entry of an envelope: `chat:slack:#releases:write` is of kind `slack`.
 pub const OUTBOX_KINDS: &[&str] =
     &["git-push", "github", "gitlab", "jira", "slack", "discord", "mcp", "http", "webhook", "db"];
 

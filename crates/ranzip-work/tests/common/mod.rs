@@ -73,6 +73,17 @@ pub async fn world(turns: Vec<Turn>) -> World {
 
 /// The same, in a folder the caller made (and keeps, when it means to).
 pub async fn world_in(dir: tempfile::TempDir, turns: Vec<Turn>) -> World {
+    world_in_with(dir, turns, false).await
+}
+
+/// A world whose coordinator can delegate to two agents, `coder` and `reviewer`, that exist in the hub.
+pub async fn world_crew(turns: Vec<Turn>) -> World {
+    world_in_with(tempfile::tempdir().unwrap(), turns, true).await
+}
+
+const CREW: [(&str, &str); 2] = [("coder", "Writes the code."), ("reviewer", "Reads what was written.")];
+
+async fn world_in_with(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> World {
     let base = std::fs::canonicalize(dir.path()).unwrap();
     let home = base.join("home");
     let original = base.join("project");
@@ -94,11 +105,20 @@ pub async fn world_in(dir: tempfile::TempDir, turns: Vec<Turn>) -> World {
     let repository = Arc::new(SqliteRepository::open(&database_path(&home)).unwrap());
     let config = EngineConfig { sole_owner: true, lease_ttl_ms: 1_000, ..EngineConfig::default() };
     let outbox = ranzip_work::runtime::outbox(&home).unwrap();
-    let engine = Engine::builder(repository, Arc::new(ScriptedModel::new(turns)))
+    let mut builder = Engine::builder(repository, Arc::new(ScriptedModel::new(turns)))
         .tools(registry.clone())
         .outbox(outbox.clone())
-        .config(config)
-        .build();
+        .config(config);
+    if crew {
+        for (slug, about) in CREW {
+            let file = format!(
+                "---\nranzip: agent/1\nslug: {slug}\nname: {slug}\ndescription: \"{about}\"\nmodels:\n  default: demo\n---\n\nYou work in a team.\n"
+            );
+            hub.import_agent(&file, None, None, false).await.unwrap();
+        }
+        builder = builder.delegation(hub.planner(Arc::new(Anything)));
+    }
+    let engine = builder.build();
     let service =
         ranzip_work::runtime::open(&home, tenant.clone(), hub.clone(), engine.clone(), Arc::new(Anything)).unwrap();
     ranzip_work::runtime::attach_outbox(&service, outbox, &hub, tenant);
