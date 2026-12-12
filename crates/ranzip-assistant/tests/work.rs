@@ -138,3 +138,21 @@ async fn a_step_that_names_what_does_not_exist_or_cannot_be_done_is_refused_befo
     assert!(propose(&w, &[json!({"op": "extend_work", "work": missing, "envelope": envelope()})]).await.is_err());
     assert!(w.platform.work.list(&Default::default()).await.unwrap().is_empty(), "nothing was started");
 }
+
+#[tokio::test]
+async fn a_plan_that_goes_past_the_ceiling_never_reaches_a_person() {
+    use ranzip_core::{Allowance, AppSettings, SettingsCell};
+    let w = world_for_work().await;
+    w.platform.work.set_app_settings(Some(SettingsCell::new(AppSettings {
+        allowance: Some(Allowance { max_cost_micros: 1_000_000, ..Allowance::default() }),
+        ..AppSettings::default()
+    })));
+    let refused = propose(&w, &[start(&w)]).await.expect_err("five units is past a one-unit ceiling");
+    assert!(refused.contains("ceiling you set") && refused.contains("may cost"), "{refused}");
+    // Inside the ceiling the same plan is proposed.
+    w.platform.work.set_app_settings(Some(SettingsCell::new(AppSettings {
+        allowance: Some(Allowance::default()),
+        ..AppSettings::default()
+    })));
+    assert!(propose(&w, &[start(&w)]).await.is_ok());
+}

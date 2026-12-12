@@ -247,13 +247,20 @@ impl Sim {
                 {
                     return Err(no(format!("{folder} is not a folder on this computer")));
                 }
+                // Past the person's ceiling is refused here, before anyone is asked to approve it (ADR-0103).
+                platform.work.hold_to_allowance(envelope, None).map_err(|e| no(e.to_string()))?;
                 Ok(Known::default())
             }
-            Operation::ExtendWork { envelope, .. } => {
+            Operation::ExtendWork { envelope, work, .. } => {
                 for agent in &envelope.agents {
                     self.live_agent(agent.as_str())?;
                 }
-                self.known_work(platform, operation).await
+                let (wider, id) = (envelope.clone(), *work);
+                let known = self.known_work(platform, operation).await?;
+                if let Ok(current) = platform.work.get(id).await {
+                    platform.work.hold_to_allowance(&wider, Some(&current.envelope)).map_err(|e| no(e.to_string()))?;
+                }
+                Ok(known)
             }
             Operation::ContinueWork { .. } | Operation::StopWork { .. } => self.known_work(platform, operation).await,
             Operation::Remember { agent, .. } => {
