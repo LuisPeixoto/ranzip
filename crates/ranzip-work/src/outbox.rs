@@ -60,7 +60,11 @@ impl RegistryRunner {
 #[async_trait]
 impl OutboxRunner for RegistryRunner {
     fn knows(&self, tool: &str) -> bool {
-        self.registry.get(tool).is_some()
+        // A grant can name a family (`slack.*`): it is known when some tool of it is there.
+        match tool.strip_suffix('*') {
+            Some(prefix) => self.registry.list().iter().any(|spec| spec.id.starts_with(prefix)),
+            None => self.registry.get(tool).is_some(),
+        }
     }
 
     async fn send(
