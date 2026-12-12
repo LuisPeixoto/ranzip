@@ -195,6 +195,7 @@ impl Hub {
             self.sandbox.clone(),
         ));
         tools.push(Arc::new(ranzip_core::DelegateTool::new()));
+        tools.push(Arc::new(ranzip_core::AccessRequestTool::new()));
         for tool in tools {
             self.registry.register(tool)?;
         }

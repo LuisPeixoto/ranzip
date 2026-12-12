@@ -1100,6 +1100,14 @@ impl ExecutionEngine for Engine {
         if decision.decided_by.trim().is_empty() || decision.decided_by.chars().count() > 128 {
             return Err(Error::InvalidInput("Say who is deciding (1 to 128 characters).".into()));
         }
+        // `agent:<name>@<run>` is what the runtime writes when a superior answers a request for access. No answer that comes in from
+        // outside may use it, so a record that says an agent decided is never one somebody else wrote (ADR-0103).
+        if decision.decided_by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+            return Err(Error::InvalidInput(
+                "That name is the one the runtime gives an agent that answers a request for access; sign this answer with your own."
+                    .into(),
+            ));
+        }
         let pending = self
             .inner
             .repository

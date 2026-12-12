@@ -1041,6 +1041,11 @@ impl Run {
             return self.settle_failed(&call, error.to_string(), EventKind::ToolFailed, "validation").await;
         }
 
+        // Asking the agents above for access is answered by the runtime, by rule, and never reaches a person (ADR-0103).
+        if call.tool == ranzip_core::access_request::TOOL {
+            return self.request_access(&call).await;
+        }
+
         let decision = self.engine.inner.policy.evaluate_tool_call(&PolicyRequest {
             execution: &self.exec,
             tool: &spec,
@@ -1491,10 +1496,21 @@ impl Run {
     }
 
     async fn finish_tool(&mut self, call: &ToolCallRequest, record: ToolCallRecord, event: NewEvent) -> Step {
+        self.finish_tool_with(call, record, vec![event], Vec::new()).await
+    }
+
+    /// [`finish_tool`](Self::finish_tool) with more than one event, and the approvals the call made (the runtime's own answers).
+    async fn finish_tool_with(
+        &mut self,
+        call: &ToolCallRequest,
+        record: ToolCallRecord,
+        events: Vec<NewEvent>,
+        approvals: Vec<Approval>,
+    ) -> Step {
         self.state.pending.retain(|p| p.id != call.id);
         self.exec.usage.tool_calls += 1;
         self.upsert_record(record.clone());
-        let extras = Extras { tool_calls: vec![record], checkpoint: true, ..Extras::default() };
+        let extras = Extras { tool_calls: vec![record], approvals, checkpoint: true };
         // A tool that ran left the state at WaitingForTool. A delegated call comes back with the run just started, so it passes
         // through that state in the same commit.
         let triggers: &[Trigger] = if self.exec.state == ExecutionState::Running {
@@ -1502,7 +1518,124 @@ impl Run {
         } else {
             &[Trigger::StepFinished]
         };
-        self.commit(triggers, vec![event], extras).await
+        self.commit(triggers, events, extras).await
+    }
+
+    /// The runs above this one, nearest first, as the rule for asking them for access needs them.
+    async fn superiors(&self) -> Result<Vec<ranzip_core::access_request::Superior>, Stop> {
+        let repository = self.engine.inner.repository.clone();
+        let mut found = Vec::new();
+        let mut next = self.exec.parent;
+        while let Some(id) = next {
+            if found.len() >= ranzip_core::access_request::MAX_LEVELS {
+                break;
+            }
+            let Some(parent) = repository.load(id).await? else { break };
+            next = parent.parent;
+            let name = match parent.agent.as_ref() {
+                Some(agent) => agent.slug.as_str().to_string(),
+                None if parent.parent.is_none() => "coordinator".to_string(),
+                None => "agent".to_string(),
+            };
+            found.push(ranzip_core::access_request::Superior { run: parent.id, name, grants: parent.grants.clone() });
+        }
+        Ok(found)
+    }
+
+    /// `access.request`: the agents above answer by rule, at once (ADR-0103). What is granted is added to this run's grants and
+    /// recorded as one approval per entry, decided by `agent:<name>@<run>`; what is refused says what to do instead. Nothing is asked
+    /// of a person and nothing is run: the call is settled here.
+    async fn request_access(&mut self, call: &ToolCallRequest) -> Step {
+        use ranzip_core::access_request::{self as access, AccessRequest};
+        let tool = access::TOOL;
+        if !self.exec.grants.allows(&Permission::use_tool(tool))
+            || self.exec.agent.as_ref().is_some_and(|a| a.forbids(tool))
+        {
+            let message = format!(
+                "Denied: {}",
+                ranzip_core::refusal(
+                    "This run was not given the right to ask for access.",
+                    "work with what you have, and say in your answer what else the work needs.",
+                )
+            );
+            return self.settle_failed(call, message, EventKind::ToolDenied, "policy").await;
+        }
+        let request = match AccessRequest::parse(&call.arguments) {
+            Ok(request) => request,
+            Err(message) => return self.settle_failed(call, message, EventKind::ToolFailed, "validation").await,
+        };
+        let Some(envelope) =
+            self.exec.envelope.clone().filter(|e| e.permissions == ranzip_core::PermissionMode::Contained)
+        else {
+            let message = format!(
+                "Denied: {}",
+                ranzip_core::refusal(
+                    "Access is asked for from the agents above only inside a work that runs contained.",
+                    "use the access you have, or stop and say what is missing.",
+                )
+            );
+            return self.settle_failed(call, message, EventKind::ToolDenied, "policy").await;
+        };
+        let superiors = self.superiors().await?;
+        let answer = access::resolve(&request, &envelope, &self.exec.grants, self.exec.id, &superiors);
+
+        let now = self.engine.now();
+        let mut events = Vec::new();
+        let mut approvals = Vec::new();
+        for granted in &answer.granted {
+            for permission in &granted.permissions {
+                self.exec.grants = self.exec.grants.clone().with(permission.clone());
+            }
+            let arguments = json!({ "access": [granted.entry], "reason": request.reason });
+            let approval = Approval {
+                id: ApprovalId::new(),
+                execution_id: self.exec.id,
+                call_id: call.id.clone(),
+                tool: tool.to_string(),
+                call_hash: call_hash(tool, &arguments),
+                arguments,
+                reason: format!("Asked its superiors for {}", granted.entry),
+                status: ApprovalStatus::Approved,
+                requested_at: now,
+                decided_at: Some(now),
+                decided_by: Some(granted.decided_by.clone()),
+                note: Some(request.reason.clone()),
+                rememberable: false,
+            };
+            events.push(self.event(
+                EventKind::ApprovalGranted,
+                json!({
+                    "approval_id": approval.id,
+                    "call_id": call.id,
+                    "tool": tool,
+                    "decided_by": granted.decided_by,
+                    "note": request.reason,
+                    "access": granted.entry,
+                    "by": "superior",
+                }),
+            ));
+            approvals.push(approval);
+        }
+        let result = json!({
+            "granted": answer.granted.iter().map(|g| json!({ "access": g.entry, "by": g.by })).collect::<Vec<_>>(),
+            "already_yours": answer.already,
+            "refused": answer.refused.iter().map(|(entry, why)| json!({ "access": entry, "why": why })).collect::<Vec<_>>(),
+        });
+        let text = result.to_string();
+        let Some(mut done) = self.records.iter().find(|r| r.call_id == call.id).cloned() else {
+            return Err(Stop::Halt(format!("no record for {}", call.id)));
+        };
+        done.status = ToolCallStatus::Succeeded;
+        done.attempts = 1;
+        done.started_at = Some(now);
+        done.finished_at = Some(now);
+        done.result = Some(result);
+        self.state.transcript.push(Message::tool_result(call.id.clone(), text.clone(), false));
+        events.push(self.event(
+            EventKind::ToolCompleted,
+            json!({ "call_id": call.id, "tool": tool, "duration_ms": 0, "output_bytes": text.len(), "granted": answer.granted.len() }),
+        ));
+        self.finish_tool_with(call, done, events, approvals).await
     }
 }
 
