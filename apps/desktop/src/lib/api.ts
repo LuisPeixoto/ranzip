@@ -1670,6 +1670,8 @@ export interface WorkFinished {
   /** The branch that was added to the repository, when it was. */
   branch: string | null;
   released: Released[];
+  /** Why the items were not sent, when the branch was added but sending failed as a whole: what was done is still told. */
+  error: string | null;
 }
 
 export const workOutbox = (id: string) => invoke<OutboxItem[]>("work_outbox", { id });

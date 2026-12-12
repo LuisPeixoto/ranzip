@@ -17,7 +17,7 @@
 
   // What was shown when the dialog opened is what is sent: a list that is read again underneath changes nothing here.
   let shown = $state<{ plan: FinishPlan; items: OutboxItem[] } | null>(null);
-  let result = $state<{ branch: string | null; outcomes: Outcome[] } | null>(null);
+  let result = $state<{ branch: string | null; outcomes: Outcome[]; error: string | null } | null>(null);
   onOpen(() => open, () => {
     result = null;
     shown = { plan: finishPlan({ branch: item.workspace?.branch ?? null, delivered: isDelivered(item), items, selected }), items: [...items] };
@@ -31,7 +31,7 @@
     if (!shown) return;
     const done = await work.finish(item.id, shown.plan.branch !== null, releaseChoices(shown.plan.send));
     if (!done) return;
-    result = { branch: done.branch, outcomes: outcomes(done.released, shown.items) };
+    result = { branch: done.branch, outcomes: outcomes(done.released, shown.items), error: done.error ? oneLine(done.error) : null };
     if (done.branch) toast.ok(t("work.take.done", { branch: done.branch }));
   }
 </script>
@@ -43,6 +43,9 @@
         {#if result.branch}
           <Callout tone="ok" title={t("work.take.addedTitle", { branch: oneLine(result.branch) })}>{t("work.take.addedText")}</Callout>
           <CodeBlock code={mergeCommand(result.branch)} language="text" copy label={t("work.take.mergeCommand")} maxHeight={80} />
+        {/if}
+        {#if result.error}
+          <Callout tone="err" title={t("review.deliver.notSent")}>{oneLine(said(result.error))}</Callout>
         {/if}
         {#if result.outcomes.length > 0}
           <div>
@@ -61,7 +64,7 @@
             </ul>
           </div>
           {#if result.outcomes.some((o) => !o.ok)}<Callout tone="warn">{t("review.deliver.someNotSent")}</Callout>{/if}
-        {:else if !result.branch}
+        {:else if !result.branch && !result.error}
           <Callout tone="info">{t("review.deliver.nothingDone")}</Callout>
         {/if}
       {:else}
