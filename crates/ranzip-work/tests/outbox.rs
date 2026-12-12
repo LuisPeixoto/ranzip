@@ -216,3 +216,39 @@ async fn no_tool_an_agent_or_a_client_can_call_sends_what_the_outbox_holds() {
         );
     }
 }
+
+#[tokio::test]
+async fn naming_another_work_neither_discards_nor_settles_its_items() {
+    let w = world(turns_with_a_message()).await;
+    let (work, _) = contained(&w, &["http:hooks.example.com"]).await;
+    let item = w.service.outbox(work.id).await.unwrap().remove(0);
+    // A second work of the same person, which owns nothing in the outbox.
+    let mut other = request(&w);
+    other.title = "Another".into();
+    let other = w.service.create(other).await.unwrap();
+
+    let refused = w.service.discard_item(other.id, item.id, "Luis").await.expect_err("it is not that work's item");
+    assert!(refused.to_string().contains("another work"), "{refused}");
+    let after = w.service.outbox(work.id).await.unwrap().remove(0);
+    assert_eq!(after.state, OutboxState::Pending, "the refusal changed nothing");
+    assert!(after.decided_by.is_none());
+
+    // The same for an item in doubt: a person's word about it counts only through its own work.
+    let store = outbox_store(&w.home).unwrap();
+    store
+        .transition(
+            &TenantId::local(),
+            item.id,
+            &[OutboxState::Pending],
+            OutboxState::Releasing,
+            "Luis",
+            ranzip_core::Timestamp(1),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let refused = w.service.settle_in_doubt(other.id, item.id, true, "Luis").await.expect_err("not that work's item");
+    assert!(refused.to_string().contains("another work"), "{refused}");
+    assert_eq!(w.service.outbox(work.id).await.unwrap()[0].state, OutboxState::Releasing, "still in doubt");
+}
