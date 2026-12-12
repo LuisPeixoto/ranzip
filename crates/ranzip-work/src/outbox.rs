@@ -333,10 +333,16 @@ impl WorkService {
     /// Throw away everything that still waits, when the copy it came from is gone.
     pub(crate) async fn discard_open_items(&self, id: WorkId) {
         let Ok(store) = self.outbox_store() else { return };
-        let Ok(items) = store.items(self.tenant(), id).await else { return };
+        let items = match store.items(self.tenant(), id).await {
+            Ok(items) => items,
+            Err(why) => {
+                tracing::warn!(work = %id, %why, "could not read the outbox to discard what waits for a copy that is gone");
+                return;
+            }
+        };
         for item in items.into_iter().filter(|i| i.state.is_open()) {
             let at = self.now();
-            let _ = store
+            if let Err(why) = store
                 .transition(
                     self.tenant(),
                     item.id,
@@ -347,7 +353,10 @@ impl WorkService {
                     None,
                     Some("The copy of the work was removed.".into()),
                 )
-                .await;
+                .await
+            {
+                tracing::warn!(work = %id, item = %item.id, %why, "could not discard an item of a copy that is gone");
+            }
         }
     }
 
