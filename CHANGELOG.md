@@ -29,7 +29,7 @@ For an upgrade: **the database schema goes from 28 to 29** (the outbox table; th
 
 ### Known limits
 
-Windows still asks before commands. Dependencies are not fetched once at the start yet (`exec.install` for a listed registry, or a problem). The only restore point is the undo of a delivery; changes made directly in a folder that is not a Ranzip copy are not journaled. The MCP server does not list the outbox. This phase was proved with scripted models, real tools and the real sandbox (a whole task runs after one approval with no question), **not yet with a real model**, and its screens were type-checked, tested and built but not looked at on a display. See [the guidelines' known gaps](docs/engineering-guidelines.md#known-gaps).
+Windows still asks before commands. Dependencies are not fetched once at the start yet (`exec.install` for a listed registry, or a problem). The only restore point is the undo of a delivery; changes made directly in a folder that is not a Ranzip copy are not journaled. The MCP server does not list the outbox. This phase was proved with scripted models, real tools and the real sandbox (a whole task runs after one approval with no question), and then with **one real run** on free models (`docs/audits/phase-23-permissions.md`): the first attempt stopped with one question because the coordinator was told every command asks the person, which is fixed; the second ran with no question, two superior approvals and two items waiting in the outbox. It did not exercise a priced model, a release of the items, Linux or Windows, and the screens were type-checked, tested and built but not looked at on a display. See [the guidelines' known gaps](docs/engineering-guidelines.md#known-gaps).
 
 ## [0.22.0] - 2026-12-11
 
