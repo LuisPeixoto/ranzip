@@ -21,6 +21,11 @@ fn row(key: &str, calls: u64, cost: u64) -> UsageRow {
 
 #[tokio::test]
 async fn the_report_tells_the_goal_the_problems_the_proof_the_cost_and_the_tries_from_the_records() {
+    // On Windows the sandbox cannot confine a command yet (ADR-0104), so `exec.run` refuses to run one and a scripted round that needs a command
+    // to run cannot end by itself. Known gap, tracked in the audit of Phase 23; this does not run there.
+    if cfg!(windows) {
+        return;
+    }
     let w = world(vec![
         Turn::call(
             "work.problem",

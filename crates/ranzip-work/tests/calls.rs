@@ -10,6 +10,11 @@ use serde_json::json;
 
 #[tokio::test]
 async fn every_answer_a_retry_and_a_failed_run_is_a_line_of_the_history() {
+    // On Windows the sandbox cannot confine a command yet (ADR-0104), so `exec.run` refuses to run one and a scripted round that needs a command
+    // to run cannot end by itself. Known gap, tracked in the audit of Phase 23; this does not run there.
+    if cfg!(windows) {
+        return;
+    }
     let w = world(vec![
         Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Look", "status": "done"}]})),
         Turn::call("exec.run", json!({"program": "echo", "args": ["ok"]})),

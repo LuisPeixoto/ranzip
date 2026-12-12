@@ -289,6 +289,11 @@ async fn an_empty_arrangement_says_nothing_and_one_a_person_gave_is_never_labell
 
 #[tokio::test]
 async fn the_coordinator_records_problems_and_verifies_one_only_with_a_command_that_ran_after_the_fix() {
+    // On Windows the sandbox cannot confine a command yet (ADR-0104), so `exec.run` refuses to run one and a scripted round that needs a command
+    // to run cannot end by itself. Known gap, tracked in the audit of Phase 23; this does not run there.
+    if cfg!(windows) {
+        return;
+    }
     use common::until;
     use ranzip_core::{ProblemStatus, Severity, WorkStatus};
     use ranzip_sim::Turn;
