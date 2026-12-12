@@ -561,6 +561,8 @@ pub enum Verdict {
     Deny,
     /// A person decides it.
     Person,
+    /// An agent above the one that asked gave the access it asked for, by rule (ADR-0103).
+    Superior,
 }
 
 impl Verdict {
@@ -570,6 +572,7 @@ impl Verdict {
             Self::Approve => "approve",
             Self::Deny => "deny",
             Self::Person => "person",
+            Self::Superior => "superior",
         }
     }
 }

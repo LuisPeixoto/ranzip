@@ -385,6 +385,13 @@ fn public_host(host: &str) -> bool {
         && !name.chars().all(|c| c.is_ascii_digit() || c == '.')
 }
 
+/// Whether an access entry may be asked for from the agents above, or given by a crew: only a family of the copy
+/// ([`FAMILIES`]), never one that reaches outside it and never a forge's write.
+pub fn access_may_be_requested(entry: &str) -> bool {
+    let family = entry.split(':').next().unwrap_or_default();
+    FAMILIES.contains(&family) && !(family == "repo" && entry.ends_with(":write")) && !entry.starts_with("exec:fetch")
+}
+
 /// Whether an envelope can lift the approval of this tool ([`LIFTED_BY_ENVELOPE`]): a tool of the copy, as opposed to one that
 /// reaches outside it.
 pub fn lifted_by_envelope(tool_id: &str) -> bool {

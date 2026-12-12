@@ -5,6 +5,16 @@ use serde_json::Value;
 use crate::execution::{Execution, Failure};
 use crate::tool::ToolSpec;
 
+/// The words that start what an agent can do instead, in every refusal it is given (ADR-0103).
+pub const INSTEAD: &str = "You can instead:";
+
+/// A refusal that says what happened and what the agent can do instead. A refusal that leaves the agent with nothing to do makes it
+/// try the same thing again, so none is written without the second part.
+pub fn refusal(what: &str, instead: &str) -> String {
+    debug_assert!(!instead.trim().is_empty(), "a refusal says what to do instead");
+    format!("{what} {INSTEAD} {instead}")
+}
+
 /// What is being decided.
 #[derive(Clone, Copy, Debug)]
 pub struct PolicyRequest<'a> {

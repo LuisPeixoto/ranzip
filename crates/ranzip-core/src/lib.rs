@@ -3,6 +3,7 @@
 //! This crate has no I/O and no knowledge of providers, storage or interfaces. See `docs/architecture.md`.
 
 pub mod access;
+pub mod access_request;
 pub mod agent;
 pub mod agent_permissions;
 pub mod allocate;
@@ -48,6 +49,7 @@ pub mod untrusted;
 pub mod work;
 pub mod workflow;
 
+pub use access_request::{AccessRequest, AccessRequestTool};
 pub use agent::{
     Agent, AgentBinding, AgentConversation, AgentModels, AgentSlug, AgentSpec, AgentStore, AgentVersion, Avatar,
     CheckOutcome, EVAL_LABEL, Ecosystem, EvalBatch, EvalCase, EvalCheck, EvalCriterion, EvalJudge, EvalResult, EvalRun,
@@ -124,7 +126,7 @@ pub use permission::{
     validate_workspace_pattern, workspace_grant,
 };
 pub use picture::{MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, Picture, PictureKind, is_picture_hash};
-pub use policy::{PolicyDecision, PolicyEngine, PolicyRequest};
+pub use policy::{INSTEAD, PolicyDecision, PolicyEngine, PolicyRequest, refusal};
 pub use ports::{EventPublisher, ExecutionScheduler, ResultValidator, Validation};
 pub use project::{
     Date, Deliverable, DeliverableKind, MAX_DELIVERABLES, MAX_DEPENDENCIES, MAX_LANES, MAX_LINKS, MAX_PROJECT_TASKS,
