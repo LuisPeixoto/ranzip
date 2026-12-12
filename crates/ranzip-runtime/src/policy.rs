@@ -180,7 +180,10 @@ impl<'a> Call<'a> {
     fn by_permissions(&self, permissions: &AgentPermissions) -> PolicyDecision {
         let id = &self.tool.id;
         if permissions.forbids(id) {
-            return deny(format!("{id} is turned off for this agent."));
+            return deny(ranzip_core::refusal(
+                &format!("{id} is turned off for this agent."),
+                "use another tool for the job, or hand that part to another agent.",
+            ));
         }
         if lists_tool(&permissions.always_ask, id) {
             return self.ask(format!("{id} is one this agent always asks about."));
@@ -256,19 +259,39 @@ impl<'a> Call<'a> {
 impl PolicyEngine for DefaultPolicy {
     fn standing_denial(&self, tool: &ToolSpec, grants: &Grants) -> Option<String> {
         let required = tool.all_required_permissions();
+        // Every refusal says what the agent can do instead (ADR-0103): one that leaves it with nothing to do makes it try again.
         if let Some(hit) = required.iter().find(|p| self.policy.forbidden.iter().any(|f| f.covers(p))) {
-            return Some(format!("The action “{hit}” is forbidden by policy."));
+            return Some(ranzip_core::refusal(
+                &format!("The action “{hit}” is forbidden by policy."),
+                "do the job without it, and say in your answer what it was needed for.",
+            ));
         }
         if let Some(rule) = self.policy.rules.iter().find(|r| r.effect == Effect::Deny && r.matches(&tool.id)) {
-            return Some(rule.reason.clone().unwrap_or_else(|| format!("The tool {} is blocked by policy.", tool.id)));
+            let said = rule.reason.clone().unwrap_or_else(|| format!("The tool {} is blocked by policy.", tool.id));
+            return Some(ranzip_core::refusal(
+                &format!("{}.", said.trim_end_matches('.')),
+                "use another tool for the same job, or say in your answer what is missing.",
+            ));
         }
         if !self.policy.allow_open_world && tool.annotations.open_world {
-            return Some(format!("{} reaches outside this computer, which this environment does not allow.", tool.id));
+            return Some(ranzip_core::refusal(
+                &format!("{} reaches outside this computer, which this environment does not allow.", tool.id),
+                "do the part that stays on this computer, and say in your answer what a person should do outside it.",
+            ));
         }
         let missing = grants.missing(&required);
         if !missing.is_empty() {
             let list: Vec<String> = missing.iter().map(|p| p.to_string()).collect();
-            return Some(format!("This execution has no permission for: {}.", list.join(", ")));
+            // A run that was given the way to ask the agents above is pointed to it; one that was not, to its own access.
+            let instead = if grants.allows(&Permission::use_tool(ranzip_core::access_request::TOOL)) {
+                "ask the agents above with access.request, naming the access and why, or work with what you have and say in your answer what is missing."
+            } else {
+                "work with the access you have, or say in your answer what else the job needs."
+            };
+            return Some(ranzip_core::refusal(
+                &format!("This execution has no permission for: {}.", list.join(", ")),
+                instead,
+            ));
         }
         None
     }
@@ -366,14 +389,20 @@ impl PolicyEngine for DefaultPolicy {
             },
             (PolicyDecision::RequireApproval { reason }, Some(PermissionMode::Bypass)) => {
                 if ranzip_core::never_unattended(&tool.id) {
-                    deny(format!(
-                        "This work asks nobody, and {} is one that never runs without a person, so it is refused. Do it another way inside the envelope.",
-                        tool.id
+                    deny(ranzip_core::refusal(
+                        &format!(
+                            "This work asks nobody, and {} is one that never runs without a person, so it is refused.",
+                            tool.id
+                        ),
+                        "do it another way inside the envelope, or say in your answer what a person must do.",
                     ))
                 } else if tool.approval_by_person_only {
-                    deny(format!(
-                        "This work asks nobody, and {} is one only a person may approve, so it is refused. Do it another way inside the envelope.",
-                        tool.id
+                    deny(ranzip_core::refusal(
+                        &format!(
+                            "This work asks nobody, and {} is one only a person may approve, so it is refused.",
+                            tool.id
+                        ),
+                        "do it another way inside the envelope, or say in your answer what a person must do.",
                     ))
                 } else if rule_asks.is_none() && ranzip_core::default_hold_reasons(&tool.id).contains(&reason) {
                     PolicyDecision::AllowUnattended {
@@ -399,14 +428,23 @@ impl PolicyEngine for DefaultPolicy {
                     // there is no isolation.
                     PolicyDecision::RequireApproval { reason }
                 } else if tool.approval_by_person_only || ranzip_core::never_unattended(&tool.id) {
-                    deny(format!(
-                        "This work runs without questions, and {} reaches outside the copy or is one only a person may approve, so it is not done here. Do the part that stays inside the copy and say in your answer what a person must do with {} afterwards.",
-                        tool.id, tool.id
+                    deny(ranzip_core::refusal(
+                        &format!(
+                            "This work runs without questions, and {} reaches outside the copy or is one only a person may approve, so it is not done here.",
+                            tool.id
+                        ),
+                        &format!(
+                            "do the part that stays inside the copy, and say in your answer what a person must do with {} afterwards.",
+                            tool.id
+                        ),
                     ))
                 } else {
-                    deny(format!(
-                        "This work runs without questions, and {} is not one the work's envelope lets through. Do it with the tools of the copy (workspace.*, exec.run, git.commit) or say in your answer what is missing.",
-                        tool.id
+                    deny(ranzip_core::refusal(
+                        &format!(
+                            "This work runs without questions, and {} is not one the work's envelope lets through.",
+                            tool.id
+                        ),
+                        "do it with the tools of the copy (workspace.*, exec.run, git.commit), or say in your answer what is missing.",
                     ))
                 }
             }
@@ -779,7 +817,8 @@ mod tests {
             ..Policy::default()
         });
         let execution = execution(full_grants());
-        assert_eq!(decide(&policy, &execution, &writer()), PolicyDecision::Deny { reason: "no writing today".into() });
+        let PolicyDecision::Deny { reason } = decide(&policy, &execution, &writer()) else { panic!("denied") };
+        assert!(reason.starts_with("no writing today.") && reason.contains(ranzip_core::INSTEAD), "{reason}");
         assert!(matches!(decide(&policy, &execution, &reader()), PolicyDecision::RequireApproval { .. }));
     }
 
@@ -1440,6 +1479,68 @@ mod tests {
             assert!(reason.contains("runs without questions"), "{id}: {reason}");
             assert!(reason.contains("Do ") || reason.contains("do "), "{id} says what to do instead: {reason}");
         }
+    }
+
+    /// Every way the policy refuses a call, each with what the agent can do instead (ADR-0103): a refusal that leaves the agent with
+    /// nothing to do makes it try again. The table lists the ways; a new one that is not here is found by `every_refusal_...` failing.
+    #[test]
+    fn every_refusal_of_the_policy_says_what_the_agent_can_do_instead() {
+        let denied = |decision: PolicyDecision| match decision {
+            PolicyDecision::Deny { reason } => reason,
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        let mut reasons: Vec<(&str, String)> = Vec::new();
+        // The standing refusals: forbidden, blocked by a rule, offline, and a grant the run does not hold (with and without the way
+        // to ask the agents above).
+        let forbidding = DefaultPolicy::new(Policy {
+            forbidden: vec![Permission::new(Action::Read, "workspace:secrets/*")],
+            ..Policy::default()
+        });
+        let mut secret = reader();
+        secret.required_permissions = vec![Permission::new(Action::Read, "workspace:secrets/a")];
+        reasons.push(("forbidden", denied(decide(&forbidding, &execution(full_grants()), &secret))));
+        let blocking = DefaultPolicy::new(Policy {
+            rules: vec![Rule { tool: "files.read".into(), effect: Effect::Deny, reason: None }],
+            ..Policy::default()
+        });
+        reasons.push(("a rule", denied(decide(&blocking, &execution(full_grants()), &reader()))));
+        let offline = DefaultPolicy::new(Policy { allow_open_world: false, ..Policy::default() });
+        reasons.push(("offline", denied(decide(&offline, &execution(full_grants()), &push_tool()))));
+        let plain = DefaultPolicy::default();
+        reasons.push(("no grant", denied(decide(&plain, &execution(Grants::none()), &reader()))));
+        let asking = Grants::none().with(Permission::use_tool(ranzip_core::access_request::TOOL));
+        let with_way = denied(decide(&plain, &execution(asking), &reader()));
+        assert!(with_way.contains("access.request"), "a run that may ask the agents above is told to: {with_way}");
+        reasons.push(("no grant, may ask", with_way));
+        // The agent's own list, and each mode that asks nobody.
+        let mut off = in_mode(PermissionMode::Manual);
+        off.agent.as_mut().unwrap().permissions.as_mut().unwrap().never = vec!["workspace.write".into()];
+        reasons.push(("turned off", denied(decide(&plain, &off, &lifted_write()))));
+        reasons.push(("bypass, person only", denied(decide(&plain, &in_mode(PermissionMode::Bypass), &person_only()))));
+        let mut never = asks_by_itself();
+        never.id = "http.request".into();
+        never.approval_by_person_only = false;
+        reasons.push(("bypass, never unattended", denied(decide(&plain, &in_mode(PermissionMode::Bypass), &never))));
+        reasons.push((
+            "contained, person only",
+            denied(decide(&plain, &in_mode(PermissionMode::Contained), &person_only())),
+        ));
+        let mut unknown = asks_by_itself();
+        unknown.id = "something.new".into();
+        reasons.push((
+            "contained, not let through",
+            denied(decide(&plain, &in_mode(PermissionMode::Contained), &unknown)),
+        ));
+        reasons.push((
+            "contained, not in the outbox",
+            denied(decide_with(&plain, &with_outbox(&[]), &push_tool(), &push_to("feat/a"))),
+        ));
+        for (what, reason) in &reasons {
+            assert!(reason.contains(ranzip_core::INSTEAD), "{what} leaves the agent with nothing to do: {reason}");
+            let after = reason.split(ranzip_core::INSTEAD).nth(1).unwrap_or_default().trim();
+            assert!(after.len() > 20, "{what}: what to do instead is a sentence: {reason}");
+        }
+        assert!(reasons.len() >= 11);
     }
 
     #[test]

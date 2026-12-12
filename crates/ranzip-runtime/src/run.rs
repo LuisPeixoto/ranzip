@@ -1062,12 +1062,26 @@ impl Run {
             }
             (PolicyDecision::Queue { reason }, _) => self.queue_outbound(&call, &spec, reason).await,
             (_, Some(approval)) if approval.status == ApprovalStatus::Denied => {
-                let note = approval.note.map(|n| format!(" ({n})")).unwrap_or_default();
+                let note = approval.note.clone().map(|n| format!(" ({n})")).unwrap_or_default();
+                // Whoever decided is who is said to have refused: the coordinator's answer is not a person's (ADR-0102).
+                let (who, by) = match approval.decided_by.as_deref() {
+                    Some("coordinator") => ("the coordinator", "coordinator"),
+                    Some(name) if name.starts_with(ranzip_core::access_request::DECIDER_PREFIX) => {
+                        ("an agent above you", "agent")
+                    }
+                    _ => ("a person", "person"),
+                };
                 self.settle_failed(
                     &call,
-                    format!("Denied: a person refused this call{note}."),
+                    format!(
+                        "Denied: {}",
+                        ranzip_core::refusal(
+                            &format!("{who} refused this call{note}."),
+                            "do it another way with what you were given, or say in your answer what is missing and why it was needed.",
+                        )
+                    ),
                     EventKind::ToolDenied,
-                    "person",
+                    by,
                 )
                 .await
             }
