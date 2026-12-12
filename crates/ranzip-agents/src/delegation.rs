@@ -504,8 +504,10 @@ impl AgentPlanner {
                         new.grants = work_grants_for_a_member(&parent.grants, new.grants);
                     }
                     ranzip_core::PermissionMode::Contained => {
+                        // Whoever is below can ask the agents above for what the crew did not give it (ADR-0103).
                         new.grants =
-                            contained_member_grants(envelope, slug_parsed.as_str(), &parent.grants, new.grants)?;
+                            contained_member_grants(envelope, slug_parsed.as_str(), &parent.grants, new.grants)?
+                                .with(Permission::use_tool(ranzip_core::access_request::TOOL));
                     }
                     _ => {}
                 }
