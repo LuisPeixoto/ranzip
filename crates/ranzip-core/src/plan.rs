@@ -500,7 +500,7 @@ pub enum Operation {
         /// The ceiling proposed with this plan when the person has none saved yet. It is filled in by Ranzip, never by the model, shown
         /// on the plan card, and saved when the plan is approved: the one approval covers it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        allowance: Option<Allowance>,
+        allowance: Option<Box<Allowance>>,
     },
     /// Go on with a piece of work from where it stopped, inside the envelope it has.
     ContinueWork {

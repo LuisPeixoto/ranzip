@@ -234,7 +234,8 @@ pub fn install_request(arguments: &Value) -> Result<InstallRequest, String> {
 /// The families of access an envelope may hold. Everything that reaches outside the computer, or that a command could use to write
 /// elsewhere, is left out on purpose: `git-push`, `chat`, `db`, `jira`, `mcp` and `http` (hosts have their own list), and `repo` only
 /// to read. `exec:fetch` is held for the right to ask: a person still answers every time, and no envelope lifts it.
-const FAMILIES: &[&str] = &["read", "write", "git", "agent", "project", "task", "org", "code", "repo", "exec"];
+pub(crate) const FAMILIES: &[&str] =
+    &["read", "write", "git", "agent", "project", "task", "org", "code", "repo", "exec"];
 
 /// Programs no command rule may name: shells and what runs another program it is given as text, ways to reach other computers or other
 /// programs of the system, and the tools that have their own, stricter, place (git).
@@ -474,7 +475,7 @@ pub struct Envelope {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub crew: BTreeMap<String, Vec<String>>,
     /// What may wait in the outbox for the person instead of leaving the computer (ADR-0103), as entries such as `git-push:origin/main`
-    /// or `slack:#releases`. Empty (and left out of the record) when nothing may.
+    /// or `chat:slack:#releases:write`. Empty (and left out of the record) when nothing may.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outbox: Vec<String>,
 }

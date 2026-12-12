@@ -193,6 +193,8 @@ arguments. Without your yes nothing happens, and a client that cannot ask is ref
 whole can only be refused here, and tools that must be seen in Ranzip (memory writes, for example) are never approved this way.
 Ranzip cannot see whether a client really asks you: turn this on only for a client you trust to do so.
 
+**The outbox of a work is not here.** What the agents of a [work](work.md#the-end-of-a-work) asked to send waits for a person; no tool of this server lists it, releases it or changes it, and `--allow-approvals` does not reach it.
+
 **Seeing and stopping runs.** A client sees the runs this server started; `--allow-read-runs` also shows the others, but
 `ranzip.cancel` stops only the server's own. The same runs are resources (`ranzip://runs/{id}`), and so are your agents
 (`ranzip://agents/{name}`, without their instructions).

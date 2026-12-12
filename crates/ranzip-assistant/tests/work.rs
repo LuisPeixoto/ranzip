@@ -168,7 +168,7 @@ async fn a_contained_work_starts_with_the_one_yes_of_the_plan_and_that_yes_saves
     use ranzip_core::{SettingsCell, SettingsStore};
     let w = world_for_work().await;
     let store = std::sync::Arc::new(
-        ranzip_store::SqliteSettingsStore::open(&ranzip_store::database_path(&w._dir.path().to_path_buf())).unwrap(),
+        ranzip_store::SqliteSettingsStore::open(&ranzip_store::database_path(w._dir.path())).unwrap(),
     );
     let cell = SettingsCell::default();
     w.platform.work.set_app_settings(Some(cell.clone()));
@@ -180,7 +180,7 @@ async fn a_contained_work_starts_with_the_one_yes_of_the_plan_and_that_yes_saves
     let ranzip_core::plan::Operation::StartWork { allowance, envelope, .. } = &plan.steps[0].operation else {
         panic!()
     };
-    let proposed = allowance.clone().expect("with no ceiling saved, the plan carries the one it proposes");
+    let proposed = (**allowance.as_ref().expect("with no ceiling saved, the plan carries the one it proposes")).clone();
     assert!(proposed.admits(envelope).is_empty());
     assert!(w.platform.work.allowance().is_none(), "nothing is saved before the plan is approved");
 
@@ -208,8 +208,7 @@ async fn a_ceiling_that_is_saved_is_never_replaced_by_a_plan_and_a_forged_one_do
     let w = world_for_work().await;
     let plan = propose(&w, &[contained_start(&w)]).await.unwrap();
     let ranzip_core::plan::Operation::StartWork { envelope, .. } = &plan.steps[0].operation else { panic!() };
-    let mut tiny = ranzip_core::Allowance::default();
-    tiny.max_rounds = 1;
+    let tiny = ranzip_core::Allowance { max_rounds: 1, ..ranzip_core::Allowance::default() };
     // The ceiling a plan carries has to hold the envelope it carries, or the plan is not valid.
     let forged = ranzip_core::plan::Operation::StartWork {
         title: "x".into(),
@@ -219,7 +218,7 @@ async fn a_ceiling_that_is_saved_is_never_replaced_by_a_plan_and_a_forged_one_do
         repository: None,
         envelope: envelope.clone(),
         structure: None,
-        allowance: Some(tiny.clone()),
+        allowance: Some(Box::new(tiny.clone())),
     };
     assert!(forged.validate().unwrap_err().to_string().contains("does not hold"), "an envelope past its own ceiling");
     // Saving never replaces what is there.

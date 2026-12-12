@@ -300,8 +300,21 @@ impl WorkService {
     pub fn hold_to_allowance(&self, envelope: &Envelope, before: Option<&Envelope>) -> Result<()> {
         let Some(allowance) = self.allowance() else { return Ok(()) };
         let old: Vec<_> = before.map(|b| allowance.admits(b)).unwrap_or_default();
-        let new: Vec<String> =
-            allowance.admits(envelope).into_iter().filter(|e| !old.contains(e)).map(|e| e.message).collect();
+        // A number past the ceiling is a new excess only when it grew: the sentence about it holds the number, so comparing sentences
+        // would refuse bringing it down and let a rise of less than the sentence's precision through. What is a list (access, hosts,
+        // outbox, fetch) is new when its sentence was not there before.
+        let grew = |e: &ranzip_core::Excess| match before {
+            None => true,
+            Some(b) => match e.limit.as_str() {
+                "cost" => envelope.max_cost_micros > b.max_cost_micros,
+                "time" => envelope.max_active_minutes > b.max_active_minutes,
+                "rounds" => envelope.max_rounds > b.max_rounds,
+                "agents" => envelope.max_agents > b.max_agents,
+                "disk" => envelope.disk_mb > b.disk_mb,
+                _ => !old.contains(e),
+            },
+        };
+        let new: Vec<String> = allowance.admits(envelope).into_iter().filter(grew).map(|e| e.message).collect();
         if new.is_empty() {
             return Ok(());
         }
@@ -505,9 +518,21 @@ impl WorkService {
     /// recorded as an approval decided by `agent:<name>@<run>` becomes one decision of the work, once. The approvals stay the proof; this
     /// is what the person reads at the end.
     async fn record_superiors(&self, id: WorkId, round_run: &ranzip_core::Execution, round: u32) {
-        let Ok(all) = self.engine.tree(&self.tenant, round_run.id).await else { return };
+        let all = match self.engine.tree(&self.tenant, round_run.id).await {
+            Ok(all) => all,
+            Err(why) => {
+                tracing::warn!(work = %id, %why, "could not read the runs of the round to record what superiors gave");
+                return;
+            }
+        };
         for member in all {
-            let Ok(detail) = self.engine.detail(&self.tenant, member.id).await else { continue };
+            let detail = match self.engine.detail(&self.tenant, member.id).await {
+                Ok(detail) => detail,
+                Err(why) => {
+                    tracing::warn!(work = %id, run = %member.id, %why, "could not read a run to record what superiors gave");
+                    continue;
+                }
+            };
             let who = detail.execution.agent.as_ref().map(|a| a.slug.as_str().to_string());
             for approval in detail.approvals.iter().filter(|a| {
                 a.tool == ranzip_core::access_request::TOOL
@@ -516,13 +541,19 @@ impl WorkService {
                         .is_some_and(|by| by.starts_with(ranzip_core::access_request::DECIDER_PREFIX))
             }) {
                 let key = approval.id.to_string();
-                let Ok(work) = self.get(id).await else { return };
+                let work = match self.get(id).await {
+                    Ok(work) => work,
+                    Err(why) => {
+                        tracing::warn!(work = %id, %why, "could not read the work to record what superiors gave");
+                        return;
+                    }
+                };
                 if work.judgement(&key).is_some() {
                     continue;
                 }
                 let by = approval.decided_by.clone().unwrap_or_default();
-                let asked = approval.arguments["access"][0].as_str().unwrap_or_default().to_string();
-                let why = approval.note.clone().unwrap_or_default();
+                let asked = approval.arguments["access"][0].as_str().unwrap_or("an access").to_string();
+                let why = approval.note.clone().unwrap_or_else(|| "the request was inside what the work holds".into());
                 let reason = format!(
                     "{} gave {asked}: {why}",
                     by.trim_start_matches(ranzip_core::access_request::DECIDER_PREFIX)
@@ -537,12 +568,17 @@ impl WorkService {
                     reason: reason.clone(),
                     at: now,
                 };
-                let _ = self
+                // The journal says it only when it was kept; a decision that could not be kept is tried again with the next round.
+                if let Err(why) = self
                     .update(id, |w| {
                         w.record_judgement(record.clone(), 0, now);
                         Ok(())
                     })
-                    .await;
+                    .await
+                {
+                    tracing::warn!(work = %id, approval = %approval.id, %why, "could not record what a superior gave");
+                    continue;
+                }
                 let name = who.as_deref().unwrap_or("an agent");
                 self.note(id, WorkEventKind::Problem, &format!("A superior gave {name} access, by rule: {reason}"))
                     .await;
@@ -1313,8 +1349,11 @@ impl WorkService {
     /// delivered and is not checked out. Nothing else of the repository is touched; the work keeps its copy, so it can be delivered
     /// again. Only a person calls this (the desktop button or a terminal).
     pub async fn undo_delivery(&self, id: WorkId, by: &str) -> Result<String> {
-        if by.trim().is_empty() || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
-            return Err(Error::InvalidInput("Only a person can take a delivery back.".into()));
+        let by = by.trim();
+        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+            return Err(Error::InvalidInput(
+                "Only a person can take a delivery back (say who, in 1 to 128 characters).".into(),
+            ));
         }
         let work = self.get(id).await?;
         if work.status == WorkStatus::Running {
@@ -1330,7 +1369,7 @@ impl WorkService {
         let tip = delivered.and_then(|d| d.tip.clone()).ok_or_else(|| {
             Error::InvalidInput("Nothing was delivered to the repository, so there is nothing to take back.".into())
         })?;
-        copy::undeliver(Path::new(&space.repository), &space.branch, &tip, &CancellationToken::new())
+        let removed = copy::undeliver(Path::new(&space.repository), &space.branch, &tip, &CancellationToken::new())
             .await
             .map_err(tool_error)?;
         let now = self.now();
@@ -1342,12 +1381,23 @@ impl WorkService {
             Ok(())
         })
         .await?;
-        self.note(
-            id,
-            WorkEventKind::Note,
-            &format!("{by} took the branch {} back out of the repository.", space.branch),
-        )
-        .await;
+        let how = if removed { "took the branch" } else { "found the branch already gone and took the delivery" };
+        let mut line = format!("{by} {how} {} back out of the repository.", space.branch);
+        // A push that already went out is not taken back with the branch.
+        let pushed = match self.outbox_store() {
+            Ok(store) => store
+                .items(self.tenant(), id)
+                .await
+                .map(|items| {
+                    items.iter().any(|i| i.tool.starts_with("git.") && i.state == ranzip_core::OutboxState::Sent)
+                })
+                .unwrap_or(false),
+            Err(_) => false,
+        };
+        if pushed {
+            line.push_str(" A push of it was already sent and stays where it went.");
+        }
+        self.note(id, WorkEventKind::Note, &line).await;
         Ok(space.branch)
     }
 

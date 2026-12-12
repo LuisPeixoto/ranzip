@@ -17,13 +17,11 @@ use crate::envelope::{
 };
 
 /// The families of access an allowance may name, the same ones an envelope can hold.
-pub const ACCESS_FAMILIES: &[&str] =
-    &["read", "write", "git", "agent", "project", "task", "org", "code", "repo", "exec"];
+pub const ACCESS_FAMILIES: &[&str] = crate::envelope::FAMILIES;
 
 /// The kinds of thing that leave the computer, which an allowance may let the outbox hold (ADR-0103). Each is the start of an outbox
-/// entry of an envelope: `slack:#releases` is of kind `slack`.
-pub const OUTBOX_KINDS: &[&str] =
-    &["git-push", "github", "gitlab", "jira", "slack", "discord", "mcp", "http", "webhook", "db"];
+/// entry of an envelope: `chat:slack:#releases:write` is of kind `slack`.
+pub const OUTBOX_KINDS: &[&str] = &["git-push", "github", "gitlab", "jira", "slack", "discord", "mcp", "http", "db"];
 
 /// The most entries of any list of an allowance.
 const MAX_ENTRIES: usize = 64;
@@ -171,10 +169,14 @@ impl Allowance {
             if !self.access.iter().any(|f| f == family) && seen.insert(family.to_string()) {
                 push("access", format!("The work reaches “{family}”, which your ceiling does not allow."));
             }
-            if entry.starts_with("exec:install") && !self.fetch_dependencies && seen.insert("install".into()) {
+            if (entry.starts_with("exec:install") || entry.starts_with("exec:fetch"))
+                && !self.fetch_dependencies
+                && seen.insert("install".into())
+            {
                 push(
                     "fetch",
-                    "The work installs packages, and your ceiling does not allow fetching dependencies.".into(),
+                    "The work installs or fetches packages, and your ceiling does not allow fetching dependencies."
+                        .into(),
                 );
             }
         }
@@ -224,7 +226,10 @@ impl Allowance {
                 .into_iter()
                 .map(str::to_string)
                 .collect(),
-            fetch_dependencies: envelope.access.iter().any(|e| e.starts_with("exec:install")),
+            fetch_dependencies: envelope
+                .access
+                .iter()
+                .any(|e| e.starts_with("exec:install") || e.starts_with("exec:fetch")),
         }
     }
 }
@@ -351,5 +356,25 @@ mod tests {
             ..env
         };
         assert!(Allowance::proposed_for(&top).validate().is_ok());
+    }
+
+    #[test]
+    fn the_ceiling_names_only_kinds_the_envelope_can_hold_and_gates_every_fetch() {
+        // A kind no outbox entry can ever have would be a promise that cannot be used.
+        let webhook = Allowance { outbox: vec!["webhook".into()], ..Allowance::default() };
+        assert!(webhook.validate().is_err(), "webhook is not a kind of outbox entry");
+        for kind in OUTBOX_KINDS {
+            assert!(
+                ["git-push", "github", "gitlab", "jira", "slack", "discord", "mcp", "http", "db"].contains(kind),
+                "{kind}"
+            );
+        }
+        // Fetching is gated whether the entry says install or fetch.
+        let ceiling = Allowance::default();
+        for entry in ["exec:install:npm", "exec:fetch"] {
+            let env = Envelope { access: vec![entry.into()], ..Envelope::default() };
+            let over = ceiling.admits(&env);
+            assert!(over.iter().any(|e| e.limit == "fetch"), "{entry}: {over:?}");
+        }
     }
 }

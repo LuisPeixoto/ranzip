@@ -5,14 +5,29 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 23: a work is approved once and runs without asking; what would leave the computer waits for you. The roadmap's Command Center and Marketplace move to Phases 24 and 25.
+
+For an upgrade: **the database schema goes from 28 to 29** (the outbox table; the program refuses to run on it before 0.23, and opening a schema-28 database upgrades it in one step). A work written before keeps the mode it has; plans the assistant writes from now on are `contained`. On Windows nothing changes: commands still ask, until [ADR-0104](docs/adr/0104-isolating-commands-on-windows.md) is built.
+
 ### Added
 
-- **Review of a finished work** in the desktop app: what changed, the problems found, what agents above decided, and the outbox, with one **Deliver** that says exactly what it will do (the branch it adds, that nothing is merged, how many items go out) and shows what became of each item. **Undo delivery** removes the branch again while it is still what was delivered. An item that may already have gone out asks you and is never sent again by itself. An Inbox item opens the Review of a finished work that still has something to send.
-- **Settings › Permissions**: the ceiling a person sets once, edited as a form and saved only with *Save*; the envelope card shows the mode, the crew's access and the outbox, and a plan that starts a work shows the ceiling it proposes.
+- **The `contained` permission mode** ([ADR-0103](docs/adr/0103-permissions-without-interruption.md)): any command runs inside the copy and the operating system's sandbox with the network off, with no question, where the confinement is seen to work (tried once per process); a call the envelope does not allow is refused with what to do instead.
+- **A ceiling** you set once (`Allowance`, Settings › Permissions, `ranzip allowance show|set`): the most money, time, rounds, agents and disk, the access, the hosts and the kinds of send that a work may ask for. A plan past it is refused; the first plan proposes one and approving it saves it.
+- **A crew** on the envelope: the assistant sets what each agent may use, up to the envelope. **`access.request`**: an agent that lacks an access asks, and the nearest agent above that holds it gives it at once, by rule, on the record (`decided_by: agent:<name>@<run>`).
+- **An outbox**: pushes, pull requests, messages, calls to a web address and other things that leave the computer are kept exactly as asked and never run by an agent; `ranzip work outbox list|send|discard|doubt`, the new event `execution.tool.queued` and the `outbox` table. Only a person sends, each item once, bound to the hash of the call.
+- **A check before starting** (the ceiling, the coordinator's model, the programs, the size of the repository, the tools the outbox names, the remotes a push goes to), in one list; and `limits` (steps, tool calls) on the tasks `agents.delegate` gives out.
+- **Every refusal says what the agent can do instead**, and who refused.
+- **The end of a work in the app**: a Review section with what changed, the problems, what agents above decided and what waits; **Deliver** takes the branch and sends what you chose; **Undo delivery** (and `ranzip work undo`) removes the branch again while it is what was delivered.
+- [ADR-0103](docs/adr/0103-permissions-without-interruption.md) with its security review, and [ADR-0104](docs/adr/0104-isolating-commands-on-windows.md), the proposal for isolating commands on Windows.
 
 ### Changed
 
-- *Take the branch* is now part of **Deliver**, in the Review of the work.
+- A plan from the assistant is approved once: a `contained` `start_work` no longer asks a second time. `extend_work` and the other modes still ask.
+- README and SECURITY say what a work now promises, and what it still does not.
+
+### Known limits
+
+Windows still asks before commands. Dependencies are not fetched once at the start yet (`exec.install` for a listed registry, or a problem). The only restore point is the undo of a delivery; changes made directly in a folder that is not a Ranzip copy are not journaled. The MCP server does not list the outbox. See [the guidelines' known gaps](docs/engineering-guidelines.md#known-gaps).
 
 ## [0.22.0] - 2026-12-11
 

@@ -339,7 +339,11 @@ The team lists an agent that was deleted or archived. `ranzip team show NAME` na
 
 - **"The coordinator cannot use …"**: work needs a model. Choose one in Settings › Assistant, or pass `--model`. Until then a round cannot start.
 - **It waits for you with "the money is spent" (or the time, or the rounds)**: the envelope is used up. *Widen the envelope* in the Work screen (or `ranzip work extend`); a limit cannot go below what was used.
-- **A command waits for approval**: it is not in the envelope's commands, or it is a shell or an interpreter with inline code, which an envelope never holds. On Windows every command asks.
+- **A command waits for approval**: in a `contained` work only where the system cannot confine commands (Windows today, or an old Linux kernel; the work's journal says so at the start), then every command asks. In another mode it is not in the envelope's commands, or it is a shell or an interpreter with inline code, which an envelope never holds.
+- **The plan is refused before it starts**: it is past your ceiling (`ranzip allowance show`), or the check before starting found something missing (a program, a key, a model, a remote); the message lists everything at once.
+- **A tool was refused with "could not be put in the outbox"**: the envelope's `outbox` does not name that target, the ceiling does not admit that kind of send, or the arguments held a secret. The agent is told what to do instead.
+- **Items wait in the outbox**: that is the end of the work, not a fault. Read them with `ranzip work outbox list <ID>` or in the Review section, then send, discard or leave them. An item marked *may have been sent* was being sent when the program stopped: check at the destination, then say whether it went (`work outbox doubt`).
+- **"Undo delivery" refuses**: the branch moved since it was delivered, or it is checked out in your repository or in another working tree of it; nothing is deleted then. A branch you already removed by hand is simply taken as taken back.
 - **A new repository with no commit**: a work starts from an empty commit of its own in the copy, so a new project can begin in a folder that only had `git init`. The branch it delivers begins with that empty commit and has no history in common with anything of yours.
 - **"The repository already has a branch called …"**: give the work another title, or remove that branch.
 - **Software was not handed over**: it needs a command that ran in that round and exited 0 (`exec.run`). The coordinator is told, and goes on.

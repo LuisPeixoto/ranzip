@@ -25,10 +25,11 @@ approving it **is** approving the envelope, and the card shows the envelope whol
 | Disk | The size its copy may grow to. |
 
 **A work is approved once**, with its plan and its envelope, and then it should run without you. The envelope has a **permission mode**, chosen when you approve the work, that decides what happens to a call the envelope does not allow on its own
-([ADR-0102](adr/0102-permission-modes-of-a-work.md)):
+([ADR-0102](adr/0102-permission-modes-of-a-work.md), [ADR-0103](adr/0103-permissions-without-interruption.md)):
 
 | Mode | What happens to such a call |
 | --- | --- |
+| `contained` (what a plan the assistant writes gets) | Nobody is asked, ever. Any command runs inside the copy and the operating system's sandbox with the network off; a call the envelope does not allow is refused and the agent is told what it can do instead; what would leave the computer waits in the **outbox** for you ([the end of a work](#the-end-of-a-work)). Where the system cannot confine a command (Windows today) a command asks, as before. |
 | `manual` | It waits for you. `work continue --wait` stops with the exact `ranzip approve` line. |
 | `automatic` (the default) | The coordinator, the agent at the top, decides: it approves what stays inside the copy of the repository (running a command, reading or changing files), refuses what does not serve the goal (the agent reads why and goes another way), or hands it to you. It can never approve what reaches outside, or what only a person may approve. Its decisions and what they cost are on the record (`work show`, `work report`). |
 | `bypass` | Nobody is asked. A call that would wait runs, and every agent of the work may use all the envelope grants, not only its own access. A tool only a person may approve is refused. Use it with a narrow envelope. |
@@ -41,6 +42,39 @@ project, never with code on the command line (`node -e`).
 A work is not handed over while a critical or high problem stands (open, investigating, or fixed without a command that proves it); each is proved, or left on purpose with the reason (`wont_fix`).
 
 The agents a work delegates to each get at least 120 steps, whatever the coordinator has left; their money share, the time, the tool calls and the 32 sub-runs of the work still bound them.
+
+## Permissions without interruption
+
+Approving the plan is the only approval a contained work needs. What follows is checked or decided by Ranzip, and recorded.
+
+- **A ceiling you set once.** The most money, time, rounds, agents and disk a work may ask for, the access families, the hosts it may read from, the kinds of action that may wait in the outbox and whether dependencies may be fetched. The first
+  plan that starts a work proposes one and approving the plan saves it; after that only you change it (Settings › Permissions, or `ranzip allowance show|set` at a terminal). A plan past it is refused before anyone is asked.
+- **Each agent gets what it needs.** The envelope may carry a **crew**: for each agent the access it gets, inside the envelope's own access. The assistant writes it when it builds the plan.
+- **Agents above answer requests from below.** An agent that lacks an access calls `access.request`; the nearest agent above that holds it gives it, at once, by rule, and it is on the record (`work show`: judgements `superior`, and the approval
+  `decided_by: agent:<name>@<run>`). Nobody approves their own request, nobody grants what they do not hold, and nothing outside the envelope or the copy, no send and no `exec:fetch` is ever granted. A request nobody can answer is refused with what
+  to do instead.
+- **Every refusal says what the agent can do instead**, and who refused: a person, the coordinator or an agent above.
+- **The coordinator sets the limits of a task.** A task of `agents.delegate` may carry `limits` (`steps`, `tool_calls`) inside a work, never more than the delegating run has left.
+- **Everything is checked before the start.** The ceiling, the coordinator's model, the programs the project needs, the size of the repository, the tools the outbox names and the remotes a push goes to. What is missing is said in one list; a
+  blocking item stops the work from being made. A warning (a system that cannot confine commands) goes to the journal.
+
+## The end of a work
+
+A contained work never sends anything. What the agents asked to **push, publish, post or send** waits in the **outbox**, stored exactly as asked and bound to the hash of that call; the agent is told it is queued and goes on.
+When the work is finished you see one screen (the **Review** section of the Work screen; `work show`, `work diff` and `work outbox list` in a terminal): what changed, the problems, what agents above decided, and what waits. One confirmation
+(**Deliver**) adds the branch to your repository and sends the items you chose, each once. Only you do it: no agent, coordinator, mode or MCP client can. An item found *being sent* after a crash, or whose send timed out or answered in a way that cannot be read, may have gone out; it is never sent again by itself, you say whether
+it did. `work undo` (or **Undo delivery** in the app) takes the branch back out of your repository, only while it is still what was delivered and you are not on it.
+
+```text
+ranzip work outbox list <ID>                       # what waits, with what each would do
+ranzip work outbox send <ID> --item 3fa9c1 …       # or --all; asks per item, at a terminal
+ranzip work outbox discard <ID> --item 3fa9c1
+ranzip work outbox doubt <ID> 3fa9c1 [--sent]      # an item that may or may not have gone out
+ranzip work undo <ID>
+```
+
+What can wait is what the envelope names in `outbox` (`git-push:origin/feat/*`, `repo:github:owner/repo:write`, `chat:slack:#releases:write`, `http:hooks.example.com`, `mcp:server`, `jira:KEY:write`, `db:NAME:write`) and the ceiling admits.
+A call the outbox does not name is refused; a call whose arguments hold a secret is refused, never kept. A push needs its branch in your repository first, so Deliver adds the branch, then sends.
 
 ## What happens
 

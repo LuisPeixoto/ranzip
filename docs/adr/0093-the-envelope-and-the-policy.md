@@ -1,6 +1,6 @@
 # ADR-0093: The envelope and the policy
 
-Status: accepted (Phase 19). Related: [ADR-0092](0092-work-and-its-rounds.md), [ADR-0006](0006-permissions-approvals.md).
+Status: accepted (Phase 19); extended by [ADR-0103](0103-permissions-without-interruption.md), which adds the `contained` mode, the crew and the outbox to the envelope. Related: [ADR-0092](0092-work-and-its-rounds.md), [ADR-0006](0006-permissions-approvals.md).
 
 ## Context
 

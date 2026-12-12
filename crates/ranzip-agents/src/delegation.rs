@@ -182,13 +182,21 @@ fn with_work_steps(parent: &Execution, mut limits: Vec<Limits>) -> Vec<Limits> {
 }
 
 /// The steps and tool calls the delegating agent chose for a task (ADR-0103), inside a piece of work only. A task may be given fewer than
-/// its share, or more, but never more than the delegating run has left, so nothing is spent twice; money, time and tokens are the
-/// share's, untouched. Each refusal says what to do instead.
+/// its share, or more, but each task never more than the delegating run has left. Steps and tool calls are the limits of each run, not a
+/// pool the tasks draw from, so several tasks may each ask for what is left; what bounds them together is money, time, tokens and the
+/// number of runs of the work, which are the share's, untouched. Each refusal says what to do instead.
 fn with_task_limits(
     parent: &Execution,
     tasks: &[DelegateTask],
     mut limits: Vec<Limits>,
 ) -> Result<Vec<Limits>, String> {
+    // One limit for each task: a shorter list would leave the last tasks with limits chosen for none of them.
+    if tasks.len() != limits.len() {
+        return Err(ranzip_core::refusal(
+            "The limits of the tasks could not be matched to the tasks.",
+            "delegate again, with fewer tasks at once.",
+        ));
+    }
     for (task, each) in tasks.iter().zip(limits.iter_mut()) {
         let Some(chosen) = task.limits else { continue };
         if parent.envelope.is_none() {

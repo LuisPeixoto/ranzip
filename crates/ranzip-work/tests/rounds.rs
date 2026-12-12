@@ -121,6 +121,14 @@ async fn a_delivery_is_taken_back_by_a_person_only_while_the_branch_is_what_was_
     assert!(w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_none());
     let again = w.service.deliver_branch(work.id).await.unwrap();
     assert_eq!(again, tip);
+    // The person removed the branch by hand: taking it back is still answered, and the record stops saying "delivered".
+    git(&w.original, &["branch", "--quiet", "-D", &space.branch]);
+    let gone = w.service.undo_delivery(work.id, "Luis").await.expect("a branch that is already gone is taken back");
+    assert_eq!(gone, space.branch);
+    assert!(w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_none());
+    assert!(w.service.undo_delivery(work.id, &"x".repeat(129)).await.is_err(), "who is bounded like everywhere else");
+    let again = w.service.deliver_branch(work.id).await.unwrap();
+    assert_eq!(again, tip);
     let journal: Vec<String> = w.service.events(work.id, 0, 100).await.unwrap().into_iter().map(|e| e.text).collect();
     assert!(journal.iter().any(|t| t.contains("Luis took the branch") && t.contains("back out")), "{journal:?}");
 }

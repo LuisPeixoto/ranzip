@@ -106,7 +106,7 @@ pub async fn outbox(
             let mut yes = Vec::new();
             for item in chosen {
                 eprintln!("\n{}", line(&item));
-                eprintln!("  {}: {}", visible(&item.tool), shorten(&visible(&item.arguments.to_string()), 400));
+                eprintln!("{}", whole_call(&item));
                 if yes_or_no(format!("Send this ({})?", item.short())).await {
                     yes.push(Release { item: item.id, call_hash: item.call_hash.clone() });
                 }
@@ -159,5 +159,53 @@ pub async fn outbox(
             app.shutdown().await;
             Ok(Exit::Done)
         }
+    }
+}
+
+/// The call exactly as it will be sent, all of it: the person's yes is bound to the whole call, so none of it is cut. What could move
+/// the terminal or hide text is written out.
+fn whole_call(item: &OutboxItem) -> String {
+    let arguments = serde_json::to_string_pretty(&item.arguments).unwrap_or_else(|_| item.arguments.to_string());
+    format!("  {}:\n{}", visible(&item.tool), visible(&arguments))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ranzip_core::{ExecutionId, OutboxId, OutboxState, Timestamp, WorkId};
+    use serde_json::json;
+
+    fn item(arguments: serde_json::Value) -> OutboxItem {
+        OutboxItem {
+            id: OutboxId::new(),
+            work: WorkId::new(),
+            execution: ExecutionId::new(),
+            call_id: "c".into(),
+            agent: None,
+            tool: "slack.send_message".into(),
+            arguments,
+            call_hash: "h".into(),
+            preview: "p".into(),
+            state: OutboxState::Pending,
+            queued_at: Timestamp(1),
+            decided_at: None,
+            decided_by: None,
+            result: None,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn the_person_is_shown_the_whole_call_not_its_first_part() {
+        let tail = "THE-LAST-WORDS-OF-THE-MESSAGE";
+        let shown = whole_call(&item(json!({"text": format!("{}{tail}", "x".repeat(5_000))})));
+        assert!(shown.contains(tail), "the end of a long argument is shown too");
+    }
+
+    #[test]
+    fn what_could_move_the_terminal_or_hide_text_is_written_out_in_the_call() {
+        let shown = whole_call(&item(json!({"text": "ok\u{1b}[2Jgone\u{202e}txt"})));
+        assert!(!shown.contains('\u{1b}') && !shown.contains('\u{202e}'), "{shown:?}");
+        assert!(shown.contains("\\u{202e}"), "a text direction override is shown as what it is: {shown:?}");
     }
 }
