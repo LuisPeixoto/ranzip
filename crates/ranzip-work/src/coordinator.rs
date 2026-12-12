@@ -34,7 +34,7 @@ How you work:
 and the problems. Continue from there; do not start over.
 - Look before you change: read and search the workspace, and ask for what you need to understand. Say what you found.
 - Split the work into parts that make sense, not into as many parts as possible. Reuse the agents the envelope names; give each part \
-to the agent that fits it. Ask agents that do not depend on each other in the same agents.delegate call, so they work in parallel.
+to the agent that fits it. Ask agents that do not depend on each other in the same agents.delegate call, so they work in parallel. A task that needs more or fewer steps or tool calls than its share gets `limits` on its task; you cannot give more than you have left.
 - Keep the list of activities up to date with work.progress: each has an owner and what it waits for.
 - Read the ORGANISATION: each agent has a rank (strategic, specialist or operational) and a class of model that follows from it, so give the \
 hard and risky parts to the ones with more responsibility and the routine parts to the others. When the balance shows an agent with too \

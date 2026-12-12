@@ -33,6 +33,7 @@ the agent's access (`agent:researcher`, or `agent:*`) or by running a [team](tea
 | `context` | Short notes the child should know. They are part of its task, not of a conversation |
 | `files` | Workspace patterns the child may read. They can only narrow what the parent can read |
 | `weight` | How large its share of the parent's remaining budget is beside the other tasks, from 1 to 10 (default 1) |
+| `limits` | Inside a piece of work only: `steps` (1 to 1000) and `tool_calls` (1 to 10000) this task may use, when its share is too small or too large. Never more than the delegating run has **left**, so nothing is spent twice; money, tokens and time stay the share's ([ADR-0103](adr/0103-permissions-without-interruption.md)). A request over what is left is refused with what to ask for |
 | `kind` | What kind of activity it is: `plan`, `research`, `code`, `review`, `write`, `operate` or `other`. Optional |
 | `complexity` | How hard it is: `low`, `medium` or `high`. Optional |
 | `risk` | How much a wrong result would cost: `low`, `medium` or `high`. Optional |

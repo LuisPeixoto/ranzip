@@ -181,6 +181,46 @@ fn with_work_steps(parent: &Execution, mut limits: Vec<Limits>) -> Vec<Limits> {
     limits
 }
 
+/// The steps and tool calls the delegating agent chose for a task (ADR-0103), inside a piece of work only. A task may be given fewer than
+/// its share, or more, but never more than the delegating run has left, so nothing is spent twice; money, time and tokens are the
+/// share's, untouched. Each refusal says what to do instead.
+fn with_task_limits(
+    parent: &Execution,
+    tasks: &[DelegateTask],
+    mut limits: Vec<Limits>,
+) -> Result<Vec<Limits>, String> {
+    for (task, each) in tasks.iter().zip(limits.iter_mut()) {
+        let Some(chosen) = task.limits else { continue };
+        if parent.envelope.is_none() {
+            return Err(ranzip_core::refusal(
+                "Steps and tool calls of a task can be set only inside a piece of work.",
+                "leave limits out: each task gets its share of what you have left.",
+            ));
+        }
+        if let Some(steps) = chosen.steps {
+            let left = parent.limits.max_iterations.saturating_sub(parent.iteration);
+            if steps > left {
+                return Err(ranzip_core::refusal(
+                    &format!("The task for {} asks for {steps} steps and you have {left} left.", task.agent),
+                    &format!("ask for {left} or fewer, or split the task."),
+                ));
+            }
+            each.max_iterations = steps;
+        }
+        if let Some(calls) = chosen.tool_calls {
+            let left = parent.limits.max_tool_calls.saturating_sub(parent.tool_calls_requested);
+            if calls > left {
+                return Err(ranzip_core::refusal(
+                    &format!("The task for {} asks for {calls} tool calls and you have {left} left.", task.agent),
+                    &format!("ask for {left} or fewer, or split the task."),
+                ));
+            }
+            each.max_tool_calls = calls;
+        }
+    }
+    Ok(limits)
+}
+
 /// What a member of a work in bypass mode may do: its own grants and everything its parent has, except the tools only the coordinator
 /// of a work may use.
 pub fn work_grants_for_a_member(parent: &Grants, own: Grants) -> Grants {
@@ -241,6 +281,7 @@ impl DelegationPlanner for AgentPlanner {
         let parent = context.parent;
         let weights: Vec<u32> = request.tasks.iter().map(|t| t.weight.unwrap_or(1)).collect();
         let limits = with_work_steps(parent, child_limits(parent, &weights)?);
+        let limits = with_task_limits(parent, &request.tasks, limits)?;
         if let Some(envelope) = &parent.envelope
             && request.tasks.len() > envelope.max_agents as usize
         {
@@ -681,6 +722,63 @@ mod tests {
         parent.limits.max_cost_micros = None;
         parent.iteration = 10;
         assert!(child_limits(&parent, &[1]).unwrap_err().contains("steps"));
+    }
+
+    fn in_a_work(steps_used: u32, calls_used: u32) -> Execution {
+        let new = ranzip_core::NewExecution::default();
+        let mut parent = Execution::new(ranzip_core::ExecutionId::new(), new, ranzip_core::Timestamp(0));
+        parent.limits =
+            Limits { max_iterations: 200, max_tool_calls: 1_000, max_active_ms: 1_000, ..Limits::default() };
+        parent.iteration = steps_used;
+        parent.tool_calls_requested = calls_used;
+        parent.envelope = Some(ranzip_core::Envelope::default());
+        parent
+    }
+
+    fn asked(limits: Option<ranzip_core::delegation::TaskLimits>) -> Vec<DelegateTask> {
+        vec![DelegateTask { agent: "coder".into(), task: "do it".into(), limits, ..DelegateTask::default() }]
+    }
+
+    #[test]
+    fn the_agent_that_delegates_sets_the_steps_and_tool_calls_of_a_task_within_what_it_has_left() {
+        use ranzip_core::delegation::TaskLimits;
+        let parent = in_a_work(50, 100);
+        let share = || with_work_steps(&parent, child_limits(&parent, &[1]).unwrap());
+        // Fewer than the share, and more than it, are both allowed, up to what is left.
+        let few =
+            with_task_limits(&parent, &asked(Some(TaskLimits { steps: Some(10), tool_calls: Some(20) })), share())
+                .unwrap();
+        assert_eq!((few[0].max_iterations, few[0].max_tool_calls), (10, 20));
+        let all =
+            with_task_limits(&parent, &asked(Some(TaskLimits { steps: Some(150), tool_calls: Some(900) })), share())
+                .unwrap();
+        assert_eq!((all[0].max_iterations, all[0].max_tool_calls), (150, 900));
+        // Money, tokens and time stay the share's.
+        assert_eq!(
+            (all[0].max_cost_micros, all[0].max_active_ms),
+            (share()[0].max_cost_micros, share()[0].max_active_ms)
+        );
+        // A task that names nothing keeps its share.
+        let same = with_task_limits(&parent, &asked(None), share()).unwrap();
+        assert_eq!(same[0].max_iterations, share()[0].max_iterations);
+        // Never more than the run has left, and the refusal says what to ask for.
+        let over = with_task_limits(&parent, &asked(Some(TaskLimits { steps: Some(151), tool_calls: None })), share())
+            .unwrap_err();
+        assert!(over.contains("150") && over.contains(ranzip_core::INSTEAD), "{over}");
+        let over = with_task_limits(&parent, &asked(Some(TaskLimits { steps: None, tool_calls: Some(901) })), share())
+            .unwrap_err();
+        assert!(over.contains("900") && over.contains(ranzip_core::INSTEAD), "{over}");
+    }
+
+    #[test]
+    fn outside_a_piece_of_work_a_task_has_only_its_share() {
+        use ranzip_core::delegation::TaskLimits;
+        let mut parent = in_a_work(0, 0);
+        parent.envelope = None;
+        let share = with_work_steps(&parent, child_limits(&parent, &[1]).unwrap());
+        let refused = with_task_limits(&parent, &asked(Some(TaskLimits { steps: Some(5), tool_calls: None })), share)
+            .unwrap_err();
+        assert!(refused.contains("only inside a piece of work") && refused.contains(ranzip_core::INSTEAD), "{refused}");
     }
 
     #[test]
