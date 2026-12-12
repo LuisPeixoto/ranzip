@@ -470,6 +470,55 @@ impl WorkService {
         }
     }
 
+    /// Put what the agents above gave to the agents below in the work's journal (ADR-0103): each answer to `access.request` the runtime
+    /// recorded as an approval decided by `agent:<name>@<run>` becomes one decision of the work, once. The approvals stay the proof; this
+    /// is what the person reads at the end.
+    async fn record_superiors(&self, id: WorkId, round_run: &ranzip_core::Execution, round: u32) {
+        let Ok(all) = self.engine.tree(&self.tenant, round_run.id).await else { return };
+        for member in all {
+            let Ok(detail) = self.engine.detail(&self.tenant, member.id).await else { continue };
+            let who = detail.execution.agent.as_ref().map(|a| a.slug.as_str().to_string());
+            for approval in detail.approvals.iter().filter(|a| {
+                a.tool == ranzip_core::access_request::TOOL
+                    && a.decided_by
+                        .as_deref()
+                        .is_some_and(|by| by.starts_with(ranzip_core::access_request::DECIDER_PREFIX))
+            }) {
+                let key = approval.id.to_string();
+                let Ok(work) = self.get(id).await else { return };
+                if work.judgement(&key).is_some() {
+                    continue;
+                }
+                let by = approval.decided_by.clone().unwrap_or_default();
+                let asked = approval.arguments["access"][0].as_str().unwrap_or_default().to_string();
+                let why = approval.note.clone().unwrap_or_default();
+                let reason = format!(
+                    "{} gave {asked}: {why}",
+                    by.trim_start_matches(ranzip_core::access_request::DECIDER_PREFIX)
+                );
+                let now = self.now();
+                let record = ranzip_core::Judgement {
+                    round,
+                    approval: key,
+                    agent: who.clone(),
+                    tool: approval.tool.clone(),
+                    verdict: ranzip_core::Verdict::Superior,
+                    reason: reason.clone(),
+                    at: now,
+                };
+                let _ = self
+                    .update(id, |w| {
+                        w.record_judgement(record.clone(), 0, now);
+                        Ok(())
+                    })
+                    .await;
+                let name = who.as_deref().unwrap_or("an agent");
+                self.note(id, WorkEventKind::Problem, &format!("A superior gave {name} access, by rule: {reason}"))
+                    .await;
+            }
+        }
+    }
+
     /// One short run of the coordinator's model that decides one approval. Returns its answer and what it cost.
     async fn ask_the_coordinator(
         &self,
@@ -893,6 +942,7 @@ impl WorkService {
             ),
         };
         let limit_only = run.failure.as_ref().is_some_and(|f| f.kind == FailureKind::LimitExceeded);
+        self.record_superiors(id, &run, round.number).await;
         let progress = self.checkpoint(&work, round.number).await;
         // What the round handed over is kept in its summary: a deliverable belongs to the round that made it, and a round that goes on
         // from here starts from the record, not from a deliverable that is no longer this round's.
