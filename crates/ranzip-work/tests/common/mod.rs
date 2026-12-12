@@ -61,6 +61,8 @@ pub fn envelope() -> Envelope {
         hosts: vec![],
         disk_mb: 512,
         permissions: Default::default(),
+        crew: Default::default(),
+        outbox: Default::default(),
     }
 }
 

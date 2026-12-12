@@ -173,6 +173,8 @@ fn work_with(rounds: &[(RoundState, bool)], prepare: impl Fn(&mut Work)) -> Work
         hosts: vec![],
         disk_mb: 128,
         permissions: Default::default(),
+        crew: Default::default(),
+        outbox: Default::default(),
     };
     let mut work = Work::new(
         NewWork {

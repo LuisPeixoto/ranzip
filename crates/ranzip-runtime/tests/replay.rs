@@ -96,6 +96,8 @@ async fn a_replay_of_a_run_inside_an_envelope_never_runs_inside_one() {
         hosts: vec![],
         disk_mb: 128,
         permissions: Default::default(),
+        crew: Default::default(),
+        outbox: Default::default(),
     });
     let source = run(&h.engine, new).await;
     assert_eq!(source.state, S::Completed, "{:?}", source.failure);
