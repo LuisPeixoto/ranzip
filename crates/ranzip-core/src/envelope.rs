@@ -474,7 +474,7 @@ pub struct Envelope {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub crew: BTreeMap<String, Vec<String>>,
     /// What may wait in the outbox for the person instead of leaving the computer (ADR-0103), as entries such as `git-push:origin/main`
-    /// or `slack:#releases`. Empty (and left out of the record) when nothing may.
+    /// or `chat:slack:#releases:write`. Empty (and left out of the record) when nothing may.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outbox: Vec<String>,
 }
