@@ -5,6 +5,30 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 23: a work is approved once and runs without asking; what would leave the computer waits for you. The roadmap's Command Center and Marketplace move to Phases 24 and 25.
+
+For an upgrade: **the database schema goes from 28 to 29** (the outbox table; the program refuses to run on it before 0.23, and opening a schema-28 database upgrades it in one step). A work written before keeps the mode it has; plans the assistant writes from now on are `contained`. On Windows nothing changes: commands still ask, until [ADR-0104](docs/adr/0104-isolating-commands-on-windows.md) is built.
+
+### Added
+
+- **The `contained` permission mode** ([ADR-0103](docs/adr/0103-permissions-without-interruption.md)): any command runs inside the copy and the operating system's sandbox with the network off, with no question, where the confinement is seen to work (tried once per process); a call the envelope does not allow is refused with what to do instead.
+- **A ceiling** you set once (`Allowance`, Settings › Permissions, `ranzip allowance show|set`): the most money, time, rounds, agents and disk, the access, the hosts and the kinds of send that a work may ask for. A plan past it is refused; the first plan proposes one and approving it saves it.
+- **A crew** on the envelope: the assistant sets what each agent may use, up to the envelope. **`access.request`**: an agent that lacks an access asks, and the nearest agent above that holds it gives it at once, by rule, on the record (`decided_by: agent:<name>@<run>`).
+- **An outbox**: pushes, pull requests, messages, calls to a web address and other things that leave the computer are kept exactly as asked and never run by an agent; `ranzip work outbox list|send|discard|doubt`, the new event `execution.tool.queued` and the `outbox` table. Only a person sends, each item once, bound to the hash of the call.
+- **A check before starting** (the ceiling, the coordinator's model, the programs, the size of the repository, the tools the outbox names, the remotes a push goes to), in one list; and `limits` (steps, tool calls) on the tasks `agents.delegate` gives out.
+- **Every refusal says what the agent can do instead**, and who refused.
+- **The end of a work in the app**: a Review section with what changed, the problems, what agents above decided and what waits; **Deliver** takes the branch and sends what you chose; **Undo delivery** (and `ranzip work undo`) removes the branch again while it is what was delivered.
+- [ADR-0103](docs/adr/0103-permissions-without-interruption.md) with its security review, and [ADR-0104](docs/adr/0104-isolating-commands-on-windows.md), the proposal for isolating commands on Windows.
+
+### Changed
+
+- A plan from the assistant is approved once: a `contained` `start_work` no longer asks a second time. `extend_work` and the other modes still ask.
+- README and SECURITY say what a work now promises, and what it still does not.
+
+### Known limits
+
+Windows still asks before commands. Dependencies are not fetched once at the start yet (`exec.install` for a listed registry, or a problem). The only restore point is the undo of a delivery; changes made directly in a folder that is not a Ranzip copy are not journaled. The MCP server does not list the outbox. See [the guidelines' known gaps](docs/engineering-guidelines.md#known-gaps).
+
 ## [0.22.0] - 2026-12-11
 
 Phase 22: Ranzip was put to one real test, a whole piece of software built from a request with real models and no simulated step (SupportHub, a help desk; the run, its cost and what it found are in [the audit](docs/audits/phase-22-supporthub.md)), and was fixed where the flow stopped.

@@ -217,6 +217,8 @@ and grants, and the run of one answer in a conversation). The command line, the 
 `works`, `work_events`). `ranzip-work` is the service: the built-in coordinator and its reserved tools (`work.progress|ask|deliver|lesson|organise`), the rule that decides what comes after a round (`next_step`),
 the ticker that keeps rounds moving in the workflow host, and the lessons that wait in memory. It uses `ranzip-tools` (`copy`: the isolated clone, checkpoints, the patch and the delivery),
 `ranzip-sandbox` (`exec.run`, `exec.fetch` and the confinement, moved here from `ranzip-mcp`), `ranzip-integrations` (`web.search`, `web.read`) and the policy of `ranzip-runtime` (the envelope's step).
+The outbox (`outbox.rs` of `ranzip-core`, the `outbox` table of `ranzip-store`, `ranzip-work::outbox`) keeps what would leave the computer until a person releases it, the `Allowance` (`allowance.rs`) is the ceiling an envelope is held to, `access_request.rs` is how an agent above answers a
+request from below, and `preflight.rs` checks what a work needs before it starts ([ADR-0103](adr/0103-permissions-without-interruption.md)).
 See [work](work.md) and ADRs [0092](adr/0092-work-and-its-rounds.md) to [0095](adr/0095-looking-things-up-on-the-web.md).
 
 ## Allocation and the ledger (ranzip-core, ranzip-agents, ranzip-store)

@@ -40,7 +40,8 @@ and later modules follow executions through events, with one mechanism ([ADR-000
 | `execution.child.started` | A sub-run was created and started (one per task) | `child`, `agent`, `depth`, `task` (first 200 characters) |
 | `execution.child.settled` | A sub-run finished and its result was handed back | `child`, `agent`, `state`, `steps`, `tool_calls`, `cost_micros`, `model`, `class`, `attempts`, `not_escalated` |
 | `execution.child.escalated` | A delegated task failed in a way a stronger model can change and was started again on the next class (ADR-0098) | `child` (the new attempt), `from` (the one that failed), `agent`, `attempt`, `from_class`, `to_class`, `from_model`, `to_model`, `reason` |
-| `execution.approval.granted` / `.denied` | A person answered | `approval_id`, `tool`, `decided_by`, `note` |
+| `execution.approval.granted` / `.denied` | A person answered, or (in a contained work) an agent above did | `approval_id`, `tool`, `decided_by` (`agent:<name>@<run>` for an agent above), `note` |
+| `execution.tool.queued` | A call that would leave the computer was kept in the outbox of its work instead of run (ADR-0103) | `call_id`, `tool`, `call_hash`, `item` |
 | `execution.result.rejected` | A validator rejected the answer | `validator`, `reason`, `attempt` |
 | `execution.checkpoint` | A durability point before suspending | `step` |
 | `execution.paused` | Stopped at a step boundary | `step` |

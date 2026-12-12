@@ -51,6 +51,7 @@ A work can be left alone for hours, so the person cannot be asked at every call.
 | `manual` | A person decides each call; the work waits (`work continue --wait` exits 3 and names the approval). |
 | `automatic` (default) | The coordinator decides: it may approve only commands and file changes inside the copy, and hands anything else to a person. What it decided and why is in the journal, and its cost is counted. |
 | `bypass` | Nobody is asked: every agent uses what the envelope grants. A rule you set, an `always_ask` and what never runs unattended still hold. |
+| `contained` (a plan the assistant writes) | Nobody is asked. Any command runs inside the copy and the sandbox where the system really confines; what leaves the computer waits in the outbox for you; a call that is not allowed is refused with what to do instead ([ADR-0103](adr/0103-permissions-without-interruption.md), [work](work.md#permissions-without-interruption)). |
 
 Change it with `ranzip work mode <ID> manual|automatic|bypass`; you must be at a terminal. A mode does not widen the envelope: commands, hosts, money, time and agents stay what you approved.
 

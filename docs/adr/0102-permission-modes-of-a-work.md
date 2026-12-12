@@ -1,6 +1,6 @@
 # ADR-0102: Permission modes of a work
 
-Status: accepted (Phase 22). Related: [ADR-0093](0093-the-envelope-and-the-policy.md), [ADR-0098](0098-allocation-and-escalation.md), [ADR-0100](0100-installing-packages-inside-the-envelope.md).
+Status: accepted (Phase 22); [ADR-0103](0103-permissions-without-interruption.md) adds a fourth mode, `contained`, that no longer asks anybody. Related: [ADR-0093](0093-the-envelope-and-the-policy.md), [ADR-0098](0098-allocation-and-escalation.md), [ADR-0100](0100-installing-packages-inside-the-envelope.md).
 
 ## Context
 

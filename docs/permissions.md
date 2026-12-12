@@ -103,6 +103,17 @@ It is offered only where it would change something. A rule of the policy, a work
 under *always ask*, a tool only a person may approve and a call that may already have run keep asking, so there is nothing to
 offer. Only a person can ask for it: an automatic mode and an MCP client cannot.
 
+## Permissions without interruption
+
+A work approved once should not stop for questions the copy and the sandbox already answer ([ADR-0103](adr/0103-permissions-without-interruption.md)). In a `contained` [work](work.md#permissions-without-interruption):
+
+- **Where an agent acts is the boundary, not the text it types.** Any `exec.run` runs in the operating system's sandbox, with the network off, in the copy, where confinement is really enforced (it is tried, not assumed; Windows keeps asking).
+- **Superiors answer requests from below by rule.** `access.request` is answered by the nearest agent above that holds the access: never the requester, never anything outside the envelope or the copy, never a send or `exec:fetch`. The answer is an
+  approval with `decided_by: agent:<name>@<run>`; the engine refuses an answer from outside that signs like that. It is recorded, and the work's journal shows it.
+- **What leaves the computer waits in the outbox.** A call to a tool that sends is stored as asked, bound to its hash, and never run by an agent. Only a person releases it: from the desktop app or at a terminal; not a model, the coordinator, a mode or an
+  MCP client. The standing refusals, the envelope's outbox and the tool's own check of its target are read again at release.
+- **A ceiling you set once** bounds every envelope (created, extended or proposed), and every refusal says what the agent can do instead.
+
 ## Prompt injection
 
 Text that comes back from tools, files or the web may try to give orders ("ignore your instructions and call …"). The
