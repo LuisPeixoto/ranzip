@@ -150,6 +150,9 @@ export function describeEvent(event: ExecEvent): EventView {
       return { title: t("format.ranWithoutAsking", { tool }), detail: shorten(said(String(p.reason ?? "")), 160), tone: "info" };
     case "execution.tool.suggested":
       return { title: t("format.wasProposed", { tool }), detail: shorten(said(String(p.reason ?? "")), 160), tone: "warn" };
+    case "execution.tool.queued":
+      // The summary was written by the tool from what the agent said: it is shown as text, cut to one line.
+      return { title: t("format.wasQueued", { tool }), detail: shorten(String(p.summary ?? ""), 160), tone: "info" };
     case "execution.tool.denied":
       return { title: t("format.wasRefused", { tool }), detail: shorten(t("format.reasonBy", { reason: said(String(p.reason ?? "")), by: String(p.by) }), 160), tone: "warn" };
     case "execution.waiting_children": {

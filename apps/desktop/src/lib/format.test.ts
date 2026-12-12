@@ -69,6 +69,14 @@ test("text is flattened and shortened", () => {
   assert.equal(tokens({ input_tokens: 40, output_tokens: 2 }), 42);
 });
 
+test("a call that waits in the outbox is described by its summary, on one line, as text", () => {
+  const view = describeEvent(event("execution.tool.queued", { tool: "git.push", summary: "push origin\nfeat/x <b>now</b>", item: "i1" }));
+  assert.equal(view.title, "git.push waits in the outbox");
+  assert.equal(view.detail, "push origin feat/x <b>now</b>");
+  assert.equal(view.tone, "info");
+  assert.equal(describeEvent(event("execution.tool.queued", { tool: "git.push" })).detail, "");
+});
+
 test("events are described for people", () => {
   const view = describeEvent(event("execution.tool.requested", { tool: "math.evaluate", arguments: { expression: "17*23" } }));
   assert.equal(view.title, "Tool requested: math.evaluate");
