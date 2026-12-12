@@ -71,7 +71,7 @@ impl Tool for Unsure {
     async fn call(&self, _: &ToolContext, _: Value) -> Result<Value, ToolError> {
         self.called.fetch_add(1, Ordering::SeqCst);
         if self.fails {
-            return Err(ToolError::Failed("the server said no".into()));
+            return Err(ToolError::Failed("the server said no to Bearer abc.def.ghi-secret".into()));
         }
         tokio::time::sleep(std::time::Duration::from_secs(5)).await;
         Ok(json!({}))
@@ -333,6 +333,9 @@ async fn a_send_the_tool_refused_is_known_not_to_have_gone_out_and_can_be_sent_a
     let first = w.service.release(work.id, choice(), "Luis").await.unwrap();
     assert_eq!(first[0].state, OutboxState::Failed, "{first:?}");
     assert!(first[0].said.contains("the server said no"));
+    assert!(!first[0].said.contains("abc.def.ghi-secret"), "a secret a tool echoes is not shown: {}", first[0].said);
+    let kept = w.service.outbox(work.id).await.unwrap().remove(0);
+    assert!(!kept.error.unwrap_or_default().contains("abc.def.ghi-secret"), "nor kept");
     let again = w.service.release(work.id, choice(), "Luis").await.unwrap();
     assert_eq!(called.load(Ordering::SeqCst), 2, "a failure that is known is tried again: {again:?}");
 }
