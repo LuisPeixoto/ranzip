@@ -446,20 +446,21 @@ pub async fn deliver(
 /// Take back what [`deliver`] did: remove the branch it put in the original repository, and only that. The branch is removed only if it
 /// is still at `expected_tip`, the commit that was delivered, and only in one step that checks it (a branch the person went on from, or
 /// that moved while this runs, is never removed), and never the branch that is checked out. The original's files and every other branch
-/// are not touched.
+/// are not touched. Whether it removed the branch is the answer: a branch that is not there (the person removed it) is `false`, and is
+/// not a failure.
 pub async fn undeliver(
     source: &Path,
     branch: &str,
     expected_tip: &str,
     cancel: &CancellationToken,
-) -> Result<(), ToolError> {
+) -> Result<bool, ToolError> {
     plain_name("branch", branch)?;
     plain_commit(expected_tip)?;
     let own = format!("refs/heads/{branch}");
     let original = Repo::open(Some(source), cancel).await?;
     let now = original.run(["rev-parse", "--verify", "-q", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
     if !now.ok {
-        return Err(failed(format!("The repository has no branch called {branch}: there is nothing to take back.")));
+        return Ok(false);
     }
     if now.stdout.trim() != expected_tip {
         return Err(failed(format!(
@@ -472,9 +473,16 @@ pub async fn undeliver(
             "You are on the branch {branch}. Switch to another branch first, then take it back."
         )));
     }
+    // A branch that another working tree of the repository has checked out is in use there: it is not removed from under it.
+    let trees = original.run(["worktree", "list", "--porcelain"], None, cancel, LOCAL_TIMEOUT).await?;
+    if trees.ok && trees.stdout.lines().any(|line| line.strip_prefix("branch ") == Some(own.as_str())) {
+        return Err(failed(format!(
+            "The branch {branch} is checked out in another working tree of your repository. Switch it to another branch first, then take it back."
+        )));
+    }
     // Deleting with the commit it must still be at: if it moved between the look and now, git refuses and nothing is lost.
     let gone = original.run(["update-ref", "-d", own.as_str(), expected_tip], None, cancel, LOCAL_TIMEOUT).await?;
-    if gone.ok { Ok(()) } else { Err(failed(format!("The branch could not be removed: {}", gone.stderr))) }
+    if gone.ok { Ok(true) } else { Err(failed(format!("The branch could not be removed: {}", gone.stderr))) }
 }
 
 /// Remove a copy. `parent` is the folder all copies are made in: nothing else is removed, and what is not a copy is refused. Whatever

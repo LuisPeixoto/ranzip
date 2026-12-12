@@ -1313,8 +1313,11 @@ impl WorkService {
     /// delivered and is not checked out. Nothing else of the repository is touched; the work keeps its copy, so it can be delivered
     /// again. Only a person calls this (the desktop button or a terminal).
     pub async fn undo_delivery(&self, id: WorkId, by: &str) -> Result<String> {
-        if by.trim().is_empty() || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
-            return Err(Error::InvalidInput("Only a person can take a delivery back.".into()));
+        let by = by.trim();
+        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+            return Err(Error::InvalidInput(
+                "Only a person can take a delivery back (say who, in 1 to 128 characters).".into(),
+            ));
         }
         let work = self.get(id).await?;
         if work.status == WorkStatus::Running {
@@ -1330,7 +1333,7 @@ impl WorkService {
         let tip = delivered.and_then(|d| d.tip.clone()).ok_or_else(|| {
             Error::InvalidInput("Nothing was delivered to the repository, so there is nothing to take back.".into())
         })?;
-        copy::undeliver(Path::new(&space.repository), &space.branch, &tip, &CancellationToken::new())
+        let removed = copy::undeliver(Path::new(&space.repository), &space.branch, &tip, &CancellationToken::new())
             .await
             .map_err(tool_error)?;
         let now = self.now();
@@ -1342,12 +1345,23 @@ impl WorkService {
             Ok(())
         })
         .await?;
-        self.note(
-            id,
-            WorkEventKind::Note,
-            &format!("{by} took the branch {} back out of the repository.", space.branch),
-        )
-        .await;
+        let how = if removed { "took the branch" } else { "found the branch already gone and took the delivery" };
+        let mut line = format!("{by} {how} {} back out of the repository.", space.branch);
+        // A push that already went out is not taken back with the branch.
+        let pushed = match self.outbox_store() {
+            Ok(store) => store
+                .items(self.tenant(), id)
+                .await
+                .map(|items| {
+                    items.iter().any(|i| i.tool.starts_with("git.") && i.state == ranzip_core::OutboxState::Sent)
+                })
+                .unwrap_or(false),
+            Err(_) => false,
+        };
+        if pushed {
+            line.push_str(" A push of it was already sent and stays where it went.");
+        }
+        self.note(id, WorkEventKind::Note, &line).await;
         Ok(space.branch)
     }
 
