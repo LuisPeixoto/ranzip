@@ -44,6 +44,40 @@ impl Tool for Hook {
     }
 }
 
+/// A `webhook.send` that is called (and counted) but never answers in time, or answers badly: the call may have gone out.
+struct Unsure {
+    spec: ToolSpec,
+    called: Arc<AtomicU32>,
+    fails: bool,
+}
+
+impl Unsure {
+    fn new(fails: bool) -> (Arc<Self>, Arc<AtomicU32>) {
+        let mut spec = ToolSpec::new("webhook.send", "Send a webhook", "sends one", json!({"type": "object"}));
+        spec.annotations =
+            ToolAnnotations { read_only: false, destructive: false, idempotent: false, open_world: true };
+        spec.timeout_ms = 50;
+        let called = Arc::new(AtomicU32::new(0));
+        (Arc::new(Self { spec, called: called.clone(), fails }), called)
+    }
+}
+
+#[async_trait]
+impl Tool for Unsure {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    async fn call(&self, _: &ToolContext, _: Value) -> Result<Value, ToolError> {
+        self.called.fetch_add(1, Ordering::SeqCst);
+        if self.fails {
+            return Err(ToolError::Failed("the server said no".into()));
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        Ok(json!({}))
+    }
+}
+
 fn hook_call() -> Turn {
     Turn::call("webhook.send", json!({"url": "https://hooks.example.com/release", "body": "v1 is ready"}))
 }
@@ -59,6 +93,15 @@ fn turns_with_a_message() -> Vec<Turn> {
 
 async fn contained(w: &World, outbox: &[&str]) -> (Work, Arc<AtomicU32>) {
     let (hook, sent) = Hook::new();
+    contained_with(w, outbox, hook, sent).await
+}
+
+async fn contained_with(
+    w: &World,
+    outbox: &[&str],
+    hook: Arc<dyn Tool>,
+    sent: Arc<AtomicU32>,
+) -> (Work, Arc<AtomicU32>) {
     w.registry.replace(hook).unwrap();
     let mut asked = request(w);
     asked.envelope = ranzip_core::Envelope {
@@ -251,4 +294,45 @@ async fn naming_another_work_neither_discards_nor_settles_its_items() {
     let refused = w.service.settle_in_doubt(other.id, item.id, true, "Luis").await.expect_err("not that work's item");
     assert!(refused.to_string().contains("another work"), "{refused}");
     assert_eq!(w.service.outbox(work.id).await.unwrap()[0].state, OutboxState::Releasing, "still in doubt");
+}
+
+#[tokio::test]
+async fn a_send_that_may_have_gone_out_is_left_in_doubt_and_never_offered_again() {
+    let w = world(turns_with_a_message()).await;
+    let (unsure, called) = Unsure::new(false);
+    // While the agents work the tool is only queued, never called; the person's click is what calls it.
+    let (work, _) = contained_with(&w, &["http:hooks.example.com"], unsure, Arc::new(AtomicU32::new(0))).await;
+    assert_eq!(called.load(Ordering::SeqCst), 0);
+    let item = w.service.outbox(work.id).await.unwrap().remove(0);
+    let choice = || vec![Release { item: item.id, call_hash: item.call_hash.clone() }];
+
+    let first = w.service.release(work.id, choice(), "Luis").await.unwrap();
+    assert_eq!(called.load(Ordering::SeqCst), 1);
+    assert_eq!(first[0].state, OutboxState::Releasing, "it timed out after the call was made: it may have gone out");
+    assert!(first[0].said.contains("may have gone out"), "{}", first[0].said);
+    let kept = w.service.outbox(work.id).await.unwrap().remove(0);
+    assert!(
+        kept.error.as_deref().unwrap().contains("timed out") || kept.error.as_deref().unwrap().contains("did not"),
+        "{kept:?}"
+    );
+    assert_eq!(w.service.outbox_counts(work.id).await.unwrap(), (0, 1), "it counts as in doubt");
+
+    // Another click does not send it again; only the person's word that it did not go out frees it.
+    let second = w.service.release(work.id, choice(), "Luis").await.unwrap();
+    assert_eq!(called.load(Ordering::SeqCst), 1, "{second:?}");
+    assert!(second[0].said.contains("may already have gone out"), "{}", second[0].said);
+}
+
+#[tokio::test]
+async fn a_send_the_tool_refused_is_known_not_to_have_gone_out_and_can_be_sent_again() {
+    let w = world(turns_with_a_message()).await;
+    let (refuses, called) = Unsure::new(true);
+    let (work, _) = contained_with(&w, &["http:hooks.example.com"], refuses, Arc::new(AtomicU32::new(0))).await;
+    let item = w.service.outbox(work.id).await.unwrap().remove(0);
+    let choice = || vec![Release { item: item.id, call_hash: item.call_hash.clone() }];
+    let first = w.service.release(work.id, choice(), "Luis").await.unwrap();
+    assert_eq!(first[0].state, OutboxState::Failed, "{first:?}");
+    assert!(first[0].said.contains("the server said no"));
+    let again = w.service.release(work.id, choice(), "Luis").await.unwrap();
+    assert_eq!(called.load(Ordering::SeqCst), 2, "a failure that is known is tried again: {again:?}");
 }
