@@ -34,6 +34,7 @@ export { default as ToolCallCard, type ToolStatus } from "./ToolCallCard.svelte"
 export { default as TriggerChip } from "./TriggerChip.svelte";
 export { default as WorkerCard } from "./WorkerCard.svelte";
 export { default as ActivityList } from "./ActivityList.svelte";
+export { default as AllowanceCard } from "./AllowanceCard.svelte";
 export { default as EnvelopeCard } from "./EnvelopeCard.svelte";
 export { default as WorkCard } from "./WorkCard.svelte";
 export { default as WorkflowCanvas } from "./WorkflowCanvas.svelte";

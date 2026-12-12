@@ -1397,6 +1397,10 @@ export function onPlansChanged(handler: () => void): Promise<UnlistenFn> {
 export type WorkStatus = "planned" | "running" | "waiting_you" | "paused" | "done" | "failed" | "stopped";
 export type WorkKind = "software" | "research" | "automation" | "other";
 
+/** What happens to a call that would need somebody's yes: `contained` runs anything inside the copy and queues what leaves the computer
+ * (ADR-0103); `manual`, `automatic` and `bypass` are the modes of ADR-0102. A record that says nothing is `automatic`. */
+export type PermissionMode = "manual" | "automatic" | "bypass" | "contained";
+
 /** What a person approved for a piece of work: it is the same document everywhere, and a limit is changed by writing a new one. */
 export interface Envelope {
   max_cost_micros: number;
@@ -1408,6 +1412,27 @@ export interface Envelope {
   commands: string[][];
   hosts: string[];
   disk_mb: number;
+  /** What happens to a call the envelope does not allow on its own. Left out of the record when it is the default, `automatic`. */
+  permissions?: PermissionMode;
+  /** The access of each agent, by slug, as the assistant set it when it built the crew. Left out when empty. */
+  crew?: Record<string, string[]>;
+  /** What may wait in the outbox for the person: `git-push:origin/feat/*`, `slack:#releases:write`, `http:hooks.example.com`, `mcp:server`. */
+  outbox?: string[];
+}
+
+/** The ceiling a person sets once: how far any envelope may go (ADR-0103). */
+export interface Allowance {
+  max_cost_micros: number;
+  max_active_minutes: number;
+  max_rounds: number;
+  max_agents: number;
+  disk_mb: number;
+  /** The families of access an envelope may name (`read`, `write`, `git`, `agent`, `project`, `task`, `org`, `code`, `repo`, `exec`). */
+  access: string[];
+  hosts: string[];
+  /** The kinds of action that may wait in the outbox (`git-push`, `github`, `gitlab`, `jira`, `slack`, `discord`, `mcp`, `http`, `webhook`, `db`). */
+  outbox: string[];
+  fetch_dependencies: boolean;
 }
 
 /** A piece of work as the list reads it. */
@@ -1498,6 +1523,40 @@ export interface WorkStructure {
   derived: boolean;
 }
 
+export type Severity = "critical" | "high" | "medium" | "low";
+export type ProblemStatus = "open" | "investigating" | "fixed" | "verified" | "wont_fix";
+
+/** A problem the work found, with its life: who has it, why it happened, what fixed it and the command that proved the fix. */
+export interface WorkProblem {
+  /** Its number in this work, from 1; 0 for a problem noted before problems had numbers. */
+  id: number;
+  round: number;
+  text: string;
+  at: number;
+  severity: Severity;
+  owner: string | null;
+  status: ProblemStatus;
+  cause: string | null;
+  fix: string | null;
+  fixed_at: number | null;
+  retest: WorkEvidence | null;
+}
+
+/** What the coordinator, or an agent above, decided about a call that needed a yes. `superior`: an agent above the one that asked
+ * gave the access it asked for, by rule (ADR-0103). */
+export type Verdict = "approve" | "deny" | "person" | "superior";
+
+export interface WorkJudgement {
+  round: number;
+  approval: string;
+  /** The agent that asked, when it was an agent. */
+  agent: string | null;
+  tool: string;
+  verdict: Verdict;
+  reason: string;
+  at: number;
+}
+
 export interface Work {
   id: string;
   title: string;
@@ -1517,8 +1576,11 @@ export interface Work {
   rounds: WorkRound[];
   activities: WorkActivity[];
   decisions: WorkDecision[];
-  problems: { round: number; text: string; at: number }[];
+  problems: WorkProblem[];
   deliverable: WorkDeliverable | null;
+  /** What was decided about calls that needed a yes; the newest are kept. Left out of the record when there are none. */
+  judgements?: WorkJudgement[];
+  judging_cost_micros?: number;
   /** How its agents are arranged: given by a person, set by the coordinator or derived from the organisation. */
   structure?: WorkStructure | null;
   created_at: number;
@@ -1531,6 +1593,9 @@ export interface WorkView {
   left_active_ms: number;
   left_rounds: number;
   copy: string | null;
+  /** What waits in the outbox to be sent, and what may or may not have gone out (ADR-0103). */
+  outbox_open: number;
+  outbox_in_doubt: number;
 }
 
 export interface WorkEvent {
@@ -1563,6 +1628,60 @@ export const workChanges = (id: string) => invoke<WorkChanges>("work_changes", {
 export const workPatch = (id: string, file: string | null) => invoke<{ text: string; truncated: boolean }>("work_patch", { id, file });
 /** Add the branch to the person's repository. Nothing is merged or pushed. Resolves with the branch's name. */
 export const workDeliver = (id: string) => invoke<string>("work_deliver", { id });
+
+// The end of a work (ADR-0103): what waits in its outbox, and the one confirmation that delivers the branch and sends what a person chose.
+
+/** `releasing`: it was being sent when the program stopped, so it may or may not have gone out. */
+export type OutboxState = "pending" | "releasing" | "sent" | "failed" | "discarded";
+
+/** One thing the agents asked to do that leaves the computer. `preview` was written by a tool from what an agent said: it is text, never markup. */
+export interface OutboxItem {
+  id: string;
+  work: string;
+  execution: string;
+  call_id: string;
+  agent: string | null;
+  tool: string;
+  arguments: unknown;
+  /** What a person releases is bound to this: an item that is not the call that was shown is not sent. */
+  call_hash: string;
+  preview: string;
+  state: OutboxState;
+  queued_at: number;
+  decided_at: number | null;
+  decided_by: string | null;
+  result: string | null;
+  error: string | null;
+}
+
+export interface ReleaseChoice {
+  item: string;
+  call_hash: string;
+}
+
+export interface Released {
+  item: string;
+  state: OutboxState;
+  /** What the tool said, or why it was not sent. */
+  said: string;
+}
+
+export interface WorkFinished {
+  /** The branch that was added to the repository, when it was. */
+  branch: string | null;
+  released: Released[];
+  /** Why the items were not sent, when the branch was added but sending failed as a whole: what was done is still told. */
+  error: string | null;
+}
+
+export const workOutbox = (id: string) => invoke<OutboxItem[]>("work_outbox", { id });
+/** Add the branch to the repository (when `deliver` and it is not there yet) and send the chosen items, each bound to the hash that was shown. */
+export const workFinish = (id: string, deliver: boolean, items: ReleaseChoice[]) => invoke<WorkFinished>("work_finish", { id, deliver, items });
+export const workOutboxDiscard = (id: string, item: string) => invoke<OutboxItem>("work_outbox_discard", { id, item });
+/** Say whether an item that was `releasing` had gone out. */
+export const workOutboxSettle = (id: string, item: string, sent: boolean) => invoke<OutboxItem>("work_outbox_settle", { id, item, sent });
+/** Remove the delivered branch from the repository, if it is still what was delivered. Resolves with the branch's name. */
+export const workUndoDelivery = (id: string) => invoke<string>("work_undo_delivery", { id });
 
 // Conversations with the assistant: named and deleted by a person.
 export const assistantConversationRename = (conversation: string, title: string) => invoke<void>("assistant_conversation_rename", { conversation, title });
@@ -1880,6 +1999,8 @@ export interface AppSettings {
   knowledge: { ocr: boolean };
   /** The assistant's model (`null` uses the default), its steps and the most one answer may cost. */
   assistant: { model: string | null; max_iterations: number; max_cost_micros: number | null };
+  /** The ceiling every envelope is held under; `null` until a person sets one or approves a plan that proposes one (ADR-0103). */
+  allowance: Allowance | null;
 }
 
 /** What a pass of retention did, or would do. */
@@ -1897,6 +2018,8 @@ export interface RetentionReport {
 }
 
 export const appSettings = () => invoke<AppSettings>("app_settings_get");
+/** The ceiling a person starts from. */
+export const allowanceDefault = () => invoke<Allowance>("allowance_default");
 export const telemetrySetHeader = (name: string | null, value: string | null) =>
   invoke<AppSettings>("telemetry_set_header", { name, value });
 export const retentionPreview = (days: number, mode: "compact" | "delete") => invoke<RetentionReport>("retention_preview", { days, mode });

@@ -2,7 +2,7 @@
   import { fmt, t } from "../i18n/index.ts";
   import type { Envelope } from "../api.ts";
   import { shortHash } from "../plan.ts";
-  import { commandText, minutes, oneLine } from "../work.ts";
+  import { commandText, crewRows, minutes, modeLook, modeOf, oneLine } from "../work.ts";
 
   import Avatar from "./Avatar.svelte";
   import Badge from "./Badge.svelte";
@@ -50,6 +50,10 @@
     { key: "disk", label: t("work.envelope.disk"), value: t("work.megabytes", { count: envelope.disk_mb }), used: null },
   ]);
   const commands = $derived(envelope.commands.map(commandText));
+  const mode = $derived(modeOf(envelope));
+  const look = $derived(modeLook(mode));
+  const crew = $derived(crewRows(envelope));
+  const outbox = $derived(envelope.outbox ?? []);
 </script>
 
 <section class={cn("overflow-hidden rounded-2xl border border-line bg-panel shadow-card", klass)} aria-label={t("ui.envelopeCard.label")}>
@@ -57,7 +61,8 @@
     <Icon name="shield-check" size={15} class="text-accent-ink" />
     <h3 class="min-w-0 flex-1 truncate text-base font-semibold">{t("work.envelope.title")}</h3>
     {#if state === "proposed"}
-      <Badge tone="warn"><Icon name="shield" size={12} />{t("plan.asksYou")}</Badge>
+      <!-- A contained work is covered by the approval of the plan itself: nothing asks again. -->
+      <Badge tone={mode === "contained" ? "info" : "warn"}><Icon name="shield" size={12} />{mode === "contained" ? t("work.envelope.withThePlan") : t("plan.asksYou")}</Badge>
     {:else}
       <Badge tone="ok"><Icon name="check" size={12} />{by && at ? t("work.envelope.approvedBy", { by: oneLine(by), date: fmt.day(at) }) : t("work.envelope.approved")}</Badge>
     {/if}
@@ -76,6 +81,13 @@
 
     <dl class="divide-y divide-line-soft border-t border-line-soft text-sm">
       <div class="grid grid-cols-[6.5rem_1fr] gap-3 py-2.5">
+        <dt class="pt-0.5 text-xs text-muted">{t("work.envelope.mode")}</dt>
+        <dd class="min-w-0">
+          <Badge tone={look.tone}><Icon name={look.icon} size={12} />{look.name}</Badge>
+          <span class="mt-1 block text-xs break-words text-muted">{look.text}</span>
+        </dd>
+      </div>
+      <div class="grid grid-cols-[6.5rem_1fr] gap-3 py-2.5">
         <dt class="pt-0.5 text-xs text-muted">{t("work.envelope.agents")}</dt>
         <dd class="flex min-w-0 flex-wrap items-center gap-2">
           {#each envelope.agents as name (name)}<span class="inline-flex items-center gap-1.5"><Avatar size="xs" label={oneLine(name)} /><span class="break-words">{oneLine(name)}</span></span>{:else}<span class="text-muted">{t("work.none")}</span>{/each}
@@ -87,6 +99,21 @@
           {#each envelope.access as entry (entry)}<span class="mono rounded-full border border-line bg-panel px-2.5 py-0.5 text-xs break-all">{oneLine(entry)}</span>{:else}<span class="text-muted">{t("work.none")}</span>{/each}
         </dd>
       </div>
+      {#if crew.length > 0}
+        <div class="grid grid-cols-[6.5rem_1fr] gap-3 py-2.5">
+          <dt class="pt-0.5 text-xs text-muted">{t("work.envelope.crew")}</dt>
+          <dd class="flex min-w-0 flex-col gap-2">
+            {#each crew as member (member.agent)}
+              <div class="min-w-0">
+                <span class="inline-flex items-center gap-1.5"><Avatar size="xs" label={oneLine(member.agent)} /><span class="font-medium break-words">{oneLine(member.agent)}</span></span>
+                <span class="mt-1 flex flex-wrap gap-1.5">
+                  {#each member.access as entry (entry)}<span class="mono rounded-full border border-line bg-panel px-2.5 py-0.5 text-xs break-all">{oneLine(entry)}</span>{:else}<span class="text-xs text-muted">{t("work.none")}</span>{/each}
+                </span>
+              </div>
+            {/each}
+          </dd>
+        </div>
+      {/if}
       <div class="grid grid-cols-[6.5rem_1fr] gap-3 py-2.5">
         <dt class="pt-0.5 text-xs text-muted">{t("work.envelope.commands")}</dt>
         <dd class="flex min-w-0 flex-wrap gap-1.5">
@@ -99,9 +126,19 @@
           {#each envelope.hosts as host (host)}<span class="mono rounded-full border border-line bg-panel px-2.5 py-0.5 text-xs break-all">{oneLine(host)}</span>{:else}<span class="text-muted">{t("work.envelope.noWebsite")}</span>{/each}
         </dd>
       </div>
+      <div class="grid grid-cols-[6.5rem_1fr] gap-3 py-2.5">
+        <dt class="pt-0.5 text-xs text-muted">{t("work.envelope.outbox")}</dt>
+        <dd class="flex min-w-0 flex-wrap gap-1.5">
+          {#each outbox as entry (entry)}<span class="mono rounded-full border border-line bg-panel px-2.5 py-0.5 text-xs break-all">{oneLine(entry)}</span>{:else}<span class="text-muted">{t("work.envelope.noOutbox")}</span>{/each}
+        </dd>
+      </div>
     </dl>
 
-    <Callout tone="warn" icon="shield" title={t("work.envelope.alwaysAsks")} class="mt-2">{t("work.envelope.alwaysAsksText")}</Callout>
+    {#if mode === "contained"}
+      <Callout tone="info" icon="shield-check" title={t("work.envelope.containedTitle")} class="mt-2">{t("work.envelope.containedText")}</Callout>
+    {:else}
+      <Callout tone="warn" icon="shield" title={t("work.envelope.alwaysAsks")} class="mt-2">{t("work.envelope.alwaysAsksText")}</Callout>
+    {/if}
   </div>
 
   {#if fingerprint || onapprove || onreject || onwiden}

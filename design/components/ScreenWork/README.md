@@ -12,7 +12,7 @@ Where the work the agents do in rounds is followed: a list on the left, the piec
 - **Body, left.** The goal and how to tell it was met; four MetricTiles (**Money**, **Time**, **Rounds**, **Agents**, each *used of limit*);
   the **Activities**; the **Rounds**, each with its state, one line and its cost.
 - **Body, right.** **What it made**: the branch, where it started, what changed so far, *See changes* (the diff, file by file) and *Open the
-  copy*; once handed over it also lists the proof, the commands that exited 0, and offers **Take the branch**. Under it the
+  copy*; once handed over it also lists the proof, the commands that exited 0, and offers **Deliver**, which opens the Review (see ScreenWorkReview). Under it the
   **Envelope** with what is used.
 - **Waiting for you.** A question, or an envelope that is spent, is a warn Callout at the top of the body with its own action
   (see ScreenWorkDecision); the same item appears in the Inbox and in the bell.

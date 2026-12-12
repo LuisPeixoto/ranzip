@@ -11,7 +11,7 @@
   import ExtendDialog from "./ExtendDialog.svelte";
   import WorkOrganisation from "./WorkOrganisation.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
-  import TakeBranchDialog from "./TakeBranchDialog.svelte";
+  import Review from "./Review.svelte";
 
   // The list is read quickly while this screen is shown.
   $effect(() => work.acquire());
@@ -28,7 +28,6 @@
   let asking = $state(false);
   let widening = $state(false);
   let seeing = $state(false);
-  let taking = $state(false);
   let discarding = $state(false);
   let tab = $state<string>("open");
   $effect(() => {
@@ -58,6 +57,21 @@
     const ok = await work.discard(item.id, t("work.discard.done"));
     if (ok) discarding = false;
   }
+  // The Review is for work that has something for the person to look at: a hand-over, a problem, a decision of an agent above or an outbox.
+  const reviewing = $derived(!!item && (item.deliverable !== null || item.problems.length > 0 || (item.judgements?.length ?? 0) > 0 || work.outbox.length > 0));
+
+  // A link from the Inbox asks for the Review of the work it opens.
+  $effect(() => {
+    if (!work.askedReview || !reviewing) return;
+    untrack(() => {
+      work.askedReview = false;
+      const part = document.getElementById("work-review");
+      const scroller = part?.closest(".overflow-y-auto");
+      if (!part || !scroller) return;
+      scroller.scrollTop += part.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16;
+      part.focus({ preventScroll: true });
+    });
+  });
   const lastFailure = $derived(item ? ([...item.rounds].reverse().find((r) => r.failure)?.failure ?? item.note) : null);
 </script>
 
@@ -133,6 +147,8 @@
                 {#if item.status === "failed" && item.workspace}<p class="mt-1 text-sm text-muted">{t("work.callout.copyKept")}</p>{/if}
               </Callout>
             {/if}
+
+            {#if reviewing}<Review {item} now={store.now} onseechanges={() => (seeing = true)} />{/if}
 
             <Card padding="md">
               <p class="mb-1 text-xs text-muted">{t("work.goal")}</p>
@@ -214,7 +230,6 @@
                 {/if}
                 <div class="mt-3 flex flex-wrap gap-2">
                   <Button size="sm" icon="file-text" onclick={() => (seeing = true)}>{t("work.seeChanges")}</Button>
-                  {#if item.deliverable?.tip}<Button size="sm" variant="primary" icon="git-branch" disabled={work.busy} onclick={() => (taking = true)}>{t("work.takeBranch")}</Button>{/if}
                   <Button size="sm" variant="ghost" icon="trash" disabled={item.status === "running"} onclick={() => (discarding = true)}>{t("work.discard.button")}</Button>
                 </div>
               {:else if item.workspace === null && item.rounds.length > 0}
@@ -232,7 +247,6 @@
       <QuestionDialog bind:open={asking} id={item.id} title={item.title} question={openQuestions[0] ?? null} />
       <ExtendDialog bind:open={widening} id={item.id} title={item.title} envelope={item.envelope} hash={item.envelope_hash} why={spentUp ? spentReason : null} {used} />
       <ChangesDialog bind:open={seeing} id={item.id} title={item.title} />
-      {#if item.deliverable?.tip}<TakeBranchDialog bind:open={taking} {item} />{/if}
       <ConfirmDelete
         bind:open={discarding}
         title={t("work.discard.title", { title: oneLine(item.title) })}

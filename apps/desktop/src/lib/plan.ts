@@ -3,7 +3,7 @@
 // Every row is written here from the plan's data, in the person's language, so no model can phrase it. The only words of a model
 // that reach a row are the ones the plan itself carries (a name, a note on what is reused, what a person has to do), and they are
 // written out first: what could hide, reorder or draw over text is shown as its code, never as itself.
-import type { Envelope, Plan, PlanBehind, PlanOperation, PlanStatus, PlanStep, PlanView, ResourceKind, Sensitivity, StepStatus } from "./api.ts";
+import type { Allowance, Envelope, Plan, PlanBehind, PlanOperation, PlanStatus, PlanStep, PlanView, ResourceKind, Sensitivity, StepStatus } from "./api.ts";
 import { type Key, fmt, said, t } from "./i18n/index.ts";
 import type { IconName } from "./ui/icons.ts";
 import type { UiTone } from "./ui/tone.ts";
@@ -39,6 +39,8 @@ export interface PlanRow {
   behind?: { label: PlanBehind["label"]; text: string };
   /** The envelope a step starts work with, or widens it to: approving the step is approving this, whole. */
   envelope?: Envelope | null;
+  /** The ceiling a step that starts work proposes, when the person has none saved: approving the plan saves it. */
+  allowance?: Allowance | null;
   /** The step asks for its own answer now: Approve and Refuse go on its row. */
   waiting: boolean;
   stepHash?: string;
@@ -163,6 +165,10 @@ export function asEnvelope(value: unknown): Envelope | null {
   const [cost, minutesMax, rounds, agentsMax, disk] = [num(e.max_cost_micros), num(e.max_active_minutes), num(e.max_rounds), num(e.max_agents), num(e.disk_mb)];
   const [agents, access, hosts] = [list(e.agents), list(e.access), list(e.hosts)];
   if ([cost, minutesMax, rounds, agentsMax, disk].some((n) => n === null) || !agents || !access || !hosts || !commands) return null;
+  const mode = e.permissions;
+  const permissions = mode === "manual" || mode === "automatic" || mode === "bypass" || mode === "contained" ? mode : undefined;
+  const outbox = list(e.outbox) ?? undefined;
+  const crew = asCrew(e.crew);
   return {
     max_cost_micros: cost!,
     max_active_minutes: minutesMax!,
@@ -173,7 +179,33 @@ export function asEnvelope(value: unknown): Envelope | null {
     commands,
     hosts,
     disk_mb: disk!,
+    ...(permissions ? { permissions } : {}),
+    ...(crew ? { crew } : {}),
+    ...(outbox && outbox.length > 0 ? { outbox } : {}),
   };
+}
+
+/** The crew of an envelope: each agent's access entries. Anything that is not that is left out, never guessed. */
+function asCrew(value: unknown): Record<string, string[]> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const crew: Record<string, string[]> = {};
+  for (const [agent, entries] of Object.entries(value)) {
+    if (!Array.isArray(entries) || !entries.every((x) => typeof x === "string")) return null;
+    crew[agent] = entries as string[];
+  }
+  return Object.keys(crew).length > 0 ? crew : null;
+}
+
+/** The ceiling proposed with a plan that starts work, or null when the step carries none or it is not one. */
+export function asAllowance(value: unknown): Allowance | null {
+  if (typeof value !== "object" || value === null) return null;
+  const a = value as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  const list = (v: unknown) => (Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : null);
+  const [cost, minutesMax, rounds, agentsMax, disk] = [num(a.max_cost_micros), num(a.max_active_minutes), num(a.max_rounds), num(a.max_agents), num(a.disk_mb)];
+  const [access, hosts, outbox] = [list(a.access), list(a.hosts), list(a.outbox)];
+  if ([cost, minutesMax, rounds, agentsMax, disk].some((n) => n === null) || !access || !hosts || !outbox || typeof a.fetch_dependencies !== "boolean") return null;
+  return { max_cost_micros: cost!, max_active_minutes: minutesMax!, max_rounds: rounds!, max_agents: agentsMax!, disk_mb: disk!, access, hosts, outbox, fetch_dependencies: a.fetch_dependencies };
 }
 
 
@@ -507,6 +539,7 @@ function rowOf(view: PlanView, index: number): PlanRow {
     place: op.op === "needs_you" ? (PLACES.includes(place) ? place : "settings") : undefined,
     fields: fieldsOf(plan, step),
     envelope: op.op === "start_work" || op.op === "extend_work" ? asEnvelope(op.envelope) : undefined,
+    allowance: op.op === "start_work" ? asAllowance(op.allowance) : undefined,
     behind: behindOf(view.behind[index]),
     waiting: step.status === "waiting" && running,
     stepHash: step.hash,

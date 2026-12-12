@@ -51,9 +51,12 @@ export type InboxItem =
       id: string;
       work: string;
       title: string;
-      what: "question" | "limit";
+      /** `outbox`: a finished work has items waiting for you to send. `doubt`: one may already have gone out, and only you can say. */
+      what: "question" | "limit" | "outbox" | "doubt";
       /** How many questions wait. */
       questions: number;
+      /** How many items wait in the outbox (for `outbox`) or are in doubt (for `doubt`). */
+      sends: number;
       at: number;
     }
   | {
@@ -179,7 +182,43 @@ export function planItems(plans: readonly Plan[]): InboxItem[] {
 export function workItems(rows: readonly WorkRow[]): InboxItem[] {
   return rows
     .filter((r) => r.status === "waiting_you")
-    .map((r): InboxItem => ({ kind: "work", id: `work:${r.id}`, work: r.id, title: shorten(oneLine(r.title), 80), what: r.open_questions > 0 ? "question" : "limit", questions: r.open_questions, at: r.updated_at }));
+    .map((r): InboxItem => ({ kind: "work", id: `work:${r.id}`, work: r.id, title: shorten(oneLine(r.title), 80), what: r.open_questions > 0 ? "question" : "limit", questions: r.open_questions, sends: 0, at: r.updated_at }));
+}
+
+/** What a finished piece of work still holds in its outbox: how many items wait, and how many may already have gone out. */
+export interface Sends {
+  open: number;
+  doubt: number;
+}
+
+/** One item for each piece of work that is not running and holds something in its outbox: what waits for you to send, and what is in
+ * doubt, each its own item because each asks something different of you. Both open the work's Review. */
+export function outboxItems(rows: readonly WorkRow[], sends: Readonly<Record<string, Sends>>): InboxItem[] {
+  return rows
+    .filter((r) => r.status !== "running" && r.status !== "planned")
+    .flatMap((r): InboxItem[] => {
+      const found = sends[r.id];
+      if (!found) return [];
+      const base = { kind: "work" as const, work: r.id, title: shorten(oneLine(r.title), 80), questions: 0, at: r.updated_at };
+      const items: InboxItem[] = [];
+      if (found.doubt > 0) items.push({ ...base, id: `work:${r.id}:doubt`, what: "doubt", sends: found.doubt });
+      if (found.open > 0) items.push({ ...base, id: `work:${r.id}:outbox`, what: "outbox", sends: found.open });
+      return items;
+    });
+}
+
+/** Which finished works have to be read to know what their outbox holds: the ones never read, the ones that changed since, and the
+ * ones that held something the last time, because sending from a terminal does not change them. The newest `limit` only. */
+export function sendsToRead(rows: readonly Pick<WorkRow, "id" | "status" | "updated_at">[], known: Readonly<Record<string, Sends & { at: number }>>, limit = 20): string[] {
+  return [...rows]
+    .filter((r) => r.status !== "running" && r.status !== "planned")
+    .sort((a, b) => b.updated_at - a.updated_at)
+    .slice(0, limit)
+    .filter((r) => {
+      const k = known[r.id];
+      return !k || k.at !== r.updated_at || k.open > 0 || k.doubt > 0;
+    })
+    .map((r) => r.id);
 }
 
 /** One item per task that needs a person. */

@@ -13,11 +13,13 @@
   import WebSearch from "./settings/WebSearch.svelte";
   import AssistantSettings from "./settings/AssistantSettings.svelte";
   import LongConversations from "./settings/LongConversations.svelte";
+  import Permissions from "./settings/Permissions.svelte";
   import { BrandMark, Button, Callout, Card, Field, Input, KeyValue, Page, PageHeader, Segmented, Select, Tabs, ToggleRow } from "../ui/index.ts";
 
   let tab = $state("general");
   const tabs = [
     { value: "general", label: t("settings.tab.general") },
+    { value: "permissions", label: t("settings.tab.permissions") },
     { value: "appearance", label: t("settings.tab.appearance") },
     { value: "about", label: t("settings.tab.about") },
   ];
@@ -149,6 +151,8 @@
     </Card>
     </div>
     </div>
+  {:else if tab === "permissions"}
+    <Permissions />
   {:else if tab === "appearance"}
     <div class="card-columns">
     <Card title={t("settings.language")} icon="globe">

@@ -3,7 +3,8 @@ import { test } from "node:test";
 
 import type { Plan, PlanStep, Approval, ServerRow, TreeApproval } from "./api.ts";
 import type { TaskNeed, WfWait } from "./api.ts";
-import { approvalItems, askItems, oldestFirst, planItems, serverItems, targetOf, taskItems, workflowItems } from "./inbox.ts";
+import type { WorkRow } from "./api.ts";
+import { approvalItems, askItems, oldestFirst, outboxItems, planItems, sendsToRead, serverItems, targetOf, taskItems, workflowItems } from "./inbox.ts";
 
 const approval = (id: string, at: number, status: Approval["status"] = "pending", args: unknown = { path: "notes/a.md" }): Approval => ({
   id,
@@ -161,4 +162,61 @@ test("a long title is cut, and a step that is not there has no title to show", (
   assert.ok(long.kind === "plan" && long.title.length <= 80 && long.title.endsWith("…"));
   const none = planItems([aPlan("b", "waiting", [planStep("archive_agent", "waiting", { agent: "o" })])])[0];
   assert.equal(none.kind === "plan" && none.stepTitle, "Archive agent o");
+});
+
+const workRow = (id: string, status: WorkRow["status"], updated_at = 10, title = `Work ${id}`): WorkRow => ({
+  id,
+  title,
+  kind: "software",
+  status,
+  note: null,
+  conversation: "c",
+  rounds: 1,
+  max_rounds: 6,
+  cost_micros: 0,
+  max_cost_micros: 1,
+  active_ms: 0,
+  max_active_minutes: 60,
+  open_questions: 0,
+  agents: [],
+  updated_at,
+  handed_over: true,
+  files_changed: 1,
+});
+
+test("a finished work with something waiting in its outbox is an item that opens its Review", () => {
+  const rows = [workRow("a", "done", 5), workRow("b", "done", 6), workRow("c", "running", 7), workRow("d", "failed", 8)];
+  const items = outboxItems(rows, { a: { open: 2, doubt: 0 }, b: { open: 0, doubt: 0 }, c: { open: 3, doubt: 0 }, d: { open: 1, doubt: 0 } });
+  assert.deepEqual(items.map((i) => [i.id, i.kind === "work" && i.what, i.kind === "work" && i.sends]), [
+    ["work:a:outbox", "outbox", 2],
+    ["work:d:outbox", "outbox", 1],
+  ]);
+  assert.equal(items[0].kind === "work" && items[0].work, "a");
+});
+
+test("an item that may already have gone out is its own item, apart from what waits, and comes first", () => {
+  const items = outboxItems([workRow("a", "done")], { a: { open: 1, doubt: 2 } });
+  assert.deepEqual(items.map((i) => [i.id, i.kind === "work" && i.what, i.kind === "work" && i.sends]), [
+    ["work:a:doubt", "doubt", 2],
+    ["work:a:outbox", "outbox", 1],
+  ]);
+});
+
+test("a work that was never read has no outbox item, and neither has one that is planned", () => {
+  assert.deepEqual(outboxItems([workRow("a", "done"), workRow("p", "planned")], { p: { open: 1, doubt: 0 } }), []);
+});
+
+test("an outbox item's title is one short line of plain text", () => {
+  const [item] = outboxItems([workRow("a", "done", 1, `x\n${"y".repeat(200)}`)], { a: { open: 1, doubt: 0 } });
+  assert.equal(item.kind === "work" && item.title.includes("\n"), false);
+  assert.equal(item.kind === "work" && item.title.length <= 80, true);
+});
+
+test("the works to read are the ones never read, the ones that changed, and the ones that held something, newest first and no more than the limit", () => {
+  const rows = [workRow("new", "done", 9), workRow("same", "done", 8), workRow("changed", "done", 7), workRow("held", "done", 6), workRow("run", "running", 5), workRow("old", "done", 1)];
+  const known = { same: { open: 0, doubt: 0, at: 8 }, changed: { open: 0, doubt: 0, at: 3 }, held: { open: 1, doubt: 0, at: 6 }, old: { open: 0, doubt: 0, at: 1 } };
+  assert.deepEqual(sendsToRead(rows, known), ["new", "changed", "held"]);
+  // The limit counts the newest finished works, whether or not they need reading.
+  assert.deepEqual(sendsToRead(rows, known, 2), ["new"]);
+  assert.deepEqual(sendsToRead([], {}), []);
 });

@@ -193,9 +193,21 @@ An agent's definition says [how freely it works](agents.md#what-it-may-do-withou
 
 **Work**, under Assistant in the sidebar, lists the work the agents do in rounds and opens one: its goal, money, time and rounds used, activities, rounds, journal, what it made and its envelope
 ([the guide](work.md)). A question or a spent envelope waits in a dialog, bound to the fingerprint that was shown; the Inbox and the bell count them. *See changes* shows the files and the patch
-of one; *Take the branch* adds the branch to your repository after you read what was handed over and what proved it. Work started from a conversation also has a card under it. **Settings › Web search**
+of one; **Deliver**, in the Review of a work, adds the branch to your repository after you read what was handed over and what proved it, and sends what you ticked from the outbox. Work started from a conversation also has a card under it. **Settings › Web search**
 connects Brave Search or Tavily, with the key in the keychain. Conversations with the assistant can be renamed and deleted. A piece of work also has an
 **Organisation** card: each agent's rank, class of model, responsibility and activities, and the last changes to the arrangement ([allocation](allocation.md#work-and-structures)).
+
+## Review and permissions (version 0.23)
+
+- **Review** is the card at the top of a piece of work, and the one place that decides what leaves the computer ([the design](../design/components/ScreenWorkReview/README.md)). It lists what changed, the problems found with their severity,
+  the decisions agents above took when an agent asked them for access, and the **outbox**: the pushes, messages and calls that the work asked for and that were not made, each shown as plain text with the exact call behind a toggle.
+  Tick what you want sent, then press **Deliver**. The confirmation says what will happen: the branch it adds to your repository, that nothing is merged, and how many items go out (none is fine). Each item then shows *Sent* or
+  *Failed* with what the tool said. **Undo delivery** removes the branch again while it is still what was delivered; what was already sent is not taken back. An item that was being sent when the program stopped may already have gone out:
+  it asks you, and is never sent again by itself. An Inbox item opens the Review for a finished work that still has something to send.
+- The **envelope** card shows the mode (contained, manual, automatic or bypass), the crew's access and what may wait in the outbox. A plan that starts a work also shows the proposed **ceiling** under it.
+- **Settings › Permissions** edits the ceiling: the most money, time, rounds, agents and disk, which kinds of access and which outgoing actions may be named, the websites, and whether dependencies may be fetched. Nothing is saved until
+  you press *Save*; *Reset to defaults* only refills the form. While no ceiling is saved, the first plan that starts a work proposes one, and approving that plan saves it. A figure that the backend refuses is shown with its sentence.
+- Limits: the Review reads the outbox when it opens and after each action, not live; the Inbox learns of an outbox from the twenty newest finished works. The guide is [orchestration](orchestration.md).
 
 ## The assistant (version 0.18)
 

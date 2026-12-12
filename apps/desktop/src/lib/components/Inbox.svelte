@@ -32,7 +32,7 @@
     else if (item.kind === "ask") void store.select(item.execution);
     else if (item.kind === "workflow") store.showWorkflows("run", null, item.run);
     else if (item.kind === "plan") store.showAssistant(item.conversation);
-    else if (item.kind === "work") store.showWork(item.work);
+    else if (item.kind === "work") store.showWork(item.work, item.what === "outbox" || item.what === "doubt");
     else if (item.kind === "task") store.showProjects(item.key.slice(0, item.key.lastIndexOf("-")), "board", item.key);
     else {
       store.showIntegrations("connected");
@@ -87,7 +87,7 @@
               </span>
             {:else if item.kind === "work"}
               <span class="min-w-0 flex-1">
-                <span class="flex items-baseline gap-2 truncate"><span class="truncate text-base font-semibold">{item.title}</span><span class="shrink-0 text-sm text-muted">{item.what === "question" ? t("inbox.workAsks", { count: item.questions }) : t("inbox.workLimit")}</span></span>
+                <span class="flex items-baseline gap-2 truncate"><span class="truncate text-base font-semibold">{item.title}</span><span class="shrink-0 text-sm text-muted">{item.what === "question" ? t("inbox.workAsks", { count: item.questions }) : item.what === "outbox" ? t("inbox.workOutbox", { count: item.sends }) : item.what === "doubt" ? t("inbox.workDoubt", { count: item.sends }) : t("inbox.workLimit")}</span></span>
                 <span class="mt-0.5 block truncate text-xs text-muted"><span class="tnum">{ago(item.at, store.now)}</span></span>
               </span>
             {:else if item.kind === "task"}
@@ -105,7 +105,7 @@
                 </span>
               </span>
             {/if}
-            <Button size="sm" aria-label={item.kind === "ask" ? t("inbox.review3", { server: item.server }) : item.kind === "approval" ? (item.target ? t("inbox.reviewTarget", { tool: item.tool, target: item.target }) : t("inbox.review", { tool: item.tool })) : item.kind === "workflow" ? t("inbox.review2", { title: item.title }) : item.kind === "plan" ? t("inbox.reviewPlan", { title: item.title }) : item.kind === "work" ? t("inbox.reviewWork", { title: item.title }) : item.kind === "task" ? t("inbox.open", { key: item.key }) : t("inbox.review3", { server: item.server })} onclick={() => review(item)}>{t("common.review")}</Button>
+            <Button size="sm" aria-label={item.kind === "ask" ? t("inbox.review3", { server: item.server }) : item.kind === "approval" ? (item.target ? t("inbox.reviewTarget", { tool: item.tool, target: item.target }) : t("inbox.review", { tool: item.tool })) : item.kind === "workflow" ? t("inbox.review2", { title: item.title }) : item.kind === "plan" ? t("inbox.reviewPlan", { title: item.title }) : item.kind === "work" ? (item.what === "outbox" || item.what === "doubt" ? t("inbox.reviewSends", { title: item.title }) : t("inbox.reviewWork", { title: item.title })) : item.kind === "task" ? t("inbox.open", { key: item.key }) : t("inbox.review3", { server: item.server })} onclick={() => review(item)}>{t("common.review")}</Button>
           </li>
         {/each}
       </ul>
