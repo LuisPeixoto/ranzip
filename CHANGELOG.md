@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-12
+
 Phase 23: a work is approved once and runs without asking; what would leave the computer waits for you. The roadmap's Command Center and Marketplace move to Phases 24 and 25.
 
 For an upgrade: **the database schema goes from 28 to 29** (the outbox table; the program refuses to run on it before 0.23, and opening a schema-28 database upgrades it in one step). A work written before keeps the mode it has; plans the assistant writes from now on are `contained`. On Windows nothing changes: commands still ask, until [ADR-0104](docs/adr/0104-isolating-commands-on-windows.md) is built.
