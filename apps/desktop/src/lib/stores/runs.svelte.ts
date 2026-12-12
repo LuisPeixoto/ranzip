@@ -203,11 +203,11 @@ class RunsStore {
     this.#leaveRun();
   }
 
-  /** The Work screen: the list, or one piece of work. */
-  showWork(id: string | null = null): void {
+  /** The Work screen: the list, or one piece of work, and with `review` the Review of that work. */
+  showWork(id: string | null = null, review = false): void {
     this.view = "work";
     this.#leaveRun();
-    void work.select(id);
+    void work.select(id, review);
   }
 
   /** Everything waiting for a person. */

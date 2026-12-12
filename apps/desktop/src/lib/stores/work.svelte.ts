@@ -3,7 +3,10 @@
 // whole each time. Every answer a person gives here carries the fingerprint of what was shown.
 import {
   type Envelope,
+  type OutboxItem,
+  type ReleaseChoice,
   type WorkChanges,
+  type WorkFinished,
   type WorkEvent,
   type WorkRow,
   type WorkView,
@@ -15,12 +18,18 @@ import {
   workDiscard,
   workEvents,
   workExtend,
+  workFinish,
   workGet,
+  workOutbox,
+  workOutboxDiscard,
+  workOutboxSettle,
   workPatch,
   workPause,
   workStop,
+  workUndoDelivery,
   works as listWorks,
 } from "../api.ts";
+import { type Sends, outboxItems, sendsToRead } from "../inbox.ts";
 import { Refs } from "../refs.ts";
 import { toast } from "./toast.svelte.ts";
 import { waitingCount } from "../work.ts";
@@ -45,6 +54,13 @@ class WorkStore {
   busy = $state(false);
   /** Set when a link asks for one piece of work, read once. */
   asked = $state<string | null>(null);
+  /** What the outbox of the open piece of work holds, oldest first, and the reason it could not be read, if it could not. */
+  outbox = $state<OutboxItem[]>([]);
+  outboxError = $state<unknown>(null);
+  /** What the outbox of each finished piece of work holds, for the Inbox: read when the work changed, and while it holds something. */
+  #sends = $state<Record<string, Sends & { at: number }>>({});
+  /** Set when a link asks for the Review of the work it opens, read once. */
+  askedReview = $state(false);
 
   #timer: ReturnType<typeof setTimeout> | null = null;
   #started = false;
@@ -58,6 +74,16 @@ class WorkStore {
   /** How many pieces of work wait for a person. */
   get waiting(): number {
     return waitingCount(this.rows);
+  }
+
+  /** What waits in an outbox or is in doubt, by work, for the Inbox. */
+  get sends(): Record<string, Sends> {
+    return this.#sends;
+  }
+
+  /** The Inbox items for what finished work holds in its outbox. */
+  get outboxInbox() {
+    return outboxItems(this.rows, this.#sends);
   }
 
   /** What is shown in the list. */
@@ -95,6 +121,7 @@ class WorkStore {
       // Everything is read, and the list filters: a piece of work that ended is still there to be opened.
       this.rows = await listWorks(false);
       if (this.selected) await this.#readOpen(this.selected);
+      await this.#readSends();
       this.#failures = 0;
     } catch (error) {
       if (this.#failures++ === 0) toast.err(errorText(error));
@@ -104,19 +131,50 @@ class WorkStore {
   }
 
   async #readOpen(id: string): Promise<void> {
-    const [view, events] = await Promise.all([workGet(id), workEvents(id, 0)]);
+    // A program that keeps no outbox says so: the Review then has nothing to send, and the rest of the screen is read all the same.
+    const [view, events, outbox] = await Promise.all([workGet(id), workEvents(id, 0), workOutbox(id).then((items) => ({ items }), (error: unknown) => ({ error }))]);
     if (this.selected !== id) return;
     this.view = view;
     this.events = events;
+    if ("items" in outbox) {
+      this.outbox = outbox.items;
+      this.outboxError = null;
+    } else {
+      this.outbox = [];
+      this.outboxError = outbox.error;
+    }
+    this.#sends = { ...this.#sends, [id]: { open: view.outbox_open, doubt: view.outbox_in_doubt, at: view.work.updated_at } };
   }
 
-  /** Open a piece of work, or the list with `null`. */
-  async select(id: string | null): Promise<void> {
+  /** Read what the outbox of the finished works holds, the few that have to be read, so the Inbox can say. */
+  async #readSends(): Promise<void> {
+    const ids = sendsToRead(this.rows, this.#sends).filter((id) => id !== this.selected);
+    const next: Record<string, Sends & { at: number }> = {};
+    const alive = new Set(this.rows.map((r) => r.id));
+    for (const [id, found] of Object.entries(this.#sends)) if (alive.has(id)) next[id] = found;
+    await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const view = await workGet(id);
+          next[id] = { open: view.outbox_open, doubt: view.outbox_in_doubt, at: view.work.updated_at };
+        } catch {
+          // A work that cannot be read now is read again at the next pass; the Inbox only counts what it knows.
+        }
+      }),
+    );
+    this.#sends = next;
+  }
+
+  /** Open a piece of work, or the list with `null`. With `review`, its Review is brought into view once it is read. */
+  async select(id: string | null, review = false): Promise<void> {
     this.selected = id;
+    this.askedReview = review && id !== null;
     this.view = null;
     this.events = [];
     this.changes = null;
     this.patch = null;
+    this.outbox = [];
+    this.outboxError = null;
     if (!id) return;
     try {
       await this.#readOpen(id);
@@ -156,6 +214,46 @@ class WorkStore {
     this.busy = true;
     try {
       const branch = await workDeliver(id);
+      await this.refresh();
+      return branch;
+    } catch (error) {
+      toast.err(errorText(error));
+      return null;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Throw away an item that waits (or whose sending failed). */
+  discardItem = (id: string, item: string, done: string) => this.#act(done, () => workOutboxDiscard(id, item));
+  /** Say whether an item that was being sent when the program stopped had gone out. */
+  settleItem = (id: string, item: string, sent: boolean, done: string) => this.#act(done, () => workOutboxSettle(id, item, sent));
+
+  /** The one confirmation at the end: add the branch (when asked and not there yet) and send the items the person chose, each bound to the
+   * hash that was shown. Resolves with what came of it, or null when it was refused (and said why). */
+  async finish(id: string, deliver: boolean, items: ReleaseChoice[]): Promise<WorkFinished | null> {
+    if (this.busy) return null;
+    this.busy = true;
+    try {
+      const done = await workFinish(id, deliver, items);
+      await this.refresh();
+      return done;
+    } catch (error) {
+      toast.err(errorText(error));
+      // What was done before the refusal (the branch) is on the screen again, not left as it was.
+      await this.refresh();
+      return null;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Take back the delivery: remove the branch from the repository, if it is still what was delivered. Resolves with the branch's name. */
+  async undoDelivery(id: string): Promise<string | null> {
+    if (this.busy) return null;
+    this.busy = true;
+    try {
+      const branch = await workUndoDelivery(id);
       await this.refresh();
       return branch;
     } catch (error) {
