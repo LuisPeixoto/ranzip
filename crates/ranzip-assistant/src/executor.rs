@@ -776,7 +776,11 @@ impl Executor {
                 let run = self.flows.start(StartRequest::manual(id, payload(input))).await.map_err(said)?;
                 made(&run.id)
             }
-            Operation::StartWork { title, goal, criteria, kind, repository, envelope, structure } => {
+            Operation::StartWork { title, goal, criteria, kind, repository, envelope, structure, allowance } => {
+                // The approval of the plan covered the ceiling it carried: it is saved now, before the work is held to it.
+                if let Some(allowance) = allowance {
+                    platform.work.save_allowance_if_none(allowance).await.map_err(said)?;
+                }
                 let work = platform
                     .work
                     .create(ranzip_work::CreateWork {

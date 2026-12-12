@@ -238,7 +238,7 @@ impl Sim {
                 self.check_team(team)?;
                 Ok(Known::default())
             }
-            Operation::StartWork { envelope, repository, .. } => {
+            Operation::StartWork { envelope, repository, allowance, .. } => {
                 for agent in &envelope.agents {
                     self.live_agent(agent.as_str())?;
                 }
@@ -253,6 +253,9 @@ impl Sim {
                 if let Some(refusal) = platform.work.preflight(envelope, folder).await.refusal() {
                     return Err(no(refusal));
                 }
+                // With no ceiling saved, the plan carries the one it proposes: the approval of the plan saves it. Never the model's words.
+                *allowance =
+                    platform.work.allowance().is_none().then(|| ranzip_core::Allowance::proposed_for(envelope));
                 Ok(Known::default())
             }
             Operation::ExtendWork { envelope, work, .. } => {

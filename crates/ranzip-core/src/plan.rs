@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::agent::AgentSlug;
 use crate::agent_permissions::PermissionLevel;
 use crate::allocation::{ModelClass, Rank, Structure};
+use crate::allowance::Allowance;
 use crate::approval::canonical_hash;
 use crate::autonomy::AutonomyLevel;
 use crate::envelope::Envelope;
@@ -474,8 +475,9 @@ pub enum Operation {
         #[serde(default)]
         input: Option<Value>,
     },
-    /// Start a piece of work: a goal done in rounds by the agents the envelope names, inside the limits it sets. Approving this step is
-    /// approving the envelope, and it asks the person again, as a step of its own, when the plan is applied.
+    /// Start a piece of work: a goal done in rounds by the agents the envelope names, inside the limits it sets. Approving the plan is
+    /// approving the envelope. A work that runs `contained` (ADR-0103) asks nothing more when the plan is applied; any other mode asks
+    /// the person again, as a step of its own.
     StartWork {
         /// A short name.
         title: String,
@@ -495,6 +497,10 @@ pub enum Operation {
         /// only agents of the envelope and widens nothing.
         #[serde(default)]
         structure: Option<Structure>,
+        /// The ceiling proposed with this plan when the person has none saved yet. It is filled in by Ranzip, never by the model, shown
+        /// on the plan card, and saved when the plan is approved: the one approval covers it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        allowance: Option<Allowance>,
     },
     /// Go on with a piece of work from where it stopped, inside the envelope it has.
     ContinueWork {
@@ -766,7 +772,16 @@ impl Operation {
                 policy.advanced_weekly_cap_micros = *advanced_weekly_cap_micros;
                 policy.validate()?;
             }
-            Operation::StartWork { title, goal, criteria, repository, envelope, structure, .. } => {
+            Operation::StartWork { title, goal, criteria, repository, envelope, structure, allowance, .. } => {
+                if let Some(allowance) = allowance {
+                    allowance.validate().map_err(invalid)?;
+                    if let Some(excess) = allowance.admits(envelope).first() {
+                        return Err(invalid(format!(
+                            "The ceiling proposed with the plan does not hold it: {}",
+                            excess.message
+                        )));
+                    }
+                }
                 if let Some(structure) = structure {
                     let agents: BTreeSet<AgentSlug> =
                         envelope.agents.iter().filter_map(|a| AgentSlug::new(a).ok()).collect();
@@ -980,6 +995,9 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         | Operation::RunWorkflow { .. }
         | Operation::MoveTask { state: TaskState::InProgress, .. } => found.push(S::Spends),
         // Approving the step is approving the envelope: money, time, and commands that run without asking. It asks as a step of its own.
+        // One that runs contained (ADR-0103) is covered by the approval of the plan, which shows the envelope: nothing more is asked.
+        Operation::StartWork { envelope, .. } if envelope.permissions == crate::envelope::PermissionMode::Contained => {
+        }
         Operation::StartWork { .. } => found.extend([S::Spends, S::GrantsAutonomy]),
         // An envelope also carries the permission mode, so widening it may widen who is asked.
         Operation::ExtendWork { .. } => found.extend([S::SetsBudget, S::GrantsAutonomy]),

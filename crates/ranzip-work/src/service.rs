@@ -221,6 +221,8 @@ pub struct WorkService {
     judge_failures: Mutex<std::collections::HashMap<String, u8>>,
     /// The settings of the program, where the person's ceiling lives (ADR-0103). Read each time, so a change takes effect at once.
     app_settings: Mutex<Option<ranzip_core::SettingsCell>>,
+    /// Where the ceiling is kept when a plan's approval saves one.
+    settings_store: Mutex<Option<Arc<dyn ranzip_core::SettingsStore>>>,
     /// Where what leaves the computer waits, and what sends it (ADR-0103).
     pub(crate) outbox: Mutex<Option<Arc<dyn ranzip_core::OutboxStore>>>,
     pub(crate) runner: Mutex<Option<Arc<dyn crate::outbox::OutboxRunner>>>,
@@ -251,6 +253,7 @@ impl WorkService {
             judging: Mutex::new(std::collections::HashSet::new()),
             judge_failures: Mutex::new(std::collections::HashMap::new()),
             app_settings: Mutex::new(None),
+            settings_store: Mutex::new(None),
             outbox: Mutex::new(None),
             runner: Mutex::new(None),
         }
@@ -259,6 +262,29 @@ impl WorkService {
     /// Hold every envelope to the ceiling saved in these settings.
     pub fn set_app_settings(&self, settings: Option<ranzip_core::SettingsCell>) {
         *self.app_settings.lock() = settings;
+    }
+
+    /// Where a ceiling is saved when the approval of a plan carries one.
+    pub fn set_settings_store(&self, store: Option<Arc<dyn ranzip_core::SettingsStore>>) {
+        *self.settings_store.lock() = store;
+    }
+
+    /// Save the ceiling that came with a plan, when the person has none yet. A ceiling that is already saved is never replaced here:
+    /// only the person changes it, in Settings or at a terminal. Returns whether it was saved.
+    pub async fn save_allowance_if_none(&self, allowance: &ranzip_core::Allowance) -> Result<bool> {
+        allowance.validate().map_err(Error::InvalidInput)?;
+        let (cell, store) = (self.app_settings.lock().clone(), self.settings_store.lock().clone());
+        let (Some(cell), Some(store)) = (cell, store) else { return Ok(false) };
+        let mut settings = store.settings(&self.tenant).await?;
+        if settings.allowance.is_some() || cell.get().allowance.is_some() {
+            return Ok(false);
+        }
+        settings.allowance = Some(allowance.clone());
+        store.put_settings(&self.tenant, &settings).await?;
+        let mut live = cell.get();
+        live.allowance = settings.allowance;
+        cell.set(live);
+        Ok(true)
     }
 
     /// The ceiling the person set, when there is one.
