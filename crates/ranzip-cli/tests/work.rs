@@ -225,3 +225,18 @@ fn an_id_that_is_not_a_work_is_refused_and_stopping_keeps_the_record() {
     let shown = z.run(&["work", "show", &id.to_string()]);
     assert!(text(&shown.stdout).contains("Count per user"));
 }
+
+#[test]
+fn the_ceiling_is_shown_to_anyone_and_changed_only_by_a_person_at_a_terminal() {
+    let z = Ranzip::new();
+    let shown = z.run(&["allowance", "show"]);
+    assert_eq!(code(&shown), 0, "{}", said(&shown));
+    assert!(text(&shown.stderr).contains("No ceiling is saved yet"), "{}", said(&shown));
+    for args in [vec!["allowance", "set", "cost", "500"], vec!["allowance", "set", "outbox", "slack"]] {
+        let refused = z.run(&args);
+        assert_eq!(code(&refused), 1, "{args:?}: {}", said(&refused));
+        assert!(text(&refused.stderr).contains("Only a person at a terminal"), "{args:?}: {}", said(&refused));
+    }
+    let still = z.run(&["--json", "allowance", "show"]);
+    assert_eq!(text(&still.stdout).trim(), "null", "nothing was saved");
+}

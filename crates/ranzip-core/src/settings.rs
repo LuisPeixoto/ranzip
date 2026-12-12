@@ -190,6 +190,8 @@ pub struct AppSettings {
     pub knowledge: KnowledgeSettings,
     /// The assistant.
     pub assistant: AssistantSettings,
+    /// The ceiling every envelope is held under (ADR-0103). `None` until a person has set one, or approved a plan that proposed one.
+    pub allowance: Option<crate::allowance::Allowance>,
 }
 
 impl AppSettings {
@@ -233,6 +235,9 @@ impl AppSettings {
         }
         if self.assistant.max_cost_micros == Some(0) {
             return bad("A cost limit for the assistant is more than zero, or empty.".into());
+        }
+        if let Some(allowance) = &self.allowance {
+            allowance.validate().map_err(Error::InvalidInput)?;
         }
         Ok(())
     }

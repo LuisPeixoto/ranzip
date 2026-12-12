@@ -7,6 +7,7 @@ pub mod agent;
 pub mod agent_permissions;
 pub mod allocate;
 pub mod allocation;
+pub mod allowance;
 pub mod approval;
 pub mod ask;
 pub mod autonomy;
@@ -63,6 +64,7 @@ pub use allocation::{
     ActivityKind, ActivityProfile, AllocationPolicy, Degree, MAX_CLASS_MODELS, MAX_ESCALATIONS, MAX_STRUCTURE_MEMBERS,
     Member, ModelClass, Rank, Structure, check_selector, selector_allowed,
 };
+pub use allowance::{ACCESS_FAMILIES, Allowance, Excess, OUTBOX_KINDS};
 pub use approval::{Approval, ApprovalDecision, ApprovalStatus, call_hash, canonical_hash};
 pub use ask::{
     ASK_TIMEOUT, Answer, CallHost, ElicitReply, FieldKind, FormField, MAX_ASKS_PER_CALL, MAX_CHOICES, MAX_FIELDS,

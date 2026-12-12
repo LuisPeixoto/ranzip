@@ -85,6 +85,10 @@ pub enum Command {
     /// Keep finished runs for a while, then compact or delete them (see `settings set retention.days`).
     #[command(subcommand)]
     Retention(RetentionCommand),
+    /// The ceiling every plan is held under: how much money, time and access any piece of work may be given, and what may wait in the
+    /// outbox for you. Changing it needs you at a terminal.
+    #[command(subcommand)]
+    Allowance(AllowanceCommand),
     /// Connect Ranzip to MCP servers, or serve Ranzip's memory to other tools over MCP.
     #[command(subcommand)]
     Mcp(McpCommand),
@@ -3297,6 +3301,16 @@ pub enum SettingsCommand {
     /// `retention.mode` (compact or delete), `telemetry.endpoint` (an address, or off), `knowledge.ocr` (on or off),
     /// `assistant.model` (a model, or off for the default), `assistant.max_steps` (1 to 100) and `assistant.max_cost`
     /// (dollars for one answer, or off).
+    Set(SettingsSetArgs),
+}
+
+/// What `ranzip allowance` does.
+#[derive(Debug, Subcommand)]
+pub enum AllowanceCommand {
+    /// Show the ceiling.
+    Show,
+    /// Change one part: `cost` (dollars), `minutes`, `rounds`, `agents`, `disk` (megabytes), `access` (families, such as read,write,exec),
+    /// `hosts`, `outbox` (git-push, github, slack, …, or none), `fetch` (on or off), or `reset default`.
     Set(SettingsSetArgs),
 }
 

@@ -219,6 +219,8 @@ pub struct WorkService {
     judging: Mutex<std::collections::HashSet<WorkId>>,
     /// How many times the model could not be reached for each approval being judged.
     judge_failures: Mutex<std::collections::HashMap<String, u8>>,
+    /// The settings of the program, where the person's ceiling lives (ADR-0103). Read each time, so a change takes effect at once.
+    app_settings: Mutex<Option<ranzip_core::SettingsCell>>,
 }
 
 impl WorkService {
@@ -245,7 +247,37 @@ impl WorkService {
             organisation: Mutex::new(None),
             judging: Mutex::new(std::collections::HashSet::new()),
             judge_failures: Mutex::new(std::collections::HashMap::new()),
+            app_settings: Mutex::new(None),
         }
+    }
+
+    /// Hold every envelope to the ceiling saved in these settings.
+    pub fn set_app_settings(&self, settings: Option<ranzip_core::SettingsCell>) {
+        *self.app_settings.lock() = settings;
+    }
+
+    /// The ceiling the person set, when there is one.
+    pub fn allowance(&self) -> Option<ranzip_core::Allowance> {
+        self.app_settings.lock().as_ref().and_then(|cell| cell.get().allowance)
+    }
+
+    /// Refuse an envelope that goes past the ceiling, naming each limit and where to change it. With no ceiling saved nothing is
+    /// refused here: the plan that starts the first piece of work proposes one, and approving it saves it.
+    ///
+    /// When `before` is given (an extension), only what the new envelope adds past the ceiling is refused, so a person who lowered
+    /// the ceiling later can still tighten or change the mode of a work that was already over it.
+    pub fn hold_to_allowance(&self, envelope: &Envelope, before: Option<&Envelope>) -> Result<()> {
+        let Some(allowance) = self.allowance() else { return Ok(()) };
+        let old: Vec<_> = before.map(|b| allowance.admits(b)).unwrap_or_default();
+        let new: Vec<String> =
+            allowance.admits(envelope).into_iter().filter(|e| !old.contains(e)).map(|e| e.message).collect();
+        if new.is_empty() {
+            return Ok(());
+        }
+        Err(Error::InvalidInput(format!(
+            "This goes past the ceiling you set: {} Lower what the work asks for, or raise the ceiling in Settings › Permissions (or with `ranzip allowance set`) first.",
+            new.join(" ")
+        )))
     }
 
     /// Let `allocator` choose the model of the coordinator of each round when no model was named for it.
@@ -528,6 +560,7 @@ impl WorkService {
 
     /// Make a piece of work the person approved, with its copy of the repository when it has one. Nothing is left behind when it fails.
     pub async fn create(&self, request: CreateWork) -> Result<Work> {
+        self.hold_to_allowance(&request.envelope, None)?;
         let now = self.now();
         let mut work = Work::new(
             NewWork {
@@ -1100,6 +1133,8 @@ impl WorkService {
 
     /// A person widens the envelope. When the work was waiting only for that, it goes on.
     pub async fn extend(&self, id: WorkId, envelope: Envelope, by: &str) -> Result<Work> {
+        let before = self.get(id).await?.envelope;
+        self.hold_to_allowance(&envelope, Some(&before))?;
         let now = self.now();
         let (work, ()) = self.update(id, |w| w.extend(envelope.clone(), by, now)).await?;
         self.note(id, WorkEventKind::Extended, &format!("{by} changed the envelope.")).await;
