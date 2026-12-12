@@ -1113,7 +1113,7 @@ impl ExecutionEngine for Engine {
         }
         // `agent:<name>@<run>` is what the runtime writes when a superior answers a request for access. No answer that comes in from
         // outside may use it, so a record that says an agent decided is never one somebody else wrote (ADR-0103).
-        if decision.decided_by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+        if ranzip_core::access_request::claims_to_be_an_agent(&decision.decided_by) {
             return Err(Error::InvalidInput(
                 "That name is the one the runtime gives an agent that answers a request for access; sign this answer with your own."
                     .into(),
