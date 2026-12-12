@@ -33,7 +33,8 @@ pub enum OutboxState {
     Releasing,
     /// It was sent.
     Sent,
-    /// Sending it failed; nothing is known to have gone out.
+    /// It was refused before anything was called (the tool is gone, the arguments do not fit it, a standing refusal): nothing went out, and it
+    /// can be sent again. A failure after the call was made is not this: it stays `Releasing`, in doubt, until a person says.
     Failed,
     /// The person chose not to send it.
     Discarded,

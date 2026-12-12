@@ -52,6 +52,14 @@ struct Unsure {
 }
 
 impl Unsure {
+    /// A tool whose arguments the queued call does not satisfy, so the runner refuses it before calling anything.
+    fn strict() -> (Arc<Self>, Arc<AtomicU32>) {
+        let (unsure, called) = Self::new(false);
+        let mut spec = unsure.spec.clone();
+        spec.input_schema = json!({"type": "object", "required": ["not_there"]});
+        (Arc::new(Self { spec, called: called.clone(), fails: false }), called)
+    }
+
     fn new(fails: bool) -> (Arc<Self>, Arc<AtomicU32>) {
         let mut spec = ToolSpec::new("webhook.send", "Send a webhook", "sends one", json!({"type": "object"}));
         spec.annotations =
@@ -324,20 +332,44 @@ async fn a_send_that_may_have_gone_out_is_left_in_doubt_and_never_offered_again(
 }
 
 #[tokio::test]
-async fn a_send_the_tool_refused_is_known_not_to_have_gone_out_and_can_be_sent_again() {
+async fn a_failure_after_the_call_was_made_is_in_doubt_whatever_the_tool_says_about_it() {
+    // A tool that reports "failed" may have failed reading the answer of a request that arrived: only a person knows.
     let w = world(turns_with_a_message()).await;
-    let (refuses, called) = Unsure::new(true);
-    let (work, _) = contained_with(&w, &["http:hooks.example.com"], refuses, Arc::new(AtomicU32::new(0))).await;
+    let (fails, called) = Unsure::new(true);
+    let (work, _) = contained_with(&w, &["http:hooks.example.com"], fails, Arc::new(AtomicU32::new(0))).await;
     let item = w.service.outbox(work.id).await.unwrap().remove(0);
     let choice = || vec![Release { item: item.id, call_hash: item.call_hash.clone() }];
     let first = w.service.release(work.id, choice(), "Luis").await.unwrap();
-    assert_eq!(first[0].state, OutboxState::Failed, "{first:?}");
-    assert!(first[0].said.contains("the server said no"));
+    assert_eq!(first[0].state, OutboxState::Releasing, "{first:?}");
+    assert!(first[0].said.contains("the server said no") && first[0].said.contains("may have gone out"));
     assert!(!first[0].said.contains("abc.def.ghi-secret"), "a secret a tool echoes is not shown: {}", first[0].said);
     let kept = w.service.outbox(work.id).await.unwrap().remove(0);
     assert!(!kept.error.unwrap_or_default().contains("abc.def.ghi-secret"), "nor kept");
     let again = w.service.release(work.id, choice(), "Luis").await.unwrap();
-    assert_eq!(called.load(Ordering::SeqCst), 2, "a failure that is known is tried again: {again:?}");
+    assert_eq!(called.load(Ordering::SeqCst), 1, "not sent again by itself: {again:?}");
+    // The person looked and it did not go: only then can it be sent again.
+    w.service.settle_in_doubt(work.id, item.id, false, "Luis").await.unwrap();
+    let third = w.service.release(work.id, choice(), "Luis").await.unwrap();
+    assert_eq!(called.load(Ordering::SeqCst), 2, "{third:?}");
+}
+
+#[tokio::test]
+async fn a_refusal_before_the_call_is_known_not_to_have_gone_out_and_can_be_sent_again() {
+    let w = world(turns_with_a_message()).await;
+    let (work, _) = contained(&w, &["http:hooks.example.com"]).await;
+    // By the time a person sends it, the tool wants something the queued call does not have: it is refused before it is called.
+    let (strict, called) = Unsure::strict();
+    w.registry.replace(strict).unwrap();
+    let item = w.service.outbox(work.id).await.unwrap().remove(0);
+    let choice = || vec![Release { item: item.id, call_hash: item.call_hash.clone() }];
+    let first = w.service.release(work.id, choice(), "Luis").await.unwrap();
+    assert_eq!(
+        first[0].state,
+        OutboxState::Failed,
+        "the arguments did not match the tool, so nothing was called: {first:?}"
+    );
+    assert_eq!(called.load(Ordering::SeqCst), 0);
+    assert_eq!(w.service.outbox_counts(work.id).await.unwrap(), (1, 0), "it can be sent again");
 }
 
 #[tokio::test]
