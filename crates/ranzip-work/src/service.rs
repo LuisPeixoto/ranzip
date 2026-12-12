@@ -505,9 +505,21 @@ impl WorkService {
     /// recorded as an approval decided by `agent:<name>@<run>` becomes one decision of the work, once. The approvals stay the proof; this
     /// is what the person reads at the end.
     async fn record_superiors(&self, id: WorkId, round_run: &ranzip_core::Execution, round: u32) {
-        let Ok(all) = self.engine.tree(&self.tenant, round_run.id).await else { return };
+        let all = match self.engine.tree(&self.tenant, round_run.id).await {
+            Ok(all) => all,
+            Err(why) => {
+                tracing::warn!(work = %id, %why, "could not read the runs of the round to record what superiors gave");
+                return;
+            }
+        };
         for member in all {
-            let Ok(detail) = self.engine.detail(&self.tenant, member.id).await else { continue };
+            let detail = match self.engine.detail(&self.tenant, member.id).await {
+                Ok(detail) => detail,
+                Err(why) => {
+                    tracing::warn!(work = %id, run = %member.id, %why, "could not read a run to record what superiors gave");
+                    continue;
+                }
+            };
             let who = detail.execution.agent.as_ref().map(|a| a.slug.as_str().to_string());
             for approval in detail.approvals.iter().filter(|a| {
                 a.tool == ranzip_core::access_request::TOOL
@@ -516,13 +528,19 @@ impl WorkService {
                         .is_some_and(|by| by.starts_with(ranzip_core::access_request::DECIDER_PREFIX))
             }) {
                 let key = approval.id.to_string();
-                let Ok(work) = self.get(id).await else { return };
+                let work = match self.get(id).await {
+                    Ok(work) => work,
+                    Err(why) => {
+                        tracing::warn!(work = %id, %why, "could not read the work to record what superiors gave");
+                        return;
+                    }
+                };
                 if work.judgement(&key).is_some() {
                     continue;
                 }
                 let by = approval.decided_by.clone().unwrap_or_default();
-                let asked = approval.arguments["access"][0].as_str().unwrap_or_default().to_string();
-                let why = approval.note.clone().unwrap_or_default();
+                let asked = approval.arguments["access"][0].as_str().unwrap_or("an access").to_string();
+                let why = approval.note.clone().unwrap_or_else(|| "the request was inside what the work holds".into());
                 let reason = format!(
                     "{} gave {asked}: {why}",
                     by.trim_start_matches(ranzip_core::access_request::DECIDER_PREFIX)
@@ -537,12 +555,17 @@ impl WorkService {
                     reason: reason.clone(),
                     at: now,
                 };
-                let _ = self
+                // The journal says it only when it was kept; a decision that could not be kept is tried again with the next round.
+                if let Err(why) = self
                     .update(id, |w| {
                         w.record_judgement(record.clone(), 0, now);
                         Ok(())
                     })
-                    .await;
+                    .await
+                {
+                    tracing::warn!(work = %id, approval = %approval.id, %why, "could not record what a superior gave");
+                    continue;
+                }
                 let name = who.as_deref().unwrap_or("an agent");
                 self.note(id, WorkEventKind::Problem, &format!("A superior gave {name} access, by rule: {reason}"))
                     .await;
