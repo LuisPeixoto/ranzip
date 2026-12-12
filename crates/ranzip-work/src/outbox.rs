@@ -150,7 +150,7 @@ impl WorkService {
         *self.runner.lock() = runner;
     }
 
-    fn outbox_store(&self) -> Result<Arc<dyn ranzip_core::OutboxStore>> {
+    pub(crate) fn outbox_store(&self) -> Result<Arc<dyn ranzip_core::OutboxStore>> {
         self.outbox.lock().clone().ok_or_else(|| Error::InvalidInput("This program keeps no outbox.".into()))
     }
 
