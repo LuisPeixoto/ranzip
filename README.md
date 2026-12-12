@@ -71,9 +71,9 @@ everything. It is not tied to one model or provider, and the core does not know 
 - **Say what you want; approve what it does.** The [assistant](docs/assistant.md) reads your agents, teams, workflows, projects and runs, and when something has to change it
   writes a **plan** you read first: what it makes, what it reuses, what it cannot do and what will still ask you. It has no tool that writes; only you approve a plan, and deleting,
   widening access, connecting, spending and unattended triggers each ask again. From the app (⌘J on any screen), `ranzip assistant` or over MCP.
-- **Hand over a goal; check what comes back.** [Work](docs/work.md) is done by agents in rounds, on a copy of your repository, inside an envelope you approve once: money, time, agents and
-  the commands they may run without asking. Commands run in the operating system's sandbox with the network off, the proof that tests passed is read from what ran, and you take a branch to review.
-  Pushing, pull requests, messages, deleting and fetching dependencies always ask. Close the app and continue later; from the app, `ranzip work` or over MCP.
+- **Hand over a goal; check what comes back.** [Work](docs/work.md) is done by agents in rounds, on a copy of your repository, inside an envelope you approve once: money, time, agents, who may use what, and what may wait to be sent. **Nothing interrupts it.** Any command runs in the copy and the operating system's sandbox with the network off,
+  agents above approve what the ones below need, and every refusal says what to do instead; what would leave your computer (a push, a pull request, a message) waits in an **outbox**. At the end you see what changed and what waits, and one confirmation
+  delivers the branch and sends what you chose, from the app. Where the system cannot confine commands (Windows today) they still ask. Close the app and continue later; from the app, `ranzip work` or over MCP.
 - **In your language.** The app follows your system's language and speaks English, [Português (Brasil), Español and 简体中文](docs/translating.md), with dates, numbers and money written the way your language writes them. A native speaker's corrections are welcome.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
 - **Bounded.** Iterations, tool calls, tokens, cost, time, output size: every limit is explicit and fails with a clear reason.

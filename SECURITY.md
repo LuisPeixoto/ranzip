@@ -59,6 +59,13 @@ These notes grow with each feature that handles data, files, network or permissi
   Questions and widening are answered only by a person, bound to a fingerprint, never through a tool, MCP or a plan step; what a model wrote into the record is shown on one line and is
   never part of the prompt as if it were a section of its own. Lessons a model proposes wait in memory, used nowhere until a person approves them. On Windows the confinement cannot limit files or the
   network, so a command always asks; the limits that remain are listed in the ADRs and tracked in issues.
+- **A work can run without questions, and what leaves the computer waits for a person** ([ADR-0103](docs/adr/0103-permissions-without-interruption.md), with its security review; Windows: [ADR-0104](docs/adr/0104-isolating-commands-on-windows.md)).
+  In a `contained` work any command runs, but only where the operating system's confinement is *seen to work* (it is tried once per process, never assumed from the system's name); elsewhere commands ask. A call to a tool that would
+  send, publish, post, pay or delete outside the copy is stored exactly as asked, bound to the SHA-256 of the call, and never run by an agent: only a person releases it, from the desktop app or at a terminal, once (the state moves in one
+  conditional step; one found being sent after a crash is "may have gone out" and is never resent by itself). The standing refusals, the envelope's outbox and the tool's own check of its target are read again at release; a call whose arguments
+  hold a secret is refused, never kept. A ceiling a person sets once bounds every envelope and only a person changes it. An agent above may give an agent below an access it holds (by rule, recorded, never to itself, never outside the
+  envelope or the copy, never a send or `exec:fetch`), and the engine refuses any outside answer that signs as an agent. Undoing a delivery removes the new branch only while it is still the delivered commit. A command can still read what the copy
+  holds, a secret committed there included; the network being off is what keeps it from leaving.
 - **A drafted agent is built by the code, not by the model** ([ADR-0087](docs/adr/0087-drafting-an-agent.md)): from a closed list
   that can read, run sandboxed Python, use MCP servers that are on and reach websites the person named; never trusted, never a write.
   The description leaves for the chosen model after redaction, and nothing is saved until a person creates the agent.
