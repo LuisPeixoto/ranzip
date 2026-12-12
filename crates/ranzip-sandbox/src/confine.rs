@@ -81,9 +81,43 @@ pub struct Enforced {
 }
 
 /// What native confinement enforces on this computer.
+///
+/// The answer comes from trying the confinement once, not from the operating system's name: a Linux kernel without Landlock, a macOS
+/// whose `sandbox-exec` is gone or that is already inside a sandbox, and Windows all answer "nothing is kept", and a command there
+/// is never run on the strength of "it can only touch its copy".
 pub fn enforced() -> Enforced {
-    let files = cfg!(any(target_os = "macos", target_os = "linux"));
-    Enforced { files, network: files, credentials: files, processes: true }
+    static PROBE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    enforced_with(*PROBE.get_or_init(probe))
+}
+
+/// What confinement enforces when the probe found it `available`. Split from [`enforced`] so a test can ask about a system that
+/// cannot confine without being on one.
+pub fn enforced_with(available: bool) -> Enforced {
+    Enforced { files: available, network: available, credentials: available, processes: true }
+}
+
+/// Whether this system really confines a process: it starts one under the same kind of rules a command gets and sees it run.
+fn probe() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let launcher = Path::new("/usr/bin/sandbox-exec");
+        launcher.is_file()
+            && std::process::Command::new(launcher)
+                .args(["-p", "(version 1)(allow default)(deny network*)", "/usr/bin/true"])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        platform::kernel_can_confine()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        false
+    }
 }
 
 fn real(path: &Path) -> PathBuf {
@@ -443,6 +477,15 @@ mod platform {
         "/run", "/nix", "/snap",
     ];
 
+    /// Whether the kernel enforces Landlock at all (the first version is enough for the ruleset a command gets).
+    pub(super) fn kernel_can_confine() -> bool {
+        Ruleset::default()
+            .set_compatibility(CompatLevel::HardRequirement)
+            .handle_access(AccessFs::from_all(ABI::V1))
+            .and_then(|ruleset| ruleset.create())
+            .is_ok()
+    }
+
     fn unsupported(what: &str) -> ConfineError {
         ConfineError(format!("this Linux cannot confine the server ({what}). Turn its sandbox off if you trust it."))
     }
@@ -680,5 +723,26 @@ mod own_folders {
         assert!(native.refuse_mounts().is_err());
         // The native sandbox of Linux refuses their sockets instead.
         assert!(native.refuse_exposed().is_ok());
+    }
+}
+
+#[cfg(test)]
+mod probe_tests {
+    use super::*;
+
+    #[test]
+    fn a_system_that_cannot_confine_promises_nothing_about_files_or_the_network() {
+        let none = enforced_with(false);
+        assert!(!none.files && !none.network && !none.credentials, "{none:?}");
+        let all = enforced_with(true);
+        assert!(all.files && all.network && all.credentials, "{all:?}");
+    }
+
+    #[test]
+    fn the_probe_answers_the_same_every_time_and_never_promises_on_windows() {
+        assert_eq!(enforced(), enforced());
+        if cfg!(windows) {
+            assert!(!enforced().files, "Windows has a job object only");
+        }
     }
 }
