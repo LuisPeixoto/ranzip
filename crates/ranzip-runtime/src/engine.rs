@@ -79,6 +79,8 @@ pub(crate) struct Inner {
     pub model: Arc<dyn ModelGateway>,
     pub tools: Arc<dyn ToolRegistry>,
     pub arrivals: Option<Arc<dyn ranzip_core::ToolArrivals>>,
+    /// Where a call that waits for the person to send it is kept (ADR-0103).
+    pub outbox: Option<Arc<dyn ranzip_core::OutboxSink>>,
     pub policy: Arc<dyn PolicyEngine>,
     pub context: Arc<dyn ContextBuilder>,
     pub calibration: Arc<dyn TokenCalibration>,
@@ -113,6 +115,7 @@ pub struct EngineBuilder {
     model: Arc<dyn ModelGateway>,
     tools: Option<Arc<dyn ToolRegistry>>,
     arrivals: Option<Arc<dyn ranzip_core::ToolArrivals>>,
+    outbox: Option<Arc<dyn ranzip_core::OutboxSink>>,
     policy: Option<Arc<dyn PolicyEngine>>,
     context: Option<Arc<dyn ContextBuilder>>,
     calibration: Option<Arc<dyn TokenCalibration>>,
@@ -133,6 +136,7 @@ impl EngineBuilder {
             model,
             tools: None,
             arrivals: None,
+            outbox: None,
             policy: None,
             context: None,
             calibration: None,
@@ -173,6 +177,12 @@ impl EngineBuilder {
     /// Whoever may still be bringing tools (the MCP servers). A call to a tool that is not registered yet waits for it.
     pub fn arrivals(mut self, arrivals: Arc<dyn ranzip_core::ToolArrivals>) -> Self {
         self.arrivals = Some(arrivals);
+        self
+    }
+
+    /// Where a call that would leave the computer waits for the person to send it. Without one, such a call is refused with the reason.
+    pub fn outbox(mut self, outbox: Arc<dyn ranzip_core::OutboxSink>) -> Self {
+        self.outbox = Some(outbox);
         self
     }
 
@@ -231,6 +241,7 @@ impl EngineBuilder {
             model: self.model,
             tools: self.tools.unwrap_or_else(|| Arc::new(InMemoryToolRegistry::new())),
             arrivals: self.arrivals,
+            outbox: self.outbox,
             policy: self.policy.unwrap_or_else(|| Arc::new(DefaultPolicy::default())),
             context: self.context.unwrap_or_else(|| Arc::new(DefaultContextBuilder::new())),
             calibration: self.calibration.unwrap_or_else(|| Arc::new(NoCalibration)),

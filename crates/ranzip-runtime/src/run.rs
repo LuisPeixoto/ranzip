@@ -1060,6 +1060,7 @@ impl Run {
             (PolicyDecision::Suggest { reason }, _) => {
                 self.settle_failed(&call, reason, EventKind::ToolSuggested, "autonomy").await
             }
+            (PolicyDecision::Queue { reason }, _) => self.queue_outbound(&call, &spec, reason).await,
             (_, Some(approval)) if approval.status == ApprovalStatus::Denied => {
                 let note = approval.note.map(|n| format!(" ({n})")).unwrap_or_default();
                 self.settle_failed(
@@ -1519,6 +1520,86 @@ impl Run {
             &[Trigger::StepFinished]
         };
         self.commit(triggers, events, extras).await
+    }
+
+    /// A call that would leave the computer is not made: it is kept in the outbox of the work exactly as asked, the agent is told so
+    /// (it is a result, not an error, so the agent goes on), and a person sends it at the end if they choose (ADR-0103).
+    async fn queue_outbound(&mut self, call: &ToolCallRequest, spec: &ToolSpec, reason: String) -> Step {
+        let refuse = |why: &str| {
+            format!(
+                "Denied: {}",
+                ranzip_core::refusal(
+                    &format!("{} could not be put in the outbox: {why}", call.tool),
+                    "do the part that stays inside the copy, and say in your answer what a person should send afterwards.",
+                )
+            )
+        };
+        let work = self.exec.request.metadata.get(ranzip_core::delegation::meta::WORK).and_then(|id| id.parse().ok());
+        let (Some(sink), Some(work)) = (self.engine.inner.outbox.clone(), work) else {
+            let message = refuse("this program keeps no outbox for it.");
+            return self.settle_failed(call, message, EventKind::ToolDenied, "policy").await;
+        };
+        // What waits is stored as asked, so it must not hold a secret the agent came across: it is refused instead of kept.
+        if ranzip_core::redact(call.arguments.clone()) != call.arguments {
+            let message = refuse("its arguments hold something that looks like a secret, and secrets are never kept.");
+            return self.settle_failed(call, message, EventKind::ToolDenied, "policy").await;
+        }
+        let tool = self.engine.inner.tools.get(&call.tool);
+        let preview = tool
+            .as_ref()
+            .and_then(|t| t.describe_call(&call.arguments))
+            .unwrap_or_else(|| format!("Call {}", call.tool));
+        let queued = ranzip_core::QueuedItem {
+            tenant: self.exec.tenant.clone(),
+            work,
+            execution: self.exec.id,
+            call_id: call.id.0.clone(),
+            agent: self.exec.agent.as_ref().map(|a| a.slug.as_str().to_string()),
+            tool: call.tool.clone(),
+            arguments: call.arguments.clone(),
+            call_hash: call_hash(&call.tool, &call.arguments),
+            preview: ranzip_core::redact(json!(preview)).as_str().unwrap_or_default().chars().take(300).collect(),
+            at: self.engine.now(),
+        };
+        let item = match sink.queue(queued).await {
+            Ok(item) => item,
+            Err(error) => {
+                let message = refuse(&format!("the outbox could not keep it ({error})."));
+                return self.settle_failed(call, message, EventKind::ToolDenied, "runtime").await;
+            }
+        };
+        let Some(mut done) = self.records.iter().find(|r| r.call_id == call.id).cloned() else {
+            return Err(Stop::Halt(format!("no record for {}", call.id)));
+        };
+        let now = self.engine.now();
+        let result = json!({
+            "queued": true,
+            "item": item.short(),
+            "note": format!(
+                "{} was not done: it leaves the computer, so it waits in the outbox of this work (item {}) and a person sends it, if they choose, when the work is finished. Carry on with the rest of the work.",
+                spec.id,
+                item.short()
+            ),
+        });
+        let text = result.to_string();
+        done.status = ToolCallStatus::Succeeded;
+        done.attempts = 1;
+        done.started_at = Some(now);
+        done.finished_at = Some(now);
+        done.result = Some(result);
+        self.state.transcript.push(Message::tool_result(call.id.clone(), text, false));
+        let event = self.event(
+            EventKind::ToolQueued,
+            json!({
+                "call_id": call.id,
+                "tool": call.tool,
+                "call_hash": item.call_hash,
+                "item": item.id,
+                "summary": item.preview,
+                "reason": reason,
+            }),
+        );
+        self.finish_tool_with(call, done, vec![event], Vec::new()).await
     }
 
     /// The runs above this one, nearest first, as the rule for asking them for access needs them.
