@@ -2387,7 +2387,7 @@ pub struct WorkGoArgs {
 pub struct WorkModeArgs {
     /// The work's id.
     pub id: ranzip_core::WorkId,
-    /// manual, automatic or bypass.
+    /// manual, automatic, bypass or contained.
     pub mode: ranzip_core::PermissionMode,
     #[command(flatten)]
     pub model: ModelArgs,
