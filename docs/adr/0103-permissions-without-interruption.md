@@ -72,6 +72,17 @@ What does not move: the copy, the sandbox, the caps on money, time, rounds, disk
 (`web.read`, `web.search`, registries for `exec.install`) can carry data in a URL: the hosts are a list a person sets and the card shows it. (b) The sandbox is the operating system's: a flaw in it is a flaw here. (c) A person who
 releases an item without reading it sends it: the screen shows the exact call and the CLI asks per item, but a person decides. (d) On a system that cannot confine commands they are not run without asking; this is the only place the questions stay.
 
+Found by the review of this change and **not fixed here**, each stated so nobody relies on more than is there:
+
+- **The crew is where a member starts, not its limit.** `access.request` is bounded by the whole envelope and answered by any agent above that holds the access, so an injected reviewer given `read:*` can ask for `write:src/*` and get it from the coordinator, with no model call and no person. The envelope, the copy and the sandbox still bound it, and every grant is on the record; but a separation of duties between roles is advice, not a wall. Bounding a request by the requester's own crew entry would make it one, at the cost of the "any superior approves" model the person asked for.
+- **A command in the sandbox can see more of the computer than the person's files.** On Linux all of `/proc` is readable (other processes' `environ` and `cmdline`), and on macOS process information is not denied; neither was tested for what it leaks. A secret in the environment of a program of the same user could reach a model as a tool result. Keep secrets out of the environment of the program that runs a work (the keychain is the default) until `/proc` is narrowed to the process itself and process information is denied.
+- **The Linux network filter names families.** `AF_INET`, `AF_INET6` and `AF_PACKET` are refused; others, `AF_VSOCK` on a virtual machine among them, are not.
+- **A person is not forced to look.** A compromised window could call `work_finish` with the hashes `work_outbox` returns; the same trust is placed in the window for approving a plan. The release is a click in this window, not a native dialog.
+- **An MCP server's own claim that a tool only reads is believed** when it is trusted without asking; a work then runs it unattended. The default is to ask, and a contained work refuses what asks.
+- **Members get the outbox tools whatever the crew says**, so a read-only member can queue a send; a person still releases it, shown the exact call.
+- **With no ceiling saved, nothing is held to one** until the first plan saves the ceiling it proposes (twice the envelope). Works start only from a plan, so this is the first work only.
+- **The macOS confinement probe proves that `sandbox-exec` works, not the profile a command gets.** A profile that fails to apply stops the command from running at all, so it fails closed.
+
 ## Not done here (tracked)
 
 - Isolation on Windows ([ADR-0104](0104-isolating-commands-on-windows.md) proposes it).
