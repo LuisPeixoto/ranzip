@@ -204,3 +204,15 @@ async fn what_waits_is_thrown_away_with_the_copy_of_a_work_that_is_discarded() {
     assert!(said[0].said.contains("already discarded"), "{said:?}");
     assert_eq!(sent.load(Ordering::SeqCst), 0);
 }
+
+#[tokio::test]
+async fn no_tool_an_agent_or_a_client_can_call_sends_what_the_outbox_holds() {
+    let w = world(vec![]).await;
+    for spec in ToolRegistry::list(&*w.registry) {
+        let id = spec.id.to_ascii_lowercase();
+        assert!(
+            !id.contains("outbox") && !id.contains("release") && !id.contains("send_item"),
+            "{id} could send what waits: only a person's screen or terminal may"
+        );
+    }
+}

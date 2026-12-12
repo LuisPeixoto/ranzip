@@ -2316,6 +2316,47 @@ pub enum WorkCommand {
     Deliver(WorkIdArg),
     /// Delete the copy of the repository and what a build made there. Needs you at a terminal.
     Discard(WorkIdArg),
+    /// What the agents asked to send but did not: pushes, pull requests, messages, calls to a web address. Looking is free; sending needs you at a terminal.
+    #[command(subcommand)]
+    Outbox(WorkOutboxCommand),
+}
+
+/// What `ranzip work outbox` does.
+#[derive(Debug, Subcommand)]
+pub enum WorkOutboxCommand {
+    /// List what waits, with what each would do.
+    List(WorkIdArg),
+    /// Send what you choose, after reading each. Needs you at a terminal. Nothing is sent that you did not read here.
+    Send(WorkOutboxPick),
+    /// Throw away what you choose. Needs you at a terminal.
+    Discard(WorkOutboxPick),
+    /// Say whether an item that was being sent when the program stopped had gone out. Needs you at a terminal.
+    Doubt(WorkOutboxDoubt),
+}
+
+/// Which items of an outbox.
+#[derive(Debug, Args)]
+pub struct WorkOutboxPick {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// The items, by the first characters of their id (`work outbox list` shows them). Several may be given.
+    #[arg(long = "item")]
+    pub items: Vec<String>,
+    /// Every item that is still waiting.
+    #[arg(long, conflicts_with = "items")]
+    pub all: bool,
+}
+
+/// An item that may or may not have gone out.
+#[derive(Debug, Args)]
+pub struct WorkOutboxDoubt {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// The item, by the first characters of its id.
+    pub item: String,
+    /// It had gone out. Without this it is taken as not sent, and can be sent again.
+    #[arg(long)]
+    pub sent: bool,
 }
 
 /// A piece of work.

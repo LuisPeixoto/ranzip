@@ -192,6 +192,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             app.shutdown().await;
             Ok(Exit::Done)
         }
+        WorkCommand::Outbox(command) => crate::outbox::outbox(home, tenant, printer, command).await,
         WorkCommand::Discard(arg) => {
             require_person("Discarding the copy deletes files, so it needs you at a terminal.")?;
             let app = open_engine(home, &tenant, &ModelArgs::default_demo())?;

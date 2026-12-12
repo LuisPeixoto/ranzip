@@ -242,3 +242,56 @@ fn the_ceiling_is_shown_to_anyone_and_changed_only_by_a_person_at_a_terminal() {
     let still = z.run(&["--json", "allowance", "show"]);
     assert_eq!(text(&still.stdout).trim(), "null", "nothing was saved");
 }
+
+#[test]
+fn the_outbox_is_read_by_anyone_and_sent_thrown_away_or_settled_only_by_a_person_at_a_terminal() {
+    use ranzip_core::{OutboxSink, QueuedItem};
+    let z = Ranzip::new();
+    let (id, _) = z.seed();
+    let empty = z.run(&["work", "outbox", "list", &id.to_string()]);
+    assert_eq!(code(&empty), 0, "{}", said(&empty));
+    assert!(text(&empty.stderr).contains("Nothing waits"), "{}", said(&empty));
+
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let item = runtime.block_on(async {
+        let store = ranzip_store::SqliteOutboxStore::open(&database_path(&z.home())).unwrap();
+        store
+            .queue(QueuedItem {
+                tenant: TenantId::local(),
+                work: id,
+                execution: ranzip_core::ExecutionId::new(),
+                call_id: "c1".into(),
+                agent: Some("coder".into()),
+                tool: "git.push".into(),
+                arguments: serde_json::json!({"remote": "origin", "branch": "feat/a"}),
+                call_hash: "hash".into(),
+                preview: "Push feat/a to origin\u{1b}[2J".into(),
+                at: Timestamp(9),
+            })
+            .await
+            .unwrap()
+    });
+    let listed = z.run(&["work", "outbox", "list", &id.to_string()]);
+    let shown = said(&listed);
+    assert!(shown.contains(&item.short()) && shown.contains("Push feat/a to origin"), "{shown}");
+    assert!(!shown.contains('\u{1b}'), "what an agent wrote cannot move the terminal: {shown:?}");
+    let all = z.run(&["--json", "work", "outbox", "list", &id.to_string()]);
+    let parsed: Value = serde_json::from_str(text(&all.stdout).trim()).unwrap();
+    assert_eq!(parsed[0]["state"], "pending");
+
+    let short = item.short();
+    for args in [
+        vec!["work", "outbox", "send", &id.to_string(), "--all"],
+        vec!["work", "outbox", "send", &id.to_string(), "--item", &short],
+        vec!["work", "outbox", "discard", &id.to_string(), "--all"],
+        vec!["work", "outbox", "doubt", &id.to_string(), &short, "--sent"],
+    ] {
+        let refused = z.run(&args);
+        assert_eq!(code(&refused), 1, "{args:?}: {}", said(&refused));
+        assert!(text(&refused.stderr).contains("person"), "{args:?}: {}", said(&refused));
+    }
+    // Nothing moved.
+    let after = z.run(&["--json", "work", "outbox", "list", &id.to_string()]);
+    let parsed: Value = serde_json::from_str(text(&after.stdout).trim()).unwrap();
+    assert_eq!(parsed[0]["state"], "pending");
+}

@@ -13,6 +13,7 @@ mod follow;
 mod integrations;
 mod mcp_serve;
 mod memory;
+mod outbox;
 mod projects;
 mod provider_connect;
 mod providers;
