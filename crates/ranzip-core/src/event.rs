@@ -54,6 +54,7 @@ event_kinds! {
     ToolDenied => "execution.tool.denied",
     ToolUnattended => "execution.tool.unattended",
     ToolSuggested => "execution.tool.suggested",
+    ToolQueued => "execution.tool.queued",
     ToolStarted => "execution.tool.started",
     ToolCompleted => "execution.tool.completed",
     ToolFailed => "execution.tool.failed",

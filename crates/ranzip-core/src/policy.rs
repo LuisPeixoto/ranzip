@@ -47,6 +47,13 @@ pub enum PolicyDecision {
         /// A sentence about why.
         reason: String,
     },
+    /// Do not run it now, and do not stop: keep it in the work's outbox exactly as asked, and tell the agent so. A person reads the
+    /// outbox at the end and sends what they choose (ADR-0103). Only a work that runs contained gets this, for a call that would leave
+    /// the computer.
+    Queue {
+        /// A sentence about why.
+        reason: String,
+    },
     /// Suspend until a person decides.
     RequireApproval {
         /// A sentence about why.

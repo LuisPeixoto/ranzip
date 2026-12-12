@@ -155,6 +155,10 @@ uuid_id!(
     ApprovalId
 );
 uuid_id!(
+    /// Identifies one thing waiting in the outbox of a piece of work.
+    OutboxId
+);
+uuid_id!(
     /// Identifies one long-term memory item.
     MemoryId
 );

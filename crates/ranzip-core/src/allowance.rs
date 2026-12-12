@@ -178,6 +178,15 @@ impl Allowance {
                 );
             }
         }
+        for entry in &envelope.outbox {
+            let kind = crate::envelope::outbox_kind(entry).unwrap_or("?");
+            if !self.outbox.iter().any(|k| k == kind) && seen.insert(format!("outbox:{kind}")) {
+                push(
+                    "outbox",
+                    format!("The work may queue “{kind}” actions for you to send, which your ceiling does not allow."),
+                );
+            }
+        }
         for host in &envelope.hosts {
             let host = host.to_ascii_lowercase();
             if !self.hosts.iter().any(|h| h.eq_ignore_ascii_case(&host)) {
