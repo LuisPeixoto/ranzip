@@ -454,8 +454,11 @@ fn money(micros: u64) -> String {
 
 fn envelope_text(e: &Envelope) -> String {
     let list = |items: &[String]| if items.is_empty() { "none".to_string() } else { items.join(", ") };
+    let contained = e.permissions == ranzip_core::PermissionMode::Contained;
     let commands: Vec<String> = e.commands.iter().map(|c| c.join(" ")).collect();
-    format!(
+    // Where commands are not asked about the card says so: "none" reads as "every command asks", which is the opposite.
+    let commands = if contained { "any, inside the copy (isolated, no network)".to_string() } else { list(&commands) };
+    let mut out = format!(
         "  money {} · {} min · {} rounds · {} agents at once · {} MB\n  permissions: {}\n  agents: {}\n  access: {}\n  commands: {}\n  web hosts: {}\n",
         money(e.max_cost_micros),
         e.max_active_minutes,
@@ -465,9 +468,13 @@ fn envelope_text(e: &Envelope) -> String {
         e.permissions.as_str(),
         list(&e.agents),
         list(&e.access),
-        list(&commands),
+        commands,
         list(&e.hosts)
-    )
+    );
+    if contained {
+        out.push_str(&format!("  outbox (waits for you): {}\n", list(&e.outbox)));
+    }
+    out
 }
 
 /// A piece of work, to read. What models and people wrote is shown on one line each, without control characters.
