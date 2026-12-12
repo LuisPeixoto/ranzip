@@ -254,8 +254,11 @@ impl Sim {
                     return Err(no(refusal));
                 }
                 // With no ceiling saved, the plan carries the one it proposes: the approval of the plan saves it. Never the model's words.
-                *allowance =
-                    platform.work.allowance().is_none().then(|| ranzip_core::Allowance::proposed_for(envelope));
+                *allowance = platform
+                    .work
+                    .allowance()
+                    .is_none()
+                    .then(|| Box::new(ranzip_core::Allowance::proposed_for(envelope)));
                 Ok(Known::default())
             }
             Operation::ExtendWork { envelope, work, .. } => {
