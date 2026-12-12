@@ -242,6 +242,21 @@ impl WorkService {
         Ok(done)
     }
 
+    /// Refuse, before anything is written, an item that is not this work's: a person's word about an item counts only through the
+    /// work it belongs to.
+    async fn owned_by(
+        store: &Arc<dyn ranzip_core::OutboxStore>,
+        tenant: &TenantId,
+        work: WorkId,
+        item: OutboxId,
+    ) -> Result<()> {
+        match store.item(tenant, item).await? {
+            Some(found) if found.work == work => Ok(()),
+            Some(_) => Err(Error::InvalidInput("This item belongs to another work.".into())),
+            None => Err(Error::InvalidInput("There is no such item.".into())),
+        }
+    }
+
     /// Throw away everything that still waits, when the copy it came from is gone.
     pub(crate) async fn discard_open_items(&self, id: WorkId) {
         let Ok(store) = self.outbox_store() else { return };
@@ -273,6 +288,7 @@ impl WorkService {
         }
         self.get(id).await?;
         let store = self.outbox_store()?;
+        Self::owned_by(&store, self.tenant(), id, item).await?;
         let at = self.now();
         let kept = store
             .transition(
@@ -289,9 +305,6 @@ impl WorkService {
             .ok_or_else(|| {
                 Error::InvalidInput("This item is not waiting any more, so it cannot be thrown away.".into())
             })?;
-        if kept.work != id {
-            return Err(Error::InvalidInput("This item belongs to another work.".into()));
-        }
         self.note(id, WorkEventKind::Note, &format!("{by} discarded {}.", kept.preview)).await;
         Ok(kept)
     }
@@ -304,6 +317,7 @@ impl WorkService {
         }
         self.get(id).await?;
         let store = self.outbox_store()?;
+        Self::owned_by(&store, self.tenant(), id, item).await?;
         let (to, note) = if was_sent {
             (OutboxState::Sent, Some("The person said it had gone out.".to_string()))
         } else {
@@ -314,9 +328,6 @@ impl WorkService {
             .transition(self.tenant(), item, &[OutboxState::Releasing], to, by, self.now(), result, error)
             .await?
             .ok_or_else(|| Error::InvalidInput("This item was not in doubt.".into()))?;
-        if kept.work != id {
-            return Err(Error::InvalidInput("This item belongs to another work.".into()));
-        }
         self.note(
             id,
             WorkEventKind::Note,
