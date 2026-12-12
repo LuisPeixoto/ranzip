@@ -53,3 +53,27 @@ async fn a_work_inside_the_ceiling_is_made_and_a_change_that_goes_past_it_is_ref
     tighter.max_rounds = 2;
     assert!(w.service.extend(work.id, tighter, "Luis").await.is_ok(), "the excess was already there");
 }
+
+#[tokio::test]
+async fn a_work_that_is_over_a_lowered_ceiling_can_be_lowered_but_not_raised() {
+    let w = world(vec![]).await;
+    w.service.set_app_settings(Some(ceiling(Some(Allowance::default()))));
+    let work = w.service.create(request(&w)).await.unwrap();
+    // The person lowers the ceiling to well under what the work was allowed.
+    let low = (work.envelope.max_cost_micros / 5).max(1);
+    w.service.set_app_settings(Some(ceiling(Some(Allowance { max_cost_micros: low, ..Allowance::default() }))));
+
+    // Still over the ceiling, but less than before: the person is bringing it down, which must go through.
+    let mut lowered = work.envelope.clone();
+    lowered.max_cost_micros -= 1_000_000; // the sentence about it changes, the excess is smaller
+    assert!(
+        w.service.extend(work.id, lowered, "Luis").await.is_ok(),
+        "a change that moves toward the ceiling is not refused for what was already over it"
+    );
+    // Raising it again is refused: that adds to the excess.
+    let current = w.service.get(work.id).await.unwrap().envelope;
+    let mut raised = current.clone();
+    raised.max_cost_micros += 1;
+    let refused = w.service.extend(work.id, raised, "Luis").await.expect_err("it adds to what is over");
+    assert!(refused.to_string().contains("may cost"), "{refused}");
+}
