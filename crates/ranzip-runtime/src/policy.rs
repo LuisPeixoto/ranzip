@@ -92,7 +92,7 @@ fn strictness(decision: &PolicyDecision) -> u8 {
     match decision {
         PolicyDecision::Allow => 0,
         PolicyDecision::AllowUnattended { .. } => 1,
-        PolicyDecision::RequireApproval { .. } => 2,
+        PolicyDecision::RequireApproval { .. } | PolicyDecision::Queue { .. } => 2,
         PolicyDecision::Suggest { .. } => 3,
         PolicyDecision::Deny { .. } => 4,
     }
@@ -276,8 +276,48 @@ impl PolicyEngine for DefaultPolicy {
     fn evaluate_tool_call(&self, request: &PolicyRequest<'_>) -> PolicyDecision {
         let tool = request.tool;
 
-        if let Some(reason) = self.standing_denial(tool, &request.execution.grants) {
-            return deny(reason);
+        // A contained work (ADR-0103) holds what leaves the computer in its outbox, for the targets its envelope names. The runs hold
+        // only the right to use such a tool; what it may reach is what the envelope's outbox says, added here and nowhere else.
+        let contained = request
+            .execution
+            .envelope
+            .as_ref()
+            .filter(|e| e.permissions == PermissionMode::Contained && ranzip_core::outbound(tool));
+        let outbound_grants = contained.map(|e| {
+            // The right to use the tool is the run's own, never the outbox's: a tool the run was not given cannot be queued.
+            e.outbox_grants().map(|outbox| {
+                outbox
+                    .iter()
+                    .filter(|p| p.action != ranzip_core::Action::UseTool)
+                    .fold(request.execution.grants.clone(), |all, p| all.with(p.clone()))
+            })
+        });
+        let standing = match &outbound_grants {
+            Some(Ok(all)) => self.standing_denial(tool, all),
+            Some(Err(why)) => Some(format!("The outbox of this work cannot be read ({why}).")),
+            None => self.standing_denial(tool, &request.execution.grants),
+        };
+        // A target in the arguments (the branch, the address, the channel) must be one the outbox names: the agent hears it now.
+        let standing = standing.or_else(|| {
+            let (Some(Ok(all)), Some(any)) =
+                (&outbound_grants, ranzip_core::outbox::target_of(&tool.id, request.arguments))
+            else {
+                return None;
+            };
+            let named = contained.and_then(|e| e.outbox_grants().ok()).unwrap_or_else(Grants::none);
+            let _ = all;
+            (!any.iter().any(|p| named.allows(p)))
+                .then(|| "the outbox of this work does not name where it goes.".to_string())
+        });
+        if let Some(reason) = standing {
+            return if contained.is_some() {
+                deny(ranzip_core::refusal(
+                    &format!("{} is not something this work may send: {reason}", tool.id),
+                    "do the part that stays inside the copy, and say in your answer what a person should send afterwards so it can be added to the outbox.",
+                ))
+            } else {
+                deny(reason)
+            };
         }
         let rule_asks = self.policy.rules.iter().find(|r| r.effect == Effect::RequireApproval && r.matches(&tool.id));
         let covered = request.execution.envelope.as_ref().is_some_and(|e| e.covers_call(&tool.id, request.arguments));
@@ -308,6 +348,22 @@ impl PolicyEngine for DefaultPolicy {
         // what it always asks, a worker's list. What the grants refuse was refused above, whatever the mode.
         let mode = request.execution.envelope.as_ref().map(|e| e.permissions);
         match (decision, mode) {
+            // Contained: nothing that leaves the computer runs, whatever the agent's level says. It waits in the outbox, unless a person
+            // chose to be asked about it (an explicit rule, the agent's own list, the worker's): that stays a question.
+            (decision, Some(PermissionMode::Contained)) if contained.is_some() => match decision {
+                PolicyDecision::Deny { .. } | PolicyDecision::Suggest { .. } => decision,
+                PolicyDecision::RequireApproval { reason }
+                    if rule_asks.is_some() || !ranzip_core::default_hold_reasons(&tool.id).contains(&reason) =>
+                {
+                    PolicyDecision::RequireApproval { reason }
+                }
+                _ => PolicyDecision::Queue {
+                    reason: format!(
+                        "{} leaves the computer, so it waits in the outbox of this work until a person sends it.",
+                        tool.id
+                    ),
+                },
+            },
             (PolicyDecision::RequireApproval { reason }, Some(PermissionMode::Bypass)) => {
                 if ranzip_core::never_unattended(&tool.id) {
                     deny(format!(
@@ -555,6 +611,8 @@ mod tests {
         /// Refused at once: the work asks nobody and the tool is one only a person may approve.
         Refused,
         Suggest,
+        /// Kept in the outbox of the work for a person to send.
+        Queued,
     }
 
     fn kind(decision: PolicyDecision) -> Kind {
@@ -563,6 +621,7 @@ mod tests {
             PolicyDecision::AllowUnattended { .. } => Kind::Unattended,
             PolicyDecision::RequireApproval { .. } => Kind::Ask,
             PolicyDecision::Suggest { .. } => Kind::Suggest,
+            PolicyDecision::Queue { .. } => Kind::Queued,
             PolicyDecision::Deny { reason }
                 if reason.contains("asks nobody") || reason.contains("runs without questions") =>
             {
@@ -1278,21 +1337,101 @@ mod tests {
         assert_eq!(kind(decide_with(&policy, &in_mode(PermissionMode::Contained), &unconfined, &arguments)), Kind::Ask);
     }
 
+    /// A tool that leaves the computer, as `git.push` does: it needs the right to push to the branch the call names.
+    fn push_tool() -> ToolSpec {
+        let mut spec = asks_by_itself();
+        spec.id = "git.push".into();
+        spec.annotations =
+            ToolAnnotations { read_only: false, destructive: false, idempotent: false, open_world: true };
+        spec
+    }
+
+    fn push_to(branch: &str) -> Value {
+        json!({"remote": "origin", "branch": branch, "commit": "0".repeat(40)})
+    }
+
+    /// A contained work whose runs hold the right to use `git.push` and whose outbox names `outbox`.
+    fn with_outbox(outbox: &[&str]) -> Execution {
+        let mut exec = in_mode(PermissionMode::Contained);
+        exec.grants = exec.grants.clone().with(Permission::use_tool("git.push"));
+        exec.envelope.as_mut().unwrap().outbox = outbox.iter().map(|e| e.to_string()).collect();
+        exec
+    }
+
     #[test]
-    fn contained_refuses_what_leaves_the_computer_and_says_what_to_do_instead() {
+    fn contained_queues_what_leaves_the_computer_only_for_the_targets_the_outbox_names() {
         let policy = DefaultPolicy::default();
-        for id in [
-            "git.push",
-            "http.request",
-            "webhook.send",
-            "db.execute",
-            "github.create_pull_request",
-            "slack.send_message",
-            "mcp.files.write_file",
-            "memory.remember",
-            "tasks.move",
-            "something.new",
-        ] {
+        let queued = decide_with(&policy, &with_outbox(&["git-push:origin/feat/*"]), &push_tool(), &push_to("feat/a"));
+        let PolicyDecision::Queue { reason } = queued else {
+            panic!("a push to a branch the outbox names waits in it: {queued:?}");
+        };
+        assert!(reason.contains("outbox"), "{reason}");
+        // The same call for a branch it does not name, with no outbox at all, or for an outbox of another kind: refused, with what to do.
+        for outbox in [&["git-push:origin/main"][..], &[], &["chat:slack:#releases:write"]] {
+            let PolicyDecision::Deny { reason } =
+                decide_with(&policy, &with_outbox(outbox), &push_tool(), &push_to("feat/a"))
+            else {
+                panic!("{outbox:?}: a target the outbox does not name is refused");
+            };
+            assert!(reason.contains(ranzip_core::INSTEAD), "{outbox:?}: {reason}");
+            assert!(reason.contains("git.push"), "{reason}");
+        }
+        // Outside a contained work a push asks, as it always did.
+        let mut manual = with_outbox(&["git-push:origin/feat/*"]);
+        manual.envelope.as_mut().unwrap().permissions = PermissionMode::Manual;
+        assert_eq!(kind(decide_with(&policy, &manual, &push_tool(), &push_to("feat/a"))), Kind::Ask);
+    }
+
+    #[test]
+    fn contained_never_lets_an_outgoing_call_run_whatever_the_level_of_the_agent_and_keeps_what_a_person_chose() {
+        let policy = DefaultPolicy::default();
+        let mut trusted = with_outbox(&["git-push:origin/feat/*"]);
+        trusted.agent.as_mut().unwrap().permissions.as_mut().unwrap().level = PermissionLevel::Trusted;
+        assert_eq!(
+            kind(decide_with(&policy, &trusted, &push_tool(), &push_to("feat/a"))),
+            Kind::Queued,
+            "trusted does not send"
+        );
+        let mut allowed = with_outbox(&["git-push:origin/feat/*"]);
+        allowed.agent.as_mut().unwrap().permissions.as_mut().unwrap().always_allow = vec!["git.push".into()];
+        assert_eq!(
+            kind(decide_with(&policy, &allowed, &push_tool(), &push_to("feat/a"))),
+            Kind::Queued,
+            "always_allow does not send either"
+        );
+        // A person's own rule, or the agent's own list, stays a question, and a refusal stays a refusal.
+        let ruled = DefaultPolicy::new(Policy {
+            rules: vec![Rule { tool: "git.push".into(), effect: Effect::RequireApproval, reason: None }],
+            ..Policy::default()
+        });
+        assert_eq!(
+            kind(decide_with(&ruled, &with_outbox(&["git-push:origin/feat/*"]), &push_tool(), &push_to("feat/a"))),
+            Kind::Ask
+        );
+        let mut listed = with_outbox(&["git-push:origin/feat/*"]);
+        listed.agent.as_mut().unwrap().permissions.as_mut().unwrap().always_ask = vec!["git.push".into()];
+        assert_eq!(kind(decide_with(&policy, &listed, &push_tool(), &push_to("feat/a"))), Kind::Ask);
+        let mut off = with_outbox(&["git-push:origin/feat/*"]);
+        off.agent.as_mut().unwrap().permissions.as_mut().unwrap().never = vec!["git.push".into()];
+        assert!(matches!(decide_with(&policy, &off, &push_tool(), &push_to("feat/a")), PolicyDecision::Deny { .. }));
+        let mut suggests = with_outbox(&["git-push:origin/feat/*"]);
+        suggests.agent.as_mut().unwrap().permissions.as_mut().unwrap().level = PermissionLevel::Suggest;
+        assert_eq!(kind(decide_with(&policy, &suggests, &push_tool(), &push_to("feat/a"))), Kind::Suggest);
+        // The right to use the tool is not enough without the outbox, and an outbox is not enough without the right to use the tool.
+        let mut no_right = with_outbox(&["git-push:origin/feat/*"]);
+        no_right.grants = full_grants();
+        assert!(matches!(
+            decide_with(&policy, &no_right, &push_tool(), &push_to("feat/a")),
+            PolicyDecision::Deny { .. }
+        ));
+    }
+
+    #[test]
+    fn contained_refuses_what_is_neither_in_the_copy_nor_an_outgoing_call_and_says_what_to_do_instead() {
+        let policy = DefaultPolicy::default();
+        // `tasks.move` and `memory.remember` carry a family's name but stay in Ranzip's records, and `exec.fetch` is how packages come in:
+        // none of them is something to send, and none runs unattended in a contained work.
+        for id in ["memory.remember", "tasks.move", "something.new"] {
             let mut tool = asks_by_itself();
             tool.id = id.into();
             let PolicyDecision::Deny { reason } = decide(&policy, &in_mode(PermissionMode::Contained), &tool) else {
