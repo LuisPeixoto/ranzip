@@ -423,7 +423,7 @@ The guide is [autonomous engineering](autonomous-engineering.md) and the report 
 - Agents that can syntax-check a script, and a browser inside the work.
 - More than one application, more than one provider, Windows and Linux for the run.
 
-## Phase 23 — Permissions without interruption · v0.23.0
+## ✅ Phase 23 — Permissions without interruption · v0.23.0
 
 A work is approved once and then runs without asking: the boundary is *where* an agent acts, not *what text* it types. In the SupportHub run of Phase 22 the visible journal held 31 decisions, 30 approved, and in 27 of them the command only read.
 The goal: **one approval at the start, no interruption during the task and at most one confirmation at the end.**
