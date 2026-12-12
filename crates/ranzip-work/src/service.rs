@@ -299,22 +299,11 @@ impl WorkService {
     /// the ceiling later can still tighten or change the mode of a work that was already over it.
     pub fn hold_to_allowance(&self, envelope: &Envelope, before: Option<&Envelope>) -> Result<()> {
         let Some(allowance) = self.allowance() else { return Ok(()) };
-        let old: Vec<_> = before.map(|b| allowance.admits(b)).unwrap_or_default();
-        // A number past the ceiling is a new excess only when it grew: the sentence about it holds the number, so comparing sentences
-        // would refuse bringing it down and let a rise of less than the sentence's precision through. What is a list (access, hosts,
-        // outbox, fetch) is new when its sentence was not there before.
-        let grew = |e: &ranzip_core::Excess| match before {
-            None => true,
-            Some(b) => match e.limit.as_str() {
-                "cost" => envelope.max_cost_micros > b.max_cost_micros,
-                "time" => envelope.max_active_minutes > b.max_active_minutes,
-                "rounds" => envelope.max_rounds > b.max_rounds,
-                "agents" => envelope.max_agents > b.max_agents,
-                "disk" => envelope.disk_mb > b.disk_mb,
-                _ => !old.contains(e),
-            },
+        let excess = match before {
+            Some(before) => allowance.admits_added(envelope, before),
+            None => allowance.admits(envelope),
         };
-        let new: Vec<String> = allowance.admits(envelope).into_iter().filter(grew).map(|e| e.message).collect();
+        let new: Vec<String> = excess.into_iter().map(|e| e.message).collect();
         if new.is_empty() {
             return Ok(());
         }

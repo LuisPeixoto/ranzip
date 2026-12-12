@@ -119,6 +119,37 @@ impl Allowance {
         Ok(())
     }
 
+    /// What `envelope` adds past this allowance compared with `before`, an envelope that may itself be over it (the person lowered the
+    /// ceiling after the work was approved). A number is an addition only when it grew; a list only when it names an entry that was not
+    /// there and is not allowed. Comparing the sentences instead would refuse bringing a number down, and let an entry through whose
+    /// family was already over.
+    pub fn admits_added(&self, envelope: &Envelope, before: &Envelope) -> Vec<Excess> {
+        let old = self.admits(before);
+        self.admits(envelope)
+            .into_iter()
+            .filter(|e| match e.limit.as_str() {
+                "cost" => envelope.max_cost_micros > before.max_cost_micros,
+                "time" => envelope.max_active_minutes > before.max_active_minutes,
+                "rounds" => envelope.max_rounds > before.max_rounds,
+                "agents" => envelope.max_agents > before.max_agents,
+                "disk" => envelope.disk_mb > before.disk_mb,
+                "access" => envelope
+                    .access
+                    .iter()
+                    .any(|x| !before.access.contains(x) && !self.access.iter().any(|f| f == family(x))),
+                "hosts" => envelope.hosts.iter().any(|h| {
+                    !before.hosts.iter().any(|b| b.eq_ignore_ascii_case(h))
+                        && !self.hosts.iter().any(|a| a.eq_ignore_ascii_case(h))
+                }),
+                "outbox" => envelope.outbox.iter().any(|x| {
+                    !before.outbox.contains(x)
+                        && crate::envelope::outbox_kind(x).is_none_or(|k| !self.outbox.iter().any(|o| o == k))
+                }),
+                _ => !old.contains(e),
+            })
+            .collect()
+    }
+
     /// Everything in `envelope` that goes past this allowance. Empty means it fits, and nobody needs to be asked about it again.
     pub fn admits(&self, envelope: &Envelope) -> Vec<Excess> {
         let mut over = Vec::new();
@@ -376,5 +407,24 @@ mod tests {
             let over = ceiling.admits(&env);
             assert!(over.iter().any(|e| e.limit == "fetch"), "{entry}: {over:?}");
         }
+    }
+
+    #[test]
+    fn what_an_extension_adds_is_judged_by_entries_and_numbers_not_by_sentences() {
+        // The ceiling was lowered under a work that holds `write:src/*`, which the ceiling no longer allows.
+        let ceiling = Allowance { access: vec!["read".into()], ..Allowance::default() };
+        let before = Envelope { access: vec!["read:*".into(), "write:src/*".into()], ..Envelope::default() };
+        let same = before.clone();
+        assert!(ceiling.admits_added(&same, &before).is_empty(), "nothing added, nothing refused");
+        let narrower = Envelope { access: vec!["read:*".into()], ..before.clone() };
+        assert!(ceiling.admits_added(&narrower, &before).is_empty());
+        // Another entry of the family that is already over is an addition, though the sentence about the family is the same.
+        let wider =
+            Envelope { access: vec!["read:*".into(), "write:src/*".into(), "write:docs/*".into()], ..before.clone() };
+        let added = ceiling.admits_added(&wider, &before);
+        assert!(added.iter().any(|e| e.limit == "access"), "{added:?}");
+        // A new host that is not allowed.
+        let host = Envelope { hosts: vec!["example.com".into()], ..before.clone() };
+        assert!(ceiling.admits_added(&host, &before).iter().any(|e| e.limit == "hosts"));
     }
 }
