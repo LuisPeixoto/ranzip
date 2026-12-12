@@ -1,6 +1,7 @@
 //! The `ranzip` command line.
 
 mod agents;
+mod allowance;
 mod app;
 mod asks;
 mod assistant;
