@@ -385,6 +385,15 @@ fn public_host(host: &str) -> bool {
         && !name.chars().all(|c| c.is_ascii_digit() || c == '.')
 }
 
+/// Whether an envelope can lift the approval of this tool ([`LIFTED_BY_ENVELOPE`]): a tool of the copy, as opposed to one that
+/// reaches outside it.
+pub fn lifted_by_envelope(tool_id: &str) -> bool {
+    LIFTED_BY_ENVELOPE.iter().any(|pattern| match pattern.strip_suffix('*') {
+        Some(prefix) => tool_id.starts_with(prefix),
+        None => *pattern == tool_id,
+    })
+}
+
 /// Whether the tool is one that never runs unattended, whatever the envelope or the permission mode says ([`NEVER_UNATTENDED`]).
 pub fn never_unattended(tool_id: &str) -> bool {
     NEVER_UNATTENDED.iter().any(|pattern| match pattern.strip_suffix('*') {
@@ -444,6 +453,11 @@ pub enum PermissionMode {
     /// Nobody is asked: every agent of the work may use everything the envelope grants, without approvals. A tool only a person may
     /// approve is refused, since nobody is asked.
     Bypass,
+    /// The boundary is where an agent acts, not what it types (ADR-0103): inside the copy of the repository and the operating system's
+    /// sandbox with the network off, any command runs; what leaves the computer waits in the outbox for the person; what the tool
+    /// cannot keep inside (a system that cannot confine) still asks. No question is put to the coordinator, and none to a person for
+    /// a call that stays inside.
+    Contained,
 }
 
 impl PermissionMode {
@@ -458,6 +472,7 @@ impl PermissionMode {
             Self::Manual => "manual",
             Self::Automatic => "automatic",
             Self::Bypass => "bypass",
+            Self::Contained => "contained",
         }
     }
 }
@@ -469,7 +484,8 @@ impl std::str::FromStr for PermissionMode {
             "manual" => Ok(Self::Manual),
             "automatic" | "auto" => Ok(Self::Automatic),
             "bypass" | "ignore" => Ok(Self::Bypass),
-            other => Err(format!("“{other}” is not a permission mode: manual, automatic or bypass.")),
+            "contained" | "contain" => Ok(Self::Contained),
+            other => Err(format!("“{other}” is not a permission mode: manual, automatic, bypass or contained.")),
         }
     }
 }
@@ -728,14 +744,15 @@ impl Envelope {
     /// inside the copy of the repository (no `..`, no links), clamps the limits and never looks for the program in the folder it runs in.
     pub fn covers_call(&self, tool_id: &str, arguments: &Value) -> bool {
         let never = never_unattended(tool_id);
-        let lifted = LIFTED_BY_ENVELOPE.iter().any(|pattern| match pattern.strip_suffix('*') {
-            Some(prefix) => tool_id.starts_with(prefix),
-            None => *pattern == tool_id,
-        });
-        if never || !lifted {
+        if never || !lifted_by_envelope(tool_id) {
             return false;
         }
         if tool_id == EXEC_TOOL {
+            // Contained: the copy and the sandbox are the boundary, so the text of the command decides nothing (ADR-0103). The tool
+            // still takes a program and its arguments, never a shell string, and is person-only where nothing confines it.
+            if self.permissions == PermissionMode::Contained {
+                return command_line(arguments).is_some();
+            }
             return command_line(arguments).is_some_and(|argv| self.allows_command(&argv));
         }
         if tool_id == INSTALL_TOOL {
@@ -773,6 +790,36 @@ mod tests {
         assert_ne!(base.hash(), manual.hash(), "changing the mode is a change of what was approved");
         assert_ne!(manual.hash(), bypass.hash());
         assert!(serde_json::to_string(&bypass).unwrap().contains(r#""permissions":"bypass""#));
+    }
+
+    #[test]
+    fn contained_covers_any_command_but_only_the_tools_of_the_copy_and_never_changes_the_old_modes() {
+        let base =
+            Envelope { max_cost_micros: 1, max_active_minutes: 1, max_rounds: 1, max_agents: 1, ..Default::default() };
+        let contained = Envelope { permissions: PermissionMode::Contained, ..base.clone() };
+        for (program, args) in
+            [("sh", vec!["-c", "ls | wc -l"]), ("node", vec!["-e", "1"]), ("find", vec!["."]), ("ls", vec![])]
+        {
+            let call = json!({"program": program, "args": args});
+            assert!(contained.covers_call(EXEC_TOOL, &call), "{program}");
+            assert!(!base.covers_call(EXEC_TOOL, &call), "the other modes still read the text: {program}");
+        }
+        // Not a command at all.
+        for call in [json!({}), json!({"program": 3}), json!({"program": "ls", "args": "x"})] {
+            assert!(!contained.covers_call(EXEC_TOOL, &call), "{call}");
+        }
+        // The tools that leave the computer are never covered, in any mode.
+        for id in ["git.push", "exec.fetch", "http.request", "slack.send_message", "mcp.x.y", "db.execute"] {
+            assert!(!contained.covers_call(id, &json!({})), "{id}");
+        }
+        assert!(
+            lifted_by_envelope("workspace.edit")
+                && lifted_by_envelope("work.deliver")
+                && !lifted_by_envelope("git.push")
+        );
+        assert_eq!("contained".parse::<PermissionMode>(), Ok(PermissionMode::Contained));
+        assert_eq!(PermissionMode::Contained.as_str(), "contained");
+        assert_ne!(base.hash(), contained.hash(), "the mode is part of what a person approves");
     }
 
     use super::*;

@@ -329,6 +329,9 @@ fn mode_meaning(mode: ranzip_core::PermissionMode) -> &'static str {
         Manual => "Every call that needs a yes waits for you.",
         Automatic => "The coordinator decides those calls and hands you only what it must.",
         Bypass => "Nobody is asked: every agent may use everything the envelope grants.",
+        Contained => {
+            "Any command runs inside the copy and the sandbox; what leaves the computer waits in the outbox for you."
+        }
     }
 }
 

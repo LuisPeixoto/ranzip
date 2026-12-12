@@ -331,6 +331,29 @@ impl PolicyEngine for DefaultPolicy {
                     PolicyDecision::RequireApproval { reason }
                 }
             }
+            // Contained (ADR-0103): nothing is put to anybody. A call the copy and the sandbox keep inside was let through above, as
+            // a tool of the copy whose command the envelope covers. What is left is held for one of three reasons:
+            (PolicyDecision::RequireApproval { reason }, Some(PermissionMode::Contained)) => {
+                if rule_asks.is_some() || !ranzip_core::default_hold_reasons(&tool.id).contains(&reason) {
+                    // A person chose to ask about it (a rule, the agent's own list, the worker's): that stays a question, and the
+                    // check before the start listed it.
+                    PolicyDecision::RequireApproval { reason }
+                } else if ranzip_core::lifted_by_envelope(&tool.id) {
+                    // A tool of the copy that the system cannot keep inside (no confinement here): the question stays where
+                    // there is no isolation.
+                    PolicyDecision::RequireApproval { reason }
+                } else if tool.approval_by_person_only || ranzip_core::never_unattended(&tool.id) {
+                    deny(format!(
+                        "This work runs without questions, and {} reaches outside the copy or is one only a person may approve, so it is not done here. Do the part that stays inside the copy and say in your answer what a person must do with {} afterwards.",
+                        tool.id, tool.id
+                    ))
+                } else {
+                    deny(format!(
+                        "This work runs without questions, and {} is not one the work's envelope lets through. Do it with the tools of the copy (workspace.*, exec.run, git.commit) or say in your answer what is missing.",
+                        tool.id
+                    ))
+                }
+            }
             // Manual waits for a person; automatic waits for the coordinator, which decides or hands it to a person.
             (decision, _) => decision,
         }
@@ -540,7 +563,11 @@ mod tests {
             PolicyDecision::AllowUnattended { .. } => Kind::Unattended,
             PolicyDecision::RequireApproval { .. } => Kind::Ask,
             PolicyDecision::Suggest { .. } => Kind::Suggest,
-            PolicyDecision::Deny { reason } if reason.contains("asks nobody") => Kind::Refused,
+            PolicyDecision::Deny { reason }
+                if reason.contains("asks nobody") || reason.contains("runs without questions") =>
+            {
+                Kind::Refused
+            }
             PolicyDecision::Deny { reason } => panic!("denied: {reason}"),
         }
     }
@@ -1204,6 +1231,104 @@ mod tests {
             tool.id = id.into();
             tool.approval_by_person_only = false;
             assert_eq!(kind(decide(&policy, &in_mode(PermissionMode::Bypass), &tool)), Kind::Refused, "{id}");
+        }
+    }
+
+    #[test]
+    fn contained_runs_any_command_inside_the_copy_without_asking_anybody() {
+        let policy = DefaultPolicy::default();
+        // The commands that no list of commands may name in the other modes: a shell, an interpreter given code, a search that
+        // can run what it finds, an environment prefix. The copy and the sandbox are the boundary here, not the text.
+        let commands = [
+            ("ls", vec!["-la"]),
+            ("sh", vec!["-c", "cat a | wc -l"]),
+            ("node", vec!["-e", "console.log(1)"]),
+            ("find", vec![".", "-name", "*.rs"]),
+            ("env", vec!["FOO=1", "cargo", "test"]),
+            ("python3", vec!["-c", "print(1)"]),
+            ("npm", vec!["run", "build"]),
+        ];
+        for (program, args) in &commands {
+            let arguments = json!({"program": program, "args": args});
+            let PolicyDecision::AllowUnattended { reason } =
+                decide_with(&policy, &in_mode(PermissionMode::Contained), &exec_tool(), &arguments)
+            else {
+                panic!("{program} {args:?} must run without asking in a contained work");
+            };
+            assert!(reason.contains("envelope"), "the record says why: {reason}");
+            // The same line is held in the modes that read the text.
+            assert_eq!(
+                kind(decide_with(&policy, &in_mode(PermissionMode::Automatic), &exec_tool(), &arguments)),
+                Kind::Ask,
+                "{program}"
+            );
+        }
+    }
+
+    #[test]
+    fn contained_still_asks_where_the_system_cannot_keep_a_command_inside_the_copy() {
+        let policy = DefaultPolicy::default();
+        // What `exec.run` says of itself on a system with no confinement: open to the world and only a person may approve it.
+        let mut unconfined = exec_tool();
+        unconfined.annotations.open_world = true;
+        unconfined.approval_by_person_only = true;
+        let arguments = json!({"program": "ls", "args": []});
+        assert_eq!(kind(decide_with(&policy, &in_mode(PermissionMode::Contained), &unconfined, &arguments)), Kind::Ask);
+    }
+
+    #[test]
+    fn contained_refuses_what_leaves_the_computer_and_says_what_to_do_instead() {
+        let policy = DefaultPolicy::default();
+        for id in [
+            "git.push",
+            "http.request",
+            "webhook.send",
+            "db.execute",
+            "github.create_pull_request",
+            "slack.send_message",
+            "mcp.files.write_file",
+            "memory.remember",
+            "tasks.move",
+            "something.new",
+        ] {
+            let mut tool = asks_by_itself();
+            tool.id = id.into();
+            let PolicyDecision::Deny { reason } = decide(&policy, &in_mode(PermissionMode::Contained), &tool) else {
+                panic!("{id} must not run in a contained work");
+            };
+            assert!(reason.contains("runs without questions"), "{id}: {reason}");
+            assert!(reason.contains("Do ") || reason.contains("do "), "{id} says what to do instead: {reason}");
+        }
+    }
+
+    #[test]
+    fn contained_never_widens_a_grant_a_denial_or_what_a_person_chose_to_ask_about() {
+        let policy = DefaultPolicy::default();
+        let mut bare = in_mode(PermissionMode::Contained);
+        bare.grants = Grants::none();
+        assert!(matches!(decide(&policy, &bare, &lifted_write()), PolicyDecision::Deny { .. }));
+        let mut turned_off = in_mode(PermissionMode::Contained);
+        turned_off.agent.as_mut().unwrap().permissions.as_mut().unwrap().never = vec!["workspace.write".into()];
+        assert!(matches!(decide(&policy, &turned_off, &lifted_write()), PolicyDecision::Deny { .. }));
+        let mut suggests = in_mode(PermissionMode::Contained);
+        suggests.agent.as_mut().unwrap().permissions.as_mut().unwrap().level = PermissionLevel::Suggest;
+        assert_eq!(kind(decide(&policy, &suggests, &lifted_write())), Kind::Suggest);
+        let mut listed = in_mode(PermissionMode::Contained);
+        listed.agent.as_mut().unwrap().permissions.as_mut().unwrap().always_ask = vec!["workspace.write".into()];
+        assert_eq!(kind(decide(&policy, &listed, &lifted_write())), Kind::Ask, "always_ask is a floor");
+        let ruled = DefaultPolicy::new(Policy {
+            rules: vec![Rule { tool: "exec.run".into(), effect: Effect::RequireApproval, reason: None }],
+            ..Policy::default()
+        });
+        let ls = json!({"program": "ls", "args": []});
+        assert_eq!(kind(decide_with(&ruled, &in_mode(PermissionMode::Contained), &exec_tool(), &ls)), Kind::Ask);
+        // A line that is not a program and its arguments is not a command at all.
+        for arguments in [Value::Null, json!({}), json!({"program": 7}), json!({"program": "ls", "args": "-la"})] {
+            assert_eq!(
+                kind(decide_with(&policy, &in_mode(PermissionMode::Contained), &exec_tool(), &arguments)),
+                Kind::Ask,
+                "{arguments}"
+            );
         }
     }
 
