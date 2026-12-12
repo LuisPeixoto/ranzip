@@ -28,6 +28,13 @@ pub const TOOL: &str = "access.request";
 /// The prefix of a decider that is an agent, as in `agent:coordinator@<run>`. Only the runtime writes it: a person answering an
 /// approval cannot use it.
 pub const DECIDER_PREFIX: &str = "agent:";
+
+/// Whether a name given for whoever decided (a person's name typed or sent by a screen) says it is an agent, however it is spelled:
+/// the prefix is compared without regard to case and after leading spaces. Only the runtime may write an `agent:` decider, so a name
+/// that looks like one is refused, never read as a person's.
+pub fn claims_to_be_an_agent(by: &str) -> bool {
+    by.trim_start().get(..DECIDER_PREFIX.len()).is_some_and(|start| start.eq_ignore_ascii_case(DECIDER_PREFIX))
+}
 /// Most access entries in one request.
 pub const MAX_ENTRIES: usize = 8;
 /// Longest entry, in characters.
@@ -356,5 +363,15 @@ mod tests {
             assert!(parsed.is_err() || why == "an unknown field", "{why}");
         }
         assert!(AccessRequest::parse(&json!({"access": ["read:*"], "reason": "x"})).is_ok());
+    }
+
+    #[test]
+    fn a_name_that_looks_like_an_agent_is_one_however_it_is_spelled() {
+        for bad in ["agent:coordinator@x", "Agent:coordinator@x", " AGENT:x", "\tagent:x"] {
+            assert!(claims_to_be_an_agent(bad), "{bad:?}");
+        }
+        for fine in ["Luis", "agents of mine", "", "agen", "my agent:"] {
+            assert!(!claims_to_be_an_agent(fine), "{fine:?}");
+        }
     }
 }

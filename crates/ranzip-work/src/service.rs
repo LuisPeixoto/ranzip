@@ -1339,7 +1339,7 @@ impl WorkService {
     /// again. Only a person calls this (the desktop button or a terminal).
     pub async fn undo_delivery(&self, id: WorkId, by: &str) -> Result<String> {
         let by = by.trim();
-        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+        if by.is_empty() || by.chars().count() > 128 || ranzip_core::access_request::claims_to_be_an_agent(by) {
             return Err(Error::InvalidInput(
                 "Only a person can take a delivery back (say who, in 1 to 128 characters).".into(),
             ));

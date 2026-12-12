@@ -173,7 +173,7 @@ impl WorkService {
     /// item and on the journal, and it is never empty.
     pub async fn release(&self, id: WorkId, chosen: Vec<Release>, by: &str) -> Result<Vec<Released>> {
         let by = by.trim();
-        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+        if by.is_empty() || by.chars().count() > 128 || ranzip_core::access_request::claims_to_be_an_agent(by) {
             return Err(Error::InvalidInput("Say who is sending these (1 to 128 characters, a person's name).".into()));
         }
         let work = self.get(id).await?;
@@ -363,7 +363,7 @@ impl WorkService {
     /// Choose not to send an item. Only an open one (not yet sent, not being sent) can be thrown away.
     pub async fn discard_item(&self, id: WorkId, item: OutboxId, by: &str) -> Result<OutboxItem> {
         let by = by.trim();
-        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+        if by.is_empty() || by.chars().count() > 128 || ranzip_core::access_request::claims_to_be_an_agent(by) {
             return Err(Error::InvalidInput(
                 "Say who is discarding this (1 to 128 characters, a person's name).".into(),
             ));
@@ -394,7 +394,7 @@ impl WorkService {
     /// An item that was being sent when the program stopped: the person says whether it went out. If it did not, it can be sent again.
     pub async fn settle_in_doubt(&self, id: WorkId, item: OutboxId, was_sent: bool, by: &str) -> Result<OutboxItem> {
         let by = by.trim();
-        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+        if by.is_empty() || by.chars().count() > 128 || ranzip_core::access_request::claims_to_be_an_agent(by) {
             return Err(Error::InvalidInput("Say who is answering (1 to 128 characters, a person's name).".into()));
         }
         self.get(id).await?;
