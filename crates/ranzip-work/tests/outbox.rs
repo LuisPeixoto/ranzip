@@ -336,3 +336,12 @@ async fn a_send_the_tool_refused_is_known_not_to_have_gone_out_and_can_be_sent_a
     let again = w.service.release(work.id, choice(), "Luis").await.unwrap();
     assert_eq!(called.load(Ordering::SeqCst), 2, "a failure that is known is tried again: {again:?}");
 }
+
+#[tokio::test]
+async fn a_program_with_no_outbox_counts_it_as_empty_and_one_with_it_counts_what_waits() {
+    let w = world(turns_with_a_message()).await;
+    let (work, _) = contained(&w, &["http:hooks.example.com"]).await;
+    assert_eq!(w.service.outbox_counts(work.id).await.unwrap(), (1, 0), "one item waits");
+    w.service.set_outbox(None, None);
+    assert_eq!(w.service.outbox_counts(work.id).await.unwrap(), (0, 0), "no outbox kept here: nothing to count");
+}
