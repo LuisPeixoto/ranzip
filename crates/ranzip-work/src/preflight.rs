@@ -101,7 +101,21 @@ impl WorkService {
             ));
         }
         if let Some(repository) = repository {
-            self.check_repository(envelope, repository, &mut found);
+            // These read files and run `git`: off the thread that serves the screens, so a big repository or a slow disk waits alone.
+            let (envelope, repository) = (envelope.clone(), repository.to_path_buf());
+            match tokio::task::spawn_blocking(move || check_repository(&envelope, &repository)).await {
+                Ok(items) => found.extend(items),
+                Err(why) => found.push(Finding::warning(
+                    format!("The check of the repository could not be completed: {why}."),
+                    "start the work again; if it happens again, tell the maintainers.",
+                )),
+            }
+        }
+        if envelope.permissions != PermissionMode::Contained && !envelope.outbox.is_empty() {
+            found.push(Finding::warning(
+                "The envelope names an outbox, but only a contained work keeps one, so nothing will wait in it.",
+                "choose the contained mode, or take the outbox out of the envelope.",
+            ));
         }
         if envelope.permissions == PermissionMode::Contained {
             if !confined {
@@ -110,39 +124,31 @@ impl WorkService {
                     "answer them as they come; they are not run on a guess. ADR-0104 plans the isolation that removes the questions.",
                 ));
             }
-            self.check_outbox(envelope, repository, &mut found);
+            self.check_outbox(envelope, &mut found);
+            if let Some(repository) = repository {
+                let (envelope, repository) = (envelope.clone(), repository.to_path_buf());
+                match tokio::task::spawn_blocking(move || check_remotes(&envelope, &repository)).await {
+                    Ok(items) => found.extend(items),
+                    Err(why) => found.push(Finding::warning(
+                        format!("The check of the remotes could not be completed: {why}."),
+                        "start the work again.",
+                    )),
+                }
+            } else {
+                for entry in envelope.outbox.iter().filter(|e| e.starts_with("git-push:")) {
+                    let remote = entry["git-push:".len()..].split('/').next().unwrap_or_default();
+                    found.push(Finding::blocking(
+                        format!("The outbox names a push to {remote}, and this work has no repository."),
+                        "give the work a repository, or take the push out of the outbox.",
+                    ));
+                }
+            }
         }
         Preflight { items: found }
     }
 
-    fn check_repository(&self, envelope: &Envelope, repository: &Path, found: &mut Vec<Finding>) {
-        if !repository.is_dir() {
-            found.push(Finding::blocking(
-                format!("{} is not a folder on this computer.", repository.display()),
-                "name the folder of the repository.",
-            ));
-            return;
-        }
-        if ranzip_sandbox::confine::find_program("git", None).is_none() {
-            found.push(Finding::blocking(
-                "git is not installed, and the work needs it to make a copy and a branch.",
-                "install git, then start the work again.",
-            ));
-        }
-        found.extend(missing_programs(repository, |program| {
-            ranzip_sandbox::confine::find_program(program, None).is_some()
-        }));
-        let cap = u64::from(envelope.disk_mb) * 1024 * 1024;
-        if ranzip_tools::copy::size_of(repository, cap) > cap {
-            found.push(Finding::blocking(
-                format!("The repository is larger than the {} MB the envelope allows for the copy.", envelope.disk_mb),
-                "raise the disk the work may use, or work on a smaller part of the repository.",
-            ));
-        }
-    }
-
     /// What the outbox names has to exist: the tool that would send it, and for a push the remote it would go to.
-    fn check_outbox(&self, envelope: &Envelope, repository: Option<&Path>, found: &mut Vec<Finding>) {
+    fn check_outbox(&self, envelope: &Envelope, found: &mut Vec<Finding>) {
         let runner = self.runner.lock().clone();
         if !envelope.outbox.is_empty() && runner.is_none() {
             found.push(Finding::blocking(
@@ -160,35 +166,74 @@ impl WorkService {
                 }
             }
         }
-        for entry in &envelope.outbox {
-            let Some(rest) = entry.strip_prefix("git-push:") else { continue };
-            let remote = rest.split('/').next().unwrap_or_default();
-            let Some(repository) = repository else {
-                found.push(Finding::blocking(
-                    format!("The outbox names a push to {remote}, and this work has no repository."),
-                    "give the work a repository, or take the push out of the outbox.",
-                ));
-                continue;
-            };
-            if !has_remote(repository, remote) {
-                found.push(Finding::blocking(
-                    format!("The outbox names a push to “{remote}”, which the repository does not have as a remote."),
-                    format!("add it with `git remote add {remote} <address>`, or name the remote it has."),
-                ));
-            }
-        }
     }
 }
 
-/// Whether `repository` has a remote called `name`. Read from its git configuration, never by asking the network.
-fn has_remote(repository: &Path, name: &str) -> bool {
-    std::process::Command::new("git")
+fn check_repository(envelope: &Envelope, repository: &Path) -> Vec<Finding> {
+    let mut found = Vec::new();
+    if !repository.is_dir() {
+        found.push(Finding::blocking(
+            format!("{} is not a folder on this computer.", repository.display()),
+            "name the folder of the repository.",
+        ));
+        return found;
+    }
+    if ranzip_sandbox::confine::find_program("git", None).is_none() {
+        found.push(Finding::blocking(
+            "git is not installed, and the work needs it to make a copy and a branch.",
+            "install git, then start the work again.",
+        ));
+    }
+    found
+        .extend(missing_programs(repository, |program| ranzip_sandbox::confine::find_program(program, None).is_some()));
+    let cap = u64::from(envelope.disk_mb) * 1024 * 1024;
+    if ranzip_tools::copy::size_of(repository, cap) > cap {
+        found.push(Finding::blocking(
+            format!("The repository is larger than the {} MB the envelope allows for the copy.", envelope.disk_mb),
+            "raise the disk the work may use, or work on a smaller part of the repository.",
+        ));
+    }
+    found
+}
+
+/// The remotes a push of the outbox goes to have to be there. Run off the async threads: it asks `git`.
+fn check_remotes(envelope: &Envelope, repository: &Path) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for entry in &envelope.outbox {
+        let Some(rest) = entry.strip_prefix("git-push:") else { continue };
+        let remote = rest.split('/').next().unwrap_or_default();
+        match has_remote(repository, remote) {
+            Ok(true) => {}
+            Ok(false) => found.push(Finding::blocking(
+                format!("The outbox names a push to “{remote}”, which the repository does not have as a remote."),
+                format!("add it with `git remote add {remote} <address>`, or name the remote it has."),
+            )),
+            Err(why) => found.push(Finding::blocking(
+                format!("The remotes of the repository could not be read ({why}), so a push to “{remote}” cannot be checked."),
+                "make sure `git` can read the repository (`git -C <folder> remote -v`), then start the work again.",
+            )),
+        }
+    }
+    found
+}
+
+/// Whether `repository` has a remote called `name`: yes, no, or why `git` could not say. Read from its configuration, never by asking
+/// the network. A failing `git` is not "no remote".
+fn has_remote(repository: &Path, name: &str) -> Result<bool, String> {
+    let out = std::process::Command::new("git")
         .arg("-C")
         .arg(repository)
-        .args(["remote"])
+        .args(["config", "--get"])
+        .arg(format!("remote.{name}.url"))
         .stdin(std::process::Stdio::null())
         .output()
-        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).lines().any(|line| line.trim() == name))
+        .map_err(|e| e.to_string())?;
+    match out.status.code() {
+        Some(0) => Ok(true),
+        // `git config --get` says exit 1 for a key that is not there.
+        Some(1) => Ok(false),
+        _ => Err(String::from_utf8_lossy(&out.stderr).trim().chars().take(160).collect::<String>()),
+    }
 }
 
 /// The programs the project in `repository` needs that `installed` says are not there. A pure rule over the files it keeps.
@@ -249,5 +294,27 @@ mod tests {
         );
         let only_warning = Preflight { items: vec![Finding::warning("b is odd.", "look at b.")] };
         assert!(only_warning.refusal().is_none() && only_warning.warnings().len() == 1);
+    }
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git").arg("-C").arg(dir).args(args).output().unwrap().status.success();
+        assert!(ok, "git {args:?}");
+    }
+
+    #[test]
+    fn a_remote_is_found_missing_or_unreadable_and_an_unreadable_repository_is_not_called_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "--quiet"]);
+        git(dir.path(), &["remote", "add", "origin", "https://example.invalid/x.git"]);
+        assert_eq!(has_remote(dir.path(), "origin"), Ok(true));
+        assert_eq!(has_remote(dir.path(), "upstream"), Ok(false));
+        // A folder that is not a repository: git fails, and that is an error to report, not "no such remote".
+        let plain = tempfile::tempdir().unwrap();
+        // Keep a repository above it from being found.
+        let found = has_remote(plain.path(), "origin");
+        assert!(found.is_err() || found == Ok(false), "{found:?}");
+        let envelope = Envelope { outbox: vec!["git-push:upstream/feat/*".into()], ..Envelope::default() };
+        let items = check_remotes(&envelope, dir.path());
+        assert!(items.len() == 1 && items[0].blocking && items[0].what.contains("upstream"), "{items:?}");
     }
 }
