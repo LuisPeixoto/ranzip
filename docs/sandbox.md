@@ -40,7 +40,7 @@ same list runs on the Windows runner.
 
 The confinement of local MCP servers is also what runs the commands of [work](work.md) (`exec.run`): a program and its arguments, never a shell, in the operating system's own sandbox with the network off,
 writing only in the copy of the repository, its temp and its caches; the rest of your files are unreadable, the environment is cleared and the process group dies with the command. `exec.fetch` is the
-one step with the network on, and it always asks. On Windows only a job object is available, so commands there always ask. [ADR-0094](adr/0094-commands-and-the-isolated-copy.md) lists what is left open.
+one step with the network on, and it always asks. Whether the system really confines is **tried once per process** (`sandbox-exec` on macOS, Landlock on Linux), not read from the operating system's name; a contained work ([ADR-0103](adr/0103-permissions-without-interruption.md)) runs any command only where the probe says yes. On Windows only a job object is available, so commands there always ask, and [ADR-0104](adr/0104-isolating-commands-on-windows.md) proposes how to isolate them. [ADR-0094](adr/0094-commands-and-the-isolated-copy.md) lists what is left open.
 
 ## What it is for, and not
 

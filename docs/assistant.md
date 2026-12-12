@@ -33,8 +33,8 @@ cost); until a model works, the screen says so and takes you to [providers](prov
 ## Work
 
 For a goal that is real work (a change to a repository, an investigation, a piece of research), the assistant proposes one **`start_work`** step with the smallest envelope that does it; read
-[work](work.md). That step is always sensitive and is answered on its own: approving it is approving the envelope (money, time, rounds, agents, what they may reach and the commands they may run
-without asking). It also has `continue_work`, `extend_work` (always asks) and `stop_work`, and it reads work with `works.list` and `works.get`. The work cards sit under the conversation that started
+[work](work.md). Approving the plan is approving the envelope (money, time, rounds, agents, what they may reach, the crew, what may wait in the outbox and the ceiling it proposes when you have none). A work the assistant writes is `contained`, and that is the only approval it
+needs: nothing asks again when it starts ([ADR-0103](adr/0103-permissions-without-interruption.md)). A work in another mode is a sensitive step that asks on its own. It also has `continue_work`, `extend_work` (always asks) and `stop_work`, and it reads work with `works.list` and `works.get`. The work cards sit under the conversation that started
 them.
 
 ## Conversations
