@@ -433,11 +433,11 @@ The goal: **one approval at the start, no interruption during the task and at mo
 - **Superiors approve the ones below.** Any agent above may approve a request from below; nobody approves their own request or grants what they do not hold, and every decision is on the record.
 - **An outbox.** Pushes, publishing, messages, payments and deleting outside the copy wait in an outbox, bound to the exact call, without stopping the rest of the work; a person releases them at the end.
 - **A check before starting.** Access, keys, tools and budget are verified, and what is missing is asked in one list.
-- **A restore point** before a file of the person is changed, and an undo.
+- **An undo of the delivery** (a restore point for the one change a work makes to the person's repository: the branch it adds).
 - **Every refusal says what the agent can do instead**, and the coordinator can adjust the steps and tools of the agents below it.
 - **A final screen** with the changes and the pending sends, and delivery from the app, with no terminal.
 
-Decision: [ADR-0103](adr/0103-permissions-without-interruption.md), with its security review. Schema 29 (the outbox and restore points); the link between a work and a project's tasks, which was to use schema 29, moves to schema 30.
+Decision: [ADR-0103](adr/0103-permissions-without-interruption.md), with its security review. Schema 29 (the outbox); the link between a work and a project's tasks, which was to use schema 29, moves to schema 30.
 
 ## Phase 24 — Command Center · v0.24.0
 
