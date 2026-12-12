@@ -102,7 +102,7 @@ impl OutboxSink for SqliteOutboxStore {
         let tenant = queued.tenant.as_str().to_string();
         let (work, execution, call_id) = (item.work.to_string(), item.execution.to_string(), queued.call_id);
         self.run(move |db| {
-            let tx = db.transaction().map_err(storage)?;
+            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
             // The same call of the same run is the same item: a run that is replayed after a crash does not queue it twice.
             let existing: Option<String> = tx
                 .query_row(
