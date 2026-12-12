@@ -83,6 +83,48 @@ async fn a_piece_of_work_is_done_in_a_round_and_its_proof_is_read_from_the_recor
     assert!(w.service.deliver_branch(work.id).await.is_err(), "not twice");
 }
 
+// The one thing that changes the person's repository is the branch delivery adds, and a person can take exactly that back.
+#[cfg(not(windows))]
+#[tokio::test]
+async fn a_delivery_is_taken_back_by_a_person_only_while_the_branch_is_what_was_delivered() {
+    let w = world(the_round_that_works()).await;
+    let work = w.service.create(request(&w)).await.unwrap();
+    let space = work.workspace.clone().unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    until(&w.service, work.id, |x| x.status == WorkStatus::Done).await;
+    // Nothing delivered, nothing to take back; and an agent's name is not a person's.
+    let none = w.service.undo_delivery(work.id, "Luis").await.unwrap_err().to_string();
+    assert!(none.contains("nothing to take back"), "{none}");
+    let tip = w.service.deliver_branch(work.id).await.unwrap();
+    assert!(w.service.undo_delivery(work.id, "agent:coordinator@x").await.is_err());
+    assert!(w.service.undo_delivery(work.id, "  ").await.is_err());
+    assert_eq!(git(&w.original, &["rev-parse", &space.branch]), tip, "still there");
+
+    // The person went on from the branch: it is theirs now, and kept.
+    git(&w.original, &["checkout", "--quiet", &space.branch]);
+    std::fs::write(w.original.join("mine.txt"), "mine\n").unwrap();
+    git(&w.original, &["add", "mine.txt"]);
+    git(&w.original, &["commit", "--quiet", "-m", "Mine"]);
+    git(&w.original, &["checkout", "--quiet", "main"]);
+    let moved = w.service.undo_delivery(work.id, "Luis").await.unwrap_err().to_string();
+    assert!(moved.contains("has moved since it was delivered"), "{moved}");
+    assert!(
+        w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_some(),
+        "the record still says delivered"
+    );
+    git(&w.original, &["branch", "-f", &space.branch, &tip]);
+
+    // Taken back, the repository has what it had, the work still has its copy, and it can be delivered again.
+    let branch = w.service.undo_delivery(work.id, "Luis").await.unwrap();
+    assert_eq!(branch, space.branch);
+    assert_eq!(git(&w.original, &["branch", "--format=%(refname:short)"]), "main");
+    assert!(w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_none());
+    let again = w.service.deliver_branch(work.id).await.unwrap();
+    assert_eq!(again, tip);
+    let journal: Vec<String> = w.service.events(work.id, 0, 100).await.unwrap().into_iter().map(|e| e.text).collect();
+    assert!(journal.iter().any(|t| t.contains("Luis took the branch") && t.contains("back out")), "{journal:?}");
+}
+
 #[cfg(windows)]
 #[tokio::test]
 async fn on_windows_a_command_waits_for_a_person_even_inside_the_envelope() {

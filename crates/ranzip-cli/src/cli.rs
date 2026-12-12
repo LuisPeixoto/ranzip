@@ -2314,6 +2314,8 @@ pub enum WorkCommand {
     Problem(WorkProblemArgs),
     /// Add the work's branch to your repository, after reading what it handed over. Needs you at a terminal.
     Deliver(WorkIdArg),
+    /// Take back a delivery: remove the branch `work deliver` added to your repository, if it is still what was delivered and not checked out. Needs you at a terminal.
+    Undo(WorkIdArg),
     /// Delete the copy of the repository and what a build made there. Needs you at a terminal.
     Discard(WorkIdArg),
     /// What the agents asked to send but did not: pushes, pull requests, messages, calls to a web address. Looking is free; sending needs you at a terminal.

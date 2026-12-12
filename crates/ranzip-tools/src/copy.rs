@@ -443,6 +443,40 @@ pub async fn deliver(
     Ok(tip)
 }
 
+/// Take back what [`deliver`] did: remove the branch it put in the original repository, and only that. The branch is removed only if it
+/// is still at `expected_tip`, the commit that was delivered, and only in one step that checks it (a branch the person went on from, or
+/// that moved while this runs, is never removed), and never the branch that is checked out. The original's files and every other branch
+/// are not touched.
+pub async fn undeliver(
+    source: &Path,
+    branch: &str,
+    expected_tip: &str,
+    cancel: &CancellationToken,
+) -> Result<(), ToolError> {
+    plain_name("branch", branch)?;
+    plain_commit(expected_tip)?;
+    let own = format!("refs/heads/{branch}");
+    let original = Repo::open(Some(source), cancel).await?;
+    let now = original.run(["rev-parse", "--verify", "-q", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
+    if !now.ok {
+        return Err(failed(format!("The repository has no branch called {branch}: there is nothing to take back.")));
+    }
+    if now.stdout.trim() != expected_tip {
+        return Err(failed(format!(
+            "The branch {branch} has moved since it was delivered, so it was not removed. It holds work that is not Ranzip's: remove it yourself if you do not need it."
+        )));
+    }
+    let head = original.run(["symbolic-ref", "-q", "HEAD"], None, cancel, LOCAL_TIMEOUT).await?;
+    if head.ok && head.stdout.trim() == own {
+        return Err(failed(format!(
+            "You are on the branch {branch}. Switch to another branch first, then take it back."
+        )));
+    }
+    // Deleting with the commit it must still be at: if it moved between the look and now, git refuses and nothing is lost.
+    let gone = original.run(["update-ref", "-d", own.as_str(), expected_tip], None, cancel, LOCAL_TIMEOUT).await?;
+    if gone.ok { Ok(()) } else { Err(failed(format!("The branch could not be removed: {}", gone.stderr))) }
+}
+
 /// Remove a copy. `parent` is the folder all copies are made in: nothing else is removed, and what is not a copy is refused. Whatever
 /// was running in the copy has been stopped by then.
 pub fn remove_copy(dir: &Path, parent: &Path) -> Result<(), ToolError> {

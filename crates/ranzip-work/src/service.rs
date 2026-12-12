@@ -1309,6 +1309,48 @@ impl WorkService {
         Ok(got)
     }
 
+    /// Take back a delivery: remove the branch [`WorkService::deliver_branch`] put in the person's repository, if it is still what was
+    /// delivered and is not checked out. Nothing else of the repository is touched; the work keeps its copy, so it can be delivered
+    /// again. Only a person calls this (the desktop button or a terminal).
+    pub async fn undo_delivery(&self, id: WorkId, by: &str) -> Result<String> {
+        if by.trim().is_empty() || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+            return Err(Error::InvalidInput("Only a person can take a delivery back.".into()));
+        }
+        let work = self.get(id).await?;
+        if work.status == WorkStatus::Running {
+            return Err(Error::InvalidInput(
+                "The work is still running. Pause it before taking the delivery back.".into(),
+            ));
+        }
+        let space = work
+            .workspace
+            .clone()
+            .ok_or_else(|| Error::InvalidInput("This work has no copy of a repository.".into()))?;
+        let delivered = work.deliverable.as_ref().filter(|d| d.delivered_at.is_some());
+        let tip = delivered.and_then(|d| d.tip.clone()).ok_or_else(|| {
+            Error::InvalidInput("Nothing was delivered to the repository, so there is nothing to take back.".into())
+        })?;
+        copy::undeliver(Path::new(&space.repository), &space.branch, &tip, &CancellationToken::new())
+            .await
+            .map_err(tool_error)?;
+        let now = self.now();
+        self.update(id, |w| {
+            if let Some(d) = w.deliverable.as_mut() {
+                d.delivered_at = None;
+            }
+            w.updated_at = now;
+            Ok(())
+        })
+        .await?;
+        self.note(
+            id,
+            WorkEventKind::Note,
+            &format!("{by} took the branch {} back out of the repository.", space.branch),
+        )
+        .await;
+        Ok(space.branch)
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // What the coordinator's tools do
 

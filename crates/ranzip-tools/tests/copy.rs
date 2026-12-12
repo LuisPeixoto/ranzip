@@ -227,6 +227,48 @@ async fn the_branch_is_put_in_the_original_only_when_asked_and_never_over_one_th
 }
 
 #[tokio::test]
+async fn a_delivered_branch_is_taken_back_only_while_it_is_what_was_delivered_and_not_checked_out() {
+    use ranzip_tools::copy::undeliver;
+    let rig = rig();
+    let copy = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-demo-1", &token()).await.unwrap();
+    write(&copy.dir.join("src/lib.rs"), "changed\n");
+    let tip = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
+    // Nothing delivered, nothing to take back.
+    let none = undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap_err().to_string();
+    assert!(none.contains("nothing to take back"), "{none}");
+    deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, &token()).await.unwrap();
+    git(&rig.original, &["branch", "mine"]);
+    write(&rig.original.join("README.md"), "# edited by the person meanwhile\n");
+
+    // The person went on from it: it holds work that is theirs, and is kept.
+    git(&rig.original, &["checkout", "--quiet", "ranzip/work-demo-1"]);
+    let on = undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap_err().to_string();
+    assert!(on.contains("You are on the branch"), "{on}");
+    git(&rig.original, &["checkout", "--quiet", "main"]);
+    git(&rig.original, &["checkout", "--quiet", "ranzip/work-demo-1"]);
+    write(&rig.original.join("extra.txt"), "theirs\n");
+    git(&rig.original, &["add", "extra.txt"]);
+    git(&rig.original, &["commit", "--quiet", "-m", "Mine"]);
+    git(&rig.original, &["checkout", "--quiet", "main"]);
+    let moved = undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap_err().to_string();
+    assert!(moved.contains("has moved since it was delivered"), "{moved}");
+    assert!(git(&rig.original, &["branch", "--list", "ranzip/work-demo-1"]).contains("work-demo-1"), "kept");
+    git(&rig.original, &["branch", "-f", "ranzip/work-demo-1", &tip]);
+
+    // What was delivered, and still is, goes; the person's branches and edits stay.
+    assert!(
+        undeliver(&rig.original, "ranzip/no/../x", &tip, &token()).await.is_err(),
+        "a name is checked like any other"
+    );
+    undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap();
+    let branches = git(&rig.original, &["branch", "--format=%(refname:short)"]);
+    assert!(!branches.contains("work-demo"), "{branches}");
+    assert!(branches.contains("mine") && branches.contains("main"), "{branches}");
+    assert_eq!(std::fs::read_to_string(rig.original.join("README.md")).unwrap(), "# edited by the person meanwhile\n");
+    assert_eq!(git(&rig.original, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
+}
+
+#[tokio::test]
 async fn a_copy_whose_configuration_was_changed_to_run_something_is_not_used() {
     let rig = rig();
     let copy = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-demo-1", &token()).await.unwrap();
