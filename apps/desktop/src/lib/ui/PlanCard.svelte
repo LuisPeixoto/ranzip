@@ -5,6 +5,7 @@
 
   import Badge from "./Badge.svelte";
   import Button from "./Button.svelte";
+  import AllowanceCard from "./AllowanceCard.svelte";
   import EnvelopeCard from "./EnvelopeCard.svelte";
   import Icon from "./Icon.svelte";
   import { cn } from "./cn.ts";
@@ -125,6 +126,10 @@
           {#if row.envelope}
             <!-- Approving the step is approving this envelope, whole: it is always shown, never behind a button. -->
             <EnvelopeCard class="mt-2 ml-8" envelope={row.envelope} state="proposed" />
+          {/if}
+          {#if row.allowance}
+            <!-- The ceiling that goes with the plan when none is saved: approving the plan saves it, so it is shown, never behind a button. -->
+            <AllowanceCard class="mt-2 ml-8" allowance={row.allowance} proposed />
           {/if}
           {#if showing(row)}
             <div id="{panel}-{row.key}" class="mt-2 ml-8 space-y-2 rounded-xl border border-line-soft bg-panel-2 p-3 text-xs">

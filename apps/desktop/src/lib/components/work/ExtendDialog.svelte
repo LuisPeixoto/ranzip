@@ -3,8 +3,8 @@
   import type { Envelope } from "../../api.ts";
   import { work } from "../../stores/work.svelte.ts";
   import { shortHash } from "../../plan.ts";
-  import { changeLabel, envelopeChanges, oneLine } from "../../work.ts";
-  import { Button, Callout, Field, Icon, Input, Modal } from "../../ui/index.ts";
+  import { changeLabel, envelopeChanges, modeLook, modeOf, oneLine } from "../../work.ts";
+  import { Badge, Button, Callout, Field, Icon, Input, Modal } from "../../ui/index.ts";
   import { onOpen } from "../../ui/onOpen.svelte.ts";
 
   /** Widen the envelope of a piece of work: the limits it will have, compared with what it has. Only a person does it, and it counts
@@ -54,6 +54,8 @@
     return null;
   });
   const changes = $derived(next ? envelopeChanges(envelope, next) : []);
+  // Widening changes limits only: the mode, the crew and the outbox stay as they were approved, and the person sees them here.
+  const look = $derived(modeLook(modeOf(envelope)));
 
   async function widen() {
     if (!next || error) return;
@@ -85,6 +87,7 @@
         </div>
       {/each}
     </dl>
+    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><span class="text-xs text-muted">{t("work.envelope.mode")}</span><Badge tone={look.tone}><Icon name={look.icon} size={12} />{look.name}</Badge><span class="min-w-0 break-words text-muted">{look.text}</span></p>
     <p class="text-sm leading-relaxed text-muted">{t("work.extend.consequence")}</p>
     <p class="mono text-xs text-faint">{t("work.extend.fingerprint", { hash: shortHash(hash) })}</p>
   </div>

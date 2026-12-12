@@ -3,12 +3,16 @@ import { test } from "node:test";
 import type { Envelope, WorkRow } from "./api.ts";
 import { useLocale } from "./i18n/index.ts";
 import { workItems } from "./inbox.ts";
-import { asEnvelope } from "./plan.ts";
+import { asAllowance, asEnvelope } from "./plan.ts";
 import {
   activityLook,
+  crewRows,
   envelopeChanges,
   isOpen,
   mergeCommand,
+  modeLook,
+  modeOf,
+  outboxKindOf,
   meterTone,
   meters,
   minutes,
@@ -140,4 +144,61 @@ test("the comparison says what grew, and what stays is not shown as a change", (
 
 test("the command that merges a branch is typed by the person, not run", () => {
   assert.equal(mergeCommand("ranzip/work-x-4f9c"), "git merge --no-ff ranzip/work-x-4f9c");
+});
+
+test("an envelope that says nothing about its mode is automatic, and every mode has a name, a sentence and a tone", () => {
+  assert.equal(modeOf(envelope), "automatic");
+  assert.equal(modeOf({ permissions: "contained" }), "contained");
+  const names = (["contained", "manual", "automatic", "bypass"] as const).map((m) => modeLook(m).name);
+  assert.deepEqual(names, ["Contained", "Manual", "Automatic", "Bypass"]);
+  for (const m of ["contained", "manual", "automatic", "bypass"] as const) assert.notEqual(modeLook(m).text, "");
+  // An unknown mode from a newer program is shown as the automatic one, not as an empty card.
+  assert.equal(modeLook("future" as never).name, "Automatic");
+});
+
+test("the crew is listed by agent, and an envelope without one has none", () => {
+  assert.deepEqual(crewRows({}), []);
+  assert.deepEqual(crewRows({ crew: { writer: ["write:docs/*"], coder: ["read:*", "exec:cargo test"] } }), [
+    { agent: "coder", access: ["read:*", "exec:cargo test"] },
+    { agent: "writer", access: ["write:docs/*"] },
+  ]);
+});
+
+test("the kind of an outbox entry is read from its first words", () => {
+  assert.equal(outboxKindOf("git-push:origin/feat/*"), "git-push");
+  assert.equal(outboxKindOf("repo:github:acme/app:write"), "github");
+  assert.equal(outboxKindOf("repo:gitlab:acme/app:write"), "gitlab");
+  assert.equal(outboxKindOf("chat:slack:#ops:write"), "slack");
+  assert.equal(outboxKindOf("chat:discord:#ops:write"), "discord");
+  assert.equal(outboxKindOf("jira:ABC:write"), "jira");
+  assert.equal(outboxKindOf("http:docs.rs"), "http");
+  assert.equal(outboxKindOf("mcp:linear"), "mcp");
+  assert.equal(outboxKindOf("db:main:write"), "db");
+  assert.equal(outboxKindOf("repo:svn:x"), null);
+  assert.equal(outboxKindOf("shell:rm"), null);
+});
+
+test("an envelope's mode, crew and outbox are read from a plan's data, and only when each is the right kind", () => {
+  const full = { ...envelope, permissions: "contained", crew: { coder: ["read:*"] }, outbox: ["git-push:origin/feat/*"] };
+  const read = asEnvelope(full);
+  assert.equal(read?.permissions, "contained");
+  assert.deepEqual(read?.crew, { coder: ["read:*"] });
+  assert.deepEqual(read?.outbox, ["git-push:origin/feat/*"]);
+  // What is not the right kind is dropped, not trusted; the envelope itself is still read.
+  const odd = asEnvelope({ ...envelope, permissions: "root", crew: { coder: "all" }, outbox: [1] });
+  assert.equal(odd?.permissions, undefined);
+  assert.equal(odd?.crew, undefined);
+  assert.equal(odd?.outbox, undefined);
+});
+
+test("the ceiling a plan proposes is read only when every figure and list is the right kind", () => {
+  const ceiling = { max_cost_micros: 5_000_000, max_active_minutes: 60, max_rounds: 6, max_agents: 3, disk_mb: 2048, access: ["read"], hosts: [], outbox: ["git-push"], fetch_dependencies: false };
+  assert.deepEqual(asAllowance(ceiling), ceiling);
+  assert.equal(asAllowance(null), null);
+  assert.equal(asAllowance("5"), null);
+  assert.equal(asAllowance({ ...ceiling, max_rounds: "six" }), null);
+  assert.equal(asAllowance({ ...ceiling, access: [1] }), null);
+  assert.equal(asAllowance({ ...ceiling, fetch_dependencies: "no" }), null);
+  const { hosts: _hosts, ...without } = ceiling;
+  assert.equal(asAllowance(without), null);
 });

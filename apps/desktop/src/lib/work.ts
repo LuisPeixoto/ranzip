@@ -3,7 +3,7 @@
 // Every sentence is written here from the record, in the person's language, so no model can phrase it. The words of a model or a
 // person that reach a screen (a title, a goal, a summary, a question) are shown on one line, with what could hide or reorder text
 // written out as its code.
-import type { ActivityStatus, Envelope, RoundState, WorkKind, WorkRow, WorkStatus } from "./api.ts";
+import type { ActivityStatus, Envelope, PermissionMode, RoundState, WorkKind, WorkRow, WorkStatus } from "./api.ts";
 import { type Key, fmt, t } from "./i18n/index.ts";
 import { oneLine } from "./plan.ts";
 
@@ -187,3 +187,35 @@ export const mergeCommand = (branch: string): string => ["git", "merge", "--no-f
 
 /** The first seven characters of a commit or a fingerprint. */
 export const shortId = (id: string): string => id.slice(0, 7);
+
+/** What happens to a call the envelope does not allow on its own. An envelope that says nothing is `automatic`. */
+export const modeOf = (e: Pick<Envelope, "permissions">): PermissionMode => e.permissions ?? "automatic";
+
+const MODE: Record<PermissionMode, { tone: UiTone; icon: IconName; name: Key; text: Key }> = {
+  contained: { tone: "ok", icon: "shield-check", name: "work.mode.contained", text: "work.mode.containedText" },
+  manual: { tone: "warn", icon: "shield", name: "work.mode.manual", text: "work.mode.manualText" },
+  automatic: { tone: "info", icon: "shield", name: "work.mode.automatic", text: "work.mode.automaticText" },
+  bypass: { tone: "err", icon: "alert", name: "work.mode.bypass", text: "work.mode.bypassText" },
+};
+
+/** The mode of an envelope in words: its name, and one sentence that says what it means for the person. The name is always shown. */
+export function modeLook(mode: PermissionMode): { tone: UiTone; icon: IconName; name: string; text: string } {
+  const found = MODE[mode] ?? MODE.automatic;
+  return { tone: found.tone, icon: found.icon, name: t(found.name), text: t(found.text) };
+}
+
+/** What each agent of the crew may reach, as the assistant set it: the agents in order, each with its entries. */
+export function crewRows(e: Pick<Envelope, "crew">): { agent: string; access: string[] }[] {
+  return Object.entries(e.crew ?? {})
+    .map(([agent, access]) => ({ agent, access: [...access] }))
+    .sort((a, b) => a.agent.localeCompare(b.agent));
+}
+
+/** The kind of an outbox entry (`git-push:origin/main` is `git-push`, `chat:slack:#x` is `slack`), or null when it is not one. */
+export function outboxKindOf(entry: string): string | null {
+  const [head, second] = entry.split(":");
+  if (head === "git-push" || head === "jira" || head === "mcp" || head === "http" || head === "db") return head;
+  if (head === "repo" && (second === "github" || second === "gitlab")) return second;
+  if (head === "chat" && (second === "slack" || second === "discord")) return second;
+  return null;
+}
