@@ -20,11 +20,28 @@ use ranzip_core::{
     Error, Grants, OutboxId, OutboxItem, OutboxState, PolicyEngine, Result, TenantId, ToolCallId, ToolContext,
     ToolRegistry, WorkEventKind, WorkId, call_hash,
 };
-use ranzip_runtime::ToolExecutor;
+use ranzip_runtime::{CallError, ToolExecutor};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use crate::service::WorkService;
+
+/// Why an item was not sent, and whether the call may nonetheless have gone out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SendFailure {
+    /// What went wrong, as a sentence.
+    pub message: String,
+    /// The call was made and then timed out, was cancelled or answered in a way that cannot be read: it may have reached its target.
+    /// Such an item is never offered again by itself; a person says whether it went out.
+    pub may_have_gone: bool,
+}
+
+impl SendFailure {
+    /// Known not to have gone out: nothing was called, or the tool itself said it failed.
+    pub fn refused(message: impl Into<String>) -> Self {
+        Self { message: message.into(), may_have_gone: false }
+    }
+}
 
 /// What actually sends an item: one call of a tool, with exactly the grants it is given.
 #[async_trait]
@@ -35,7 +52,7 @@ pub trait OutboxRunner: Send + Sync {
         item: &OutboxItem,
         grants: &Grants,
         workspace: Option<PathBuf>,
-    ) -> std::result::Result<Value, String>;
+    ) -> std::result::Result<Value, SendFailure>;
 
     /// Whether the tool exists here, so a work is not started on an outbox that could never be sent.
     fn knows(&self, _tool: &str) -> bool {
@@ -72,16 +89,16 @@ impl OutboxRunner for RegistryRunner {
         item: &OutboxItem,
         grants: &Grants,
         workspace: Option<PathBuf>,
-    ) -> std::result::Result<Value, String> {
+    ) -> std::result::Result<Value, SendFailure> {
         let tool = self
             .registry
             .get(&item.tool)
-            .ok_or_else(|| format!("The tool {} is not available any more.", item.tool))?;
+            .ok_or_else(|| SendFailure::refused(format!("The tool {} is not available any more.", item.tool)))?;
         let spec = tool.spec();
         // The same checks a call of an agent gets: the arguments are checked against the schema, and what the policy always refuses is.
-        ToolExecutor::validate_arguments(spec, &item.arguments).map_err(|e| e.to_string())?;
+        ToolExecutor::validate_arguments(spec, &item.arguments).map_err(|e| SendFailure::refused(e.to_string()))?;
         if let Some(reason) = self.policy.standing_denial(spec, grants) {
-            return Err(reason);
+            return Err(SendFailure::refused(reason));
         }
         let context = ToolContext {
             execution_id: item.execution,
@@ -95,7 +112,14 @@ impl OutboxRunner for RegistryRunner {
             agent: None,
             host: None,
         };
-        ToolExecutor::run(&*tool, &context, item.arguments.clone()).await.map_err(|e| e.to_string())
+        ToolExecutor::run(&*tool, &context, item.arguments.clone()).await.map_err(|error| SendFailure {
+            // After the call was made, running out of time, being cancelled or an unreadable answer say nothing about whether it arrived.
+            may_have_gone: matches!(
+                error,
+                CallError::TimedOut { .. } | CallError::Cancelled(_) | CallError::InvalidOutput { .. }
+            ),
+            message: error.to_string(),
+        })
     }
 }
 
@@ -172,13 +196,25 @@ impl WorkService {
         };
         let mut done = Vec::new();
         for choice in chosen {
-            let Some(item) = store.item(self.tenant(), choice.item).await? else {
-                done.push(Released {
-                    item: choice.item,
-                    state: OutboxState::Failed,
-                    said: "There is no such item.".into(),
-                });
-                continue;
+            let item = match store.item(self.tenant(), choice.item).await {
+                Ok(Some(item)) => item,
+                Ok(None) => {
+                    done.push(Released {
+                        item: choice.item,
+                        state: OutboxState::Failed,
+                        said: "There is no such item.".into(),
+                    });
+                    continue;
+                }
+                // Nothing was sent for this one, and what was sent for the ones before it is still told.
+                Err(why) => {
+                    done.push(Released {
+                        item: choice.item,
+                        state: OutboxState::Failed,
+                        said: format!("It could not be read, so it was not sent: {why}"),
+                    });
+                    continue;
+                }
             };
             let state_now = |said: String| Released { item: item.id, state: item.state, said };
             if item.work != id {
@@ -205,7 +241,7 @@ impl WorkService {
                 continue;
             }
             let at = self.now();
-            let Some(claimed) = store
+            let claimed = match store
                 .transition(
                     self.tenant(),
                     item.id,
@@ -216,26 +252,59 @@ impl WorkService {
                     None,
                     None,
                 )
-                .await?
-            else {
-                done.push(state_now("Somebody else is sending this, or sent it.".into()));
-                continue;
+                .await
+            {
+                Ok(Some(claimed)) => claimed,
+                Ok(None) => {
+                    done.push(state_now("Somebody else is sending this, or sent it.".into()));
+                    continue;
+                }
+                Err(why) => {
+                    done.push(state_now(format!("It could not be claimed, so it was not sent: {why}")));
+                    continue;
+                }
             };
             let workspace = space.as_ref().map(|s| PathBuf::from(&s.repository));
             let answer = runner.send(&claimed, &reach, workspace).await;
             let at = self.now();
-            let (state, said, result, error) = match answer {
+            // The call is made, so whatever happens next is told to the person: a store that fails now must not hide what went out.
+            let (to, said, result, error, doubt) = match answer {
                 Ok(value) => {
                     let text = ranzip_core::redact(value).to_string();
-                    (OutboxState::Sent, text.clone(), Some(text), None)
+                    (OutboxState::Sent, text.clone(), Some(text), None, false)
                 }
-                Err(why) => (OutboxState::Failed, why.clone(), None, Some(why)),
+                Err(failure) if failure.may_have_gone => (
+                    OutboxState::Releasing,
+                    format!(
+                        "{} It may have gone out: check where it was going, then say whether it was sent.",
+                        failure.message
+                    ),
+                    None,
+                    Some(failure.message),
+                    true,
+                ),
+                Err(failure) => (OutboxState::Failed, failure.message.clone(), None, Some(failure.message), false),
             };
-            let kept = store
-                .transition(self.tenant(), item.id, &[OutboxState::Releasing], state, by, at, result, error)
-                .await?;
-            let state = kept.map_or(state, |k| k.state);
-            let line = format!("{} sent {}: {}", by, item.preview, state.as_str());
+            let kept =
+                store.transition(self.tenant(), item.id, &[OutboxState::Releasing], to, by, at, result, error).await;
+            let (state, said) = match kept {
+                Ok(Some(k)) => (k.state, said),
+                Ok(None) => (
+                    OutboxState::Releasing,
+                    format!(
+                        "Its state changed while it was being sent, so check it before trusting this answer: {said}"
+                    ),
+                ),
+                Err(why) => (
+                    OutboxState::Releasing,
+                    format!("The result could not be written down ({why}); it may have gone out. {said}"),
+                ),
+            };
+            let line = if doubt {
+                format!("{} tried to send {}: it may have gone out.", by, item.preview)
+            } else {
+                format!("{} sent {}: {}", by, item.preview, state.as_str())
+            };
             self.note(id, WorkEventKind::Note, &line).await;
             done.push(Released { item: item.id, state, said });
         }

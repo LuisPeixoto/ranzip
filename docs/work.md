@@ -62,7 +62,7 @@ Approving the plan is the only approval a contained work needs. What follows is 
 
 A contained work never sends anything. What the agents asked to **push, publish, post or send** waits in the **outbox**, stored exactly as asked and bound to the hash of that call; the agent is told it is queued and goes on.
 When the work is finished you see one screen (the **Review** section of the Work screen; `work show`, `work diff` and `work outbox list` in a terminal): what changed, the problems, what agents above decided, and what waits. One confirmation
-(**Deliver**) adds the branch to your repository and sends the items you chose, each once. Only you do it: no agent, coordinator, mode or MCP client can. An item found *being sent* after a crash may have gone out; it is never sent again by itself, you say whether
+(**Deliver**) adds the branch to your repository and sends the items you chose, each once. Only you do it: no agent, coordinator, mode or MCP client can. An item found *being sent* after a crash, or whose send timed out or answered in a way that cannot be read, may have gone out; it is never sent again by itself, you say whether
 it did. `work undo` (or **Undo delivery** in the app) takes the branch back out of your repository, only while it is still what was delivered and you are not on it.
 
 ```text
