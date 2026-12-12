@@ -28,6 +28,7 @@ pub mod memory;
 pub mod message;
 pub mod model;
 pub mod org;
+pub mod outbox;
 pub mod permission;
 pub mod picture;
 pub mod plan;
@@ -94,8 +95,8 @@ pub use execution::{
 };
 pub use ids::{
     AgentId, ApprovalId, AskId, ConnectionId, ConversationId, EvalCaseId, EvalRunId, ExecutionId, IdError,
-    KnowledgeRootId, McpServerId, MemoryId, OrgReportId, PlanId, ProjectId, TaskId, TenantId, ToolCallId, WaitId,
-    WorkId, WorkflowId, WorkflowRunId,
+    KnowledgeRootId, McpServerId, MemoryId, OrgReportId, OutboxId, PlanId, ProjectId, TaskId, TenantId, ToolCallId,
+    WaitId, WorkId, WorkflowId, WorkflowRunId,
 };
 pub use integrations::{
     Connection, ConnectionKind, ConnectionPatch, ConnectionTest, EnvValue, EnvVar, HttpAuth, IntegrationStore,
@@ -121,6 +122,7 @@ pub use org::{
     DEFAULT_TASK_TIME_MS, Department, MAX_DEPARTMENTS, MAX_WORKERS, OrgEvent, OrgEventDraft, OrgEventKind, OrgReport,
     OrgSettings, OrgStore, ReportKind, ReportStatus, Worker, WorkerKind, WorkerSchedule, validate_org,
 };
+pub use outbox::{OUTBOX_RESULT_CHARS, OutboxItem, OutboxSink, OutboxState, OutboxStore, QueuedItem, outbound};
 pub use permission::{
     Action, Grants, Permission, network_grant, tool_grant, validate_host_pattern, validate_tool_pattern,
     validate_workspace_pattern, workspace_grant,

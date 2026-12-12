@@ -129,6 +129,9 @@ pub fn event_line(event: &ExecutionEvent) -> String {
             count(p, "cost_micros")
         ),
         EventKind::ToolRequested => format!("{} {}", text(p, "tool"), shorten(&p["arguments"].to_string(), 100)),
+        EventKind::ToolQueued => {
+            format!("{} waits in the outbox: {}", text(p, "tool"), shorten(&text(p, "summary"), 100))
+        }
         EventKind::ToolStarted => format!("{} (attempt {})", text(p, "tool"), count(p, "attempt")),
         EventKind::ToolCompleted => format!("{} in {} ms", text(p, "tool"), count(p, "duration_ms")),
         EventKind::ToolFailed => format!("{}: {}", text(p, "tool"), shorten(&text(p, "error"), 120)),

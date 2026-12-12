@@ -86,6 +86,8 @@ pub enum Outcome {
     Asks,
     /// It is recorded as a proposal and not run.
     Proposes,
+    /// It waits in the outbox of the work until a person sends it.
+    Queues,
     /// It is turned off.
     Off,
     /// The definition names it but something it needs is missing.
@@ -312,6 +314,7 @@ impl Hub {
                 PolicyDecision::Allow | PolicyDecision::AllowUnattended { .. } => (Outcome::Runs, None),
                 PolicyDecision::RequireApproval { .. } => (Outcome::Asks, None),
                 PolicyDecision::Suggest { .. } => (Outcome::Proposes, None),
+                PolicyDecision::Queue { .. } => (Outcome::Queues, None),
                 PolicyDecision::Deny { reason } => (Outcome::Blocked, Some(reason)),
             };
             tools.push(ToolOutcome { id: tool.id.clone(), outcome, why });

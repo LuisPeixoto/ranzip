@@ -827,6 +827,23 @@ const MIGRATIONS: &[&str] = &[
     FROM ledger_runs x WHERE x.parent IS NOT NULL;
     DROP TABLE ledger_runs;
     "#,
+    // 29: the outbox of a work (ADR-0103): what the agents asked to do that leaves the computer, kept exactly as asked until a person
+    // sends it or throws it away. One row per call of a run (a call that is queued again, after a crash, is the same row). The state
+    // is a column of its own so that "send" can be one conditional update that only one caller wins; the rest is the record.
+    r#"
+    CREATE TABLE outbox (
+        id TEXT PRIMARY KEY,
+        tenant TEXT NOT NULL,
+        work TEXT NOT NULL,
+        execution TEXT NOT NULL,
+        call_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        queued_at INTEGER NOT NULL,
+        doc TEXT NOT NULL,
+        UNIQUE (execution, call_id)
+    ) STRICT;
+    CREATE INDEX outbox_by_work ON outbox (tenant, work, queued_at);
+    "#,
 ];
 
 /// The newest schema version this build knows.
@@ -1594,6 +1611,44 @@ mod tests {
 }
 
 #[cfg(test)]
+mod outbox_upgrade {
+    use super::*;
+
+    #[test]
+    fn a_database_of_schema_28_upgrades_to_an_outbox_and_keeps_its_works() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(28) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO works (id, tenant, conversation, status, created_at, revision, doc) VALUES ('w1','local',NULL,'done',1,3,'{}')",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(applied, LATEST);
+        let works: i64 = conn.query_row("SELECT COUNT(*) FROM works", [], |r| r.get(0)).unwrap();
+        assert_eq!(works, 1, "what was there is still there");
+        conn.execute(
+            "INSERT INTO outbox (id, tenant, work, execution, call_id, state, queued_at, doc) VALUES ('i1','local','w1','e1','c1','pending',1,'{}')",
+            [],
+        )
+        .unwrap();
+        // One row for one call of one run, whatever asks again.
+        let twice = conn.execute(
+            "INSERT INTO outbox (id, tenant, work, execution, call_id, state, queued_at, doc) VALUES ('i2','local','w1','e1','c1','pending',1,'{}')",
+            [],
+        );
+        assert!(twice.is_err());
+        migrate(&mut conn).unwrap();
+        let rows: i64 = conn.query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0)).unwrap();
+        assert_eq!(rows, 1, "running it again changes nothing");
+    }
+}
+
+#[cfg(test)]
 mod packages_upgrade {
     use super::*;
 
@@ -1788,6 +1843,6 @@ mod real_data {
         let conn = Connection::open(&path).unwrap();
         let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(applied, LATEST);
-        assert_eq!(LATEST, 28);
+        assert_eq!(LATEST, 29);
     }
 }

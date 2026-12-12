@@ -110,6 +110,10 @@ pub fn round_permission() -> Permission {
 /// What the coordinator may do: what the envelope grants (the access, the agents, the hosts) and the right to use the tools above.
 pub fn grants(work: &Work) -> Result<Grants, String> {
     let mut grants = work.envelope.grants()?.with(round_permission());
+    // Only the right to use what the outbox names: where it may go stays with the envelope, which the policy reads (ADR-0103).
+    for permission in work.envelope.outbox_tools().iter() {
+        grants = grants.with(permission.clone());
+    }
     for tool in tool_ids(work) {
         grants = grants.with(Permission::new(Action::UseTool, tool));
     }

@@ -178,6 +178,15 @@ impl Allowance {
                 );
             }
         }
+        for entry in &envelope.outbox {
+            let kind = crate::envelope::outbox_kind(entry).unwrap_or("?");
+            if !self.outbox.iter().any(|k| k == kind) && seen.insert(format!("outbox:{kind}")) {
+                push(
+                    "outbox",
+                    format!("The work may queue “{kind}” actions for you to send, which your ceiling does not allow."),
+                );
+            }
+        }
         for host in &envelope.hosts {
             let host = host.to_ascii_lowercase();
             if !self.hosts.iter().any(|h| h.eq_ignore_ascii_case(&host)) {
@@ -206,7 +215,15 @@ impl Allowance {
             disk_mb: envelope.disk_mb.saturating_mul(2).clamp(base.disk_mb, MAX_DISK_MB),
             access: access.into_iter().collect(),
             hosts: hosts.into_iter().collect(),
-            outbox: Vec::new(),
+            // Only the kinds the plan itself asks to queue: nothing leaves the computer because a ceiling was made generous.
+            outbox: envelope
+                .outbox
+                .iter()
+                .filter_map(|e| crate::envelope::outbox_kind(e))
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .map(str::to_string)
+                .collect(),
             fetch_dependencies: envelope.access.iter().any(|e| e.starts_with("exec:install")),
         }
     }
@@ -260,6 +277,21 @@ mod tests {
     }
 
     #[test]
+    fn what_the_outbox_may_hold_is_part_of_the_ceiling() {
+        let queuing = Envelope {
+            outbox: vec!["git-push:origin/feat/*".into(), "http:hooks.example.com".into()],
+            permissions: crate::envelope::PermissionMode::Contained,
+            ..envelope()
+        };
+        let over = Allowance::default().admits(&queuing);
+        let kinds: Vec<&str> = over.iter().map(|e| e.limit.as_str()).collect();
+        assert_eq!(kinds, ["outbox", "outbox"], "{over:?}: each kind is named once, and the person is told which");
+        assert!(over[0].message.contains("git-push") && over[1].message.contains("http"));
+        let wide = Allowance { outbox: vec!["git-push".into(), "http".into()], ..Allowance::default() };
+        assert!(wide.admits(&queuing).is_empty());
+    }
+
+    #[test]
     fn installing_packages_needs_the_right_to_fetch_dependencies() {
         let mut env = envelope();
         env.access.push("exec:install:npm".into());
@@ -297,6 +329,18 @@ mod tests {
         assert!(proposed.admits(&env).is_empty(), "{:?}", proposed.admits(&env));
         assert!(proposed.max_cost_micros >= env.max_cost_micros * 2 && proposed.hosts == ["docs.rs"]);
         assert!(proposed.outbox.is_empty(), "nothing leaves the computer unless the person says so");
+        let queuing = Envelope {
+            outbox: vec![
+                "git-push:origin/feat/*".into(),
+                "chat:slack:#releases:write".into(),
+                "git-push:origin/fix/*".into(),
+            ],
+            permissions: crate::envelope::PermissionMode::Contained,
+            ..env.clone()
+        };
+        let asked = Allowance::proposed_for(&queuing);
+        assert_eq!(asked.outbox, ["git-push", "slack"], "the kinds the plan names, once each");
+        assert!(asked.admits(&queuing).is_empty());
         // Even a plan at the very top of what an envelope may be gets a valid proposal.
         let top = Envelope {
             max_cost_micros: MAX_COST_MICROS,

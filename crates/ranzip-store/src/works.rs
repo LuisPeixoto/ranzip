@@ -282,6 +282,8 @@ impl WorkStore for SqliteWorkStore {
                 return Ok(false);
             }
             tx.execute("DELETE FROM work_events WHERE work = ?1", [&id]).map_err(storage)?;
+            // What was waiting to be sent goes with the work: nothing is left that could be sent for a work that is gone.
+            tx.execute("DELETE FROM outbox WHERE tenant = ?1 AND work = ?2", params![tenant, id]).map_err(storage)?;
             tx.execute("DELETE FROM works WHERE tenant = ?1 AND id = ?2", params![tenant, id]).map_err(storage)?;
             tx.commit().map_err(storage)?;
             let _ = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));

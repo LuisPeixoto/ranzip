@@ -221,6 +221,9 @@ pub struct WorkService {
     judge_failures: Mutex<std::collections::HashMap<String, u8>>,
     /// The settings of the program, where the person's ceiling lives (ADR-0103). Read each time, so a change takes effect at once.
     app_settings: Mutex<Option<ranzip_core::SettingsCell>>,
+    /// Where what leaves the computer waits, and what sends it (ADR-0103).
+    pub(crate) outbox: Mutex<Option<Arc<dyn ranzip_core::OutboxStore>>>,
+    pub(crate) runner: Mutex<Option<Arc<dyn crate::outbox::OutboxRunner>>>,
 }
 
 impl WorkService {
@@ -248,6 +251,8 @@ impl WorkService {
             judging: Mutex::new(std::collections::HashSet::new()),
             judge_failures: Mutex::new(std::collections::HashMap::new()),
             app_settings: Mutex::new(None),
+            outbox: Mutex::new(None),
+            runner: Mutex::new(None),
         }
     }
 
@@ -305,7 +310,7 @@ impl WorkService {
         &self.tenant
     }
 
-    fn now(&self) -> Timestamp {
+    pub(crate) fn now(&self) -> Timestamp {
         self.clock.now()
     }
 
@@ -583,7 +588,7 @@ impl WorkService {
         self.store.events(&self.tenant, id, after, limit).await
     }
 
-    async fn note(&self, id: WorkId, kind: WorkEventKind, text: &str) {
+    pub(crate) async fn note(&self, id: WorkId, kind: WorkEventKind, text: &str) {
         if let Err(e) = self.store.append_event(WorkEvent::new(id, self.now(), kind, text)).await {
             tracing::warn!(work = %id, "the journal could not be written: {e}");
         }
@@ -1211,6 +1216,8 @@ impl WorkService {
             })
             .await?;
         self.note(id, WorkEventKind::Note, "The copy was removed.").await;
+        // What was waiting to be sent came from that copy, and goes with it.
+        self.discard_open_items(id).await;
         Ok(work)
     }
 

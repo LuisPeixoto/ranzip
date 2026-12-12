@@ -385,6 +385,25 @@ fn public_host(host: &str) -> bool {
         && !name.chars().all(|c| c.is_ascii_digit() || c == '.')
 }
 
+/// The kind of outgoing action an outbox entry names, as an allowance lists them ([`crate::OUTBOX_KINDS`]); `None` when the entry is
+/// not one the outbox can hold. An entry is written like an access entry of the same thing:
+/// `git-push:origin/feat/*`, `repo:github:owner/repo:write`, `chat:slack:#releases:write`, `http:hooks.example.com`, `mcp:firefly`.
+pub fn outbox_kind(entry: &str) -> Option<&'static str> {
+    let mut parts = entry.split(':');
+    match (parts.next()?, parts.next()?) {
+        ("git-push", _) => Some("git-push"),
+        ("repo", "github") => Some("github"),
+        ("repo", "gitlab") => Some("gitlab"),
+        ("jira", _) => Some("jira"),
+        ("chat", "slack") => Some("slack"),
+        ("chat", "discord") => Some("discord"),
+        ("mcp", _) => Some("mcp"),
+        ("http", _) => Some("http"),
+        ("db", _) => Some("db"),
+        _ => None,
+    }
+}
+
 /// Whether an access entry may be asked for from the agents above, or given by a crew: only a family of the copy
 /// ([`FAMILIES`]), never one that reaches outside it and never a forge's write.
 pub fn access_may_be_requested(entry: &str) -> bool {
@@ -682,6 +701,7 @@ impl Envelope {
             }
         }
         self.validate_crew()?;
+        self.validate_outbox()?;
         if self.commands.len() > MAX_COMMANDS {
             return Err(format!("the envelope has more than {MAX_COMMANDS} commands"));
         }
@@ -698,6 +718,57 @@ impl Envelope {
             }
         }
         Ok(())
+    }
+
+    /// What may wait in the outbox is of a kind the outbox holds and valid as access; a work that is not contained has no use for it,
+    /// and an outbox that nothing in the work can ever reach would only mislead the person who approves it.
+    fn validate_outbox(&self) -> Result<(), String> {
+        if self.outbox.is_empty() {
+            return Ok(());
+        }
+        if self.permissions != PermissionMode::Contained {
+            return Err("an outbox belongs to a work that runs contained: the other modes ask a person instead".into());
+        }
+        if self.outbox.len() > MAX_ACCESS {
+            return Err(format!("the outbox has more than {MAX_ACCESS} entries"));
+        }
+        for entry in &self.outbox {
+            if outbox_kind(entry).is_none() {
+                return Err(format!(
+                    "“{entry}” is not something the outbox holds: git-push:REMOTE/BRANCH, repo:github:OWNER/REPO:write, chat:slack:#CHANNEL:write, http:HOST, mcp:SERVER, jira:KEY:write, db:NAME:write"
+                ));
+            }
+            if entry.contains('*') && !entry.starts_with("git-push:") && !entry.starts_with("mcp:") {
+                return Err(format!("“{entry}” uses *, which only git-push (branches) may: name the target"));
+            }
+            compile_entry(entry)?;
+        }
+        Ok(())
+    }
+
+    /// What the outbox names, as grants, and nothing more. The runs of the work do **not** hold these: they are what the policy adds
+    /// to a run's own grants to decide that a call may wait in the outbox, and what the call is checked against again when a person
+    /// sends it.
+    pub fn outbox_grants(&self) -> Result<Grants, String> {
+        let mut grants = Grants::none();
+        for entry in &self.outbox {
+            for permission in compile_entry(entry)? {
+                grants = grants.with(permission);
+            }
+        }
+        Ok(grants)
+    }
+
+    /// The right to use the tools the outbox names, which is all the runs of the work hold of it: they can ask for such a tool, and what
+    /// they ask for waits.
+    pub fn outbox_tools(&self) -> Grants {
+        let mut grants = Grants::none();
+        if let Ok(all) = self.outbox_grants() {
+            for permission in all.iter().filter(|p| p.action == crate::permission::Action::UseTool) {
+                grants = grants.with(permission.clone());
+            }
+        }
+        grants
     }
 
     /// Each member of the crew is an agent of the envelope, with entries that are valid access and that the envelope's own access
@@ -862,6 +933,71 @@ mod tests {
         assert_ne!(base.hash(), manual.hash(), "changing the mode is a change of what was approved");
         assert_ne!(manual.hash(), bypass.hash());
         assert!(serde_json::to_string(&bypass).unwrap().contains(r#""permissions":"bypass""#));
+    }
+
+    #[test]
+    fn an_outbox_belongs_to_a_contained_work_names_what_the_outbox_holds_and_gives_the_runs_only_the_right_to_use_the_tools()
+     {
+        let base = Envelope {
+            max_cost_micros: 1,
+            max_active_minutes: 1,
+            max_rounds: 1,
+            max_agents: 1,
+            disk_mb: 1024,
+            agents: vec!["coder".into()],
+            access: vec!["read:*".into()],
+            permissions: PermissionMode::Contained,
+            ..Default::default()
+        };
+        let with =
+            |entries: &[&str]| Envelope { outbox: entries.iter().map(|e| e.to_string()).collect(), ..base.clone() };
+        for good in [
+            "git-push:origin/feat/*",
+            "repo:github:acme/api:write",
+            "chat:slack:#releases:write",
+            "http:hooks.example.com",
+            "mcp:firefly",
+        ] {
+            assert!(with(&[good]).validate().is_ok(), "{good}: {:?}", with(&[good]).validate());
+            assert!(outbox_kind(good).is_some(), "{good}");
+        }
+        for bad in [
+            "read:*",
+            "write:src/*",
+            "exec:fetch",
+            "agent:coder",
+            "slack:#x",
+            "http:*.example.com",
+            "repo:github:acme/*:write",
+            "nonsense",
+        ] {
+            assert!(with(&[bad]).validate().is_err(), "{bad} is not something the outbox holds");
+        }
+        // The other modes ask a person, so an outbox there would only mislead.
+        let manual = Envelope { permissions: PermissionMode::Manual, ..with(&["git-push:origin/feat/*"]) };
+        assert!(manual.validate().unwrap_err().contains("contained"));
+        // It is part of what a person approves, and an empty one leaves the old hash alone.
+        assert_ne!(with(&["git-push:origin/feat/*"]).hash(), base.hash());
+        assert!(!serde_json::to_string(&base).unwrap().contains("outbox"));
+        // The runs hold the right to use the tool and nothing of where it may go; the envelope keeps that.
+        let pushing = with(&["git-push:origin/feat/*"]);
+        assert!(pushing.outbox_tools().allows(&crate::permission::Permission::use_tool("git.push")));
+        assert!(
+            !pushing.outbox_tools().allows(&crate::permission::Permission::new(
+                crate::permission::Action::Write,
+                "git-push:origin/feat/a"
+            ))
+        );
+        assert!(
+            pushing.outbox_grants().unwrap().allows(&crate::permission::Permission::new(
+                crate::permission::Action::Write,
+                "git-push:origin/feat/a"
+            ))
+        );
+        assert!(
+            !pushing.grants().unwrap().allows(&crate::permission::Permission::use_tool("git.push")),
+            "the work's own grants never hold it"
+        );
     }
 
     #[test]

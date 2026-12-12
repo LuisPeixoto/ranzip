@@ -8,6 +8,7 @@
 pub mod calls;
 pub mod coordinator;
 pub mod judge;
+pub mod outbox;
 pub mod report;
 pub mod runtime;
 pub mod service;
@@ -15,5 +16,6 @@ pub mod tools;
 
 mod lessons;
 pub use lessons::MemoryLessons;
+pub use outbox::{OutboxRunner, RegistryRunner};
 pub use service::{CreateWork, Lessons, Next, NoLessons, WorkService, WorkSettings, branch_name, next_step};
 pub use tools::{WorkTicker, work_tools};

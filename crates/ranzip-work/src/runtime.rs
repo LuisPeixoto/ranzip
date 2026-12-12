@@ -7,7 +7,7 @@ use ranzip_agents::ModelResolver;
 use ranzip_core::{ExecutionEngine, Result, SystemClock, TenantId, ToolRegistry};
 use ranzip_hub::Hub;
 use ranzip_runtime::Engine;
-use ranzip_store::{SqliteWorkStore, database_path};
+use ranzip_store::{SqliteOutboxStore, SqliteWorkStore, database_path};
 
 use crate::service::WorkService;
 use crate::tools::{WorkTicker, work_tools};
@@ -32,4 +32,20 @@ pub fn open(
 /// The ticker that keeps rounds moving, for the workflow host.
 pub fn ticker(service: &Arc<WorkService>) -> Arc<WorkTicker> {
     Arc::new(WorkTicker::new(service.clone()))
+}
+
+/// The store of what waits to be sent (ADR-0103). Give it to the engine (`EngineBuilder::outbox`) when it is built, so a call that
+/// would leave the computer is kept, and to the service ([`attach_outbox`]) so a person can send it.
+pub fn outbox(home: &Path) -> Result<Arc<SqliteOutboxStore>> {
+    Ok(Arc::new(SqliteOutboxStore::open(&database_path(home))?))
+}
+
+/// Let a person send what the work kept: through the tools of the program, held to the standing refusals of the default policy.
+pub fn attach_outbox(service: &WorkService, store: Arc<SqliteOutboxStore>, hub: &Hub, tenant: TenantId) {
+    let runner = crate::outbox::RegistryRunner::new(
+        hub.registry.clone() as Arc<dyn ToolRegistry>,
+        Arc::new(ranzip_runtime::DefaultPolicy::default()),
+        tenant,
+    );
+    service.set_outbox(Some(store), Some(Arc::new(runner)));
 }
