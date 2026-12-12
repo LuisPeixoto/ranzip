@@ -222,6 +222,7 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     work.set_allocator(Some(allocator));
     work.set_organisation(Some(ranzip_workforce::runtime::organisation(home)?));
     work.set_app_settings(Some(kept_settings.clone()));
+    work.set_settings_store(Some(Arc::new(SqliteSettingsStore::open(&database)?)));
     // What work learns waits in memory for a person, and what a person approved is offered to later work.
     work.set_lessons(Arc::new(ranzip_work::MemoryLessons::new(
         memory.clone(),

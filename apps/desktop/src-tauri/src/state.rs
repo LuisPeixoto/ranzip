@@ -302,6 +302,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     work.set_allocator(Some(allocator));
     work.set_organisation(Some(ranzip_workforce::runtime::organisation(home).map_err(ui)?));
     work.set_app_settings(Some(app_settings.clone()));
+    work.set_settings_store(Some(app_store.clone()));
     // What work learns waits in memory for a person, and what a person approved is offered to later work.
     work.set_lessons(Arc::new(ranzip_work::MemoryLessons::new(
         memory_store.clone(),
