@@ -151,7 +151,9 @@ async fn what_leaves_the_computer_waits_as_asked_and_a_person_sends_it_once() {
     assert_eq!(wrong[0].state, OutboxState::Pending);
     assert_eq!(sent.load(Ordering::SeqCst), 0);
     // An agent's name is not a person's.
-    assert!(w.service.release(work.id, vec![], "agent:coordinator@x").await.is_err());
+    for forged in ["agent:coordinator@x", "Agent:coordinator@x", "  AGENT:x"] {
+        assert!(w.service.release(work.id, vec![], forged).await.is_err(), "{forged}");
+    }
 
     // Two people (or two clicks) send it at the same time: it goes out once.
     let choice = || vec![Release { item: item.id, call_hash: item.call_hash.clone() }];
