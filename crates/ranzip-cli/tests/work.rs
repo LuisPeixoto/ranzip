@@ -175,6 +175,7 @@ fn what_only_a_person_may_do_is_refused_without_a_terminal_and_a_flag_does_not_c
         vec!["work", "answer", &id, "1", "10"],
         vec!["work", "extend", &id, "--envelope", &file],
         vec!["work", "deliver", &id],
+        vec!["work", "undo", &id],
         vec!["work", "discard", &id],
     ] {
         let refused = z.run(&args);

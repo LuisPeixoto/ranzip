@@ -192,6 +192,30 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             app.shutdown().await;
             Ok(Exit::Done)
         }
+        WorkCommand::Undo(arg) => {
+            require_person("Taking the branch back changes your repository, so it needs you at a terminal.")?;
+            let app = open_engine(home, &tenant, &ModelArgs::default_demo())?;
+            let work = app.work.get(arg.id).await?;
+            let Some(space) = &work.workspace else {
+                return Err(CliError("This work has no copy of a repository.".into()));
+            };
+            eprintln!(
+                "This removes the branch {} from {}, only if it is still what was delivered and you are not on it. Nothing else changes.",
+                one_line(&space.branch),
+                one_line(&space.repository)
+            );
+            if !yes_or_no("Take the branch back?".into()).await {
+                eprintln!("Nothing was removed.");
+                app.shutdown().await;
+                return Ok(Exit::Waiting);
+            }
+            let by = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_else(|_| "person".into());
+            let branch = app.work.undo_delivery(arg.id, &by).await?;
+            let work = app.work.get(arg.id).await?;
+            say(printer, &work, &format!("The branch {} is out of the repository.", one_line(&branch)));
+            app.shutdown().await;
+            Ok(Exit::Done)
+        }
         WorkCommand::Outbox(command) => crate::outbox::outbox(home, tenant, printer, command).await,
         WorkCommand::Discard(arg) => {
             require_person("Discarding the copy deletes files, so it needs you at a terminal.")?;
