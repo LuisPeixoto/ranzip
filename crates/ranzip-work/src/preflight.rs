@@ -169,6 +169,19 @@ impl WorkService {
     }
 }
 
+/// Whether a program is on the `PATH`. On Windows a program is a file with an extension (`git.exe`, `npm.cmd`) that the name on the command
+/// line leaves out, so the extensions the system tries are tried here too; without them a computer with git reads as having none.
+fn on_path(program: &str) -> bool {
+    use ranzip_sandbox::confine::find_program;
+    if find_program(program, None).is_some() {
+        return true;
+    }
+    cfg!(windows)
+        && [".exe", ".cmd", ".bat", ".com"]
+            .iter()
+            .any(|extension| find_program(&format!("{program}{extension}"), None).is_some())
+}
+
 fn check_repository(envelope: &Envelope, repository: &Path) -> Vec<Finding> {
     let mut found = Vec::new();
     if !repository.is_dir() {
@@ -178,14 +191,13 @@ fn check_repository(envelope: &Envelope, repository: &Path) -> Vec<Finding> {
         ));
         return found;
     }
-    if ranzip_sandbox::confine::find_program("git", None).is_none() {
+    if !on_path("git") {
         found.push(Finding::blocking(
             "git is not installed, and the work needs it to make a copy and a branch.",
             "install git, then start the work again.",
         ));
     }
-    found
-        .extend(missing_programs(repository, |program| ranzip_sandbox::confine::find_program(program, None).is_some()));
+    found.extend(missing_programs(repository, on_path));
     let cap = u64::from(envelope.disk_mb) * 1024 * 1024;
     if ranzip_tools::copy::size_of(repository, cap) > cap {
         found.push(Finding::blocking(
@@ -259,6 +271,17 @@ fn missing_programs(repository: &Path, installed: impl Fn(&str) -> bool) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_on_the_path_is_found_with_or_without_the_extension_the_system_adds() {
+        assert!(!on_path("ranzip-no-such-program-anywhere"));
+        #[cfg(unix)]
+        assert!(on_path("sh"));
+        // `cmd` is `cmd.exe` on every Windows: the name a person types is not the name of the file. This failed on the CI runner before
+        // the extensions were tried, and every plan was refused with "git is not installed".
+        #[cfg(windows)]
+        assert!(on_path("cmd") && on_path("git"));
+    }
 
     #[test]
     fn a_program_the_project_needs_and_the_computer_lacks_is_named_once_with_what_to_do() {
