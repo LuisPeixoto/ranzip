@@ -263,11 +263,12 @@ async fn a_delivered_branch_is_taken_back_only_while_it_is_what_was_delivered_an
         "a name is checked like any other"
     );
     // A branch another working tree of the person has checked out is theirs to leave: it is not removed.
-    let elsewhere = rig.copies.join("elsewhere");
-    git(&rig.original, &["worktree", "add", "--quiet", elsewhere.to_str().unwrap(), "ranzip/work-demo-1"]);
+    // `canonicalize` gives a `\\?\` path on Windows, which `git worktree add` does not accept.
+    let elsewhere = rig.copies.join("elsewhere").to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    git(&rig.original, &["worktree", "add", "--quiet", &elsewhere, "ranzip/work-demo-1"]);
     let busy = undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap_err().to_string();
     assert!(busy.contains("another working tree"), "{busy}");
-    git(&rig.original, &["worktree", "remove", "--force", elsewhere.to_str().unwrap()]);
+    git(&rig.original, &["worktree", "remove", "--force", &elsewhere]);
     assert!(undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap(), "removed now");
     let branches = git(&rig.original, &["branch", "--format=%(refname:short)"]);
     assert!(!branches.contains("work-demo"), "{branches}");

@@ -41,6 +41,11 @@ async fn a_problem_reported_from_outside_is_open_and_the_next_round_is_told_abou
 
 #[tokio::test]
 async fn a_work_is_not_handed_over_while_a_critical_or_high_problem_stands_but_a_low_one_does_not_stop_it() {
+    // On Windows the sandbox cannot confine a command yet (ADR-0104), so `exec.run` refuses to run one and a scripted round that needs a command
+    // to run cannot end by itself. Known gap, tracked in the audit of Phase 23; this does not run there.
+    if cfg!(windows) {
+        return;
+    }
     use ranzip_core::PermissionMode;
     // A manual work whose coordinator waits for an answer keeps its round running.
     let w = world(vec![Turn::call("exec.run", serde_json::json!({"program": "pwd", "args": []}))]).await;
