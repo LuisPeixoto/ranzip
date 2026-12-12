@@ -13,6 +13,12 @@ pub async fn app_settings_get(state: State<'_, AppState>) -> Result<AppSettings,
     Ok(state.services()?.app_settings.get())
 }
 
+/// The ceiling a person starts from: what a work may ask for without a larger one being set (ADR-0103).
+#[tauri::command]
+pub fn allowance_default() -> ranzip_core::Allowance {
+    ranzip_core::Allowance::default()
+}
+
 /// Save new settings. Refused, with a sentence that says what to change, when a value makes no sense; nothing is saved then.
 #[tauri::command]
 pub async fn app_settings_set(state: State<'_, AppState>, settings: AppSettings) -> Result<AppSettings, UiError> {
