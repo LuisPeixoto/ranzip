@@ -118,7 +118,8 @@ impl OutboxRunner for RegistryRunner {
                 error,
                 CallError::TimedOut { .. } | CallError::Cancelled(_) | CallError::InvalidOutput { .. }
             ),
-            message: error.to_string(),
+            // What a tool says about a failure may echo what it was given: a person's screen and the record never keep a secret.
+            message: ranzip_core::redact_text(&error.to_string()),
         })
     }
 }
