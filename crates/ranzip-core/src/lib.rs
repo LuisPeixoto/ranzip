@@ -49,6 +49,7 @@ pub mod untrusted;
 pub mod work;
 pub mod workflow;
 
+pub use access_request::{AccessRequest, AccessRequestTool};
 pub use agent::{
     Agent, AgentBinding, AgentConversation, AgentModels, AgentSlug, AgentSpec, AgentStore, AgentVersion, Avatar,
     CheckOutcome, EVAL_LABEL, Ecosystem, EvalBatch, EvalCase, EvalCheck, EvalCriterion, EvalJudge, EvalResult, EvalRun,
@@ -125,7 +126,6 @@ pub use permission::{
     validate_workspace_pattern, workspace_grant,
 };
 pub use picture::{MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, Picture, PictureKind, is_picture_hash};
-pub use access_request::{AccessRequest, AccessRequestTool};
 pub use policy::{INSTEAD, PolicyDecision, PolicyEngine, PolicyRequest, refusal};
 pub use ports::{EventPublisher, ExecutionScheduler, ResultValidator, Validation};
 pub use project::{

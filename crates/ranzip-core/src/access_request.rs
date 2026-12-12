@@ -49,12 +49,17 @@ pub struct AccessRequest {
 impl AccessRequest {
     /// Read the arguments of a call, with a sentence for what is wrong.
     pub fn parse(arguments: &Value) -> Result<Self, String> {
-        let request: Self = serde_json::from_value(arguments.clone())
-            .map_err(|e| format!("The request could not be read: {e}. Give `access` (a list of entries) and a `reason`."))?;
+        let request: Self = serde_json::from_value(arguments.clone()).map_err(|e| {
+            format!("The request could not be read: {e}. Give `access` (a list of entries) and a `reason`.")
+        })?;
         if request.access.is_empty() || request.access.len() > MAX_ENTRIES {
             return Err(format!("Ask for between 1 and {MAX_ENTRIES} access entries at a time."));
         }
-        if request.access.iter().any(|e| e.is_empty() || e.chars().count() > MAX_ENTRY_CHARS || e.chars().any(char::is_control)) {
+        if request
+            .access
+            .iter()
+            .any(|e| e.is_empty() || e.chars().count() > MAX_ENTRY_CHARS || e.chars().any(char::is_control))
+        {
             return Err(format!("Each access entry is one line of at most {MAX_ENTRY_CHARS} characters."));
         }
         if request.reason.trim().is_empty() || request.reason.chars().count() > MAX_REASON_CHARS {
@@ -125,7 +130,13 @@ pub fn resolve(
         Ok(grants) => grants,
         Err(why) => {
             for entry in &request.access {
-                answer.refused.push((entry.clone(), refusal(&format!("The envelope of this work cannot be read ({why})."), "say in your answer what you could not do.")));
+                answer.refused.push((
+                    entry.clone(),
+                    refusal(
+                        &format!("The envelope of this work cannot be read ({why})."),
+                        "say in your answer what you could not do.",
+                    ),
+                ));
             }
             return answer;
         }
@@ -134,7 +145,13 @@ pub fn resolve(
         let permissions = match compile_entry(entry) {
             Ok(permissions) => permissions,
             Err(why) => {
-                answer.refused.push((entry.clone(), refusal(&format!("“{entry}” is not an access entry ({why})."), "ask again with an entry such as read:docs/* or write:docs/*.")));
+                answer.refused.push((
+                    entry.clone(),
+                    refusal(
+                        &format!("“{entry}” is not an access entry ({why})."),
+                        "ask again with an entry such as read:docs/* or write:docs/*.",
+                    ),
+                ));
                 continue;
             }
         };
@@ -162,7 +179,8 @@ pub fn resolve(
             ));
             continue;
         }
-        let holder = ancestors.iter().filter(|a| a.run != requester_run).find(|a| a.grants.missing(&permissions).is_empty());
+        let holder =
+            ancestors.iter().filter(|a| a.run != requester_run).find(|a| a.grants.missing(&permissions).is_empty());
         match holder {
             Some(holder) => answer.granted.push(Granted {
                 entry: entry.clone(),
@@ -207,7 +225,8 @@ impl AccessRequestTool {
             AccessRequest::schema(),
         );
         // It changes what this run may do, never anything outside Ranzip; asking twice for what was granted changes nothing.
-        spec.annotations = ToolAnnotations { read_only: false, destructive: false, idempotent: true, open_world: false };
+        spec.annotations =
+            ToolAnnotations { read_only: false, destructive: false, idempotent: true, open_world: false };
         spec.timeout_ms = 10_000;
         Self { spec }
     }
@@ -265,7 +284,13 @@ mod tests {
         let me = ExecutionId::new();
         let lead = above("lead", &["read:*", "write:docs/*"]);
         let coordinator = above("coordinator", &["read:*", "write:src/*", "write:docs/*", "exec:workspace"]);
-        let answer = resolve(&ask(&["write:docs/*", "exec:workspace"]), &envelope(), &grants(&["read:*"]), me, &[lead.clone(), coordinator.clone()]);
+        let answer = resolve(
+            &ask(&["write:docs/*", "exec:workspace"]),
+            &envelope(),
+            &grants(&["read:*"]),
+            me,
+            &[lead.clone(), coordinator.clone()],
+        );
         assert_eq!(answer.granted.len(), 2, "{answer:?}");
         assert_eq!(answer.granted[0].by, "lead", "the nearest one that holds it");
         assert_eq!(answer.granted[0].decided_by, format!("agent:lead@{}", lead.run));
@@ -278,7 +303,8 @@ mod tests {
         let lead = above("lead", &["read:*"]);
         // The requester appears among the runs above it by mistake: it still cannot answer itself.
         let me = Superior { run: ExecutionId::new(), name: "me".into(), grants: grants(&["read:*", "write:docs/*"]) };
-        let answer = resolve(&ask(&["write:docs/*"]), &envelope(), &grants(&["read:*"]), me.run, &[me.clone(), lead.clone()]);
+        let answer =
+            resolve(&ask(&["write:docs/*"]), &envelope(), &grants(&["read:*"]), me.run, &[me.clone(), lead.clone()]);
         assert!(answer.granted.is_empty(), "{answer:?}");
         assert!(answer.refused[0].1.contains("No agent above you holds"), "{answer:?}");
         // With nobody above at all.
@@ -291,7 +317,14 @@ mod tests {
         let rich = above("coordinator", &["read:*", "write:*", "exec:workspace"]);
         let me = ExecutionId::new();
         let answer = resolve(
-            &ask(&["write:secrets/*", "exec:fetch", "git-push:origin/main", "chat:#general", "http:example.com", "nonsense"]),
+            &ask(&[
+                "write:secrets/*",
+                "exec:fetch",
+                "git-push:origin/main",
+                "chat:#general",
+                "http:example.com",
+                "nonsense",
+            ]),
             &envelope(),
             &grants(&["read:*"]),
             me,
@@ -307,7 +340,8 @@ mod tests {
     #[test]
     fn what_is_held_already_is_said_and_a_bad_request_is_read_with_a_sentence() {
         let me = ExecutionId::new();
-        let answer = resolve(&ask(&["read:src/*"]), &envelope(), &grants(&["read:*"]), me, &[above("lead", &["read:*"])]);
+        let answer =
+            resolve(&ask(&["read:src/*"]), &envelope(), &grants(&["read:*"]), me, &[above("lead", &["read:*"])]);
         assert_eq!(answer.already, ["read:src/*"]);
         assert!(answer.granted.is_empty() && answer.refused.is_empty());
         for (bad, why) in [
