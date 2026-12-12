@@ -188,6 +188,15 @@ would delete a run and leave its plans behind.
 A piece of work outlives the conversation that started it. Opening a schema-26 database upgrades it in one transaction, and a program older than 0.19
 refuses the database, because it would not know to wait for a round.
 
+### The outbox (schema 29)
+
+| Table | Holds |
+|---|---|
+| `outbox` | One row for each call of a work that would leave the computer and was kept: the work, the run and call that asked (unique together), the agent, the tool, the exact arguments, their hash, a one-line preview, its state (`pending`, `releasing`, `sent`, `failed`, `discarded`), who decided and when, and what the tool answered (cut to 2000 characters) |
+
+At most 200 items and 64 KB of arguments for each work. A state changes only in one conditional step, so an item is sent once; one found in `releasing` after a crash may have gone out and is never sent again by itself. Deleting a work deletes its items.
+A program older than 0.23 refuses the database. The link between a work and a project's tasks uses schema 30.
+
 ### The usage ledger (schema 28)
 
 | Table | Holds |

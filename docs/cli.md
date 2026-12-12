@@ -110,6 +110,11 @@ keep it going.
 | `ranzip work calls <ID> [--failed]` | The calls the work made to models, oldest first: each answer with the model and provider that gave it, its tokens and cost; each retry and why; each run that failed. `--failed` keeps only the retries and failures. Read from the events of the runs. |
 | `ranzip work report <ID> [--out FILE]` | The report of the work in Markdown, made only from records: goal, organisation, rounds, problems and how each ended, the commands that proved it, cost by agent, model and provider, tries and escalations, and the journal. |
 | `ranzip work problem <ID> "<TEXT>" [--severity S] [--owner AGENT] [--cause TEXT]` | Report a problem found in what the work made (by a person, or by a check made from outside). It starts open; `work continue` gives it to the next round, which has to fix it and prove the fix with a command that ended with exit code 0. |
+| `ranzip work outbox list <ID>` | What the agents asked to send and did not: pushes, pull requests, messages, calls to a web address. Free to read. |
+| `ranzip work outbox send <ID> (--item ID… \| --all)` | Sends what you choose, each item after you read the exact call, once. **Needs you at a terminal.** |
+| `ranzip work outbox discard <ID> (--item ID… \| --all)` and `work outbox doubt <ID> <ITEM> [--sent]` | Throws an item away; or says whether an item that was being sent when the program stopped had gone out. **Needs you at a terminal.** |
+| `ranzip work undo <ID>` | Takes back a delivery: removes the branch `work deliver` added, only if it is still what was delivered and you are not on it. **Needs you at a terminal.** |
+| `ranzip allowance show` and `ranzip allowance set <KEY> <VALUE>` | The ceiling every work is held to. `set` needs you at a terminal. |
 | `ranzip work deliver <ID>` | Adds its branch to your repository as a new branch, after showing what was handed over and what proved it. Nothing is merged or pushed. **Needs you at a terminal.** |
 | `ranzip work discard <ID>` | Deletes the copy of the repository and what builds made there; the record stays. **Needs you at a terminal.** |
 
