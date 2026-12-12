@@ -2,6 +2,9 @@
 //! question to a person. A coder runs commands in the copy, asks the agents above for access it lacks and is given it by rule, a
 //! reviewer reads, two things that would leave the computer wait in the outbox, and the work finishes. Then one person releases what
 //! waits, once.
+//!
+//! Not built on Windows: the confinement it relies on does not exist there (ADR-0104), and what the test would prove is that commands ask.
+#![cfg(not(windows))]
 
 mod common;
 
@@ -108,7 +111,6 @@ async fn the_world() -> (World, Arc<AtomicU32>, Arc<AtomicU32>) {
     (w, hooks, slacks)
 }
 
-#[cfg(not(windows))]
 #[tokio::test]
 async fn a_whole_task_runs_after_one_approval_with_no_question_and_nothing_leaves_without_a_person() {
     // A system that cannot confine a command asks before running one: the promise is made only where the isolation is.
