@@ -3847,6 +3847,7 @@ export const zhCN = {
   "review.deliver.sentAsShown": "每一项都按所示原样发出，只发这些。发出的内容会离开你的电脑，无法在这里收回。",
   "review.deliver.results": "每一项的结果",
   "review.deliver.someNotSent": "有些项目没有发送。它们仍在发件箱中，你可以查看后再试。",
+  "review.deliver.notSent": "无法发送这些项目",
   "review.deliver.nothingDone": "什么也没有做。",
   "review.deliver.stillRunning": "工作仍在运行。等它结束后再交付。",
   "review.deliver.nothingToDo": "没有可交付的内容：分支已在你的仓库中，也没有勾选任何项目。",

@@ -3847,6 +3847,7 @@ export const es = {
   "review.deliver.sentAsShown": "Cada elemento sale exactamente como se muestra, y solo estos. Lo que sale deja tu ordenador y no se puede deshacer desde aquí.",
   "review.deliver.results": "Qué pasó con cada elemento",
   "review.deliver.someNotSent": "Algunos elementos no se enviaron. Siguen en la bandeja de salida, así que puedes mirarlos e intentarlo de nuevo.",
+  "review.deliver.notSent": "No se pudieron enviar los elementos",
   "review.deliver.nothingDone": "No se hizo nada.",
   "review.deliver.stillRunning": "El trabajo sigue corriendo. Entrega cuando termine.",
   "review.deliver.nothingToDo": "Nada que entregar: la branch ya está en tu repositorio y no hay ningún elemento marcado.",

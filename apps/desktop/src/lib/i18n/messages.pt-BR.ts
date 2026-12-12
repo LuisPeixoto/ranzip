@@ -3847,6 +3847,7 @@ export const ptBR = {
   "review.deliver.sentAsShown": "Cada item sai exatamente como mostrado, e só estes. O que sai deixa o seu computador e não pode ser desfeito daqui.",
   "review.deliver.results": "O que aconteceu com cada item",
   "review.deliver.someNotSent": "Alguns itens não foram enviados. Continuam na caixa de saída, então você pode olhá-los e tentar de novo.",
+  "review.deliver.notSent": "Não foi possível enviar os itens",
   "review.deliver.nothingDone": "Nada foi feito.",
   "review.deliver.stillRunning": "O trabalho ainda está rodando. Entregue quando ele terminar.",
   "review.deliver.nothingToDo": "Nada a entregar: a branch já está no seu repositório e nenhum item está marcado.",

@@ -3850,6 +3850,7 @@ export const en = {
   "review.deliver.sentAsShown": "Each item goes out exactly as shown, and only these. What goes out leaves your computer and cannot be taken back from here.",
   "review.deliver.results": "What came of each item",
   "review.deliver.someNotSent": "Some items were not sent. They are still in the outbox, so you can look at them and try again.",
+  "review.deliver.notSent": "The items could not be sent",
   "review.deliver.nothingDone": "Nothing was done.",
   "review.deliver.stillRunning": "The work is still running. Deliver when it has finished.",
   "review.deliver.nothingToDo": "Nothing to deliver: the branch is already in your repository and no item is ticked.",
