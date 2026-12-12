@@ -191,6 +191,27 @@ pub fn work_grants_for_a_member(parent: &Grants, own: Grants) -> Grants {
         .fold(own, |grants, p| grants.with(p.clone()))
 }
 
+/// What a member of a contained work (ADR-0103) may do. With no crew in the envelope every member gets what the work was granted, as
+/// in bypass. With a crew, a member it names gets exactly what the crew says for it (only as far as its parent has it), and one it
+/// does not name keeps its own access: what else it needs it asks its superiors for, and they answer by rule.
+pub fn contained_member_grants(
+    envelope: &ranzip_core::Envelope,
+    agent: &str,
+    parent: &Grants,
+    own: Grants,
+) -> Result<Grants, String> {
+    if envelope.crew.is_empty() {
+        return Ok(work_grants_for_a_member(parent, own));
+    }
+    match envelope.crew_grants(agent) {
+        None => Ok(own),
+        Some(crew) => {
+            let shared = crew?.intersect(parent);
+            Ok(shared.iter().fold(own, |grants, p| grants.with(p.clone())))
+        }
+    }
+}
+
 /// Narrow the workspace reads of `grants` to the patterns the task named: each read stays only as far as a pattern covers it.
 pub fn narrow_reads(grants: Grants, files: &[String]) -> Result<Grants, String> {
     if files.is_empty() {
@@ -477,8 +498,17 @@ impl AgentPlanner {
             })?;
             // A work whose person chose that nobody is asked gives every agent in it what the work was granted, not only the agent's own
             // access (ADR-0102): never more than the work, and never the coordinator's own `work.*` tools.
-            if parent.envelope.as_ref().is_some_and(|e| e.permissions == ranzip_core::PermissionMode::Bypass) {
-                new.grants = work_grants_for_a_member(&parent.grants, new.grants);
+            if let Some(envelope) = &parent.envelope {
+                match envelope.permissions {
+                    ranzip_core::PermissionMode::Bypass => {
+                        new.grants = work_grants_for_a_member(&parent.grants, new.grants);
+                    }
+                    ranzip_core::PermissionMode::Contained => {
+                        new.grants =
+                            contained_member_grants(envelope, slug_parsed.as_str(), &parent.grants, new.grants)?;
+                    }
+                    _ => {}
+                }
             }
             new.grants = narrow_reads(new.grants, &task.files)?;
             if task.expected_output.is_some() {
@@ -530,6 +560,58 @@ mod tests {
         );
         assert!(!member.allows(&Permission::new(Action::Execute, "work:round")), "nor the right that opens them");
         assert!(!member.allows(&Permission::use_tool("git.push")), "nothing the work was not granted");
+    }
+
+    #[test]
+    fn a_member_of_a_contained_work_gets_what_the_crew_says_for_it_and_never_more_than_its_parent_has() {
+        use ranzip_core::{Action, Envelope, Grants, Permission};
+        let mut envelope = Envelope {
+            max_cost_micros: 1,
+            max_active_minutes: 1,
+            max_rounds: 1,
+            max_agents: 2,
+            agents: vec!["coder".into(), "reviewer".into(), "scribe".into()],
+            access: vec!["read:*".into(), "write:src/*".into(), "write:docs/*".into(), "exec:workspace".into()],
+            disk_mb: 64,
+            permissions: ranzip_core::PermissionMode::Contained,
+            ..Envelope::default()
+        };
+        let parent = envelope.grants().unwrap().with(Permission::use_tool("work.deliver"));
+        let own = Grants::none().with(Permission::use_tool("agents.delegate"));
+        // No crew: everyone gets what the work was granted, without the coordinator's own tools.
+        let all = contained_member_grants(&envelope, "coder", &parent, own.clone()).unwrap();
+        assert!(
+            all.allows(&Permission::new(Action::Write, "workspace:docs/a.md"))
+                && all.allows(&Permission::use_tool("exec.run"))
+        );
+        assert!(!all.allows(&Permission::use_tool("work.deliver")));
+        // A crew: the member it names gets exactly that, the one it does not name keeps its own.
+        envelope.crew.insert("coder".into(), vec!["read:*".into(), "write:src/*".into(), "exec:workspace".into()]);
+        envelope.crew.insert("reviewer".into(), vec!["read:*".into()]);
+        let coder = contained_member_grants(&envelope, "coder", &parent, own.clone()).unwrap();
+        assert!(
+            coder.allows(&Permission::new(Action::Write, "workspace:src/a.rs"))
+                && coder.allows(&Permission::use_tool("exec.run"))
+        );
+        assert!(!coder.allows(&Permission::new(Action::Write, "workspace:docs/a.md")), "the crew did not give it docs");
+        assert!(coder.allows(&Permission::use_tool("agents.delegate")), "what the agent had stays");
+        let reviewer = contained_member_grants(&envelope, "reviewer", &parent, own.clone()).unwrap();
+        assert!(reviewer.allows(&Permission::new(Action::Read, "workspace:src/a.rs")));
+        assert!(
+            !reviewer.allows(&Permission::use_tool("exec.run"))
+                && !reviewer.allows(&Permission::use_tool("workspace.write"))
+        );
+        let scribe = contained_member_grants(&envelope, "scribe", &parent, own.clone()).unwrap();
+        assert!(!scribe.allows(&Permission::use_tool("workspace.read")), "not named: only its own");
+        assert!(scribe.allows(&Permission::use_tool("agents.delegate")));
+        // A parent that has less (a member that delegates) bounds what the crew can pass on.
+        let narrow_parent = Grants::none()
+            .with(Permission::use_tool("workspace.read"))
+            .with(Permission::new(Action::Read, "workspace:*"));
+        let below = contained_member_grants(&envelope, "coder", &narrow_parent, Grants::none()).unwrap();
+        assert!(
+            below.allows(&Permission::use_tool("workspace.read")) && !below.allows(&Permission::use_tool("exec.run"))
+        );
     }
 
     #[test]
@@ -620,6 +702,8 @@ mod tests {
             hosts: vec![],
             disk_mb: 1,
             permissions: Default::default(),
+            crew: Default::default(),
+            outbox: Default::default(),
         });
         let floored = with_work_steps(&parent, late);
         assert!(floored.iter().all(|l| l.max_iterations == WORK_MEMBER_STEPS));
