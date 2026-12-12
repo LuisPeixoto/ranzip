@@ -21,6 +21,10 @@ pub const TOOL: &str = "agents.delegate";
 pub const MAX_TASKS: usize = 8;
 /// The largest weight a task may be given.
 pub const MAX_WEIGHT: u32 = 10;
+/// The most steps a task may be given by the agent that delegates it.
+pub const MAX_TASK_STEPS: u32 = 1_000;
+/// The most tool calls a task may be given by the agent that delegates it.
+pub const MAX_TASK_TOOL_CALLS: u32 = 10_000;
 
 /// Deepest nesting: the root is 0, its children 1, and so on.
 pub const MAX_DEPTH: u32 = 3;
@@ -82,6 +86,10 @@ pub struct DelegateTask {
     /// How large its share of the budget is beside the other tasks of the call, from 1 (the default) to [`MAX_WEIGHT`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight: Option<u32>,
+    /// Steps and tool calls this task may use, when the share it would get is not right for it (ADR-0103). Only inside a piece of work,
+    /// and never more than the delegating run has left: money, time and the envelope are not touched.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<TaskLimits>,
     /// What kind of activity it is. Together with `complexity` and `risk` it helps Ranzip give the task a model that is enough for it
     /// and no dearer (ADR-0098). It decides nothing about what the agent may do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -95,6 +103,18 @@ pub struct DelegateTask {
     /// The activity of the piece of work this task is for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity: Option<String>,
+}
+
+/// The steps and tool calls one task of a delegation may use.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskLimits {
+    /// Most steps (model turns) of the task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<u32>,
+    /// Most tool calls of the task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_calls: Option<u32>,
 }
 
 impl DelegateTask {
@@ -145,6 +165,17 @@ impl DelegateRequest {
             if task.weight.is_some_and(|w| !(1..=MAX_WEIGHT).contains(&w)) {
                 return Err(format!("A task's weight is from 1 to {MAX_WEIGHT}."));
             }
+            if let Some(limits) = &task.limits {
+                if limits.steps.is_none() && limits.tool_calls.is_none() {
+                    return Err("Name the steps or the tool calls in a task's limits, or leave limits out.".into());
+                }
+                if limits.steps.is_some_and(|n| !(1..=MAX_TASK_STEPS).contains(&n)) {
+                    return Err(format!("A task's steps are from 1 to {MAX_TASK_STEPS}."));
+                }
+                if limits.tool_calls.is_some_and(|n| !(1..=MAX_TASK_TOOL_CALLS).contains(&n)) {
+                    return Err(format!("A task's tool calls are from 1 to {MAX_TASK_TOOL_CALLS}."));
+                }
+            }
             if let Some(activity) = &task.activity
                 && (activity.is_empty()
                     || activity.chars().count() > MAX_ACTIVITY_ID
@@ -177,6 +208,15 @@ impl DelegateRequest {
                             "context": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 2000}, "description": "Notes to pass on."},
                             "files": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 512}, "description": "Workspace patterns the agent may read."},
                             "weight": {"type": "integer", "minimum": 1, "maximum": MAX_WEIGHT, "description": "The size of this task's share of the budget beside the others (default 1). Give more to the harder tasks."},
+                            "limits": {
+                                "type": "object",
+                                "properties": {
+                                    "steps": {"type": "integer", "minimum": 1, "maximum": MAX_TASK_STEPS},
+                                    "tool_calls": {"type": "integer", "minimum": 1, "maximum": MAX_TASK_TOOL_CALLS}
+                                },
+                                "additionalProperties": false,
+                                "description": "Inside a piece of work only: the steps and tool calls this task may use, when its usual share is too small or too large for it. Never more than you have left; money and time are not touched."
+                            },
                             "kind": {"type": "string", "enum": ["plan", "research", "code", "review", "write", "operate", "other"], "description": "What kind of work it is. Helps pick a model that is enough for it."},
                             "complexity": {"type": "string", "enum": ["low", "medium", "high"], "description": "How hard it is. Say high only when it needs the most capable model."},
                             "risk": {"type": "string", "enum": ["low", "medium", "high"], "description": "How costly a wrong result would be."},
