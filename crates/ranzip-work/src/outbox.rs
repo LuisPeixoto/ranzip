@@ -1,0 +1,315 @@
+//! Sending what a work kept in its outbox (ADR-0103).
+//!
+//! The agents of a contained work never send anything: what would leave the computer waits, exactly as asked. This is where a **person**
+//! sends it, at the end, with the changes in front of them. The rules, all of them tested:
+//!
+//! - an item is sent as it was stored, and only if the hash the person was shown is the one it has;
+//! - it moves from `pending` (or `failed`) to `releasing` in one step that only one caller wins, then to `sent` or `failed`, so it is
+//!   sent once; one found in `releasing` was being sent when the program stopped and **may have gone out**: it is never sent again by
+//!   itself, the person says whether it did;
+//! - what it may reach is read again when it is sent: the envelope's outbox, the standing refusals of the policy and the tool's own
+//!   check of its target, so a rule changed since the agent asked applies;
+//! - nothing here is done by an agent, the coordinator, a mode or an MCP client: these methods are called only by the interfaces that
+//!   have a person in front of them.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use ranzip_core::{
+    Error, Grants, OutboxId, OutboxItem, OutboxState, PolicyEngine, Result, TenantId, ToolCallId, ToolContext,
+    ToolRegistry, WorkEventKind, WorkId, call_hash,
+};
+use ranzip_runtime::ToolExecutor;
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+
+use crate::service::WorkService;
+
+/// What actually sends an item: one call of a tool, with exactly the grants it is given.
+#[async_trait]
+pub trait OutboxRunner: Send + Sync {
+    /// Run the tool of `item` with `grants`, in `workspace`. The answer is what the tool said, or why it did not send.
+    async fn send(
+        &self,
+        item: &OutboxItem,
+        grants: &Grants,
+        workspace: Option<PathBuf>,
+    ) -> std::result::Result<Value, String>;
+}
+
+/// Sends through the tools of the program, held to the standing refusals of its policy.
+pub struct RegistryRunner {
+    registry: Arc<dyn ToolRegistry>,
+    policy: Arc<dyn PolicyEngine>,
+    tenant: TenantId,
+}
+
+impl RegistryRunner {
+    /// A runner over the program's tools and policy.
+    pub fn new(registry: Arc<dyn ToolRegistry>, policy: Arc<dyn PolicyEngine>, tenant: TenantId) -> Self {
+        Self { registry, policy, tenant }
+    }
+}
+
+#[async_trait]
+impl OutboxRunner for RegistryRunner {
+    async fn send(
+        &self,
+        item: &OutboxItem,
+        grants: &Grants,
+        workspace: Option<PathBuf>,
+    ) -> std::result::Result<Value, String> {
+        let tool = self
+            .registry
+            .get(&item.tool)
+            .ok_or_else(|| format!("The tool {} is not available any more.", item.tool))?;
+        let spec = tool.spec();
+        // The same checks a call of an agent gets: the arguments are checked against the schema, and what the policy always refuses is.
+        ToolExecutor::validate_arguments(spec, &item.arguments).map_err(|e| e.to_string())?;
+        if let Some(reason) = self.policy.standing_denial(spec, grants) {
+            return Err(reason);
+        }
+        let context = ToolContext {
+            execution_id: item.execution,
+            root: None,
+            tenant: self.tenant.clone(),
+            call_id: ToolCallId(format!("outbox-{}", item.short())),
+            grants: grants.clone(),
+            cancel: CancellationToken::new(),
+            workspace_root: workspace,
+            conversation: None,
+            agent: None,
+            host: None,
+        };
+        ToolExecutor::run(&*tool, &context, item.arguments.clone()).await.map_err(|e| e.to_string())
+    }
+}
+
+/// What a person chose to send, as the person saw it: the item and the hash of the call.
+#[derive(Clone, Debug)]
+pub struct Release {
+    /// The item.
+    pub item: OutboxId,
+    /// The hash of the call that was shown. It must be the item's.
+    pub call_hash: String,
+}
+
+/// What came of one item.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Released {
+    /// The item.
+    pub item: OutboxId,
+    /// Where it stands now.
+    pub state: OutboxState,
+    /// What the tool said, or why it was not sent.
+    pub said: String,
+}
+
+impl WorkService {
+    /// Keep what leaves the computer in this store, and send it with this runner.
+    pub fn set_outbox(&self, store: Option<Arc<dyn ranzip_core::OutboxStore>>, runner: Option<Arc<dyn OutboxRunner>>) {
+        *self.outbox.lock() = store;
+        *self.runner.lock() = runner;
+    }
+
+    fn outbox_store(&self) -> Result<Arc<dyn ranzip_core::OutboxStore>> {
+        self.outbox.lock().clone().ok_or_else(|| Error::InvalidInput("This program keeps no outbox.".into()))
+    }
+
+    /// What waits (or waited) in the outbox of a work, oldest first.
+    pub async fn outbox(&self, id: WorkId) -> Result<Vec<OutboxItem>> {
+        self.get(id).await?;
+        self.outbox_store()?.items(self.tenant(), id).await
+    }
+
+    /// How many items are open and how many are in doubt, for the screens that only count.
+    pub async fn outbox_counts(&self, id: WorkId) -> Result<(u32, u32)> {
+        self.outbox_store()?.counts(self.tenant(), id).await
+    }
+
+    /// Send what a **person** chose, one by one. A refusal of one item does not stop the others. `by` says who: it is written on every
+    /// item and on the journal, and it is never empty.
+    pub async fn release(&self, id: WorkId, chosen: Vec<Release>, by: &str) -> Result<Vec<Released>> {
+        let by = by.trim();
+        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+            return Err(Error::InvalidInput("Say who is sending these (1 to 128 characters, a person's name).".into()));
+        }
+        let work = self.get(id).await?;
+        if work.status == ranzip_core::WorkStatus::Running {
+            return Err(Error::InvalidInput(
+                "This work is still running, so what it asked to send is not final. Send it when the work has finished.".into(),
+            ));
+        }
+        let store = self.outbox_store()?;
+        let runner = self
+            .runner
+            .lock()
+            .clone()
+            .ok_or_else(|| Error::InvalidInput("This program cannot send what an outbox holds.".into()))?;
+        let space = work.workspace.clone();
+        let delivered = work.deliverable.as_ref().is_some_and(|d| d.delivered_at.is_some());
+        // What the outbox may reach is read from the envelope now, not from what it was when the agent asked.
+        let reach = {
+            let mut all = work.envelope.outbox_grants().map_err(Error::InvalidInput)?;
+            for permission in work.envelope.outbox_tools().iter() {
+                all = all.with(permission.clone());
+            }
+            all
+        };
+        let mut done = Vec::new();
+        for choice in chosen {
+            let Some(item) = store.item(self.tenant(), choice.item).await? else {
+                done.push(Released {
+                    item: choice.item,
+                    state: OutboxState::Failed,
+                    said: "There is no such item.".into(),
+                });
+                continue;
+            };
+            let state_now = |said: String| Released { item: item.id, state: item.state, said };
+            if item.work != id {
+                done.push(state_now("This item belongs to another work.".into()));
+                continue;
+            }
+            // What was shown is what is sent: the hash the person saw must be the item's, and the item's must be the call it holds.
+            if choice.call_hash != item.call_hash || call_hash(&item.tool, &item.arguments) != item.call_hash {
+                done.push(state_now("The call is not the one that was shown, so it was not sent.".into()));
+                continue;
+            }
+            if item.state == OutboxState::Releasing {
+                done.push(state_now(
+                    "This was being sent when the program stopped, so it may already have gone out. Check where it was going, then say whether it was sent.".into(),
+                ));
+                continue;
+            }
+            if !item.state.is_open() {
+                done.push(state_now(format!("This is already {}.", item.state.as_str())));
+                continue;
+            }
+            if item.tool.starts_with("git.") && !delivered {
+                done.push(state_now("Take the branch into your repository first: a push sends it from there.".into()));
+                continue;
+            }
+            let at = self.now();
+            let Some(claimed) = store
+                .transition(
+                    self.tenant(),
+                    item.id,
+                    &[OutboxState::Pending, OutboxState::Failed],
+                    OutboxState::Releasing,
+                    by,
+                    at,
+                    None,
+                    None,
+                )
+                .await?
+            else {
+                done.push(state_now("Somebody else is sending this, or sent it.".into()));
+                continue;
+            };
+            let workspace = space.as_ref().map(|s| PathBuf::from(&s.repository));
+            let answer = runner.send(&claimed, &reach, workspace).await;
+            let at = self.now();
+            let (state, said, result, error) = match answer {
+                Ok(value) => {
+                    let text = ranzip_core::redact(value).to_string();
+                    (OutboxState::Sent, text.clone(), Some(text), None)
+                }
+                Err(why) => (OutboxState::Failed, why.clone(), None, Some(why)),
+            };
+            let kept = store
+                .transition(self.tenant(), item.id, &[OutboxState::Releasing], state, by, at, result, error)
+                .await?;
+            let state = kept.map_or(state, |k| k.state);
+            let line = format!("{} sent {}: {}", by, item.preview, state.as_str());
+            self.note(id, WorkEventKind::Note, &line).await;
+            done.push(Released { item: item.id, state, said });
+        }
+        Ok(done)
+    }
+
+    /// Throw away everything that still waits, when the copy it came from is gone.
+    pub(crate) async fn discard_open_items(&self, id: WorkId) {
+        let Ok(store) = self.outbox_store() else { return };
+        let Ok(items) = store.items(self.tenant(), id).await else { return };
+        for item in items.into_iter().filter(|i| i.state.is_open()) {
+            let at = self.now();
+            let _ = store
+                .transition(
+                    self.tenant(),
+                    item.id,
+                    &[OutboxState::Pending, OutboxState::Failed],
+                    OutboxState::Discarded,
+                    "Ranzip",
+                    at,
+                    None,
+                    Some("The copy of the work was removed.".into()),
+                )
+                .await;
+        }
+    }
+
+    /// Choose not to send an item. Only an open one (not yet sent, not being sent) can be thrown away.
+    pub async fn discard_item(&self, id: WorkId, item: OutboxId, by: &str) -> Result<OutboxItem> {
+        let by = by.trim();
+        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+            return Err(Error::InvalidInput(
+                "Say who is discarding this (1 to 128 characters, a person's name).".into(),
+            ));
+        }
+        self.get(id).await?;
+        let store = self.outbox_store()?;
+        let at = self.now();
+        let kept = store
+            .transition(
+                self.tenant(),
+                item,
+                &[OutboxState::Pending, OutboxState::Failed],
+                OutboxState::Discarded,
+                by,
+                at,
+                None,
+                None,
+            )
+            .await?
+            .ok_or_else(|| {
+                Error::InvalidInput("This item is not waiting any more, so it cannot be thrown away.".into())
+            })?;
+        if kept.work != id {
+            return Err(Error::InvalidInput("This item belongs to another work.".into()));
+        }
+        self.note(id, WorkEventKind::Note, &format!("{by} discarded {}.", kept.preview)).await;
+        Ok(kept)
+    }
+
+    /// An item that was being sent when the program stopped: the person says whether it went out. If it did not, it can be sent again.
+    pub async fn settle_in_doubt(&self, id: WorkId, item: OutboxId, was_sent: bool, by: &str) -> Result<OutboxItem> {
+        let by = by.trim();
+        if by.is_empty() || by.chars().count() > 128 || by.starts_with(ranzip_core::access_request::DECIDER_PREFIX) {
+            return Err(Error::InvalidInput("Say who is answering (1 to 128 characters, a person's name).".into()));
+        }
+        self.get(id).await?;
+        let store = self.outbox_store()?;
+        let (to, note) = if was_sent {
+            (OutboxState::Sent, Some("The person said it had gone out.".to_string()))
+        } else {
+            (OutboxState::Failed, Some("The person said it had not gone out.".to_string()))
+        };
+        let (result, error) = if was_sent { (note, None) } else { (None, note) };
+        let kept = store
+            .transition(self.tenant(), item, &[OutboxState::Releasing], to, by, self.now(), result, error)
+            .await?
+            .ok_or_else(|| Error::InvalidInput("This item was not in doubt.".into()))?;
+        if kept.work != id {
+            return Err(Error::InvalidInput("This item belongs to another work.".into()));
+        }
+        self.note(
+            id,
+            WorkEventKind::Note,
+            &format!("{by} said {} {}.", kept.preview, if was_sent { "was sent" } else { "was not sent" }),
+        )
+        .await;
+        Ok(kept)
+    }
+}

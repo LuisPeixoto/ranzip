@@ -245,10 +245,13 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
         stop_background.clone(),
     );
     let planner = hub.planner(router.clone());
+    // What would leave the computer waits here for a person, and never leaves by itself (ADR-0103).
+    let outbox = ranzip_work::runtime::outbox(home).map_err(ui)?;
     let engine = memory
         .install(
             Engine::builder(repository, gateway)
                 .tools(registry)
+                .outbox(outbox.clone())
                 // A run that resumes while a server is still connecting waits for its tool.
                 .arrivals(Arc::new(hub.manager.clone()))
                 .delegation(planner.clone())
@@ -290,6 +293,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     .map_err(ui)?;
     let work =
         ranzip_work::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone()).map_err(ui)?;
+    ranzip_work::runtime::attach_outbox(&work, outbox, &hub, TenantId::local());
     // Delegated work gets the model that is enough for it, within the lists of whoever asked (ADR-0098).
     let allocator = ranzip_workforce::runtime::allocator(home, router.clone()).map_err(ui)?;
     planner.set_allocator(Some(allocator.clone()));

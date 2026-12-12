@@ -508,6 +508,8 @@ impl AgentPlanner {
                         new.grants =
                             contained_member_grants(envelope, slug_parsed.as_str(), &parent.grants, new.grants)?
                                 .with(Permission::use_tool(ranzip_core::access_request::TOOL));
+                        // And to ask for what the outbox holds, which waits there for a person: where it may go stays with the envelope.
+                        new.grants = envelope.outbox_tools().iter().fold(new.grants, |g, p| g.with(p.clone()));
                     }
                     _ => {}
                 }

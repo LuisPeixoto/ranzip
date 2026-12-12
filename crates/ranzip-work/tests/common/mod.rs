@@ -93,9 +93,15 @@ pub async fn world_in(dir: tempfile::TempDir, turns: Vec<Turn>) -> World {
     register_builtin(&*registry, &BuiltinConfig { notes_file: home.join("notes.json") }).unwrap();
     let repository = Arc::new(SqliteRepository::open(&database_path(&home)).unwrap());
     let config = EngineConfig { sole_owner: true, lease_ttl_ms: 1_000, ..EngineConfig::default() };
-    let engine =
-        Engine::builder(repository, Arc::new(ScriptedModel::new(turns))).tools(registry.clone()).config(config).build();
-    let service = ranzip_work::runtime::open(&home, tenant, hub, engine.clone(), Arc::new(Anything)).unwrap();
+    let outbox = ranzip_work::runtime::outbox(&home).unwrap();
+    let engine = Engine::builder(repository, Arc::new(ScriptedModel::new(turns)))
+        .tools(registry.clone())
+        .outbox(outbox.clone())
+        .config(config)
+        .build();
+    let service =
+        ranzip_work::runtime::open(&home, tenant.clone(), hub.clone(), engine.clone(), Arc::new(Anything)).unwrap();
+    ranzip_work::runtime::attach_outbox(&service, outbox, &hub, tenant);
     service.set_settings(WorkSettings { model: Some("demo".into()), max_iterations: 20 });
     let store = Arc::new(SqliteWorkStore::open(&database_path(&home)).unwrap());
     World { registry, service, original, engine, store, home, _dir: dir }

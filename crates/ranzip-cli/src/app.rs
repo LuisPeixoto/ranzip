@@ -186,10 +186,13 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     let settings = SettingsCell::new(saved);
     let kept_settings = settings.clone();
     let planner = hub.planner(router.clone());
+    // What would leave the computer waits here for a person, and never leaves by itself (ADR-0103).
+    let outbox = ranzip_work::runtime::outbox(home)?;
     let engine = stack
         .install(
             Engine::builder(repository, gateway)
                 .tools(registry)
+                .outbox(outbox.clone())
                 // A call to a tool of a server that is still connecting waits for it.
                 .arrivals(Arc::new(hub.manager.clone()))
                 .delegation(planner.clone())
@@ -210,6 +213,7 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
     let workforce =
         ranzip_workforce::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone(), &projects)?;
     let work = ranzip_work::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone())?;
+    ranzip_work::runtime::attach_outbox(&work, outbox, &hub, tenant.clone());
     // Delegated work gets the model that is enough for it, within the lists of whoever asked (ADR-0098).
     let allocator = ranzip_workforce::runtime::allocator(home, router.clone())?;
     planner.set_allocator(Some(allocator.clone()));
