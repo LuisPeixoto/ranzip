@@ -989,6 +989,7 @@ export const ptBRBackend = {
   "said.stepTheTitle_6cd21f": "Passo {id}: o título",
   "said.stepTheWait_5b8d41": "Passo {id}: a espera",
   "said.stepVersionsStartAt1_74f584": "Passo {id}: as versões começam em 1.",
+  "said.stepsIsAListOf_bbcddd": "`steps` é uma lista de passos: {e}",
   "said.stepsThatActWithoutAsking_f1a72f": "Etapas que agem sem perguntar precisam do seu próprio sim.",
   "said.stopTheApplicationAndThe_026b7f": "Parar a aplicação e o navegador",
   "said.summaryIsMissing_0f6ef4": "summary está faltando.",

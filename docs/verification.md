@@ -36,7 +36,7 @@ For a work built from approved requirements, each criterion of `docs/requirement
   error, fails a request of its own, or is blank fails the walk.
 
 Each approved screen (`docs/screens/*.html`) needs a **screen proof**: the built page and the approved screen are opened in the same browser,
-and the built page has to hold every heading and at least 80 % of the controls of the approved one. Both pictures are kept.
+and the built page has to hold every heading and at least 80 % of the controls of the approved one. Both pictures are kept. When the approved screen shows a state no address opens (the error a form shows, a confirmation), the proof says the steps that reach it, and they are done before the comparison.
 
 Ranzip runs every proof itself and keeps the result; the coordinator cannot write one. At hand-over all the proofs are run again on the tree
 being handed over, and the hand-over is refused with the list when one fails, is missing, or was only proved on an older tree. Delivering the

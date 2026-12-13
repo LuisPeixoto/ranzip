@@ -167,6 +167,50 @@ pub async fn run_walk(
     outcome
 }
 
+/// What a walk did and found on the way.
+#[derive(Default)]
+struct Walked {
+    /// Each step, as words.
+    said: Vec<String>,
+    /// What broke, or could not be done.
+    problems: Vec<String>,
+    /// Requests that were refused.
+    blocked: Vec<String>,
+}
+
+/// Do the steps on the page `start` shows, one after the other, until one cannot be done.
+async fn take_steps(browser: &Browser, start: &PageReport, steps: &[ProofStep]) -> Result<Walked, String> {
+    let mut walked = Walked::default();
+    let mut report = start.clone();
+    for (n, step) in steps.iter().enumerate() {
+        let reference = match step.action.as_str() {
+            "press" => None,
+            _ => match find_control(&report.controls, step.label.as_deref().unwrap_or_default()) {
+                Ok(r) => Some(r),
+                Err(why) => {
+                    walked.problems.push(format!("step {}: {why}", n + 1));
+                    break;
+                }
+            },
+        };
+        if let Err(why) = browser.act(&step.action, reference, step.value.as_deref()).await {
+            walked.problems.push(format!("step {}: {why}", n + 1));
+            break;
+        }
+        walked.said.push(match (&step.label, &step.value) {
+            (Some(l), Some(v)) if step.action == "type" => format!("typed “{v}” in {l}"),
+            (Some(l), _) => format!("{} {l}", step.action),
+            (None, Some(v)) => format!("pressed {v}"),
+            _ => step.action.clone(),
+        });
+        let mut now = browser.look(false).await?;
+        walked.problems.append(&mut now.problems);
+        walked.blocked.append(&mut now.blocked);
+        report = now;
+    }
+    Ok(walked)
+}
+
 async fn walk(
     browser: &Browser,
     path: &str,
@@ -176,36 +220,13 @@ async fn walk(
 ) -> Result<WalkOutcome, String> {
     let mut problems: Vec<String> = Vec::new();
     let mut refused: Vec<String> = Vec::new();
-    let mut said: Vec<String> = Vec::new();
+    let mut said: Vec<String> = vec![format!("opened {path}")];
     let mut report = browser.open(path, viewport).await?;
     problems.append(&mut report.problems);
-    said.push(format!("opened {path}"));
-    for (n, step) in steps.iter().enumerate() {
-        let reference = match step.action.as_str() {
-            "press" => None,
-            _ => match find_control(&report.controls, step.label.as_deref().unwrap_or_default()) {
-                Ok(r) => Some(r),
-                Err(why) => {
-                    problems.push(format!("step {}: {why}", n + 1));
-                    break;
-                }
-            },
-        };
-        if let Err(why) = browser.act(&step.action, reference, step.value.as_deref()).await {
-            problems.push(format!("step {}: {why}", n + 1));
-            break;
-        }
-        said.push(match (&step.label, &step.value) {
-            (Some(l), Some(v)) if step.action == "type" => format!("typed “{v}” in {l}"),
-            (Some(l), _) => format!("{} {l}", step.action),
-            (None, Some(v)) => format!("pressed {v}"),
-            _ => step.action.clone(),
-        });
-        let mut now = browser.look(false).await?;
-        problems.append(&mut now.problems);
-        refused.append(&mut now.blocked);
-        report = now;
-    }
+    let mut walked = take_steps(browser, &report, steps).await?;
+    problems.append(&mut walked.problems);
+    refused.append(&mut walked.blocked);
+    said.append(&mut walked.said);
     let mut last = browser.look(true).await?;
     problems.append(&mut last.problems);
     refused.append(&mut last.blocked);
@@ -244,11 +265,12 @@ pub async fn run_screen(
     app: &AppSpec,
     path: &str,
     viewport: Option<&str>,
+    steps: &[ProofStep],
     approved_html: &str,
 ) -> Result<ScreenOutcome, String> {
     let viewport = viewport_of(viewport);
     let run = Run::start(config, root, app, viewport).await?;
-    let outcome = screen(&run.browser, path, viewport, approved_html).await;
+    let outcome = screen(&run.browser, path, viewport, steps, approved_html).await;
     run.end().await;
     outcome
 }
@@ -257,20 +279,29 @@ async fn screen(
     browser: &Browser,
     path: &str,
     viewport: Viewport,
+    steps: &[ProofStep],
     approved_html: &str,
 ) -> Result<ScreenOutcome, String> {
     let opened = browser.open(path, viewport).await?;
+    let walked = take_steps(browser, &opened, steps).await?;
     let built = browser.look(true).await?;
     let mut problems = opened.problems;
+    problems.extend(walked.problems);
     problems.extend(built.problems.clone());
     problems.dedup();
     let approved = browser.show_html(approved_html, viewport).await?;
     let check = compare_screen(&words_of(&approved), &words_of(&built));
     let mut detail = String::new();
+    if !walked.said.is_empty() {
+        detail.push_str(&format!("after {}: ", walked.said.join(", then ")));
+    }
     if check.matches {
         detail.push_str("the built page has the headings and controls of the approved screen");
     } else {
         detail.push_str(&describe_screen_check(&check));
+        if steps.is_empty() {
+            detail.push_str(". If the approved screen shows a state reached by using the page (an error, a confirmation), say how to reach it in `steps`");
+        }
     }
     if !problems.is_empty() {
         detail.push_str(&format!("; BROKEN: {}", problems.join(" | ")));

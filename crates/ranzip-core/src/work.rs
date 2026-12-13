@@ -1291,7 +1291,7 @@ impl Work {
             app: proof.app.clone(),
             path: proof.path.clone(),
             viewport: proof.viewport.clone(),
-            steps: Vec::new(),
+            steps: proof.steps.clone(),
             expect: vec!["x".into()],
         };
         kind.validate()?;
@@ -2556,6 +2556,7 @@ mod tests {
             app: crate::proof::AppSpec { program: "node".into(), args: vec![], cwd: None, ready_seconds: None },
             path: "/login".into(),
             viewport: Some("mobile".into()),
+            steps: vec![],
             last: None,
         };
         let at = w.put_screen_proof(screen.clone(), now).unwrap();

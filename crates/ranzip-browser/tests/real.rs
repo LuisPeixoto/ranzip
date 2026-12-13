@@ -287,21 +287,38 @@ async fn a_walk_passes_when_the_system_does_what_was_asked_and_fails_for_a_broke
 async fn a_screen_is_found_when_the_built_page_has_the_approved_headings_and_controls_and_not_when_it_does_not() {
     let Some(rig) = rig(&server(1)) else { return };
     let approved = r##"<!doctype html><title>Tickets</title><h1>Tickets</h1><label>Title <input placeholder="Ticket title"></label><button>Save</button><a href="#">Broken page</a>"##;
-    let found = run_screen(&rig.config, &rig.root, &app(), "/", None, approved).await.unwrap();
+    let found = run_screen(&rig.config, &rig.root, &app(), "/", None, &[], approved).await.unwrap();
     assert!(found.passed, "{}", found.detail);
     assert!(
         found.built.as_ref().is_some_and(|p| p.len() > 500) && found.approved.as_ref().is_some_and(|p| p.len() > 500)
     );
     // The approved screen has a heading and controls the built page does not.
     let other = r#"<!doctype html><h1>Tickets</h1><h2>Reports</h2><button>Export</button><button>Print</button><button>Share</button>"#;
-    let lost = run_screen(&rig.config, &rig.root, &app(), "/", None, other).await.unwrap();
+    let lost = run_screen(&rig.config, &rig.root, &app(), "/", None, &[], other).await.unwrap();
     assert!(!lost.passed && lost.detail.contains("Reports") && lost.detail.contains("Export"), "{}", lost.detail);
     // A built page that is broken fails even when it has everything.
     let broken_approved = r#"<!doctype html><h1>Oops</h1>"#;
-    let broken = run_screen(&rig.config, &rig.root, &app(), "/broken", None, broken_approved).await.unwrap();
+    let broken = run_screen(&rig.config, &rig.root, &app(), "/broken", None, &[], broken_approved).await.unwrap();
     assert!(!broken.passed && broken.detail.contains("BROKEN"), "{}", broken.detail);
     // The approved screen shows what it was given and loads nothing: a script or a link in it reaches nowhere.
     let sneaky = r#"<!doctype html><h1>Tickets</h1><img src="https://example.com/x.png"><script>fetch('https://example.com/steal')</script>"#;
-    let result = run_screen(&rig.config, &rig.root, &app(), "/", None, sneaky).await.unwrap();
+    let result = run_screen(&rig.config, &rig.root, &app(), "/", None, &[], sneaky).await.unwrap();
     assert!(!result.detail.is_empty());
+}
+
+/// Seen in a real run: the approved screen drew the error a form shows, which no address opens. The proof walks there first.
+#[tokio::test]
+async fn a_screen_that_shows_a_state_is_reached_by_using_the_page_before_it_is_compared() {
+    let Some(rig) = rig(&server(1)) else { return };
+    let approved = r#"<!doctype html><h1>Tickets</h1><button>Save</button><p>saved: VPN</p>"#;
+    let steps = [
+        ProofStep { action: "type".into(), label: Some("Ticket title".into()), value: Some("VPN".into()) },
+        ProofStep { action: "click".into(), label: Some("Save".into()), value: None },
+    ];
+    let after = run_screen(&rig.config, &rig.root, &app(), "/", None, &steps, approved).await.unwrap();
+    assert!(after.passed, "{}", after.detail);
+    assert!(after.detail.contains("after"), "the walk is said: {}", after.detail);
+    let lost = [ProofStep { action: "click".into(), label: Some("Nowhere".into()), value: None }];
+    let failed = run_screen(&rig.config, &rig.root, &app(), "/", None, &lost, approved).await.unwrap();
+    assert!(!failed.passed && failed.detail.contains("Nowhere"), "{}", failed.detail);
 }

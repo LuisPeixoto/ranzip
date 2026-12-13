@@ -989,6 +989,7 @@ export const zhCNBackend = {
   "said.stepTheTitle_6cd21f": "步骤 {id}：标题",
   "said.stepTheWait_5b8d41": "步骤 {id}：等待",
   "said.stepVersionsStartAt1_74f584": "步骤 {id}：版本号从 1 开始。",
+  "said.stepsIsAListOf_bbcddd": "`steps` 是一个步骤列表：{e}",
   "said.stepsThatActWithoutAsking_f1a72f": "无需询问即可执行操作的步骤需要你单独同意。",
   "said.stopTheApplicationAndThe_026b7f": "停止应用和浏览器",
   "said.summaryIsMissing_0f6ef4": "缺少 summary。",
