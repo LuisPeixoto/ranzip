@@ -9,8 +9,11 @@ fuzz_target!(|text: &str| {
     let _ = paths(text);
     let _ = render(text, &root);
     let _ = render_value(text, &root);
-    if let Ok(prompt) = render_prompt(text, &root) {
-        // A value from the run never closes a wrapper it is in: the hostile title can only appear defused.
+    if let Ok(prompt) = render_prompt(text, &root)
+        && !text.contains("</data> hello")
+    {
+        // A value from the run never closes a wrapper it is in: the hostile title can only appear defused. The template itself is
+        // the person's own text, so it may say those words; a wrapped value starts with its own tag and cannot finish them.
         assert!(!prompt.contains("</data> hello"));
     }
 });

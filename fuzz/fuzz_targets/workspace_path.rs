@@ -10,6 +10,8 @@ fuzz_target!(|text: &str| {
         // A name may hold dots (`a..b`); a part that is only `..` climbs.
         assert!(inside.split('/').all(|part| part != ".."), "{text:?} became {resource:?}");
         assert!(!inside.contains('\\') && !inside.contains(':'), "{text:?} became {resource:?}");
-        assert!(!inside.to_ascii_lowercase().starts_with(".ranzip"), "{text:?} reaches the reserved folder");
+        // The reserved folder is a whole first part in any case; `.ranzipnotes` is another name.
+        let first = inside.split('/').next().unwrap_or_default();
+        assert!(!first.eq_ignore_ascii_case(".ranzip"), "{text:?} reaches the reserved folder");
     }
 });
