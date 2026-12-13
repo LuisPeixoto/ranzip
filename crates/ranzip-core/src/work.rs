@@ -15,6 +15,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::approval::canonical_hash;
+use crate::design::{
+    BuildProposal, DesignBrief, MAX_REVIEWED_FILES, MAX_REVISION, MAX_REVISIONS, MEETS_THE_REQUIREMENTS, Review,
+    Revision, WorkStage, allowed_before_building,
+};
 use crate::envelope::Envelope;
 use crate::error::{Error, Result};
 use crate::ids::{ConversationId, ExecutionId, PlanId, TenantId, WorkId};
@@ -70,6 +74,23 @@ impl WorkKind {
             WorkKind::Automation => "automation",
             WorkKind::Other => "other",
         }
+    }
+
+    /// Whether this kind of work can be handed over inside the envelope. Software is handed over only with a check that passed (the
+    /// tests, the build), so an envelope that runs no command would do the work and then wait for ever: it is refused before anyone
+    /// approves it.
+    pub fn fits(&self, envelope: &Envelope) -> std::result::Result<(), String> {
+        // Fetching and installing run no check of the work; the copy is where the tests and the build run.
+        let runs =
+            |a: &String| a.starts_with("exec:") && !a.starts_with("exec:fetch") && !a.starts_with("exec:install");
+        if *self == WorkKind::Software && !envelope.access.iter().any(runs) {
+            return Err(
+                "Software is handed over only with a check that passed, and this envelope runs no command: give it \
+exec:workspace for the tests or the build, or make the work's kind other."
+                    .into(),
+            );
+        }
+        Ok(())
     }
 
     /// Read a name.
@@ -520,6 +541,29 @@ pub struct Work {
     /// What deciding them cost, all of it: it counts against the envelope like a round.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub judging_cost_micros: u64,
+    /// Where it stands on the way from a request to the code (ADR-0105). A work written before stages, and every work made from
+    /// `start_work`, is building.
+    #[serde(default, skip_serializing_if = "WorkStage::is_building")]
+    pub stage: WorkStage,
+    /// What the interview found, for a work that began with requirements.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brief: Option<DesignBrief>,
+    /// The envelope the build will use: proposed, and in force only once the person presses Start.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<BuildProposal>,
+    /// What the person reviews, and once started what they reviewed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<Review>,
+    /// The changes the person asked for while reviewing, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revisions: Vec<Revision>,
+    /// How many rounds the design stages took: the envelope of the build counts only the rounds after them.
+    #[serde(default, skip_serializing_if = "is_zero_rounds")]
+    pub design_rounds: u32,
+    /// The screens were drawn once: a change the person asks for afterwards goes back to their review without a stage of its own,
+    /// and one asked before keeps the screens' stage.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub screens_drawn: bool,
     /// When it was made.
     pub created_at: Timestamp,
     /// When it last changed.
@@ -709,6 +753,13 @@ impl Work {
             structure: None,
             judgements: Vec::new(),
             judging_cost_micros: 0,
+            stage: WorkStage::Building,
+            brief: None,
+            build: None,
+            review: None,
+            revisions: Vec::new(),
+            screens_drawn: false,
+            design_rounds: 0,
             created_at: now,
             updated_at: now,
             revision: 0,
@@ -736,16 +787,27 @@ impl Work {
         self.envelope.hash() == self.envelope_hash
     }
 
-    /// What has been spent so far: money, time in milliseconds, and rounds.
+    /// What has been spent so far against the envelope in force: money, time in milliseconds, and rounds. Once the build has started,
+    /// the rounds of the design stages count against their own limit, not the build's.
     pub fn spent(&self) -> (u64, u64, u32) {
-        let cost = self
-            .rounds
+        let counted: Vec<&Round> = self.rounds.iter().filter(|r| r.number > self.design_rounds).collect();
+        let cost = counted
             .iter()
             .map(|r| r.cost_micros)
             .fold(0u64, u64::saturating_add)
             .saturating_add(self.judging_cost_micros);
-        let time = self.rounds.iter().map(|r| r.active_ms).fold(0u64, u64::saturating_add);
-        (cost, time, self.rounds.len() as u32)
+        let time = counted.iter().map(|r| r.active_ms).fold(0u64, u64::saturating_add);
+        (cost, time, counted.len() as u32)
+    }
+
+    /// What the design stages cost: the money of their rounds. Zero for a work that began with the build.
+    pub fn design_cost_micros(&self) -> u64 {
+        let last = if self.stage.is_design() { u32::MAX } else { self.design_rounds };
+        self.rounds
+            .iter()
+            .filter(|r| r.number <= last && self.brief.is_some())
+            .map(|r| r.cost_micros)
+            .fold(0, u64::saturating_add)
     }
 
     /// What is left of the envelope.
@@ -812,6 +874,14 @@ impl Work {
         }
         if !self.envelope_is_approved() {
             return invalid("The envelope of this work is not the one that was approved.");
+        }
+        if self.stage == WorkStage::AwaitingApproval {
+            return invalid(
+                "The requirements and screens are waiting for the person: they press Start, or ask for a change, before any round.",
+            );
+        }
+        if self.stage.is_design() && !self.design_envelope_holds() {
+            return invalid("Before the build a work only reads, and writes under docs/: this envelope allows more.");
         }
         if self.running_round().is_some() {
             return invalid("A round is still running.");
@@ -1151,8 +1221,12 @@ impl Work {
             .collect()
     }
 
-    /// Keep what the work hands over. A deliverable has a summary, and no more proof than [`MAX_EVIDENCE`].
+    /// Keep what the work hands over. A deliverable has a summary, and no more proof than [`MAX_EVIDENCE`]. Nothing is handed over before
+    /// the build: the design stages end with their documents, which the person reviews.
     pub fn set_deliverable(&mut self, mut deliverable: WorkDeliverable, now: Timestamp) -> Result<()> {
+        if self.stage.is_design() {
+            return invalid("Nothing is handed over before the build: end the stage with work.stage_done.");
+        }
         deliverable.summary = text("The summary", &deliverable.summary, MAX_SUMMARY)?;
         if deliverable.evidence.len() > MAX_EVIDENCE {
             return invalid(format!("A deliverable carries at most {MAX_EVIDENCE} proofs."));
@@ -1168,6 +1242,10 @@ impl Work {
         let by = text("Who approved", by, 100)?;
         envelope.validate().map_err(Error::InvalidInput)?;
         let envelope = envelope.normalized();
+        // More money or time for the requirements and screens, never more access: that is the build's, approved by Start.
+        if self.stage.is_design() && !holds_before_building(&envelope) {
+            return invalid("Before the build a work only reads, and writes under docs/: this envelope allows more.");
+        }
         let (cost, time, rounds) = self.spent();
         if envelope.max_cost_micros < cost
             || u64::from(envelope.max_active_minutes) * 60_000 < time
@@ -1188,6 +1266,204 @@ impl Work {
         self.updated_at = now;
         Ok(())
     }
+}
+
+impl Work {
+    /// Whether the envelope in force only reads and writes under `docs/`: what every round before the build must run on.
+    pub fn design_envelope_holds(&self) -> bool {
+        holds_before_building(&self.envelope)
+    }
+
+    /// Make a work that was just created begin with requirements (ADR-0105): it runs on the design envelope it was made with, and
+    /// `build` waits for the person's Start. The build's criteria carry [`MEETS_THE_REQUIREMENTS`].
+    pub fn begin_design(&mut self, brief: &DesignBrief, build: BuildProposal, now: Timestamp) -> Result<()> {
+        if !self.rounds.is_empty() || self.stage.is_design() || self.brief.is_some() {
+            return invalid("Only a new piece of work begins with requirements.");
+        }
+        let problems = brief.problems();
+        if !problems.is_empty() {
+            return invalid(problems.join(" "));
+        }
+        if !build.is_intact() {
+            return invalid("The envelope proposed for the build is not the one that was shown.");
+        }
+        if !self.design_envelope_holds() {
+            return invalid("Before the build a work only reads, and writes under docs/: this envelope allows more.");
+        }
+        if !self.criteria.iter().any(|c| c == MEETS_THE_REQUIREMENTS) {
+            if self.criteria.len() >= MAX_CRITERIA {
+                return invalid(format!("A piece of work has at most {MAX_CRITERIA} criteria."));
+            }
+            self.criteria.push(MEETS_THE_REQUIREMENTS.to_string());
+        }
+        self.brief = Some(brief.cleaned());
+        self.build = Some(build);
+        self.stage = WorkStage::Requirements;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    /// The stage that follows this one when the team says it is done, if there is one: the screens after the requirements when the
+    /// system has an interface (the first time only: a change the person asked for goes straight back to their review), then the
+    /// review.
+    pub fn next_stage(&self) -> Option<WorkStage> {
+        let interface = self.brief.as_ref().is_some_and(|b| b.interface);
+        match self.stage {
+            WorkStage::Requirements if interface && !self.screens_drawn => Some(WorkStage::Screens),
+            WorkStage::Requirements | WorkStage::Screens => Some(WorkStage::AwaitingApproval),
+            WorkStage::AwaitingApproval | WorkStage::Building => None,
+        }
+    }
+
+    /// Whether the documents of the screens must be in order when the team ends the current stage.
+    pub fn screens_are_due(&self) -> bool {
+        self.brief.as_ref().is_some_and(|b| b.interface) && self.next_stage() == Some(WorkStage::AwaitingApproval)
+    }
+
+    /// Move to the next stage, once Ranzip checked the documents of this one. The review is required, and only taken, when the next
+    /// stage is the person's review.
+    pub fn advance_stage(&mut self, review: Option<Review>, now: Timestamp) -> Result<WorkStage> {
+        let Some(next) = self.next_stage() else {
+            return invalid(format!("A work that is at {} has no stage to end.", self.stage.as_str()));
+        };
+        if next == WorkStage::AwaitingApproval {
+            let Some(review) = review else {
+                return invalid("The review is made when the documents are checked.");
+            };
+            self.set_review(review)?;
+        }
+        if self.stage == WorkStage::Screens {
+            self.screens_drawn = true;
+        }
+        self.stage = next;
+        self.updated_at = now;
+        Ok(next)
+    }
+
+    /// Keep what the person will review.
+    pub fn set_review(&mut self, review: Review) -> Result<()> {
+        if review.files.len() > MAX_REVIEWED_FILES {
+            return invalid(format!("A review covers at most {MAX_REVIEWED_FILES} files."));
+        }
+        if review.hash.len() != 64 || !review.hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return invalid("A review is named by a hash.");
+        }
+        self.review = Some(review);
+        Ok(())
+    }
+
+    /// Record a change the person asked for while reviewing. The work goes back to a design round, and what was reviewed is no longer
+    /// the review: a Start has to wait for the next one. Only a person asks, never an agent.
+    pub fn revise(&mut self, request: &str, by: &str, now: Timestamp) -> Result<()> {
+        if !self.stage.is_design() {
+            return invalid("The build has started: changes to it are the work's own, or a new piece of work.");
+        }
+        let by = text("Who asks", by, 100)?;
+        if crate::access_request::claims_to_be_an_agent(&by) {
+            return invalid("Only the person asks for a change to what they review.");
+        }
+        let request = text("The change", request, MAX_REVISION)?;
+        if self.revisions.len() >= MAX_REVISIONS {
+            return invalid(format!("A piece of work takes at most {MAX_REVISIONS} changes before the build."));
+        }
+        self.revisions.push(Revision { at: now, by, request });
+        if self.stage == WorkStage::AwaitingApproval {
+            self.stage = WorkStage::Requirements;
+        }
+        self.review = None;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    /// Replace the envelope proposed for the build. What was reviewed is no longer the review; Ranzip makes a new one from the same
+    /// documents.
+    pub fn set_build(&mut self, build: BuildProposal, now: Timestamp) -> Result<()> {
+        if !self.stage.is_design() {
+            return invalid("The build has started: its envelope is widened, not proposed again.");
+        }
+        if !build.is_intact() {
+            return invalid("The envelope proposed for the build is not the one that was shown.");
+        }
+        self.build = Some(build);
+        self.review = None;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    /// Start the build: the person's only approval (ADR-0105). Refused unless the work waits for its review, the person names the hash
+    /// of the review they were shown, and that hash is still what the documents in the copy hash to now (`current`, which Ranzip makes
+    /// from the files at this moment). The build's envelope goes in force, the change is kept like an extension, and the rounds of the
+    /// design stages stop counting against it.
+    pub fn start_build(
+        &mut self,
+        hash: &str,
+        current: &Review,
+        by: &str,
+        automatic: bool,
+        now: Timestamp,
+    ) -> Result<()> {
+        if automatic {
+            return invalid("Only a person starts the build.");
+        }
+        let by = text("Who starts", by, 100)?;
+        if crate::access_request::claims_to_be_an_agent(&by) {
+            return invalid("Only a person starts the build.");
+        }
+        // The documents are reviewed as the round left them: while a round runs they may still change after the hash was made.
+        if self.running_round().is_some()
+            || !matches!(self.status, WorkStatus::WaitingYou | WorkStatus::Paused | WorkStatus::Stopped)
+        {
+            return invalid("A round is still going: wait until it ends, then look at the documents again.");
+        }
+        if self.stage != WorkStage::AwaitingApproval {
+            return invalid("The requirements and screens are not ready for review yet.");
+        }
+        let Some(review) = &self.review else {
+            return invalid("The requirements and screens are not ready for review yet.");
+        };
+        if review.hash != hash || current.hash != hash {
+            return invalid("That is not what the requirements, screens and plan are now: look at them again.");
+        }
+        let Some(build) = self.build.clone() else {
+            return invalid("No envelope was proposed for the build.");
+        };
+        if !build.is_intact() {
+            return invalid("The envelope proposed for the build is not the one that was shown.");
+        }
+        if self.extensions.len() >= MAX_EXTENSIONS {
+            return invalid(format!("An envelope is changed at most {MAX_EXTENSIONS} times."));
+        }
+        self.extensions.push(Extension {
+            at: now,
+            by: by.clone(),
+            from: self.envelope_hash.clone(),
+            to: build.envelope_hash.clone(),
+        });
+        self.envelope = build.envelope;
+        self.envelope_hash = build.envelope_hash;
+        // The design rounds were arranged for the design agents; the build has its own, or none until Ranzip derives one.
+        self.structure = None;
+        self.set_structure(build.structure, now)?;
+        self.approved_by = by;
+        self.approved_at = now;
+        self.design_rounds = self.rounds.len() as u32;
+        self.stage = WorkStage::Building;
+        self.updated_at = now;
+        Ok(())
+    }
+}
+
+/// Whether an envelope only reads and writes under `docs/`, with no command, host or send.
+fn holds_before_building(e: &Envelope) -> bool {
+    e.commands.is_empty()
+        && e.hosts.is_empty()
+        && e.outbox.is_empty()
+        && e.access.iter().all(|a| allowed_before_building(a))
+        && e.crew.values().flatten().all(|a| allowed_before_building(a))
+}
+
+fn is_zero_rounds(value: &u32) -> bool {
+    *value == 0
 }
 
 /// What the journal records.
@@ -1234,6 +1510,10 @@ pub enum WorkEventKind {
     Organised,
     /// Something a person or the service wanted to leave on record.
     Note,
+    /// A stage of the design ended, or the build started (ADR-0105).
+    Stage,
+    /// The person asked for a change to what they review.
+    Revision,
 }
 
 /// One line of the journal of a piece of work. It is only ever added to.
@@ -1311,6 +1591,198 @@ mod tests {
             crew: Default::default(),
             outbox: Default::default(),
         }
+    }
+
+    fn brief(interface: bool) -> DesignBrief {
+        DesignBrief {
+            summary: "Book meeting rooms.".into(),
+            users: vec!["Staff".into()],
+            roles: vec!["Admin manages rooms".into()],
+            data: vec!["Rooms, bookings".into()],
+            rules: vec!["No double booking".into()],
+            out_of_scope: vec!["Payments".into()],
+            interface,
+        }
+    }
+
+    /// A work in the requirements stage: on the design envelope, with the build proposed.
+    fn design_work(interface: bool) -> Work {
+        let mut new = new_work();
+        new.envelope = crate::design::design_envelope(1_000_000, 1024);
+        let mut work = Work::new(new, Timestamp(1)).unwrap();
+        work.begin_design(&brief(interface), BuildProposal::new(&envelope()).unwrap(), Timestamp(2)).unwrap();
+        work
+    }
+
+    fn review_of(work: &Work, sha: &str) -> Review {
+        let files =
+            vec![crate::design::ReviewedFile { path: "docs/requirements.md".into(), sha256: sha.into(), bytes: 1 }];
+        let hash = crate::design::review_hash(&work.id, &files, work.build.as_ref().unwrap(), &work.criteria);
+        Review { hash, at: Timestamp(9), files }
+    }
+
+    /// Run one round of a work to its end, costing `cost`.
+    fn one_round(work: &mut Work, cost: u64) {
+        let n = work.begin_round(Timestamp(3)).unwrap();
+        let outcome = RoundOutcome {
+            state: RoundState::Done,
+            cost_micros: cost,
+            active_ms: 10,
+            summary: None,
+            failure: None,
+            progress: true,
+        };
+        work.finish_round(n, outcome, Timestamp(4)).unwrap();
+    }
+
+    #[test]
+    fn a_work_written_before_stages_reads_as_building_and_writes_no_stage() {
+        let work = Work::new(new_work(), Timestamp(1)).unwrap();
+        let json = serde_json::to_value(&work).unwrap();
+        for field in ["stage", "brief", "build", "review", "revisions", "design_rounds"] {
+            assert!(json.get(field).is_none(), "{field} is not written for a work that builds: {json}");
+        }
+        let back: Work = serde_json::from_value(json).unwrap();
+        assert_eq!(back.stage, WorkStage::Building);
+    }
+
+    #[test]
+    fn only_a_new_work_on_the_design_envelope_with_a_finished_summary_begins_with_requirements() {
+        // The envelope of the build cannot be the one in force before the build.
+        let mut wide = Work::new(new_work(), Timestamp(1)).unwrap();
+        let err = wide.begin_design(&brief(true), BuildProposal::new(&envelope()).unwrap(), Timestamp(2)).unwrap_err();
+        assert!(err.to_string().contains("docs/"), "{err}");
+        // An unfinished summary is refused with what is missing.
+        let mut new = new_work();
+        new.envelope = crate::design::design_envelope(1_000_000, 1024);
+        let mut fresh = Work::new(new, Timestamp(1)).unwrap();
+        let mut unfinished = brief(true);
+        unfinished.out_of_scope.clear();
+        let err = fresh.begin_design(&unfinished, BuildProposal::new(&envelope()).unwrap(), Timestamp(2)).unwrap_err();
+        assert!(err.to_string().contains("out_of_scope"), "{err}");
+        // A work that began is not begun again.
+        let mut work = design_work(true);
+        assert!(work.begin_design(&brief(true), BuildProposal::new(&envelope()).unwrap(), Timestamp(3)).is_err());
+        assert_eq!(work.stage, WorkStage::Requirements);
+        assert!(work.criteria.iter().any(|c| c == MEETS_THE_REQUIREMENTS));
+    }
+
+    #[test]
+    fn nothing_is_handed_over_before_the_build() {
+        let mut work = design_work(true);
+        let deliverable = WorkDeliverable {
+            summary: "done".into(),
+            evidence: vec![],
+            tip: None,
+            files_changed: 0,
+            added: 0,
+            removed: 0,
+            at: Timestamp(3),
+            delivered_at: None,
+        };
+        assert!(work.set_deliverable(deliverable, Timestamp(3)).is_err());
+    }
+
+    #[test]
+    fn the_stages_go_requirements_screens_review_and_skip_the_screens_without_an_interface() {
+        let mut work = design_work(true);
+        assert!(work.advance_stage(None, Timestamp(3)).is_ok());
+        assert_eq!(work.stage, WorkStage::Screens);
+        assert!(work.screens_are_due());
+        assert!(work.advance_stage(None, Timestamp(3)).is_err(), "the review needs its files");
+        let review = review_of(&work, "aa");
+        assert_eq!(work.advance_stage(Some(review), Timestamp(4)).unwrap(), WorkStage::AwaitingApproval);
+        assert!(work.advance_stage(None, Timestamp(5)).is_err(), "nothing ends after the review but Start");
+
+        let mut no_screens = design_work(false);
+        assert!(!no_screens.screens_are_due());
+        let review = review_of(&no_screens, "aa");
+        assert_eq!(no_screens.advance_stage(Some(review), Timestamp(3)).unwrap(), WorkStage::AwaitingApproval);
+    }
+
+    #[test]
+    fn no_round_starts_while_the_person_reviews() {
+        let mut work = design_work(false);
+        let review = review_of(&work, "aa");
+        work.advance_stage(Some(review), Timestamp(3)).unwrap();
+        let err = work.begin_round(Timestamp(4)).unwrap_err();
+        assert!(err.to_string().contains("Start"), "{err}");
+    }
+
+    #[test]
+    fn a_round_before_the_build_refuses_an_envelope_that_allows_more_than_docs() {
+        let mut work = design_work(false);
+        work.envelope.access.push("exec:workspace".into());
+        work.envelope_hash = work.envelope.hash();
+        assert!(work.begin_round(Timestamp(3)).is_err());
+    }
+
+    #[test]
+    fn a_change_the_person_asks_for_sends_the_work_back_and_drops_the_review() {
+        let mut work = design_work(true);
+        work.advance_stage(None, Timestamp(3)).unwrap();
+        let review = review_of(&work, "aa");
+        work.advance_stage(Some(review), Timestamp(4)).unwrap();
+        assert!(work.revise("Add a waiting list", "agent:ux-designer", Timestamp(5)).is_err(), "only a person asks");
+        assert!(work.revise("  ", "Luis", Timestamp(5)).is_err());
+        work.revise("Add a waiting list", "Luis", Timestamp(5)).unwrap();
+        assert_eq!(work.stage, WorkStage::Requirements);
+        assert!(work.review.is_none());
+        // After a change the screens are checked with the requirements, and the work goes straight back to the review.
+        assert!(work.screens_are_due());
+        assert_eq!(work.next_stage(), Some(WorkStage::AwaitingApproval));
+    }
+
+    #[test]
+    fn only_the_person_starts_the_build_and_only_on_the_hash_the_files_still_have() {
+        let mut work = design_work(false);
+        one_round(&mut work, 400_000);
+        let review = review_of(&work, "aa");
+        let hash = review.hash.clone();
+        work.advance_stage(Some(review.clone()), Timestamp(5)).unwrap();
+        let before = work.envelope_hash.clone();
+        assert_eq!(work.status, WorkStatus::Running);
+        assert!(work.start_build(&hash, &review, "Luis", false, Timestamp(6)).is_err(), "not while the work runs");
+        work.become_(WorkStatus::WaitingYou, Some("Review the documents.".into()), Timestamp(5)).unwrap();
+        assert!(work.start_build(&hash, &review, "Luis", true, Timestamp(6)).is_err(), "never automatic");
+        assert!(work.start_build(&hash, &review, "agent:coordinator", false, Timestamp(6)).is_err());
+        assert!(
+            work.start_build("0".repeat(64).as_str(), &review, "Luis", false, Timestamp(6)).is_err(),
+            "an older hash"
+        );
+        let edited = review_of(&work, "ab");
+        assert!(
+            work.start_build(&hash, &edited, "Luis", false, Timestamp(6)).is_err(),
+            "a file changed after the review"
+        );
+        assert_eq!(work.stage, WorkStage::AwaitingApproval);
+        assert_eq!(work.envelope_hash, before);
+
+        work.start_build(&hash, &review, "Luis", false, Timestamp(7)).unwrap();
+        assert_eq!(work.stage, WorkStage::Building);
+        assert_eq!(work.envelope, envelope().normalized());
+        assert_eq!(work.approved_by, "Luis");
+        let last = work.extensions.last().unwrap();
+        assert_eq!((last.from.as_str(), last.to.as_str()), (before.as_str(), work.envelope_hash.as_str()));
+        // The design round counts against the design limit, not the build's.
+        assert_eq!(work.spent(), (0, 0, 0));
+        assert_eq!(work.design_cost_micros(), 400_000);
+        assert!(work.revise("more", "Luis", Timestamp(8)).is_err(), "no change to the review after Start");
+        assert!(work.start_build(&hash, &review, "Luis", false, Timestamp(8)).is_err(), "started once");
+    }
+
+    #[test]
+    fn a_new_build_envelope_drops_the_review() {
+        let mut work = design_work(false);
+        let review = review_of(&work, "aa");
+        work.advance_stage(Some(review), Timestamp(3)).unwrap();
+        let mut bigger = envelope();
+        bigger.max_cost_micros = 3_000_000;
+        work.set_build(BuildProposal::new(&bigger).unwrap(), Timestamp(4)).unwrap();
+        assert!(work.review.is_none());
+        let mut forged = BuildProposal::new(&bigger).unwrap();
+        forged.envelope.max_cost_micros = 9_000_000;
+        assert!(work.set_build(forged, Timestamp(5)).is_err());
     }
 
     fn new_work() -> NewWork {

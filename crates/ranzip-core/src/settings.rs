@@ -176,6 +176,20 @@ impl Default for AssistantSettings {
     }
 }
 
+/// What a person chooses about the stages before the build of a new system (ADR-0105).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DesignSettings {
+    /// The most the requirements and screens of one new system may cost, revisions included, in millionths of a dollar.
+    pub max_cost_micros: u64,
+}
+
+impl Default for DesignSettings {
+    fn default() -> Self {
+        Self { max_cost_micros: crate::design::DEFAULT_DESIGN_COST_MICROS }
+    }
+}
+
 /// All of them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -192,6 +206,8 @@ pub struct AppSettings {
     pub assistant: AssistantSettings,
     /// The ceiling every envelope is held under (ADR-0103). `None` until a person has set one, or approved a plan that proposed one.
     pub allowance: Option<crate::allowance::Allowance>,
+    /// The requirements and screens of a new system.
+    pub design: DesignSettings,
 }
 
 impl AppSettings {
@@ -235,6 +251,9 @@ impl AppSettings {
         }
         if self.assistant.max_cost_micros == Some(0) {
             return bad("A cost limit for the assistant is more than zero, or empty.".into());
+        }
+        if !(1..=crate::design::MAX_DESIGN_COST_MICROS).contains(&self.design.max_cost_micros) {
+            return bad("The limit for requirements and screens is more than zero and at most 50.".into());
         }
         if let Some(allowance) = &self.allowance {
             allowance.validate().map_err(Error::InvalidInput)?;
@@ -362,5 +381,15 @@ mod tests {
         }
         assert!(with(None, 0, None).is_err() && with(None, MAX_ASSISTANT_STEPS + 1, None).is_err());
         assert!(with(None, 30, Some(0)).is_err());
+    }
+
+    #[test]
+    fn the_limit_of_the_design_stages_is_one_dollar_until_set_and_is_bounded() {
+        let old: AppSettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.design.max_cost_micros, 1_000_000);
+        let with =
+            |micros: u64| AppSettings { design: DesignSettings { max_cost_micros: micros }, ..AppSettings::default() };
+        assert!(with(1).validate().is_ok() && with(crate::design::MAX_DESIGN_COST_MICROS).validate().is_ok());
+        assert!(with(0).validate().is_err() && with(crate::design::MAX_DESIGN_COST_MICROS + 1).validate().is_err());
     }
 }
