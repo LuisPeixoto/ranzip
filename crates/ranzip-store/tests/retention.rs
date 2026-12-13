@@ -252,7 +252,7 @@ async fn run_with_file(world: &World) -> ranzip_core::Execution {
                 name: "board-minutes.md".into(),
                 text: "The acquisition of Zebracorn Ltd is confidential. ".repeat(200),
                 bytes: 9_800,
-                truncated: false,
+                ..Default::default()
             }],
             ..TaskRequest::default()
         },

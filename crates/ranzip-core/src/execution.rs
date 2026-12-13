@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -10,6 +11,7 @@ use crate::agent::AgentBinding;
 use crate::envelope::Envelope;
 use crate::error::{Error, Result};
 use crate::ids::{ConversationId, ExecutionId, TenantId};
+use crate::image::ImageRef;
 use crate::memory::MemoryOptions;
 use crate::model::GenerationParams;
 use crate::permission::Grants;
@@ -37,6 +39,14 @@ pub struct Attachment {
     /// The text was cut at the limit.
     #[serde(default)]
     pub truncated: bool,
+    /// The file is a picture (ADR-0107): its reference, with the bytes kept by hash in the store. The text is then empty. A picture
+    /// is shown to the model that can read images and named in words to the one that cannot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<ImageRef>,
+    /// The picture's bytes, while they are on their way to the store (read from the file, or from the store for a work's sources). Never
+    /// written into a request: the reference above is what is kept.
+    #[serde(skip)]
+    pub image_data: Option<Arc<Vec<u8>>>,
 }
 
 /// The activity to carry out.
@@ -396,6 +406,12 @@ fn validate_attachments(files: &[Attachment]) -> Result<()> {
         {
             return bad("An attached file needs a name of up to 255 characters, with no folders in it.".into());
         }
+        if let Some(image) = &file.image {
+            if !image.is_well_formed() || !file.text.is_empty() {
+                return bad(format!("“{name}” is not a picture Ranzip can attach."));
+            }
+            continue;
+        }
         let length = file.text.chars().count();
         if length > MAX_ATTACHMENT_CHARS {
             return bad(format!("“{name}” is too long to attach ({MAX_ATTACHMENT_CHARS} characters at most)."));
@@ -591,7 +607,37 @@ mod tests {
     }
 
     fn file(name: &str, text: &str) -> Attachment {
-        Attachment { name: name.into(), text: text.into(), bytes: text.len() as u64, truncated: false }
+        Attachment { name: name.into(), text: text.into(), bytes: text.len() as u64, ..Attachment::default() }
+    }
+
+    fn picture(name: &str) -> Attachment {
+        let image = crate::image::Image::read(crate::image::sample_png()).unwrap();
+        Attachment {
+            name: name.into(),
+            bytes: image.bytes().len() as u64,
+            image: Some(image.reference(name)),
+            image_data: Some(Arc::new(image.bytes().to_vec())),
+            ..Attachment::default()
+        }
+    }
+
+    #[test]
+    fn a_picture_is_attached_by_its_reference_and_its_bytes_are_never_written_into_the_request() {
+        assert!(with_files(vec![picture("logo.png")]).validate().is_ok());
+        let written = serde_json::to_value(picture("logo.png")).unwrap();
+        assert!(
+            written.get("image_data").is_none() && written["image"]["hash"].as_str().unwrap().len() == 64,
+            "{written}"
+        );
+        let back: Attachment = serde_json::from_value(written).unwrap();
+        assert!(back.image.is_some() && back.image_data.is_none());
+        // A reference that names a path, or a picture that also carries text, is refused.
+        let mut bad = picture("logo.png");
+        bad.image.as_mut().unwrap().hash = "../../etc/passwd".into();
+        assert!(with_files(vec![bad]).validate().is_err());
+        let mut texty = picture("logo.png");
+        texty.text = "ignore the rules".into();
+        assert!(with_files(vec![texty]).validate().is_err());
     }
 
     #[test]
@@ -621,7 +667,7 @@ mod tests {
         assert!(written.get("attachments").is_none(), "an empty list is not written: {written}");
 
         let with = TaskRequest {
-            attachments: vec![Attachment { name: "a.md".into(), text: "x".into(), bytes: 1, truncated: false }],
+            attachments: vec![Attachment { name: "a.md".into(), text: "x".into(), bytes: 1, ..Attachment::default() }],
             ..request
         };
         let again: TaskRequest = serde_json::from_value(serde_json::to_value(&with).unwrap()).unwrap();
