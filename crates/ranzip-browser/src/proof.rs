@@ -176,6 +176,14 @@ struct Walked {
     problems: Vec<String>,
     /// Requests that were refused.
     blocked: Vec<String>,
+    /// Answers that refused what a step sent (400, 422): a system doing its job, said but not held against it.
+    refused_input: Vec<String>,
+}
+
+/// Whether a problem the browser noted is the system refusing what it was sent: `/path returned 400` or 422. Opening a page is never
+/// sending something, so a page that opens like that is broken; and what the page logged itself is not this.
+fn is_refused_input(problem: &str) -> bool {
+    problem.starts_with('/') && (problem.ends_with(" returned 400") || problem.ends_with(" returned 422"))
 }
 
 /// Do the steps on the page `start` shows, one after the other, until one cannot be done.
@@ -204,7 +212,14 @@ async fn take_steps(browser: &Browser, start: &PageReport, steps: &[ProofStep]) 
             _ => step.action.clone(),
         });
         let mut now = browser.look(false).await?;
-        walked.problems.append(&mut now.problems);
+        for problem in now.problems.drain(..) {
+            // What the page answers to what was just typed or clicked may rightly be a refusal of the input.
+            if is_refused_input(&problem) {
+                walked.refused_input.push(problem);
+            } else {
+                walked.problems.push(problem);
+            }
+        }
         walked.blocked.append(&mut now.blocked);
         report = now;
     }
@@ -227,6 +242,7 @@ async fn walk(
     problems.append(&mut walked.problems);
     refused.append(&mut walked.blocked);
     said.append(&mut walked.said);
+    said.append(&mut walked.refused_input);
     let mut last = browser.look(true).await?;
     problems.append(&mut last.problems);
     refused.append(&mut last.blocked);
@@ -294,6 +310,9 @@ async fn screen(
     let mut detail = String::new();
     if !walked.said.is_empty() {
         detail.push_str(&format!("after {}: ", walked.said.join(", then ")));
+    }
+    if !walked.refused_input.is_empty() {
+        detail.push_str(&format!("({}) ", walked.refused_input.join(", ")));
     }
     if check.matches {
         detail.push_str("the built page has the headings and controls of the approved screen");

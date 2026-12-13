@@ -108,6 +108,16 @@ http.createServer((req, res) => {{
       new Image().src = 'http://127.0.0.1:{other}/pixel';
       const f = document.createElement('iframe'); f.src = 'https://example.com/'; document.body.appendChild(f);
     </script>`));
+  }} else if (req.url === '/form') {{
+    // A form that answers an empty submission the way it should: a 422 and the reason on the page.
+    if (req.method === 'POST') {{
+      res.statusCode = 422;
+      res.end(page(`<title>Sign</title><h1>Sign</h1><h2>There is a problem</h2><button>Send</button>`));
+    }} else {{
+      res.end(page(`<title>Sign</title><h1>Sign</h1><form method=post action="/form"><button>Send</button></form>`));
+    }}
+  }} else if (req.url === '/refused') {{
+    res.statusCode = 422; res.end(page(`<title>Sign</title><h1>Sign</h1><button>Send</button>`));
   }} else {{
     res.statusCode = 404; res.end('not found');
   }}
@@ -321,4 +331,21 @@ async fn a_screen_that_shows_a_state_is_reached_by_using_the_page_before_it_is_c
     let lost = [ProofStep { action: "click".into(), label: Some("Nowhere".into()), value: None }];
     let failed = run_screen(&rig.config, &rig.root, &app(), "/", None, &lost, approved).await.unwrap();
     assert!(!failed.passed && failed.detail.contains("Nowhere"), "{}", failed.detail);
+}
+
+/// Seen in a real run: the proof that submits an empty form got the answer it should (400) and was called broken.
+#[tokio::test]
+async fn a_page_that_refuses_what_was_typed_is_not_broken_but_one_that_opens_refused_is() {
+    let Some(rig) = rig(&server(1)) else { return };
+    let send = [ProofStep { action: "click".into(), label: Some("Send".into()), value: None }];
+    let approved = r#"<!doctype html><h1>Sign</h1><h2>There is a problem</h2><button>Send</button>"#;
+    let shown = run_screen(&rig.config, &rig.root, &app(), "/form", None, &send, approved).await.unwrap();
+    assert!(shown.passed, "{}", shown.detail);
+    let walked = run_walk(&rig.config, &rig.root, &app(), "/form", None, &send, &["There is a problem".to_string()])
+        .await
+        .unwrap();
+    assert!(walked.passed, "{}", walked.detail);
+    assert!(walked.detail.contains("422"), "it is said all the same: {}", walked.detail);
+    let opened = run_screen(&rig.config, &rig.root, &app(), "/refused", None, &[], approved).await.unwrap();
+    assert!(!opened.passed && opened.detail.contains("BROKEN"), "{}", opened.detail);
 }
