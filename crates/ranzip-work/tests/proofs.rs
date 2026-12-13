@@ -241,8 +241,9 @@ async fn a_page_is_not_a_proof_in_a_work_that_was_not_given_the_browser() {
     let execution = done.rounds[1].execution.unwrap();
     let call = loop {
         let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
-        if let Some(call) =
-            detail.tool_calls.into_iter().find(|c| c.tool == "work.prove" && c.status != ToolCallStatus::Started)
+        // Only an ending counts: a call is also seen as asked and as running before it.
+        let ended = [ToolCallStatus::Succeeded, ToolCallStatus::Failed, ToolCallStatus::Denied];
+        if let Some(call) = detail.tool_calls.into_iter().find(|c| c.tool == "work.prove" && ended.contains(&c.status))
         {
             break call;
         }
