@@ -316,7 +316,10 @@ async fn an_approved_screen_no_comparison_can_settle_is_accepted_by_a_person_by_
     asked.design.as_mut().unwrap().brief.interface = true;
     let work = w.service.create(asked).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
-    let waiting = until(&w.service, work.id, |x| x.stage == WorkStage::AwaitingApproval).await;
+    // Waiting for the person, not only at the stage: the round that reached it may still be going.
+    let waiting =
+        until(&w.service, work.id, |x| x.stage == WorkStage::AwaitingApproval && x.status == WorkStatus::WaitingYou)
+            .await;
     let hash = waiting.review.clone().unwrap().hash;
     w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
     assert!(w.service.accept_criterion(work.id, "other.html", "Luis").await.is_err(), "not an approved screen");
