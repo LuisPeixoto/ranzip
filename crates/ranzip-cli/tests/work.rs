@@ -314,7 +314,7 @@ fn a_new_system_in_its_requirements_shows_its_stage_and_only_a_person_at_a_termi
             kind: WorkKind::Software,
             conversation: None,
             plan: None,
-            envelope: ranzip_core::design_envelope(1_000_000, 256),
+            envelope: ranzip_core::design_envelope(1_000_000, 256, &[]),
             approved_by: "you".into(),
         };
         let mut work = Work::new(new, Timestamp(1)).unwrap();
