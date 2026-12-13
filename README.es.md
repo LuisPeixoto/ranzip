@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.24.0 -->
+<!-- ranzip-readme-version: 0.25.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -76,6 +76,9 @@ registra todo. No depende de un modelo ni de un proveedor en particular, y el n�
   agentes, quién puede usar qué y lo que puede esperar para enviarse. **Nada lo interrumpe.** Cualquier comando corre en la copia y en el sandbox del sistema operativo, sin red; los agentes de arriba aprueban lo que necesitan los de abajo, y cada rechazo dice qué hacer en su lugar; lo que saldría de tu computadora (un push, un pull request, un mensaje) espera en una **bandeja de salida**. Al final ves qué cambió y qué espera, y una confirmación entrega la branch y envía lo que elegiste, desde la app. Donde el sistema no puede confinar comandos (Windows, por ahora), siguen preguntando.
   Push, pull requests, mensajes, eliminar y descargar dependencias siempre preguntan. Cierra la app y continúa después; desde la app, con `ranzip work` o por MCP.
 - **Un sistema nuevo empieza por sus requisitos y pantallas.** El asistente te entrevista con palabras sencillas; el equipo escribe [requisitos numerados y pantallas HTML](docs/requirements-and-screens.md) que recorres en una vista previa aislada, que no ejecuta nada. Lo cambias todo conversando, y nada se construye hasta que pulsas **Iniciar la construcción** sobre lo que revisaste.
+- **Probado, no solo en verde.** Un sistema nuevo se ejecuta dentro del sandbox y se usa en un navegador que no alcanza nada más: cada
+  criterio de aceptación necesita una prueba, cada pantalla que aprobaste se compara con la construida, una página rota impide la entrega y
+  el código lo revisa un agente que no escribió nada de él ([calidad verificada](docs/verification.md)).
 - **En tu idioma.** La app sigue el idioma de tu sistema y habla inglés, [Português (Brasil), Español y 简体中文](docs/translating.md), con fechas, números y dinero escritos como los escribe tu idioma. Las correcciones de un hablante nativo son bienvenidas.
 - **Una sola base de código, tres sistemas.** Núcleo en Rust, shell en Tauri, probado en macOS, Windows y Linux.
 - **Acotado.** Iteraciones, llamadas a herramientas, tokens, costo, tiempo, tamaño de la salida: cada límite es explícito y falla con un motivo claro.
@@ -84,6 +87,7 @@ registra todo. No depende de un modelo ni de un proveedor en particular, y el n�
 
 | | |
 |---|---|
+| ![Las pruebas de un trabajo terminado: cada pantalla aprobada junto a la construida, y la revisión de quien no escribió el código](docs/screenshots/work-proofs-light.png) | |
 | ![Una ejecución esperando aprobación](docs/screenshots/run-approval-es-light.png) | ![Un tablero de proyecto](docs/screenshots/projects-board-es-light.png) |
 | Una ejecución esperando tu aprobación antes de que una herramienta cambie algo. | Un tablero de proyecto, con tareas para ti y para tus agentes. |
 | ![El organigrama de la organización de colaboradores](docs/screenshots/workforce-chart-es-light.png) | ![El grafo de memoria](docs/screenshots/memory-graph-es-light.png) |
