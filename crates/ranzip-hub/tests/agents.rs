@@ -169,6 +169,12 @@ async fn a_skill_is_imported_listed_removed_and_its_files_are_only_cleaned_when_
     assert!(!hub.registry_has_skill_tools(), "nothing is registered until the app asks");
     hub.register_native_tools().unwrap();
     assert!(hub.registry_has_skill_tools());
+    // The application and the browser are offered to the runs that were granted them, and each of them says why it asks.
+    use ranzip_core::ToolRegistry as _;
+    for id in ranzip_core::BROWSER_TOOLS {
+        let tool = hub.registry.get(id).unwrap_or_else(|| panic!("{id} is not registered"));
+        assert!(tool.spec().requires_approval && !tool.spec().annotations.open_world, "{id}");
+    }
 }
 
 #[tokio::test]

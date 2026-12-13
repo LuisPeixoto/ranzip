@@ -17,6 +17,7 @@ ranzip-net.workspace = true
 ranzip-providers.workspace = true
 ranzip-mcp.workspace = true
 ranzip-integrations.workspace = true
+ranzip-browser.workspace = true
 ranzip-sandbox.workspace = true
 ranzip-agents.workspace = true
 ranzip-memory.workspace = true

@@ -189,6 +189,7 @@ impl Hub {
         tools.extend(sandbox_tools(self.sandbox.clone()));
         let exec_config = ExecConfig { state_dir: self.home.join("exec"), data_home: self.home.clone() };
         tools.push(Arc::new(CheckTool::new(exec_config.clone())));
+        tools.extend(ranzip_browser::browser_tools(exec_config.clone()));
         tools.extend(exec_tools(exec_config));
         tools.extend(ranzip_agents::skill_tools(
             self.agents.clone(),

@@ -860,6 +860,16 @@ impl WorkService {
         Ok(work)
     }
 
+    /// End the application of the work and the browser that looks at it. They live as long as a round and no longer: a round that ends,
+    /// a work that is stopped or discarded leaves nothing running.
+    async fn stop_application(&self, work: &Work) {
+        if let Some(space) = &work.workspace {
+            let copy = PathBuf::from(&space.copy);
+            let key = std::fs::canonicalize(&copy).unwrap_or(copy);
+            ranzip_browser::stop_under(&key).await;
+        }
+    }
+
     fn remove_files(&self, work: &Work) -> Result<()> {
         let dir = self.copies_dir().join(work.id.to_string());
         if let Some(space) = &work.workspace {
@@ -1210,6 +1220,7 @@ impl WorkService {
         if work.status != WorkStatus::Running || work.running_round().is_some() {
             return Ok(());
         }
+        self.stop_application(&work).await;
         let now = self.now();
         if let Some(over) = self.over_disk(&work) {
             let _ = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(over.clone()), now)).await;
@@ -1699,6 +1710,7 @@ impl WorkService {
     async fn end_round(&self, work: &Work, why: &str) -> Result<()> {
         let Some(round) = work.running_round().cloned() else { return Ok(()) };
         let (cost_micros, active_ms) = self.cancel_round(work, why).await;
+        self.stop_application(work).await;
         let progress = self.checkpoint(work, round.number).await;
         let (now, why) = (self.now(), why.to_string());
         self.update(work.id, |w| {
@@ -1789,6 +1801,7 @@ impl WorkService {
             self.stop(id).await?;
         }
         let work = self.get(id).await?;
+        self.stop_application(&work).await;
         self.remove_files(&work)?;
         let now = self.now();
         let (work, ()) = self
