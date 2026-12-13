@@ -58,6 +58,12 @@ pub struct ProofsView {
     pub screens: Vec<ScreenState>,
 }
 
+/// Whether what a screen proof found is a broken interface. The one thing that is not: the page of the proof itself not being there,
+/// and nothing else wrong, which is a proof left pointing at a page the system no longer has.
+fn breaks(detail: &str, path: &str) -> bool {
+    detail.split_once("; BROKEN: ").is_some_and(|(_, broken)| broken != format!("{path} returned 404"))
+}
+
 fn tool_text(error: ToolError) -> String {
     match error {
         ToolError::Failed(t) | ToolError::Retryable(t) => t,
@@ -383,7 +389,7 @@ impl WorkService {
             let now = self.now();
             self.update(id, |w| w.record_screen_run(index, run.clone(), now)).await?;
             // A person who accepted the screen accepted how it looks and what it holds, never a page that is broken.
-            let by_hand = work.acceptances.iter().any(|a| a.criterion == proof.screen) && !detail.contains("; BROKEN:");
+            let by_hand = work.acceptances.iter().any(|a| a.criterion == proof.screen) && !breaks(&detail, &proof.path);
             if !passed && !by_hand {
                 failures.push(format!("screen {}: {detail}", proof.screen));
             }
@@ -536,5 +542,21 @@ impl WorkService {
             criteria: criteria_states,
             screens: screen_states,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_that_is_not_there_is_not_a_broken_interface() {
+        // A proof left pointing at a page the person asked to remove: the screen they then accept has nothing broken in it.
+        assert!(!breaks("headings missing: X; BROKEN: /list.html returned 404", "/list.html"));
+        assert!(!breaks("headings missing: X", "/list.html"));
+        assert!(breaks("x; BROKEN: /list.html returned 500", "/list.html"));
+        assert!(breaks("x; BROKEN: /list.html returned 404 | Uncaught exception: boom", "/list.html"));
+        assert!(breaks("x; BROKEN: /style.css returned 404", "/list.html"));
+        assert!(breaks("x; BROKEN: console.error: boom", "/"));
     }
 }
