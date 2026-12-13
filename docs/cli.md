@@ -118,6 +118,7 @@ keep it going.
 | `ranzip work outbox discard <ID> (--item ID… \| --all)` and `work outbox doubt <ID> <ITEM> [--sent]` | Throws an item away; or says whether an item that was being sent when the program stopped had gone out. **Needs you at a terminal.** |
 | `ranzip work undo <ID>` | Takes back a delivery: removes the branch `work deliver` added, only if it is still what was delivered and you are not on it. **Needs you at a terminal.** |
 | `ranzip allowance show` and `ranzip allowance set <KEY> <VALUE>` | The ceiling every work is held to. `set` needs you at a terminal. |
+| `ranzip work proofs <ID> [--run] [--accept R3.2]` | How each acceptance criterion and approved screen stands on proof. `--run` runs every proof again on the copy as it stands; `--accept` accepts a criterion no machine can prove, by your name (**needs you at a terminal**). Exits 0 only when everything holds. See [verified quality](verification.md). |
 | `ranzip work deliver <ID>` | Adds its branch to your repository as a new branch, after showing what was handed over and what proved it. Nothing is merged or pushed. **Needs you at a terminal.** |
 | `ranzip work discard <ID>` | Deletes the copy of the repository and what builds made there; the record stays. **Needs you at a terminal.** |
 

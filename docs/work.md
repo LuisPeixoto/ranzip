@@ -40,7 +40,7 @@ A **new system** starts differently: the assistant interviews you and proposes `
 Change the mode with `ranzip work mode <ID> manual|automatic|bypass` (it shows the change and asks you), or with `work extend`. In every mode the grants stay the envelope: nothing goes past its access, hosts, money and time, the copy of the
 repository, the operating system's confinement, or `work deliver`, which only you can do. Never allowed, whatever the mode: pushing, opening a pull request, sending a message, deleting, connecting something and fetching dependencies
 (`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. An interpreter may be named (`node`) so that it runs the files of the
-project, never with code on the command line (`node -e`). To check that a script is well formed without running it, agents have `code.check` ([ADR-0108](adr/0108-a-browser-inside-the-work.md)).
+project, never with code on the command line (`node -e`). To check that a script is well formed without running it, agents have `code.check` ([ADR-0108](adr/0108-loopback-sandbox-and-browser.md)).
 
 A work is not handed over while a critical or high problem stands (open, investigating, or fixed without a command that proves it); each is proved, or left on purpose with the reason (`wont_fix`).
 
@@ -49,6 +49,11 @@ Software is handed over only with a check that passed (the tests, the build), so
 check, such as a word in a README, is proposed as kind `other`.
 
 The agents a work delegates to each get at least 120 steps, whatever the coordinator has left; their money share, the time, the tool calls and the 32 sub-runs of the work still bound them.
+
+## Proof and review
+
+A work built from approved requirements is handed over only when every acceptance criterion has a proof that held on the tree being handed over, every
+approved screen was found in the built system, and an agent that wrote none of the work approved it ([verified quality](verification.md)).
 
 ## Permissions without interruption
 
