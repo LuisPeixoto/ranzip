@@ -334,5 +334,9 @@ pub fn run() {
             // Leave work in its last checkpoint; it continues the next time Ranzip starts.
             tauri::async_runtime::block_on(state.shutdown());
         }
+        // The applications and browsers of the works are process groups of their own: end them whichever way the app ends.
+        if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
+            tauri::async_runtime::block_on(ranzip_hub::stop_work_programs());
+        }
     });
 }
