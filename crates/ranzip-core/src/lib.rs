@@ -37,6 +37,7 @@ pub mod plan;
 pub mod policy;
 pub mod ports;
 pub mod project;
+pub mod proof;
 pub mod reason;
 pub mod redact;
 pub mod repository;
@@ -143,6 +144,10 @@ pub use project::{
     MAX_PROJECTS, MAX_TASK_RUNS, NeedsYou, Project, ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey,
     ProjectLane, ProjectStore, Repeat, RunOutcome, RunRequest, Task, TaskCount, TaskKey, TaskLink, TaskPriority,
     TaskRun, TaskState, Who, check_dependencies, check_lanes, default_lanes,
+};
+pub use proof::{
+    Acceptance, AppSpec, CriterionProof, PageWords, ProofKind, ProofRun, ProofStep, ScreenCheck, ScreenProof,
+    compare_screen, describe_screen_check, is_criterion_id,
 };
 pub use reason::{CODES, Coded, Reason, english};
 pub use redact::{redact, redact_text};

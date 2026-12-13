@@ -451,6 +451,13 @@ pub struct AppPlan {
 
 /// Check a call of `app.start` and make the plan for it. The arguments are those of `exec.run` without the limits, and `ready_seconds`.
 pub fn plan_app(config: &ExecConfig, ctx: &ToolContext, args: &Value, port: u16) -> Result<AppPlan, ToolError> {
+    let root = workspace_of(ctx)?;
+    plan_app_in(config, &root, args, port)
+}
+
+/// [`plan_app`] for a folder given directly, for a caller that runs the application by itself and not for a tool call.
+pub fn plan_app_in(config: &ExecConfig, root: &Path, args: &Value, port: u16) -> Result<AppPlan, ToolError> {
+    let root = std::fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
     let mut args = args.clone();
     let ready_seconds = match args.as_object_mut().and_then(|o| o.remove("ready_seconds")) {
         None | Some(Value::Null) => None,
@@ -463,7 +470,6 @@ pub fn plan_app(config: &ExecConfig, ctx: &ToolContext, args: &Value, port: u16)
         return Err(failed("`app.start` takes `program`, `args`, `cwd` and `ready_seconds`."));
     }
     let asked = run_arguments(&args)?;
-    let root = workspace_of(ctx)?;
     let cwd = inside(&root, &asked.cwd)?;
     if asked.program.contains(['/', '\\']) {
         let place = if Path::new(&asked.program).is_absolute() {

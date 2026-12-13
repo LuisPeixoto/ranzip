@@ -1,0 +1,435 @@
+//! Proof at hand-over (ADR-0109): the coordinator adds proofs of the acceptance criteria and of the approved screens; Ranzip runs them in
+//! the sandbox, keeps what happened, and runs every one of them again on the tree being handed over. A work built from approved
+//! requirements is handed over, and delivered, only when each criterion has a proof that held on that tree (or a person accepted it by
+//! name) and each approved screen was found in the built system.
+
+use std::time::{Duration, Instant};
+
+use ranzip_core::{AppSpec, CriterionProof, Image, ImageRef, ProofKind, ProofRun, ScreenProof};
+use serde::Serialize;
+
+use super::*;
+
+/// The longest all the proofs of a work take, run together at hand-over.
+const ALL_PROOFS_WITHIN: Duration = Duration::from_secs(20 * 60);
+
+/// How one criterion stands, for a person and for the command line.
+#[derive(Clone, Debug, Serialize)]
+pub struct CriterionState {
+    /// `R1.1`
+    pub criterion: String,
+    /// `proved`, `failed`, `stale` (it held on an earlier tree), `accepted` (by a person) or `unproved`.
+    pub status: &'static str,
+    /// What the latest run found.
+    pub detail: Option<String>,
+    /// The person who accepted it by name.
+    pub accepted_by: Option<String>,
+    /// What the proof looked like.
+    pub images: Vec<ImageRef>,
+}
+
+/// How one approved screen stands.
+#[derive(Clone, Debug, Serialize)]
+pub struct ScreenState {
+    /// The file in `docs/screens/`.
+    pub screen: String,
+    /// `proved`, `failed`, `stale` or `unproved`.
+    pub status: &'static str,
+    /// What the check found.
+    pub detail: Option<String>,
+    /// The built page and the approved screen, in that order, when it was checked.
+    pub images: Vec<ImageRef>,
+}
+
+/// Where a work stands on proof.
+#[derive(Clone, Debug, Serialize)]
+pub struct ProofsView {
+    /// The work is built from approved requirements, so hand-over asks for proof.
+    pub required: bool,
+    /// A browser can be run here, so the screens are compared; where it cannot they are not.
+    pub browser: bool,
+    /// The commit of the copy the states are about.
+    pub tip: Option<String>,
+    /// Each criterion of the requirements.
+    pub criteria: Vec<CriterionState>,
+    /// Each screen of the approved set.
+    pub screens: Vec<ScreenState>,
+}
+
+fn tool_text(error: ToolError) -> String {
+    match error {
+        ToolError::Failed(t) | ToolError::Retryable(t) => t,
+    }
+}
+
+fn tail(text: &str, keep: usize) -> String {
+    let text = text.trim();
+    if text.chars().count() <= keep {
+        return text.to_string();
+    }
+    let skip = text.chars().count() - keep;
+    format!("…{}", text.chars().skip(skip).collect::<String>())
+}
+
+impl WorkService {
+    fn proofs_dir(&self, id: WorkId) -> PathBuf {
+        self.copies_dir().join(id.to_string()).join("proofs")
+    }
+
+    /// Keep a picture a proof made, under its hash, and say what it is. `None` when it is not a picture Ranzip accepts.
+    fn keep_picture(&self, id: WorkId, png: Option<Vec<u8>>, alt: &str) -> Option<ImageRef> {
+        let image = Image::read(png?).ok()?;
+        let dir = self.proofs_dir(id);
+        std::fs::create_dir_all(&dir).ok()?;
+        let path = dir.join(format!("{}.{}", image.hash(), image.kind().extension()));
+        std::fs::write(path, image.bytes()).ok()?;
+        Some(image.reference(alt))
+    }
+
+    /// The bytes of a picture a proof kept, for the screen that shows it.
+    pub fn proof_picture(&self, id: WorkId, hash: &str) -> Result<Vec<u8>> {
+        if !ranzip_core::picture::is_picture_hash(hash) {
+            return Err(Error::InvalidInput("That is not the name of a picture.".into()));
+        }
+        let dir = self.proofs_dir(id);
+        for extension in ["png", "jpg", "webp", "gif"] {
+            if let Ok(bytes) = std::fs::read(dir.join(format!("{hash}.{extension}"))) {
+                return Ok(bytes);
+            }
+        }
+        Err(Error::Missing("That picture is not kept.".into()))
+    }
+
+    /// The copy of the work and the commit it is at. With `commit`, what is in the copy is committed first, so the commit is what a
+    /// proof ran on.
+    async fn tip_of(&self, work: &Work, commit: bool) -> Result<(PathBuf, String)> {
+        let space = work.workspace.as_ref().ok_or_else(|| {
+            Error::InvalidInput("This work has no copy of a repository, so nothing can be proved in it.".into())
+        })?;
+        let dir = PathBuf::from(&space.copy);
+        let cancel = CancellationToken::new();
+        if commit {
+            let message = format!("Before hand-over: {}", work.title);
+            copy::checkpoint(&dir, &space.branch, &message, &cancel).await.map_err(tool_error)?;
+        }
+        let tip = copy::branch_tip(&dir, &space.branch, &cancel).await.map_err(tool_error)?;
+        Ok((dir, tip))
+    }
+
+    /// The criteria and the screens a hand-over has to find proved: those of the approved requirements and screens, for a work that was
+    /// approved with them. Empty for a work that was not.
+    pub(crate) fn proof_targets(&self, work: &Work) -> (Vec<String>, Vec<String>) {
+        let Some(space) = &work.workspace else { return (Vec::new(), Vec::new()) };
+        if work.review.is_none() {
+            return (Vec::new(), Vec::new());
+        }
+        let docs = documents::read_documents(Path::new(&space.copy));
+        let criteria = docs.requirements.as_deref().map(documents::criteria_ids).unwrap_or_default();
+        // Where no browser can be run confined to the system, the screens cannot be looked for in it: the person's review says so.
+        let screens = if ranzip_browser::available() { docs.screen_names().into_iter().collect() } else { Vec::new() };
+        (criteria, screens)
+    }
+
+    async fn run_command(&self, dir: &Path, program: &str, args: &[String], cwd: Option<&str>) -> (bool, String) {
+        let tools = ranzip_sandbox::exec_tools(self.exec.clone());
+        let Some(tool) = tools.iter().find(|t| t.spec().id == ranzip_core::EXEC_TOOL) else {
+            return (false, "The tool that runs commands is not there.".into());
+        };
+        let mut call = json!({"program": program, "args": args, "timeout_seconds": 600});
+        if let Some(cwd) = cwd {
+            call["cwd"] = json!(cwd);
+        }
+        let ctx = ranzip_core::ToolContext {
+            execution_id: ranzip_core::ExecutionId::new(),
+            root: None,
+            tenant: self.tenant.clone(),
+            call_id: ranzip_core::ToolCallId("proof".into()),
+            grants: ranzip_core::Grants::none(),
+            cancel: CancellationToken::new(),
+            workspace_root: Some(dir.to_path_buf()),
+            conversation: None,
+            agent: None,
+            host: None,
+        };
+        match tool.call(&ctx, call).await {
+            Ok(out) => {
+                let exit = out.get("exit_code").and_then(Value::as_i64);
+                let timed_out = out.get("timed_out").and_then(Value::as_bool).unwrap_or(false);
+                let said = |key: &str| out.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+                let output = format!("{}\n{}", said("stdout"), said("stderr"));
+                let line = ranzip_core::redact_text(&tail(&output, 600));
+                match (exit, timed_out) {
+                    (Some(0), false) => (true, format!("exit 0: {line}")),
+                    (_, true) => (false, format!("it did not end in time: {line}")),
+                    (Some(code), _) => (false, format!("exit {code}: {line}")),
+                    (None, _) => (false, format!("it did not end by itself: {line}")),
+                }
+            }
+            Err(e) => (false, tool_text(e)),
+        }
+    }
+
+    async fn run_kind(&self, work: &Work, dir: &Path, kind: &ProofKind) -> (bool, String, Vec<ImageRef>) {
+        match kind {
+            ProofKind::Command { program, args, cwd } => {
+                let (passed, detail) = self.run_command(dir, program, args, cwd.as_deref()).await;
+                (passed, detail, Vec::new())
+            }
+            ProofKind::Browser { app, path, viewport, steps, expect } => {
+                match ranzip_browser::run_walk(&self.exec, dir, app, path, viewport.as_deref(), steps, expect).await {
+                    Ok(out) => {
+                        let image = self.keep_picture(work.id, out.picture, &format!("the page {path}"));
+                        (out.passed, ranzip_core::redact_text(&out.detail), image.into_iter().collect())
+                    }
+                    Err(why) => (false, ranzip_core::redact_text(&why), Vec::new()),
+                }
+            }
+        }
+    }
+
+    async fn run_screen_of(&self, work: &Work, dir: &Path, proof: &ScreenProof) -> (bool, String, Vec<ImageRef>) {
+        let docs = documents::read_documents(dir);
+        let Some(bytes) = docs.screens.get(&proof.screen) else {
+            return (false, format!("The approved screen {} is not in docs/screens/.", proof.screen), Vec::new());
+        };
+        let html = String::from_utf8_lossy(bytes).into_owned();
+        let outcome =
+            ranzip_browser::run_screen(&self.exec, dir, &proof.app, &proof.path, proof.viewport.as_deref(), &html)
+                .await;
+        match outcome {
+            Ok(out) => {
+                let mut images = Vec::new();
+                images.extend(self.keep_picture(work.id, out.built, &format!("{} as built", proof.screen)));
+                images.extend(self.keep_picture(work.id, out.approved, &format!("{} as approved", proof.screen)));
+                (out.passed, ranzip_core::redact_text(&out.detail), images)
+            }
+            Err(why) => (false, ranzip_core::redact_text(&why), Vec::new()),
+        }
+    }
+
+    fn run_record(&self, passed: bool, tip: &str, detail: String, images: Vec<ImageRef>) -> ProofRun {
+        ProofRun { passed, tree: tip.to_string(), at: self.now(), detail, images }
+    }
+
+    /// The coordinator adds a proof of some criteria and Ranzip runs it now.
+    pub async fn prove(&self, id: WorkId, criteria: Vec<String>, kind: ProofKind) -> Result<Value> {
+        let (work, _) = self.running_round(id).await?;
+        if work.stage.is_design() {
+            return Err(Error::InvalidInput("Proofs are for the build: the documents are still being written.".into()));
+        }
+        // What a proof proves is in the approved requirements: a criterion that is not there is not worth a proof.
+        let (known, _) = self.proof_targets(&work);
+        if let Some(unknown) = criteria.iter().find(|c| !known.is_empty() && !known.contains(c)) {
+            return Err(Error::InvalidInput(format!(
+                "{unknown} is not a criterion of docs/requirements.md. The criteria are: {}.",
+                known.join(", ")
+            )));
+        }
+        let now = self.now();
+        let (saved, index) = self.update(id, |w| w.put_proof(criteria.clone(), kind.clone(), now)).await?;
+        let (dir, tip) = self.tip_of(&saved, false).await?;
+        let (passed, detail, images) = self.run_kind(&saved, &dir, &kind).await;
+        let run = self.run_record(passed, &tip, detail.clone(), images);
+        self.update(id, |w| w.record_run(index, run.clone(), now)).await?;
+        Ok(json!({"proof": index + 1, "criteria": saved.proofs[index].criteria, "passed": passed, "detail": detail,
+                  "next": if passed { "It held. Ranzip runs it again on the tree you hand over." } else { "It did not hold. Fix the system, not the proof, and prove it again." }}))
+    }
+
+    /// The coordinator adds the proof that a screen of the approved set is in the built system, and Ranzip runs it now.
+    pub async fn prove_screen(
+        &self,
+        id: WorkId,
+        screen: String,
+        app: AppSpec,
+        path: String,
+        viewport: Option<String>,
+    ) -> Result<Value> {
+        let (work, _) = self.running_round(id).await?;
+        if work.stage.is_design() {
+            return Err(Error::InvalidInput("Proofs are for the build: the documents are still being written.".into()));
+        }
+        let (dir, _) = self.tip_of(&work, false).await?;
+        if !documents::read_documents(&dir).screen_names().contains(&screen) {
+            return Err(Error::InvalidInput(format!(
+                "{screen} is not one of the approved screens (docs/screens/*.html)."
+            )));
+        }
+        let now = self.now();
+        let wanted = ScreenProof { screen: screen.clone(), app, path, viewport, last: None };
+        let (saved, index) = self.update(id, |w| w.put_screen_proof(wanted.clone(), now)).await?;
+        let (_, tip) = self.tip_of(&saved, false).await?;
+        let (passed, detail, images) = self.run_screen_of(&saved, &dir, &saved.screen_proofs[index]).await;
+        let run = self.run_record(passed, &tip, detail.clone(), images);
+        self.update(id, |w| w.record_screen_run(index, run.clone(), now)).await?;
+        Ok(json!({"screen": screen, "passed": passed, "detail": detail,
+                  "next": if passed { "The screen is in the built system." } else { "The built page is not that screen. Fix the system and prove it again." }}))
+    }
+
+    /// Run every proof again on `tip` and say which did not hold. Stops with what it has when the time is up.
+    pub(crate) async fn run_all_proofs(&self, id: WorkId, dir: &Path, tip: &str) -> Result<Vec<String>> {
+        let started = Instant::now();
+        let mut failures: Vec<String> = Vec::new();
+        let work = self.get(id).await?;
+        for (index, proof) in work.proofs.clone().iter().enumerate() {
+            if started.elapsed() > ALL_PROOFS_WITHIN {
+                failures.push("the time for the proofs ran out before all had run".into());
+                break;
+            }
+            let (passed, detail, images) = self.run_kind(&work, dir, &proof.kind).await;
+            let run = self.run_record(passed, tip, detail.clone(), images);
+            let now = self.now();
+            self.update(id, |w| w.record_run(index, run.clone(), now)).await?;
+            if !passed {
+                failures.push(format!("{}: {detail}", proof.criteria.join(", ")));
+            }
+        }
+        for (index, proof) in work.screen_proofs.clone().iter().enumerate() {
+            if started.elapsed() > ALL_PROOFS_WITHIN {
+                failures.push("the time for the proofs ran out before all had run".into());
+                break;
+            }
+            let (passed, detail, images) = self.run_screen_of(&work, dir, proof).await;
+            let run = self.run_record(passed, tip, detail.clone(), images);
+            let now = self.now();
+            self.update(id, |w| w.record_screen_run(index, run.clone(), now)).await?;
+            if !passed {
+                failures.push(format!("screen {}: {detail}", proof.screen));
+            }
+        }
+        Ok(failures)
+    }
+
+    /// The gate of a hand-over: for a work approved with requirements and screens, commit the copy, run every proof again on that commit
+    /// and refuse unless each criterion is proved (or accepted by a person) and each screen is found in the built system.
+    pub(crate) async fn proof_gate(&self, id: WorkId) -> Result<()> {
+        let work = self.get(id).await?;
+        let (criteria, screens) = self.proof_targets(&work);
+        if criteria.is_empty() && screens.is_empty() {
+            return Ok(());
+        }
+        let (dir, tip) = self.tip_of(&work, true).await?;
+        let failures = self.run_all_proofs(id, &dir, &tip).await?;
+        let fresh = self.get(id).await?;
+        let gaps = fresh.proof_gaps(&criteria, &screens, &tip);
+        if failures.is_empty() && gaps.is_empty() {
+            return Ok(());
+        }
+        let mut lines: Vec<String> = failures.iter().map(|f| format!("failed: {f}")).collect();
+        // A proof that failed is said once, with what it found.
+        lines.extend(
+            gaps.iter()
+                .filter(|g| !g.contains("does not hold") && !g.contains("was not found"))
+                .map(|g| format!("missing: {g}")),
+        );
+        Err(Error::InvalidInput(format!(
+            "The work cannot be handed over: its proofs do not hold on the tree being handed over.\n- {}\nFix the system (not the proofs), add the proofs that are missing with work.prove and work.prove_screen, and hand it over again.",
+            lines.join("\n- ")
+        )))
+    }
+
+    /// Before the branch goes into the person's repository: what was proved has to be what is delivered.
+    pub(crate) async fn proofs_hold_on(&self, work: &Work, tip: &str) -> Result<()> {
+        let (criteria, screens) = self.proof_targets(work);
+        if criteria.is_empty() && screens.is_empty() {
+            return Ok(());
+        }
+        let gaps = work.proof_gaps(&criteria, &screens, tip);
+        if gaps.is_empty() {
+            return Ok(());
+        }
+        Err(Error::InvalidInput(format!(
+            "The commit to deliver was not proved: {}. Run the proofs again before delivering.",
+            gaps.join("; ")
+        )))
+    }
+
+    /// Run all the proofs of a work now, on the copy as it stands, and say what each found. Never hands anything over.
+    pub async fn run_proofs(&self, id: WorkId) -> Result<ProofsView> {
+        let work = self.get(id).await?;
+        let (dir, tip) = self.tip_of(&work, true).await?;
+        self.run_all_proofs(id, &dir, &tip).await?;
+        self.proofs_view(id).await
+    }
+
+    /// A person accepts a criterion no machine can prove, by name.
+    pub async fn accept_criterion(&self, id: WorkId, criterion: &str, by: &str) -> Result<()> {
+        let by = by.trim();
+        if by.is_empty() || by.chars().count() > 128 || ranzip_core::access_request::claims_to_be_an_agent(by) {
+            return Err(Error::InvalidInput(
+                "Only a person accepts a criterion: say who, in 1 to 128 characters.".into(),
+            ));
+        }
+        let work = self.get(id).await?;
+        let (criteria, _) = self.proof_targets(&work);
+        if !criteria.iter().any(|c| c == criterion) {
+            return Err(Error::InvalidInput(format!("{criterion} is not a criterion of the approved requirements.")));
+        }
+        let now = self.now();
+        self.update(id, |w| w.accept(criterion, by, now)).await?;
+        self.note(id, WorkEventKind::Delivered, &format!("{by} accepted {criterion} by name.")).await;
+        Ok(())
+    }
+
+    /// Where the work stands on proof, for a screen and for the command line.
+    pub async fn proofs_view(&self, id: WorkId) -> Result<ProofsView> {
+        let work = self.get(id).await?;
+        let (criteria, screens) = self.proof_targets(&work);
+        let tip = match self.tip_of(&work, false).await {
+            Ok((_, tip)) => Some(tip),
+            Err(_) => None,
+        };
+        let status_of = |run: &Option<ProofRun>| match (run, &tip) {
+            (None, _) => "unproved",
+            (Some(r), Some(t)) if r.passed && &r.tree == t => "proved",
+            (Some(r), _) if r.passed => "stale",
+            (Some(_), _) => "failed",
+        };
+        let criteria_states = criteria
+            .iter()
+            .map(|criterion| {
+                let accepted = work.acceptances.iter().find(|a| &a.criterion == criterion);
+                let proofs: Vec<&CriterionProof> =
+                    work.proofs.iter().filter(|p| p.criteria.contains(criterion)).collect();
+                let best = proofs.iter().map(|p| (status_of(&p.last), p)).min_by_key(|(status, _)| {
+                    ["proved", "stale", "failed", "unproved"].iter().position(|s| s == status)
+                });
+                let (status, detail, images) = match best {
+                    Some((status, proof)) => (
+                        status,
+                        proof.last.as_ref().map(|r| r.detail.clone()),
+                        proof.last.as_ref().map(|r| r.images.clone()).unwrap_or_default(),
+                    ),
+                    None => ("unproved", None, Vec::new()),
+                };
+                let status = if accepted.is_some() && status != "proved" { "accepted" } else { status };
+                CriterionState {
+                    criterion: criterion.clone(),
+                    status,
+                    detail,
+                    accepted_by: accepted.map(|a| a.by.clone()),
+                    images,
+                }
+            })
+            .collect();
+        let screen_states = screens
+            .iter()
+            .map(|screen| match work.screen_proofs.iter().find(|p| &p.screen == screen) {
+                Some(p) => ScreenState {
+                    screen: screen.clone(),
+                    status: status_of(&p.last),
+                    detail: p.last.as_ref().map(|r| r.detail.clone()),
+                    images: p.last.as_ref().map(|r| r.images.clone()).unwrap_or_default(),
+                },
+                None => ScreenState { screen: screen.clone(), status: "unproved", detail: None, images: Vec::new() },
+            })
+            .collect();
+        let required = !criteria.is_empty() || !screens.is_empty();
+        Ok(ProofsView {
+            required,
+            browser: ranzip_browser::available(),
+            tip,
+            criteria: criteria_states,
+            screens: screen_states,
+        })
+    }
+}

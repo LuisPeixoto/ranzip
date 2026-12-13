@@ -564,6 +564,15 @@ pub struct Work {
     /// and one asked before keeps the screens' stage.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub screens_drawn: bool,
+    /// What proves each acceptance criterion of the approved requirements (ADR-0109). Ranzip runs them, a model never writes a result.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proofs: Vec<crate::proof::CriterionProof>,
+    /// What proves that each approved screen exists in the built system.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub screen_proofs: Vec<crate::proof::ScreenProof>,
+    /// The criteria a person accepted by name because no machine can prove them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acceptances: Vec<crate::proof::Acceptance>,
     /// When it was made.
     pub created_at: Timestamp,
     /// When it last changed.
@@ -759,6 +768,9 @@ impl Work {
             review: None,
             revisions: Vec::new(),
             screens_drawn: false,
+            proofs: Vec::new(),
+            screen_proofs: Vec::new(),
+            acceptances: Vec::new(),
             design_rounds: 0,
             created_at: now,
             updated_at: now,
@@ -1219,6 +1231,140 @@ impl Work {
             .filter(|p| matches!(p.severity, Severity::Critical | Severity::High))
             .filter(|p| !matches!(p.status, ProblemStatus::Verified | ProblemStatus::WontFix))
             .collect()
+    }
+
+    /// Keep a proof of one or more criteria and say its number. The same proof (same steps) given again takes the new criteria too.
+    pub fn put_proof(&mut self, criteria: Vec<String>, kind: crate::proof::ProofKind, now: Timestamp) -> Result<usize> {
+        kind.validate()?;
+        if criteria.is_empty() || criteria.len() > 50 || criteria.iter().any(|c| !crate::proof::is_criterion_id(c)) {
+            return invalid("A proof names the criteria it proves, such as R1.1 (at most 50).");
+        }
+        // The latest proof given for a criterion is its proof: an earlier one that was wrong (or too weak) does not stay in the way, and a
+        // proof left with no criterion goes.
+        for other in self.proofs.iter_mut().filter(|p| p.kind != kind) {
+            other.criteria.retain(|c| !criteria.contains(c));
+        }
+        self.proofs.retain(|p| !p.criteria.is_empty());
+        if let Some(at) = self.proofs.iter().position(|p| p.kind == kind) {
+            for c in criteria {
+                if !self.proofs[at].criteria.contains(&c) {
+                    self.proofs[at].criteria.push(c);
+                }
+            }
+            self.updated_at = now;
+            return Ok(at);
+        }
+        if self.proofs.len() >= crate::proof::MAX_PROOFS {
+            return invalid(format!("A piece of work keeps at most {} proofs.", crate::proof::MAX_PROOFS));
+        }
+        self.proofs.push(crate::proof::CriterionProof { criteria, kind, last: None });
+        self.updated_at = now;
+        Ok(self.proofs.len() - 1)
+    }
+
+    /// Keep what a proof of a criterion did when it ran. Pictures past the limit are dropped.
+    pub fn record_run(&mut self, index: usize, mut run: crate::proof::ProofRun, now: Timestamp) -> Result<()> {
+        run.detail = run.detail.chars().take(crate::proof::MAX_DETAIL).collect();
+        run.images.truncate(crate::proof::MAX_RUN_IMAGES);
+        match self.proofs.get_mut(index) {
+            Some(proof) => proof.last = Some(run),
+            None => return invalid("There is no such proof."),
+        }
+        self.updated_at = now;
+        Ok(())
+    }
+
+    /// Keep a proof of a screen, in place of an earlier one for the same screen, and say its number.
+    pub fn put_screen_proof(&mut self, proof: crate::proof::ScreenProof, now: Timestamp) -> Result<usize> {
+        if proof.screen.is_empty()
+            || proof.screen.len() > 200
+            || proof.screen.contains(['/', '\\'])
+            || proof.screen.contains("..")
+        {
+            return invalid("A screen is named by its file in docs/screens/, such as login.html.");
+        }
+        let kind = crate::proof::ProofKind::Browser {
+            app: proof.app.clone(),
+            path: proof.path.clone(),
+            viewport: proof.viewport.clone(),
+            steps: Vec::new(),
+            expect: vec!["x".into()],
+        };
+        kind.validate()?;
+        if let Some(at) = self.screen_proofs.iter().position(|p| p.screen == proof.screen) {
+            self.screen_proofs[at] = crate::proof::ScreenProof { last: None, ..proof };
+            self.updated_at = now;
+            return Ok(at);
+        }
+        if self.screen_proofs.len() >= crate::proof::MAX_SCREEN_PROOFS {
+            return invalid(format!(
+                "A piece of work keeps at most {} proofs of screens.",
+                crate::proof::MAX_SCREEN_PROOFS
+            ));
+        }
+        self.screen_proofs.push(crate::proof::ScreenProof { last: None, ..proof });
+        self.updated_at = now;
+        Ok(self.screen_proofs.len() - 1)
+    }
+
+    /// Keep what the check of a screen found.
+    pub fn record_screen_run(&mut self, index: usize, mut run: crate::proof::ProofRun, now: Timestamp) -> Result<()> {
+        run.detail = run.detail.chars().take(crate::proof::MAX_DETAIL).collect();
+        run.images.truncate(crate::proof::MAX_RUN_IMAGES);
+        match self.screen_proofs.get_mut(index) {
+            Some(proof) => proof.last = Some(run),
+            None => return invalid("There is no such proof."),
+        }
+        self.updated_at = now;
+        Ok(())
+    }
+
+    /// A person accepts a criterion that no machine can prove, by name. It is kept with who and when, and never cleared by a proof.
+    pub fn accept(&mut self, criterion: &str, by: &str, now: Timestamp) -> Result<()> {
+        if !crate::proof::is_criterion_id(criterion) {
+            return invalid("A criterion is named like R1.1.");
+        }
+        let by = text("Who accepts", by, 100)?;
+        if !self.acceptances.iter().any(|a| a.criterion == criterion) {
+            if self.acceptances.len() >= crate::proof::MAX_PROOFS {
+                return invalid("Too many criteria were accepted by hand.");
+            }
+            self.acceptances.push(crate::proof::Acceptance { criterion: criterion.to_string(), by, at: now });
+            self.updated_at = now;
+        }
+        Ok(())
+    }
+
+    /// What stands between the work and a hand-over for want of proof, as sentences: a criterion with no proof that passed on `tip` and
+    /// that no person accepted, a screen that was not found in the built system on `tip`.
+    pub fn proof_gaps(&self, criteria: &[String], screens: &[String], tip: &str) -> Vec<String> {
+        let held = |run: &Option<crate::proof::ProofRun>| run.as_ref().is_some_and(|r| r.passed && r.tree == tip);
+        let mut gaps = Vec::new();
+        for criterion in criteria {
+            let proved = self.proofs.iter().any(|p| p.criteria.contains(criterion) && held(&p.last));
+            if proved || self.acceptances.iter().any(|a| &a.criterion == criterion) {
+                continue;
+            }
+            let tried = self.proofs.iter().filter(|p| p.criteria.contains(criterion)).count();
+            gaps.push(if tried == 0 {
+                format!("{criterion} has no proof: add one with work.prove, or ask the person to accept it by name")
+            } else {
+                format!("{criterion} has a proof that does not hold on the tree being handed over")
+            });
+        }
+        for screen in screens {
+            let found = self.screen_proofs.iter().any(|p| &p.screen == screen && held(&p.last));
+            if found {
+                continue;
+            }
+            let tried = self.screen_proofs.iter().any(|p| &p.screen == screen);
+            gaps.push(if tried {
+                format!("the screen {screen} was not found in the built system (see its proof)")
+            } else {
+                format!("the screen {screen} has no proof: add one with work.prove_screen")
+            });
+        }
+        gaps
     }
 
     /// Keep what the work hands over. A deliverable has a summary, and no more proof than [`MAX_EVIDENCE`]. Nothing is handed over before
@@ -2272,5 +2418,109 @@ mod tests {
                 <= MAX_TEXT / 2
         );
         assert_eq!(line.seq, 0, "the store gives the place");
+    }
+
+    fn walk(path: &str) -> crate::proof::ProofKind {
+        crate::proof::ProofKind::Browser {
+            app: crate::proof::AppSpec {
+                program: "node".into(),
+                args: vec!["server.js".into()],
+                cwd: None,
+                ready_seconds: None,
+            },
+            path: path.into(),
+            viewport: None,
+            steps: Vec::new(),
+            expect: vec!["Welcome".into()],
+        }
+    }
+
+    fn passed(tree: &str) -> crate::proof::ProofRun {
+        crate::proof::ProofRun {
+            passed: true,
+            tree: tree.into(),
+            at: Timestamp(5),
+            detail: "ok".into(),
+            images: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_criterion_is_proved_only_by_a_proof_that_passed_on_the_tree_being_handed_over_or_by_a_person_by_name() {
+        let mut w = work();
+        let now = Timestamp(9);
+        let criteria: Vec<String> = ["R1.1", "R1.2", "R2.1"].map(str::to_string).to_vec();
+        let screens = vec!["login.html".to_string()];
+        let gaps = w.proof_gaps(&criteria, &screens, "tip1");
+        assert_eq!(gaps.len(), 4, "{gaps:?}");
+        assert!(gaps[0].contains("R1.1 has no proof") && gaps[3].contains("login.html has no proof"));
+        // The same walk given for another criterion is one proof of both.
+        let one = w.put_proof(vec!["R1.1".into()], walk("/"), now).unwrap();
+        assert_eq!(w.put_proof(vec!["R1.2".into()], walk("/"), now).unwrap(), one);
+        assert_eq!(w.proofs.len(), 1);
+        assert_eq!(w.proofs[0].criteria, ["R1.1", "R1.2"]);
+        // A proof that was never run, or ran on another tree, or failed, proves nothing.
+        assert!(
+            w.proof_gaps(&criteria, &[], "tip1")[0].contains("has a proof that does not hold")
+                || w.proof_gaps(&criteria, &[], "tip1")[0].contains("R1.1")
+        );
+        w.record_run(one, passed("tip0"), now).unwrap();
+        assert!(w.proof_gaps(&criteria[..2], &[], "tip1").iter().all(|g| g.contains("does not hold")));
+        let mut failed = passed("tip1");
+        failed.passed = false;
+        w.record_run(one, failed, now).unwrap();
+        assert_eq!(w.proof_gaps(&criteria[..2], &[], "tip1").len(), 2);
+        w.record_run(one, passed("tip1"), now).unwrap();
+        assert_eq!(w.proof_gaps(&criteria[..2], &[], "tip1"), Vec::<String>::new());
+        assert_eq!(w.proof_gaps(&criteria[..2], &[], "tip2").len(), 2, "a later tree needs its own run");
+        // The latest proof given for a criterion is its proof: a wrong one does not stay in the way.
+        let better = crate::proof::ProofKind::Command { program: "ls".into(), args: vec![], cwd: None };
+        let two = w.put_proof(vec!["R1.2".into()], better.clone(), now).unwrap();
+        assert_eq!(w.proofs[two].criteria, ["R1.2"]);
+        assert_eq!(w.proofs[0].criteria, ["R1.1"], "the walk keeps what it still proves");
+        w.put_proof(vec!["R1.1".into()], better, now).unwrap();
+        assert_eq!(w.proofs.len(), 1, "a proof left with no criterion goes");
+        assert_eq!(w.proofs[0].criteria, ["R1.2", "R1.1"]);
+        w.record_run(0, passed("tip1"), now).unwrap();
+        // R2.1 can be accepted by a person, by name and only by name.
+        assert!(
+            w.accept("R2.1 and R2.2", "Ana", now).is_err()
+                && w.accept("", "Ana", now).is_err()
+                && w.accept("R2.1", " ", now).is_err()
+        );
+        w.accept("R2.1", "Ana", now).unwrap();
+        w.accept("R2.1", "Bruno", now).unwrap();
+        assert_eq!(w.acceptances.len(), 1, "the first person to accept it stays on the record");
+        assert_eq!(w.acceptances[0].by, "Ana");
+        assert_eq!(w.proof_gaps(&criteria, &[], "tip1"), Vec::<String>::new());
+        // A screen is proved by its own proof, on the same tree.
+        let screen = crate::proof::ScreenProof {
+            screen: "login.html".into(),
+            app: crate::proof::AppSpec { program: "node".into(), args: vec![], cwd: None, ready_seconds: None },
+            path: "/login".into(),
+            viewport: Some("mobile".into()),
+            last: None,
+        };
+        let at = w.put_screen_proof(screen.clone(), now).unwrap();
+        assert!(w.proof_gaps(&[], &screens, "tip1")[0].contains("was not found"));
+        w.record_screen_run(at, passed("tip1"), now).unwrap();
+        assert!(w.proof_gaps(&[], &screens, "tip1").is_empty());
+        // Giving the screen's proof again starts it over: what the old one found says nothing of the new one.
+        w.put_screen_proof(crate::proof::ScreenProof { path: "/signin".into(), ..screen }, now).unwrap();
+        assert_eq!(w.screen_proofs.len(), 1);
+        assert!(w.screen_proofs[0].last.is_none());
+        for bad in ["../x.html", "a/b.html", "", "a\\b.html"] {
+            let wrong = crate::proof::ScreenProof { screen: bad.into(), ..w.screen_proofs[0].clone() };
+            assert!(w.put_screen_proof(wrong, now).is_err(), "{bad:?}");
+        }
+        assert!(
+            w.put_proof(vec![], walk("/"), now).is_err() && w.put_proof(vec!["R1".into()], walk("/"), now).is_err()
+        );
+        assert!(w.record_run(9, passed("t"), now).is_err());
+        // What is kept reads back, and a work written before proofs reads with none and writes none.
+        let json = serde_json::to_string(&w).unwrap();
+        assert_eq!(serde_json::from_str::<Work>(&json).unwrap().proofs, w.proofs);
+        let fresh = serde_json::to_string(&work()).unwrap();
+        assert!(!fresh.contains("proofs") && !fresh.contains("acceptances"));
     }
 }

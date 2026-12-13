@@ -450,6 +450,27 @@ impl Browser {
         self.look(false).await
     }
 
+    /// Show a page of HTML that is not the application's (an approved screen) in the same window, with nothing loaded from anywhere, and
+    /// say what it shows.
+    pub async fn show_html(&self, html: &str, viewport: Viewport) -> Result<PageReport, String> {
+        let said = |e: crate::cdp::CdpError| e.0;
+        self.set_viewport(viewport).await.map_err(said)?;
+        self.cdp.send("Page.navigate", json!({"url": "about:blank"}), Some(&self.session)).await.map_err(said)?;
+        let tree = self.cdp.send("Page.getFrameTree", json!({}), Some(&self.session)).await.map_err(said)?;
+        let frame = tree["frameTree"]["frame"]["id"].as_str().ok_or("the page has no frame")?.to_string();
+        self.cdp
+            .send("Page.setDocumentContent", json!({"frameId": frame, "html": html}), Some(&self.session))
+            .await
+            .map_err(said)?;
+        self.settle().await;
+        {
+            let mut seen = self.state.lock();
+            seen.problems.clear();
+        }
+        let report = self.look(true).await?;
+        Ok(report)
+    }
+
     /// Wait until nothing is being asked for and nothing has happened for a moment, or give up after a while.
     pub async fn settle(&self) {
         let started = tokio::time::Instant::now();

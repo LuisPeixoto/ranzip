@@ -1,0 +1,302 @@
+//! Running the proofs of a work (ADR-0109): start the system, open it in the confined browser, do what a person would, and say whether
+//! it held. Each run starts its own application and browser and ends them, so a proof never depends on what an agent left running.
+
+use std::path::Path;
+use std::time::Duration;
+
+use ranzip_core::{AppSpec, PageWords, ProofStep, compare_screen, describe_screen_check};
+use ranzip_sandbox::service::{Service, ServiceSpec, free_port};
+use ranzip_sandbox::{ExecConfig, plan_app_in};
+use serde_json::{Value, json};
+
+use crate::session::{Browser, Launch, PageReport, Viewport, browser_dir};
+
+/// What a walk through the system found.
+#[derive(Debug)]
+pub struct WalkOutcome {
+    /// It did everything and the system was not broken at any point.
+    pub passed: bool,
+    /// What happened, in words.
+    pub detail: String,
+    /// What the page looked like at the end, PNG.
+    pub picture: Option<Vec<u8>>,
+}
+
+/// What the check of a screen found.
+#[derive(Debug)]
+pub struct ScreenOutcome {
+    /// The built page is the approved screen and was not broken.
+    pub passed: bool,
+    /// What matched and what did not.
+    pub detail: String,
+    /// The built page, PNG.
+    pub built: Option<Vec<u8>>,
+    /// The approved screen drawn the same way, PNG.
+    pub approved: Option<Vec<u8>>,
+}
+
+/// An application and a browser looking at it, for one proof.
+struct Run {
+    service: Service,
+    browser: Browser,
+}
+
+impl Run {
+    async fn start(config: &ExecConfig, root: &Path, app: &AppSpec, viewport: Viewport) -> Result<Run, String> {
+        let port = free_port().map_err(|e| format!("No port could be chosen: {e}"))?;
+        let mut args = json!({"program": app.program, "args": app.args});
+        if let Some(cwd) = &app.cwd {
+            args["cwd"] = json!(cwd);
+        }
+        if let Some(seconds) = app.ready_seconds {
+            args["ready_seconds"] = json!(seconds);
+        }
+        let plan = plan_app_in(config, root, &args, port).map_err(|e| match e {
+            ranzip_core::ToolError::Failed(t) | ranzip_core::ToolError::Retryable(t) => t,
+        })?;
+        let ready = plan.ready_seconds.map_or(Duration::from_secs(30), Duration::from_secs);
+        let service = Service::start(
+            &plan.native,
+            ServiceSpec {
+                program: plan.program.clone(),
+                args: plan.args.clone(),
+                cwd: plan.cwd.clone(),
+                env: plan.env.clone(),
+                port,
+                ready_within: ready,
+            },
+        )
+        .await
+        .map_err(|e| ranzip_core::redact_text(&e.0))?;
+        let mut service = service;
+        let chrome = crate::chrome::find_chrome().ok_or_else(|| {
+            "No browser was found. Install Google Chrome, Chromium or Edge, or set RANZIP_CHROME to the file of one.".to_string()
+        })?;
+        let state = ranzip_sandbox::exec_state_dir(config, &plan.root);
+        let own_dir = browser_dir(&state).join(format!("proof-{port}"));
+        let _ = std::fs::remove_dir_all(&own_dir);
+        let launched =
+            Browser::launch(Launch { chrome, own_dir, data_home: config.data_home.clone(), port, viewport }).await;
+        match launched {
+            Ok(browser) => Ok(Run { service, browser }),
+            Err(e) => {
+                service.stop().await;
+                Err(e)
+            }
+        }
+    }
+
+    async fn end(mut self) {
+        self.browser.close().await;
+        self.service.stop().await;
+    }
+}
+
+fn viewport_of(word: Option<&str>) -> Viewport {
+    word.and_then(Viewport::parse).unwrap_or(Viewport::Desktop)
+}
+
+/// What a page offers a person, as words.
+pub fn words_of(report: &PageReport) -> PageWords {
+    let mut controls: Vec<String> = Vec::new();
+    for control in &report.controls {
+        for key in ["label", "placeholder"] {
+            if let Some(text) = control.get(key).and_then(Value::as_str)
+                && !text.trim().is_empty()
+                && !controls.iter().any(|c| c == text)
+            {
+                controls.push(text.to_string());
+            }
+        }
+    }
+    PageWords { headings: report.headings.clone(), controls }
+}
+
+fn normal(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+/// The control a person means by the words on it: the one whose label or placeholder is those words, or else the first that holds them.
+pub fn find_control(controls: &[Value], wanted: &str) -> Result<u32, String> {
+    let wanted_n = normal(wanted);
+    let texts = |c: &Value| -> Vec<String> {
+        ["label", "placeholder"].iter().filter_map(|k| c.get(*k).and_then(Value::as_str)).map(normal).collect()
+    };
+    let number = |c: &Value| c.get("ref").and_then(Value::as_u64).map(|n| n as u32);
+    let exact = controls.iter().find(|c| texts(c).contains(&wanted_n));
+    let partial = || controls.iter().find(|c| texts(c).iter().any(|t| t.contains(&wanted_n)));
+    match exact.or_else(partial).and_then(number) {
+        Some(n) => Ok(n),
+        None => {
+            let shown: Vec<String> = controls
+                .iter()
+                .filter_map(|c| c.get("label").and_then(Value::as_str).filter(|l| !l.is_empty()).map(str::to_string))
+                .take(12)
+                .collect();
+            Err(format!("There is no control “{wanted}” on the page. What is there: {}.", shown.join("; ")))
+        }
+    }
+}
+
+/// Walk through the system the way a person would and say whether it held: nothing broke on the way, every step could be done, and the
+/// words that had to be there are there.
+pub async fn run_walk(
+    config: &ExecConfig,
+    root: &Path,
+    app: &AppSpec,
+    path: &str,
+    viewport: Option<&str>,
+    steps: &[ProofStep],
+    expect: &[String],
+) -> Result<WalkOutcome, String> {
+    let viewport = viewport_of(viewport);
+    let run = Run::start(config, root, app, viewport).await?;
+    let outcome = walk(&run.browser, path, viewport, steps, expect).await;
+    run.end().await;
+    outcome
+}
+
+async fn walk(
+    browser: &Browser,
+    path: &str,
+    viewport: Viewport,
+    steps: &[ProofStep],
+    expect: &[String],
+) -> Result<WalkOutcome, String> {
+    let mut problems: Vec<String> = Vec::new();
+    let mut said: Vec<String> = Vec::new();
+    let mut report = browser.open(path, viewport).await?;
+    problems.append(&mut report.problems);
+    said.push(format!("opened {path}"));
+    for (n, step) in steps.iter().enumerate() {
+        let reference = match step.action.as_str() {
+            "press" => None,
+            _ => match find_control(&report.controls, step.label.as_deref().unwrap_or_default()) {
+                Ok(r) => Some(r),
+                Err(why) => {
+                    problems.push(format!("step {}: {why}", n + 1));
+                    break;
+                }
+            },
+        };
+        if let Err(why) = browser.act(&step.action, reference, step.value.as_deref()).await {
+            problems.push(format!("step {}: {why}", n + 1));
+            break;
+        }
+        said.push(match (&step.label, &step.value) {
+            (Some(l), Some(v)) if step.action == "type" => format!("typed “{v}” in {l}"),
+            (Some(l), _) => format!("{} {l}", step.action),
+            (None, Some(v)) => format!("pressed {v}"),
+            _ => step.action.clone(),
+        });
+        let mut now = browser.look(false).await?;
+        problems.append(&mut now.problems);
+        report = now;
+    }
+    let mut last = browser.look(true).await?;
+    problems.append(&mut last.problems);
+    let shown = normal(&format!("{} {} {}", last.title, last.headings.join(" "), last.text));
+    let missing: Vec<&String> = expect.iter().filter(|e| !shown.contains(&normal(e))).collect();
+    problems.dedup();
+    let mut detail = said.join(", then ");
+    if problems.is_empty() && missing.is_empty() {
+        if !expect.is_empty() {
+            detail.push_str(&format!("; found: {}", expect.join("; ")));
+        }
+        return Ok(WalkOutcome { passed: true, detail, picture: last.screenshot });
+    }
+    if !problems.is_empty() {
+        detail.push_str(&format!("; BROKEN: {}", problems.join(" | ")));
+    }
+    if !missing.is_empty() {
+        detail.push_str(&format!(
+            "; not on the page: {}",
+            missing.iter().map(|m| format!("“{m}”")).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    Ok(WalkOutcome { passed: false, detail, picture: last.screenshot })
+}
+
+/// Open the built page and the approved screen in the same browser and compare what a person would find on each (ADR-0109): every
+/// heading and four of five controls of the approved screen have to be on the built page, and the built page must not be broken.
+pub async fn run_screen(
+    config: &ExecConfig,
+    root: &Path,
+    app: &AppSpec,
+    path: &str,
+    viewport: Option<&str>,
+    approved_html: &str,
+) -> Result<ScreenOutcome, String> {
+    let viewport = viewport_of(viewport);
+    let run = Run::start(config, root, app, viewport).await?;
+    let outcome = screen(&run.browser, path, viewport, approved_html).await;
+    run.end().await;
+    outcome
+}
+
+async fn screen(
+    browser: &Browser,
+    path: &str,
+    viewport: Viewport,
+    approved_html: &str,
+) -> Result<ScreenOutcome, String> {
+    let opened = browser.open(path, viewport).await?;
+    let built = browser.look(true).await?;
+    let mut problems = opened.problems;
+    problems.extend(built.problems.clone());
+    problems.dedup();
+    let approved = browser.show_html(approved_html, viewport).await?;
+    let check = compare_screen(&words_of(&approved), &words_of(&built));
+    let mut detail = String::new();
+    if check.matches {
+        detail.push_str("the built page has the headings and controls of the approved screen");
+    } else {
+        detail.push_str(&describe_screen_check(&check));
+    }
+    if !problems.is_empty() {
+        detail.push_str(&format!("; BROKEN: {}", problems.join(" | ")));
+    }
+    Ok(ScreenOutcome {
+        passed: check.matches && problems.is_empty(),
+        detail,
+        built: built.screenshot,
+        approved: approved.screenshot,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn controls() -> Vec<Value> {
+        vec![
+            json!({"ref": 1, "kind": "text", "label": "Title", "placeholder": "Ticket title"}),
+            json!({"ref": 2, "kind": "button", "label": "Save"}),
+            json!({"ref": 3, "kind": "button", "label": "Save and close"}),
+            json!({"ref": 4, "kind": "link", "label": "Back to tickets"}),
+        ]
+    }
+
+    #[test]
+    fn a_control_is_found_by_the_words_a_person_reads_on_it_the_exact_ones_first() {
+        assert_eq!(find_control(&controls(), "Save"), Ok(2), "the exact words, not the first that holds them");
+        assert_eq!(find_control(&controls(), "save and close"), Ok(3));
+        assert_eq!(
+            find_control(&controls(), "  ticket   TITLE "),
+            Ok(1),
+            "by placeholder, whatever the case and spaces"
+        );
+        assert_eq!(find_control(&controls(), "back"), Ok(4), "a part of the words when nothing is exact");
+        let missing = find_control(&controls(), "Delete").unwrap_err();
+        assert!(missing.contains("“Delete”") && missing.contains("Save"), "it says what is there: {missing}");
+        assert!(find_control(&[], "x").is_err());
+    }
+
+    #[test]
+    fn what_a_page_offers_is_its_headings_and_the_labels_and_placeholders_of_its_controls_once_each() {
+        let report = PageReport { headings: vec!["Tickets".into()], controls: controls(), ..PageReport::default() };
+        let words = words_of(&report);
+        assert_eq!(words.headings, ["Tickets"]);
+        assert_eq!(words.controls, ["Title", "Ticket title", "Save", "Save and close", "Back to tickets"]);
+    }
+}
