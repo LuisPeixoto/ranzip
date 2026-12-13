@@ -828,7 +828,7 @@ async fn proofs_of(
             app.shutdown().await;
             return Ok(Exit::Waiting);
         }
-        app.work.accept_criterion(args.id, criterion, "cli").await?;
+        app.work.accept_criterion(args.id, criterion, &decider()).await?;
     }
     let view = if args.run { app.work.run_proofs(args.id).await? } else { app.work.proofs_view(args.id).await? };
     if printer.json {
