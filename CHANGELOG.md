@@ -28,6 +28,7 @@ For an upgrade: **the database schema goes from 30 to 31** (a table of images; a
 - A person can accept an approved screen by its file name when the comparison cannot settle it; a broken page still stops the hand-over. The team and the reviewer are told not to make the product show things only so that a check passes.
 - A 400 or 422 that answers what a proof typed or clicked no longer counts as a broken interface.
 - A screen proof can do steps before comparing, so an approved screen that shows an error or a confirmation can be found in the built system.
+- The Review no longer goes blank when a review found nothing, and a screen a person accepted counts as holding, on the screen and in `work proofs`.
 - A screen index written as a list is now answered with the table it has to be, with an example, instead of "R1 is not in the index" with R1 in plain sight.
 
 ## [0.24.0] - 2026-12-13

@@ -854,7 +854,5 @@ async fn proofs_of(
         }
     }
     app.shutdown().await;
-    let held = view.criteria.iter().all(|c| matches!(c.status, "proved" | "accepted"))
-        && view.screens.iter().all(|s| s.status == "proved");
-    Ok(if held { Exit::Done } else { Exit::Waiting })
+    Ok(if view.all_hold() { Exit::Done } else { Exit::Waiting })
 }

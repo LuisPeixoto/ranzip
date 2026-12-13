@@ -35,3 +35,13 @@ test("the reviews of the current commit come first, and each says whether it is 
   assert.deepEqual(reviewRows(undefined, null), []);
   assert.equal(reviewRows([r("tip", 1)], null)[0].current, false, "without a known commit nothing is current");
 });
+
+test("a screen a person accepted holds, as a criterion does", () => {
+  assert.deepEqual(proofCounts(view([], ["proved", "accepted", "failed"])), { held: 2, total: 3 });
+});
+
+test("a review with no findings is read as an empty list: the record leaves the field out", () => {
+  // Seen in the real app: an approval with nothing found blanked the whole Work screen.
+  const kept = { reviewer: "reviewer", tree: "tip", approved: true, summary: "ok", at: 1 } as unknown as WorkCodeReview;
+  assert.deepEqual(reviewRows([kept], "tip")[0].review.findings, []);
+});

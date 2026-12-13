@@ -1612,6 +1612,7 @@ export interface WorkCodeReview {
   tree: string;
   approved: boolean;
   summary: string;
+  /** Left out of the record when there are none: `reviewRows` puts the empty list back. */
   findings: { severity: "critical" | "high" | "medium" | "low"; file?: string; line?: number; text: string }[];
   at: number;
 }
