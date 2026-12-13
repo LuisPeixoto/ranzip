@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.23.0 -->
+<!-- ranzip-readme-version: 0.24.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -58,7 +58,7 @@ registra todo. No depende de un modelo ni de un proveedor en particular, y el n�
   aprobar desde ellas.
 - **Agentes en los que puedes confiar para cambiar.** [Agentes](docs/agents.md) reutilizables con instrucciones, [habilidades](docs/skills.md) (con [paquetes](docs/skills.md#packages) fijados y en sandbox cuando los necesitan), herramientas, memoria propia y
   una lista de los modelos que pueden usar. Cada cambio es una versión, cada ejecución registra cuál usó, y las [evaluaciones](docs/evals.md) te dicen si un cambio empeoró
-  al agente. Empieza desde cero, desde una descripción o desde diecisiete agentes ya preparados, conversa con ellos en la app o llámalos por MCP.
+  al agente. Empieza desde cero, desde una descripción o desde diecinueve agentes ya preparados, conversa con ellos en la app o llámalos por MCP.
 - **Agentes que trabajan juntos.** Un agente puede consultar a otros agentes, varios a la vez y varios niveles hacia abajo, mediante una sola herramienta, `agents.delegate`.
   Los [equipos](docs/teams.md) dicen quién dirige y a quién se puede consultar. Un agente padre espera sin ocupar un proceso de trabajo, lo que gasta y lo que puede hacer solo
   **se reduce** a medida que baja por el árbol, una aprobación pedida en cualquier punto más abajo llega hasta ti, arriba del todo, y la app dibuja el [árbol](docs/orchestration.md) completo.
@@ -75,6 +75,7 @@ registra todo. No depende de un modelo ni de un proveedor en particular, y el n�
 - **Entrega un objetivo; revisa lo que vuelve.** El [trabajo](docs/work.md) lo hacen agentes en rondas, sobre una copia de tu repositorio, dentro de un sobre que apruebas una vez: dinero, tiempo,
   agentes, quién puede usar qué y lo que puede esperar para enviarse. **Nada lo interrumpe.** Cualquier comando corre en la copia y en el sandbox del sistema operativo, sin red; los agentes de arriba aprueban lo que necesitan los de abajo, y cada rechazo dice qué hacer en su lugar; lo que saldría de tu computadora (un push, un pull request, un mensaje) espera en una **bandeja de salida**. Al final ves qué cambió y qué espera, y una confirmación entrega la branch y envía lo que elegiste, desde la app. Donde el sistema no puede confinar comandos (Windows, por ahora), siguen preguntando.
   Push, pull requests, mensajes, eliminar y descargar dependencias siempre preguntan. Cierra la app y continúa después; desde la app, con `ranzip work` o por MCP.
+- **Un sistema nuevo empieza por sus requisitos y pantallas.** El asistente te entrevista con palabras sencillas; el equipo escribe [requisitos numerados y pantallas HTML](docs/requirements-and-screens.md) que recorres en una vista previa aislada, que no ejecuta nada. Lo cambias todo conversando, y nada se construye hasta que pulsas **Iniciar la construcción** sobre lo que revisaste.
 - **En tu idioma.** La app sigue el idioma de tu sistema y habla inglés, [Português (Brasil), Español y 简体中文](docs/translating.md), con fechas, números y dinero escritos como los escribe tu idioma. Las correcciones de un hablante nativo son bienvenidas.
 - **Una sola base de código, tres sistemas.** Núcleo en Rust, shell en Tauri, probado en macOS, Windows y Linux.
 - **Acotado.** Iteraciones, llamadas a herramientas, tokens, costo, tiempo, tamaño de la salida: cada límite es explícito y falla con un motivo claro.
@@ -141,6 +142,7 @@ Las guías están escritas en inglés. Estas son las diez más útiles para empe
 - [Organización de colaboradores](docs/workforce.md): colaboradores, departamentos, autonomía, presupuestos y la semana del gestor.
 - [El asistente](docs/assistant.md): planes que apruebas, lo que aún te pregunta y [lo que puede hacer](docs/assistant-capabilities.md).
 - [El trabajo](docs/work.md): rondas, el sobre, la copia y la branch, lo que siempre pregunta y sus límites.
+- [Requisitos y pantallas](docs/requirements-and-screens.md): la entrevista, los requisitos y las pantallas de un sistema nuevo, la revisión y el botón Iniciar la construcción.
 - [Línea de comandos](docs/cli.md): cada comando, opción y código de salida.
 - [App de escritorio](docs/desktop.md): la app hecha con Tauri.
 - [Solución de problemas](docs/troubleshooting.md): síntoma, causa y solución.
