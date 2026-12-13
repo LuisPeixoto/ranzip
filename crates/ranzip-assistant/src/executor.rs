@@ -502,7 +502,7 @@ impl Executor {
             Operation::SetAllocationPolicy { .. } => {
                 platform.in_effect(operation).await?.then(|| Some("the allocation policy".to_string()))
             }
-            Operation::StartWork { title, .. } => {
+            Operation::StartWork { title, .. } | Operation::DesignWork { title, .. } => {
                 let filter = ranzip_core::WorkFilter {
                     conversation: Some(plan.conversation.clone()),
                     limit: Some(500),
@@ -523,6 +523,14 @@ impl Executor {
                 .ok()
                 .filter(|w| w.envelope_hash == envelope.hash())
                 .map(|_| Some(work.to_string())),
+            // A request already on the record since the plan was approved is not asked twice.
+            Operation::ReviseWork { work, request, .. } => platform
+                .work
+                .get(*work)
+                .await
+                .ok()
+                .filter(|w| w.revisions.iter().any(|r| r.at >= since && r.request == request.trim()))
+                .map(|_| Some(work.to_string())),
             Operation::StopWork { work } => platform
                 .work
                 .get(*work)
@@ -539,6 +547,36 @@ impl Executor {
     async fn agent_card(&self, slug: &AgentSlug) -> Result<Option<bool>> {
         let cards = self.platform.hub.agent_cards(true).await.map_err(|e| Error::Storage(said(e)))?;
         Ok(cards.into_iter().find(|c| c.slug == slug.as_str()).map(|c| c.archived))
+    }
+
+    /// The files the person attached in this conversation, by the names a plan gives. A name the conversation does not have is
+    /// refused: the model names files, it never supplies their text.
+    async fn attachments(
+        &self,
+        conversation: &ConversationId,
+        names: &[String],
+    ) -> std::result::Result<Vec<ranzip_core::Attachment>, String> {
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let filter = ListFilter {
+            conversation: Some(conversation.clone()),
+            roots_only: true,
+            limit: 500,
+            ..ListFilter::default()
+        };
+        let runs = self.platform.executions.list(&self.platform.tenant, &filter).await.map_err(said)?;
+        let mut found = Vec::new();
+        for name in names {
+            // The newest file of that name: runs are listed newest first.
+            let file = runs
+                .iter()
+                .flat_map(|run| run.request.attachments.iter())
+                .find(|a| a.name == *name)
+                .ok_or_else(|| format!("“{name}” was not attached in this conversation."))?;
+            found.push(file.clone());
+        }
+        Ok(found)
     }
 
     async fn has_team(&self, slug: &AgentSlug) -> Result<bool> {
@@ -776,7 +814,68 @@ impl Executor {
                 let run = self.flows.start(StartRequest::manual(id, payload(input))).await.map_err(said)?;
                 made(&run.id)
             }
-            Operation::StartWork { title, goal, criteria, kind, repository, envelope, structure, allowance } => {
+            Operation::DesignWork {
+                brief,
+                title,
+                goal,
+                criteria,
+                kind,
+                repository,
+                new_repository,
+                sources,
+                envelope,
+                structure,
+                allowance,
+            } => {
+                if let Some(allowance) = allowance {
+                    platform.work.save_allowance_if_none(allowance).await.map_err(said)?;
+                }
+                // The agents of the design, and the ready-made agents the build names, are installed now when the person does not
+                // have them, and said on the card. An archived one is refused: bringing it back is the person's choice.
+                let design = ranzip_core::design::DESIGN_AGENTS.iter().map(|a| a.to_string());
+                for agent in design.chain(envelope.agents.iter().cloned()) {
+                    let slug = AgentSlug::new(&agent).map_err(said)?;
+                    match self.agent_card(&slug).await.map_err(said)? {
+                        Some(false) => {}
+                        Some(true) => {
+                            return Err(format!(
+                                "the agent {agent} is archived: bring it back in Agents, then approve again."
+                            ));
+                        }
+                        None if ranzip_agents::starters::get(&agent).is_some() => {
+                            hub.add_template_new(&agent, None, &note).await.map_err(said)?;
+                        }
+                        None => return Err(format!("there is no agent called {agent}.")),
+                    }
+                }
+                let sources = self.attachments(&plan.conversation, sources).await?;
+                let work = platform
+                    .work
+                    .create(ranzip_work::CreateWork {
+                        title: title.clone(),
+                        goal: goal.clone(),
+                        criteria: criteria.clone(),
+                        kind: *kind,
+                        conversation: Some(plan.conversation.clone()),
+                        plan: Some(plan.id),
+                        envelope: envelope.clone(),
+                        approved_by: by,
+                        repository: repository.as_ref().map(std::path::PathBuf::from),
+                        structure: structure.clone(),
+                        design: Some(ranzip_work::DesignStart {
+                            brief: brief.cleaned(),
+                            sources,
+                            new_repository: *new_repository,
+                        }),
+                    })
+                    .await
+                    .map_err(said)?;
+                platform.work.start_round(work.id).await.map_err(said)?;
+                made(&work.id)
+            }
+            Operation::StartWork {
+                title, goal, criteria, kind, repository, envelope, structure, allowance, ..
+            } => {
                 // The approval of the plan covered the ceiling it carried: it is saved now, before the work is held to it.
                 if let Some(allowance) = allowance {
                     platform.work.save_allowance_if_none(allowance).await.map_err(said)?;
@@ -794,6 +893,7 @@ impl Executor {
                         approved_by: by,
                         repository: repository.as_ref().map(std::path::PathBuf::from),
                         structure: structure.clone(),
+                        design: None,
                     })
                     .await
                     .map_err(said)?;
@@ -810,6 +910,17 @@ impl Executor {
             }
             Operation::StopWork { work } => {
                 platform.work.stop(*work).await.map_err(said)?;
+                made(work)
+            }
+            Operation::ReviseWork { work, request, envelope } => {
+                // The envelope is checked before anything changes, so a refused one does not leave a request recorded without it.
+                if let Some(envelope) = envelope {
+                    platform.work.check_build(envelope).map_err(said)?;
+                }
+                platform.work.revise(*work, request, &by).await.map_err(said)?;
+                if let Some(envelope) = envelope {
+                    platform.work.revise_build(*work, envelope, &by).await.map_err(said)?;
+                }
                 made(work)
             }
             Operation::NeedsYou { .. } => Err("Only you can do this step.".to_string()),

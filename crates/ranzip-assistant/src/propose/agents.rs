@@ -29,8 +29,13 @@ impl Sim {
         match self.agents.get(slug) {
             Some(agent) if !agent.archived => Ok(()),
             Some(_) => Err(no(format!("the agent {slug} is archived."))),
+            // A weak model refused with only "create it" went looking for how for the rest of its steps: name the ready-made ones.
+            None if starters::get(slug).is_some() => Err(no(format!(
+                "there is no agent called {slug} yet. It is ready-made: add an agent_from_template step for it before this one."
+            ))),
             None => Err(no(format!(
-                "there is no agent called {slug}. Create it in an earlier step, or use one that agents.list shows."
+                "there is no agent called {slug}. Create it in an earlier step (an agent_from_template step makes a ready-made one, \
+                 such as software-engineer or code-reviewer), or use one that agents.list shows."
             ))),
         }
     }

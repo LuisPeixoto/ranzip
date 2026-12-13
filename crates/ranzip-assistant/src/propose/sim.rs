@@ -170,6 +170,7 @@ impl Sim {
             Operation::ContinueWork { work } => (*work, "continue"),
             Operation::ExtendWork { work, .. } => (*work, "extend"),
             Operation::StopWork { work } => (*work, "stop"),
+            Operation::ReviseWork { work, .. } => (*work, "revise"),
             _ => return Ok(Known::default()),
         };
         let work = platform
@@ -184,6 +185,10 @@ impl Sim {
                 Err(no("that piece of work waits for your answer to a question, which only you can give."))
             }
             ("stop", Stopped | Done) => Err(no(format!("that piece of work is {} already.", work.status.as_str()))),
+            ("revise", _) if !work.stage.is_design() => Err(no(
+                "that piece of work is past its requirements and screens: the build has started. Propose a new piece of work for the change.",
+            )),
+            ("revise", Stopped | Done) => Err(no(format!("that piece of work is {}.", work.status.as_str()))),
             _ => Ok(Known::default()),
         }
     }
@@ -238,14 +243,64 @@ impl Sim {
                 self.check_team(team)?;
                 Ok(Known::default())
             }
-            Operation::StartWork { envelope, repository, allowance, .. } => {
+            Operation::DesignWork { envelope, repository, new_repository, allowance, .. } => {
+                // The person sets nothing up (ADR-0105): a ready-made agent of the build or of the design that they do not have is
+                // installed when the plan is applied. One they have and archived is theirs to bring back, not Ranzip's.
+                let design = ranzip_core::design::DESIGN_AGENTS.iter().map(|a| a.to_string());
+                for agent in envelope.agents.iter().cloned().chain(design) {
+                    let ready_made = ranzip_agents::starters::get(&agent).is_some();
+                    if !(ready_made && !self.agents.contains_key(agent.as_str())) {
+                        self.live_agent(agent.as_str())?;
+                    }
+                }
+                ranzip_core::WorkKind::Software.fits(envelope).map_err(no)?;
+                let folder = repository.as_deref().map(std::path::Path::new);
+                if *new_repository {
+                    if let Some(folder) = folder {
+                        new_project_folder(folder).map_err(no)?;
+                    }
+                } else if let Some(folder) = folder
+                    && !folder.is_dir()
+                {
+                    return Err(no(format!(
+                        "{} is not a folder on this computer: for a new project, set new_repository",
+                        folder.display()
+                    )));
+                }
+                // The build's envelope is checked now, so what it lacks is said before the interview is confirmed, not at Start. A new
+                // project has no folder yet to check.
+                let checked = if *new_repository { None } else { folder };
+                if let Some(refusal) = platform.work.preflight(envelope, checked).await.refusal() {
+                    return Err(no(refusal));
+                }
+                *allowance = platform
+                    .work
+                    .allowance()
+                    .is_none()
+                    .then(|| Box::new(ranzip_core::Allowance::proposed_for(envelope)));
+                Ok(Known::default())
+            }
+            Operation::StartWork { envelope, repository, allowance, kind, skip_design, .. } => {
                 for agent in &envelope.agents {
                     self.live_agent(agent.as_str())?;
                 }
+                kind.fits(envelope).map_err(no)?;
                 if let Some(folder) = repository
                     && !std::path::Path::new(folder).is_dir()
                 {
                     return Err(no(format!("{folder} is not a folder on this computer")));
+                }
+                // A new system starts with its requirements and screens (ADR-0105): software work on a folder that has nothing
+                // committed yet goes through design_work, unless the person said it is a change to something that exists.
+                if *kind == ranzip_core::WorkKind::Software
+                    && !*skip_design
+                    && let Some(folder) = repository
+                    && !has_commits(std::path::Path::new(folder))
+                {
+                    return Err(no(format!(
+                        "{folder} has nothing committed yet, so this is a new system: interview the person and propose design_work, \
+or set skip_design if they said it is a small change"
+                    )));
                 }
                 // The ceiling, the keys, the programs, the remotes and the tools it will need are checked here, all at once, before anyone
                 // is asked to approve it, so nothing that is missing comes up in the middle of the task (ADR-0103).
@@ -273,6 +328,15 @@ impl Sim {
                 Ok(known)
             }
             Operation::ContinueWork { .. } | Operation::StopWork { .. } => self.known_work(platform, operation).await,
+            Operation::ReviseWork { envelope, .. } => {
+                if let Some(envelope) = envelope {
+                    for agent in &envelope.agents {
+                        self.live_agent(agent.as_str())?;
+                    }
+                    platform.work.hold_to_allowance(envelope, None).map_err(|e| no(e.to_string()))?;
+                }
+                self.known_work(platform, operation).await
+            }
             Operation::Remember { agent, .. } => {
                 if let Some(agent) = agent {
                     self.live_agent(agent.as_str())?;
@@ -281,5 +345,137 @@ impl Sim {
             }
             Operation::NeedsYou { .. } => Ok(Known::default()),
         }
+    }
+}
+
+/// The folder of a new project: a full path whose parent exists, and that does not exist yet or is an empty folder.
+fn new_project_folder(folder: &std::path::Path) -> std::result::Result<(), String> {
+    if !folder.is_absolute() || folder.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err("the folder of a new project is a full path, without “..”".into());
+    }
+    if !folder.parent().is_some_and(std::path::Path::is_dir) {
+        return Err(format!("{} cannot be made: the folder it goes in does not exist", folder.display()));
+    }
+    match std::fs::symlink_metadata(folder) {
+        Err(_) => Ok(()),
+        Ok(meta) if meta.is_dir() && std::fs::read_dir(folder).is_ok_and(|mut d| d.next().is_none()) => Ok(()),
+        Ok(_) => Err(format!(
+            "{} already has files: a new project goes in a folder that is empty or does not exist yet",
+            folder.display()
+        )),
+    }
+}
+
+/// Whether the folder is a git repository with at least one commit. Read from the files, without running git: `HEAD` names a branch
+/// whose ref exists, loose or packed, or a commit.
+fn has_commits(folder: &std::path::Path) -> bool {
+    // Only a folder known to have nothing is sent to the stages: one that cannot be read here (a worktree, a reftable) is not refused.
+    commits_known(folder).unwrap_or(true)
+}
+
+/// Whether the folder's current branch points at a commit, read from its files without running git: `Some(false)` when it is not a
+/// repository or its branch was never committed to, `None` when the layout is one this does not read.
+fn commits_known(folder: &std::path::Path) -> Option<bool> {
+    let dot = folder.join(".git");
+    let meta = std::fs::symlink_metadata(&dot).ok();
+    let git = match meta {
+        None => return Some(false),
+        Some(m) if m.is_dir() => dot,
+        // A worktree or a submodule: `.git` is a file that names the real folder.
+        Some(m) if m.is_file() => {
+            let text = std::fs::read_to_string(&dot).ok()?;
+            let target = text.trim().strip_prefix("gitdir:")?.trim();
+            folder.join(target)
+        }
+        Some(_) => return None,
+    };
+    let head = std::fs::read_to_string(git.join("HEAD")).ok()?;
+    let head = head.trim();
+    let Some(branch) = head.strip_prefix("ref: ") else {
+        return Some(head.len() >= 40 && head.chars().all(|c| c.is_ascii_hexdigit()));
+    };
+    // A reftable keeps its refs in a binary table; HEAD then names `refs/heads/.invalid`.
+    if git.join("reftable").is_dir() || branch.contains("..") {
+        return None;
+    }
+    if git.join(branch).is_file() {
+        return Some(true);
+    }
+    let packed = std::fs::read_to_string(git.join("packed-refs")).unwrap_or_default();
+    if packed.lines().any(|line| line.split_whitespace().nth(1) == Some(branch)) {
+        return Some(true);
+    }
+    // A worktree keeps its branches in the common folder.
+    let common = std::fs::read_to_string(git.join("commondir")).ok().map(|c| git.join(c.trim()));
+    match common {
+        Some(common) => Some(
+            common.join(branch).is_file()
+                || std::fs::read_to_string(common.join("packed-refs"))
+                    .is_ok_and(|p| p.lines().any(|line| line.split_whitespace().nth(1) == Some(branch))),
+        ),
+        None => Some(false),
+    }
+}
+
+#[cfg(test)]
+mod design_tests {
+    use super::*;
+
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let out = std::process::Command::new("git").args(args).current_dir(dir).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    #[test]
+    fn a_folder_counts_as_having_commits_only_when_its_branch_points_somewhere() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("r");
+        std::fs::create_dir(&repo).unwrap();
+        assert!(!has_commits(&repo), "not a repository");
+        git(&repo, &["init", "--quiet", "--initial-branch=main"]);
+        assert!(!has_commits(&repo), "nothing committed");
+        std::fs::write(repo.join("a.txt"), "a").unwrap();
+        git(&repo, &["add", "."]);
+        git(
+            &repo,
+            &[
+                "-c",
+                "user.name=A",
+                "-c",
+                "user.email=a@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-qm",
+                "a",
+            ],
+        );
+        assert!(has_commits(&repo));
+        git(&repo, &["pack-refs", "--all"]);
+        assert!(has_commits(&repo), "a packed ref counts too");
+        // A worktree of a repository with commits has them too.
+        let tree = dir.path().join("tree");
+        git(&repo, &["worktree", "add", "-q", tree.to_str().unwrap(), "-b", "side"]);
+        assert!(has_commits(&tree), "a worktree");
+        // A layout this cannot read is not taken for an empty repository.
+        let odd = dir.path().join("odd");
+        std::fs::create_dir_all(odd.join(".git/reftable")).unwrap();
+        std::fs::write(odd.join(".git/HEAD"), "ref: refs/heads/.invalid\n").unwrap();
+        assert!(has_commits(&odd), "a reftable is not refused");
+    }
+
+    #[test]
+    fn a_new_project_folder_is_refused_where_it_would_touch_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path();
+        assert!(new_project_folder(&base.join("fresh")).is_ok());
+        std::fs::create_dir(base.join("empty")).unwrap();
+        assert!(new_project_folder(&base.join("empty")).is_ok());
+        std::fs::create_dir(base.join("full")).unwrap();
+        std::fs::write(base.join("full/x"), "x").unwrap();
+        assert!(new_project_folder(&base.join("full")).is_err());
+        assert!(new_project_folder(&base.join("no/such/parent")).is_err());
+        assert!(new_project_folder(std::path::Path::new("relative")).is_err());
+        assert!(new_project_folder(&base.join("a/../fresh")).is_err());
     }
 }
