@@ -13,6 +13,7 @@ pub mod embed;
 pub mod eventstream;
 pub mod gemini;
 pub mod http;
+pub mod images;
 pub mod ndjson;
 pub mod ollama;
 pub mod openai_chat;
