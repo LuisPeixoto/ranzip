@@ -5,6 +5,10 @@
 //! and driven through the pipes of the DevTools protocol. The agents of the work then use the system the way a person would: open a
 //! page, read it, click, type, look at a picture of it. Nothing of it can reach the network.
 
+// Where the confinement cannot keep a browser to one port (everywhere but macOS today) the browser is never launched, so the code that
+// drives it is not reached there; it is kept compiling on every system and refused at the one place that would start it.
+#![cfg_attr(not(unix), allow(dead_code))]
+
 pub mod cdp;
 pub mod chrome;
 pub mod proof;

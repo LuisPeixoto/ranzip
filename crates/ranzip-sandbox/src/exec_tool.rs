@@ -300,7 +300,7 @@ fn caution() -> &'static str {
 
 /// A word as a person reads it on a card: as it is when it is plain, else in quotes with every character that is not plain written out,
 /// so no word can pass for two or hide a line break, a control or a bidirectional character.
-fn show_word(word: &str) -> String {
+pub fn show_word(word: &str) -> String {
     let plain = !word.is_empty()
         && word
             .chars()
@@ -325,7 +325,7 @@ fn show_word(word: &str) -> String {
 }
 
 /// The command line as the card shows it, in full, and with secrets taken out.
-fn shown_line(words: &[String]) -> String {
+pub fn shown_line(words: &[String]) -> String {
     ranzip_core::redact_text(&words.iter().map(|w| show_word(w)).collect::<Vec<_>>().join(" "))
 }
 

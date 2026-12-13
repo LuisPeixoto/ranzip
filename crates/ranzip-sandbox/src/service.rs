@@ -17,8 +17,9 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Child;
 
 use crate::confine::{ConfineError, Native};
+use crate::exec::TERMINATE_GRACE;
 #[cfg(unix)]
-use crate::exec::{TERMINATE_GRACE, kill_group, terminate_group};
+use crate::exec::{kill_group, terminate_group};
 
 /// The most output kept from a service, in bytes: the end of it, which is where the reason it stopped is.
 pub const LOG_BYTES: usize = 64 * 1024;
