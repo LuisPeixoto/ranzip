@@ -451,8 +451,12 @@ impl Table {
     /// Put a candidate's model and variant into a request.
     fn address(&self, candidate: &Candidate, request: &mut ModelRequest) {
         request.model = candidate.model.clone();
-        let Some(name) = &candidate.variant else { return };
         let info = self.model_info(&candidate.provider, &candidate.model);
+        // A model that cannot read images (or one the catalogue knows nothing about) is told they were there, not sent them.
+        if !info.as_ref().is_some_and(|i| i.vision) {
+            ranzip_core::strip_images(request, "this model cannot read images");
+        }
+        let Some(name) = &candidate.variant else { return };
         let Ok(variant) = self.variant_for(&candidate.provider, &candidate.model, name, info.as_ref()) else { return };
         if variant.effort.is_some() {
             request.params.effort = variant.effort;

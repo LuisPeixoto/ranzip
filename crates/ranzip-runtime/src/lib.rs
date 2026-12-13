@@ -7,6 +7,7 @@ mod context;
 mod engine;
 mod events;
 mod history_summary;
+mod images;
 mod live;
 mod memory;
 mod policy;

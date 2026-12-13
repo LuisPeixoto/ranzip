@@ -19,11 +19,18 @@ struct Fake {
     name: &'static str,
     script: Mutex<Vec<Result<(), ModelError>>>,
     asked: Mutex<Vec<String>>,
+    /// For each request: how many images it carried, and its text.
+    pictures: Mutex<Vec<(usize, String)>>,
 }
 
 impl Fake {
     fn new(name: &'static str, script: Vec<Result<(), ModelError>>) -> Arc<Self> {
-        Arc::new(Self { name, script: Mutex::new(script), asked: Mutex::new(Vec::new()) })
+        Arc::new(Self {
+            name,
+            script: Mutex::new(script),
+            asked: Mutex::new(Vec::new()),
+            pictures: Mutex::new(Vec::new()),
+        })
     }
 
     fn always_ok(name: &'static str) -> Arc<Self> {
@@ -39,6 +46,10 @@ impl Fake {
 impl ModelGateway for Fake {
     async fn generate(&self, request: ModelRequest, _cancel: CancellationToken) -> Result<ModelResponse, ModelError> {
         self.asked.lock().push(request.model.clone());
+        self.pictures.lock().push((
+            request.messages.iter().map(|m| m.images.len()).sum(),
+            request.messages.iter().map(|m| m.content.clone()).collect::<Vec<_>>().join("\n"),
+        ));
         let next = {
             let mut script = self.script.lock();
             if script.is_empty() { Ok(()) } else { script.remove(0) }
@@ -698,4 +709,43 @@ fn a_provider_that_needs_a_key_and_has_none_offers_no_model_to_allocation() {
     assert_eq!(names, ["home/local", "other/tiny"]);
     // A person who names the model still gets the authentication error that says what is missing, so the catalogue is untouched.
     assert!(w.router.known_models().iter().any(|m| m.provider == "big"));
+}
+
+fn with_image(model: &str) -> ModelRequest {
+    let reference = ranzip_core::Image::read(ranzip_core::sample_png()).unwrap().reference("login screen");
+    let mut r = request(model);
+    r.messages = vec![Message::user("what is wrong here?").with_images(vec![reference])];
+    r
+}
+
+#[tokio::test]
+async fn a_model_that_reads_images_is_sent_them() {
+    let big = Fake::always_ok("big");
+    let mut catalog = catalog();
+    catalog
+        .insert(ModelInfo { vision: true, ..model("big", "sees", 1_000_000, true, 4, Latency::Standard, Some(10.0)) })
+        .unwrap();
+    let router = Router::new(
+        vec![entry("big", ProviderKind::Anthropic, Some("https://big.example.com"), big.clone())],
+        config_of(""),
+        catalog,
+    );
+    ask(&router, with_image("big/sees")).await.unwrap();
+    assert_eq!(big.pictures.lock()[0].0, 1);
+}
+
+#[tokio::test]
+async fn a_model_that_cannot_read_images_is_told_they_were_there_instead() {
+    let w = world("", vec![]);
+    ask(&w.router, with_image("big/cheap")).await.unwrap();
+    let (images, text) = w.big.pictures.lock()[0].clone();
+    assert_eq!(images, 0);
+    assert!(text.contains("“login screen”") && text.contains("this model cannot read images"), "{text}");
+}
+
+#[tokio::test]
+async fn a_model_the_catalogue_does_not_know_is_not_sent_images_either() {
+    let w = world("", vec![]);
+    ask(&w.router, with_image("other/unknown-model")).await.unwrap();
+    assert_eq!(w.other.pictures.lock()[0].0, 0);
 }

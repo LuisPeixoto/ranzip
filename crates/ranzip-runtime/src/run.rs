@@ -780,7 +780,8 @@ impl Run {
     }
 
     /// One model call with a timeout and retries for temporary errors.
-    async fn call_model(&mut self, request: ModelRequest) -> Step<ModelResponse> {
+    async fn call_model(&mut self, mut request: ModelRequest) -> Step<ModelResponse> {
+        crate::images::load(self.engine.inner.repository.as_ref(), &self.exec.tenant, &mut request).await;
         let limits = self.exec.limits;
         let seed = self.exec.id.as_uuid().as_u128() as u64;
         for attempt in 1..=limits.max_model_attempts {
