@@ -26,6 +26,7 @@ For an upgrade: **the database schema goes from 30 to 31** (a table of images; a
 
 - What a person reported (`work problem`) can no longer be set aside or made less serious by the team; only the person leaves it as it is (`work problem --set-aside N`).
 - A person can accept an approved screen by its file name when the comparison cannot settle it; a broken page still stops the hand-over. The team and the reviewer are told not to make the product show things only so that a check passes.
+- A 400 or 422 that answers what a proof typed or clicked no longer counts as a broken interface.
 - A screen proof can do steps before comparing, so an approved screen that shows an error or a confirmation can be found in the built system.
 - A screen index written as a list is now answered with the table it has to be, with an example, instead of "R1 is not in the index" with R1 in plain sight.
 
