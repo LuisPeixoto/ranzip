@@ -94,6 +94,10 @@ pub struct ModelRequest {
     /// What a variant of the model adds to this call. The router fills it in; callers leave it empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tuning: Option<Tuning>,
+    /// The bytes of the images the messages refer to, by hash (ADR-0107). The runtime loads them just before the call; a
+    /// router or an adapter that cannot show images drops them. Never stored and never sent as they are.
+    #[serde(skip)]
+    pub image_data: std::collections::BTreeMap<String, std::sync::Arc<Vec<u8>>>,
 }
 
 impl ModelRequest {

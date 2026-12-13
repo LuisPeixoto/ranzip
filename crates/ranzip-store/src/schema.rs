@@ -847,6 +847,19 @@ const MIGRATIONS: &[&str] = &[
     // 30: no table changes. A work may now be in a stage before its build (ADR-0105), with the envelope of its build waiting in the
     // record as a proposal; an older Ranzip would read it as an ordinary work, so it must refuse the database instead.
     "-- records only",
+    // 31: images shown to models (ADR-0107). A message holds the hash of an image; the bytes are kept here once, by tenant and hash.
+    // Pruned by age and by total size when one is added.
+    "
+    CREATE TABLE images (
+        tenant TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        bytes BLOB NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (tenant, hash)
+    ) STRICT;
+    CREATE INDEX images_by_age ON images (tenant, created_at);
+    ",
 ];
 
 /// The newest schema version this build knows.
@@ -1160,6 +1173,37 @@ mod tests {
         assert!(add("acct-2", "home", 1).is_err(), "two active accounts of one provider");
         add("acct-2", "home", 0).unwrap();
         assert!(add("acct-3", "home", 0).is_err(), "the same label twice");
+    }
+
+    #[test]
+    fn a_database_of_schema_30_upgrades_to_images_and_keeps_its_runs() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(30) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO executions (id, tenant, conversation, state, version, idempotency_key, created_at, doc) VALUES ('e1','local',NULL,'completed',1,NULL,1,'{}')",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        assert_eq!(version(&conn), LATEST);
+        let kept: u32 = conn.query_row("SELECT COUNT(*) FROM executions", [], |r| r.get(0)).unwrap();
+        assert_eq!(kept, 1);
+        conn.execute(
+            "INSERT INTO images (tenant, hash, mime, bytes, created_at) VALUES ('local','h','image/png',x'00',1)",
+            [],
+        )
+        .unwrap();
+        assert!(
+            conn.execute(
+                "INSERT INTO images (tenant, hash, mime, bytes, created_at) VALUES ('local','h','image/png',x'00',2)",
+                []
+            )
+            .is_err(),
+            "one image of a tenant is kept once"
+        );
     }
 
     #[test]
@@ -1890,6 +1934,6 @@ mod real_data {
         let conn = Connection::open(&path).unwrap();
         let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(applied, LATEST);
-        assert_eq!(LATEST, 30);
+        assert_eq!(LATEST, 31);
     }
 }

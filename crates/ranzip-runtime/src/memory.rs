@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use parking_lot::Mutex;
 use ranzip_core::{
     Approval, ApprovalId, Checkpoint, Commit, Committed, CreateOutcome, EVENT_SCHEMA_VERSION, Error, Execution,
-    ExecutionEvent, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, NewEvent, Result, TenantId,
-    Timestamp, ToolCallRecord,
+    ExecutionEvent, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, NewEvent, Result, StoredImage,
+    TenantId, Timestamp, ToolCallRecord,
 };
 
 #[derive(Default)]
@@ -20,6 +20,7 @@ struct Inner {
     tool_calls: HashMap<ExecutionId, Vec<ToolCallRecord>>,
     approvals: HashMap<ExecutionId, Vec<Approval>>,
     leases: HashMap<ExecutionId, (String, Timestamp)>,
+    images: HashMap<(TenantId, String), StoredImage>,
 }
 
 impl Inner {
@@ -65,6 +66,15 @@ fn upsert<T>(items: &mut Vec<T>, item: T, same: impl Fn(&T) -> bool) {
 
 #[async_trait]
 impl ExecutionRepository for MemoryRepository {
+    async fn put_image(&self, tenant: &TenantId, image: StoredImage, _now: Timestamp) -> Result<()> {
+        self.inner.lock().images.insert((tenant.clone(), image.hash.clone()), image);
+        Ok(())
+    }
+
+    async fn image(&self, tenant: &TenantId, hash: &str) -> Result<Option<StoredImage>> {
+        Ok(self.inner.lock().images.get(&(tenant.clone(), hash.to_string())).cloned())
+    }
+
     async fn create(&self, execution: Execution, events: Vec<NewEvent>) -> Result<CreateOutcome> {
         let mut inner = self.inner.lock();
         if let Some(key) = &execution.idempotency_key

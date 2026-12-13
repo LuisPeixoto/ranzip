@@ -450,6 +450,14 @@ impl FaultyRepository {
 
 #[async_trait]
 impl ExecutionRepository for FaultyRepository {
+    async fn put_image(&self, tenant: &TenantId, image: ranzip_core::StoredImage, now: Timestamp) -> Result<()> {
+        self.inner.put_image(tenant, image, now).await
+    }
+
+    async fn image(&self, tenant: &TenantId, hash: &str) -> Result<Option<ranzip_core::StoredImage>> {
+        self.inner.image(tenant, hash).await
+    }
+
     async fn create(&self, execution: Execution, events: Vec<NewEvent>) -> Result<CreateOutcome> {
         match self.hit(Method::Create) {
             Some(Fault::Before(error)) => Err(error),
