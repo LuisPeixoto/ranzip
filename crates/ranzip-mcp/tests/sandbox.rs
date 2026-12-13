@@ -62,6 +62,7 @@ impl World {
                 own: Vec::new(),
                 sealed: Vec::new(),
                 loopback: None,
+                browser: false,
             },
             container: None,
         }

@@ -133,6 +133,9 @@ pub fn tool_ids(work: &Work) -> Vec<&'static str> {
     if access.iter().any(|a| a == ranzip_core::envelope::INSTALL_NPM_ACCESS) {
         tools.push(ranzip_core::INSTALL_TOOL);
     }
+    if access.iter().any(|a| a == ranzip_core::BROWSER_ACCESS) {
+        tools.extend(ranzip_core::BROWSER_TOOLS);
+    }
     tools
 }
 

@@ -1,0 +1,15 @@
+//! A browser inside a work (ADR-0108).
+//!
+//! The application a work builds is started in the same confinement as every command (its copy's folders, no network) with one more
+//! thing: one port of the loopback, chosen by Ranzip. A browser is started in a confinement that can reach that port and nothing else,
+//! and driven through the pipes of the DevTools protocol. The agents of the work then use the system the way a person would: open a
+//! page, read it, click, type, look at a picture of it. Nothing of it can reach the network.
+
+pub mod cdp;
+pub mod chrome;
+pub mod session;
+mod tools;
+
+pub use chrome::find_chrome;
+pub use session::{Browser, Launch, PageReport, Viewport, allowed_request, app_url};
+pub use tools::{Sessions, browser_tools, sessions, stop_all, stop_under};

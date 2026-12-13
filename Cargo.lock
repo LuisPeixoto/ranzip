@@ -4673,6 +4673,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ranzip-browser"
+version = "0.24.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "libc",
+ "parking_lot",
+ "ranzip-core",
+ "ranzip-sandbox",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "ranzip-cli"
 version = "0.24.0"
 dependencies = [
@@ -4798,6 +4815,7 @@ dependencies = [
  "parking_lot",
  "prost",
  "ranzip-agents",
+ "ranzip-browser",
  "ranzip-core",
  "ranzip-integrations",
  "ranzip-mcp",
@@ -5110,6 +5128,7 @@ dependencies = [
  "async-trait",
  "parking_lot",
  "ranzip-agents",
+ "ranzip-browser",
  "ranzip-core",
  "ranzip-hub",
  "ranzip-providers",

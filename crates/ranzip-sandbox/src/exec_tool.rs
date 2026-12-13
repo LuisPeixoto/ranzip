@@ -430,6 +430,65 @@ impl Tool for RunTool {
     }
 }
 
+/// Everything a long-lived program of a work needs, worked out from the arguments of a call the same way `exec.run` works out a command:
+/// the same checks of the program, its arguments and the folder it runs in, the same confinement, plus one port of the loopback.
+pub struct AppPlan {
+    /// The workspace, with links followed.
+    pub root: PathBuf,
+    /// The folder the program runs in.
+    pub cwd: PathBuf,
+    /// The program, as named.
+    pub program: String,
+    /// Its arguments.
+    pub args: Vec<String>,
+    /// How long it has to start listening, when the call said.
+    pub ready_seconds: Option<u64>,
+    /// Its confinement: the copy's folders, no network but `port`.
+    pub native: Native,
+    /// What it is told about where its caches go.
+    pub env: Vec<(String, OsString)>,
+}
+
+/// Check a call of `app.start` and make the plan for it. The arguments are those of `exec.run` without the limits, and `ready_seconds`.
+pub fn plan_app(config: &ExecConfig, ctx: &ToolContext, args: &Value, port: u16) -> Result<AppPlan, ToolError> {
+    let mut args = args.clone();
+    let ready_seconds = match args.as_object_mut().and_then(|o| o.remove("ready_seconds")) {
+        None | Some(Value::Null) => None,
+        Some(value) => match value.as_u64() {
+            Some(n) if (1..=120).contains(&n) => Some(n),
+            _ => return Err(failed("`ready_seconds` is a whole number from 1 to 120.")),
+        },
+    };
+    if args.as_object().is_some_and(|o| o.contains_key("timeout_seconds") || o.contains_key("max_output_bytes")) {
+        return Err(failed("`app.start` takes `program`, `args`, `cwd` and `ready_seconds`."));
+    }
+    let asked = run_arguments(&args)?;
+    let root = workspace_of(ctx)?;
+    let cwd = inside(&root, &asked.cwd)?;
+    if asked.program.contains(['/', '\\']) {
+        let place = if Path::new(&asked.program).is_absolute() {
+            PathBuf::from(&asked.program)
+        } else {
+            cwd.join(&asked.program)
+        };
+        let real =
+            std::fs::canonicalize(&place).map_err(|_| failed(format!("There is no program at {}.", asked.program)))?;
+        if !real.starts_with(&root) {
+            return Err(failed(
+                "A program given by its place is one in the workspace. Name any other by its name, such as node.",
+            ));
+        }
+    }
+    let native = confinement(config, &root, false)?.with_loopback(port);
+    let env = environment(&native, true);
+    Ok(AppPlan { root, cwd, program: asked.program, args: asked.args, ready_seconds, native, env })
+}
+
+/// The folder a copy keeps its caches and build output in (see [`ExecConfig::state_for`]).
+pub fn exec_state_dir(config: &ExecConfig, root: &Path) -> PathBuf {
+    state_of(config, root)
+}
+
 /// The `exec.fetch` tool.
 pub struct FetchTool {
     config: ExecConfig,

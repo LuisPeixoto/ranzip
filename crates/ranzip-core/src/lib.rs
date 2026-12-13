@@ -86,8 +86,9 @@ pub use delegation::{
 pub use design::{BuildProposal, DesignBrief, Review, ReviewedFile, Revision, WorkStage, design_envelope, review_hash};
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use envelope::{
-    EXEC_TOOL, Envelope, FETCH_TOOL, INSTALL_TOOL, LIFTED_BY_ENVELOPE, LIFTED_OPEN_WORLD, NEVER_UNATTENDED,
-    PermissionMode, command_line, default_hold_reasons, lifted_by_envelope, never_unattended,
+    APP_START_TOOL, BROWSER_ACCESS, BROWSER_TOOLS, EXEC_TOOL, Envelope, FETCH_TOOL, INSTALL_TOOL, LIFTED_BY_ENVELOPE,
+    LIFTED_OPEN_WORLD, NEVER_UNATTENDED, PermissionMode, command_line, default_hold_reasons, lifted_by_envelope,
+    never_unattended,
 };
 pub use error::{Error, Result};
 pub use estimate::{EstimateBasis, EstimateInput, MAX_SAMPLES, MIN_SAMPLES, RunEstimate, RunSample, estimate_run};

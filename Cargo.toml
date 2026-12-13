@@ -28,6 +28,7 @@ ranzip-tools = { path = "crates/ranzip-tools" }
 ranzip-providers = { path = "crates/ranzip-providers" }
 ranzip-mcp = { path = "crates/ranzip-mcp" }
 ranzip-integrations = { path = "crates/ranzip-integrations" }
+ranzip-browser = { path = "crates/ranzip-browser" }
 ranzip-sandbox = { path = "crates/ranzip-sandbox" }
 ranzip-hub = { path = "crates/ranzip-hub" }
 ranzip-agents = { path = "crates/ranzip-agents" }

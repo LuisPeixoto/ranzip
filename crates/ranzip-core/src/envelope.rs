@@ -54,6 +54,15 @@ pub const INSTALL_TOOL: &str = "exec.install";
 /// The access entry that lets a work install npm packages without asking each time. Nothing else lifts [`INSTALL_TOOL`].
 pub const INSTALL_NPM_ACCESS: &str = "exec:install:npm";
 
+/// The access entry that lets a work run its application and use it in a browser that reaches nothing but that application (ADR-0108).
+pub const BROWSER_ACCESS: &str = "exec:browser";
+/// The tool that starts the application of a work, in the sandbox of every command, with one port of the loopback.
+pub const APP_START_TOOL: &str = "app.start";
+/// The tools of the application and the browser. All of them need [`BROWSER_ACCESS`] among the access of the work, and an envelope lifts
+/// them only in the contained mode, where the sandbox is what holds the work in.
+pub const BROWSER_TOOLS: &[&str] =
+    &[APP_START_TOOL, "app.logs", "app.stop", "browser.open", "browser.act", "browser.look", "browser.close"];
+
 /// The tools an envelope may let run without asking a person, when the call is otherwise inside it. A tool that is not here asks as it
 /// always did, so a tool added later is held until someone decides it belongs. A pattern ending in `*` is a prefix.
 pub const LIFTED_BY_ENVELOPE: &[&str] = &[
@@ -77,6 +86,13 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "work.lesson",
     "work.organise",
     "work.problem",
+    APP_START_TOOL,
+    "app.logs",
+    "app.stop",
+    "browser.open",
+    "browser.act",
+    "browser.look",
+    "browser.close",
 ];
 
 /// The tools that reach the network and that an envelope may nevertheless lift, when [`Envelope::covers_call`] says the very call is
@@ -889,6 +905,20 @@ impl Envelope {
         if tool_id == INSTALL_TOOL {
             return self.access.iter().any(|a| a == INSTALL_NPM_ACCESS) && install_request(arguments).is_ok();
         }
+        if BROWSER_TOOLS.contains(&tool_id) {
+            // The application and the browser are held in by the sandbox and by one port of the loopback: only where that is what holds
+            // the work in, and only when the work was approved with the right.
+            if self.permissions != PermissionMode::Contained || !self.access.iter().any(|a| a == BROWSER_ACCESS) {
+                return false;
+            }
+            if tool_id == APP_START_TOOL {
+                let mut asked = arguments.clone();
+                if let Some(object) = asked.as_object_mut() {
+                    object.remove("ready_seconds");
+                }
+                return command_line(&asked).is_some();
+            }
+        }
         true
     }
 
@@ -1481,5 +1511,48 @@ mod tests {
         let granted = with.grants().unwrap();
         assert!(granted.allows(&crate::permission::Permission::use_tool(INSTALL_TOOL)));
         assert!(!good().grants().unwrap().allows(&crate::permission::Permission::use_tool(INSTALL_TOOL)));
+    }
+
+    #[test]
+    fn the_application_and_the_browser_are_lifted_only_where_the_sandbox_holds_the_work_in_and_the_right_was_approved()
+    {
+        let contained = Envelope {
+            access: vec!["read:*".into(), BROWSER_ACCESS.into()],
+            permissions: PermissionMode::Contained,
+            ..good()
+        };
+        assert_eq!(contained.validate(), Ok(()));
+        let start = json!({"program": "node", "args": ["server.js"], "ready_seconds": 20});
+        assert!(contained.covers_call(APP_START_TOOL, &start));
+        for tool in BROWSER_TOOLS {
+            let call = if *tool == APP_START_TOOL { start.clone() } else { json!({"path": "/"}) };
+            assert!(contained.covers_call(tool, &call), "{tool}");
+            assert!(lifted_by_envelope(tool) && !never_unattended(tool), "{tool}");
+            // Each of them is refused for a work that was not approved with the right, and where nothing but a person's say holds it in.
+            assert!(
+                !Envelope { permissions: PermissionMode::Contained, ..good() }.covers_call(tool, &json!({})),
+                "{tool}"
+            );
+            for mode in [PermissionMode::Manual, PermissionMode::Bypass] {
+                assert!(!Envelope { permissions: mode, ..contained.clone() }.covers_call(tool, &json!({})), "{tool}");
+            }
+        }
+        // What starts is a program and its arguments, never a shell string or anything else.
+        assert!(!contained.covers_call(APP_START_TOOL, &json!({"command": "node server.js"})));
+        assert!(!contained.covers_call(APP_START_TOOL, &json!({"program": "node", "listen": "0.0.0.0"})));
+        assert!(!contained.covers_call(APP_START_TOOL, &json!({"program": 3})));
+        // The right changes what a person approves.
+        assert_ne!(contained.hash(), Envelope { access: vec!["read:*".into()], ..contained.clone() }.hash());
+        let granted = contained.grants().unwrap();
+        for tool in BROWSER_TOOLS {
+            assert!(granted.allows(&crate::permission::Permission::use_tool(tool)), "{tool}");
+        }
+        assert!(
+            granted.allows(&crate::permission::Permission::new(crate::permission::Action::Execute, BROWSER_ACCESS))
+        );
+        assert!(
+            !granted.allows(&crate::permission::Permission::use_tool(EXEC_TOOL)),
+            "the browser is not a way to run commands"
+        );
     }
 }

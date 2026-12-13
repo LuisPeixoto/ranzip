@@ -1623,4 +1623,54 @@ mod tests {
         exec.envelope = None;
         assert_eq!(ask(&exec, good), Kind::Ask);
     }
+
+    fn browser_tool(id: &str) -> ToolSpec {
+        let mut spec = ToolSpec::new(id, "Browser", "uses the application", json!({"type": "object"}));
+        spec.annotations =
+            ToolAnnotations { read_only: false, destructive: false, idempotent: false, open_world: false };
+        spec.requires_approval = true;
+        spec
+    }
+
+    #[test]
+    fn the_application_and_the_browser_run_unattended_only_in_a_contained_work_that_holds_the_right() {
+        let policy = DefaultPolicy::default();
+        let start = json!({"program": "node", "args": ["server.js"]});
+        let call = |exec: &Execution, id: &str, arguments: &Value| {
+            kind(decide_with(&policy, exec, &browser_tool(id), arguments))
+        };
+        let mut contained = in_mode(PermissionMode::Contained);
+        // Without the right in the envelope every one of them asks, and so does the whole of the rest of the family.
+        for id in ranzip_core::BROWSER_TOOLS {
+            assert_eq!(call(&contained, id, &start), Kind::Ask, "{id} needs the right");
+        }
+        contained.envelope.as_mut().unwrap().access.push(ranzip_core::BROWSER_ACCESS.into());
+        for id in ranzip_core::BROWSER_TOOLS {
+            assert_eq!(
+                call(&contained, id, &if *id == "app.start" { start.clone() } else { json!({"path": "/"}) }),
+                Kind::Unattended,
+                "{id}"
+            );
+        }
+        // The program of an application is a program and its arguments, as for a command.
+        for arguments in [json!({}), json!({"program": 7}), json!({"command": "node server.js"})] {
+            assert_eq!(call(&contained, "app.start", &arguments), Kind::Ask, "{arguments}");
+        }
+        // Where nothing but a person's say holds the work in, they ask, right or not.
+        for mode in [PermissionMode::Manual, PermissionMode::Automatic] {
+            let mut exec = in_mode(mode);
+            exec.envelope.as_mut().unwrap().access.push(ranzip_core::BROWSER_ACCESS.into());
+            assert_eq!(call(&exec, "browser.open", &json!({"path": "/"})), Kind::Ask, "{mode:?}");
+        }
+        // The right is not a way to anything else: a tool that is not of the family is not lifted by it.
+        assert!(
+            matches!(
+                decide_with(&policy, &contained, &browser_tool("http.request"), &json!({})),
+                PolicyDecision::Deny { .. }
+            ),
+            "the right opens nothing else"
+        );
+        contained.envelope = None;
+        assert_eq!(call(&contained, "browser.open", &json!({"path": "/"})), Kind::Ask, "outside any envelope");
+    }
 }

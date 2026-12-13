@@ -201,6 +201,10 @@ pub struct Native {
     /// (ADR-0108): a web application a browser of the same work visits. Nothing else: not another port, not another address, not the
     /// network. Only where [`Enforced::loopback`] says the system keeps to it.
     pub loopback: Option<u16>,
+    /// The process is a browser of Ranzip's own, started by Ranzip and driven only by it: it keeps the same files and network, and is let
+    /// use the system services a browser needs to run (a browser does not start without them) and make its own sockets in its own
+    /// folder. Never set for a program an agent names.
+    pub browser: bool,
 }
 
 impl Native {
@@ -225,6 +229,7 @@ impl Native {
             own: Vec::new(),
             sealed: Vec::new(),
             loopback: None,
+            browser: false,
         }
     }
 
@@ -233,6 +238,12 @@ impl Native {
     pub fn with_loopback(mut self, port: u16) -> Native {
         self.network = false;
         self.loopback = Some(port);
+        self
+    }
+
+    /// Mark the process as a browser of Ranzip's own (see [`browser`](Native::browser)).
+    pub fn for_browser(mut self) -> Native {
+        self.browser = true;
         self
     }
 
@@ -393,6 +404,10 @@ mod platform {
         format!("\"{}\"", path.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"").replace('\n', ""))
     }
 
+    /// The folders a browser makes in the system's temporary folder for the lock on its profile: Chrome, Chromium and Edge name theirs.
+    const BROWSER_LOCKS: &str =
+        r"^/private/var/folders/[^/]+/[^/]+/T/(com\.google\.Chrome|org\.chromium\.Chromium|com\.microsoft\.Edge)[^/]*";
+
     fn subpaths(paths: &[PathBuf]) -> String {
         paths.iter().map(|p| format!(" (subpath {})", quoted(p))).collect()
     }
@@ -414,7 +429,14 @@ mod platform {
         // services reached by name, so none is reachable except the few a program needs to resolve names, users and certificates.
         // Nor may it signal anything outside itself: ending Ranzip or a person's programs is not what a build is for.
         p.push_str("(deny signal)\n(allow signal (target same-sandbox))\n");
-        p.push_str("(deny appleevent-send)\n(deny lsopen)\n(deny mach-lookup)\n(allow mach-lookup");
+        p.push_str("(deny appleevent-send)\n(deny lsopen)\n");
+        // A browser asks the system for fonts, the display, the preferences and more by name, and does not start without them; it is a
+        // program of Ranzip's own that no agent names, driven only by Ranzip, so it keeps what the profile closes for the rest (other
+        // programs, the files, the network) and not the list of names.
+        if !c.browser {
+            p.push_str("(deny mach-lookup)\n");
+        }
+        p.push_str("(allow mach-lookup");
         for service in [
             "com.apple.system.opendirectoryd.libinfo",
             "com.apple.system.notification_center",
@@ -478,6 +500,20 @@ mod platform {
             );
         } else {
             p.push_str("(deny network*)\n");
+            // A browser makes its own sockets in its own folder (the lock that keeps a second browser out of its profile). Not to connect
+            // to: only to make.
+            if c.browser {
+                p.push_str(&format!(
+                    "(allow network-bind network-inbound (local unix-socket (subpath {})))\n",
+                    quoted(&c.own_dir)
+                ));
+                // Chrome puts that lock's socket in the system's temporary folder, not in the one it is given (it asks the system, not
+                // `TMPDIR`), in a folder of its own name. Only folders of that name, and what is inside them.
+                p.push_str(&format!("(allow file-write* (regex #\"{BROWSER_LOCKS}(/.*)?$\"))\n"));
+                p.push_str(&format!(
+                    "(allow network-bind network-inbound (local unix-socket (path-regex #\"{BROWSER_LOCKS}/.*$\")))\n"
+                ));
+            }
             // One port of the loopback, to listen on and to reach, and nothing else: the filter names the address as well as the port, so
             // another port, `0.0.0.0` and every other address stay refused.
             if let Some(port) = c.loopback {
@@ -654,6 +690,7 @@ mod tests {
             ],
             sealed: vec!["/Users/ana/Library/ranzip/work/7/tree/.git".into()],
             loopback: None,
+            browser: false,
         };
         let p = platform::profile(&c, Path::new("/usr/local/bin/node"));
         let at = |needle: &str| p.find(needle).unwrap_or_else(|| panic!("{needle} is not in:\n{p}"));
@@ -694,6 +731,23 @@ mod tests {
         }
         assert_eq!(with_port.matches("localhost").count(), 3, "one port, three rules, nothing wider: {with_port}");
         assert!(!with_port.contains("(allow network*") && !with_port.contains("0.0.0.0"));
+        // A browser keeps the closed network, the closed files and the one port, and is let use the system's services and make its own sockets.
+        let browser = platform::profile(&c.clone().with_loopback(4173).for_browser(), Path::new("/usr/local/bin/node"));
+        assert!(!browser.contains("(deny mach-lookup)") && p.contains("(deny mach-lookup)"), "only a browser is let");
+        assert!(browser.contains("(deny network*)") && browser.contains("localhost:4173"));
+        assert!(browser.contains(
+            "(allow network-bind network-inbound (local unix-socket (subpath \"/Users/ana/Library/ranzip/mcp/1\")))"
+        ));
+        assert!(!p.contains("unix-socket (subpath"), "a program an agent names makes no sockets of its own");
+        // The lock's folder is the only place outside its own folder that a browser may write, and only under a name that is its own.
+        assert!(
+            browser.contains("(allow file-write* (regex #\"^/private/var/folders/")
+                && browser.contains("com\\.google\\.Chrome")
+        );
+        assert!(
+            !p.contains("var/folders") && !with_port.contains("var/folders"),
+            "no other program is let write there"
+        );
         let with_network = platform::profile(&Native { network: true, ..c }, Path::new("/usr/local/bin/node"));
         assert!(
             !with_network.contains("(deny network*)")

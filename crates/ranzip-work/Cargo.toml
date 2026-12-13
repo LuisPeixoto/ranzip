@@ -14,6 +14,7 @@ ranzip-core.workspace = true
 ranzip-agents.workspace = true
 ranzip-hub.workspace = true
 ranzip-runtime.workspace = true
+ranzip-browser.workspace = true
 ranzip-sandbox.workspace = true
 ranzip-store.workspace = true
 ranzip-tools.workspace = true

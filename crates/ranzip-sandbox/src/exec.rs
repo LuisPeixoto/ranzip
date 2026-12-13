@@ -134,7 +134,7 @@ impl Native {
     /// The confined command for a program: found before it is confined (the sandbox must know where it sits to let it be read), with
     /// an empty environment but for what the system needs and what the confinement and the caller add, no input, both outputs piped, its
     /// own process group, and ended when dropped.
-    pub(crate) fn base_command(
+    pub fn base_command(
         &self,
         name: &str,
         args: &[String],
