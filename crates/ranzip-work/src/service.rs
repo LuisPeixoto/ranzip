@@ -1333,6 +1333,25 @@ fn put_sources(root: &Path, sources: &[ranzip_core::Attachment]) -> Result<usize
     std::fs::create_dir_all(&dir).map_err(|e| Error::Storage(format!("docs/sources could not be made: {e}")))?;
     let mut used = std::collections::BTreeSet::new();
     for (n, source) in sources.iter().take(ranzip_core::MAX_ATTACHMENTS).enumerate() {
+        if let Some(image) = &source.image {
+            // A picture is kept as the original file, so the team can look at it (`image.view`) and the screens can use it.
+            let Some(bytes) = &source.image_data else {
+                return Err(Error::InvalidInput(format!(
+                    "The picture “{}” is no longer kept, so it was not put in docs/sources. Attach it again.",
+                    source.name
+                )));
+            };
+            let extension = match image.mime.as_str() {
+                "image/jpeg" => "jpg",
+                "image/webp" => "webp",
+                "image/gif" => "gif",
+                _ => "png",
+            };
+            let name = source_name_as(&source.name, n, &mut used, extension);
+            std::fs::write(dir.join(&name), bytes.as_slice())
+                .map_err(|e| Error::Storage(format!("{name} could not be written: {e}")))?;
+            continue;
+        }
         let name = source_name(&source.name, n, &mut used);
         // The name the person gave goes in a comment: it never closes it.
         let mut shown: String = source.name.chars().filter(|c| !c.is_control() && *c != '>').collect();
@@ -1353,6 +1372,11 @@ fn put_sources(root: &Path, sources: &[ranzip_core::Attachment]) -> Result<usize
 /// A plain file name for an attached file, the same on every system: letters, digits, `-` and `_`, never a name Windows keeps for a
 /// device, never one already used.
 fn source_name(given: &str, n: usize, used: &mut std::collections::BTreeSet<String>) -> String {
+    source_name_as(given, n, used, "md")
+}
+
+/// [`source_name`] with the extension the file keeps: `md` for text, the picture's own for a picture.
+fn source_name_as(given: &str, n: usize, used: &mut std::collections::BTreeSet<String>, extension: &str) -> String {
     let base = given.rsplit(['/', '\\']).next().unwrap_or_default();
     // The extension goes: the file is kept as text whatever it was.
     let base = base.rsplit_once('.').map_or(base, |(stem, _)| stem);
@@ -1371,10 +1395,10 @@ fn source_name(given: &str, n: usize, used: &mut std::collections::BTreeSet<Stri
             && upper.len() == 4
             && upper.as_bytes()[3].is_ascii_digit());
     let stem = if stem.is_empty() || reserved { format!("source-{}", n + 1) } else { stem };
-    let mut name = format!("{stem}.md");
+    let mut name = format!("{stem}.{extension}");
     let mut k = n + 1;
     while !used.insert(name.clone()) {
-        name = format!("{stem}-{k}.md");
+        name = format!("{stem}-{k}.{extension}");
         k += 1;
     }
     name
@@ -2166,10 +2190,36 @@ mod source_tests {
     }
 
     #[test]
+    fn an_attached_picture_is_copied_as_its_own_bytes_under_a_plain_name_and_the_review_covers_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let image = ranzip_core::Image::read(ranzip_core::sample_png()).unwrap();
+        let logo = ranzip_core::Attachment {
+            name: "Brand Logo (v2).png".into(),
+            bytes: image.bytes().len() as u64,
+            image: Some(image.reference("Brand Logo (v2).png")),
+            image_data: Some(std::sync::Arc::new(image.bytes().to_vec())),
+            ..Default::default()
+        };
+        assert_eq!(put_sources(dir.path(), std::slice::from_ref(&logo)).unwrap(), 0);
+        let written = std::fs::read(dir.path().join("docs/sources/Brand-Logo-v2.png")).unwrap();
+        assert_eq!(written, ranzip_core::sample_png(), "the original bytes, not text");
+        let reviewed = crate::design::read_documents(dir.path()).reviewed();
+        assert!(reviewed.iter().any(|f| f.path == "docs/sources/Brand-Logo-v2.png"), "{reviewed:?}");
+        // A picture whose bytes are not at hand is left out and said, never written as an empty file.
+        let mut gone = logo.clone();
+        gone.image_data = None;
+        assert!(put_sources(tempfile::tempdir().unwrap().path(), &[gone]).is_err());
+    }
+
+    #[test]
     fn the_name_of_an_attached_file_cannot_close_its_comment() {
         let dir = tempfile::tempdir().unwrap();
-        let source =
-            ranzip_core::Attachment { name: "a--->b---->.csv".into(), text: "x".into(), bytes: 1, truncated: false };
+        let source = ranzip_core::Attachment {
+            name: "a--->b---->.csv".into(),
+            text: "x".into(),
+            bytes: 1,
+            ..Default::default()
+        };
         assert_eq!(put_sources(dir.path(), std::slice::from_ref(&source)).unwrap(), 0);
         let text = std::fs::read_to_string(dir.path().join("docs/sources/a-b.md")).unwrap();
         assert_eq!(text.matches("-->").count(), 1, "{text}");

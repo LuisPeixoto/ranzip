@@ -574,7 +574,16 @@ impl Executor {
                 .flat_map(|run| run.request.attachments.iter())
                 .find(|a| a.name == *name)
                 .ok_or_else(|| format!("“{name}” was not attached in this conversation."))?;
-            found.push(file.clone());
+            let mut file = file.clone();
+            // A picture travels as its reference; the work puts the original file in docs/sources, so the bytes are read back from the store.
+            if let (Some(image), None) = (&file.image, &file.image_data) {
+                let stored = self.platform.executions.image(&self.platform.tenant, &image.hash).await.map_err(said)?;
+                let image = stored
+                    .and_then(|s| s.verified().ok())
+                    .ok_or_else(|| format!("The picture “{name}” is no longer kept. Attach it again."))?;
+                file.image_data = Some(std::sync::Arc::new(image.bytes().to_vec()));
+            }
+            found.push(file);
         }
         Ok(found)
     }

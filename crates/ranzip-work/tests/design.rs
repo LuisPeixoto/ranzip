@@ -37,7 +37,7 @@ fn design_request(w: &World, interface: bool) -> CreateWork {
             name: "rooms list.txt".into(),
             text: "Room A, Room B".into(),
             bytes: 14,
-            truncated: false,
+            ..Default::default()
         }],
         new_repository: false,
     });
