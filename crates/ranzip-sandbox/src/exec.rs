@@ -131,23 +131,22 @@ async fn text(task: Option<tokio::task::JoinHandle<(Vec<u8>, bool)>>) -> (String
 }
 
 impl Native {
-    /// Run `spec` confined and wait for it to end. [`prepare`](Native::prepare) has been called, so its own folders exist.
-    ///
-    /// A program that is not found is an error; a program that runs and fails is a [`CommandOutcome`] with its exit code.
-    pub async fn run(&self, spec: CommandSpec) -> Result<CommandOutcome, ConfineError> {
-        let confined = crate::confine::enforced().files;
-        if !confined && !spec.allow_unconfined {
-            return Err(ConfineError(
-                "this system cannot keep a command to its folders and off the network, so it was not run.".into(),
-            ));
-        }
-        // The program is found before it is confined: the sandbox must know where it sits to let it be read.
-        let program = find_program(&spec.program, Some(&spec.cwd))
-            .ok_or_else(|| ConfineError(format!("“{}” was not found on the PATH.", spec.program)))?;
-        let mut command: Command = self.command(&program, &spec.args)?;
+    /// The confined command for a program: found before it is confined (the sandbox must know where it sits to let it be read), with
+    /// an empty environment but for what the system needs and what the confinement and the caller add, no input, both outputs piped, its
+    /// own process group, and ended when dropped.
+    pub(crate) fn base_command(
+        &self,
+        name: &str,
+        args: &[String],
+        cwd: &std::path::Path,
+        env: &[(String, OsString)],
+    ) -> Result<Command, ConfineError> {
+        let program = find_program(name, Some(cwd))
+            .ok_or_else(|| ConfineError(format!("“{name}” was not found on the PATH.")))?;
+        let mut command: Command = self.command(&program, args)?;
         command
             .env_clear()
-            .current_dir(&spec.cwd)
+            .current_dir(cwd)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -160,14 +159,27 @@ impl Native {
         for (name, value) in self.environment() {
             command.env(name, value);
         }
-        for (name, value) in &spec.env {
+        for (name, value) in env {
             command.env(name, value);
         }
         #[cfg(unix)]
         command.process_group(0);
         #[cfg(windows)]
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        Ok(command)
+    }
 
+    /// Run `spec` confined and wait for it to end. [`prepare`](Native::prepare) has been called, so its own folders exist.
+    ///
+    /// A program that is not found is an error; a program that runs and fails is a [`CommandOutcome`] with its exit code.
+    pub async fn run(&self, spec: CommandSpec) -> Result<CommandOutcome, ConfineError> {
+        let confined = crate::confine::enforced().files;
+        if !confined && !spec.allow_unconfined {
+            return Err(ConfineError(
+                "this system cannot keep a command to its folders and off the network, so it was not run.".into(),
+            ));
+        }
+        let mut command = self.base_command(&spec.program, &spec.args, &spec.cwd, &spec.env)?;
         let mut child =
             command.spawn().map_err(|e| ConfineError(format!("{} could not be started: {e}", spec.program)))?;
         let pid = child.id();
