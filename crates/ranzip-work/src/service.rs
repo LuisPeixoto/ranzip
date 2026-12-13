@@ -25,6 +25,9 @@ use crate::coordinator;
 use crate::design::{self as documents, Documents};
 use crate::preflight::Preflight;
 
+mod proofs;
+pub use proofs::{CriterionState, ProofsView, ScreenState};
+
 /// The most time a single round may work, in milliseconds, whatever the envelope has left.
 const ROUND_MS: u64 = 2 * 60 * 60 * 1000;
 /// Who Ranzip is when it asks for a change itself, after a check of the documents: kept apart from what a person asked for.
@@ -1855,6 +1858,7 @@ impl WorkService {
             work.deliverable.as_ref().ok_or_else(|| Error::InvalidInput("Nothing was handed over yet.".into()))?;
         let tip =
             deliverable.tip.clone().ok_or_else(|| Error::InvalidInput("The deliverable has no commit.".into()))?;
+        self.proofs_hold_on(&work, &tip).await?;
         let cancel = CancellationToken::new();
         let got = copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, &cancel)
             .await
@@ -2096,6 +2100,7 @@ impl WorkService {
             .and_then(|r| r.execution)
             .ok_or_else(|| Error::InvalidInput("The round has no run.".into()))?;
         standing_problems(&work)?;
+        self.proof_gate(id).await?;
         let evidence = self.evidence(&work, execution, call_ids).await?;
         let now = self.now();
         let deliverable = WorkDeliverable {
