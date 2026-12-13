@@ -12,6 +12,9 @@ three queue libraries and recommend one*); it proposes one `start_work` step wit
 approving it **is** approving the envelope, and the card shows the envelope whole. The step may also arrange the agents of the envelope (a
 *structure*: each one's rank, class of model and who it reports to); left out, Ranzip derives one from your organisation.
 
+A **new system** starts differently: the assistant interviews you and proposes `design_work`, and the work writes its requirements and screens under
+`docs/` first, with no command and a cost limit of its own, until you review them and press **Start**. Read [requirements and screens](requirements-and-screens.md).
+
 ## The envelope
 
 | Part | What it limits |
@@ -40,6 +43,10 @@ repository, the operating system's confinement, or `work deliver`, which only yo
 project, never with code on the command line (`node -e`).
 
 A work is not handed over while a critical or high problem stands (open, investigating, or fixed without a command that proves it); each is proved, or left on purpose with the reason (`wont_fix`).
+
+Software is handed over only with a check that passed (the tests, the build), so a software work whose envelope runs no command
+(`exec:workspace`) is refused when it is proposed and when it is made: it would do the job and then wait for ever. A change that runs no
+check, such as a word in a README, is proposed as kind `other`.
 
 The agents a work delegates to each get at least 120 steps, whatever the coordinator has left; their money share, the time, the tool calls and the 32 sub-runs of the work still bound them.
 
@@ -153,6 +160,7 @@ runs); a number in it is one Ranzip counted, not one a model said. Costs a provi
 - A round may use a lot of disk before it is stopped; the envelope's disk limit is checked while a round runs and between rounds.
 - Retention does not know which work a run belongs to; a work whose run was deleted is marked failed, not stuck.
 - Translations of the new screens have not been read by native speakers.
+- A work in design writes only under `docs/` and runs nothing; `work.deliver` is offered only once it is building.
 - The figures that say how well a model does are a proxy: see [allocation](allocation.md#quality-is-a-proxy).
 
 ## Troubleshooting

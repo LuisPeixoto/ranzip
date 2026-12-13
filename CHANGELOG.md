@@ -5,6 +5,35 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 24: a new system goes through requirements and screens before any code, and the person approves the build once, on what they reviewed. The roadmap's Command Center and Marketplace move to Phases 25 and 26.
+
+For an upgrade: **the database schema goes from 29 to 30** (records only: a work may be in a stage before its build; the program refuses to run on it before 0.24). A work written before reads as building and behaves as it did.
+
+### Added
+
+- **Requirements and screens first** ([guide](docs/requirements-and-screens.md), [ADR-0105](docs/adr/0105-requirements-and-screens-before-code.md)): asking for a new system starts an interview (at most three questions a message, until the users, roles, data, rules and what is left out are clear), then a `design_work` step that confirms the summary. The team writes `docs/requirements.md` with numbered acceptance criteria, `docs/plan.md`, and HTML screens with an index that links every requirement to its screens; Ranzip checks them itself.
+- **Stages enforced by the platform:** requirements, screens, awaiting approval, building. Before the build a work reads, writes only under `docs/`, runs no command, reaches no host, hands nothing over, and has a cost limit of its own (`design.max_cost`, US$ 1.00 by default). A system with no interface skips the screens.
+- **One approval, bound to the content:** **Start the build** on the review (or `ranzip work start <ID> --hash <HASH>` at a terminal) approves the proposed build envelope with the exact files shown; a changed file makes Start refuse. Only a person starts a build. Changes are asked for by talking (`work revise`, *Ask for this change*, or a `revise_work` step), and a new review follows.
+- **A review screen in the app** with the stages, the requirements, the screens and their index, the plan and the cost, and an **isolated preview** of the screens ([ADR-0106](docs/adr/0106-an-isolated-preview-of-the-screens.md)): no script, no network, no access to the app.
+- **Two ready-made agents:** the *requirements analyst* and the *UX designer*, added by themselves when a new system needs them (nineteen ready-made agents in all).
+- **Attach** in the assistant's message box, and files attached in the conversation copied to `docs/sources/` of the work. A new project can be made in a new or empty folder (`git init`, no hooks).
+- `ranzip work review|start|revise`; `ranzip settings set design.max_cost`; the coordinator's `work.stage_done`; MCP `ranzip.works` shows the stage and the review hash.
+
+### Changed
+
+- The assistant says whether it took a request as a new system or as a small change; a `start_work` for software in a folder with nothing committed is refused unless the step says it is a small change (`skip_design`).
+- The assistant's evaluation checks now take the list of operations from its catalogue.
+- A question that goes on in a conversation reads the files attached earlier in it (the newest copy of each name), within the same limits as files attached now.
+- A plan step whose fields cannot be read is refused with the example of that operation, so a model knows what to write; a missing agent that is ready-made is named as one to add with `agent_from_template`. The ready-made agents a `design_work` build names are installed with the step.
+- `ranzip work show` says *none (no exec access)* for an envelope that runs no command, and the live view of a run shows why a call was refused before it ran.
+
+### Fixed
+
+- A software work whose envelope ran no command could do its job and never be handed over, since software is handed over only with a
+  check that passed. Such a work is now refused when it is proposed and when it is made, with the way out (give it `exec:workspace`, or
+  make its kind `other`).
+- The stepper of the app said *(done)* and *(current)* in English to a screen reader whatever the language.
+
 ## [0.23.0] - 2026-12-12
 
 Phase 23: a work is approved once and runs without asking; what would leave the computer waits for you. The roadmap's Command Center and Marketplace move to Phases 24 and 25.

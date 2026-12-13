@@ -57,7 +57,7 @@ everything. It is not tied to one model or provider, and the core does not know 
   approve from them.
 - **Agents you can trust to change.** Reusable [agents](docs/agents.md) with instructions, [skills](docs/skills.md) (with pinned, sandboxed [packages](docs/skills.md#packages) when they need them), tools, memory of their own and
   a list of models they may use. Every change is a version, every run records which one it used, and [evaluations](docs/evals.md) tell you whether a change made
-  the agent worse. Start from scratch, from a description, or from seventeen ready-made agents, chat with them in the app, or call them over MCP.
+  the agent worse. Start from scratch, from a description, or from nineteen ready-made agents, chat with them in the app, or call them over MCP.
 - **Agents that work together.** An agent can ask other agents, several at once and several levels deep, through one tool, `agents.delegate`.
   [Teams](docs/teams.md) say who leads and who may be asked. A parent waits without holding a worker, what it spends and may do only
   **shrinks** down the tree, an approval asked anywhere below reaches you at the top, and the app draws the whole [tree](docs/orchestration.md).
@@ -180,6 +180,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 | Projects | Tasks for you and your agents: board with your own lanes, list, timeline, deliverables, history, dependencies, repeating tasks, project files, and a manager that plans through tools that ask | [Projects](docs/projects.md) |
 | Workforce | Agents and teams as workers in departments, five levels of autonomy, weekly budgets, org chart import, a manager that plans and reports | [Workforce](docs/workforce.md) |
 | Work | Agents work on a copy of your repository in rounds, inside an envelope you approve once (money, time, agents, commands); proof is read from what ran, you take a branch to review; research through a search service you connect | [Work](docs/work.md) |
+| Requirements and screens | A new system starts with an interview, numbered requirements and HTML screens you click through in an isolated preview; nothing is built until you press Start on what you reviewed | [Requirements and screens](docs/requirements-and-screens.md) |
 | Assistant | A conversation that knows Ranzip and proposes plans of typed steps; you approve, a deterministic executor applies, sensitive steps ask again, in the app, on the command line and over MCP | [Assistant](docs/assistant.md) |
 
 ## Install
@@ -246,6 +247,7 @@ cargo run -p ranzip-runtime --example embed
 | [Workforce](docs/workforce.md) | Workers, departments, autonomy, budgets and the manager's week |
 | [The assistant](docs/assistant.md) | Plans you approve, what still asks you, and [what it can do](docs/assistant-capabilities.md) |
 | [Work](docs/work.md) | Rounds, the envelope, the copy and the branch, what always asks, and its limits |
+| [Requirements and screens](docs/requirements-and-screens.md) | The interview, the requirements and screens of a new system, the review and Start |
 | [Command line](docs/cli.md) | Every command, option and exit code |
 | [Desktop app](docs/desktop.md) | The Tauri app |
 | [Design system](docs/design-system.md) | Tokens, themes and the component kit |
