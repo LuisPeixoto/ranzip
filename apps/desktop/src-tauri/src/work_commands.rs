@@ -283,11 +283,7 @@ pub async fn work_accept_criterion(
 
 /// A picture a proof kept, as a `data:` address the page may show.
 #[tauri::command]
-pub async fn work_proof_picture(
-    state: State<'_, AppState>,
-    id: String,
-    hash: String,
-) -> Result<String, UiError> {
+pub async fn work_proof_picture(state: State<'_, AppState>, id: String, hash: String) -> Result<String, UiError> {
     use base64::Engine as _;
     let bytes = state.services()?.work.proof_picture(id_of(&id)?, &hash).map_err(text)?;
     // The kind is read from the bytes, never taken from the caller.
