@@ -779,6 +779,19 @@ impl Run {
             .collect()
     }
 
+    /// Keep the images a tool returned, so the next call to the model can show them. One that cannot be kept is left out and
+    /// said in the log: the call goes on without it.
+    async fn keep_images(&self, images: Vec<(ranzip_core::Image, String)>) -> Vec<ranzip_core::ImageRef> {
+        let mut shown = Vec::new();
+        for (image, alt) in images {
+            match self.engine.inner.repository.put_image(&self.exec.tenant, image.stored(), self.engine.now()).await {
+                Ok(()) => shown.push(image.reference(alt)),
+                Err(error) => tracing::warn!(%error, "an image a tool returned could not be kept"),
+            }
+        }
+        shown
+    }
+
     /// One model call with a timeout and retries for temporary errors.
     async fn call_model(&mut self, mut request: ModelRequest) -> Step<ModelResponse> {
         crate::images::load(self.engine.inner.repository.as_ref(), &self.exec.tenant, &mut request).await;
@@ -1266,8 +1279,9 @@ impl Run {
                 ranzip.tool.outcome = tracing::field::Empty,
                 otel.status_code = tracing::field::Empty,
             );
-            let outcome =
-                ToolExecutor::run(tool.as_ref(), &context, call.arguments.clone()).instrument(span.clone()).await;
+            let outcome = ToolExecutor::run_with_images(tool.as_ref(), &context, call.arguments.clone())
+                .instrument(span.clone())
+                .await;
             match &outcome {
                 Ok(_) => span.record("ranzip.tool.outcome", "ok"),
                 Err(CallError::Cancelled(_)) => span.record("ranzip.tool.outcome", "cancelled"),
@@ -1284,11 +1298,14 @@ impl Run {
             let mut done = record;
             done.finished_at = Some(self.engine.now());
             match outcome {
-                Ok(value) => {
-                    let text = value.to_string();
+                Ok(output) => {
+                    let text = output.value.to_string();
+                    let shown = self.keep_images(output.images).await;
                     done.status = ToolCallStatus::Succeeded;
-                    done.result = Some(value);
-                    self.state.transcript.push(Message::tool_result(call.id.clone(), text.clone(), false));
+                    done.result = Some(output.value);
+                    self.state
+                        .transcript
+                        .push(Message::tool_result(call.id.clone(), text.clone(), false).with_images(shown));
                     let mut payload = json!({ "call_id": call.id, "tool": call.tool, "duration_ms": took_ms, "output_bytes": text.len() });
                     if !asked.is_empty() {
                         payload["server_requests"] = json!(asked);

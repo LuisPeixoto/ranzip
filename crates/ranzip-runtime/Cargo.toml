@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 ranzip-core.workspace = true
 async-trait.workspace = true
+base64 = "0.22"
 futures-util.workspace = true
 jsonschema.workspace = true
 parking_lot.workspace = true

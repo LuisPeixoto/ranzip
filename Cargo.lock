@@ -5010,6 +5010,7 @@ name = "ranzip-runtime"
 version = "0.24.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "futures-util",
  "jsonschema",
  "parking_lot",
@@ -5089,6 +5090,7 @@ name = "ranzip-tools"
 version = "0.24.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "globset",
  "ignore",
  "parking_lot",
