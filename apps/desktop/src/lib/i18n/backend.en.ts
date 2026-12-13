@@ -988,6 +988,7 @@ export const backend = {
   "said.stepTheTitle_6cd21f": "Step {id}: the title",
   "said.stepTheWait_5b8d41": "Step {id}: the wait",
   "said.stepVersionsStartAt1_74f584": "Step {id}: versions start at 1.",
+  "said.stepsIsAListOf_bbcddd": "`steps` is a list of steps: {e}",
   "said.stepsThatActWithoutAsking_f1a72f": "Steps that act without asking need your own yes.",
   "said.stopTheApplicationAndThe_026b7f": "Stop the application and the browser",
   "said.summaryIsMissing_0f6ef4": "summary is missing.",

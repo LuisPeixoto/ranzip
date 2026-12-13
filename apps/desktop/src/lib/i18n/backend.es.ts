@@ -987,6 +987,7 @@ export const esBackend = {
   "said.stepTheTitle_6cd21f": "Paso {id}: el título",
   "said.stepTheWait_5b8d41": "Paso {id}: la espera",
   "said.stepVersionsStartAt1_74f584": "Paso {id}: las versiones empiezan en 1.",
+  "said.stepsIsAListOf_bbcddd": "`steps` es una lista de pasos: {e}",
   "said.stepsThatActWithoutAsking_f1a72f": "Los pasos que actúan sin preguntar necesitan tu propio sí.",
   "said.stopTheApplicationAndThe_026b7f": "Detener la aplicación y el navegador",
   "said.summaryIsMissing_0f6ef4": "falta summary.",
