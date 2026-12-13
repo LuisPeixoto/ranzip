@@ -267,6 +267,14 @@ pub fn check_index(
     let rows = index_rows(text);
     let ids = requirements.ids();
     let mut seen = BTreeSet::new();
+    // With no row at all the file is in another shape (a list, headings): saying that each requirement is missing, when the writer can
+    // see it there, explains nothing. Say what the shape is.
+    if rows.is_empty() {
+        return Err(vec![format!(
+            "docs/screens/index.md has no table rows. Write it as a Markdown table with one row for each requirement ({}): the first cell is its id, the second its screens or why it has none. For example:\n| R1 | list.html, sign.html |\n| R2 | no screen: kept in memory |",
+            ids.iter().cloned().collect::<Vec<_>>().join(", ")
+        )]);
+    }
     for row in &rows {
         if row.screens.is_empty() && row.reason.is_none() {
             problems.push(format!("{} has no screen in the index, and does not say why.", row.requirement));
@@ -859,6 +867,17 @@ Staff sign in with their email.
         assert!(problems.iter().any(|p| p.contains("R7")), "{problems:?}");
         assert!(check_index("| R1 | |\n| R2 | x |\n", &r, &files(&[])).is_err());
         assert!(check_index("| R1 | |\n| R1 | a.html |\n| R2 | a.html |", &r, &files(&["a.html"])).is_err());
+    }
+
+    #[test]
+    fn an_index_written_as_a_list_is_told_it_has_to_be_a_table_and_how() {
+        let r = check_requirements(GOOD).unwrap();
+        // Seen in a real run: the model wrote a list, was told "R1 is not in the index" with R1 in plain sight, and searched for it
+        // until it used up the model's quota.
+        let list = "# Screens index\n\n- R1 — Log in -> login.html\n- R2 — Rooms -> rooms.html\n";
+        let problems = check_index(list, &r, &files(&["login.html", "rooms.html"])).unwrap_err();
+        assert_eq!(problems.len(), 1, "one problem, not one for each requirement: {problems:?}");
+        assert!(problems[0].contains("table") && problems[0].contains("| R1 |"), "{problems:?}");
     }
 
     #[test]

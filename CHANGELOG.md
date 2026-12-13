@@ -22,6 +22,10 @@ For an upgrade: **the database schema goes from 30 to 31** (a table of images; a
 
 - A `command` proof that cannot fail (`echo`, `true` …) is refused. Delivering the branch checks that the proofs held on the commit being delivered.
 
+### Fixed
+
+- A screen index written as a list is now answered with the table it has to be, with an example, instead of "R1 is not in the index" with R1 in plain sight.
+
 ## [0.24.0] - 2026-12-13
 
 Phase 24: a new system goes through requirements and screens before any code, and the person approves the build once, on what they reviewed. The roadmap's Command Center and Marketplace move to Phases 25 and 26.
