@@ -1035,6 +1035,8 @@ fn work_is_read_and_kept_going_but_never_started_or_widened_through_mcp() {
             all.iter().all(|n| !n.contains("extend") && !n.contains("start_work") && !n.contains("envelope")),
             "the envelope is never started or widened through a client: {all:?}"
         );
+        // Nor is the build of a new system started, or a change to its requirements asked for (ADR-0105).
+        assert!(all.iter().all(|n| !n.contains("start") && !n.contains("build") && !n.contains("revise")), "{all:?}");
     }
     // Without the flag, no work tool is offered at all.
     assert!(names(&[]).iter().all(|n| !n.contains("work")));
@@ -1063,6 +1065,7 @@ fn a_client_reads_only_the_work_of_its_own_conversations_and_a_question_is_answe
     let whole = client.tool("ranzip.works", json!({"work_id": mine.to_string()}));
     let work = structured(&whole).clone();
     assert_eq!(work["status"], "waiting_you");
+    assert_eq!(work["stage"], "building", "a work from before the stages reads as building");
     assert!(!work["goal"].as_str().unwrap().contains('\n'), "what was written stays on one line: {work}");
     let question = work["questions"][0].clone();
     assert_eq!(question["question"], "Which limit, 10 or 100?");
