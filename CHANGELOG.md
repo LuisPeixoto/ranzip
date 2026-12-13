@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-13
+
 Phase 25: what a team builds is run and checked before it is handed over. The roadmap's Command Center and Marketplace move to Phases 26 and 27.
 
 For an upgrade: **the database schema goes from 30 to 31** (a table of images; a program older than 0.25 refuses it).
