@@ -439,6 +439,10 @@ pub struct Problem {
     /// The command that ran afterwards, read from the record of the run and never from what a model said.
     #[serde(default)]
     pub retest: Option<Evidence>,
+    /// Reported from outside the work, by a person or a check they made: the team works on it, but does not set it aside or call it
+    /// less serious.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub outside: bool,
 }
 
 /// What is said when a problem is recorded.
@@ -1150,9 +1154,35 @@ impl Work {
             fix: None,
             fixed_at: None,
             retest: None,
+            outside: false,
         });
         self.updated_at = now;
         Ok(id)
+    }
+
+    /// Keep a problem reported from outside the work: see [`Problem::outside`].
+    pub fn record_outside_problem(&mut self, round: u32, new: NewProblem, now: Timestamp) -> Result<u32> {
+        let id = self.record_problem(round, new, now)?;
+        if let Some(problem) = self.problems.iter_mut().find(|p| p.id == id) {
+            problem.outside = true;
+        }
+        Ok(id)
+    }
+
+    /// A person leaves a problem as it is, with the reason and by name. Only a person, never an agent.
+    pub fn set_problem_aside(&mut self, id: u32, reason: &str, by: &str, now: Timestamp) -> Result<()> {
+        let by = text("Who sets it aside", by, 100)?;
+        if crate::access_request::claims_to_be_an_agent(&by) {
+            return invalid("Only a person sets aside what was reported.");
+        }
+        let reason = text("The reason", reason, MAX_TEXT)?;
+        let Some(problem) = self.problems.iter_mut().find(|p| p.id == id && id != 0) else {
+            return invalid(format!("There is no problem {id} in this work."));
+        };
+        problem.status = ProblemStatus::WontFix;
+        problem.cause = Some(format!("Set aside by {by}: {reason}"));
+        self.updated_at = now;
+        Ok(())
     }
 
     /// Change a problem. It is `fixed` only with a fix said, and `verified` only with a retest that ended with exit code 0: a model's
@@ -1162,6 +1192,17 @@ impl Work {
             return invalid(format!("There is no problem {} in this work.", change.id));
         };
         let mut next = self.problems[at].clone();
+        if next.outside {
+            let smaller = change.severity.is_some_and(|s| {
+                !matches!(s, Severity::Critical | Severity::High)
+                    && matches!(next.severity, Severity::Critical | Severity::High)
+            });
+            if change.status == Some(ProblemStatus::WontFix) || smaller {
+                return invalid(
+                    "A person reported this problem: it is fixed and proved, or the person leaves it as it is. The team does not set it aside or call it less serious.",
+                );
+            }
+        }
         let retest_given = change.retest.is_some();
         if let Some(severity) = change.severity {
             next.severity = severity;
@@ -2297,6 +2338,49 @@ mod tests {
             .unwrap();
         assert_eq!(again, ProblemStatus::Fixed, "it has to be proved again");
         assert!(w.problems[0].retest.is_none());
+    }
+
+    #[test]
+    fn what_a_person_reported_is_not_set_aside_or_made_smaller_by_the_team() {
+        // Seen in a real run: the coordinator marked the person's high problem `wont_fix` to get its hand-over through.
+        let mut w = work();
+        let now = Timestamp(10);
+        let new = NewProblem { text: "A fake error shows".into(), severity: Severity::High, ..Default::default() };
+        let id = w.record_outside_problem(1, new, now).unwrap();
+        let set = |status| ProblemChange {
+            id,
+            status: Some(status),
+            cause: Some("Not worth it".into()),
+            ..Default::default()
+        };
+        let refused = w.change_problem(set(ProblemStatus::WontFix), now).unwrap_err().to_string();
+        assert!(refused.contains("person"), "{refused}");
+        let smaller = ProblemChange { id, severity: Some(Severity::Low), ..Default::default() };
+        assert!(w.change_problem(smaller, now).is_err());
+        assert_eq!(w.problems_in_the_way().len(), 1);
+        // The team still works on it, and the person, who reported it, may leave it as it is.
+        w.change_problem(ProblemChange { id, status: Some(ProblemStatus::Investigating), ..Default::default() }, now)
+            .unwrap();
+        assert!(w.set_problem_aside(id, "", "Luis", now).is_err(), "with a reason");
+        assert!(w.set_problem_aside(id, "Fine for now", "agent:coder", now).is_err(), "by a person");
+        w.set_problem_aside(id, "Fine for now", "Luis", now).unwrap();
+        assert!(w.problems_in_the_way().is_empty());
+        assert!(w.set_problem_aside(99, "Fine", "Luis", now).is_err());
+        // What the team found itself it may still leave as it is, and an older record reads as not from outside.
+        let own = w
+            .record_problem(1, NewProblem { text: "x".into(), severity: Severity::High, ..Default::default() }, now)
+            .unwrap();
+        w.change_problem(
+            ProblemChange {
+                id: own,
+                status: Some(ProblemStatus::WontFix),
+                cause: Some("by design".into()),
+                ..Default::default()
+            },
+            now,
+        )
+        .unwrap();
+        assert!(!serde_json::to_string(&w.problems[1]).unwrap().contains("outside"));
     }
 
     #[test]

@@ -2402,6 +2402,9 @@ pub struct WorkProblemArgs {
     /// Why it happened, when known.
     #[arg(long)]
     pub cause: Option<String>,
+    /// Leave problem number N as it is instead of reporting one: the text is your reason (needs you at a terminal).
+    #[arg(long, value_name = "N", conflicts_with_all = ["owner", "cause"])]
+    pub set_aside: Option<u32>,
 }
 
 /// Options for `work report`.
