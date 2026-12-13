@@ -179,6 +179,17 @@ pub fn exec(what: &str) -> Result<Vec<Permission>, String> {
     Ok(grants)
 }
 
+/// `review:code`: read the diff Ranzip prepares of what the work built and give a verdict on it, with `review.diff` and `review.verdict`.
+/// It gives no right to read files, write or run anything; Ranzip refuses the verdict of an agent that wrote part of the work.
+pub fn review(what: &str) -> Result<Vec<Permission>, String> {
+    if what != "code" {
+        return Err("review: takes `code`, for example `review:code`".into());
+    }
+    let mut grants = vec![Permission::new(Action::Execute, crate::envelope::REVIEW_ACCESS)];
+    grants.extend(tools(crate::envelope::REVIEW_TOOLS));
+    Ok(grants)
+}
+
 /// A branch name or pattern of the workspace's repository: letters, digits, `/`, `-`, `_`, `.`, and a `*` at the end.
 fn branch_pattern(text: &str) -> bool {
     let name = text.strip_suffix('*').unwrap_or(text);
@@ -255,6 +266,7 @@ pub fn compile_entry(entry: &str) -> Result<Vec<Permission>, String> {
         "task" => task(rest),
         "org" => org(rest),
         "exec" => exec(rest),
+        "review" => review(rest),
         "git" => git(rest),
         "git-push" => git_push(rest),
         "read" | "write" => {
@@ -378,6 +390,20 @@ mod tests {
         }
         assert!(!browser.allows(&Permission::new(Action::Execute, "exec:workspace")));
         assert!(compile_entry("exec:browsers").is_err());
+    }
+
+    #[test]
+    fn the_review_entry_grants_the_two_tools_of_a_reviewer_and_nothing_that_changes_anything() {
+        let reviewer = compile_access(&["review:code".into()]).unwrap();
+        for tool in crate::envelope::REVIEW_TOOLS {
+            assert!(reviewer.allows(&Permission::use_tool(tool)), "{tool}");
+        }
+        for not in ["workspace.write", "workspace.read", "exec.run", "work.deliver", "work.prove"] {
+            assert!(!reviewer.allows(&Permission::use_tool(not)), "{not}");
+        }
+        assert!(!reviewer.allows(&Permission::new(Action::Write, "workspace:src/a.rs")));
+        assert!(compile_entry("review:everything").is_err());
+        assert!(compile_entry("review").is_err());
     }
 
     #[test]

@@ -68,7 +68,9 @@ impl Default for Allowance {
             max_rounds: 20,
             max_agents: 8,
             disk_mb: 4_096,
-            access: ["read", "write", "git", "agent", "code", "exec", "project", "task"].map(String::from).to_vec(),
+            access: ["read", "write", "git", "agent", "code", "exec", "project", "task", "review"]
+                .map(String::from)
+                .to_vec(),
             hosts: Vec::new(),
             outbox: Vec::new(),
             fetch_dependencies: false,
