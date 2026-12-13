@@ -23,6 +23,7 @@ pub use outbox::{OutboxRunner, RegistryRunner};
 pub use preflight::{Finding, Preflight};
 pub use review_tools::review_tools;
 pub use service::{
-    CreateWork, DesignStart, Lessons, Next, NoLessons, ReviewView, WorkService, WorkSettings, branch_name, next_step,
+    CreateWork, CriterionState, DesignStart, Lessons, Next, NoLessons, ProofsView, ReviewView, ScreenState,
+    WorkService, WorkSettings, branch_name, next_step,
 };
 pub use tools::{WorkTicker, work_tools};

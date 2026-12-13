@@ -256,6 +256,49 @@ pub async fn work_patch(state: State<'_, AppState>, id: String, file: Option<Str
     Ok(Patch { text: text_, truncated })
 }
 
+/// How the criteria and approved screens of a work stand on proof (ADR-0109).
+#[tauri::command]
+pub async fn work_proofs(state: State<'_, AppState>, id: String) -> Result<ranzip_work::ProofsView, UiError> {
+    state.services()?.work.proofs_view(id_of(&id)?).await.map_err(text)
+}
+
+/// Run every proof now, on the copy as it stands. Hands nothing over.
+#[tauri::command]
+pub async fn work_run_proofs(state: State<'_, AppState>, id: String) -> Result<ranzip_work::ProofsView, UiError> {
+    state.services()?.work.run_proofs(id_of(&id)?).await.map_err(text)
+}
+
+/// The person accepts, by name, a criterion no machine can prove.
+#[tauri::command]
+pub async fn work_accept_criterion(
+    state: State<'_, AppState>,
+    id: String,
+    criterion: String,
+) -> Result<ranzip_work::ProofsView, UiError> {
+    let services = state.services()?;
+    let work_id = id_of(&id)?;
+    services.work.accept_criterion(work_id, &criterion, PERSON).await.map_err(text)?;
+    services.work.proofs_view(work_id).await.map_err(text)
+}
+
+/// A picture a proof kept, as a `data:` address the page may show.
+#[tauri::command]
+pub async fn work_proof_picture(
+    state: State<'_, AppState>,
+    id: String,
+    hash: String,
+    mime: String,
+) -> Result<String, UiError> {
+    use base64::Engine as _;
+    let bytes = state.services()?.work.proof_picture(id_of(&id)?, &hash).map_err(text)?;
+    let mime = if matches!(mime.as_str(), "image/png" | "image/jpeg" | "image/webp" | "image/gif") {
+        mime
+    } else {
+        "image/png".into()
+    };
+    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
 /// Add the work's branch to the person's repository, as a new branch: what was handed over and looked at, nothing merged or pushed.
 #[tauri::command]
 pub async fn work_deliver(state: State<'_, AppState>, id: String) -> Result<String, UiError> {
