@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { errorText, openExternal } from "../../api.ts";
   import { ago } from "../../format.ts";
@@ -8,6 +8,8 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { work } from "../../stores/work.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
+  import { AttachedFiles } from "../../stores/attachments.svelte.ts";
+  import AttachedList from "../attachments/AttachedList.svelte";
   import { Badge, Button, Callout, ChatBubble, Chip, Composer, EmptyState, Icon, Markdown, PlanCard, ReasoningBlock, ToolCallCard, WorkCard } from "../../ui/index.ts";
   import type { ToolStatus } from "../../ui/ToolCallCard.svelte";
 
@@ -23,11 +25,30 @@
   const problem = $derived(assistant.readiness?.problem ?? null);
   const TRY = [t("assistant.try.waiting"), t("assistant.try.failed"), t("assistant.try.tasks"), t("assistant.try.team")];
 
+  // Files the assistant may read with the next message: a summary of a system to build, a spreadsheet of its data (ADR-0105). Chosen
+  // by the person only, and checked again by the program when the message is sent.
+  const attached = new AttachedFiles(() => undefined);
+
   async function send(text: string) {
     stick = true;
-    // The box was emptied when it sent. A question that was not sent comes back, unless the person already wrote something else.
-    if (!(await assistant.send(text, where)) && assistant.draft.trim() === "") assistant.draft = text;
+    const files = attached.paths;
+    // The box was emptied when it sent. A question that was not sent comes back, unless the person already wrote something else; the
+    // files stay until it is sent. Only the files that went with it are taken off: one added while it was sending stays.
+    if (await assistant.send(text, where, files)) for (const path of files) attached.remove(path);
+    else if (assistant.draft.trim() === "") assistant.draft = text;
   }
+
+  // Files chosen for one conversation are not sent with another. A new conversation that gets its id as its first question is sent
+  // is the same one.
+  let shownConversation: string | null | undefined = undefined;
+  $effect(() => {
+    const id = assistant.active;
+    untrack(() => {
+      const named = shownConversation === null && assistant.sending;
+      if (shownConversation !== undefined && id !== shownConversation && !named) attached.clear();
+    });
+    shownConversation = id;
+  });
 
   // Another conversation starts at its latest message, wherever the last one was scrolled to.
   $effect(() => {
@@ -153,6 +174,11 @@
           {#snippet actions()}<Button size="sm" variant="primary" onclick={() => goTo("providers")}>{t("assistant.openProviders")}</Button>{/snippet}
         </Callout>
       {:else}
+        {#if attached.files.length > 0}
+          <div class="mb-2">
+            <AttachedList files={attached.files} onremove={(path) => attached.remove(path)} onattach={() => void attached.choose()} disabled={assistant.sending} compact />
+          </div>
+        {/if}
         <Composer
           bind:value={assistant.draft}
           onsend={send}
@@ -162,6 +188,10 @@
           label={t("assistant.message")}
         >
           {#snippet tools()}
+            <!-- With files chosen, the list above has its own Attach. -->
+            {#if attached.files.length === 0}
+              <Button variant="ghost" size="sm" icon="paperclip" disabled={assistant.sending} onclick={() => void attached.choose()}>{t("attach.attach")}</Button>
+            {/if}
             {#if assistant.model}<Badge tone="muted">{assistant.model}</Badge>{/if}
           {/snippet}
         </Composer>

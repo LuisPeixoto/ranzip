@@ -352,6 +352,18 @@ pub const CAPABILITIES: &[Capability] = &[
                 r#"{"op":"start_work","title":"Limit per user","goal":"Make the rate limit count per user, with tests.","criteria":["cargo test passes"],"kind":"software","repository":"/Users/me/code/api","envelope":{"max_cost_micros":5000000,"max_active_minutes":60,"max_rounds":6,"max_agents":3,"agents":["coder","reviewer"],"access":["read:*","write:src/*","exec:workspace"],"crew":{"coder":["read:*","write:src/*","exec:workspace"],"reviewer":["read:*"]},"hosts":[],"disk_mb":2048,"permissions":"contained"}}"#,
             ),
             op(
+                "design_work",
+                "Starts a new system the way Ranzip requires: the requirements-analyst writes docs/requirements.md (numbered requirements, each with numbered acceptance criteria), the ux-designer draws the screens as linked HTML pages in docs/screens/ with an index from each requirement to its screens, and the coordinator writes docs/plan.md. Until the person presses Start on the review screen nothing runs, nothing is written outside docs/, and the work is held to the design limit of the settings; then the build runs on `envelope`. Approving the plan is confirming the summary in `brief`: what the system is, its users, their roles, its data, its rules, what is out of scope, and whether people use it through screens (`interface`; without screens that stage is skipped). Every list must have something: until it does, the interview is not over. `new_repository` makes `repository` a new, empty repository (the folder must not exist yet, or be empty). `sources` names files the person attached in this conversation; they are put in docs/sources/. The two agents of the design, and any ready-made agent the build's envelope names (software-engineer, code-reviewer, qa-engineer …), are installed when the person does not have them; name them in `envelope.agents` without an agent_from_template step.",
+                "",
+                r#"{"op":"design_work","brief":{"summary":"A system for staff to book meeting rooms.","users":["Office staff","The office manager"],"roles":["Staff book and cancel their own bookings","The manager adds rooms and sees every booking"],"data":["Rooms: name, floor, seats","Bookings: room, person, start, end"],"rules":["Two bookings of one room never overlap","Staff cancel only their own bookings"],"out_of_scope":["Payments","Booking for people outside the company"],"interface":true},"title":"Room bookings","goal":"Build the room booking system the requirements describe.","criteria":["the tests pass"],"kind":"software","repository":"/Users/me/code/rooms","new_repository":true,"sources":["floor-plan.txt"],"envelope":{"max_cost_micros":8000000,"max_active_minutes":180,"max_rounds":10,"max_agents":3,"agents":["coder","reviewer"],"access":["read:*","write:*","exec:workspace"],"hosts":[],"disk_mb":2048,"permissions":"contained"}}"#,
+            ),
+            op(
+                "revise_work",
+                "Asks for a change to the requirements, screens or plan of a work that is in its requirements, screens or review, in the person's words. The team changes the documents under the design limit and the person reviews them again; nothing is built. `envelope`, when given, replaces the envelope proposed for the build; only the person's Start approves it.",
+                "",
+                r#"{"op":"revise_work","work":"5b0c1f4e-7d52-4c0e-9a31-6f2d8e4a7b10","request":"Bookings need a title, and the manager screen comes first."}"#,
+            ),
+            op(
                 "continue_work",
                 "Goes on with a piece of work that was paused, stopped or ended, from where it stopped, inside the envelope it has.",
                 "",
@@ -374,6 +386,8 @@ pub const CAPABILITIES: &[Capability] = &[
             "Work is done in a copy of the repository, never in the person's folder. It ends in a branch to review; pushing, opening a pull request, messages, deleting, connecting and fetching dependencies always ask a person.",
             "Only the person answers a question the work asks, widens its envelope, or takes the branch: no step does it.",
             "Name only agents that exist, and give the envelope the least it needs: a command that runs code the work wrote is not one to list unless the person wants it.",
+            "A new system (a folder that does not exist or has nothing committed, or a person asking for an application, a site or a tool to be made) begins with design_work after an interview, never with start_work. start_work on such a folder is refused unless `skip_design` is set because the person said it is a small change.",
+            "Only the person starts the build of a design_work, with Start on its review screen: no plan step does it.",
         ],
     },
     Capability {

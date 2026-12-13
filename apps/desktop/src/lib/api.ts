@@ -1435,12 +1435,61 @@ export interface Allowance {
   fetch_dependencies: boolean;
 }
 
+/** Where a piece of work stands before its build (ADR-0105). Work that did not begin with requirements is `building` from the start. */
+export type WorkStage = "requirements" | "screens" | "awaiting_approval" | "building";
+
+/** What the interview of a new system found, as the person confirmed it. */
+export interface DesignBrief {
+  summary: string;
+  users: string[];
+  roles: string[];
+  data: string[];
+  rules: string[];
+  out_of_scope: string[];
+  interface: boolean;
+}
+
+/** A change the person asked for while reviewing. */
+export interface WorkRevision {
+  at: number;
+  by: string;
+  request: string;
+}
+
+/** A requirement and the screens that show it, from `docs/screens/index.md`. */
+export interface RequirementScreens {
+  requirement: string;
+  screens: string[];
+  reason: string | null;
+}
+
+/** What a person reviews before the build of a new system, read from the copy now. Start names `hash`. */
+export interface WorkReviewView {
+  stage: WorkStage;
+  hash: string | null;
+  /** Whether the documents in the copy are still what was checked. */
+  current: boolean;
+  requirements: string | null;
+  plan: string | null;
+  index: RequirementScreens[];
+  screens: string[];
+  brief: DesignBrief | null;
+  build: Envelope | null;
+  design_cost_micros: number;
+  design_limit_micros: number;
+  revisions: WorkRevision[];
+  /** The other files under `docs/` the review covers: the build reads them too. */
+  others: string[];
+  problems: string[];
+}
+
 /** A piece of work as the list reads it. */
 export interface WorkRow {
   id: string;
   title: string;
   kind: WorkKind;
   status: WorkStatus;
+  stage: WorkStage;
   note: string | null;
   conversation: string | null;
   rounds: number;
@@ -1583,6 +1632,13 @@ export interface Work {
   judging_cost_micros?: number;
   /** How its agents are arranged: given by a person, set by the coordinator or derived from the organisation. */
   structure?: WorkStructure | null;
+  /** Before its build (ADR-0105). Left out of the record of work that is building. */
+  stage?: WorkStage;
+  brief?: DesignBrief | null;
+  build?: { envelope: Envelope; envelope_hash: string } | null;
+  review?: { hash: string; at: number; files: { path: string; sha256: string; bytes: number }[] } | null;
+  revisions?: WorkRevision[];
+  design_rounds?: number;
   created_at: number;
   updated_at: number;
 }
@@ -1624,6 +1680,16 @@ export const workContinue = (id: string) => invoke<WorkRow>("work_continue", { i
 export const workAnswer = (id: string, question: number, hash: string, answer: string) => invoke<WorkRow>("work_answer", { id, question, hash, answer });
 export const workExtend = (id: string, envelope: Envelope) => invoke<WorkRow>("work_extend", { id, envelope });
 export const workDiscard = (id: string) => invoke<WorkRow>("work_discard", { id });
+export const workReview = (id: string) => invoke<WorkReviewView>("work_review", { id });
+/** Start the build of a new system, bound to the hash of the review the person read. */
+export const workStartBuild = (id: string, hash: string) => invoke<WorkRow>("work_start_build", { id, hash });
+export const workRevise = (id: string, request: string) => invoke<WorkRow>("work_revise", { id, request });
+/** The address of a screen of a new system in the isolated preview (ADR-0106). Windows serves custom schemes over http. */
+export function previewUrl(work: string, file: string): string {
+  const path = file.split("/").map(encodeURIComponent).join("/");
+  const windows = typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
+  return windows ? `http://ranzip-preview.localhost/${work}/${path}` : `ranzip-preview://localhost/${work}/${path}`;
+}
 export const workChanges = (id: string) => invoke<WorkChanges>("work_changes", { id });
 export const workPatch = (id: string, file: string | null) => invoke<{ text: string; truncated: boolean }>("work_patch", { id, file });
 /** Add the branch to the person's repository. Nothing is merged or pushed. Resolves with the branch's name. */

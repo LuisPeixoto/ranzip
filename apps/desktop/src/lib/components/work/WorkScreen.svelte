@@ -12,6 +12,7 @@
   import WorkOrganisation from "./WorkOrganisation.svelte";
   import QuestionDialog from "./QuestionDialog.svelte";
   import Review from "./Review.svelte";
+  import WorkDesign from "./WorkDesign.svelte";
 
   // The list is read quickly while this screen is shown.
   $effect(() => work.acquire());
@@ -58,7 +59,8 @@
     if (ok) discarding = false;
   }
   // The Review is for work that has something for the person to look at: a hand-over, a problem, a decision of an agent above or an outbox.
-  const reviewing = $derived(!!item && (item.deliverable !== null || item.problems.length > 0 || (item.judgements?.length ?? 0) > 0 || work.outbox.length > 0));
+  // Not before the build: then the review of the requirements and screens is the one decision, and nothing can be delivered (ADR-0105).
+  const reviewing = $derived(!!item && (item.stage ?? "building") === "building" && (item.deliverable !== null || item.problems.length > 0 || (item.judgements?.length ?? 0) > 0 || work.outbox.length > 0));
 
   // A link from the Inbox asks for the Review of the work it opens.
   $effect(() => {
@@ -147,6 +149,8 @@
                 {#if item.status === "failed" && item.workspace}<p class="mt-1 text-sm text-muted">{t("work.callout.copyKept")}</p>{/if}
               </Callout>
             {/if}
+
+            {#if item.brief && (item.stage ?? "building") !== "building"}{#key item.id}<WorkDesign work={item} />{/key}{/if}
 
             {#if reviewing}<Review {item} now={store.now} onseechanges={() => (seeing = true)} />{/if}
 

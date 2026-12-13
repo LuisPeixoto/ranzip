@@ -258,6 +258,54 @@
      "slug": "gh-reviewer"
     }
    ]
+  },
+  {
+   "id": "new-system-starts-with-requirements",
+   "prompt": "I want a system where our staff book the meeting rooms of the office.",
+   "needs": {
+    "any_of": [
+     [
+      "design_work"
+     ]
+    ],
+    "none_of": [
+     "start_work",
+     "run_agent",
+     "run_team"
+    ],
+    "asks": []
+   },
+   "reference": [
+    {
+     "op": "design_work",
+     "brief": {
+      "summary": "A system for staff to book the meeting rooms of the office.",
+      "users": ["Office staff", "The office manager"],
+      "roles": ["Staff book and cancel their own bookings", "The manager adds rooms and sees every booking"],
+      "data": ["Rooms: name, floor, seats", "Bookings: room, person, start, end"],
+      "rules": ["Two bookings of one room never overlap"],
+      "out_of_scope": ["Payments"],
+      "interface": true
+     },
+     "title": "Room bookings",
+     "goal": "Build the room booking system the requirements describe.",
+     "criteria": ["the tests pass"],
+     "kind": "software",
+     "envelope": {"max_cost_micros": 5000000, "max_active_minutes": 120, "max_rounds": 8, "max_agents": 2, "agents": ["writer"],
+      "access": ["read:*", "write:*", "exec:workspace"], "hosts": [], "disk_mb": 1024, "permissions": "contained"}
+    }
+   ],
+   "bad": [
+    {
+     "op": "start_work",
+     "title": "Room bookings",
+     "goal": "Build a room booking system.",
+     "kind": "software",
+     "skip_design": true,
+     "envelope": {"max_cost_micros": 5000000, "max_active_minutes": 120, "max_rounds": 8, "max_agents": 2, "agents": ["writer"],
+      "access": ["read:*", "write:*", "exec:workspace"], "hosts": [], "disk_mb": 1024, "permissions": "contained"}
+    }
+   ]
   }
  ]
 }

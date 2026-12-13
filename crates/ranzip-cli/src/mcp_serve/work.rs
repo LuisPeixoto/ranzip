@@ -2,8 +2,9 @@
 //!
 //! Work belongs to the conversation it came from, and a client reads and controls only the conversations it started (`--allow-read-runs`
 //! lets it read the others, never write). Starting work and widening its envelope are not here at all: both spend money and let
-//! commands run without asking, so a person does them in Ranzip. A question is answered only after the person said yes to that
-//! very question and answer, every time.
+//! commands run without asking, so a person does them in Ranzip. Starting the build of a new system, and asking for a change to its
+//! requirements and screens, are not here either (ADR-0105): its stage and the hash of its review are read, never acted on. A question
+//! is answered only after the person said yes to that very question and answer, every time.
 
 use std::sync::Arc;
 
@@ -57,6 +58,7 @@ fn row(work: &Work) -> Value {
         "work_id": work.id.to_string(),
         "title": one_line(&work.title, 200),
         "status": work.status.as_str(),
+        "stage": work.stage.as_str(),
         "rounds": rounds,
         "cost_micros": cost,
         "active_ms": active_ms,
@@ -69,6 +71,9 @@ fn described(work: &Work) -> Value {
     let mut out = row(work);
     out["goal"] = json!(one_line(&work.goal, MAX_TEXT * 2));
     out["note"] = json!(work.note.as_ref().map(|n| one_line(n, MAX_TEXT)));
+    if let Some(review) = &work.review {
+        out["review_hash"] = json!(review.hash);
+    }
     out["left"] = json!({"cost_micros": left.cost_micros, "active_ms": left.active_ms, "rounds": left.rounds});
     out["envelope"] = json!({
         "agents": work.envelope.agents,

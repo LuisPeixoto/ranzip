@@ -7,6 +7,7 @@
 
 pub mod calls;
 pub mod coordinator;
+pub mod design;
 pub mod judge;
 pub mod outbox;
 pub mod preflight;
@@ -19,5 +20,7 @@ mod lessons;
 pub use lessons::MemoryLessons;
 pub use outbox::{OutboxRunner, RegistryRunner};
 pub use preflight::{Finding, Preflight};
-pub use service::{CreateWork, Lessons, Next, NoLessons, WorkService, WorkSettings, branch_name, next_step};
+pub use service::{
+    CreateWork, DesignStart, Lessons, Next, NoLessons, ReviewView, WorkService, WorkSettings, branch_name, next_step,
+};
 pub use tools::{WorkTicker, work_tools};

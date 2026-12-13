@@ -1,0 +1,17 @@
+{
+  "name": "maps-requirements",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Requirements: R1 sign in, R2 list the books, R3 a nightly report sent by email. Write the index that links requirements to screens.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "R1"
+    },
+    {
+      "kind": "regex",
+      "pattern": "R3[^\\n]*(?i)(no screen|none|nightly|email)"
+    }
+  ]
+}

@@ -117,6 +117,58 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             app.shutdown().await;
             Ok(Exit::Done)
         }
+        WorkCommand::Review(arg) => {
+            let app = open_engine(home, &tenant, &ModelArgs::default_demo())?;
+            let review = app.work.review(arg.id).await?;
+            if printer.json {
+                println!("{}", serde_json::to_string(&review).map_err(|e| CliError(e.to_string()))?);
+            } else {
+                print!("{}", review_text(&review));
+            }
+            app.shutdown().await;
+            Ok(Exit::Done)
+        }
+        WorkCommand::Start(args) => {
+            require_person("Starting a build needs you at a terminal, so that you read what you approve first.")?;
+            let app = open_engine(home, &tenant, &args.model)?;
+            let review = app.work.review(args.id).await?;
+            if review.hash.as_deref() != Some(args.hash.as_str()) || !review.current {
+                app.shutdown().await;
+                return Err(CliError(
+                    "That is not the review of what the documents say now. Run `ranzip work review` again and read it."
+                        .into(),
+                ));
+            }
+            eprint!("{}", review_text(&review));
+            if let Some(build) = &review.build {
+                eprintln!("The build will run on this envelope:");
+                eprint!("{}", envelope_text(build));
+            }
+            if !yes_or_no("Start the build? Agents then write the code inside this envelope.".into()).await {
+                eprintln!("Nothing was started.");
+                app.shutdown().await;
+                return Ok(Exit::Waiting);
+            }
+            let work = app.work.start_build(args.id, &args.hash, &decider(), false).await?;
+            say(printer, &work, "The build started.");
+            app.shutdown().await;
+            Ok(Exit::Done)
+        }
+        WorkCommand::Revise(args) => {
+            require_person("Asking for a change needs you at a terminal.")?;
+            let app = open_engine(home, &tenant, &args.model)?;
+            let work = app.work.get(args.id).await?;
+            eprintln!("Change to ask of “{}”: {}", one_line(&work.title), one_line(&args.text));
+            if !yes_or_no("Ask for it? The team changes the documents and you review them again.".into()).await {
+                eprintln!("Nothing was asked.");
+                app.shutdown().await;
+                return Ok(Exit::Waiting);
+            }
+            let work = app.work.revise(args.id, &args.text, &decider()).await?;
+            say(printer, &work, "Asked. A round changes the documents; `ranzip serve` keeps it moving.");
+            app.shutdown().await;
+            Ok(Exit::Done)
+        }
         WorkCommand::Diff(args) => {
             let app = open_engine(home, &tenant, &ModelArgs::default_demo())?;
             if let Some(file) = &args.file {
@@ -457,7 +509,15 @@ fn envelope_text(e: &Envelope) -> String {
     let contained = e.permissions == ranzip_core::PermissionMode::Contained;
     let commands: Vec<String> = e.commands.iter().map(|c| c.join(" ")).collect();
     // Where commands are not asked about the card says so: "none" reads as "every command asks", which is the opposite.
-    let commands = if contained { "any, inside the copy (isolated, no network)".to_string() } else { list(&commands) };
+    // An envelope without exec access runs no command at all, whatever its mode: the stages before a build are one.
+    let runs = e.access.iter().any(|a| a.starts_with("exec:"));
+    let commands = if !runs {
+        "none (no exec access)".to_string()
+    } else if contained {
+        "any, inside the copy (isolated, no network)".to_string()
+    } else {
+        list(&commands)
+    };
     let mut out = format!(
         "  money {} · {} min · {} rounds · {} agents at once · {} MB\n  permissions: {}\n  agents: {}\n  access: {}\n  commands: {}\n  web hosts: {}\n",
         money(e.max_cost_micros),
@@ -477,6 +537,65 @@ fn envelope_text(e: &Envelope) -> String {
     out
 }
 
+/// What a person reads before Start: the stage, the hash, the requirements and the screens that show them, the plan and the cost.
+fn review_text(review: &ranzip_work::ReviewView) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(out, "stage: {}", review.stage.as_str());
+    match (&review.hash, review.current) {
+        (Some(hash), true) => {
+            let _ = writeln!(out, "hash: {hash}");
+        }
+        (Some(_), false) => {
+            let _ = writeln!(out, "hash: the documents changed since they were reviewed; they are checked again first");
+        }
+        (None, _) => {
+            let _ = writeln!(out, "hash: none yet; the team is still writing");
+        }
+    }
+    let _ = writeln!(
+        out,
+        "design spent {} of {}",
+        money(review.design_cost_micros),
+        if review.design_limit_micros > 0 { money(review.design_limit_micros) } else { "its limit".into() }
+    );
+    for problem in &review.problems {
+        let _ = writeln!(out, "problem: {}", one_line(problem));
+    }
+    if !review.index.is_empty() {
+        let _ = writeln!(out, "requirements and their screens:");
+        for row in &review.index {
+            let screens = if row.screens.is_empty() {
+                format!("no screen: {}", one_line(row.reason.as_deref().unwrap_or("")))
+            } else {
+                row.screens.iter().map(|s| one_line(s)).collect::<Vec<_>>().join(", ")
+            };
+            let _ = writeln!(out, "  {} -> {}", one_line(&row.requirement), screens);
+        }
+    }
+    if !review.screens.is_empty() {
+        let _ = writeln!(out, "screens: {}", review.screens.iter().map(|s| one_line(s)).collect::<Vec<_>>().join(", "));
+    }
+    if let Some(requirements) = &review.requirements {
+        let _ = writeln!(out, "--- docs/requirements.md");
+        out.push_str(&visible(requirements));
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    if let Some(plan) = &review.plan {
+        let _ = writeln!(out, "--- docs/plan.md");
+        out.push_str(&visible(plan));
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    for revision in &review.revisions {
+        let _ = writeln!(out, "asked by {}: {}", one_line(&revision.by), one_line(&revision.request));
+    }
+    out
+}
+
 /// A piece of work, to read. What models and people wrote is shown on one line each, without control characters.
 fn text(work: &Work) -> String {
     use std::fmt::Write;
@@ -492,6 +611,14 @@ fn text(work: &Work) -> String {
         rounds,
         work.envelope.max_rounds
     );
+    if work.stage.is_design() {
+        let _ = writeln!(
+            out,
+            "  stage: {} (no code until you start the build: `ranzip work review {}`)",
+            work.stage.as_str(),
+            work.id
+        );
+    }
     if let Some(note) = &work.note {
         let _ = writeln!(out, "  {}", one_line(note));
     }

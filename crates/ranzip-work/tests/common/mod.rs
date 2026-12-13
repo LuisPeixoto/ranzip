@@ -139,6 +139,7 @@ pub fn request(world: &World) -> CreateWork {
         approved_by: "Luis".into(),
         repository: Some(world.original.clone()),
         structure: None,
+        design: None,
     }
 }
 

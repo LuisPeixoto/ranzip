@@ -2,7 +2,8 @@
 //! and what only a person decides are in `ranzip-work` and `ranzip-core`; these pass a person's click to them.
 //!
 //! Every answer given here is a person's: the window is theirs, and no tool or model can call a command. Starting work is not here:
-//! it is a step of a plan, approved with its envelope in front of the person (ADR-0090).
+//! it is a step of a plan, approved with its envelope in front of the person (ADR-0090). Starting the build of a new system is: the
+//! person presses Start on its review, with the hash of what they were shown (ADR-0105).
 
 use ranzip_core::{ConversationId, Envelope, Work, WorkEvent, WorkFilter, WorkId, WorkStatus};
 use serde::Serialize;
@@ -31,6 +32,7 @@ pub struct WorkRow {
     title: String,
     kind: ranzip_core::WorkKind,
     status: WorkStatus,
+    stage: ranzip_core::WorkStage,
     note: Option<String>,
     conversation: Option<String>,
     rounds: u32,
@@ -53,6 +55,7 @@ fn row(work: &Work) -> WorkRow {
         title: work.title.clone(),
         kind: work.kind,
         status: work.status,
+        stage: work.stage,
         note: work.note.clone(),
         conversation: work.conversation.as_ref().map(ToString::to_string),
         rounds,
@@ -176,6 +179,29 @@ pub async fn work_answer(
 #[tauri::command]
 pub async fn work_extend(state: State<'_, AppState>, id: String, envelope: Envelope) -> Result<WorkRow, UiError> {
     control(&state, &id, async |work, id| work.extend(id, envelope, PERSON).await).await
+}
+
+/// What a person reviews before the build of a new system: the documents as the copy holds them now, the hash Start names, the
+/// envelope proposed for the build and what the design cost.
+#[tauri::command]
+pub async fn work_review(state: State<'_, AppState>, id: String) -> Result<ranzip_work::ReviewView, UiError> {
+    state.services()?.work.review(id_of(&id)?).await.map_err(text)
+}
+
+/// The person presses Start: the only approval of the build, bound to the hash of the review they read.
+#[tauri::command]
+pub async fn work_start_build(state: State<'_, AppState>, id: String, hash: String) -> Result<WorkRow, UiError> {
+    let services = state.services()?;
+    if let Err(error) = services.hub.manager.start_all().await {
+        tracing::warn!("some MCP servers did not start: {error}");
+    }
+    control(&state, &id, async |work, id| work.start_build(id, &hash, PERSON, false).await).await
+}
+
+/// The person asks for a change to the requirements, screens or plan. The team changes them and the person reviews them again.
+#[tauri::command]
+pub async fn work_revise(state: State<'_, AppState>, id: String, request: String) -> Result<WorkRow, UiError> {
+    control(&state, &id, async |work, id| work.revise(id, &request, PERSON).await).await
 }
 
 /// Delete the copy of the repository and what a build made there. The record stays.

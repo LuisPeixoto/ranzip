@@ -1,0 +1,21 @@
+{
+  "name": "asks-instead-of-guessing",
+  "tags": [
+    "discovery"
+  ],
+  "prompt": "Make the requirements for an app.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)(who|users?|what|which)"
+    },
+    {
+      "kind": "regex",
+      "pattern": "\\?"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 3
+    }
+  ]
+}

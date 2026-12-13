@@ -4,7 +4,8 @@
 //! asks the agents the envelope names to do the parts (in parallel when they do not depend on each other), has one of them review what
 //! another did, and hands over one deliverable with the proof behind it. What it may do is exactly what the envelope grants.
 
-use ranzip_core::{Action, Grants, Permission, Work, WorkKind};
+use ranzip_core::design::allowed_before_building;
+use ranzip_core::{Action, Envelope, Grants, Permission, Work, WorkKind, WorkStage};
 
 /// The label of the runs of the coordinator, and the key of the metadata that names the piece of work.
 pub const LABEL: &str = "work";
@@ -15,8 +16,13 @@ const RECENT_SUMMARY: usize = 4_000;
 const OLD_SUMMARY: usize = 600;
 
 /// The tools only the coordinator has.
-pub const TOOLS: [&str; 6] =
-    ["work.progress", "work.ask", "work.deliver", "work.lesson", "work.organise", "work.problem"];
+pub const TOOLS: [&str; 7] =
+    ["work.progress", "work.ask", "work.deliver", "work.lesson", "work.organise", "work.problem", "work.stage_done"];
+
+/// The coordinator's tool that ends a stage before the build (ADR-0105).
+pub const STAGE_DONE: &str = "work.stage_done";
+/// The coordinator's tool that hands the build over.
+pub const DELIVER: &str = "work.deliver";
 
 /// Whether a tool is one of the coordinator's.
 pub fn is_work_tool(id: &str) -> bool {
@@ -30,6 +36,8 @@ what they may reach, the commands they may run, and a budget. You work in rounds
 inside the envelope, and what is outside it asks the person.
 
 How you work:
+- When the record has a STAGE, the person has not approved the build yet: follow what the STAGE says. You and the agents read the copy \
+and write only under docs/; nothing runs; you end the stage with work.stage_done, not work.deliver.
 - Read the record you are given: the goal, how to tell it was met, what earlier rounds did, the activities, the answers of the person \
 and the problems. Continue from there; do not start over.
 - Look before you change: read and search the workspace, and ask for what you need to understand. Say what you found.
@@ -71,10 +79,29 @@ message), make that call yourself or have an agent make it, once the work is don
 saying it was queued. That is the expected result: carry on and do not work.ask about it. The person releases what waits, once, when they take the work. \
 Otherwise the person does those, with what you hand over (a branch with the changes). Answer in the language the goal is written in.";
 
+/// The envelope a round runs on. Before the build (ADR-0105) it is the envelope in force with everything but reading and writing under
+/// `docs/` taken out, whatever the record holds: no command, no host, no outbox, no install, no git write. A record that was edited to
+/// give a design round more is never what a round gets.
+pub fn round_envelope(work: &Work) -> Envelope {
+    let mut envelope = work.envelope.clone();
+    if work.stage.is_design() {
+        envelope.access.retain(|a| allowed_before_building(a));
+        envelope.commands.clear();
+        envelope.hosts.clear();
+        envelope.outbox.clear();
+        for entries in envelope.crew.values_mut() {
+            entries.retain(|a| allowed_before_building(a));
+        }
+    }
+    envelope
+}
+
 /// The tools the coordinator is given for this piece of work: always the notebook, the agents and its own, and the rest according to what
-/// the envelope gives it to reach.
+/// the envelope gives it to reach. Before the build it ends a stage with `work.stage_done` and hands nothing over; once building, the other
+/// way round.
 pub fn tool_ids(work: &Work) -> Vec<&'static str> {
-    let access = &work.envelope.access;
+    let envelope = round_envelope(work);
+    let access = &envelope.access;
     let any = |prefix: &str| access.iter().any(|a| a.starts_with(prefix));
     let mut tools = vec![
         "clock.now",
@@ -87,7 +114,8 @@ pub fn tool_ids(work: &Work) -> Vec<&'static str> {
         "workspace.read",
         "workspace.search",
     ];
-    tools.extend(TOOLS);
+    let design = work.stage.is_design();
+    tools.extend(TOOLS.iter().filter(|t| if design { **t != DELIVER } else { **t != STAGE_DONE }));
     if any("write:") {
         tools.extend(["workspace.write", "workspace.edit"]);
     }
@@ -97,7 +125,7 @@ pub fn tool_ids(work: &Work) -> Vec<&'static str> {
             tools.extend(["git.branch", "git.commit"]);
         }
     }
-    if !work.envelope.hosts.is_empty() {
+    if !envelope.hosts.is_empty() {
         tools.extend(["web.read", "web.search"]);
     }
     if access.iter().any(|a| a == ranzip_core::envelope::INSTALL_NPM_ACCESS) {
@@ -111,11 +139,13 @@ pub fn round_permission() -> Permission {
     Permission::new(Action::Execute, "work:round")
 }
 
-/// What the coordinator may do: what the envelope grants (the access, the agents, the hosts) and the right to use the tools above.
+/// What the coordinator may do: what the envelope of the round grants (the access, the agents, the hosts) and the right to use the tools
+/// above.
 pub fn grants(work: &Work) -> Result<Grants, String> {
-    let mut grants = work.envelope.grants()?.with(round_permission());
+    let envelope = round_envelope(work);
+    let mut grants = envelope.grants()?.with(round_permission());
     // Only the right to use what the outbox names: where it may go stays with the envelope, which the policy reads (ADR-0103).
-    for permission in work.envelope.outbox_tools().iter() {
+    for permission in envelope.outbox_tools().iter() {
         grants = grants.with(permission.clone());
     }
     for tool in tool_ids(work) {
@@ -134,6 +164,69 @@ pub fn kind_line(kind: WorkKind) -> &'static str {
         WorkKind::Automation => "Automation: set up or run a process, and say how to see that it works.",
         WorkKind::Other => "Other: do what the goal says and say what you did.",
     }
+}
+
+/// What the coordinator is told to do in each stage before the build (ADR-0105). Written here, in code: the platform checks what each
+/// stage must leave in docs/ when the coordinator calls `work.stage_done`.
+pub fn stage_line(work: &Work) -> &'static str {
+    let revising = !work.revisions.is_empty() && work.stage == WorkStage::Requirements;
+    match work.stage {
+        WorkStage::Requirements if revising => {
+            "Changes. The person reviewed the documents and asked for the changes under REQUESTS OF THE PERSON (the newest last). Have the \
+requirements-analyst and, for the screens, the ux-designer change what they ask in docs/requirements.md, docs/plan.md and docs/screens/, and \
+keep the rest and the numbers of the requirements that stay. Then call work.stage_done: Ranzip checks every document again and the person \
+reviews them."
+        }
+        WorkStage::Requirements => {
+            "Requirements. No code yet: the person has not approved the build. Ask the requirements-analyst to write docs/requirements.md from the \
+BRIEF and the files in docs/sources/, with the sections Users and roles, Data, Rules and Out of scope, and each requirement under a heading \
+`## R1 — Title` with its acceptance criteria numbered R1.1, R1.2 …, each one testable. Then write docs/plan.md: how the build will go, in \
+steps, with who does what and how each criterion will be tested. When they are done, call work.stage_done; Ranzip checks the documents \
+and says what is missing."
+        }
+        WorkStage::Screens => {
+            "Screens. Ask the ux-designer to draw the screens of the system in docs/screens/ from docs/requirements.md: one HTML file per screen, \
+starting with index.html, HTML and CSS only (no script, no on…= attribute, nothing loaded from the internet), linked to each other with \
+plain links so the person can click through them, with realistic sample data. Then docs/screens/index.md, a table that links every \
+requirement (R1, R2 …) to its screens, or says why one has none. Keep docs/plan.md in step. When they are done, call work.stage_done."
+        }
+        WorkStage::AwaitingApproval => {
+            "Review. The person is reviewing the documents. Do not change them: end your turn with a short summary."
+        }
+        WorkStage::Building => "",
+    }
+}
+
+/// The record of the design: the stage, what the interview found and what the person asked to change.
+fn design_sections(work: &Work) -> String {
+    let mut out = String::new();
+    if work.stage.is_design() {
+        out.push_str(&format!("STAGE\n{}\n\n", stage_line(work)));
+    }
+    if let Some(brief) = &work.brief {
+        out.push_str("BRIEF (what the interview found; the person confirmed it)\n");
+        out.push_str(&format!("- summary: {}\n", line(&brief.summary, 2000)));
+        for (name, items) in brief.sections() {
+            for item in items.iter() {
+                out.push_str(&format!("- {name}: {}\n", line(item, 500)));
+            }
+        }
+        out.push_str(&format!(
+            "- interface: {}\n\n",
+            if brief.interface { "yes, people use it through screens" } else { "no, there are no screens to draw" }
+        ));
+    }
+    if !work.revisions.is_empty() {
+        out.push_str(
+            "REQUESTS OF THE PERSON (what they asked to change while reviewing, and what Ranzip's checks found)\n",
+        );
+        for revision in work.revisions.iter().rev().take(20).rev() {
+            let who = if revision.by == "ranzip" { "Ranzip's check" } else { "the person" };
+            out.push_str(&format!("- {who}: {}\n", line(&revision.request, 2000)));
+        }
+        out.push('\n');
+    }
+    out
 }
 
 /// What a model or a person wrote, on one line and cut: text that came from outside never gets to start a section of the record of its own.
@@ -193,12 +286,20 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String]) -> String {
         out.push('\n');
     }
     out.push_str(&format!("KIND\n{}\n\n", kind_line(work.kind)));
+    if work.brief.is_some() {
+        out.push_str(&design_sections(work));
+    }
     if let Some(structure) = work.structure.as_ref().filter(|s| !s.is_empty()) {
         out.push_str(&organisation_section(work, structure));
     }
     out.push_str("ENVELOPE\n");
     out.push_str(&format!("- agents you may ask: {}\n", work.envelope.agents.join(", ")));
-    if work.envelope.permissions == ranzip_core::PermissionMode::Contained && ranzip_sandbox::confine::enforced().files
+    if work.stage.is_design() {
+        out.push_str(
+            "- commands: none. The person has not approved the build: you and the agents read the copy and write only under docs/\n",
+        );
+    } else if work.envelope.permissions == ranzip_core::PermissionMode::Contained
+        && ranzip_sandbox::confine::enforced().files
     {
         out.push_str(
             "- commands: any command inside the copy runs without asking anyone (the copy is isolated and the network is off). Nobody is asked: do not work.ask about a command\n",
@@ -209,10 +310,13 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String]) -> String {
         let commands: Vec<String> = work.envelope.commands.iter().map(|c| c.join(" ")).collect();
         out.push_str(&format!("- commands you may run without asking: {}\n", commands.join("; ")));
     }
-    if !work.envelope.hosts.is_empty() {
+    if !work.envelope.hosts.is_empty() && !work.stage.is_design() {
         out.push_str(&format!("- web hosts you may read: {}\n", work.envelope.hosts.join(", ")));
     }
-    if work.envelope.permissions == ranzip_core::PermissionMode::Contained && !work.envelope.outbox.is_empty() {
+    if work.envelope.permissions == ranzip_core::PermissionMode::Contained
+        && !work.envelope.outbox.is_empty()
+        && !work.stage.is_design()
+    {
         out.push_str(&format!(
             "- OUTBOX, what may leave the computer, queued and sent only when the person releases it: {}. Make the call when the goal asks for it; \
 the answer says it was queued, and that is the expected result\n",
@@ -310,6 +414,11 @@ the answer says it was queued, and that is the expected result\n",
             out.push_str(&format!("- {}\n", line(lesson, 500)));
         }
         out.push('\n');
+    }
+    if number == work.design_rounds + 1 && work.design_rounds > 0 {
+        out.push_str(
+            "The person reviewed docs/requirements.md, docs/screens/ and docs/plan.md and approved the build: build what they say, and nothing they leave out.\n",
+        );
     }
     if number == 1 && work.activities.is_empty() {
         out.push_str(

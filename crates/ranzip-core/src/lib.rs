@@ -14,6 +14,7 @@ pub mod ask;
 pub mod autonomy;
 pub mod context;
 pub mod delegation;
+pub mod design;
 pub mod engine;
 pub mod envelope;
 pub mod error;
@@ -81,6 +82,7 @@ pub use delegation::{
     MAX_DEPTH, MAX_DESCENDANTS, MAX_TASKS, MAX_WEIGHT, ModelAllocator, PlanContext, PlannedChild, Replan,
     ReplanRequest, Retry, child_key,
 };
+pub use design::{BuildProposal, DesignBrief, Review, ReviewedFile, Revision, WorkStage, design_envelope, review_hash};
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use envelope::{
     EXEC_TOOL, Envelope, FETCH_TOOL, INSTALL_TOOL, LIFTED_BY_ENVELOPE, LIFTED_OPEN_WORLD, NEVER_UNATTENDED,
@@ -148,9 +150,9 @@ pub use scratch::{
 };
 pub use secret::{REDACTED, Secret};
 pub use settings::{
-    AppSettings, AssistantSettings, ContextSettings, EraseReport, KeepReason, KeptRun, KnowledgeSettings,
-    MAX_ASSISTANT_STEPS, MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, RetentionMode, RetentionReport, RetentionSettings,
-    SettingsCell, SettingsStore, TelemetrySettings, WorkflowErase,
+    AppSettings, AssistantSettings, ContextSettings, DesignSettings, EraseReport, KeepReason, KeptRun,
+    KnowledgeSettings, MAX_ASSISTANT_STEPS, MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, RetentionMode, RetentionReport,
+    RetentionSettings, SettingsCell, SettingsStore, TelemetrySettings, WorkflowErase,
 };
 pub use state::{ExecutionState, InvalidTransition, Trigger, transition};
 pub use structure::{Balance as StructureBalance, MemberLine, Organisation};

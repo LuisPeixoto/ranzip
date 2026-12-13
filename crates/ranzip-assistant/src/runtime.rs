@@ -95,7 +95,8 @@ impl Assistant {
 
     /// Ask a question: make the run that answers it and start it. Asked again with the same key, the run that was made
     /// the first time is returned as it is.
-    pub async fn ask(&self, ask: Ask) -> Result<Execution> {
+    pub async fn ask(&self, mut ask: Ask) -> Result<Execution> {
+        self.platform.with_earlier_files(&mut ask).await?;
         let new = self.platform.prepare_ask(&self.settings.get().assistant, ask)?;
         let run = self.engine.create(new).await?;
         if run.state != ExecutionState::Created {

@@ -296,3 +296,58 @@ fn the_outbox_is_read_by_anyone_and_sent_thrown_away_or_settled_only_by_a_person
     let parsed: Value = serde_json::from_str(text(&after.stdout).trim()).unwrap();
     assert_eq!(parsed[0]["state"], "pending");
 }
+
+#[test]
+fn a_new_system_in_its_requirements_shows_its_stage_and_only_a_person_at_a_terminal_starts_it_with_the_hash_they_read()
+{
+    let z = Ranzip::new();
+    std::fs::create_dir_all(z.home()).unwrap();
+    assert_eq!(code(&z.run(&["work", "list"])), 0);
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let id = runtime.block_on(async {
+        let store = SqliteWorkStore::open(&database_path(&z.home())).unwrap();
+        let new = NewWork {
+            tenant: TenantId::local(),
+            title: "Room bookings".into(),
+            goal: "Build the room booking system.".into(),
+            criteria: vec![],
+            kind: WorkKind::Software,
+            conversation: None,
+            plan: None,
+            envelope: ranzip_core::design_envelope(1_000_000, 256),
+            approved_by: "you".into(),
+        };
+        let mut work = Work::new(new, Timestamp(1)).unwrap();
+        let brief = ranzip_core::DesignBrief {
+            summary: "Book rooms.".into(),
+            users: vec!["Staff".into()],
+            roles: vec!["Staff book.".into()],
+            data: vec!["Bookings.".into()],
+            rules: vec!["No overlaps.".into()],
+            out_of_scope: vec!["Payments.".into()],
+            interface: true,
+        };
+        work.begin_design(&brief, ranzip_core::BuildProposal::new(&envelope()).unwrap(), Timestamp(2)).unwrap();
+        store.insert_work(&work).await.unwrap();
+        work.id
+    });
+    let id = id.to_string();
+    let shown = z.run(&["work", "show", &id]);
+    assert!(text(&shown.stdout).contains("stage: requirements"), "{}", said(&shown));
+    let review = z.run(&["--json", "work", "review", &id]);
+    assert_eq!(code(&review), 0, "{}", said(&review));
+    let value: Value = serde_json::from_str(text(&review.stdout).trim()).unwrap();
+    assert_eq!((value["stage"].as_str(), value["hash"].as_str()), (Some("requirements"), None));
+
+    let hash = "a".repeat(64);
+    for args in [vec!["work", "start", &id, "--hash", &hash], vec!["work", "revise", &id, "Add a title."]] {
+        let refused = z.run(&args);
+        assert_eq!(code(&refused), 1, "{args:?}: {}", said(&refused));
+        assert!(said(&refused).contains("at a terminal"), "{args:?}: {}", said(&refused));
+    }
+    let stale = z.start(&["work", "start", &id, "--hash", &hash], "y\n", true);
+    assert_eq!(code(&stale), 1, "{}", said(&stale));
+    assert!(said(&stale).contains("not the review"), "{}", said(&stale));
+    let value: Value = serde_json::from_str(text(&z.run(&["--json", "work", "show", &id]).stdout).trim()).unwrap();
+    assert_eq!(value["stage"], "requirements", "nothing started");
+}

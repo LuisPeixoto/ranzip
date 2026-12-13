@@ -16,6 +16,7 @@ use crate::allocation::{ModelClass, Rank, Structure};
 use crate::allowance::Allowance;
 use crate::approval::canonical_hash;
 use crate::autonomy::AutonomyLevel;
+use crate::design::DesignBrief;
 use crate::envelope::Envelope;
 use crate::error::{Error, Result};
 use crate::ids::{ConversationId, ExecutionId, PlanId, TenantId, WorkId};
@@ -501,6 +502,56 @@ pub enum Operation {
         /// on the plan card, and saved when the plan is approved: the one approval covers it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         allowance: Option<Box<Allowance>>,
+        /// The person said this is a change to something that exists, not a new system, so it goes straight to the build (ADR-0105).
+        /// Shown on the plan card. Without it, software work on a folder with no commit yet is refused: a new system starts with
+        /// `design_work`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        skip_design: bool,
+    },
+    /// Start a new system the way ADR-0105 sets: the team writes the requirements and draws the screens first, with no command and no
+    /// file outside `docs/`, under the design limit, and the person reviews them before anything is built. Approving this plan is
+    /// confirming the summary of the interview; the build's envelope waits for the person's Start on the review screen.
+    DesignWork {
+        /// What the interview found: users, roles, data, rules, what is out of scope, and whether people use it through screens.
+        brief: DesignBrief,
+        /// A short name.
+        title: String,
+        /// What is asked for.
+        goal: String,
+        /// How to tell it was met.
+        #[serde(default)]
+        criteria: Vec<String>,
+        /// What kind of job.
+        kind: WorkKind,
+        /// The folder of the repository: an existing one, or the folder of a new project when `new_repository` is set.
+        #[serde(default)]
+        repository: Option<String>,
+        /// Make `repository` a new, empty git repository first. The folder must not exist yet, or be empty; its parent must exist.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        new_repository: bool,
+        /// The names of files the person attached in this conversation, put in `docs/sources/` of the copy.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sources: Vec<String>,
+        /// The envelope proposed for the build, shown again on the review screen and approved there by Start.
+        envelope: Envelope,
+        /// How the agents of the build are arranged.
+        #[serde(default)]
+        structure: Option<Structure>,
+        /// The ceiling proposed with this plan when the person has none saved yet. Filled in by Ranzip, never by the model.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        allowance: Option<Box<Allowance>>,
+    },
+    /// Ask for a change to the requirements, screens or plan of a work the person is reviewing (ADR-0105). The team changes the
+    /// documents under the design limit and the person reviews them again; nothing is built. An envelope given here replaces the one
+    /// proposed for the build, which is still approved only by the person's Start.
+    ReviseWork {
+        /// Which one.
+        work: WorkId,
+        /// What the person asked to change, in their words.
+        request: String,
+        /// Another envelope for the build, when the person asked for one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        envelope: Option<Envelope>,
     },
     /// Go on with a piece of work from where it stopped, inside the envelope it has.
     ContinueWork {
@@ -630,13 +681,19 @@ impl Operation {
                 found.extend(reports_to.iter().map(|s| Thing::Worker(s.as_str())));
             }
             Operation::Remember { agent: slug, .. } => found.extend(slug.iter().map(agent)),
-            Operation::StartWork { envelope, .. } | Operation::ExtendWork { envelope, .. } => {
+            Operation::StartWork { envelope, .. }
+            | Operation::DesignWork { envelope, .. }
+            | Operation::ExtendWork { envelope, .. } => {
                 found.extend(envelope.agents.iter().map(|a| Thing::Agent(a.as_str())));
                 if let Operation::ExtendWork { work, .. } = self {
                     found.push(Thing::Work(*work));
                 }
             }
             Operation::ContinueWork { work } | Operation::StopWork { work } => found.push(Thing::Work(*work)),
+            Operation::ReviseWork { work, envelope, .. } => {
+                found.push(Thing::Work(*work));
+                found.extend(envelope.iter().flat_map(|e| e.agents.iter().map(|a| Thing::Agent(a.as_str()))));
+            }
             _ => {}
         }
         found
@@ -685,10 +742,12 @@ impl Operation {
             | Operation::CommentTask { task, .. }
             | Operation::DeleteTask { task } => Thing::Task(task),
             Operation::HireWorker { agent, .. } | Operation::EditWorker { agent, .. } => Thing::Worker(agent.as_str()),
-            Operation::ContinueWork { work } | Operation::ExtendWork { work, .. } | Operation::StopWork { work } => {
-                Thing::Work(*work)
-            }
+            Operation::ContinueWork { work }
+            | Operation::ExtendWork { work, .. }
+            | Operation::StopWork { work }
+            | Operation::ReviseWork { work, .. } => Thing::Work(*work),
             Operation::StartWork { .. }
+            | Operation::DesignWork { .. }
             | Operation::CreateTask { .. }
             | Operation::AddServer { .. }
             | Operation::SetAllocationPolicy { .. }
@@ -773,39 +832,64 @@ impl Operation {
                 policy.validate()?;
             }
             Operation::StartWork { title, goal, criteria, repository, envelope, structure, allowance, .. } => {
-                if let Some(allowance) = allowance {
-                    allowance.validate().map_err(invalid)?;
-                    if let Some(excess) = allowance.admits(envelope).first() {
-                        return Err(invalid(format!(
-                            "The ceiling proposed with the plan does not hold it: {}",
-                            excess.message
-                        )));
-                    }
-                }
-                if let Some(structure) = structure {
-                    let agents: BTreeSet<AgentSlug> =
-                        envelope.agents.iter().filter_map(|a| AgentSlug::new(a).ok()).collect();
-                    structure.validate(Some(&agents))?;
-                }
-                sized("title", title, crate::work::MAX_TITLE)?;
-                sized("goal", goal, crate::work::MAX_GOAL)?;
-                if criteria.len() > crate::work::MAX_CRITERIA {
+                check_work(
+                    title,
+                    goal,
+                    criteria,
+                    repository.as_deref(),
+                    envelope,
+                    structure.as_ref(),
+                    allowance.as_deref(),
+                )?;
+            }
+            Operation::DesignWork {
+                brief,
+                title,
+                goal,
+                criteria,
+                repository,
+                new_repository,
+                sources,
+                envelope,
+                structure,
+                allowance,
+                ..
+            } => {
+                check_work(
+                    title,
+                    goal,
+                    criteria,
+                    repository.as_deref(),
+                    envelope,
+                    structure.as_ref(),
+                    allowance.as_deref(),
+                )?;
+                let problems = brief.problems();
+                if !problems.is_empty() {
                     return Err(invalid(format!(
-                        "A piece of work has at most {} criteria.",
-                        crate::work::MAX_CRITERIA
+                        "The interview is not finished: {} Ask the person, then propose it again.",
+                        problems.join(" ")
                     )));
                 }
-                for criterion in criteria {
-                    sized("criterion", criterion, crate::work::MAX_TEXT)?;
+                if *new_repository && repository.is_none() {
+                    return Err(invalid("A new project needs the folder it will be made in."));
                 }
-                if let Some(folder) = repository
-                    && (folder.len() > 1000 || folder.contains('\0') || !std::path::Path::new(folder).is_absolute())
+                if sources.len() > crate::execution::MAX_ATTACHMENTS
+                    || sources.iter().any(|n| n.is_empty() || n.len() > 255)
                 {
-                    return Err(invalid("The repository is the full path of a folder."));
+                    return Err(invalid(format!(
+                        "At most {} attached files, each named as the conversation shows it.",
+                        crate::execution::MAX_ATTACHMENTS
+                    )));
                 }
-                envelope.validate().map_err(invalid)?;
             }
             Operation::ExtendWork { envelope, .. } => envelope.validate().map_err(invalid)?,
+            Operation::ReviseWork { request, envelope, .. } => {
+                sized("request", request, crate::design::MAX_REVISION)?;
+                if let Some(envelope) = envelope {
+                    envelope.validate().map_err(invalid)?;
+                }
+            }
             Operation::NeedsYou { what, .. } => sized("step", what, MAX_STEP_WHY)?,
             _ => {}
         }
@@ -818,6 +902,42 @@ impl Operation {
         }
         Ok(())
     }
+}
+
+/// What a start of work and a design of one both check: the texts, the folder, the envelope, the arrangement and the ceiling.
+fn check_work(
+    title: &str,
+    goal: &str,
+    criteria: &[String],
+    repository: Option<&str>,
+    envelope: &Envelope,
+    structure: Option<&Structure>,
+    allowance: Option<&Allowance>,
+) -> Result<()> {
+    if let Some(allowance) = allowance {
+        allowance.validate().map_err(invalid)?;
+        if let Some(excess) = allowance.admits(envelope).first() {
+            return Err(invalid(format!("The ceiling proposed with the plan does not hold it: {}", excess.message)));
+        }
+    }
+    if let Some(structure) = structure {
+        let agents: BTreeSet<AgentSlug> = envelope.agents.iter().filter_map(|a| AgentSlug::new(a).ok()).collect();
+        structure.validate(Some(&agents))?;
+    }
+    sized("title", title, crate::work::MAX_TITLE)?;
+    sized("goal", goal, crate::work::MAX_GOAL)?;
+    if criteria.len() > crate::work::MAX_CRITERIA {
+        return Err(invalid(format!("A piece of work has at most {} criteria.", crate::work::MAX_CRITERIA)));
+    }
+    for criterion in criteria {
+        sized("criterion", criterion, crate::work::MAX_TEXT)?;
+    }
+    if let Some(folder) = repository
+        && (folder.len() > 1000 || folder.contains('\0') || !std::path::Path::new(folder).is_absolute())
+    {
+        return Err(invalid("The repository is the full path of a folder."));
+    }
+    envelope.validate().map_err(invalid)
 }
 
 /// A task waits for a few tasks, each named once.
@@ -999,6 +1119,11 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         Operation::StartWork { envelope, .. } if envelope.permissions == crate::envelope::PermissionMode::Contained => {
         }
         Operation::StartWork { .. } => found.extend([S::Spends, S::GrantsAutonomy]),
+        // The design runs contained, writes only under docs/ and is held to the design limit; the build's envelope is approved by the
+        // person's Start on the review screen, a step of its own. The approval of the plan is the confirmation of the summary.
+        Operation::DesignWork { .. } => {}
+        // A change to documents under the design limit; a new build envelope still waits for Start.
+        Operation::ReviseWork { .. } => {}
         // An envelope also carries the permission mode, so widening it may widen who is asked.
         Operation::ExtendWork { .. } => found.extend([S::SetsBudget, S::GrantsAutonomy]),
         Operation::EnableWorkflow { enabled: true, .. } => found.push(S::Unattended),

@@ -219,6 +219,7 @@ async fn a_ceiling_that_is_saved_is_never_replaced_by_a_plan_and_a_forged_one_do
         envelope: envelope.clone(),
         structure: None,
         allowance: Some(Box::new(tiny.clone())),
+        skip_design: false,
     };
     assert!(forged.validate().unwrap_err().to_string().contains("does not hold"), "an envelope past its own ceiling");
     // Saving never replaces what is there.

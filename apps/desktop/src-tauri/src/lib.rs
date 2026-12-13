@@ -11,6 +11,7 @@ mod knowledge_commands;
 mod language;
 mod memory_commands;
 mod ocr_commands;
+mod preview;
 mod project_commands;
 mod provider_commands;
 mod settings;
@@ -29,6 +30,8 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // The screens a new system's team drew, shown in a sandboxed frame that runs nothing (ADR-0106).
+        .register_asynchronous_uri_scheme_protocol(preview::SCHEME, preview::handle)
         .setup(|app| {
             // The engine starts workers on the async runtime, so it must be created inside it.
             let state = tauri::async_runtime::block_on(AppState::start());
@@ -251,6 +254,9 @@ pub fn run() {
             work_commands::work_continue,
             work_commands::work_answer,
             work_commands::work_extend,
+            work_commands::work_review,
+            work_commands::work_start_build,
+            work_commands::work_revise,
             work_commands::work_discard,
             work_commands::work_changes,
             work_commands::work_patch,

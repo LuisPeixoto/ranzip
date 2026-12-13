@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ranzip_core::{
-    AssistantSettings, Attachment, ConversationId, Error, Execution, ExecutionId, Grants, Limits, MemoryOptions,
-    NewExecution, PERSON_LABEL, Permission, RecallMode, Result, TaskRequest, Timestamp, ToolRegistry,
+    AssistantSettings, Attachment, ConversationId, Error, Execution, ExecutionId, Grants, Limits, ListFilter,
+    MAX_ATTACHMENTS, MAX_ATTACHMENTS_CHARS, MemoryOptions, NewExecution, PERSON_LABEL, Permission, RecallMode, Result,
+    TaskRequest, Timestamp, ToolRegistry,
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -16,6 +17,8 @@ use crate::tools::{Platform, clean, is_read_tool, platform_grants, platform_tool
 
 /// How a conversation of the assistant is named, which tells it from the conversations of agents.
 pub const CONVERSATION: &str = "assistant-";
+/// How many earlier questions of a conversation are looked through for the files attached to them.
+const EARLIER_RUNS: usize = 200;
 /// One conversation with the assistant, for the list beside it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ConversationSummary {
@@ -65,6 +68,13 @@ person reads it and approves it; Ranzip then applies it, and asks them again abo
 - Reuse what exists. Do not create an agent, team, workflow or project that does what one here already does: list it as \
 reused, or change it.
 - When the goal is unclear and the answer would change the plan, ask one or two short questions first.
+- When the person asks for a new system (an application, a site, a tool, or anything for a folder with nothing in it yet), say \
+that you will start with its requirements and screens, and interview them in plain words, at most three questions in a \
+message: who uses it, what each kind of user does, what data it keeps, the rules it must follow, what it must not do, and \
+whether people use it through screens. Invite them to attach files that help. Do not ask about technology unless they care. \
+When you know all of it, show a short summary and propose one design_work step; its approval is their confirmation. If they \
+ask for a small change to something that exists, propose start_work instead, and say which you chose: they may ask for the \
+other. While they review the documents of a design, a change they ask for is a revise_work step.
 - Ask for as little access as the work needs.
 - For a goal that is real work, such as a change to a repository, an investigation or a piece of research, propose one \
 start_work step with the smallest envelope that does it, not a long list of steps. The person approves the envelope: the \
@@ -178,6 +188,42 @@ impl Platform {
     /// person types, so that it is not found out only when they send.
     pub fn ready(&self, settings: &AssistantSettings) -> Result<String> {
         self.assistant_model(settings, None)
+    }
+
+    /// Give a question that goes on with a conversation the files attached earlier in it as well (ADR-0105): the history of a
+    /// conversation keeps what was asked and answered, not the files, and an interview that took a file in its first message
+    /// needs to read it in the last one to name it in `design_work`. The files of this question come first; an earlier file of
+    /// the same name is the older copy and stays out, the newest of each name is kept, and the limits of a run's attachments
+    /// hold (how many, and how much text together), so an old file is left out before a new one.
+    pub async fn with_earlier_files(&self, ask: &mut Ask) -> Result<()> {
+        let Some(conversation) = ask.conversation.clone() else { return Ok(()) };
+        if !conversation.as_str().starts_with(CONVERSATION) {
+            // `prepare_ask` refuses it with its own sentence.
+            return Ok(());
+        }
+        let filter = ListFilter {
+            conversation: Some(conversation),
+            roots_only: true,
+            limit: EARLIER_RUNS,
+            ..ListFilter::default()
+        };
+        let runs = self.executions.list(&self.tenant, &filter).await?;
+        let mut total: usize = ask.attachments.iter().map(|f| f.text.chars().count()).sum();
+        // Runs come newest first, so the first file of a name is its newest copy.
+        for file in runs.iter().filter(|run| is_its_run(run)).flat_map(|run| run.request.attachments.iter()) {
+            if ask.attachments.len() >= MAX_ATTACHMENTS {
+                break;
+            }
+            let length = file.text.chars().count();
+            if ask.attachments.iter().any(|a| a.name == file.name)
+                || total.saturating_add(length) > MAX_ATTACHMENTS_CHARS
+            {
+                continue;
+            }
+            total += length;
+            ask.attachments.push(file.clone());
+        }
+        Ok(())
     }
 
     /// The run that answers a question. The caller creates and starts it.

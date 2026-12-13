@@ -235,7 +235,15 @@ pub fn plan_tool(platform: Weak<Platform>) -> Arc<dyn Tool> {
                 "items": {
                     "type": "object",
                     "properties": {
-                        "operation": {"type": "object", "properties": {"op": {"type": "string"}}, "required": ["op"]},
+                        // The fields of each operation are open here and listed by platform.describe: a schema that named
+                        // only `op` led a model whose output follows the schema to send `{"op":"design_work"}` and nothing else.
+                        "operation": {
+                            "type": "object",
+                            "description": "The operation and every field it needs, as the example platform.describe gives for it.",
+                            "properties": {"op": {"type": "string", "description": "Its name, such as start_work or design_work."}},
+                            "required": ["op"],
+                            "additionalProperties": true,
+                        },
                         "why": {"type": "string", "description": "Why, in a line."},
                     },
                     "required": ["operation"],
@@ -267,6 +275,32 @@ pub fn plan_tool(platform: Weak<Platform>) -> Arc<dyn Tool> {
     Arc::new(ProposeTool { spec, platform })
 }
 
+/// Why a step of a proposed plan cannot be read, said so that the model can write it again: which step, what is wrong, and the
+/// example of that operation from the catalogue. A model that sent `{"op":"design_work"}` alone was told only "missing field
+/// `brief`" and sent the same step 23 times; with the shape in front of it, it has what it needs.
+fn unreadable_step(args: &Value) -> Option<String> {
+    let steps = args.get("steps")?.as_array()?;
+    steps.iter().enumerate().find_map(|(index, step)| {
+        let operation = step.get("operation")?;
+        let error = serde_json::from_value::<Operation>(operation.clone()).err()?;
+        let name = operation.get("op").and_then(Value::as_str).unwrap_or("");
+        let number = index + 1;
+        Some(match crate::catalogue::operations().find(|o| o.op == name) {
+            Some(info) => format!(
+                "Step {number} ({name}) could not be read: {}. Write every field it needs, as in this example, with this \
+                 person's own values: {}",
+                clean(&error.to_string(), 300),
+                info.example
+            ),
+            None => format!(
+                "Step {number} names an operation Ranzip does not have ({}). platform.describe lists every operation with an \
+                 example.",
+                clean(name, 80)
+            ),
+        })
+    })
+}
+
 struct ProposeTool {
     spec: ToolSpec,
     platform: Weak<Platform>,
@@ -293,6 +327,9 @@ impl Tool for ProposeTool {
         let mut args = args;
         let modes = modes_of_the_works_extended(&platform, &args).await;
         default_the_mode(&mut args, &modes);
+        if let Some(why) = unreadable_step(&args) {
+            return Err(failed(why));
+        }
         let draft: PlanDraft =
             serde_json::from_value(args).map_err(|e| failed(format!("The plan could not be read: {e}")))?;
         let run = platform.executions.get(&platform.tenant, ctx.execution_id).await.map_err(because)?;
@@ -385,5 +422,29 @@ mod contained_default {
         assert_eq!(mode(4), None, "a work that cannot be found is left for the check to refuse");
         default_the_mode(&mut json!({"steps": 3}), &modes);
         default_the_mode(&mut json!(null), &modes);
+    }
+}
+
+#[cfg(test)]
+mod unreadable {
+    use super::*;
+
+    #[test]
+    fn a_step_that_cannot_be_read_says_which_and_shows_its_example() {
+        let bare = json!({"title": "x", "steps": [{"operation": {"op": "list_agents_nothing"}}]});
+        assert!(unreadable_step(&bare).unwrap().contains("does not have"));
+        let design = json!({"title": "x", "steps": [
+            {"operation": {"op": "stop_work", "work": "5b0c1f4e-7d52-4c0e-9a31-6f2d8e4a7b10"}},
+            {"operation": {"op": "design_work"}},
+        ]});
+        let why = unreadable_step(&design).unwrap();
+        assert!(why.starts_with("Step 2 (design_work)"), "{why}");
+        assert!(why.contains("brief") && why.contains(r#""out_of_scope""#), "the example is shown: {why}");
+        // Every example of the catalogue reads, so the shape the model is shown is one that works.
+        for info in crate::catalogue::operations() {
+            let example: Value = serde_json::from_str(info.example).unwrap();
+            assert!(serde_json::from_value::<Operation>(example).is_ok(), "{}", info.op);
+        }
+        assert!(unreadable_step(&json!({"title": "x", "steps": []})).is_none());
     }
 }

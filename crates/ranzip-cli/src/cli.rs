@@ -2304,6 +2304,12 @@ pub enum WorkCommand {
     Mode(WorkModeArgs),
     /// Answer a question the work asked, after reading it. Needs you at a terminal.
     Answer(WorkAnswerArgs),
+    /// What a new system's requirements, screens and plan say now, with the hash `work start` needs (ADR-0105).
+    Review(WorkIdArg),
+    /// Start the build of a new system, after reading its review: the only approval of the build. Needs you at a terminal.
+    Start(WorkStartArgs),
+    /// Ask for a change to the requirements, screens or plan of a new system you are reviewing. Needs you at a terminal.
+    Revise(WorkReviseArgs),
     /// What the work changed: the files, or the patch of one file.
     Diff(WorkDiffArgs),
     /// The calls the work made to models, oldest first: each answer with its model, provider and cost, each retry and why, each run that failed.
@@ -2467,6 +2473,29 @@ pub struct WorkAnswerArgs {
     #[arg(value_parser = clap::value_parser!(u32).range(1..))]
     pub question: u32,
     /// Your answer.
+    pub text: String,
+    #[command(flatten)]
+    pub model: ModelArgs,
+}
+
+/// Options for `work start`.
+#[derive(Debug, Args)]
+pub struct WorkStartArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// The hash of the review you read, as `work review` writes it. A different one is refused.
+    #[arg(long, value_name = "HASH")]
+    pub hash: String,
+    #[command(flatten)]
+    pub model: ModelArgs,
+}
+
+/// Options for `work revise`.
+#[derive(Debug, Args)]
+pub struct WorkReviseArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// What to change, in your words.
     pub text: String,
     #[command(flatten)]
     pub model: ModelArgs,
@@ -3342,8 +3371,8 @@ pub enum SettingsCommand {
     Show,
     /// Change one setting. The keys are `context.summaries` (on or off), `retention.days` (a number, or off to keep runs for ever),
     /// `retention.mode` (compact or delete), `telemetry.endpoint` (an address, or off), `knowledge.ocr` (on or off),
-    /// `assistant.model` (a model, or off for the default), `assistant.max_steps` (1 to 100) and `assistant.max_cost`
-    /// (dollars for one answer, or off).
+    /// `assistant.model` (a model, or off for the default), `assistant.max_steps` (1 to 100), `assistant.max_cost`
+    /// (dollars for one answer, or off) and `design.max_cost` (dollars for the requirements and screens of one new system, up to 50).
     Set(SettingsSetArgs),
 }
 

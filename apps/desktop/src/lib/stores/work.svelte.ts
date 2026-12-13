@@ -25,6 +25,8 @@ import {
   workOutboxSettle,
   workPatch,
   workPause,
+  workRevise,
+  workStartBuild,
   workStop,
   workUndoDelivery,
   works as listWorks,
@@ -207,6 +209,10 @@ class WorkStore {
   /** The answer to a question, with the fingerprint of the question that was shown. */
   answer = (id: string, question: number, hash: string, text: string, done: string) => this.#act(done, () => workAnswer(id, question, hash, text));
   extend = (id: string, envelope: Envelope, done: string) => this.#act(done, () => workExtend(id, envelope));
+  /** Start the build of a new system, with the hash of the review that was shown (ADR-0105). */
+  startBuild = (id: string, hash: string, done: string) => this.#act(done, () => workStartBuild(id, hash));
+  /** Ask the team to change the requirements, screens or plan. */
+  revise = (id: string, request: string, done: string) => this.#act(done, () => workRevise(id, request));
 
   /** Add the branch to the person's repository. Resolves with its name, or null when it failed (and said why). */
   async deliver(id: string): Promise<string | null> {

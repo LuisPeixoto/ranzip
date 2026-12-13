@@ -84,7 +84,8 @@
         <dt class="pt-0.5 text-xs text-muted">{t("work.envelope.mode")}</dt>
         <dd class="min-w-0">
           <Badge tone={look.tone}><Icon name={look.icon} size={12} />{look.name}</Badge>
-          <span class="mt-1 block text-xs break-words text-muted">{look.text}</span>
+          <!-- An envelope with no exec access runs nothing, whatever its mode: the stages before a build are one. -->
+          <span class="mt-1 block text-xs break-words text-muted">{envelope.access.some((a) => a.startsWith("exec:")) ? look.text : t("work.mode.noCommands")}</span>
         </dd>
       </div>
       <div class="grid grid-cols-[6.5rem_1fr] gap-3 py-2.5">
