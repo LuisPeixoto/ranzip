@@ -159,12 +159,18 @@ pub fn task(key: &str) -> Result<Vec<Permission>, String> {
 /// `exec.install` (the same, without install scripts). Every call still asks a person, unless the envelope of a piece of work names the
 /// command (`exec.fetch` is never let through; `exec.install` is, only when the work's envelope holds `exec:install:npm`).
 pub fn exec(what: &str) -> Result<Vec<Permission>, String> {
+    if what == "browser" {
+        // The application of the work and a browser that reaches nothing but it (ADR-0108).
+        let mut grants = vec![Permission::new(Action::Execute, crate::envelope::BROWSER_ACCESS)];
+        grants.extend(tools(crate::envelope::BROWSER_TOOLS));
+        return Ok(grants);
+    }
     let (resource, tool) = match what {
         "workspace" => ("exec:workspace", crate::envelope::EXEC_TOOL),
         "fetch" => ("exec:fetch", crate::envelope::FETCH_TOOL),
         "install:npm" => ("exec:install", crate::envelope::INSTALL_TOOL),
         _ => return Err(
-            "exec: takes `workspace` (run commands), `fetch` (prepare dependencies) or `install:npm` (add npm packages), for example `exec:workspace`"
+            "exec: takes `workspace` (run commands), `fetch` (prepare dependencies), `install:npm` (add npm packages) or `browser` (run the application and use it in a browser), for example `exec:workspace`"
                 .into(),
         ),
     };
@@ -358,6 +364,20 @@ mod tests {
             assert!(!install.allows(&not), "{not:?}");
         }
         assert!(!install.allows(&Permission::new(Action::Execute, "exec:fetch")));
+    }
+
+    #[test]
+    fn the_browser_entry_grants_the_application_and_the_browser_tools_and_no_other_way_to_run_something() {
+        let browser = compile_access(&["exec:browser".into()]).unwrap();
+        assert!(browser.allows(&Permission::new(Action::Execute, "exec:browser")));
+        for tool in crate::envelope::BROWSER_TOOLS {
+            assert!(browser.allows(&Permission::use_tool(tool)), "{tool}");
+        }
+        for not in ["exec.run", "exec.fetch", "exec.install", "http.request"] {
+            assert!(!browser.allows(&Permission::use_tool(not)), "{not}");
+        }
+        assert!(!browser.allows(&Permission::new(Action::Execute, "exec:workspace")));
+        assert!(compile_entry("exec:browsers").is_err());
     }
 
     #[test]
