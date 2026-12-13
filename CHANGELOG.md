@@ -5,6 +5,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-13
+
 Phase 24: a new system goes through requirements and screens before any code, and the person approves the build once, on what they reviewed. The roadmap's Command Center and Marketplace move to Phases 25 and 26.
 
 For an upgrade: **the database schema goes from 29 to 30** (records only: a work may be in a stage before its build; the program refuses to run on it before 0.24). A work written before reads as building and behaves as it did.
