@@ -113,6 +113,7 @@ pub fn tool_ids(work: &Work) -> Vec<&'static str> {
         "workspace.list",
         "workspace.read",
         "workspace.search",
+        "image.view",
     ];
     let design = work.stage.is_design();
     tools.extend(TOOLS.iter().filter(|t| if design { **t != DELIVER } else { **t != STAGE_DONE }));

@@ -9,7 +9,9 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use ranzip_core::{Action, Grants, Permission, Tool, ToolAnnotations, ToolContext, ToolError, ToolSpec};
+use ranzip_core::{
+    Action, Grants, Image, MAX_IMAGE_BYTES, Permission, Tool, ToolAnnotations, ToolContext, ToolError, ToolSpec,
+};
 use serde_json::{Value, json};
 
 /// Most bytes `workspace.read` returns; more is cut and marked.
@@ -354,6 +356,35 @@ pub fn read(root: &Path, grants: &Grants, path: &str) -> Result<Value, ToolError
     read_range(root, grants, path, ReadRange::default())
 }
 
+/// Look at an image file of the workspace (ADR-0107): the model is shown the picture itself, not its bytes as text. Only a PNG, JPEG,
+/// WebP or GIF is taken, read from its own bytes, up to [`MAX_IMAGE_BYTES`]; the runtime checks it again and keeps it.
+pub fn view_image(root: &Path, grants: &Grants, path: &str) -> Result<Value, ToolError> {
+    use base64::Engine as _;
+    let root = fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
+    let path = RelativePath::parse(path)?;
+    require(grants, Action::Read, &path)?;
+    let file = resolve_existing(&root, grants, Action::Read, &path)?;
+    let cannot = |e: std::io::Error| failed(format!("Cannot read {}: {e}", path.display()));
+    if !ask_again(Result::is_ok, || fs::metadata(&file)).map_err(cannot)?.is_file() {
+        return Err(failed(format!("{} is not a file.", path.display())));
+    }
+    let opened = ask_again(Result::is_ok, || fs::File::open(&file)).map_err(cannot)?;
+    let mut bytes = Vec::new();
+    opened.take(MAX_IMAGE_BYTES as u64 + 1).read_to_end(&mut bytes).map_err(cannot)?;
+    let image = Image::read(bytes).map_err(|e| {
+        failed(format!("{} cannot be shown: {}", path.display(), e.to_string().trim_start_matches("Invalid request: ")))
+    })?;
+    let (width, height) = image.size();
+    let name = path.display().rsplit('/').next().unwrap_or_default().to_string();
+    Ok(json!({
+        "path": path.display(),
+        "width": width,
+        "height": height,
+        "bytes": image.bytes().len(),
+        "$images": [{"base64": base64::engine::general_purpose::STANDARD.encode(image.bytes()), "alt": name}],
+    }))
+}
+
 /// Read part of a file of the workspace as text: from a byte, or a range of lines. A reply never holds more than [`MAX_READ_BYTES`]; when
 /// there is more, it says where to go on (`next_offset`, or `next_line`).
 pub fn read_range(root: &Path, grants: &Grants, path: &str, range: ReadRange) -> Result<Value, ToolError> {
@@ -652,6 +683,7 @@ file_tool!(ListTool, "The `workspace.list` tool.");
 file_tool!(ReadTool, "The `workspace.read` tool.");
 file_tool!(WriteTool, "The `workspace.write` tool.");
 file_tool!(EditTool, "The `workspace.edit` tool.");
+file_tool!(ViewImageTool, "The `image.view` tool.");
 
 fn path_schema(extra: Option<(&str, Value)>) -> Value {
     let mut properties = json!({ "path": {"type": "string", "maxLength": 512, "description": "Relative to the workspace, with forward slashes"} });
@@ -682,6 +714,22 @@ impl ListTool {
             path_schema(None),
         );
         spec.annotations = ToolAnnotations::safe_read();
+        Self { spec }
+    }
+}
+
+impl ViewImageTool {
+    /// A new tool.
+    pub fn new() -> Self {
+        let mut spec = ToolSpec::new(
+            "image.view",
+            "View image",
+            "Shows you an image file of the workspace (PNG, JPEG, WebP or GIF, up to 5 MB): a screenshot, a logo, a picture the person attached (docs/sources/). If you cannot read images, you are told one was there.",
+            path_schema(None),
+        );
+        spec.annotations = ToolAnnotations::safe_read();
+        // The picture travels as base64 before the runtime takes it out of the value; the value itself stays small.
+        spec.max_output_bytes = 8 * 1024 * 1024;
         Self { spec }
     }
 }
@@ -742,7 +790,7 @@ impl EditTool {
 macro_rules! default_new {
     ($($name:ident),+) => { $(impl Default for $name { fn default() -> Self { Self::new() } })+ };
 }
-default_new!(ListTool, ReadTool, WriteTool, EditTool);
+default_new!(ListTool, ReadTool, ViewImageTool, WriteTool, EditTool);
 
 fn text<'a>(args: &'a Value, key: &str) -> &'a str {
     args[key].as_str().unwrap_or_default()
@@ -777,6 +825,18 @@ impl Tool for ReadTool {
         let (root, grants, path) = (root_of(ctx)?, ctx.grants.clone(), text(&args, "path").to_string());
         let range = ReadRange::from_arguments(&args)?;
         blocking(move || read_range(&root, &grants, &path, range)).await
+    }
+}
+
+#[async_trait]
+impl Tool for ViewImageTool {
+    fn spec(&self) -> &ToolSpec {
+        &self.spec
+    }
+
+    async fn call(&self, ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
+        let (root, grants, path) = (root_of(ctx)?, ctx.grants.clone(), text(&args, "path").to_string());
+        blocking(move || view_image(&root, &grants, &path)).await
     }
 }
 
@@ -933,6 +993,29 @@ mod tests {
         let root = list(dir.path(), &grants(), ".").unwrap();
         assert_eq!(root["entries"], json!([{"name": "notes", "kind": "dir", "size": root["entries"][0]["size"]}]));
         assert!(fs::read_dir(dir.path().join("notes")).unwrap().count() == 1, "no temporary file is left behind");
+    }
+
+    #[test]
+    fn an_image_of_the_workspace_is_shown_and_what_is_not_one_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("logo.png"), ranzip_core::sample_png()).unwrap();
+        fs::write(dir.path().join("fake.png"), "<svg onload=alert(1)/>").unwrap();
+        let shown = view_image(dir.path(), &grants(), "logo.png").unwrap();
+        assert_eq!((shown["width"].as_u64(), shown["height"].as_u64()), (Some(1), Some(1)));
+        assert_eq!(shown["$images"][0]["alt"], "logo.png");
+        assert!(message(view_image(dir.path(), &grants(), "fake.png")).contains("cannot be shown"));
+        assert!(message(view_image(dir.path(), &grants(), "../logo.png")).to_lowercase().contains("path"));
+        assert!(message(view_image(dir.path(), &grants(), "missing.png")).contains("no such file"));
+        assert!(view_image(dir.path(), &Grants::none(), "logo.png").is_err(), "reading needs a grant");
+    }
+
+    #[test]
+    fn an_image_larger_than_allowed_is_refused_without_being_read_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut big = ranzip_core::sample_png();
+        big.resize(MAX_IMAGE_BYTES + 10, 0);
+        fs::write(dir.path().join("big.png"), big).unwrap();
+        assert!(message(view_image(dir.path(), &grants(), "big.png")).contains("MB"));
     }
 
     #[test]
