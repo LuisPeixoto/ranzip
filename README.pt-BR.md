@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.24.0 -->
+<!-- ranzip-readme-version: 0.25.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do Ranzip" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -76,6 +76,9 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
   agentes, quem pode usar o quê e o que pode esperar para ser enviado. **Nada o interrompe.** Qualquer comando roda na cópia e no sandbox do sistema operacional, sem rede; os agentes de cima aprovam o que os de baixo precisam, e cada recusa diz o que fazer em vez disso; o que sairia do seu computador (um push, um pull request, uma mensagem) espera numa **caixa de saída**. No fim você vê o que mudou e o que espera, e uma confirmação entrega a branch e envia o que você escolheu, pelo app. Onde o sistema não consegue confinar comandos (o Windows, por ora), eles ainda perguntam.
   Push, pull requests, mensagens, apagar e baixar dependências sempre perguntam. Feche o app e continue depois; no app, com `ranzip work` ou por MCP.
 - **Um sistema novo começa pelos requisitos e telas.** O assistente entrevista você em palavras simples; a equipe escreve [requisitos numerados e telas HTML](docs/requirements-and-screens.md) que você navega numa prévia isolada, que não roda nada. Você muda tudo conversando, e nada é construído até apertar **Iniciar a construção** sobre o que revisou.
+- **Provado, não apenas verde.** Um sistema novo roda dentro do sandbox e é usado em um navegador que não alcança mais nada: cada critério
+  de aceite precisa de uma prova, cada tela que você aprovou é comparada com a construída, uma página quebrada impede a entrega e o código
+  é revisado por um agente que não escreveu nada dele ([qualidade verificada](docs/verification.md)).
 - **No seu idioma.** O app segue o idioma do seu sistema e fala inglês, [Português (Brasil), Español e 简体中文](docs/translating.md), com datas, números e valores escritos como o seu idioma os escreve. As correções de quem fala o idioma como língua nativa são bem-vindas.
 - **Uma base de código, três sistemas.** Núcleo em Rust, shell em Tauri, testado em macOS, Windows e Linux.
 - **Com limites.** Iterações, chamadas de ferramentas, tokens, custo, tempo, tamanho da saída: todo limite é explícito e falha com um motivo claro.
@@ -84,6 +87,7 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
 
 | | |
 |---|---|
+| ![As provas de um trabalho concluído: cada tela aprovada ao lado da construída, e a revisão de quem não escreveu o código](docs/screenshots/work-proofs-light.png) | |
 | ![Um plano do assistente: os passos, os que ainda perguntam e o que só você pode fazer](docs/screenshots/assistant-plan-pt-BR-light.png) | ![O painel do assistente sobre a tela de Execuções, aberto com ⌘J](docs/screenshots/assistant-panel-pt-BR-dark.png) |
 | O assistente propõe; você lê o plano, e o que amplia acessos ou gasta ainda pergunta por conta própria. | ⌘J abre a mesma conversa sobre qualquer tela. |
 
