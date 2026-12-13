@@ -25,6 +25,8 @@ pub const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 const ITEM_TEXT_CAP: usize = 200_000;
 /// The most content items of one result that are passed on. A body can hold hundreds of thousands of empty ones.
 const MAX_ITEMS: usize = 100;
+/// The longest base64 of one image taken from a result: a 5 MB image, as text.
+const MAX_IMAGE_BASE64: usize = 7_000_000;
 /// The most bytes of a result's `structuredContent` that are passed on; the content items carry what the server wrote.
 const MAX_STRUCTURED: usize = 32 * 1024;
 
@@ -127,13 +129,29 @@ fn clip(text: &str) -> String {
     format!("{}… [cut: {} more characters]", &text[..end], text[end..].chars().count())
 }
 
+/// The base64 of an image item, when it is there and not larger than an image may be (the runtime reads it from its bytes, so a
+/// server's word for its kind is not believed).
+fn image_data(raw: &Value) -> Option<&str> {
+    let data = raw.get("data").and_then(Value::as_str)?;
+    (!data.is_empty() && data.len() <= MAX_IMAGE_BASE64).then_some(data)
+}
+
 /// What the model gets of one content item. Pictures and sound are not passed on; the model is told they were there.
 fn item(raw: &Value) -> Value {
     match raw.get("type").and_then(Value::as_str) {
         Some("text") => json!({"type": "text", "text": clip(raw.get("text").and_then(Value::as_str).unwrap_or(""))}),
-        Some(kind @ ("image" | "audio")) => {
+        Some("image") => {
             let bytes = raw.get("data").and_then(Value::as_str).map(str::len).unwrap_or(0);
-            json!({"type": kind, "note": format!("A {kind} ({}, about {} KB) was returned and is not shown to you.", raw.get("mimeType").and_then(Value::as_str).unwrap_or("unknown type"), bytes / 1366)})
+            let mime = raw.get("mimeType").and_then(Value::as_str).unwrap_or("unknown type");
+            if image_data(raw).is_some() {
+                json!({"type": "image", "note": format!("An image ({mime}, about {} KB) was returned: it is shown to you with this result.", bytes / 1366)})
+            } else {
+                json!({"type": "image", "note": format!("An image ({mime}, about {} KB) was returned and is not shown to you: it is too large or has no data.", bytes / 1366)})
+            }
+        }
+        Some("audio") => {
+            let bytes = raw.get("data").and_then(Value::as_str).map(str::len).unwrap_or(0);
+            json!({"type": "audio", "note": format!("A sound ({}, about {} KB) was returned and is not shown to you.", raw.get("mimeType").and_then(Value::as_str).unwrap_or("unknown type"), bytes / 1366)})
         }
         Some("resource_link") => json!({
             "type": "resource_link",
@@ -178,6 +196,18 @@ fn shape(output: CallOutput) -> Result<Value, ToolError> {
         }));
     }
     let mut result = json!({"content": items});
+    // The images go under the key the runtime reads (ADR-0107); it checks each from its bytes and shows them to the model.
+    let pictures: Vec<Value> = output
+        .content
+        .iter()
+        .take(MAX_ITEMS)
+        .filter(|raw| raw.get("type").and_then(Value::as_str) == Some("image"))
+        .filter_map(image_data)
+        .map(|data| json!({"base64": data, "alt": "an image the tool returned"}))
+        .collect();
+    if !pictures.is_empty() {
+        result["$images"] = Value::Array(pictures);
+    }
     if let Some(structured) = output.structured {
         let bytes = structured.to_string().len();
         result["structured"] = if bytes > MAX_STRUCTURED {
@@ -352,13 +382,42 @@ mod tests {
     }
 
     #[test]
-    fn pictures_are_not_passed_on_and_long_text_is_cut_on_a_character_boundary() {
-        let image = item(&json!({"type": "image", "data": "A".repeat(4000), "mimeType": "image/png"}));
-        assert!(image["note"].as_str().unwrap().contains("not shown to you") && image.get("data").is_none());
+    fn long_text_is_cut_on_a_character_boundary_and_sound_is_not_passed_on() {
+        let sound = item(&json!({"type": "audio", "data": "A".repeat(4000), "mimeType": "audio/wav"}));
+        assert!(sound["note"].as_str().unwrap().contains("not shown to you") && sound.get("data").is_none());
         let long = item(&json!({"type": "text", "text": "é".repeat(150_000)}));
         let shown = long["text"].as_str().unwrap();
         assert!(shown.contains("[cut: ") && shown.len() < 300_000);
         assert_eq!(item(&json!({"type": "weird"}))["type"], "weird");
+    }
+
+    #[test]
+    fn an_image_is_passed_on_for_the_runtime_to_check_and_never_stays_in_the_content() {
+        let output = CallOutput {
+            content: vec![
+                json!({"type": "text", "text": "a chart"}),
+                json!({"type": "image", "data": "QUJD", "mimeType": "image/png"}),
+            ],
+            is_error: false,
+            structured: None,
+        };
+        let shaped = shape(output).unwrap();
+        assert_eq!(shaped["$images"][0]["base64"], "QUJD");
+        assert!(!shaped["content"].to_string().contains("QUJD"), "the content holds a note, not the bytes");
+        assert!(shaped["content"][1]["note"].as_str().unwrap().contains("shown to you with this result"));
+    }
+
+    #[test]
+    fn an_image_that_is_too_large_or_empty_is_a_note_and_nothing_else() {
+        let huge = "A".repeat(MAX_IMAGE_BASE64 + 1);
+        for raw in [
+            json!({"type": "image", "data": huge, "mimeType": "image/png"}),
+            json!({"type": "image", "mimeType": "image/png"}),
+        ] {
+            let shaped = shape(CallOutput { content: vec![raw], is_error: false, structured: None }).unwrap();
+            assert!(shaped.get("$images").is_none());
+            assert!(shaped["content"][0]["note"].as_str().unwrap().contains("not shown to you"));
+        }
     }
 
     #[test]
