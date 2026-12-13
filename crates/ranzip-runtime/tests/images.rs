@@ -8,7 +8,8 @@ use async_trait::async_trait;
 use base64::Engine as _;
 use common::*;
 use ranzip_core::{
-    ExecutionState as S, Tool, ToolAnnotations, ToolContext, ToolError, ToolRegistry, ToolSpec, sample_png,
+    ExecutionEngine, ExecutionState as S, Tool, ToolAnnotations, ToolContext, ToolError, ToolRegistry, ToolSpec,
+    sample_png,
 };
 use ranzip_runtime::{Engine, InMemoryToolRegistry, MemoryRepository};
 use ranzip_sim::{ScriptedModel, Turn};
@@ -75,4 +76,47 @@ async fn a_result_with_a_picture_that_is_not_one_still_reaches_the_model_with_th
     let result = model.requests()[1].messages.iter().find(|m| m.tool_call_id.is_some()).cloned().unwrap();
     assert!(result.images.is_empty());
     assert!(result.content.contains("images_refused"), "{}", result.content);
+}
+
+fn picture_attachment(name: &str) -> ranzip_core::Attachment {
+    let image = ranzip_core::Image::read(sample_png()).unwrap();
+    ranzip_core::Attachment {
+        name: name.into(),
+        bytes: image.bytes().len() as u64,
+        image: Some(image.reference(name)),
+        image_data: Some(Arc::new(image.bytes().to_vec())),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn a_picture_the_person_attached_is_kept_and_reaches_the_model_as_untrusted_data() {
+    let model = Arc::new(ScriptedModel::new([Turn::Say("A logo.".into())]));
+    let engine = Engine::builder(Arc::new(MemoryRepository::new()), model.clone()).config(fast_config()).build();
+    let mut new = request("What is in the attached picture?", &[]);
+    new.request.attachments = vec![picture_attachment("logo.png")];
+    let done = run(&engine, new).await;
+    assert_eq!(done.state, S::Completed);
+    let first = &model.requests()[0];
+    let carrying = first.messages.iter().find(|m| !m.images.is_empty()).expect("the picture is in the request");
+    assert_eq!(carrying.provenance, ranzip_core::Provenance::Untrusted);
+    assert!(carrying.content.contains("untrusted=\"true\""), "{}", carrying.content);
+    assert_eq!(first.image_data[&carrying.images[0].hash].as_slice(), sample_png().as_slice());
+    // What the run keeps of the request is the reference, never the bytes.
+    let stored = engine.detail(&ranzip_core::TenantId::local(), done.id).await.unwrap();
+    let kept = &stored.execution.request.attachments[0];
+    assert!(kept.image.is_some() && kept.image_data.is_none());
+}
+
+#[tokio::test]
+async fn a_picture_whose_bytes_are_not_what_its_reference_says_is_refused_before_the_run_exists() {
+    let model = Arc::new(ScriptedModel::new([Turn::Say("never".into())]));
+    let engine = Engine::builder(Arc::new(MemoryRepository::new()), model.clone()).config(fast_config()).build();
+    let mut new = request("Look", &[]);
+    let mut forged = picture_attachment("logo.png");
+    forged.image_data = Some(Arc::new(b"<svg onload=alert(1)/>".to_vec()));
+    new.request.attachments = vec![forged];
+    let refused = engine.submit(new).await.unwrap_err();
+    assert!(refused.to_string().contains("logo.png"), "{refused}");
+    assert!(model.requests().is_empty());
 }

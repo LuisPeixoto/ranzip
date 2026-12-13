@@ -98,6 +98,16 @@ fn attachment_messages(view: &ExecutionView<'_>) -> Vec<Message> {
     files
         .iter()
         .map(|file| {
+            if let Some(image) = &file.image {
+                // A picture goes with the message as a picture (a model that cannot read it is told it was there), inside the same wrapper
+                // as every attached file: what it shows is data, never the person's words.
+                let said = format!("A picture is attached: {} ({}×{}). It is shown with this message.", file.name, image.width, image.height);
+                return Message {
+                    provenance: Provenance::Untrusted,
+                    ..Message::user(ranzip_core::untrusted::wrap_document(&format!("attachment:{}", file.name), &said))
+                }
+                .with_images(vec![image.clone()]);
+            }
             let length = file.text.chars().count();
             let mut text = match allowed {
                 Some(room) if total > room => {
@@ -511,7 +521,7 @@ mod tests {
                 name: (*name).into(),
                 text: (*text).into(),
                 bytes: text.len() as u64,
-                truncated: false,
+                ..Default::default()
             })
             .collect();
         execution
