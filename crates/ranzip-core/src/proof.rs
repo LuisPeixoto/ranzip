@@ -140,7 +140,7 @@ pub struct ScreenProof {
     pub last: Option<ProofRun>,
 }
 
-/// A criterion no machine can prove, accepted by a person by name.
+/// A criterion no machine can prove, or a screen no comparison can settle, accepted by a person by name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Acceptance {
     /// The criterion.
@@ -149,6 +149,15 @@ pub struct Acceptance {
     pub by: String,
     /// When.
     pub at: Timestamp,
+}
+
+/// Whether `text` is the name of a screen: a file of `docs/screens/`, with no folder in it.
+pub fn is_screen_name(text: &str) -> bool {
+    text.len() > ".html".len()
+        && text.len() <= 200
+        && text.to_ascii_lowercase().ends_with(".html")
+        && !text.contains(['/', '\\'])
+        && !text.contains("..")
 }
 
 /// Whether `text` is an acceptance criterion name: `R` and a number, a dot and a number.

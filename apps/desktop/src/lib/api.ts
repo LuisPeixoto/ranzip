@@ -1634,7 +1634,7 @@ export interface ProofsView {
   browser: boolean;
   tip: string | null;
   criteria: { criterion: string; status: ProofStatus; detail: string | null; accepted_by: string | null; images: ProofImage[] }[];
-  screens: { screen: string; status: Exclude<ProofStatus, "accepted">; detail: string | null; images: ProofImage[] }[];
+  screens: { screen: string; status: ProofStatus; detail: string | null; accepted_by: string | null; images: ProofImage[] }[];
 }
 
 export interface Work {

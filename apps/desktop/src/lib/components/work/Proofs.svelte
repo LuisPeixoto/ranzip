@@ -107,10 +107,21 @@
             <div class="flex flex-wrap items-center gap-2">
               <span class="mono min-w-0 flex-1 truncate text-sm" title={oneLine(s.screen)}>{oneLine(s.screen)}</span>
               <Badge tone={look.tone}>{t(look.key)}</Badge>
+              {#if s.accepted_by}<span class="min-w-0 truncate text-xs text-muted">{t("review.proofs.acceptedBy", { who: oneLine(s.accepted_by) })}</span>{/if}
               {#if s.detail || s.images.length > 0}
                 <Button size="sm" variant="ghost" aria-label={t("review.proofs.detailsOf", { name: oneLine(s.screen) })} onclick={() => (open = open === s.screen ? null : s.screen)} aria-expanded={open === s.screen}>{t("review.proofs.details")}</Button>
               {/if}
+              {#if canAccept(s.status) && confirming !== s.screen}
+                <Button size="sm" icon="check" aria-label={t("review.proofs.acceptOf", { criterion: oneLine(s.screen) })} disabled={work.busy || proving} onclick={() => (confirming = s.screen)}>{t("review.proofs.accept")}</Button>
+              {/if}
             </div>
+            {#if confirming === s.screen}
+              <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.proofs.acceptOf", { criterion: oneLine(s.screen) })}>
+                <p class="min-w-0 flex-1 text-sm">{t("review.proofs.confirmAccept", { criterion: oneLine(s.screen) })}</p>
+                <Button size="sm" variant="ghost" onclick={() => (confirming = null)}>{t("common.cancel")}</Button>
+                <Button size="sm" icon="check" disabled={work.busy} onclick={() => { confirming = null; void work.acceptCriterion(item.id, s.screen, t("review.proofs.accepted", { criterion: oneLine(s.screen) })); }}>{t("review.proofs.confirm")}</Button>
+              </div>
+            {/if}
             {#if open === s.screen}
               {#if s.detail}<p class="mt-1.5 text-xs break-words whitespace-pre-wrap text-muted">{visibleText(s.detail)}</p>{/if}
               {#if s.images.length > 0}
