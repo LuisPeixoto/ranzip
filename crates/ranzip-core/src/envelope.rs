@@ -86,6 +86,8 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "work.lesson",
     "work.organise",
     "work.problem",
+    "work.prove",
+    "work.prove_screen",
     APP_START_TOOL,
     "app.logs",
     "app.stop",

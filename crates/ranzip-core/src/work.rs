@@ -1239,6 +1239,12 @@ impl Work {
         if criteria.is_empty() || criteria.len() > 50 || criteria.iter().any(|c| !crate::proof::is_criterion_id(c)) {
             return invalid("A proof names the criteria it proves, such as R1.1 (at most 50).");
         }
+        // The latest proof given for a criterion is its proof: an earlier one that was wrong (or too weak) does not stay in the way, and a
+        // proof left with no criterion goes.
+        for other in self.proofs.iter_mut().filter(|p| p.kind != kind) {
+            other.criteria.retain(|c| !criteria.contains(c));
+        }
+        self.proofs.retain(|p| !p.criteria.is_empty());
         if let Some(at) = self.proofs.iter().position(|p| p.kind == kind) {
             for c in criteria {
                 if !self.proofs[at].criteria.contains(&c) {
@@ -2467,6 +2473,15 @@ mod tests {
         w.record_run(one, passed("tip1"), now).unwrap();
         assert_eq!(w.proof_gaps(&criteria[..2], &[], "tip1"), Vec::<String>::new());
         assert_eq!(w.proof_gaps(&criteria[..2], &[], "tip2").len(), 2, "a later tree needs its own run");
+        // The latest proof given for a criterion is its proof: a wrong one does not stay in the way.
+        let better = crate::proof::ProofKind::Command { program: "ls".into(), args: vec![], cwd: None };
+        let two = w.put_proof(vec!["R1.2".into()], better.clone(), now).unwrap();
+        assert_eq!(w.proofs[two].criteria, ["R1.2"]);
+        assert_eq!(w.proofs[0].criteria, ["R1.1"], "the walk keeps what it still proves");
+        w.put_proof(vec!["R1.1".into()], better, now).unwrap();
+        assert_eq!(w.proofs.len(), 1, "a proof left with no criterion goes");
+        assert_eq!(w.proofs[0].criteria, ["R1.2", "R1.1"]);
+        w.record_run(0, passed("tip1"), now).unwrap();
         // R2.1 can be accepted by a person, by name and only by name.
         assert!(
             w.accept("R2.1 and R2.2", "Ana", now).is_err()

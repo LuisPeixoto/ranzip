@@ -29,6 +29,7 @@ fn invalid<T>(message: impl Into<String>) -> Result<T> {
 
 /// How the application of the work is started, so a proof can start it again by itself.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AppSpec {
     /// The program.
     pub program: String,
@@ -46,6 +47,7 @@ pub struct AppSpec {
 /// One thing a person would do to the page. Controls are named by what a person reads on them, never by a number, which changes from one
 /// look to the next.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ProofStep {
     /// `click`, `check`, `type`, `select` or `press`.
     pub action: String,
@@ -161,6 +163,13 @@ impl ProofKind {
             ProofKind::Command { program, args, .. } => {
                 if program.trim().is_empty() || program.len() > 1_000 || args.len() > 128 {
                     return invalid("A command proof has a program and at most 128 arguments.");
+                }
+                // A program that only says something, or nothing, proves nothing: it exits 0 whatever the system does.
+                let name = program.rsplit(['/', '\\']).next().unwrap_or(program).to_ascii_lowercase();
+                if matches!(name.as_str(), "echo" | "true" | "printf" | "sleep" | "yes" | ":" | "cat" | "date") {
+                    return invalid(format!(
+                        "`{name}` proves nothing, because it succeeds whatever the system does. Run the tests, the build or a check of the system."
+                    ));
                 }
             }
             ProofKind::Browser { path, steps, expect, viewport, app } => {
@@ -357,6 +366,10 @@ mod tests {
         }
         assert!(ProofKind::Command { program: "npm".into(), args: vec!["test".into()], cwd: None }.validate().is_ok());
         assert!(ProofKind::Command { program: " ".into(), args: vec![], cwd: None }.validate().is_err());
+        for trivial in ["echo", "true", "/bin/echo", "printf", "sleep", "ECHO"] {
+            let kind = ProofKind::Command { program: trivial.into(), args: vec!["ok".into()], cwd: None };
+            assert!(kind.validate().unwrap_err().to_string().contains("proves nothing"), "{trivial}");
+        }
         // What is kept reads back the same.
         let kept = serde_json::to_string(&walk(vec![step("click", Some("Save"), None)], vec!["ok"], "/")).unwrap();
         assert!(kept.contains(r#""kind":"browser""#));
