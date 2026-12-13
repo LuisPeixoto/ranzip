@@ -173,6 +173,42 @@ pub fn check_requirements(text: &str) -> Result<Requirements, Vec<String>> {
     if problems.is_empty() { Ok(Requirements { items }) } else { Err(problems) }
 }
 
+/// Every acceptance criterion the requirements name, `R1.1` …, once each and in order: the same reading as [`check_requirements`], so
+/// what is counted there is what has to be proved at hand-over.
+pub fn criteria_ids(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let mut current: Option<u32> = None;
+    let mut in_code = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            in_code = !in_code;
+            continue;
+        }
+        if in_code {
+            continue;
+        }
+        if trimmed.starts_with('#') {
+            if let Some(m) = REQUIREMENT_HEADING.captures(trimmed) {
+                current = m[1].parse().ok().filter(|n| *n > 0);
+            } else if trimmed.starts_with("# ") || trimmed.starts_with("## ") {
+                current = None;
+            }
+            continue;
+        }
+        let Some(n) = current else { continue };
+        for m in CRITERION.captures_iter(line) {
+            if m[1].parse::<u32>().ok() == Some(n) {
+                let id = format!("R{n}.{}", m[2].parse::<u32>().unwrap_or(0));
+                if !found.contains(&id) {
+                    found.push(id);
+                }
+            }
+        }
+    }
+    found
+}
+
 /// Check the plan of the build: there is one, with words in it.
 pub fn check_plan(text: &str) -> Result<(), Vec<String>> {
     if text.split_whitespace().count() < 10 {
@@ -1005,5 +1041,24 @@ Staff sign in with their email.
         std::fs::write(screens.join("big.png"), vec![0u8; (MAX_SCREEN_FILE_BYTES + 1) as usize]).unwrap();
         assert!(preview_file(root, "big.png").unwrap_err().contains("5 MB"));
         assert!(PREVIEW_CSP.contains("script-src 'none'") && PREVIEW_CSP.ends_with("sandbox"));
+    }
+
+    #[test]
+    fn the_criteria_to_prove_are_the_ones_the_requirements_count_once_each_in_order() {
+        let ids = criteria_ids(GOOD);
+        assert_eq!(ids, ["R1.1", "R2.1", "R2.2"]);
+        assert_eq!(ids.len(), check_requirements(GOOD).unwrap().items.values().sum::<usize>());
+        // A criterion of another requirement, one in a code block and one named twice are not extra work.
+        let text = format!("{GOOD}\n## Notes\nR9.9 is only mentioned here.\n");
+        assert_eq!(criteria_ids(&text), ids);
+        let twice = GOOD.replace("- R1.1 Given", "- R1.1 R1.1 Given");
+        assert_eq!(criteria_ids(&twice), ids);
+        let fenced = GOOD.replace(
+            "- R1.1 Given a known email, when they sign in, then they see their bookings.",
+            "```\nR1.1 code\n```",
+        );
+        assert_eq!(criteria_ids(&fenced), ["R2.1", "R2.2"]);
+        assert!(criteria_ids("").is_empty());
+        assert!(criteria_ids("## R0 — none\nR0.1 nothing").is_empty());
     }
 }
