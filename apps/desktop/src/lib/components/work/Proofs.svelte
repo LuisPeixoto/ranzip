@@ -105,9 +105,8 @@
           {@const look = statusLook(s.status)}
           <li class="px-3 py-2">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="mono min-w-0 flex-1 truncate text-sm" title={oneLine(s.screen)}>{oneLine(s.screen)}</span>
+              <span class="mono min-w-0 grow basis-1/3 text-sm break-words">{oneLine(s.screen)}</span>
               <Badge tone={look.tone}>{t(look.key)}</Badge>
-              {#if s.accepted_by}<span class="min-w-0 truncate text-xs text-muted">{t("review.proofs.acceptedBy", { who: oneLine(s.accepted_by) })}</span>{/if}
               {#if s.detail || s.images.length > 0}
                 <Button size="sm" variant="ghost" aria-label={t("review.proofs.detailsOf", { name: oneLine(s.screen) })} onclick={() => (open = open === s.screen ? null : s.screen)} aria-expanded={open === s.screen}>{t("review.proofs.details")}</Button>
               {/if}
@@ -115,6 +114,7 @@
                 <Button size="sm" icon="check" aria-label={t("review.proofs.acceptOf", { criterion: oneLine(s.screen) })} disabled={work.busy || proving} onclick={() => (confirming = s.screen)}>{t("review.proofs.accept")}</Button>
               {/if}
             </div>
+            {#if s.accepted_by}<p class="mt-1 text-xs break-words text-muted">{t("review.proofs.acceptedBy", { who: oneLine(s.accepted_by) })}</p>{/if}
             {#if confirming === s.screen}
               <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.proofs.acceptOf", { criterion: oneLine(s.screen) })}>
                 <p class="min-w-0 flex-1 text-sm">{t("review.proofs.confirmAccept", { criterion: oneLine(s.screen) })}</p>
@@ -126,7 +126,7 @@
               {#if s.detail}<p class="mt-1.5 text-xs break-words whitespace-pre-wrap text-muted">{visibleText(s.detail)}</p>{/if}
               {#if s.images.length > 0}
                 <div class="mt-2 grid grid-cols-1 gap-2 @md:grid-cols-2">
-                  {#each s.images as image, i (`${image.hash}:${i}`)}<ProofPicture work={item.id} {image} caption={oneLine(image.alt) || (i === 0 ? t("review.proofs.built") : t("review.proofs.approved"))} />{/each}
+                  {#each s.images as image, i (`${image.hash}:${i}`)}<ProofPicture work={item.id} {image} caption={image.alt.endsWith("as approved") ? t("review.proofs.approved") : t("review.proofs.built")} />{/each}
                 </div>
               {/if}
             {/if}
@@ -145,7 +145,7 @@
         <li class="px-3 py-2">
           <div class="flex flex-wrap items-center gap-2">
             <Icon name={r.approved ? "check" : "alert"} size={14} />
-            <span class="min-w-0 flex-1 truncate text-sm">{t(r.approved ? "review.reviews.approved" : "review.reviews.changes", { reviewer: oneLine(r.reviewer) })}</span>
+            <span class="min-w-0 grow basis-1/2 text-sm break-words">{t(r.approved ? "review.reviews.approved" : "review.reviews.changes", { reviewer: oneLine(r.reviewer) })}</span>
             {#if !current}<Badge tone="muted">{t("review.reviews.older")}</Badge>{/if}
             <span class="text-xs text-muted tabular-nums">{ago(r.at, now)}</span>
           </div>
