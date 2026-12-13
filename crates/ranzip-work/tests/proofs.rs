@@ -50,6 +50,10 @@ async fn statuses(w: &World, work: &Work, round: usize, tool: &str) -> Vec<ToolC
 
 #[tokio::test]
 async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criterion_has_a_proof_that_holds() {
+    if !ranzip_sandbox::confine::enforced().files {
+        eprintln!("skipped: this system cannot confine a command, so commands ask and are no proof (ADR-0104)");
+        return;
+    }
     let mut turns = vec![
         Turn::call("work.stage_done", json!({})),
         write("docs/requirements.md", REQUIREMENTS),
@@ -138,6 +142,10 @@ async fn a_criterion_no_machine_can_prove_is_accepted_by_a_person_by_name_and_ne
 
 #[tokio::test]
 async fn a_work_that_was_not_approved_with_requirements_keeps_the_old_rule_and_has_no_proofs_to_ask_for() {
+    if !ranzip_sandbox::confine::enforced().files {
+        eprintln!("skipped: this system cannot confine a command, so commands ask and are no proof (ADR-0104)");
+        return;
+    }
     let w = world(the_round_that_works()).await;
     let work = w.service.create(request(&w)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
@@ -320,5 +328,10 @@ async fn an_approved_screen_no_comparison_can_settle_is_accepted_by_a_person_by_
     let view = w.service.proofs_view(work.id).await.unwrap();
     let drawn = view.screens.iter().find(|s| s.screen == "index.html").unwrap();
     assert_eq!((drawn.status, drawn.accepted_by.as_deref()), ("accepted", Some("Luis")));
+    // The team asking to prove it is told it was accepted, and nothing is run or changed.
+    let app = ranzip_core::AppSpec { program: "node".into(), args: vec![], cwd: None, ready_seconds: None };
+    let told = w.service.prove_screen(work.id, "index.html".into(), app, "/".into(), None, vec![]).await.unwrap();
+    assert_eq!(told["accepted_by"], "Luis", "{told}");
+    assert!(w.service.get(work.id).await.unwrap().screen_proofs.is_empty());
     w.service.stop(work.id).await.unwrap();
 }
