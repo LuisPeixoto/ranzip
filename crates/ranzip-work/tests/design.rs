@@ -1,0 +1,327 @@
+//! The stages before the build of a new system (ADR-0105): requirements, screens and the person's review come first; nothing runs and
+//! nothing is written outside `docs/` until the person presses Start, and Start is bound to what they reviewed.
+
+mod common;
+
+use common::*;
+use ranzip_core::{DesignBrief, ExecutionEngine, TenantId, ToolCallStatus, Work, WorkStage, WorkStatus};
+use ranzip_sim::Turn;
+use ranzip_work::{CreateWork, DesignStart};
+use serde_json::json;
+
+const REQUIREMENTS: &str = "# Room bookings\n\n## Users and roles\n\n- Staff book rooms; an admin manages them.\n\n## Data\n\n- Rooms, bookings.\n\n\
+## Rules\n\n- Two bookings of one room never overlap.\n\n## Requirements\n\n## R1 — Book a room\n\n- R1.1 Staff pick a room and a time.\n\
+- R1.2 An overlapping booking is refused with a reason.\n\n## R2 — Manage rooms\n\n- R2.1 The admin adds and removes rooms.\n\n\
+## Out of scope\n\n- Payments.\n";
+const PLAN: &str = "# Plan\n\nBuild the booking list first, then the overlap rule with tests for R1.2, then the room admin screens, and run the tests.\n";
+const INDEX: &str = "| Requirement | Screens |\n| --- | --- |\n| R1 | index.html, book.html |\n| R2 | rooms.html |\n";
+const SCREEN: &str = "<!doctype html><html><head><style>body{font:16px sans-serif}</style></head><body><a href=\"book.html\">Book</a> <a href=\"rooms.html\">Rooms</a></body></html>\n";
+
+fn brief(interface: bool) -> DesignBrief {
+    DesignBrief {
+        summary: "A system to book meeting rooms.".into(),
+        users: vec!["Staff".into()],
+        roles: vec!["Staff book, the admin manages rooms.".into()],
+        data: vec!["Rooms and bookings.".into()],
+        rules: vec!["No overlapping bookings.".into()],
+        out_of_scope: vec!["Payments.".into()],
+        interface,
+    }
+}
+
+fn design_request(w: &World, interface: bool) -> CreateWork {
+    let mut asked = request(w);
+    asked.design = Some(DesignStart {
+        brief: brief(interface),
+        sources: vec![ranzip_core::Attachment {
+            name: "rooms list.txt".into(),
+            text: "Room A, Room B".into(),
+            bytes: 14,
+            truncated: false,
+        }],
+        new_repository: false,
+    });
+    asked
+}
+
+fn write(path: &str, content: &str) -> Turn {
+    Turn::call("workspace.write", json!({"path": path, "content": content}))
+}
+
+/// The round of the requirements, written by the coordinator itself, with what it must not do on the way.
+fn requirements_round() -> Vec<Turn> {
+    vec![
+        Turn::call("exec.run", json!({"program": "echo", "args": ["no"]})),
+        write("src/early.rs", "pub fn early() {}\n"),
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+    ]
+}
+
+fn screens_round() -> Vec<Turn> {
+    vec![
+        write("docs/screens/index.html", SCREEN),
+        write("docs/screens/book.html", SCREEN),
+        write("docs/screens/rooms.html", SCREEN),
+        write("docs/screens/index.md", INDEX),
+        Turn::call("work.stage_done", json!({})),
+    ]
+}
+
+async fn calls(w: &World, work: &Work, round: usize) -> Vec<(String, ToolCallStatus)> {
+    let execution = work.rounds[round].execution.unwrap();
+    let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
+    detail.tool_calls.iter().map(|c| (c.tool.clone(), c.status)).collect()
+}
+
+#[tokio::test]
+async fn a_new_system_goes_through_requirements_and_screens_and_waits_for_start_with_nothing_run_or_written_outside_docs()
+ {
+    let mut turns = requirements_round();
+    turns.push(Turn::Say("The requirements and the plan are written.".into()));
+    turns.extend(screens_round());
+    turns.push(Turn::Say("The screens are drawn.".into()));
+    turns.push(Turn::Hang);
+    let w = world(turns).await;
+    let work = w.service.create(design_request(&w, true)).await.unwrap();
+    assert_eq!(work.stage, WorkStage::Requirements);
+    // The design envelope is in force: nothing to run, nothing to reach, the design limit, and the build's envelope waiting.
+    assert!(work.envelope.commands.is_empty() && work.envelope.hosts.is_empty());
+    assert_eq!(work.envelope.max_cost_micros, 1_000_000);
+    assert_eq!(work.build.as_ref().unwrap().envelope.max_cost_micros, 5_000_000);
+    let copy = w.service.workspace_dir(&work);
+    assert!(std::fs::read_to_string(copy.join("docs/sources/rooms-list.md")).unwrap().contains("Room A"));
+
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    assert_eq!(waiting.stage, WorkStage::AwaitingApproval);
+    let first = calls(&w, &waiting, 0).await;
+    let exec = first.iter().find(|(t, _)| t == "exec.run").map(|(_, s)| *s);
+    assert_ne!(exec, Some(ToolCallStatus::Succeeded), "no command runs before the build: {first:?}");
+    assert!(!copy.join("src/early.rs").exists(), "nothing is written outside docs/ before the build");
+    assert!(first.iter().any(|(t, s)| t == "work.stage_done" && *s == ToolCallStatus::Succeeded), "{first:?}");
+    let review = waiting.review.clone().expect("the review was made from the files");
+    assert!(review.files.iter().any(|f| f.path == "docs/screens/book.html"));
+    // The coordinator is told to wait; no round starts until the person decides.
+    assert!(w.service.start_round(work.id).await.is_err());
+
+    let view = w.service.review(work.id).await.unwrap();
+    assert!(view.current && view.problems.is_empty(), "{:?}", view.problems);
+    assert_eq!(view.index.len(), 2);
+    assert_eq!(view.screens, vec!["book.html", "index.html", "rooms.html"]);
+    w.service.stop(work.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn start_is_refused_for_an_agent_a_stale_hash_or_changed_files_and_then_the_build_runs_on_its_own_envelope() {
+    let mut turns = requirements_round();
+    turns.push(Turn::Say("Written.".into()));
+    turns.extend(screens_round());
+    turns.push(Turn::Say("Drawn.".into()));
+    turns.push(Turn::Hang);
+    let w = world(turns).await;
+    let work = w.service.create(design_request(&w, true)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    let hash = waiting.review.clone().unwrap().hash;
+
+    assert!(w.service.start_build(work.id, &hash, "agent:coder", false).await.is_err(), "an agent does not start");
+    assert!(w.service.start_build(work.id, &hash, "Luis", true).await.is_err(), "nothing starts it by itself");
+    assert!(w.service.start_build(work.id, &"0".repeat(64), "Luis", false).await.is_err(), "a stale hash");
+    // A file changed after the review: the hash the person saw is no longer what the copy holds.
+    let copy = w.service.workspace_dir(&waiting);
+    std::fs::write(copy.join("docs/plan.md"), format!("{PLAN}\nAnd something nobody reviewed.\n")).unwrap();
+    let refused = w.service.start_build(work.id, &hash, "Luis", false).await.unwrap_err();
+    assert!(refused.to_string().contains("look at them again"), "{refused}");
+    std::fs::write(copy.join("docs/plan.md"), PLAN).unwrap();
+
+    let started = w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
+    assert_eq!(started.stage, WorkStage::Building);
+    assert_eq!(started.envelope.max_cost_micros, 5_000_000);
+    assert_eq!(started.envelope.commands, vec![vec!["echo".to_string()]]);
+    assert_eq!(started.design_rounds, 2);
+    assert_eq!(started.extensions.len(), 1, "the change of envelope is on record");
+    assert!(started.criteria.iter().any(|c| c.contains("docs/requirements.md")));
+    assert_eq!(started.status, WorkStatus::Running);
+    w.service.stop(work.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_change_the_person_asks_for_goes_back_to_the_documents_and_makes_a_new_hash() {
+    let mut turns = requirements_round();
+    turns.push(Turn::Say("Written.".into()));
+    turns.extend(screens_round());
+    turns.push(Turn::Say("Drawn.".into()));
+    turns.push(write("docs/plan.md", &format!("{PLAN}\nThe admin screen comes first, as asked.\n")));
+    turns.push(Turn::call("work.stage_done", json!({})));
+    turns.push(Turn::Say("Changed the plan.".into()));
+    turns.push(Turn::Hang);
+    let w = world(turns).await;
+    let work = w.service.create(design_request(&w, true)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let first = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    let old = first.review.clone().unwrap().hash;
+
+    assert!(w.service.revise(work.id, "Put the admin screen first.", "agent:coder").await.is_err());
+    w.service.revise(work.id, "Put the admin screen first.", "Luis").await.unwrap();
+    let again = until(&w.service, work.id, |x| {
+        x.status == WorkStatus::WaitingYou && x.stage == WorkStage::AwaitingApproval && x.rounds.len() == 3
+    })
+    .await;
+    let new = again.review.clone().unwrap().hash;
+    assert_ne!(old, new, "the review names what the copy holds now");
+    let prompt = w.engine.get(&TenantId::local(), again.rounds[2].execution.unwrap()).await.unwrap().request.prompt;
+    assert!(prompt.contains("Put the admin screen first."), "{prompt}");
+    assert!(w.service.start_build(work.id, &old, "Luis", false).await.is_err(), "the old hash is refused");
+    w.service.start_build(work.id, &new, "Luis", false).await.unwrap();
+    w.service.stop(work.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_system_without_screens_skips_the_screens_and_a_stage_with_missing_documents_is_refused() {
+    let w = world(vec![
+        Turn::call("work.stage_done", json!({})),
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+        Turn::Hang,
+    ])
+    .await;
+    let work = w.service.create(design_request(&w, false)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    assert_eq!(waiting.stage, WorkStage::AwaitingApproval);
+    let done: Vec<_> =
+        calls(&w, &waiting, 0).await.into_iter().filter(|(t, _)| t == "work.stage_done").map(|(_, s)| s).collect();
+    assert_eq!(done.len(), 2);
+    assert_ne!(done[0], ToolCallStatus::Succeeded, "the first call came before any document");
+    assert_eq!(done[1], ToolCallStatus::Succeeded);
+    assert!(waiting.review.unwrap().files.iter().all(|f| !f.path.starts_with("docs/screens/")));
+    w.service.stop(work.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_coordinator_is_given_neither_commands_nor_deliver_before_the_build_and_no_stage_done_after() {
+    let w = world(vec![Turn::Hang]).await;
+    let work = w.service.create(design_request(&w, true)).await.unwrap();
+    let tools = ranzip_work::coordinator::tool_ids(&work);
+    assert!(tools.contains(&"work.stage_done") && !tools.contains(&"work.deliver"), "{tools:?}");
+    assert!(!tools.iter().any(|t| t.starts_with("exec.") || t.starts_with("web.")), "{tools:?}");
+    let grants = ranzip_work::coordinator::grants(&work).unwrap();
+    use ranzip_core::{Action, Permission};
+    assert!(grants.allows(&Permission::new(Action::Write, "workspace:docs/requirements.md")));
+    for refused in [
+        Permission::use_tool("exec.run"),
+        Permission::new(Action::Execute, "exec:workspace"),
+        Permission::new(Action::Write, "workspace:src/main.rs"),
+        Permission::new(Action::Network, "example.com"),
+    ] {
+        assert!(!grants.allows(&refused), "{refused:?}");
+    }
+    // An edited record that gives a design round more still gives the round nothing more.
+    let mut wider = work.clone();
+    wider.envelope.access.push("exec:workspace".into());
+    wider.envelope.commands.push(vec!["cargo".into()]);
+    wider.envelope.hosts.push("example.com".into());
+    let envelope = ranzip_work::coordinator::round_envelope(&wider);
+    assert!(envelope.commands.is_empty() && envelope.hosts.is_empty());
+    assert!(!envelope.access.iter().any(|a| a.starts_with("exec:")));
+
+    let plain = w.service.create(request(&w)).await.unwrap();
+    let tools = ranzip_work::coordinator::tool_ids(&plain);
+    assert!(!tools.contains(&"work.stage_done") && tools.contains(&"work.deliver"));
+}
+
+#[tokio::test]
+async fn the_design_limit_comes_from_the_settings_and_a_build_envelope_over_the_ceiling_is_refused_at_start() {
+    let w = world(vec![Turn::Hang]).await;
+    let cell = ranzip_core::SettingsCell::new(ranzip_core::AppSettings {
+        design: ranzip_core::DesignSettings { max_cost_micros: 250_000 },
+        ..Default::default()
+    });
+    w.service.set_app_settings(Some(cell));
+    let work = w.service.create(design_request(&w, true)).await.unwrap();
+    assert_eq!(work.envelope.max_cost_micros, 250_000);
+}
+
+#[tokio::test]
+async fn the_design_stages_spend_within_the_ceiling_whatever_the_setting_says() {
+    let w = world(vec![Turn::Hang]).await;
+    let mut ceiling = ranzip_core::Allowance::proposed_for(&envelope());
+    ceiling.max_cost_micros = 100_000;
+    ceiling.max_rounds = 3;
+    let cell =
+        ranzip_core::SettingsCell::new(ranzip_core::AppSettings { allowance: Some(ceiling), ..Default::default() });
+    w.service.set_app_settings(Some(cell));
+    let mut asked = design_request(&w, true);
+    asked.envelope.max_cost_micros = 50_000;
+    asked.envelope.max_rounds = 2;
+    let work = w.service.create(asked).await.unwrap();
+    assert_eq!(work.envelope.max_cost_micros, 100_000, "the default of US$ 1.00 is held to the ceiling");
+    assert!(work.envelope.max_rounds <= 3);
+}
+
+#[tokio::test]
+async fn a_new_project_that_cannot_be_made_leaves_no_folder_and_no_repository_behind() {
+    let w = world(vec![Turn::Hang]).await;
+    let base = tempfile::tempdir().unwrap();
+    let fresh = base.path().join("fresh");
+    let empty = base.path().join("empty");
+    std::fs::create_dir(&empty).unwrap();
+    for folder in [&fresh, &empty] {
+        let mut asked = design_request(&w, true);
+        asked.repository = Some(folder.clone());
+        asked.design.as_mut().unwrap().new_repository = true;
+        // Refused after the folder was made: a work with no title.
+        asked.title = " ".into();
+        assert!(w.service.create(asked).await.is_err());
+    }
+    assert!(!fresh.exists(), "a folder made for the work goes");
+    assert!(empty.is_dir() && !empty.join(".git").exists(), "a folder that was there stays, without the repository");
+
+    let mut asked = design_request(&w, true);
+    asked.repository = Some(fresh.clone());
+    asked.design.as_mut().unwrap().new_repository = true;
+    let work = w.service.create(asked).await.unwrap();
+    assert!(fresh.join(".git").is_dir());
+    assert_eq!(work.stage, WorkStage::Requirements);
+}
+
+#[tokio::test]
+async fn a_person_cannot_deliver_or_send_anything_before_the_build_starts() {
+    let w = world(vec![Turn::Hang]).await;
+    let work = w.service.create(design_request(&w, true)).await.unwrap();
+    let refused = w.service.deliver_branch(work.id).await.unwrap_err().to_string();
+    assert!(refused.contains("not started its build"), "{refused}");
+    let refused = w.service.release(work.id, Vec::new(), "Luis").await.unwrap_err().to_string();
+    assert!(refused.contains("not started its build"), "{refused}");
+}
+
+/// Software is handed over only with a check that passed, so a work that may run no command would do its job and then wait for ever.
+/// The real run of Phase 24 found it: a one-word fix was made, and could never be handed over. It is refused before it is made, for a
+/// work as for the build of a new system; work that is not software needs no command.
+#[tokio::test]
+async fn software_that_may_run_no_command_is_refused_before_it_is_made_because_it_could_never_be_handed_over() {
+    let w = world(vec![Turn::Hang]).await;
+    let without = |asked: &mut CreateWork| asked.envelope.access.retain(|a| !a.starts_with("exec:"));
+    for mut asked in [request(&w), design_request(&w, true)] {
+        without(&mut asked);
+        let refused = w.service.create(asked).await.unwrap_err().to_string();
+        assert!(refused.contains("Software is handed over only with a check that passed"), "{refused}");
+    }
+    let mut fetching = request(&w);
+    without(&mut fetching);
+    fetching.envelope.access.push("exec:fetch".into());
+    assert!(w.service.create(fetching).await.is_err(), "fetching runs no check of the work");
+    let mut notes = request(&w);
+    without(&mut notes);
+    notes.kind = ranzip_core::WorkKind::Other;
+    w.service.create(notes).await.expect("work that is not software needs no command");
+    assert_eq!(
+        w.service.list(&ranzip_core::WorkFilter::default()).await.unwrap().len(),
+        1,
+        "nothing was made for the refusals"
+    );
+}
