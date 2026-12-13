@@ -206,9 +206,11 @@ fn apply(mut current: AppSettings, args: &SettingsSetArgs) -> Result<AppSettings
             current.assistant.max_cost_micros =
                 if is_off(value) { None } else { Some(parse_usd(value).map_err(CliError)?) };
         }
+        // The most the requirements and screens of one new system may spend before its build (ADR-0105). It is always limited.
+        "design.max_cost" => current.design.max_cost_micros = parse_usd(value).map_err(CliError)?,
         other => {
             return Err(CliError(format!(
-                "There is no setting “{other}”. The keys are context.summaries, retention.days, retention.mode, telemetry.endpoint, telemetry.header, knowledge.ocr, assistant.model, assistant.max_steps and assistant.max_cost."
+                "There is no setting “{other}”. The keys are context.summaries, retention.days, retention.mode, telemetry.endpoint, telemetry.header, knowledge.ocr, assistant.model, assistant.max_steps, assistant.max_cost and design.max_cost."
             )));
         }
     }
@@ -248,6 +250,7 @@ fn lines(settings: &AppSettings) -> Vec<(&'static str, String)> {
                 .max_cost_micros
                 .map_or_else(|| "off".to_string(), |micros| format!("${:.2}", micros as f64 / 1_000_000.0)),
         ),
+        ("design.max_cost", format!("${:.2}", settings.design.max_cost_micros as f64 / 1_000_000.0)),
     ]
 }
 
@@ -280,10 +283,18 @@ mod tests {
         assert_eq!(assistant("assistant.max_cost", "off").max_cost_micros, None);
         let shown = lines(&apply(start.clone(), &set("assistant.max_cost", "$2")).unwrap());
         assert!(shown.contains(&("assistant.max_cost", "$2.00".to_string())), "{shown:?}");
+        assert!(
+            lines(&start).contains(&("design.max_cost", "$1.00".to_string())),
+            "the default limit of requirements and screens"
+        );
+        assert_eq!(apply(start.clone(), &set("design.max_cost", "2.50")).unwrap().design.max_cost_micros, 2_500_000);
         for (key, value) in [
             ("assistant.max_steps", "0"),
             ("assistant.max_steps", "many"),
             ("assistant.max_cost", "-1"),
+            ("design.max_cost", "off"),
+            ("design.max_cost", "0"),
+            ("design.max_cost", "51"),
             ("retention.days", "0"),
             ("retention.days", "soon"),
             ("retention.mode", "shred"),

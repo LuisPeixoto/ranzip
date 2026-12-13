@@ -134,7 +134,11 @@ pub fn event_line(event: &ExecutionEvent) -> String {
         }
         EventKind::ToolStarted => format!("{} (attempt {})", text(p, "tool"), count(p, "attempt")),
         EventKind::ToolCompleted => format!("{} in {} ms", text(p, "tool"), count(p, "duration_ms")),
-        EventKind::ToolFailed => format!("{}: {}", text(p, "tool"), shorten(&text(p, "error"), 120)),
+        // A call the runtime refused before it ran (its arguments, a replay) says why in `reason`, one that failed in `error`.
+        EventKind::ToolFailed => {
+            let why = if text(p, "error").is_empty() { text(p, "reason") } else { text(p, "error") };
+            format!("{}: {}", text(p, "tool"), shorten(&why, 120))
+        }
         EventKind::ToolDenied => {
             format!("{}: {} (by {})", text(p, "tool"), shorten(&text(p, "reason"), 120), text(p, "by"))
         }
