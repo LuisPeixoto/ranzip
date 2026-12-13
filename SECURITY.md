@@ -66,6 +66,16 @@ These notes grow with each feature that handles data, files, network or permissi
   hold a secret is refused, never kept. A ceiling a person sets once bounds every envelope and only a person changes it. An agent above may give an agent below an access it holds (by rule, recorded, never to itself, never outside the
   envelope or the copy, never a send or `exec:fetch`), and the engine refuses any outside answer that signs as an agent. Undoing a delivery removes the new branch only while it is still the delivered commit. A command can still read what the copy
   holds, a secret committed there included; the network being off is what keeps it from leaving.
+- **No code before the person approves what will be built** ([ADR-0105](docs/adr/0105-requirements-and-screens-before-code.md), with its security review). A new system's rounds before
+  the build run on an envelope Ranzip writes (read, write under `docs/` only, no command, host or outbox, a cost limit from the settings), and the round is cut down to that from the stage in
+  the record whatever the record's envelope says, so an edited record cannot widen it; `work.deliver` is not offered. Start is called only by a person (the app or a terminal; never an agent,
+  a model, an automatic decision, a plan step or MCP), bound to the SHA-256 of every reviewed file, the proposed build envelope and the criteria, recomputed from the copy at that moment; the
+  proposed envelope is held to the ceiling. Files a person attaches are copied as text into `docs/sources/` under safe names. A new project folder must not exist or be empty and is made with
+  `git init --template=` (no hooks).
+- **The preview of screens runs nothing** ([ADR-0106](docs/adr/0106-an-isolated-preview-of-the-screens.md)). The app serves `ranzip-preview:` only from `docs/screens/` of the work's copy:
+  every part of the path is a plain name with no link, `..` or hidden part, only page, style, image and Markdown types, at most 5 MB, each page checked again as it is served; every answer
+  carries a CSP with `script-src 'none'`, `default-src 'none'` and `sandbox`, and the frame has an empty `sandbox` attribute, so a screen cannot run a script, reach the network, submit a form or
+  touch the app's origin and its commands.
 - **A drafted agent is built by the code, not by the model** ([ADR-0087](docs/adr/0087-drafting-an-agent.md)): from a closed list
   that can read, run sandboxed Python, use MCP servers that are on and reach websites the person named; never trusted, never a write.
   The description leaves for the chosen model after redaction, and nothing is saved until a person creates the agent.
