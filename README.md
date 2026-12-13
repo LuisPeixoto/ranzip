@@ -74,6 +74,9 @@ everything. It is not tied to one model or provider, and the core does not know 
 - **Hand over a goal; check what comes back.** [Work](docs/work.md) is done by agents in rounds, on a copy of your repository, inside an envelope you approve once: money, time, agents, who may use what, and what may wait to be sent. **Nothing interrupts it.** Any command runs in the copy and the operating system's sandbox with the network off,
   agents above approve what the ones below need, and every refusal says what to do instead; what would leave your computer (a push, a pull request, a message) waits in an **outbox**. At the end you see what changed and what waits, and one confirmation
   delivers the branch and sends what you chose, from the app. Where the system cannot confine commands (Windows today) they still ask. Close the app and continue later; from the app, `ranzip work` or over MCP.
+- **Proved, not just green.** A new system is run inside the sandbox and used in a browser that reaches nothing else: every
+  acceptance criterion needs a proof, every screen you approved is compared with the built one, a broken page stops the hand-over, and
+  the code is reviewed by an agent that wrote none of it ([verified quality](docs/verification.md)).
 - **In your language.** The app follows your system's language and speaks English, [Português (Brasil), Español and 简体中文](docs/translating.md), with dates, numbers and money written the way your language writes them. A native speaker's corrections are welcome.
 - **One code base, three systems.** Rust core, Tauri shell, tested on macOS, Windows and Linux.
 - **Bounded.** Iterations, tool calls, tokens, cost, time, output size: every limit is explicit and fails with a clear reason.
@@ -83,6 +86,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 | | |
 |---|---|
 | ![A plan from the assistant: steps in order, the ones that ask again, what only you can do, and Approve plan](docs/screenshots/assistant-plan-dark.png) | ![A plan the platform applied: every step done, with the fingerprint of what was approved](docs/screenshots/assistant-done-light.png) |
+| ![The proofs of a finished work: each approved screen beside the built one, and the review by an agent that wrote none of it](docs/screenshots/work-proofs-light.png) | |
 | The assistant proposes; you read the plan, and steps that widen access or spend still ask you on their own. | An approved plan, applied step by step. |
 
 | | |
