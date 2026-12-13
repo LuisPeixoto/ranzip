@@ -7,9 +7,11 @@
 
 pub mod cdp;
 pub mod chrome;
+pub mod proof;
 pub mod session;
 mod tools;
 
 pub use chrome::find_chrome;
+pub use proof::{ScreenOutcome, WalkOutcome, run_screen, run_walk};
 pub use session::{Browser, Launch, PageReport, Viewport, allowed_request, app_url};
 pub use tools::{Sessions, browser_tools, sessions, stop_all, stop_under};
