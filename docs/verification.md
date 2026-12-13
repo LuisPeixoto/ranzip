@@ -42,6 +42,8 @@ Ranzip runs every proof itself and keeps the result; the coordinator cannot writ
 being handed over, and the hand-over is refused with the list when one fails, is missing, or was only proved on an older tree. Delivering the
 branch checks once more that the proofs held on that commit.
 
+A screen the comparison cannot settle (the approved drawing holds something the product must not have) is accepted the same way, by its file name; a page that is broken still stops the hand-over.
+
 A criterion no machine can prove is **accepted by a person, by name** (the Review's *Accept*, or `ranzip work proofs <ID> --accept R3.2` at a
 terminal). It is kept with who and when.
 

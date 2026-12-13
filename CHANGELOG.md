@@ -24,6 +24,7 @@ For an upgrade: **the database schema goes from 30 to 31** (a table of images; a
 
 ### Fixed
 
+- A person can accept an approved screen by its file name when the comparison cannot settle it; a broken page still stops the hand-over. The team and the reviewer are told not to make the product show things only so that a check passes.
 - A screen proof can do steps before comparing, so an approved screen that shows an error or a confirmation can be found in the built system.
 - A screen index written as a list is now answered with the table it has to be, with an example, instead of "R1 is not in the index" with R1 in plain sight.
 
