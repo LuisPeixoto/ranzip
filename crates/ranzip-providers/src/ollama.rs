@@ -173,7 +173,11 @@ pub fn build_request(request: &ModelRequest, num_ctx: u64) -> (Value, ToolNameMa
     let mut system: Vec<String> = Vec::new();
     let mut messages: Vec<Value> = Vec::new();
     let mut call_names: HashMap<ToolCallId, String> = HashMap::new();
+    let mut behind: Vec<Value> = Vec::new();
     for message in &request.messages {
+        if message.role != Role::Tool {
+            messages.append(&mut behind);
+        }
         match message.role {
             Role::System => {
                 if !message.content.trim().is_empty() {
@@ -181,8 +185,14 @@ pub fn build_request(request: &ModelRequest, num_ctx: u64) -> (Value, ToolNameMa
                 }
             }
             Role::User => {
-                if !message.content.trim().is_empty() {
-                    messages.push(json!({"role": "user", "content": message.content}));
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                if !text.trim().is_empty() || !ready.is_empty() {
+                    let mut item = json!({"role": "user", "content": text});
+                    if !ready.is_empty() {
+                        item["images"] = json!(ready.iter().map(|(_, wire)| wire.base64.clone()).collect::<Vec<_>>());
+                    }
+                    messages.push(item);
                 }
             }
             Role::Assistant => {
@@ -206,10 +216,22 @@ pub fn build_request(request: &ModelRequest, num_ctx: u64) -> (Value, ToolNameMa
             }
             Role::Tool => {
                 let name = message.tool_call_id.as_ref().and_then(|id| call_names.get(id)).cloned().unwrap_or_default();
-                messages.push(json!({"role": "tool", "tool_name": name, "content": message.content}));
+                // A tool message holds text: the images a tool returned follow the tool messages, in a message of the user's.
+                let (ready, notes) = crate::images::wire(request, message);
+                messages.push(
+                    json!({"role": "tool", "tool_name": name, "content": crate::images::text_with(message, &notes)}),
+                );
+                if !ready.is_empty() {
+                    behind.push(json!({
+                        "role": "user",
+                        "content": format!("Images returned by the tool {name}:"),
+                        "images": ready.iter().map(|(_, wire)| wire.base64.clone()).collect::<Vec<_>>(),
+                    }));
+                }
             }
         }
     }
+    messages.append(&mut behind);
     if let Some(schema) = &request.response_schema {
         system.push(schema_instruction(schema));
     }

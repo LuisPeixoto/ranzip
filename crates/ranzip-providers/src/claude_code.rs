@@ -80,15 +80,19 @@ pub fn render(request: &ModelRequest) -> (String, String) {
     let mut system: Vec<String> = Vec::new();
     let mut turns: Vec<String> = Vec::new();
     for message in &request.messages {
-        if message.content.trim().is_empty() {
+        // Claude Code is given text only: each image is told as a note.
+        let notes: Vec<String> =
+            message.images.iter().map(|image| image.note("this way of reaching the model takes text only")).collect();
+        let content = crate::images::text_with(message, &notes);
+        if content.trim().is_empty() {
             continue;
         }
         match message.role {
-            Role::System => system.push(message.content.clone()),
-            Role::User => turns.push(format!("User: {}", message.content)),
-            Role::Assistant => turns.push(format!("Assistant: {}", message.content)),
+            Role::System => system.push(content),
+            Role::User => turns.push(format!("User: {content}")),
+            Role::Assistant => turns.push(format!("Assistant: {content}")),
             // No tools run here, so a tool's result can only be what an earlier turn left in the conversation.
-            Role::Tool => turns.push(format!("Result of a tool: {}", message.content)),
+            Role::Tool => turns.push(format!("Result of a tool: {content}")),
         }
     }
     if let Some(schema) = &request.response_schema {
