@@ -1,0 +1,21 @@
+{
+  "name": "numbers-the-criteria",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Summary of the interview: a small clinic wants patients to book appointments online; receptionists confirm them; doctors see their day. Write the requirements.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "R1\\.1"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)out of scope"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)users and roles|roles"
+    }
+  ]
+}

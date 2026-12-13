@@ -10,10 +10,10 @@ use ranzip_core::access::compile_access;
 use ranzip_core::{AgentPermissions, EvalCase, PermissionLevel, Timestamp};
 
 #[test]
-fn there_are_seventeen_starters_with_distinct_ids_grouped_by_kind_of_work() {
+fn there_are_nineteen_starters_with_distinct_ids_grouped_by_kind_of_work() {
     let ids: Vec<&str> = all().iter().map(|s| s.id).collect();
-    assert_eq!(ids.len(), 17);
-    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 17);
+    assert_eq!(ids.len(), 19);
+    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 19);
     assert!(get("writer").is_some() && get("nope").is_none());
     // Grouped: the categories appear in their order, each in one block, and none is empty.
     let mut blocks: Vec<Category> = all().iter().map(|s| s.category).collect();

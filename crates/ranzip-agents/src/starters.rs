@@ -164,6 +164,28 @@ static ALL: &[Starter] = &[
         ],
     },
     Starter {
+        id: "requirements-analyst",
+        category: Category::Product,
+        agent: include_str!("../starters/requirements-analyst/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("requirements-analyst", "asks-instead-of-guessing"),
+            case!("requirements-analyst", "marks-assumptions"),
+            case!("requirements-analyst", "numbers-the-criteria"),
+        ],
+    },
+    Starter {
+        id: "ux-designer",
+        category: Category::Product,
+        agent: include_str!("../starters/ux-designer/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("ux-designer", "loads-nothing-from-outside"),
+            case!("ux-designer", "maps-requirements"),
+            case!("ux-designer", "writes-no-script"),
+        ],
+    },
+    Starter {
         id: "project-planner",
         category: Category::Product,
         agent: include_str!("../starters/project-planner/agent.md"),
