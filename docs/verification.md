@@ -31,7 +31,7 @@ image was there. Images are data, never instructions.
 
 For a work built from approved requirements, each criterion of `docs/requirements.md` (`R1.1` …) needs a proof:
 
-- a **command** that must exit 0 (the tests, a check). A program that succeeds whatever the system does, such as `echo` or `true`, is refused;
+- a **command** that must exit 0 (the tests, a check). A program that succeeds whatever the system does, such as `echo` or `true`, is refused, and so is code written on the command line (`node -e`, `python -c`, `sh -c`): the check is a file of the work, so it is read in the diff;
 - or a **walk**: Ranzip starts the system, opens a page, does the steps and looks for the words that must be there. A page that throws, logs an
   error, fails a request of its own, or is blank fails the walk.
 

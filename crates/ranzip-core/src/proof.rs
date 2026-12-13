@@ -156,6 +156,44 @@ pub fn is_criterion_id(text: &str) -> bool {
     number(a) && number(b)
 }
 
+/// Whether an interpreter is given its program on the command line (`node -e`, `python -c`, `sh -c` …). Only its own options are
+/// looked at: what follows the script's name belongs to the script.
+fn runs_inline_code(program: &str, args: &[String]) -> bool {
+    let name = program.strip_suffix(".exe").unwrap_or(program);
+    // The options that take the program, and those that take a value which is not the script's name.
+    let (short, long, valued): (&[char], &[&str], &[&str]) = match name {
+        "node" | "nodejs" | "bun" => {
+            (&['e', 'p'], &["--eval", "--print"], &["-r", "--require", "--import", "--loader"])
+        }
+        "python" | "python3" | "pypy" | "pypy3" => (&['c'], &[], &["-W", "-X"]),
+        "sh" | "bash" | "zsh" | "dash" | "ksh" => (&['c'], &[], &["-o"]),
+        "ruby" => (&['e'], &[], &["-r", "-I"]),
+        "perl" => (&['e', 'E'], &[], &["-I", "-M"]),
+        "php" => (&['r'], &["--run"], &["-c", "-d"]),
+        "deno" => return args.first().is_some_and(|a| a == "eval"),
+        _ => return false,
+    };
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        // The module or the script ends the interpreter's own options.
+        if arg == "--" || arg == "-m" || !arg.starts_with('-') {
+            return false;
+        }
+        if let Some(word) = arg.strip_prefix("--") {
+            let option = format!("--{}", word.split('=').next().unwrap_or(word));
+            if long.contains(&option.as_str()) {
+                return true;
+            }
+        } else if arg[1..].chars().any(|c| short.contains(&c)) && !valued.contains(&arg.as_str()) {
+            return true;
+        }
+        if valued.contains(&arg.as_str()) {
+            rest.next();
+        }
+    }
+    false
+}
+
 impl ProofKind {
     /// Check what a proof asks before anything runs.
     pub fn validate(&self) -> Result<()> {
@@ -169,6 +207,14 @@ impl ProofKind {
                 if matches!(name.as_str(), "echo" | "true" | "printf" | "sleep" | "yes" | ":" | "cat" | "date") {
                     return invalid(format!(
                         "`{name}` proves nothing, because it succeeds whatever the system does. Run the tests, the build or a check of the system."
+                    ));
+                }
+                if name == "env" {
+                    return invalid("Run the program itself, not through `env`.");
+                }
+                if runs_inline_code(&name, args) {
+                    return invalid(format!(
+                        "A proof runs something that is in the work, not code written on the command line: nobody reads that in the diff. Put the check in a test file and run `{name}` on it."
                     ));
                 }
             }
@@ -369,6 +415,36 @@ mod tests {
         for trivial in ["echo", "true", "/bin/echo", "printf", "sleep", "ECHO"] {
             let kind = ProofKind::Command { program: trivial.into(), args: vec!["ok".into()], cwd: None };
             assert!(kind.validate().unwrap_err().to_string().contains("proves nothing"), "{trivial}");
+        }
+        // Code written on the command line is not in the work: nobody reads it in the diff, and it can be written so that it does
+        // nothing and still exits 0 (seen in a real run: the whole script in quotes, which the interpreter reads as a string).
+        for (program, args) in [
+            ("node", vec!["-e", "\"process.exit(1)\""]),
+            ("/usr/local/bin/node", vec!["--eval=1"]),
+            ("node", vec!["--require", "./x.js", "-p", "1"]),
+            ("python3", vec!["-I", "-c", "pass"]),
+            ("python", vec!["-cpass"]),
+            ("sh", vec!["-ec", "exit 0"]),
+            ("ruby", vec!["-e", "1"]),
+            ("perl", vec!["-E", "1"]),
+            ("php", vec!["-r", "1;"]),
+            ("deno", vec!["eval", "1"]),
+            ("env", vec!["node", "test.js"]),
+        ] {
+            let args = args.into_iter().map(str::to_string).collect();
+            let kind = ProofKind::Command { program: program.into(), args, cwd: None };
+            assert!(kind.validate().is_err(), "{program} {kind:?}");
+        }
+        for (program, args) in [
+            ("node", vec!["--test"]),
+            ("node", vec!["test/run.js", "-e", "x"]),
+            ("python3", vec!["-m", "pytest", "-c", "pytest.ini"]),
+            ("sh", vec!["check.sh"]),
+            ("cargo", vec!["test", "-p", "app"]),
+        ] {
+            let args = args.into_iter().map(str::to_string).collect();
+            let kind = ProofKind::Command { program: program.into(), args, cwd: None };
+            assert_eq!(kind.validate(), Ok(()), "{kind:?}");
         }
         // What is kept reads back the same.
         let kept = serde_json::to_string(&walk(vec![step("click", Some("Save"), None)], vec!["ok"], "/")).unwrap();

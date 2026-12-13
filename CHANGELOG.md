@@ -20,7 +20,7 @@ For an upgrade: **the database schema goes from 30 to 31** (a table of images; a
 
 ### Changed
 
-- A `command` proof that cannot fail (`echo`, `true` …) is refused. Delivering the branch checks that the proofs held on the commit being delivered.
+- A `command` proof that cannot fail (`echo`, `true` …) or that is code written on the command line (`node -e`, `sh -c` …) is refused. Delivering the branch checks that the proofs held on the commit being delivered.
 
 ### Fixed
 
