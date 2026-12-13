@@ -13,6 +13,7 @@ use crate::error::Result;
 use crate::event::{ExecutionEvent, NewEvent};
 use crate::execution::Execution;
 use crate::ids::{ApprovalId, ConversationId, ExecutionId, TenantId, ToolCallId};
+use crate::image::StoredImage;
 use crate::message::{Message, ToolCallRequest};
 use crate::state::ExecutionState;
 use crate::time::Timestamp;
@@ -273,4 +274,16 @@ pub trait ExecutionRepository: Send + Sync {
     /// Drop every lease, whoever holds it. Only for a host that knows no other process uses this store (it holds the
     /// data folder's lock), at start-up, when the leases left over belong to processes that are gone.
     async fn release_all_leases(&self) -> Result<u64>;
+
+    /// Keep an image by the hash of its bytes (ADR-0107). Kept again, it counts from now. A store that keeps none says so.
+    async fn put_image(&self, tenant: &TenantId, image: StoredImage, now: Timestamp) -> Result<()> {
+        let _ = (tenant, image, now);
+        Err(crate::error::Error::Storage("This store does not keep images.".into()))
+    }
+
+    /// An image kept earlier, or `None` when it is gone (images are kept for a limited time and a limited size).
+    async fn image(&self, tenant: &TenantId, hash: &str) -> Result<Option<StoredImage>> {
+        let _ = (tenant, hash);
+        Ok(None)
+    }
 }

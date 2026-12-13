@@ -9,12 +9,17 @@ use parking_lot::Mutex;
 use ranzip_core::{
     AgentId, Approval, ApprovalId, Checkpoint, Commit, Committed, CreateOutcome, EVENT_SCHEMA_VERSION, Error,
     Execution, ExecutionEvent, ExecutionId, ExecutionRepository, ExecutionState, ListFilter, NewEvent, Result,
-    RunSample, ScratchStore, TenantId, Timestamp, ToolCallRecord, TreeNote, check_note_write,
+    RunSample, ScratchStore, StoredImage, TenantId, Timestamp, ToolCallRecord, TreeNote, check_note_write,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params, params_from_iter};
 use serde_json::Value;
 
 use crate::schema;
+
+/// How long an image is kept after it was last used: six months.
+const IMAGE_KEPT_MS: i64 = 180 * 24 * 3600 * 1000;
+/// The most bytes of images kept for one tenant.
+const IMAGES_KEPT_BYTES: i64 = 1024 * 1024 * 1024;
 
 /// Stores everything in one SQLite file (or in memory, for tests).
 #[derive(Clone)]
@@ -280,6 +285,75 @@ impl ScratchStore for SqliteRepository {
 
 #[async_trait]
 impl ExecutionRepository for SqliteRepository {
+    async fn put_image(&self, tenant: &TenantId, image: StoredImage, now: Timestamp) -> Result<()> {
+        // What goes into the store is checked: a name that is not the hash of the bytes, or bytes that are not an image, are refused.
+        let checked = image.clone().verified()?;
+        let tenant = tenant.as_str().to_string();
+        self.run(move |conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
+            // Kept again, it counts from now: it is about to be used.
+            tx.execute(
+                "INSERT INTO images (tenant, hash, mime, bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (tenant, hash) DO UPDATE SET created_at = excluded.created_at",
+                params![tenant, image.hash, checked.kind().mime(), checked.bytes(), now.millis()],
+            )
+            .map_err(storage)?;
+            tx.execute(
+                "DELETE FROM images WHERE tenant = ?1 AND created_at < ?2",
+                params![tenant, now.millis() - IMAGE_KEPT_MS],
+            )
+            .map_err(storage)?;
+            // Past the size cap the oldest go first, never the one just added.
+            loop {
+                let total: i64 = tx
+                    .query_row(
+                        "SELECT COALESCE(SUM(LENGTH(bytes)), 0) FROM images WHERE tenant = ?1",
+                        params![tenant],
+                        |r| r.get(0),
+                    )
+                    .map_err(storage)?;
+                if total <= IMAGES_KEPT_BYTES {
+                    break;
+                }
+                let gone = tx
+                    .execute(
+                        "DELETE FROM images WHERE rowid = (SELECT rowid FROM images WHERE tenant = ?1 AND hash <> ?2
+                         ORDER BY created_at LIMIT 1)",
+                        params![tenant, image.hash],
+                    )
+                    .map_err(storage)?;
+                if gone == 0 {
+                    break;
+                }
+            }
+            tx.commit().map_err(storage)?;
+            Ok(())
+        })
+        .await
+    }
+
+    async fn image(&self, tenant: &TenantId, hash: &str) -> Result<Option<StoredImage>> {
+        if !ranzip_core::is_picture_hash(hash) {
+            return Ok(None);
+        }
+        let (tenant, hash) = (tenant.as_str().to_string(), hash.to_string());
+        self.run(move |conn| {
+            let found: Option<(String, Vec<u8>)> = conn
+                .query_row(
+                    "SELECT mime, bytes FROM images WHERE tenant = ?1 AND hash = ?2",
+                    params![tenant, hash],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()
+                .map_err(storage)?;
+            // Checked again on the way out: the file on disk is not trusted either.
+            found
+                .map(|(mime, bytes)| StoredImage { hash, mime, bytes }.verified().map(|image| image.stored()))
+                .transpose()
+        })
+        .await
+    }
+
     async fn create(&self, execution: Execution, events: Vec<NewEvent>) -> Result<CreateOutcome> {
         self.run(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(storage)?;
