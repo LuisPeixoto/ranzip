@@ -32,8 +32,12 @@ refusal is the stronger stop and leaves no problem to verify by hand.
 | Threat | What stops it | Test |
 |---|---|---|
 | A model writes "passed" | Only Ranzip's run is kept; the tool takes no result | `proofs.rs` |
-| A proof that always passes | Programs that prove nothing are refused | `proof.rs`, `proofs.rs` |
+| A proof that always passes | A short list of programs that prove nothing is refused (`echo`, `true`, `sleep` …); a browser walk needs words the page itself shows. The list stops a careless agent, not a determined one: that a proof is a real check is what the person reviews, with every proof shown and the latest replacing earlier ones | `proof.rs`, `proofs.rs` |
 | A proof ran on an older tree | Every proof is run again on the checkpoint being handed over; `deliver_branch` compares the tree | `proofs.rs` |
 | An agent accepts its own criterion | `accept_criterion` refuses an agent's name; only the desktop and the CLI call it, from a person | `proofs.rs` |
 | A page reached through a proof leaks | The proof uses the browser of ADR-0108 | `real.rs` |
+| The team changes the requirements or an approved screen so that less is asked | What is asked comes from the hashes of the review the person approved; a document that is no longer what was approved, or that cannot be read, refuses the hand-over | `proofs.rs` |
+| A proof runs a program nobody approved | `work.prove` needs `exec:workspace` (a command) or `exec:browser` (a page) in the envelope, and a command runs only where the system confines it | `proofs.rs` |
 | A picture path escapes | Pictures are named by hash, checked, under the work's folder | `proof_picture` test |
+
+**Residual risks.** A criterion accepted by a person stays accepted after the tree changes (it is the person's word about the requirement, not about a commit); a screen is compared by its headings and controls, not by how it looks; where no browser can be run the screens are not compared, and the hand-over records that in the work's events and in the Review.

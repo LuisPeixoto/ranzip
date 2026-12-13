@@ -198,9 +198,12 @@ fn observe(event: &Event, origin: &str, state: &Mutex<Observed>, cdp: &Cdp, sess
             seen.problem(format!("console.error: {}", short(&said.join(" "), 300)));
         }
         "Network.requestWillBeSent" => {
-            seen.inflight += 1;
+            // A redirect is the same request again, and one end of it follows: it is counted once.
+            if event.params.get("redirectResponse").is_none_or(Value::is_null) {
+                seen.inflight += 1;
+            }
             if let (Some(id), Some(url)) = (event.params["requestId"].as_str(), event.params["request"]["url"].as_str())
-                && seen.urls.len() < 500
+                && (seen.urls.len() < 500 || seen.urls.contains_key(id))
             {
                 seen.urls.insert(id.to_string(), url.to_string());
             }
@@ -214,11 +217,16 @@ fn observe(event: &Event, origin: &str, state: &Mutex<Observed>, cdp: &Cdp, sess
                 seen.problem(format!("{path} returned {status}"));
             }
         }
-        "Network.loadingFinished" => seen.inflight = seen.inflight.saturating_sub(1),
+        "Network.loadingFinished" => {
+            seen.inflight = seen.inflight.saturating_sub(1);
+            if let Some(id) = event.params["requestId"].as_str() {
+                seen.urls.remove(id);
+            }
+        }
         "Network.loadingFailed" => {
             seen.inflight = seen.inflight.saturating_sub(1);
             let id = event.params["requestId"].as_str().unwrap_or_default();
-            let url = seen.urls.get(id).cloned().unwrap_or_default();
+            let url = seen.urls.remove(id).unwrap_or_default();
             let path = url.strip_prefix(origin).unwrap_or("").to_string();
             let cancelled = event.params["canceled"].as_bool().unwrap_or(false);
             if !path.is_empty() && !cancelled && !path.starts_with("/favicon.ico") {

@@ -286,6 +286,8 @@ pub struct WorkService {
     /// Where what leaves the computer waits, and what sends it (ADR-0103).
     pub(crate) outbox: Mutex<Option<Arc<dyn ranzip_core::OutboxStore>>>,
     pub(crate) runner: Mutex<Option<Arc<dyn crate::outbox::OutboxRunner>>>,
+    /// The tree each reviewer last read with `review.diff`, by work and reviewer: a verdict is about that tree (ADR-0110).
+    pub(crate) read_trees: Mutex<std::collections::HashMap<(WorkId, String), String>>,
 }
 
 impl WorkService {
@@ -316,6 +318,7 @@ impl WorkService {
             settings_store: Mutex::new(None),
             outbox: Mutex::new(None),
             runner: Mutex::new(None),
+            read_trees: Mutex::new(std::collections::HashMap::new()),
         }
     }
 
@@ -1860,6 +1863,7 @@ impl WorkService {
         let tip =
             deliverable.tip.clone().ok_or_else(|| Error::InvalidInput("The deliverable has no commit.".into()))?;
         self.proofs_hold_on(&work, &tip).await?;
+        self.review_holds_on(&work, &tip).await?;
         let cancel = CancellationToken::new();
         let got = copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, &cancel)
             .await

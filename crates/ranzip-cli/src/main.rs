@@ -42,6 +42,8 @@ fn run(cli: Cli) -> ExitCode {
         }
     };
     let outcome = runtime.block_on(commands::dispatch(cli));
+    // An application or a browser a command started is a process group of its own: it ends with the command.
+    runtime.block_on(ranzip_hub::stop_work_programs());
     // Reading standard input happens on a thread that cannot be interrupted; do not wait for it when we are done.
     runtime.shutdown_timeout(std::time::Duration::from_secs(2));
     match outcome {

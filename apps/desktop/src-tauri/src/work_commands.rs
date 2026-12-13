@@ -287,14 +287,17 @@ pub async fn work_proof_picture(
     state: State<'_, AppState>,
     id: String,
     hash: String,
-    mime: String,
 ) -> Result<String, UiError> {
     use base64::Engine as _;
     let bytes = state.services()?.work.proof_picture(id_of(&id)?, &hash).map_err(text)?;
-    let mime = if matches!(mime.as_str(), "image/png" | "image/jpeg" | "image/webp" | "image/gif") {
-        mime
-    } else {
-        "image/png".into()
+    // The kind is read from the bytes, never taken from the caller.
+    let kind = ranzip_core::Image::read(bytes.clone()).map_err(text)?.reference("").mime;
+    let mime = match kind.as_str() {
+        "image/png" => "image/png",
+        "image/jpeg" => "image/jpeg",
+        "image/webp" => "image/webp",
+        "image/gif" => "image/gif",
+        _ => return Err(text(ranzip_core::Error::InvalidInput("This is not a picture Ranzip shows.".into()))),
     };
     Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }

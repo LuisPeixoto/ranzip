@@ -1,7 +1,7 @@
 //! Running the proofs of a work (ADR-0109): start the system, open it in the confined browser, do what a person would, and say whether
 //! it held. Each run starts its own application and browser and ends them, so a proof never depends on what an agent left running.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ranzip_core::{AppSpec, PageWords, ProofStep, compare_screen, describe_screen_check};
@@ -39,6 +39,8 @@ pub struct ScreenOutcome {
 struct Run {
     service: Service,
     browser: Browser,
+    /// The browser's profile folder, which only this proof uses.
+    own_dir: PathBuf,
 }
 
 impl Run {
@@ -75,12 +77,19 @@ impl Run {
         let state = ranzip_sandbox::exec_state_dir(config, &plan.root);
         let own_dir = browser_dir(&state).join(format!("proof-{port}"));
         let _ = std::fs::remove_dir_all(&own_dir);
-        let launched =
-            Browser::launch(Launch { chrome, own_dir, data_home: config.data_home.clone(), port, viewport }).await;
+        let launched = Browser::launch(Launch {
+            chrome,
+            own_dir: own_dir.clone(),
+            data_home: config.data_home.clone(),
+            port,
+            viewport,
+        })
+        .await;
         match launched {
-            Ok(browser) => Ok(Run { service, browser }),
+            Ok(browser) => Ok(Run { service, browser, own_dir }),
             Err(e) => {
                 service.stop().await;
+                let _ = std::fs::remove_dir_all(&own_dir);
                 Err(e)
             }
         }
@@ -89,6 +98,8 @@ impl Run {
     async fn end(mut self) {
         self.browser.close().await;
         self.service.stop().await;
+        // A profile is a few hundred megabytes of cache after a walk, and every hand-over runs every proof again.
+        let _ = std::fs::remove_dir_all(&self.own_dir);
     }
 }
 
@@ -164,6 +175,7 @@ async fn walk(
     expect: &[String],
 ) -> Result<WalkOutcome, String> {
     let mut problems: Vec<String> = Vec::new();
+    let mut refused: Vec<String> = Vec::new();
     let mut said: Vec<String> = Vec::new();
     let mut report = browser.open(path, viewport).await?;
     problems.append(&mut report.problems);
@@ -191,14 +203,21 @@ async fn walk(
         });
         let mut now = browser.look(false).await?;
         problems.append(&mut now.problems);
+        refused.append(&mut now.blocked);
         report = now;
     }
     let mut last = browser.look(true).await?;
     problems.append(&mut last.problems);
+    refused.append(&mut last.blocked);
+    refused.dedup();
     let shown = normal(&format!("{} {} {}", last.title, last.headings.join(" "), last.text));
     let missing: Vec<&String> = expect.iter().filter(|e| !shown.contains(&normal(e))).collect();
     problems.dedup();
     let mut detail = said.join(", then ");
+    // The page asked something other than its own application: refused, and said, though it does not fail the proof by itself.
+    if !refused.is_empty() {
+        detail.push_str(&format!("; refused (not the application): {}", refused.join(", ")));
+    }
     if problems.is_empty() && missing.is_empty() {
         if !expect.is_empty() {
             detail.push_str(&format!("; found: {}", expect.join("; ")));

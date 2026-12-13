@@ -117,20 +117,68 @@ impl WorkService {
     }
 
     /// The criteria and the screens a hand-over has to find proved: those of the approved requirements and screens, for a work that was
-    /// approved with them. Empty for a work that was not.
-    pub(crate) fn proof_targets(&self, work: &Work) -> (Vec<String>, Vec<String>) {
-        let Some(space) = &work.workspace else { return (Vec::new(), Vec::new()) };
-        if work.review.is_none() {
-            return (Vec::new(), Vec::new());
-        }
+    /// approved with them. Empty for a work that was not. What is required comes from what the person approved (the hashes of the
+    /// review), never from the copy alone: the team writes in the copy, so a requirement it deleted or a screen it rewrote must not
+    /// shrink what is asked. A document that is no longer what was approved, or that cannot be read, is refused.
+    pub(crate) fn proof_targets(&self, work: &Work) -> Result<(Vec<String>, Vec<String>)> {
+        let Some(space) = &work.workspace else { return Ok((Vec::new(), Vec::new())) };
+        let Some(review) = &work.review else { return Ok((Vec::new(), Vec::new())) };
         let docs = documents::read_documents(Path::new(&space.copy));
-        let criteria = docs.requirements.as_deref().map(documents::criteria_ids).unwrap_or_default();
-        // Where no browser can be run confined to the system, the screens cannot be looked for in it: the person's review says so.
-        let screens = if ranzip_browser::available() { docs.screen_names().into_iter().collect() } else { Vec::new() };
-        (criteria, screens)
+        if !docs.problems.is_empty() {
+            return Err(Error::InvalidInput(format!(
+                "The approved documents cannot be read from the copy, so nothing can be proved against them: {}",
+                docs.problems.join(" ")
+            )));
+        }
+        let approved = |path: &str| review.files.iter().find(|f| f.path == path).map(|f| f.sha256.as_str());
+        let changed = |path: &str| {
+            Error::InvalidInput(format!(
+                "{path} is no longer what the person approved. The approved documents are not changed during the build: put the file back as it was reviewed."
+            ))
+        };
+        let mut criteria = Vec::new();
+        if let Some(want) = approved("docs/requirements.md") {
+            let Some(text) = docs.requirements.as_deref() else { return Err(changed("docs/requirements.md")) };
+            if documents::sha256(text.as_bytes()) != want {
+                return Err(changed("docs/requirements.md"));
+            }
+            criteria = documents::criteria_ids(text);
+        }
+        let mut screens = Vec::new();
+        for file in &review.files {
+            let Some(name) =
+                file.path.strip_prefix("docs/screens/").filter(|n| n.to_ascii_lowercase().ends_with(".html"))
+            else {
+                continue;
+            };
+            let holds = docs.screens.get(name).is_some_and(|bytes| documents::sha256(bytes) == file.sha256);
+            if !holds {
+                return Err(changed(&file.path));
+            }
+            screens.push(name.to_string());
+        }
+        // Where no browser can be run confined to the system, the screens cannot be looked for in it: the hand-over says so.
+        if !ranzip_browser::available() {
+            screens.clear();
+        }
+        Ok((criteria, screens))
+    }
+
+    /// Whether the approved screens were left out of the proof for want of a browser that can run confined to the system.
+    pub(crate) fn screens_not_compared(&self, work: &Work) -> bool {
+        !ranzip_browser::available()
+            && work.review.as_ref().is_some_and(|r| r.files.iter().any(|f| f.path.starts_with("docs/screens/")))
     }
 
     async fn run_command(&self, dir: &Path, program: &str, args: &[String], cwd: Option<&str>) -> (bool, String) {
+        // A proof runs a program of the work without anyone asking, so it only runs where the system confines it to the copy.
+        if !ranzip_sandbox::confine::enforced().files {
+            return (
+                false,
+                "Commands only run as proofs where the system can keep them to the copy of the work; this one cannot."
+                    .into(),
+            );
+        }
         let tools = ranzip_sandbox::exec_tools(self.exec.clone());
         let Some(tool) = tools.iter().find(|t| t.spec().id == ranzip_core::EXEC_TOOL) else {
             return (false, "The tool that runs commands is not there.".into());
@@ -211,6 +259,34 @@ impl WorkService {
         ProofRun { passed, tree: tip.to_string(), at: self.now(), detail, images }
     }
 
+    /// A proof runs a program of the work, and a browser walk starts its application: the person gave the work those rights in the
+    /// envelope or they are not used for a proof either.
+    fn may_prove_with(&self, work: &Work, kind: &ProofKind) -> Result<()> {
+        let has = |access: &str| work.envelope.access.iter().any(|a| a == access);
+        match kind {
+            ProofKind::Command { .. } if !has("exec:workspace") => Err(Error::InvalidInput(
+                "This work was not given the right to run commands (exec:workspace), so a command cannot be a proof."
+                    .into(),
+            )),
+            ProofKind::Browser { .. } => self.may_prove_screens(work),
+            _ => Ok(()),
+        }
+    }
+
+    fn may_prove_screens(&self, work: &Work) -> Result<()> {
+        if !work.envelope.access.iter().any(|a| a == ranzip_core::BROWSER_ACCESS) {
+            return Err(Error::InvalidInput(
+                "This work was not given the right to run its application and a browser (exec:browser), so a page cannot be a proof.".into(),
+            ));
+        }
+        if !ranzip_browser::available() {
+            return Err(Error::InvalidInput(
+                "No browser can be run here confined to the system, so a page cannot be a proof.".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// The coordinator adds a proof of some criteria and Ranzip runs it now.
     pub async fn prove(&self, id: WorkId, criteria: Vec<String>, kind: ProofKind) -> Result<Value> {
         let (work, _) = self.running_round(id).await?;
@@ -218,13 +294,14 @@ impl WorkService {
             return Err(Error::InvalidInput("Proofs are for the build: the documents are still being written.".into()));
         }
         // What a proof proves is in the approved requirements: a criterion that is not there is not worth a proof.
-        let (known, _) = self.proof_targets(&work);
+        let (known, _) = self.proof_targets(&work)?;
         if let Some(unknown) = criteria.iter().find(|c| !known.is_empty() && !known.contains(c)) {
             return Err(Error::InvalidInput(format!(
                 "{unknown} is not a criterion of docs/requirements.md. The criteria are: {}.",
                 known.join(", ")
             )));
         }
+        self.may_prove_with(&work, &kind)?;
         let now = self.now();
         let (saved, index) = self.update(id, |w| w.put_proof(criteria.clone(), kind.clone(), now)).await?;
         let (dir, tip) = self.tip_of(&saved, false).await?;
@@ -248,8 +325,9 @@ impl WorkService {
         if work.stage.is_design() {
             return Err(Error::InvalidInput("Proofs are for the build: the documents are still being written.".into()));
         }
+        self.may_prove_screens(&work)?;
         let (dir, _) = self.tip_of(&work, false).await?;
-        if !documents::read_documents(&dir).screen_names().contains(&screen) {
+        if !self.proof_targets(&work)?.1.contains(&screen) {
             return Err(Error::InvalidInput(format!(
                 "{screen} is not one of the approved screens (docs/screens/*.html)."
             )));
@@ -303,7 +381,15 @@ impl WorkService {
     /// and refuse unless each criterion is proved (or accepted by a person) and each screen is found in the built system.
     pub(crate) async fn proof_gate(&self, id: WorkId) -> Result<()> {
         let work = self.get(id).await?;
-        let (criteria, screens) = self.proof_targets(&work);
+        let (criteria, screens) = self.proof_targets(&work)?;
+        if self.screens_not_compared(&work) {
+            self.note(
+                id,
+                WorkEventKind::Problem,
+                "The approved screens were not compared with the built system: no browser can be run here confined to it.",
+            )
+            .await;
+        }
         if criteria.is_empty() && screens.is_empty() {
             return Ok(());
         }
@@ -329,7 +415,7 @@ impl WorkService {
 
     /// Before the branch goes into the person's repository: what was proved has to be what is delivered.
     pub(crate) async fn proofs_hold_on(&self, work: &Work, tip: &str) -> Result<()> {
-        let (criteria, screens) = self.proof_targets(work);
+        let (criteria, screens) = self.proof_targets(work)?;
         if criteria.is_empty() && screens.is_empty() {
             return Ok(());
         }
@@ -360,7 +446,7 @@ impl WorkService {
             ));
         }
         let work = self.get(id).await?;
-        let (criteria, _) = self.proof_targets(&work);
+        let (criteria, _) = self.proof_targets(&work)?;
         if !criteria.iter().any(|c| c == criterion) {
             return Err(Error::InvalidInput(format!("{criterion} is not a criterion of the approved requirements.")));
         }
@@ -373,7 +459,7 @@ impl WorkService {
     /// Where the work stands on proof, for a screen and for the command line.
     pub async fn proofs_view(&self, id: WorkId) -> Result<ProofsView> {
         let work = self.get(id).await?;
-        let (criteria, screens) = self.proof_targets(&work);
+        let (criteria, screens) = self.proof_targets(&work)?;
         let tip = match self.tip_of(&work, false).await {
             Ok((_, tip)) => Some(tip),
             Err(_) => None,

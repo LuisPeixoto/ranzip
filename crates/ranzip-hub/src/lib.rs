@@ -3,6 +3,12 @@
 //! It owns the integration store, the keychain, the tool registry, the MCP manager and the sandbox, and offers what a person
 //! does with them: add and sign in to MCP servers, add and test connections, and turn flags into grants.
 
+/// End every application and browser the works of this process started. A program that ends calls it: what they hold is a process
+/// group of its own, which nothing else would end.
+pub async fn stop_work_programs() {
+    ranzip_browser::stop_all().await;
+}
+
 pub mod access;
 pub mod agents;
 pub mod connections;

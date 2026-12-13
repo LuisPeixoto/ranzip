@@ -32,7 +32,9 @@ checks the result from its own records, which keeps the delegation machinery in 
 |---|---|---|
 | The author reviews its own work | Authors are read from the record of the runs; both tools refuse them | `review.rs` |
 | The coordinator hands a reviewer a doctored diff | The reviewer reads `review.diff`, made by Ranzip from the copy | `review.rs` |
-| A review of an older tree is reused | A review is about one commit; the gate compares it with the tree handed over | `work.rs`, `review.rs` |
+| A review of an older tree is reused | A review is about one commit; the gate compares it with the tree handed over, and `deliver_branch` compares it again with the commit it delivers. A verdict is about the tree the reviewer last read with `review.diff`: without a read, or after the tree changed, it is refused | `work.rs`, `review.rs` |
 | A reviewer approves despite a serious finding | Refused when a critical or high finding is present | `code_review.rs` |
 | A finding or a diff contains instructions | They are data; no tool result widens a permission | tool descriptions, `review.rs` |
 | An agent claims to be a reviewer by name | The name is the run's own binding, never an argument | `review.rs` |
+
+**Residual risks.** Who wrote is read from a list of tools that change the copy or run a program in it (including `app.start`); a call that failed may still have written, so it counts. A tool added later that writes must be added to that list. A reviewer that read only part of a long diff (the diff is cut at 256 KB) can approve it; the cut is said to the reviewer.

@@ -51,7 +51,7 @@ pub fn review_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                 ),
                 Op::Verdict => (
                     "review.verdict",
-                    "Gives your verdict on the work as it stands now. `approve` only when you found nothing that must be fixed; otherwise `changes`, with each finding (severity critical, high, medium or low; the file and line when it is about one; what is wrong and why). Findings become problems the team must fix. You cannot review work you wrote any part of.",
+                    "Gives your verdict on the tree review.diff gave you (read it first): if the work changed since, the verdict is refused and you read it again. `approve` only when you found nothing that must be fixed; otherwise `changes`, with each finding (severity critical, high, medium or low; the file and line when it is about one; what is wrong and why). Findings become problems the team must fix. You cannot review work you wrote any part of.",
                     json!({"verdict": {"type": "string", "enum": ["approve", "changes"]},
                            "summary": {"type": "string", "minLength": 1, "maxLength": 2000},
                            "findings": {"type": "array", "maxItems": 50, "items": {"type": "object", "properties": {

@@ -55,7 +55,7 @@ pub fn sessions() -> &'static Sessions {
 /// End every application and browser of this process. A program that ends must call it: what the sessions hold is a process group of
 /// its own, which nothing else would end.
 pub async fn stop_all() {
-    stop_under(Path::new("/")).await;
+    sessions().stop_all().await;
 }
 
 /// End every application and browser of the works whose copy is `root` or inside it: at the end of a round, when a work is discarded or
@@ -82,12 +82,23 @@ impl Sessions {
 
     /// End the application and the browser of every work under `root`.
     pub async fn stop_under(&self, root: &Path) {
-        let found: Vec<Arc<AsyncMutex<Session>>> =
-            self.all.lock().iter().filter(|(path, _)| path.starts_with(root)).map(|(_, s)| s.clone()).collect();
+        // Take them out of the map first: a call that asks for the session after this starts a new one, never one that is being ended.
+        let found: Vec<Arc<AsyncMutex<Session>>> = {
+            let mut all = self.all.lock();
+            let paths: Vec<PathBuf> = all.keys().filter(|path| path.starts_with(root)).cloned().collect();
+            paths.iter().filter_map(|path| all.remove(path)).collect()
+        };
         for session in found {
             stop(&mut *session.lock().await).await;
         }
-        self.all.lock().retain(|path, _| !path.starts_with(root));
+    }
+
+    /// End every application and browser, whatever path their work has.
+    pub async fn stop_all(&self) {
+        let found: Vec<Arc<AsyncMutex<Session>>> = self.all.lock().drain().map(|(_, s)| s).collect();
+        for session in found {
+            stop(&mut *session.lock().await).await;
+        }
     }
 
     /// End what has sat unused for [`IDLE`].
@@ -419,15 +430,19 @@ impl Tool for BrowserTool {
         Some(match self.kind {
             Kind::AppStart => {
                 let program = args.get("program").and_then(Value::as_str)?;
-                let rest: Vec<&str> = args
-                    .get("args")
-                    .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(Value::as_str).collect())
-                    .unwrap_or_default();
+                let mut words = vec![program.to_string()];
+                for word in args.get("args").and_then(Value::as_array).into_iter().flatten() {
+                    // A word that is not text cannot be shown as one: say so rather than leave it out of what is approved.
+                    words.push(word.as_str().map_or_else(|| word.to_string(), str::to_string));
+                }
+                let line = ranzip_sandbox::shown_line(&words);
+                let cwd = args
+                    .get("cwd")
+                    .and_then(Value::as_str)
+                    .map_or(String::new(), |c| format!(" in {}", ranzip_sandbox::shown_line(&[c.to_string()])));
+                let line: String = line.chars().take(600).collect();
                 format!(
-                    "Start the application of this work: {} {}, with one port of the loopback and nothing else of the network",
-                    program,
-                    rest.join(" ")
+                    "Start the application of this work: {line}{cwd}, with one port of the loopback and nothing else of the network"
                 )
             }
             Kind::AppLogs => "Read what the application printed".into(),

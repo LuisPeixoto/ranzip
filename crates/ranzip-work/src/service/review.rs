@@ -24,6 +24,7 @@ const WRITERS: &[&str] = &[
     "git.commit",
     "git.branch",
     "code.run_in_workspace",
+    "app.start",
 ];
 
 fn severity_of(found: FindingSeverity) -> Severity {
@@ -41,13 +42,11 @@ impl WorkService {
         let mut authors = BTreeSet::new();
         for execution in work.rounds.iter().filter_map(|r| r.execution) {
             for run in self.engine.tree(&self.tenant, execution).await? {
-                let wrote = self
-                    .engine
-                    .detail(&self.tenant, run.id)
-                    .await?
-                    .tool_calls
-                    .iter()
-                    .any(|c| c.status == ToolCallStatus::Succeeded && WRITERS.contains(&c.tool.as_str()));
+                let wrote = self.engine.detail(&self.tenant, run.id).await?.tool_calls.iter().any(|c| {
+                    // A call that failed or timed out may still have written files: only one that never ran is not counted.
+                    !matches!(c.status, ToolCallStatus::Denied | ToolCallStatus::Requested)
+                        && WRITERS.contains(&c.tool.as_str())
+                });
                 if wrote {
                     authors.insert(
                         run.agent.as_ref().map_or(code_review::COORDINATOR.to_string(), |a| a.slug.to_string()),
@@ -96,6 +95,7 @@ impl WorkService {
             end -= 1;
         }
         let truncated = cut || end < patch.len();
+        self.read_trees.lock().insert((id, caller.to_string()), tip.clone());
         let files: Vec<Value> =
             summary.files.iter().map(|f| json!({"path": f.path, "added": f.added, "removed": f.removed})).collect();
         Ok(json!({
@@ -123,6 +123,21 @@ impl WorkService {
         let work = self.get(id).await?;
         self.reviewer_ok(&work, caller).await?;
         let (_, tip) = self.tip_of(&work, true).await?;
+        // The verdict is about the tree this reviewer read: the one `review.diff` gave it last.
+        let read = self.read_trees.lock().get(&(id, caller.to_string())).cloned();
+        match read {
+            None => {
+                return Err(Error::InvalidInput(
+                    "Read the work first with review.diff: a verdict is about the tree you read.".into(),
+                ));
+            }
+            Some(tree) if tree != tip => {
+                return Err(Error::InvalidInput(
+                    "The work changed after you read it, so this verdict would be about a tree you did not see. Read it again with review.diff and give your verdict on that tree.".into(),
+                ));
+            }
+            Some(_) => {}
+        }
         let review = CodeReview {
             reviewer: caller.to_string(),
             tree: tip,
@@ -157,6 +172,22 @@ impl WorkService {
         })
         .await?;
         Ok(findings.len())
+    }
+
+    /// Before the branch goes into the person's repository: the commit delivered is the one that was reviewed.
+    pub(crate) async fn review_holds_on(&self, work: &Work, tip: &str) -> Result<()> {
+        let reviewed =
+            work.envelope.access.iter().chain(work.envelope.crew.values().flatten()).any(|a| a == REVIEW_ACCESS);
+        if work.review.is_none() || work.kind != WorkKind::Software || !reviewed {
+            return Ok(());
+        }
+        let authors = self.authors_of(work).await?;
+        match work.review_gap(tip, &authors) {
+            None => Ok(()),
+            Some(gap) => Err(Error::InvalidInput(format!(
+                "The commit to deliver was not reviewed by an agent that wrote none of it: {gap}. Ask a reviewer again before delivering."
+            ))),
+        }
     }
 
     /// At hand-over: a work built from approved requirements needs an approving review of this tree by an agent that wrote none of it.

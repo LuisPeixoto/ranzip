@@ -187,7 +187,9 @@ async fn a_broken_interface_stops_the_hand_over_and_the_fixed_one_goes_through()
         Turn::Say("Handed over.".into()),
     ])
     .await;
-    let work = w.service.create(request_without_screens(&w)).await.unwrap();
+    let mut asked = request_without_screens(&w);
+    asked.envelope.access.push(ranzip_core::BROWSER_ACCESS.into());
+    let work = w.service.create(asked).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
     let hash = waiting.review.clone().unwrap().hash;
@@ -209,4 +211,73 @@ async fn a_broken_interface_stops_the_hand_over_and_the_fixed_one_goes_through()
     assert!(w.service.proof_picture(work.id, &kept.images[0].hash).unwrap().len() > 500);
     assert!(w.service.proof_picture(work.id, "../../etc/passwd").is_err());
     ranzip_browser::stop_under(&w.service.workspace_dir(&done)).await;
+}
+
+#[tokio::test]
+async fn a_page_is_not_a_proof_in_a_work_that_was_not_given_the_browser() {
+    let w = world(vec![
+        Turn::call("work.stage_done", json!({})),
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+        Turn::call(
+            "work.prove",
+            json!({"criteria": ["R1.1"], "browser": {
+                "app": {"program": "node", "args": ["src/server.js"]}, "path": "/", "expect": ["Rooms"]}}),
+        ),
+        Turn::Hang,
+    ])
+    .await;
+    let work = w.service.create(request_without_screens(&w)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    let hash = waiting.review.clone().unwrap().hash;
+    w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
+    let done = until(&w.service, work.id, |x| {
+        x.rounds.get(1).and_then(|r| r.execution).is_some() && x.status == WorkStatus::Running
+    })
+    .await;
+    let execution = done.rounds[1].execution.unwrap();
+    let call = loop {
+        let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
+        if let Some(call) =
+            detail.tool_calls.into_iter().find(|c| c.tool == "work.prove" && c.status != ToolCallStatus::Started)
+        {
+            break call;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    };
+    assert_eq!(call.status, ToolCallStatus::Failed);
+    assert!(call.error.clone().unwrap_or_default().contains("exec:browser"), "{:?}", call.error);
+    assert!(w.service.get(work.id).await.unwrap().proofs.is_empty(), "nothing was recorded or run");
+    w.service.stop(work.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_proofs_follow_the_requirements_the_person_approved_not_what_the_copy_says_now() {
+    let w = world(vec![
+        Turn::call("work.stage_done", json!({})),
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+        Turn::Hang,
+    ])
+    .await;
+    let work = w.service.create(request_without_screens(&w)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    let hash = waiting.review.clone().unwrap().hash;
+    w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
+    let done = until(&w.service, work.id, |x| x.rounds.len() == 2).await;
+    // Whatever way the team's hands reach the copy, the requirements are rewritten after approval, to need less proof.
+    let copy = std::path::PathBuf::from(&done.workspace.as_ref().unwrap().copy).join("docs/requirements.md");
+    std::fs::write(&copy, "# Nothing to prove\n").unwrap();
+    let refusal = w.service.proofs_view(done.id).await.expect_err("changed requirements are refused");
+    assert!(refusal.to_string().contains("no longer what the person approved"), "{refusal}");
+    let accept =
+        w.service.accept_criterion(done.id, "R1.1", "Luis").await.expect_err("nor is anything accepted against them");
+    assert!(accept.to_string().contains("no longer what the person approved"), "{accept}");
+    w.service.stop(work.id).await.unwrap();
 }

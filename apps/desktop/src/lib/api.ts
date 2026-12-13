@@ -1733,7 +1733,7 @@ export const workRunProofs = (id: string) => invoke<ProofsView>("work_run_proofs
 /** Accept, by the person's name, a criterion no machine can prove. */
 export const workAcceptCriterion = (id: string, criterion: string) => invoke<ProofsView>("work_accept_criterion", { id, criterion });
 /** A picture a proof kept, as a `data:` address. */
-export const workProofPicture = (id: string, hash: string, mime: string) => invoke<string>("work_proof_picture", { id, hash, mime });
+export const workProofPicture = (id: string, hash: string) => invoke<string>("work_proof_picture", { id, hash });
 /** Add the branch to the person's repository. Nothing is merged or pushed. Resolves with the branch's name. */
 export const workDeliver = (id: string) => invoke<string>("work_deliver", { id });
 
