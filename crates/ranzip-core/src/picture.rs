@@ -107,12 +107,12 @@ fn be32(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
 
-fn le(bytes: &[u8], at: usize, count: usize) -> Option<u32> {
+pub(crate) fn le(bytes: &[u8], at: usize, count: usize) -> Option<u32> {
     bytes.get(at..at + count).map(|part| part.iter().rev().fold(0, |all, b| (all << 8) | u32::from(*b)))
 }
 
 /// A PNG is its signature and then chunks, from IHDR to IEND, with nothing after.
-fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+pub(crate) fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     let (mut at, mut size, mut drawn) = (8, None, false);
     loop {
         let length = be32(bytes, at)? as usize;
@@ -134,7 +134,7 @@ fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// A JPEG is segments up to the start of the scan; one of them (a start of frame) says the size. It ends with its end marker.
-fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
+pub(crate) fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if !bytes.ends_with(&[0xFF, 0xD9]) {
         return None;
     }
@@ -172,7 +172,7 @@ fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// A WebP is a RIFF file of exactly the length it says, whose first chunk says the size. An animated one is not taken.
-fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
+pub(crate) fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if le(bytes, 4, 4)? as usize != bytes.len() - 8 {
         return None;
     }

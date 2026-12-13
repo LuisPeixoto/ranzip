@@ -22,6 +22,7 @@ pub mod estimate;
 pub mod event;
 pub mod execution;
 pub mod ids;
+pub mod image;
 pub mod integrations;
 pub mod learning;
 pub mod ledger;
@@ -99,6 +100,10 @@ pub use ids::{
     AgentId, ApprovalId, AskId, ConnectionId, ConversationId, EvalCaseId, EvalRunId, ExecutionId, IdError,
     KnowledgeRootId, McpServerId, MemoryId, OrgReportId, OutboxId, PlanId, ProjectId, TaskId, TenantId, ToolCallId,
     WaitId, WorkId, WorkflowId, WorkflowRunId,
+};
+pub use image::{
+    IMAGE_TOKENS, Image, ImageKind, ImageRef, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, MAX_IMAGES_PER_MESSAGE,
+    MAX_IMAGES_PER_REQUEST, StoredImage, drop_images, limit_images, sample_png, strip_images,
 };
 pub use integrations::{
     Connection, ConnectionKind, ConnectionPatch, ConnectionTest, EnvValue, EnvVar, HttpAuth, IntegrationStore,
