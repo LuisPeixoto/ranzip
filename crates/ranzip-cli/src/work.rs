@@ -208,6 +208,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             app.shutdown().await;
             Ok(Exit::Done)
         }
+        WorkCommand::Proofs(args) => proofs_of(home, &tenant, printer, args).await,
         WorkCommand::Deliver(arg) => {
             require_person("Taking the branch changes your repository, so it needs you at a terminal.")?;
             let app = open_engine(home, &tenant, &ModelArgs::default_demo())?;
@@ -787,4 +788,55 @@ async fn problem_of(
     }
     app.shutdown().await;
     Ok(Exit::Done)
+}
+
+/// `ranzip work proofs`: how the criteria and approved screens stand, optionally after running every proof or accepting a criterion.
+async fn proofs_of(
+    home: &Path,
+    tenant: &TenantId,
+    printer: Printer,
+    args: crate::cli::WorkProofsArgs,
+) -> Result<Exit, CliError> {
+    if !args.accept.is_empty() {
+        require_person("Accepting a criterion is your decision, so it needs you at a terminal.")?;
+    }
+    let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+    for criterion in &args.accept {
+        eprintln!(
+            "This accepts {criterion} by your name: no proof will be asked of it before the work is handed over."
+        );
+        if !yes_or_no(format!("Accept {criterion}?")).await {
+            eprintln!("Nothing was accepted.");
+            app.shutdown().await;
+            return Ok(Exit::Waiting);
+        }
+        app.work.accept_criterion(args.id, criterion, "cli").await?;
+    }
+    let view = if args.run { app.work.run_proofs(args.id).await? } else { app.work.proofs_view(args.id).await? };
+    if printer.json {
+        println!("{}", serde_json::to_string(&view).map_err(|e| CliError(e.to_string()))?);
+    } else if !view.required {
+        println!("This work was not built from approved requirements, so no proof is asked of it.");
+    } else {
+        for c in &view.criteria {
+            let by = c.accepted_by.as_deref().map(|b| format!(" (by {})", one_line(b))).unwrap_or_default();
+            println!("{:<8} {}{}", c.criterion, c.status, by);
+            if let Some(d) = c.detail.as_deref().filter(|_| c.status == "failed") {
+                println!("         {}", one_line(d));
+            }
+        }
+        for s in &view.screens {
+            println!("{:<8} {} {}", "screen", one_line(&s.screen), s.status);
+            if let Some(d) = s.detail.as_deref().filter(|_| s.status == "failed") {
+                println!("         {}", one_line(d));
+            }
+        }
+        if !view.browser {
+            println!("(no browser can be run here, so the approved screens are not compared)");
+        }
+    }
+    app.shutdown().await;
+    let held = view.criteria.iter().all(|c| matches!(c.status, "proved" | "accepted"))
+        && view.screens.iter().all(|s| s.status == "proved");
+    Ok(if held { Exit::Done } else { Exit::Waiting })
 }

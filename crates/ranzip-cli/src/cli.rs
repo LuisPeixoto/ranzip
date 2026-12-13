@@ -2318,6 +2318,8 @@ pub enum WorkCommand {
     Report(WorkReportArgs),
     /// Report a problem found in what the work made, so the next round has to fix it and prove it. It goes on with `work continue`.
     Problem(WorkProblemArgs),
+    /// How each acceptance criterion and each approved screen stands on proof, from the records of the work. `--run` runs every proof again on the copy as it stands; `--accept R3.2` accepts, by your name, a criterion no machine can prove (needs you at a terminal).
+    Proofs(WorkProofsArgs),
     /// Add the work's branch to your repository, after reading what it handed over. Needs you at a terminal.
     Deliver(WorkIdArg),
     /// Take back a delivery: remove the branch `work deliver` added to your repository, if it is still what was delivered and not checked out. Needs you at a terminal.
@@ -2499,6 +2501,19 @@ pub struct WorkReviseArgs {
     pub text: String,
     #[command(flatten)]
     pub model: ModelArgs,
+}
+
+/// Options for `work proofs`.
+#[derive(Debug, Args)]
+pub struct WorkProofsArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// Run every proof again, on the copy as it stands. Nothing is handed over.
+    #[arg(long)]
+    pub run: bool,
+    /// Accept this criterion by your name (`R3.2`) because no machine can prove it. Several may be given.
+    #[arg(long, value_name = "CRITERION")]
+    pub accept: Vec<String>,
 }
 
 /// Options for `work diff`.
