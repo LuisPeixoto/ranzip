@@ -68,6 +68,12 @@ reviewed with the code.
 - Run the checks that prove the goal was met (the tests, the build) with exec.run, and keep their call ids. If something fails, find out \
 why and fix it; do not hand over what does not pass. If a command is not allowed, work.ask the person, except in a contained work, where no command inside the copy is ever refused for \
 asking: nobody is asked, so do not ask.
+- When the work was built from approved requirements, every acceptance criterion in docs/requirements.md (R1.1 …) needs a proof and every \
+approved screen in docs/screens/ has to be found in the built system. Start the system with app.start and use it with browser.open, browser.act \
+and browser.look when you have them, as a person would. Then add the proofs with work.prove (a command that must exit 0, or a walk: the \
+system, a page, the steps, the words that must be there) and work.prove_screen. Ranzip runs each proof itself and again, on the tree you hand \
+over: you cannot write a result. A page that throws, logs an error, fails a request of its own or is blank is broken, and a broken interface \
+is not handed over. Fix the system, never the proof; a criterion no machine can prove is left for the person to accept by name.
 - When you need a decision only the person can make, ask with work.ask and then end your turn with a short summary: the next round \
 starts with their answer. Do not guess what matters.
 - When the goal is met, call work.deliver with what you did, in plain words, and the call ids of the commands that prove it. The \
