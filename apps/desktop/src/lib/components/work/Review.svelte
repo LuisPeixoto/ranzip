@@ -10,6 +10,7 @@
   import { Badge, Button, Callout, Card, Icon, Spinner } from "../../ui/index.ts";
   import DeliverDialog from "./DeliverDialog.svelte";
   import OutboxList from "./OutboxList.svelte";
+  import Proofs from "./Proofs.svelte";
   import UndoDeliveryDialog from "./UndoDeliveryDialog.svelte";
 
   /**
@@ -117,6 +118,9 @@
           {/if}
         {/if}
       </section>
+
+      <!-- What proves it, and who reviewed it -->
+      <Proofs {item} {now} />
 
       <!-- Problems -->
       <section class="px-4 py-3" aria-labelledby="review-problems">
