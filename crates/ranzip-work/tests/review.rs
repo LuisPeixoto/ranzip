@@ -80,7 +80,11 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
         Turn::call("review.diff", json!({})),
         verdict("approve", json!([])),
         Turn::Say("Reviewed.".into()),
-        // Someone who wrote none of it can.
+        // A reviewer that did not read the work gives no verdict on it.
+        delegate("reviewer", "Review without reading."),
+        verdict("approve", json!([])),
+        Turn::Say("Gave it without reading.".into()),
+        // Someone who wrote none of it, and read it, can.
         delegate("reviewer", "Review what was built."),
         Turn::call("review.diff", json!({})),
         verdict(
@@ -148,6 +152,9 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
     let coder = verdicts.iter().find(|(who, ..)| who == "coder").expect("the coder tried to give a verdict");
     assert_eq!(coder.1, ToolCallStatus::Failed);
     assert!(coder.2.contains("wrote part of this work"), "{}", coder.2);
+    let unread = verdicts.iter().find(|(who, ..)| who == "reviewer").expect("the reviewer tried before reading");
+    assert_eq!(unread.1, ToolCallStatus::Failed);
+    assert!(unread.2.contains("Read the work first"), "{}", unread.2);
     let coder_diff = diffs.iter().find(|(who, ..)| who == "coder").unwrap();
     assert_eq!(coder_diff.1, ToolCallStatus::Failed, "an author is not shown the diff to review either");
     let reviewer_diff = diffs.iter().find(|(who, ..)| who == "reviewer").unwrap();
