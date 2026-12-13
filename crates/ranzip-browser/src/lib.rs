@@ -15,3 +15,10 @@ pub use chrome::find_chrome;
 pub use proof::{ScreenOutcome, WalkOutcome, run_screen, run_walk};
 pub use session::{Browser, Launch, PageReport, Viewport, allowed_request, app_url};
 pub use tools::{Sessions, browser_tools, sessions, stop_all, stop_under};
+
+/// Whether this computer can run the system of a work and a browser that reaches nothing but it: a confinement that can keep a program
+/// to one port of the loopback, and a browser to start. Where it cannot, nothing of the kind is started and the approved screens are not
+/// compared with the built ones (the review says so).
+pub fn available() -> bool {
+    ranzip_sandbox::confine::enforced().loopback && find_chrome().is_some()
+}

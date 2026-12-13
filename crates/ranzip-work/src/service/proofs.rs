@@ -46,6 +46,8 @@ pub struct ScreenState {
 pub struct ProofsView {
     /// The work is built from approved requirements, so hand-over asks for proof.
     pub required: bool,
+    /// A browser can be run here, so the screens are compared; where it cannot they are not.
+    pub browser: bool,
     /// The commit of the copy the states are about.
     pub tip: Option<String>,
     /// Each criterion of the requirements.
@@ -123,7 +125,8 @@ impl WorkService {
         }
         let docs = documents::read_documents(Path::new(&space.copy));
         let criteria = docs.requirements.as_deref().map(documents::criteria_ids).unwrap_or_default();
-        let screens = docs.screen_names().into_iter().collect();
+        // Where no browser can be run confined to the system, the screens cannot be looked for in it: the person's review says so.
+        let screens = if ranzip_browser::available() { docs.screen_names().into_iter().collect() } else { Vec::new() };
         (criteria, screens)
     }
 
@@ -421,6 +424,12 @@ impl WorkService {
             })
             .collect();
         let required = !criteria.is_empty() || !screens.is_empty();
-        Ok(ProofsView { required, tip, criteria: criteria_states, screens: screen_states })
+        Ok(ProofsView {
+            required,
+            browser: ranzip_browser::available(),
+            tip,
+            criteria: criteria_states,
+            screens: screen_states,
+        })
     }
 }
