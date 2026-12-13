@@ -247,6 +247,13 @@ fn take_images(value: &mut Value) -> Vec<(Image, String)> {
             .as_str()
             .ok_or_else(|| "it has no base64 data".to_string())
             .and_then(|text| {
+                // Said before decoding: a huge string must not be allocated twice to be refused.
+                if text.len() > ranzip_core::MAX_IMAGE_BYTES / 3 * 4 + 8 {
+                    return Err(format!(
+                        "it is longer than an image can be ({} MB)",
+                        ranzip_core::MAX_IMAGE_BYTES / (1024 * 1024)
+                    ));
+                }
                 base64::engine::general_purpose::STANDARD
                     .decode(text.trim())
                     .map_err(|_| "it is not valid base64".to_string())
