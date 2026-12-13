@@ -568,6 +568,22 @@ pub struct Work {
     /// and one asked before keeps the screens' stage.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub screens_drawn: bool,
+    /// The architects of a work that began with requirements, decided from the size of its summary (ADR-0111). Empty for one made
+    /// before there were architects, which has no architecture stage.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub architects: Vec<String>,
+    /// The architecture passed its checks and nothing asked since has put it back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub architecture_done: bool,
+    /// The tasks of the build and the contracts they were written against.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_plan: Option<crate::architecture::TaskPlan>,
+    /// The project whose tasks mirror the plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<crate::project::ProjectKey>,
+    /// A change to the plan asked for after Start, while it is being planned or waits for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replan: Option<crate::architecture::PlanChange>,
     /// What proves each acceptance criterion of the approved requirements (ADR-0109). Ranzip runs them, a model never writes a result.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub proofs: Vec<crate::proof::CriterionProof>,
@@ -702,7 +718,7 @@ pub struct RoundOutcome {
     pub progress: bool,
 }
 
-fn invalid<T>(what: impl Into<String>) -> Result<T> {
+pub(crate) fn invalid<T>(what: impl Into<String>) -> Result<T> {
     Err(Error::InvalidInput(what.into()))
 }
 
@@ -775,6 +791,11 @@ impl Work {
             review: None,
             revisions: Vec::new(),
             screens_drawn: false,
+            architects: Vec::new(),
+            architecture_done: false,
+            task_plan: None,
+            project: None,
+            replan: None,
             proofs: Vec::new(),
             screen_proofs: Vec::new(),
             acceptances: Vec::new(),
@@ -1517,7 +1538,14 @@ impl Work {
             }
             self.criteria.push(MEETS_THE_REQUIREMENTS.to_string());
         }
+        let architects = crate::architecture::architects_for(&brief.cleaned());
+        if let Some(missing) = architects.iter().find(|a| !self.envelope.allows_agent(a)) {
+            return invalid(format!(
+                "The design envelope does not have {missing}, one of the architects of this work."
+            ));
+        }
         self.brief = Some(brief.cleaned());
+        self.architects = architects;
         self.build = Some(build);
         self.stage = WorkStage::Requirements;
         self.updated_at = now;
@@ -1526,19 +1554,26 @@ impl Work {
 
     /// The stage that follows this one when the team says it is done, if there is one: the screens after the requirements when the
     /// system has an interface (the first time only: a change the person asked for goes straight back to their review), then the
-    /// review.
+    /// architecture, then the review.
     pub fn next_stage(&self) -> Option<WorkStage> {
         let interface = self.brief.as_ref().is_some_and(|b| b.interface);
+        let after_the_documents = if self.architects.is_empty() || self.architecture_done {
+            WorkStage::AwaitingApproval
+        } else {
+            WorkStage::Architecture
+        };
         match self.stage {
             WorkStage::Requirements if interface && !self.screens_drawn => Some(WorkStage::Screens),
-            WorkStage::Requirements | WorkStage::Screens => Some(WorkStage::AwaitingApproval),
+            WorkStage::Requirements | WorkStage::Screens => Some(after_the_documents),
+            WorkStage::Architecture => Some(WorkStage::AwaitingApproval),
             WorkStage::AwaitingApproval | WorkStage::Building => None,
         }
     }
 
     /// Whether the documents of the screens must be in order when the team ends the current stage.
     pub fn screens_are_due(&self) -> bool {
-        self.brief.as_ref().is_some_and(|b| b.interface) && self.next_stage() == Some(WorkStage::AwaitingApproval)
+        self.brief.as_ref().is_some_and(|b| b.interface)
+            && self.next_stage().is_some_and(|next| next != WorkStage::Screens)
     }
 
     /// Move to the next stage, once Ranzip checked the documents of this one. The review is required, and only taken, when the next
@@ -1555,6 +1590,9 @@ impl Work {
         }
         if self.stage == WorkStage::Screens {
             self.screens_drawn = true;
+        }
+        if self.stage == WorkStage::Architecture {
+            self.architecture_done = true;
         }
         self.stage = next;
         self.updated_at = now;
@@ -1587,10 +1625,12 @@ impl Work {
         if self.revisions.len() >= MAX_REVISIONS {
             return invalid(format!("A piece of work takes at most {MAX_REVISIONS} changes before the build."));
         }
-        self.revisions.push(Revision { at: now, by, request });
-        if self.stage == WorkStage::AwaitingApproval {
+        self.revisions.push(Revision { at: now, by, request, plan_only: false });
+        if matches!(self.stage, WorkStage::AwaitingApproval | WorkStage::Architecture) {
             self.stage = WorkStage::Requirements;
         }
+        // The documents may change, so the architects look at them again.
+        self.architecture_done = false;
         self.review = None;
         self.updated_at = now;
         Ok(())
@@ -1669,6 +1709,10 @@ impl Work {
         self.approved_at = now;
         self.design_rounds = self.rounds.len() as u32;
         self.stage = WorkStage::Building;
+        if let Some(plan) = &self.task_plan {
+            let activities = plan.activities(&[]);
+            self.set_activities(activities, now)?;
+        }
         self.updated_at = now;
         Ok(())
     }
@@ -1829,16 +1873,31 @@ mod tests {
     /// A work in the requirements stage: on the design envelope, with the build proposed.
     fn design_work(interface: bool) -> Work {
         let mut new = new_work();
-        new.envelope = crate::design::design_envelope(1_000_000, 1024);
+        new.envelope =
+            crate::design::design_envelope(1_000_000, 1024, &crate::architecture::architects_for(&brief(true)));
         let mut work = Work::new(new, Timestamp(1)).unwrap();
         work.begin_design(&brief(interface), BuildProposal::new(&envelope()).unwrap(), Timestamp(2)).unwrap();
         work
     }
 
+    /// End the stages of the design up to the person's review, with `review`.
+    fn to_review(work: &mut Work, review: &Review, now: Timestamp) {
+        while work.next_stage() != Some(WorkStage::AwaitingApproval) {
+            work.advance_stage(None, now).unwrap();
+        }
+        work.advance_stage(Some(review.clone()), now).unwrap();
+    }
+
     fn review_of(work: &Work, sha: &str) -> Review {
         let files =
             vec![crate::design::ReviewedFile { path: "docs/requirements.md".into(), sha256: sha.into(), bytes: 1 }];
-        let hash = crate::design::review_hash(&work.id, &files, work.build.as_ref().unwrap(), &work.criteria);
+        let hash = crate::design::review_hash(
+            &work.id,
+            &files,
+            work.build.as_ref().unwrap(),
+            &work.criteria,
+            work.task_plan.as_ref().map(|p| p.hash()).as_deref(),
+        );
         Review { hash, at: Timestamp(9), files }
     }
 
@@ -1875,7 +1934,8 @@ mod tests {
         assert!(err.to_string().contains("docs/"), "{err}");
         // An unfinished summary is refused with what is missing.
         let mut new = new_work();
-        new.envelope = crate::design::design_envelope(1_000_000, 1024);
+        new.envelope =
+            crate::design::design_envelope(1_000_000, 1024, &crate::architecture::architects_for(&brief(true)));
         let mut fresh = Work::new(new, Timestamp(1)).unwrap();
         let mut unfinished = brief(true);
         unfinished.out_of_scope.clear();
@@ -1905,27 +1965,41 @@ mod tests {
     }
 
     #[test]
-    fn the_stages_go_requirements_screens_review_and_skip_the_screens_without_an_interface() {
+    fn the_stages_go_requirements_screens_architecture_review_and_skip_the_screens_without_an_interface() {
         let mut work = design_work(true);
-        assert!(work.advance_stage(None, Timestamp(3)).is_ok());
-        assert_eq!(work.stage, WorkStage::Screens);
+        assert_eq!(work.architects, ["chief-architect"]);
+        assert!(!work.screens_are_due());
+        assert_eq!(work.advance_stage(None, Timestamp(3)).unwrap(), WorkStage::Screens);
         assert!(work.screens_are_due());
+        assert_eq!(work.advance_stage(None, Timestamp(3)).unwrap(), WorkStage::Architecture);
+        assert!(!work.architecture_done);
         assert!(work.advance_stage(None, Timestamp(3)).is_err(), "the review needs its files");
         let review = review_of(&work, "aa");
         assert_eq!(work.advance_stage(Some(review), Timestamp(4)).unwrap(), WorkStage::AwaitingApproval);
+        assert!(work.architecture_done);
         assert!(work.advance_stage(None, Timestamp(5)).is_err(), "nothing ends after the review but Start");
 
         let mut no_screens = design_work(false);
         assert!(!no_screens.screens_are_due());
-        let review = review_of(&no_screens, "aa");
-        assert_eq!(no_screens.advance_stage(Some(review), Timestamp(3)).unwrap(), WorkStage::AwaitingApproval);
+        assert_eq!(no_screens.advance_stage(None, Timestamp(3)).unwrap(), WorkStage::Architecture);
+    }
+
+    #[test]
+    fn a_work_made_before_there_were_architects_goes_straight_to_the_review() {
+        let mut work = design_work(false);
+        work.architects.clear();
+        assert_eq!(work.next_stage(), Some(WorkStage::AwaitingApproval));
+        let json = serde_json::to_value(&work).unwrap();
+        for field in ["architects", "architecture_done", "task_plan", "project", "replan"] {
+            assert!(json.get(field).is_none(), "{field}: {json}");
+        }
     }
 
     #[test]
     fn no_round_starts_while_the_person_reviews() {
         let mut work = design_work(false);
         let review = review_of(&work, "aa");
-        work.advance_stage(Some(review), Timestamp(3)).unwrap();
+        to_review(&mut work, &review, Timestamp(3));
         let err = work.begin_round(Timestamp(4)).unwrap_err();
         assert!(err.to_string().contains("Start"), "{err}");
     }
@@ -1941,17 +2015,17 @@ mod tests {
     #[test]
     fn a_change_the_person_asks_for_sends_the_work_back_and_drops_the_review() {
         let mut work = design_work(true);
-        work.advance_stage(None, Timestamp(3)).unwrap();
         let review = review_of(&work, "aa");
-        work.advance_stage(Some(review), Timestamp(4)).unwrap();
+        to_review(&mut work, &review, Timestamp(4));
         assert!(work.revise("Add a waiting list", "agent:ux-designer", Timestamp(5)).is_err(), "only a person asks");
         assert!(work.revise("  ", "Luis", Timestamp(5)).is_err());
         work.revise("Add a waiting list", "Luis", Timestamp(5)).unwrap();
         assert_eq!(work.stage, WorkStage::Requirements);
         assert!(work.review.is_none());
-        // After a change the screens are checked with the requirements, and the work goes straight back to the review.
+        // After a change the screens are checked with the requirements, and the architects look again before the review.
         assert!(work.screens_are_due());
-        assert_eq!(work.next_stage(), Some(WorkStage::AwaitingApproval));
+        assert!(!work.architecture_done);
+        assert_eq!(work.next_stage(), Some(WorkStage::Architecture));
     }
 
     #[test]
@@ -1960,7 +2034,7 @@ mod tests {
         one_round(&mut work, 400_000);
         let review = review_of(&work, "aa");
         let hash = review.hash.clone();
-        work.advance_stage(Some(review.clone()), Timestamp(5)).unwrap();
+        to_review(&mut work, &review, Timestamp(5));
         let before = work.envelope_hash.clone();
         assert_eq!(work.status, WorkStatus::Running);
         assert!(work.start_build(&hash, &review, "Luis", false, Timestamp(6)).is_err(), "not while the work runs");
@@ -1996,7 +2070,7 @@ mod tests {
     fn a_new_build_envelope_drops_the_review() {
         let mut work = design_work(false);
         let review = review_of(&work, "aa");
-        work.advance_stage(Some(review), Timestamp(3)).unwrap();
+        to_review(&mut work, &review, Timestamp(3));
         let mut bigger = envelope();
         bigger.max_cost_micros = 3_000_000;
         work.set_build(BuildProposal::new(&bigger).unwrap(), Timestamp(4)).unwrap();
@@ -2004,6 +2078,130 @@ mod tests {
         let mut forged = BuildProposal::new(&bigger).unwrap();
         forged.envelope.max_cost_micros = 9_000_000;
         assert!(work.set_build(forged, Timestamp(5)).is_err());
+    }
+
+    fn plan_task(n: u32, deps: &[u32], title: &str) -> crate::architecture::PlanTask {
+        crate::architecture::PlanTask {
+            id: format!("T{n}"),
+            title: title.into(),
+            owner: "coder".into(),
+            depends_on: deps.iter().map(|d| format!("T{d}")).collect(),
+            acceptance: vec!["it works".into()],
+            ..Default::default()
+        }
+    }
+
+    fn plan_of(tasks: Vec<crate::architecture::PlanTask>) -> crate::architecture::TaskPlan {
+        crate::architecture::TaskPlan { tasks, ..Default::default() }
+    }
+
+    /// A work whose plan the person approved: in the build, with three tasks.
+    fn started_with_a_plan() -> Work {
+        let mut work = design_work(false);
+        work.advance_stage(None, Timestamp(3)).unwrap();
+        let tasks = vec![plan_task(1, &[], "Store"), plan_task(2, &[1], "Route"), plan_task(3, &[], "Page")];
+        work.set_plan(plan_of(tasks), Timestamp(3)).unwrap();
+        let review = review_of(&work, "aa");
+        work.advance_stage(Some(review.clone()), Timestamp(4)).unwrap();
+        work.become_(WorkStatus::Running, None, Timestamp(4)).unwrap();
+        work.become_(WorkStatus::WaitingYou, None, Timestamp(4)).unwrap();
+        work.start_build(&review.hash, &review, "Luis", false, Timestamp(5)).unwrap();
+        work
+    }
+
+    #[test]
+    fn a_change_to_the_plan_under_review_goes_back_to_the_architects_only() {
+        let mut work = design_work(true);
+        let review = review_of(&work, "aa");
+        assert!(work.revise_plan("split it", "Luis", Timestamp(3)).is_err(), "no plan under review yet");
+        to_review(&mut work, &review, Timestamp(3));
+        assert!(work.revise_plan("split it", "agent:chief-architect", Timestamp(4)).is_err());
+        work.revise_plan("Comments are a task of their own", "Luis", Timestamp(4)).unwrap();
+        assert_eq!(work.stage, WorkStage::Architecture);
+        assert!(work.review.is_none() && !work.architecture_done);
+        assert!(work.revisions.last().unwrap().plan_only);
+        assert_eq!(work.next_stage(), Some(WorkStage::AwaitingApproval));
+    }
+
+    #[test]
+    fn start_turns_the_plan_into_the_activities_and_a_plan_is_set_only_by_the_architects() {
+        let work = started_with_a_plan();
+        let activities: Vec<(u32, &str, &[u32])> =
+            work.activities.iter().map(|a| (a.id, a.title.as_str(), a.depends_on.as_slice())).collect();
+        assert_eq!(activities, [(1, "Store", &[][..]), (2, "Route", &[1][..]), (3, "Page", &[][..])]);
+        let mut again = work.clone();
+        assert!(again.set_plan(plan_of(vec![]), Timestamp(6)).is_err(), "a plan changes by replanning");
+        let mut early = design_work(false);
+        assert!(early.set_plan(plan_of(vec![]), Timestamp(3)).is_err(), "not while the requirements are written");
+    }
+
+    #[test]
+    fn a_change_after_start_waits_only_on_the_tasks_it_touches_and_only_a_person_approves_it() {
+        let mut work = started_with_a_plan();
+        work.activities[0].status = ActivityStatus::Done;
+        work.activities[2].status = ActivityStatus::Doing;
+        assert!(work.request_replan("filter", "Luis", true, Timestamp(6)).is_err(), "never automatic");
+        assert!(work.request_replan("filter", "agent:coordinator", false, Timestamp(6)).is_err());
+        assert!(work.request_replan("filter", "ranzip", false, Timestamp(6)).is_err());
+        work.request_replan("Filter by priority", "Luis", false, Timestamp(6)).unwrap();
+        assert!(work.is_replanning());
+        assert!(work.frozen_tasks().is_empty(), "nothing waits before the architects say what changes");
+        assert!(work.request_replan("more", "Luis", false, Timestamp(6)).is_err(), "one at a time");
+
+        let same = work.task_plan.clone().unwrap();
+        assert!(work.propose_replan(same, &"a".repeat(64), Timestamp(7)).is_err(), "nothing changed");
+        let mut touching_done = work.task_plan.clone().unwrap();
+        touching_done.tasks[0].title = "Another store".into();
+        let err = work.propose_replan(touching_done, &"a".repeat(64), Timestamp(7)).unwrap_err();
+        assert!(err.to_string().contains("T1 is already done"), "{err}");
+
+        let mut proposed = work.task_plan.clone().unwrap();
+        proposed.tasks[1].title = "Route with a filter".into();
+        proposed.tasks.push(plan_task(4, &[2], "Filter on the page"));
+        let (diff, in_force) = work.propose_replan(proposed, &"a".repeat(64), Timestamp(7)).unwrap();
+        assert!(!in_force);
+        assert_eq!(diff.affected, ["T2", "T4"]);
+        assert!(!work.is_replanning());
+        assert_eq!(work.frozen_tasks().into_iter().collect::<Vec<_>>(), ["T2", "T4"]);
+        assert_eq!(work.task_plan.as_ref().unwrap().tasks.len(), 3, "not in force yet");
+
+        assert!(work.approve_replan(&"b".repeat(64), "Luis", false, Timestamp(8)).is_err(), "another change");
+        assert!(work.approve_replan(&"a".repeat(64), "Luis", true, Timestamp(8)).is_err());
+        assert!(work.approve_replan(&"a".repeat(64), "agent:x", false, Timestamp(8)).is_err());
+        work.approve_replan(&"a".repeat(64), "Luis", false, Timestamp(8)).unwrap();
+        assert!(work.replan.is_none());
+        let status: Vec<(u32, ActivityStatus)> = work.activities.iter().map(|a| (a.id, a.status)).collect();
+        assert_eq!(
+            status,
+            [
+                (1, ActivityStatus::Done),
+                (2, ActivityStatus::Todo),
+                (3, ActivityStatus::Doing),
+                (4, ActivityStatus::Todo)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_change_can_be_dropped_and_a_split_of_a_task_too_big_goes_in_force_at_once() {
+        let mut work = started_with_a_plan();
+        work.request_replan("filter", "Luis", false, Timestamp(6)).unwrap();
+        assert!(work.drop_replan("agent:x", false, Timestamp(6)).is_err());
+        work.drop_replan("Luis", false, Timestamp(6)).unwrap();
+        assert!(work.replan.is_none() && work.drop_replan("Luis", false, Timestamp(6)).is_err());
+
+        assert!(work.request_split("T9", "it ran out of steps", Timestamp(7)).is_err());
+        work.request_split("T3", "it ran out of steps", Timestamp(7)).unwrap();
+        let mut split = work.task_plan.clone().unwrap();
+        split.tasks.retain(|t| t.id != "T3");
+        let mut first = plan_task(4, &[], "Page: the list");
+        first.acceptance = vec!["it works".into()];
+        let second = plan_task(5, &[4], "Page: the form");
+        split.tasks.extend([first, second]);
+        let (diff, in_force) = work.propose_replan(split, &"c".repeat(64), Timestamp(8)).unwrap();
+        assert!(in_force, "{diff:?}");
+        assert!(work.replan.is_none());
+        assert_eq!(work.activities.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 2, 4, 5]);
     }
 
     fn new_work() -> NewWork {

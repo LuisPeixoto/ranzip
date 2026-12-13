@@ -23,9 +23,9 @@ pub const DEFAULT_DESIGN_COST_MICROS: u64 = 1_000_000;
 /// The most the person may set for the design stages: fifty units.
 pub const MAX_DESIGN_COST_MICROS: u64 = 50_000_000;
 /// The rounds the design stages may use, revisions included.
-pub const DESIGN_ROUNDS: u32 = 10;
+pub const DESIGN_ROUNDS: u32 = 14;
 /// The time the design stages may use, in minutes.
-pub const DESIGN_MINUTES: u32 = 120;
+pub const DESIGN_MINUTES: u32 = 180;
 /// The only folder the design stages write to.
 pub const DOCS: &str = "docs/";
 /// The access of the design stages: read the whole copy, write only under `docs/`.
@@ -135,6 +135,8 @@ pub enum WorkStage {
     Requirements,
     /// The team draws the screens in `docs/screens/`.
     Screens,
+    /// The architects close the API and the data model and break the build into tasks, in `docs/architecture/` (ADR-0111).
+    Architecture,
     /// The person reviews the requirements, the screens, the plan and the cost, and presses Start or asks for a change.
     AwaitingApproval,
     /// The build: what every work made from `start_work` is from the start, and what a work written before stages reads as.
@@ -148,6 +150,7 @@ impl WorkStage {
         match self {
             Self::Requirements => "requirements",
             Self::Screens => "screens",
+            Self::Architecture => "architecture",
             Self::AwaitingApproval => "awaiting_approval",
             Self::Building => "building",
         }
@@ -158,6 +161,7 @@ impl WorkStage {
         Some(match text {
             "requirements" => Self::Requirements,
             "screens" => Self::Screens,
+            "architecture" => Self::Architecture,
             "awaiting_approval" => Self::AwaitingApproval,
             "building" => Self::Building,
             _ => return None,
@@ -244,31 +248,51 @@ pub struct Revision {
     pub by: String,
     /// What they asked for, in their words.
     pub request: String,
+    /// It changes the plan only (who does what, in what order), so the requirements and screens stay as they are.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plan_only: bool,
 }
 
-/// The hash of a review: the work, every reviewed file by path and content, the envelope of the build and the criteria. Any change to
-/// any of them is a different hash, so a Start that names an older one is refused.
-pub fn review_hash(work: &WorkId, files: &[ReviewedFile], build: &BuildProposal, criteria: &[String]) -> String {
+/// The hash of a review: the work, every reviewed file by path and content, the envelope of the build, the criteria and the plan of
+/// the tasks. Any change to any of them is a different hash, so a Start that names an older one is refused.
+pub fn review_hash(
+    work: &WorkId,
+    files: &[ReviewedFile],
+    build: &BuildProposal,
+    criteria: &[String],
+    plan: Option<&str>,
+) -> String {
     let mut files = files.to_vec();
     files.sort();
     let files: Vec<_> = files.iter().map(|f| json!({"path": f.path, "sha256": f.sha256, "bytes": f.bytes})).collect();
-    canonical_hash(&json!({
+    let mut review = json!({
         "review": work,
         "files": files,
         "build": build.envelope_hash,
         "criteria": criteria,
-    }))
+    });
+    // Left out when there is no plan, so a review made before there were plans keeps its hash.
+    if let (Some(plan), Some(object)) = (plan, review.as_object_mut()) {
+        object.insert("plan".into(), json!(plan));
+    }
+    canonical_hash(&review)
+}
+
+/// The agents of the design stages of a work: the two that write the documents, then its architects.
+pub fn design_agents(architects: &[String]) -> Vec<String> {
+    DESIGN_AGENTS.iter().map(|a| a.to_string()).chain(architects.iter().cloned()).collect()
 }
 
 /// The envelope of the design stages: Ranzip writes it, not the model. It reads the whole copy, writes only under `docs/`, runs no
 /// command, reaches no host, queues nothing, installs nothing, and spends at most `max_cost_micros`.
-pub fn design_envelope(max_cost_micros: u64, disk_mb: u32) -> Envelope {
+pub fn design_envelope(max_cost_micros: u64, disk_mb: u32, architects: &[String]) -> Envelope {
+    let agents = design_agents(architects);
     Envelope {
         max_cost_micros: max_cost_micros.clamp(1, MAX_DESIGN_COST_MICROS),
         max_active_minutes: DESIGN_MINUTES,
         max_rounds: DESIGN_ROUNDS,
-        max_agents: DESIGN_AGENTS.len() as u32,
-        agents: DESIGN_AGENTS.iter().map(|a| a.to_string()).collect(),
+        max_agents: u32::try_from(agents.len()).unwrap_or(u32::MAX),
+        agents,
         access: DESIGN_ACCESS.iter().map(|a| a.to_string()).collect(),
         commands: Vec::new(),
         hosts: Vec::new(),
@@ -347,7 +371,13 @@ mod tests {
 
     #[test]
     fn the_stage_reads_and_writes_its_word_and_a_missing_one_is_building() {
-        for stage in [WorkStage::Requirements, WorkStage::Screens, WorkStage::AwaitingApproval, WorkStage::Building] {
+        for stage in [
+            WorkStage::Requirements,
+            WorkStage::Screens,
+            WorkStage::Architecture,
+            WorkStage::AwaitingApproval,
+            WorkStage::Building,
+        ] {
             assert_eq!(WorkStage::parse(stage.as_str()), Some(stage));
             assert_eq!(serde_json::to_value(stage).unwrap(), stage.as_str());
         }
@@ -358,14 +388,22 @@ mod tests {
 
     #[test]
     fn the_design_envelope_reads_writes_docs_only_and_runs_nothing() {
-        let e = design_envelope(DEFAULT_DESIGN_COST_MICROS, 10);
+        let e = design_envelope(DEFAULT_DESIGN_COST_MICROS, 10, &[]);
         e.validate().unwrap();
         assert!(e.commands.is_empty() && e.hosts.is_empty() && e.outbox.is_empty());
         assert_eq!(e.permissions, PermissionMode::Contained);
         assert!(e.access.iter().all(|a| allowed_before_building(a)), "{:?}", e.access);
         assert_eq!(e.disk_mb, MIN_DISK_MB);
-        assert_eq!(design_envelope(u64::MAX, 100).max_cost_micros, MAX_DESIGN_COST_MICROS);
-        assert_eq!(design_envelope(0, 100).max_cost_micros, 1);
+        assert_eq!(design_envelope(u64::MAX, 100, &[]).max_cost_micros, MAX_DESIGN_COST_MICROS);
+        assert_eq!(design_envelope(0, 100, &[]).max_cost_micros, 1);
+    }
+
+    #[test]
+    fn the_design_envelope_takes_the_two_writers_and_the_architects_of_the_work() {
+        let e = design_envelope(5, 100, &["chief-architect".to_string(), "data-architect".to_string()]);
+        e.validate().unwrap();
+        assert_eq!(e.agents, ["requirements-analyst", "ux-designer", "chief-architect", "data-architect"]);
+        assert_eq!(e.max_agents, 4);
     }
 
     #[test]
@@ -391,24 +429,25 @@ mod tests {
     #[test]
     fn the_review_hash_changes_with_any_file_the_build_or_the_criteria_and_not_with_order() {
         let work = WorkId::new();
-        let build = BuildProposal::new(&design_envelope(5, 100)).unwrap();
+        let build = BuildProposal::new(&design_envelope(5, 100, &[])).unwrap();
         let a = ReviewedFile { path: "docs/requirements.md".into(), sha256: "aa".into(), bytes: 2 };
         let b = ReviewedFile { path: "docs/plan.md".into(), sha256: "bb".into(), bytes: 2 };
         let criteria = vec!["works".to_string()];
-        let base = review_hash(&work, &[a.clone(), b.clone()], &build, &criteria);
-        assert_eq!(base, review_hash(&work, &[b.clone(), a.clone()], &build, &criteria));
+        let base = review_hash(&work, &[a.clone(), b.clone()], &build, &criteria, None);
+        assert_eq!(base, review_hash(&work, &[b.clone(), a.clone()], &build, &criteria, None));
         let changed = ReviewedFile { sha256: "ab".into(), ..a.clone() };
-        assert_ne!(base, review_hash(&work, &[changed, b.clone()], &build, &criteria));
-        assert_ne!(base, review_hash(&work, std::slice::from_ref(&a), &build, &criteria));
-        let other = BuildProposal::new(&design_envelope(6, 100)).unwrap();
-        assert_ne!(base, review_hash(&work, &[a.clone(), b.clone()], &other, &criteria));
-        assert_ne!(base, review_hash(&work, &[a.clone(), b.clone()], &build, &[]));
-        assert_ne!(base, review_hash(&WorkId::new(), &[a, b], &build, &criteria));
+        assert_ne!(base, review_hash(&work, &[changed, b.clone()], &build, &criteria, None));
+        assert_ne!(base, review_hash(&work, std::slice::from_ref(&a), &build, &criteria, None));
+        let other = BuildProposal::new(&design_envelope(6, 100, &[])).unwrap();
+        assert_ne!(base, review_hash(&work, &[a.clone(), b.clone()], &other, &criteria, None));
+        assert_ne!(base, review_hash(&work, &[a.clone(), b.clone()], &build, &[], None));
+        assert_ne!(base, review_hash(&work, &[a.clone(), b.clone()], &build, &criteria, Some("plan")));
+        assert_ne!(base, review_hash(&WorkId::new(), &[a, b], &build, &criteria, None));
     }
 
     #[test]
     fn a_proposal_whose_envelope_was_edited_is_not_intact() {
-        let mut p = BuildProposal::new(&design_envelope(5, 100)).unwrap();
+        let mut p = BuildProposal::new(&design_envelope(5, 100, &[])).unwrap();
         assert!(p.is_intact());
         p.envelope.max_cost_micros = 9;
         assert!(!p.is_intact());

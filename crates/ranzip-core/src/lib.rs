@@ -10,6 +10,7 @@ pub mod allocate;
 pub mod allocation;
 pub mod allowance;
 pub mod approval;
+pub mod architecture;
 pub mod ask;
 pub mod autonomy;
 pub mod code_review;
@@ -52,6 +53,7 @@ pub mod tokens;
 pub mod tool;
 pub mod untrusted;
 pub mod work;
+mod work_plan;
 pub mod workflow;
 
 pub use access_request::{AccessRequest, AccessRequestTool};
@@ -73,6 +75,7 @@ pub use allocation::{
 };
 pub use allowance::{ACCESS_FAMILIES, Allowance, Excess, OUTBOX_KINDS};
 pub use approval::{Approval, ApprovalDecision, ApprovalStatus, call_hash, canonical_hash};
+pub use architecture::{PlanChange, PlanDiff, PlanTask, TaskPlan, TaskSize, architects_for};
 pub use ask::{
     ASK_TIMEOUT, Answer, CallHost, ElicitReply, FieldKind, FormField, MAX_ASKS_PER_CALL, MAX_CHOICES, MAX_FIELDS,
     MAX_QUESTION_BYTES, MAX_SAMPLE_BYTES, MAX_SAMPLE_MESSAGES, MAX_SAMPLE_TOKENS, PendingAsk, Question, SampleMessage,
@@ -86,7 +89,9 @@ pub use delegation::{
     MAX_DEPTH, MAX_DESCENDANTS, MAX_TASKS, MAX_WEIGHT, ModelAllocator, PlanContext, PlannedChild, Replan,
     ReplanRequest, Retry, child_key,
 };
-pub use design::{BuildProposal, DesignBrief, Review, ReviewedFile, Revision, WorkStage, design_envelope, review_hash};
+pub use design::{
+    BuildProposal, DesignBrief, Review, ReviewedFile, Revision, WorkStage, design_agents, design_envelope, review_hash,
+};
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use envelope::{
     APP_START_TOOL, BROWSER_ACCESS, BROWSER_TOOLS, EXEC_TOOL, Envelope, FETCH_TOOL, INSTALL_TOOL, LIFTED_BY_ENVELOPE,
