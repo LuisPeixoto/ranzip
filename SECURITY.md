@@ -44,6 +44,12 @@ These notes grow with each feature that handles data, files, network or permissi
 
 - **Deny by default.** An execution only has the permissions it was created with. Tools are checked when they are
   *run*, not only when they are offered to the model, and the policy is evaluated again after an approval.
+- **The application and a browser run inside the sandbox, with one port of the loopback** ([ADR-0108](docs/adr/0108-loopback-sandbox-and-browser.md)): a right of its own
+  (`exec:browser`), the same confinement as every command plus `localhost:P` and nothing else of the network, a browser reached only through a pipe and held to the application by the sandbox, a dead proxy, resolver
+  rules and a request guard, and the model never sends script. Offered only where the confinement can enforce it. `--no-sandbox` is used inside our sandbox; the residual risks are written in the ADR.
+- **What a work is handed over with was proved and reviewed by Ranzip** ([ADR-0109](docs/adr/0109-proof-at-hand-over.md), [ADR-0110](docs/adr/0110-reviewer-is-not-the-author.md)): a model cannot write a proof's result, a proof that cannot fail is refused, proofs run again on the tree
+  handed over, a criterion is accepted only by a person, and the reviewer is read from the record of the runs and refused if it wrote any of the work.
+- **Images are data** ([ADR-0107](docs/adr/0107-images-in-messages.md)): kind read from the bytes, 5 MB and 8 000 px, bounded per message and request, shown to a model as untrusted data, kept by hash outside the messages.
 - **The assistant reads and proposes; a person approves; the platform applies** ([ADR-0090](docs/adr/0090-the-assistant-and-its-plans.md)): it has no tool that
   writes, so no text it reads can change anything. A plan is a list of typed steps with a SHA-256; only a person approves it, bound to that hash
   (never automatic, never from a pipe or a flag, through MCP only with `--allow-approvals` and the whole plan put to the person), and steps that
