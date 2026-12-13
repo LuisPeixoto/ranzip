@@ -1,4 +1,5 @@
-//! The coordinator's own tools: `work.progress`, `work.ask`, `work.deliver`, `work.lesson`, `work.organise` and `work.problem`, and the ticker that keeps rounds moving.
+//! The coordinator's own tools: `work.progress`, `work.ask`, `work.deliver`, `work.lesson`, `work.organise`, `work.problem` and
+//! `work.stage_done`, and the ticker that keeps rounds moving.
 //!
 //! They change one thing only, the record of the piece of work the run belongs to, found from the run at the top of its tree and never
 //! from what the model says. They need a right (`execute work:round`) that no access entry can name, so no agent is given them.
@@ -34,10 +35,11 @@ enum Op {
     Lesson,
     Organise,
     Problem,
+    StageDone,
 }
 
 impl Op {
-    const ALL: [Op; 6] = [Op::Progress, Op::Ask, Op::Deliver, Op::Lesson, Op::Organise, Op::Problem];
+    const ALL: [Op; 7] = [Op::Progress, Op::Ask, Op::Deliver, Op::Lesson, Op::Organise, Op::Problem, Op::StageDone];
 
     fn id(self) -> &'static str {
         match self {
@@ -47,6 +49,7 @@ impl Op {
             Op::Lesson => "work.lesson",
             Op::Organise => "work.organise",
             Op::Problem => "work.problem",
+            Op::StageDone => "work.stage_done",
         }
     }
 }
@@ -117,6 +120,11 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                            "fix": {"type": "string", "maxLength": 2000},
                            "retest_call": {"type": "string", "maxLength": 200, "description": "The call id of the exec.run that proves the fix."}}),
                     vec!["action"],
+                ),
+                Op::StageDone => (
+                    "Before the build only: says the documents of this stage are done. Ranzip reads docs/requirements.md, docs/plan.md and docs/screens/ from the copy and checks them for the stage (sections, numbered acceptance criteria, an index that links every requirement to its screens, no script and nothing loaded from outside). When they hold the work moves to the next stage; otherwise you get the list of what to fix.",
+                    json!({}),
+                    vec![],
                 ),
             };
             let mut spec = ToolSpec::new(
@@ -247,6 +255,7 @@ impl Tool for WorkTool {
             Op::Lesson => &["text", "scope"],
             Op::Organise => &["members"],
             Op::Problem => &["action", "id", "text", "severity", "owner", "status", "cause", "fix", "retest_call"],
+            Op::StageDone => &[],
         };
         if let Some(unknown) = args.as_object().and_then(|o| o.keys().find(|k| !allowed.contains(&k.as_str()))) {
             return Err(failed(format!("`{unknown}` is not something {} takes.", self.op.id())));
@@ -324,6 +333,18 @@ impl Tool for WorkTool {
                     }
                     _ => Err(failed("`action` is record or update.")),
                 }
+            }
+            Op::StageDone => {
+                let stage = service.stage_done(id).await.map_err(refuse)?;
+                let next = match stage {
+                    ranzip_core::WorkStage::Screens => {
+                        "The requirements hold. Go on with the screens in this round if you have room, then call work.stage_done again."
+                    }
+                    _ => {
+                        "The documents hold, and the person reviews them now. Do not change them any more: end your turn with a short summary of what is in them."
+                    }
+                };
+                Ok(json!({"stage": stage.as_str(), "next": next}))
             }
             Op::Lesson => {
                 let global = args.get("scope").and_then(Value::as_str) == Some("global");

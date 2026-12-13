@@ -22,9 +22,13 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::coordinator;
+use crate::design::{self as documents, Documents};
+use crate::preflight::Preflight;
 
 /// The most time a single round may work, in milliseconds, whatever the envelope has left.
 const ROUND_MS: u64 = 2 * 60 * 60 * 1000;
+/// Who Ranzip is when it asks for a change itself, after a check of the documents: kept apart from what a person asked for.
+const RANZIP: &str = "ranzip";
 /// How long one model call may take, in milliseconds.
 const MODEL_MS: u64 = 180_000;
 /// Rounds that fail one after the other before a person is asked.
@@ -98,6 +102,53 @@ pub struct CreateWork {
     pub repository: Option<PathBuf>,
     /// How the agents of the envelope are arranged, when a person gave an arrangement. Without one it is derived from the organisation.
     pub structure: Option<ranzip_core::Structure>,
+    /// When the work begins with requirements and screens (ADR-0105): what the interview found. `envelope` is then the envelope proposed
+    /// for the build, which waits for the person's Start; the work runs on the design envelope until then.
+    pub design: Option<DesignStart>,
+}
+
+/// What a work that begins with requirements needs (ADR-0105).
+#[derive(Clone, Debug)]
+pub struct DesignStart {
+    /// What the interview found, confirmed by the person.
+    pub brief: ranzip_core::DesignBrief,
+    /// The files the person attached during the interview, as text. They are put in `docs/sources/` of the copy.
+    pub sources: Vec<ranzip_core::Attachment>,
+    /// Make `repository` as a new, empty git repository first (a new project in a folder that does not exist yet, or is empty).
+    pub new_repository: bool,
+}
+
+/// What a person reviews before they press Start (ADR-0105), read from the copy.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct ReviewView {
+    /// Where the work stands.
+    pub stage: ranzip_core::WorkStage,
+    /// The hash Start must name, when the documents are ready for review.
+    pub hash: Option<String>,
+    /// Whether the documents in the copy are still what was reviewed.
+    pub current: bool,
+    /// `docs/requirements.md`.
+    pub requirements: Option<String>,
+    /// `docs/plan.md`.
+    pub plan: Option<String>,
+    /// The index of the screens: each requirement and its screens.
+    pub index: Vec<documents::IndexRow>,
+    /// The screens (`.html` files), relative to `docs/screens/`.
+    pub screens: Vec<String>,
+    /// What the interview found.
+    pub brief: Option<ranzip_core::DesignBrief>,
+    /// The envelope proposed for the build.
+    pub build: Option<Envelope>,
+    /// What the design stages spent, and their limit, in millionths.
+    pub design_cost_micros: u64,
+    /// The limit of the design stages while they run; the build's envelope once started.
+    pub design_limit_micros: u64,
+    /// The changes the person asked for.
+    pub revisions: Vec<ranzip_core::Revision>,
+    /// The other files under `docs/` that the review covers (the sources, notes): the build reads them too.
+    pub others: Vec<String>,
+    /// What is wrong with the documents now, if anything.
+    pub problems: Vec<String>,
 }
 
 /// What comes after a round.
@@ -123,6 +174,11 @@ fn backoff_ms(failures: usize) -> u64 {
 pub fn next_step(work: &Work, now: Timestamp) -> Next {
     if !work.open_decisions().is_empty() {
         return Next::Ask("A question is waiting for you.".into());
+    }
+    if work.stage == ranzip_core::WorkStage::AwaitingApproval {
+        return Next::Ask(
+            "The requirements, screens and plan are ready for your review: press Start, or ask for a change.".into(),
+        );
     }
     // A hand-over closes the work only while no critical or high problem stands: one recorded after it (by the coordinator in the same
     // round, or by a person while it ran) has to be dealt with by another round first.
@@ -664,14 +720,58 @@ impl WorkService {
     // Making
 
     /// Make a piece of work the person approved, with its copy of the repository when it has one. Nothing is left behind when it fails.
-    pub async fn create(&self, request: CreateWork) -> Result<Work> {
+    pub async fn create(&self, mut request: CreateWork) -> Result<Work> {
         self.hold_to_allowance(&request.envelope, None)?;
-        // Everything the work needs is checked once, here, so what is missing is said before it starts and not in the middle of it.
-        let checked = self.preflight(&request.envelope, request.repository.as_deref()).await;
+        request.kind.fits(&request.envelope).map_err(Error::InvalidInput)?;
+        let new_repository = request.design.as_ref().is_some_and(|d| d.new_repository);
+        // Everything the work needs is checked once, here, so what is missing is said before it starts and not in the middle of it. A
+        // new project has no folder yet, so it is checked before the folder is made: a refusal leaves nothing behind.
+        let checked =
+            self.preflight(&request.envelope, if new_repository { None } else { request.repository.as_deref() }).await;
         if let Some(refusal) = checked.refusal() {
             return Err(Error::InvalidInput(refusal));
         }
+        // A new project is a folder made for it, as the person confirmed. When the work cannot be made after all, what was made for
+        // it goes again, so the same plan can be approved once more.
+        let mut made: Option<(PathBuf, bool)> = None;
+        if new_repository && let Some(repository) = request.repository.clone() {
+            let existed = std::fs::symlink_metadata(&repository).is_ok();
+            let path = copy::new_repository(&repository, &CancellationToken::new()).await.map_err(tool_error)?;
+            made = Some((path.clone(), !existed));
+            request.repository = Some(path);
+        }
+        match self.create_checked(request, checked).await {
+            Ok(work) => Ok(work),
+            Err(e) => match made {
+                Some((path, created)) => match undo_new_repository(&path, created) {
+                    Ok(()) => Err(e),
+                    Err(left) => Err(Error::Storage(format!(
+                        "{e} The new project at {} could not be removed: {left}",
+                        path.display()
+                    ))),
+                },
+                None => Err(e),
+            },
+        }
+    }
+
+    async fn create_checked(&self, request: CreateWork, checked: Preflight) -> Result<Work> {
         let now = self.now();
+        // A work that begins with requirements runs on the design envelope Ranzip writes, inside the ceiling; the one the person saw,
+        // with the arrangement of its agents, waits for Start.
+        let given = request.structure.clone().filter(|s| !s.is_empty()).map(|mut s| {
+            s.derived = false;
+            s
+        });
+        let (envelope, build) = match &request.design {
+            Some(_) => {
+                let build = ranzip_core::BuildProposal::new(&request.envelope)
+                    .and_then(|b| b.with_structure(given.clone()))
+                    .map_err(Error::InvalidInput)?;
+                (self.design_envelope(request.envelope.disk_mb)?, Some(build))
+            }
+            None => (request.envelope.clone(), None),
+        };
         let mut work = Work::new(
             NewWork {
                 tenant: self.tenant.clone(),
@@ -681,28 +781,18 @@ impl WorkService {
                 kind: request.kind,
                 conversation: request.conversation,
                 plan: request.plan,
-                envelope: request.envelope,
+                envelope,
                 approved_by: request.approved_by,
             },
             now,
         )?;
-        // An empty arrangement says nothing, and one a person gave is never labelled as derived from the organisation.
-        let given = request.structure.clone().filter(|s| !s.is_empty()).map(|mut s| {
-            s.derived = false;
-            s
-        });
-        work.set_structure(given, now)?;
-        if work.structure.is_none() {
-            let organisation = self.organisation.lock().clone();
-            if let Some(organisation) = organisation {
-                // What the organisation says is kept only if it makes a structure that holds; otherwise the work has none.
-                if let Some(derived) = organisation.structure(&self.tenant, &work.envelope.agents).await
-                    && !derived.is_empty()
-                {
-                    let _ = work.set_structure(Some(derived), now);
-                }
-            }
+        if let (Some(design), Some(build)) = (&request.design, build) {
+            work.begin_design(&design.brief, build, now)?;
+        } else {
+            // An empty arrangement says nothing, and one a person gave is never labelled as derived from the organisation.
+            work.set_structure(given, now)?;
         }
+        self.derive_structure(&mut work, now).await;
         let dir = self.copies_dir().join(work.id.to_string());
         if let Some(repository) = &request.repository {
             let copy = copy::make_copy(repository, &dir.join("tree"), &branch_name(&work), &CancellationToken::new())
@@ -722,13 +812,46 @@ impl WorkService {
             std::fs::create_dir_all(dir.join("files"))
                 .map_err(|e| Error::Storage(format!("The folder of the work could not be made: {e}")))?;
         }
+        let mut left_out = None;
+        if let Some(design) = &request.design {
+            match put_sources(&self.workspace_dir(&work), &design.sources) {
+                Ok(dropped) => left_out = (dropped > 0).then_some(dropped),
+                Err(e) => {
+                    let _ = self.remove_files(&work);
+                    return Err(e);
+                }
+            }
+        }
         if let Err(e) = self.store.insert_work(&work).await {
             let _ = self.remove_files(&work);
             return Err(e);
         }
-        self.note(work.id, WorkEventKind::Created, &format!("Approved by {}.", work.approved_by)).await;
+        if work.stage.is_design() {
+            self.note(
+                work.id,
+                WorkEventKind::Created,
+                &format!(
+                    "{} confirmed the summary. The work begins with requirements and screens: no code before the build is approved.",
+                    work.approved_by
+                ),
+            )
+            .await;
+        } else {
+            self.note(work.id, WorkEventKind::Created, &format!("Approved by {}.", work.approved_by)).await;
+        }
         for warning in checked.warnings() {
             self.note(work.id, WorkEventKind::Note, &warning.sentence()).await;
+        }
+        if let Some(dropped) = left_out {
+            self.note(
+                work.id,
+                WorkEventKind::Note,
+                &format!(
+                    "{dropped} attached file(s) were left out: a work takes at most {} sources.",
+                    ranzip_core::MAX_ATTACHMENTS
+                ),
+            )
+            .await;
         }
         if let Some(space) = &work.workspace {
             let dirty = if space.dirty { " Changes not committed in the repository are not in it." } else { "" };
@@ -875,7 +998,7 @@ impl WorkService {
                 knowledge: RecallMode::Off,
                 operations: RecallMode::Off,
             },
-            envelope: Some(work.envelope.clone()),
+            envelope: Some(coordinator::round_envelope(work)),
             ..NewExecution::default()
         })
     }
@@ -1093,11 +1216,36 @@ impl WorkService {
             self.note(id, WorkEventKind::Failed, &over).await;
             return Ok(());
         }
+        let work = if work.stage == ranzip_core::WorkStage::AwaitingApproval {
+            match self.settle_review(work).await {
+                Ok(work) => work,
+                // A work that cannot be settled waits for a person with the reason, instead of being tried again on every pass.
+                Err(e) => {
+                    let why = format!("The documents could not be checked again after the round: {e}");
+                    let _ = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(why.clone()), now)).await?;
+                    self.note(id, WorkEventKind::Failed, &why).await;
+                    return Ok(());
+                }
+            }
+        } else {
+            work
+        };
         match next_step(&work, now) {
             Next::Finish => self.finish(id).await,
             Next::Ask(why) => {
-                let (_, _) = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(why.clone()), now)).await?;
-                self.note(id, WorkEventKind::Note, &why).await;
+                // What was read may be older than the record: a Start or a change the person asked for meanwhile wins.
+                let (stage, round_count) = (work.stage, work.rounds.len());
+                let (_, asked) = self
+                    .update(id, |w| {
+                        if w.stage != stage || w.status != WorkStatus::Running || w.rounds.len() != round_count {
+                            return Ok(false);
+                        }
+                        w.become_(WorkStatus::WaitingYou, Some(why.clone()), now).map(|()| true)
+                    })
+                    .await?;
+                if asked {
+                    self.note(id, WorkEventKind::Note, &why).await;
+                }
                 Ok(())
             }
             Next::Wait(_) => Ok(()),
@@ -1154,6 +1302,353 @@ impl WorkService {
         .await?;
         self.note(id, WorkEventKind::Done, "The work is done.").await;
         Ok(())
+    }
+}
+
+/// Take back a new project that was made for a work that could not be made after all: the folder when it was made for it, only the
+/// repository when the folder was there (empty) before. Anything else in it now is left alone and said.
+fn undo_new_repository(path: &Path, created: bool) -> std::io::Result<()> {
+    let only_git = std::fs::read_dir(path)?.all(|entry| entry.is_ok_and(|e| e.file_name() == ".git"));
+    if !only_git {
+        return Err(std::io::Error::other("it holds more than the repository that was made"));
+    }
+    if created { std::fs::remove_dir_all(path) } else { std::fs::remove_dir_all(path.join(".git")) }
+}
+
+/// Put the files the person attached in `docs/sources/` of the copy, each under a plain name, as text. Says how many were left out.
+fn put_sources(root: &Path, sources: &[ranzip_core::Attachment]) -> Result<usize> {
+    if sources.is_empty() {
+        return Ok(0);
+    }
+    // `docs` and `docs/sources` are folders of the copy: a link there would put the files somewhere else.
+    for folder in [root.join("docs"), root.join(documents::SOURCES)] {
+        if std::fs::symlink_metadata(&folder).is_ok_and(|m| !m.file_type().is_dir()) {
+            return Err(Error::InvalidInput(format!(
+                "{} is not a plain folder in the repository, so the attached files were not put there.",
+                folder.strip_prefix(root).unwrap_or(&folder).display()
+            )));
+        }
+    }
+    let dir = root.join(documents::SOURCES);
+    std::fs::create_dir_all(&dir).map_err(|e| Error::Storage(format!("docs/sources could not be made: {e}")))?;
+    let mut used = std::collections::BTreeSet::new();
+    for (n, source) in sources.iter().take(ranzip_core::MAX_ATTACHMENTS).enumerate() {
+        let name = source_name(&source.name, n, &mut used);
+        // The name the person gave goes in a comment: it never closes it.
+        let mut shown: String = source.name.chars().filter(|c| !c.is_control() && *c != '>').collect();
+        while shown.contains("--") {
+            shown = shown.replace("--", "-");
+        }
+        let mut text = format!("<!-- Attached by the person during the interview: {shown} -->\n\n");
+        text.push_str(&source.text);
+        if source.truncated {
+            text.push_str("\n\n<!-- The file was longer: this is its beginning. -->\n");
+        }
+        std::fs::write(dir.join(&name), text)
+            .map_err(|e| Error::Storage(format!("{name} could not be written: {e}")))?;
+    }
+    Ok(sources.len().saturating_sub(ranzip_core::MAX_ATTACHMENTS))
+}
+
+/// A plain file name for an attached file, the same on every system: letters, digits, `-` and `_`, never a name Windows keeps for a
+/// device, never one already used.
+fn source_name(given: &str, n: usize, used: &mut std::collections::BTreeSet<String>) -> String {
+    let base = given.rsplit(['/', '\\']).next().unwrap_or_default();
+    // The extension goes: the file is kept as text whatever it was.
+    let base = base.rsplit_once('.').map_or(base, |(stem, _)| stem);
+    let stem: String = base
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .take(60)
+        .collect();
+    let mut stem = stem.trim_matches('-').to_string();
+    while stem.contains("--") {
+        stem = stem.replace("--", "-");
+    }
+    let upper = stem.to_ascii_uppercase();
+    let reserved = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((upper.starts_with("COM") || upper.starts_with("LPT"))
+            && upper.len() == 4
+            && upper.as_bytes()[3].is_ascii_digit());
+    let stem = if stem.is_empty() || reserved { format!("source-{}", n + 1) } else { stem };
+    let mut name = format!("{stem}.md");
+    let mut k = n + 1;
+    while !used.insert(name.clone()) {
+        name = format!("{stem}-{k}.md");
+        k += 1;
+    }
+    name
+}
+
+/// The stages before the build (ADR-0105): what the coordinator's `work.stage_done` does, and what a person does to review and start.
+impl WorkService {
+    /// The money the design stages of a new work may spend, from the settings.
+    pub fn design_limit(&self) -> u64 {
+        self.app_settings
+            .lock()
+            .as_ref()
+            .map_or(ranzip_core::design::DEFAULT_DESIGN_COST_MICROS, |cell| cell.get().design.max_cost_micros)
+    }
+
+    /// The envelope of the design stages: the limit of the settings, held to the ceiling a person set, so the requirements and screens
+    /// never spend or reach more than any work may.
+    fn design_envelope(&self, disk_mb: u32) -> Result<Envelope> {
+        let mut envelope = ranzip_core::design_envelope(self.design_limit(), disk_mb);
+        if let Some(ceiling) = self.allowance() {
+            envelope.max_cost_micros = envelope.max_cost_micros.min(ceiling.max_cost_micros);
+            envelope.max_active_minutes = envelope.max_active_minutes.min(ceiling.max_active_minutes);
+            envelope.max_rounds = envelope.max_rounds.min(ceiling.max_rounds);
+            envelope.disk_mb = envelope.disk_mb.min(ceiling.disk_mb);
+        }
+        self.hold_to_allowance(&envelope, None)?;
+        Ok(envelope)
+    }
+
+    /// When a work has no arrangement of its agents, the one the organisation gives for the agents of its envelope, if it holds.
+    async fn derive_structure(&self, work: &mut Work, now: Timestamp) {
+        if work.structure.is_some() {
+            return;
+        }
+        if let Some(derived) = self.organisation_structure(&work.envelope.agents).await {
+            // What the organisation says is kept only if it makes a structure that holds; otherwise the work has none.
+            if let Err(e) = work.set_structure(Some(derived), now) {
+                tracing::debug!(work = %work.id, "the organisation's structure does not hold for this work: {e}");
+            }
+        }
+    }
+
+    /// The arrangement the organisation gives for these agents, when it gives one.
+    async fn organisation_structure(&self, agents: &[String]) -> Option<ranzip_core::allocation::Structure> {
+        let organisation = self.organisation.lock().clone()?;
+        organisation.structure(&self.tenant, agents).await.filter(|s| !s.is_empty())
+    }
+
+    /// Whether this envelope could be proposed for a build: inside the ceiling, and one a build can run on. Nothing is changed.
+    pub fn check_build(&self, envelope: &Envelope) -> Result<()> {
+        self.hold_to_allowance(envelope, None)?;
+        // Only a new system has a build to approve, and a new system is software.
+        WorkKind::Software.fits(envelope).map_err(Error::InvalidInput)?;
+        ranzip_core::BuildProposal::new(envelope).map(|_| ()).map_err(Error::InvalidInput)
+    }
+
+    /// The documents of a work's copy, read now, off the threads that serve everything else: up to some tens of MB are read and
+    /// hashed.
+    async fn documents(&self, work: &Work) -> Result<Documents> {
+        let root = self.workspace_dir(work);
+        tokio::task::spawn_blocking(move || documents::read_documents(&root))
+            .await
+            .map_err(|e| Error::Storage(format!("The documents could not be read: {e}")))
+    }
+
+    /// The review the documents of the copy make now: their files, and the hash Start must name.
+    fn review_now(&self, work: &Work, docs: &Documents) -> Result<ranzip_core::Review> {
+        let build =
+            work.build.as_ref().ok_or_else(|| Error::InvalidInput("No envelope was proposed for the build.".into()))?;
+        let files = docs.reviewed();
+        let hash = ranzip_core::review_hash(&work.id, &files, build, &work.criteria);
+        Ok(ranzip_core::Review { hash, at: self.now(), files })
+    }
+
+    /// The coordinator says a stage is done. Ranzip reads the documents from the copy and checks them for that stage; only when they
+    /// hold does the work move on. When the next stage is the person's review, the review is made from the files as they are.
+    pub async fn stage_done(&self, id: WorkId) -> Result<ranzip_core::WorkStage> {
+        let (work, _) = self.running_round(id).await?;
+        if !work.stage.is_design() || work.stage == ranzip_core::WorkStage::AwaitingApproval {
+            return Err(Error::InvalidInput(
+                "There is no stage to end: the documents are with the person, or the build has started.".into(),
+            ));
+        }
+        let next = work.next_stage().ok_or_else(|| Error::InvalidInput("There is no stage to end.".into()))?;
+        let review_due = next == ranzip_core::WorkStage::AwaitingApproval;
+        let with_screens = work.stage == ranzip_core::WorkStage::Screens || work.screens_are_due();
+        let docs = self.documents(&work).await?;
+        let problems = documents::check_documents(&docs, review_due, with_screens);
+        if !problems.is_empty() {
+            return Err(Error::InvalidInput(format!(
+                "The stage cannot end yet. Fix these, then call work.stage_done again: {}",
+                problems.iter().take(40).cloned().collect::<Vec<_>>().join(" ")
+            )));
+        }
+        let review = if review_due { Some(self.review_now(&work, &docs)?) } else { None };
+        let now = self.now();
+        let (_, stage) = self
+            .update(id, |w| {
+                if w.stage != work.stage {
+                    return Err(Error::InvalidInput("The stage changed meanwhile: look at the record again.".into()));
+                }
+                w.advance_stage(review.clone(), now)
+            })
+            .await?;
+        let said = match stage {
+            ranzip_core::WorkStage::Screens => "The requirements are written; the screens are next.",
+            _ => "The requirements, screens and plan are ready for the person's review.",
+        };
+        self.note(id, WorkEventKind::Stage, said).await;
+        Ok(stage)
+    }
+
+    /// After the round that ended a stage with the review: what the person reviews is what the copy holds once the round is over, not
+    /// what it held when the stage ended. When the documents changed and still hold, the review is made again; when they no longer
+    /// hold, the work goes back for a round that fixes them, and the reason is on record.
+    async fn settle_review(&self, work: Work) -> Result<Work> {
+        let docs = self.documents(&work).await?;
+        let interface = work.brief.as_ref().is_some_and(|b| b.interface);
+        let problems = documents::check_documents(&docs, true, interface);
+        let now = self.now();
+        if problems.is_empty() {
+            let review = self.review_now(&work, &docs)?;
+            if work.review.as_ref().is_some_and(|r| r.hash == review.hash) {
+                return Ok(work);
+            }
+            let (work, ()) = self.update(work.id, |w| w.set_review(review.clone())).await?;
+            self.note(
+                work.id,
+                WorkEventKind::Stage,
+                "The documents changed after the stage ended: the review was made again from what the copy holds now.",
+            )
+            .await;
+            return Ok(work);
+        }
+        // Ranzip's own request is kept apart from the person's by who made it (`ranzip`), and cut to the length of a request.
+        let found: String = problems.iter().take(20).cloned().collect::<Vec<_>>().join(" ");
+        let found: String = found.chars().take(ranzip_core::design::MAX_REVISION - 200).collect();
+        let why = format!("Ranzip checked the documents again when the round ended and found: {found}");
+        let (work, ()) = self.update(work.id, |w| w.revise(&why, RANZIP, now)).await?;
+        self.note(work.id, WorkEventKind::Revision, &why).await;
+        Ok(work)
+    }
+
+    /// What the person reviews: the documents as the copy holds them now, the proposal of the build and what the design cost.
+    pub async fn review(&self, id: WorkId) -> Result<ReviewView> {
+        let mut work = self.get(id).await?;
+        if work.brief.is_none() {
+            return Err(Error::InvalidInput("This work did not begin with requirements and screens.".into()));
+        }
+        let waiting = work.stage == ranzip_core::WorkStage::AwaitingApproval;
+        // A review that went stale while no round was running (the work was paused, a file changed) is made again here when the
+        // documents still hold, so the person reads, and Start names, what the copy holds now. Never while a round runs.
+        if waiting && work.running_round().is_none() && work.status != WorkStatus::Running {
+            work = self.settle_review(work).await?;
+        }
+        let docs = self.documents(&work).await?;
+        let interface = work.brief.as_ref().is_some_and(|b| b.interface);
+        let mut problems = Vec::new();
+        let review = match self.review_now(&work, &docs) {
+            Ok(review) => Some(review),
+            Err(e) => {
+                problems.push(e.to_string());
+                None
+            }
+        };
+        let current = match (&work.review, &review) {
+            (Some(kept), Some(now)) => kept.hash == now.hash,
+            _ => false,
+        };
+        if waiting {
+            problems.extend(documents::check_documents(&docs, true, interface));
+        } else {
+            problems.extend(docs.problems.iter().cloned());
+        }
+        problems.dedup();
+        let others = docs.others.keys().cloned().collect();
+        Ok(ReviewView {
+            stage: work.stage,
+            hash: work.review.as_ref().map(|r| r.hash.clone()),
+            current,
+            index: docs.index().map(|i| documents::index_rows(&i)).unwrap_or_default(),
+            screens: docs.screen_names().into_iter().collect(),
+            others,
+            requirements: docs.requirements,
+            plan: docs.plan,
+            brief: work.brief.clone(),
+            build: work.build.as_ref().map(|b| b.envelope.clone()),
+            design_cost_micros: work.design_cost_micros(),
+            design_limit_micros: if work.stage.is_design() { work.envelope.max_cost_micros } else { 0 },
+            revisions: work.revisions.iter().filter(|r| r.by != RANZIP).cloned().collect(),
+            problems,
+        })
+    }
+
+    /// The person presses Start (ADR-0105): the only approval of the build. Refused unless the hash is the one of the review they were
+    /// shown and the documents in the copy still make it now, and unless the build's envelope fits the ceiling and the preflight finds
+    /// nothing in the way. Then the build's envelope goes in force and the first round of the build starts.
+    pub async fn start_build(&self, id: WorkId, hash: &str, by: &str, automatic: bool) -> Result<Work> {
+        let work = self.get(id).await?;
+        let build =
+            work.build.clone().ok_or_else(|| Error::InvalidInput("No envelope was proposed for the build.".into()))?;
+        self.hold_to_allowance(&build.envelope, None)?;
+        let repository = work.workspace.as_ref().map(|w| PathBuf::from(&w.repository));
+        let checked = self.preflight(&build.envelope, repository.as_deref()).await;
+        if let Some(refusal) = checked.refusal() {
+            return Err(Error::InvalidInput(refusal));
+        }
+        if work.running_round().is_some() || work.status == WorkStatus::Running {
+            return Err(Error::InvalidInput(
+                "A round is still going: wait until it ends, then look at the documents again.".into(),
+            ));
+        }
+        let docs = self.documents(&work).await?;
+        let current = self.review_now(&work, &docs)?;
+        // With no arrangement approved for the build, the organisation's for the build's agents, as a work that starts building has.
+        let derived =
+            if build.structure.is_none() { self.organisation_structure(&build.envelope.agents).await } else { None };
+        let now = self.now();
+        let (_, ()) = self
+            .update(id, |w| {
+                w.start_build(hash, &current, by, automatic, now)?;
+                if w.structure.is_none()
+                    && let Some(derived) = derived.clone()
+                    && let Err(e) = w.set_structure(Some(derived), now)
+                {
+                    tracing::debug!(work = %w.id, "the organisation's structure does not hold for this build: {e}");
+                }
+                Ok(())
+            })
+            .await?;
+        self.note(
+            id,
+            WorkEventKind::Stage,
+            &format!("{by} reviewed the requirements, screens and plan, and started the build."),
+        )
+        .await;
+        self.begin(id, &[WorkStatus::WaitingYou, WorkStatus::Paused, WorkStatus::Stopped]).await
+    }
+
+    /// The person asks for a change to what they review. The work goes back to a design round, under the same design limit; when the
+    /// round is over the documents are checked and reviewed again.
+    pub async fn revise(&self, id: WorkId, request: &str, by: &str) -> Result<Work> {
+        let now = self.now();
+        let (work, ()) = self.update(id, |w| w.revise(request, by, now)).await?;
+        self.note(id, WorkEventKind::Revision, &format!("{by} asked for a change.")).await;
+        if work.running_round().is_none() && work.open_decisions().is_empty() && work.exhausted().is_none() {
+            use WorkStatus::*;
+            return self.begin(id, &[WaitingYou, Paused, Stopped, Planned]).await;
+        }
+        Ok(work)
+    }
+
+    /// Propose another envelope for the build. It is held to the ceiling, and what the person reviews is made again from the same
+    /// documents, so a Start names the new one.
+    pub async fn revise_build(&self, id: WorkId, envelope: &Envelope, by: &str) -> Result<Work> {
+        self.hold_to_allowance(envelope, None)?;
+        let build = ranzip_core::BuildProposal::new(envelope).map_err(Error::InvalidInput)?;
+        let now = self.now();
+        let (work, ()) = self
+            .update(id, |w| {
+                // The arrangement approved with the summary stays while it names only agents of the new envelope.
+                let kept = w.build.as_ref().and_then(|b| b.structure.clone());
+                let build = build.clone().with_structure(kept.clone()).or_else(|_| build.clone().with_structure(None));
+                w.set_build(build.map_err(Error::InvalidInput)?, now)
+            })
+            .await?;
+        self.note(id, WorkEventKind::Revision, &format!("{by} proposed another envelope for the build.")).await;
+        if work.stage == ranzip_core::WorkStage::AwaitingApproval {
+            let docs = self.documents(&work).await?;
+            let review = self.review_now(&work, &docs)?;
+            let (work, ()) = self.update(id, |w| w.set_review(review.clone())).await?;
+            return Ok(work);
+        }
+        Ok(work)
     }
 }
 
@@ -1309,6 +1804,12 @@ impl WorkService {
     /// was delivered.
     pub async fn deliver_branch(&self, id: WorkId) -> Result<String> {
         let work = self.get(id).await?;
+        if work.stage.is_design() {
+            return Err(Error::InvalidInput(
+                "This work has not started its build: there is nothing to deliver or send before you press Start."
+                    .into(),
+            ));
+        }
         let space = work
             .workspace
             .clone()
@@ -1647,4 +2148,30 @@ fn describe_changes(before: Option<&ranzip_core::Structure>, after: &ranzip_core
         }
     }
     Ok(said.join(", "))
+}
+
+#[cfg(test)]
+mod source_tests {
+    use super::*;
+
+    #[test]
+    fn an_attached_file_gets_a_plain_name_on_every_system() {
+        let mut used = std::collections::BTreeSet::new();
+        assert_eq!(source_name("../../etc/rooms.csv", 0, &mut used), "rooms.md");
+        assert_eq!(source_name("rooms.txt", 1, &mut used), "rooms-2.md", "a second file of the same name");
+        assert_eq!(source_name("rooms.pdf", 2, &mut used), "rooms-3.md");
+        assert_eq!(source_name("CON.txt", 3, &mut used), "source-4.md", "a device name on Windows");
+        assert_eq!(source_name("lpt1", 4, &mut used), "source-5.md");
+        assert_eq!(source_name("…", 5, &mut used), "source-6.md");
+    }
+
+    #[test]
+    fn the_name_of_an_attached_file_cannot_close_its_comment() {
+        let dir = tempfile::tempdir().unwrap();
+        let source =
+            ranzip_core::Attachment { name: "a--->b---->.csv".into(), text: "x".into(), bytes: 1, truncated: false };
+        assert_eq!(put_sources(dir.path(), std::slice::from_ref(&source)).unwrap(), 0);
+        let text = std::fs::read_to_string(dir.path().join("docs/sources/a-b.md")).unwrap();
+        assert_eq!(text.matches("-->").count(), 1, "{text}");
+    }
 }

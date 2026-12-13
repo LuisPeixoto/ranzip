@@ -177,6 +177,12 @@ impl WorkService {
             return Err(Error::InvalidInput("Say who is sending these (1 to 128 characters, a person's name).".into()));
         }
         let work = self.get(id).await?;
+        if work.stage.is_design() {
+            return Err(Error::InvalidInput(
+                "This work has not started its build: there is nothing to deliver or send before you press Start."
+                    .into(),
+            ));
+        }
         if work.status == ranzip_core::WorkStatus::Running {
             return Err(Error::InvalidInput(
                 "This work is still running, so what it asked to send is not final. Send it when the work has finished.".into(),
