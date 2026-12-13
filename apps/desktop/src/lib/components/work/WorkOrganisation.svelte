@@ -22,7 +22,8 @@
     {#snippet actions()}<Badge tone="muted">{origin}</Badge>{/snippet}
     <ul>
       {#each rows as row (row.agent)}
-        <li class="flex items-start gap-3 border-b border-line-soft px-4 py-2.5 last:border-b-0" style:padding-left="{1 + row.depth * 1.5}rem">
+        <!-- Positioned: the words for screen readers are absolute, and without a positioned parent they stretch the whole document. -->
+        <li class="relative flex items-start gap-3 border-b border-line-soft px-4 py-2.5 last:border-b-0" style:padding-left="{1 + row.depth * 1.5}rem">
           {#if row.depth > 0}<Icon name="arrow-right" size={14} class="mt-1 shrink-0 text-faint" />{/if}
           <div class="min-w-0 flex-1">
             <p class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
