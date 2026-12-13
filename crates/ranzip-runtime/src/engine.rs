@@ -322,6 +322,22 @@ impl Engine {
         self.start(&tenant, created.id).await
     }
 
+    /// Keep the pictures a person attached, by the hash of their bytes (ADR-0107), before the run exists: a picture whose bytes are not
+    /// what its reference says, or that cannot be kept, refuses the request, so a run never starts with a picture it cannot show.
+    async fn keep_attached_images(&self, new: &NewExecution) -> Result<()> {
+        let tenant = new.tenant.clone().unwrap_or_else(TenantId::local);
+        for file in &new.request.attachments {
+            let (Some(reference), Some(bytes)) = (&file.image, &file.image_data) else { continue };
+            let image = ranzip_core::Image::read(bytes.to_vec())
+                .map_err(|e| Error::InvalidInput(format!("“{}” cannot be attached: {e}", file.name)))?;
+            if image.hash() != reference.hash {
+                return Err(Error::InvalidInput(format!("“{}” is not the picture it says it is.", file.name)));
+            }
+            self.inner.repository.put_image(&tenant, image.stored(), self.now()).await?;
+        }
+        Ok(())
+    }
+
     /// A readable summary of one execution: model, tools, step timings, usage and outcome.
     pub async fn summary(&self, tenant: &TenantId, id: ExecutionId) -> Result<crate::summary::ExecutionSummary> {
         let detail = self.detail(tenant, id).await?;
@@ -956,8 +972,17 @@ impl ExecutionEngine for Engine {
         self.inner.model.describe(model).is_none_or(|profile| profile.priced)
     }
 
-    async fn create(&self, new: NewExecution) -> Result<Execution> {
+    async fn image(&self, tenant: &TenantId, hash: &str) -> Result<Option<ranzip_core::StoredImage>> {
+        self.inner.repository.image(tenant, hash).await
+    }
+
+    async fn create(&self, mut new: NewExecution) -> Result<Execution> {
         new.validate()?;
+        self.keep_attached_images(&new).await?;
+        // From here the store holds the bytes: the run keeps the reference, as a store that writes the request would.
+        for file in &mut new.request.attachments {
+            file.image_data = None;
+        }
         let execution = Execution::new(ExecutionId::new(), new, self.now());
         let created = self.event(
             EventKind::Created,

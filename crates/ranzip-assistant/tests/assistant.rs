@@ -391,7 +391,7 @@ async fn a_question_that_goes_on_reads_the_files_attached_earlier_in_its_convers
         name: name.into(),
         text: text.into(),
         bytes: text.len() as u64,
-        truncated: false,
+        ..Default::default()
     };
     let first = Ask {
         attachments: vec![file("rooms.csv", "room,seats\nAurora,4"), file("notes.md", "Staff book rooms.")],
@@ -437,4 +437,27 @@ async fn a_question_that_goes_on_reads_the_files_attached_earlier_in_its_convers
     };
     w.platform.with_earlier_files(&mut full).await.unwrap();
     assert_eq!(full.attachments.len(), ranzip_core::MAX_ATTACHMENTS);
+}
+
+#[tokio::test]
+async fn a_picture_attached_earlier_goes_on_with_the_conversation_and_its_bytes_are_still_there() {
+    let w = world(vec![Turn::Say("Nice logo.".into()), Turn::Say("Thanks.".into())]).await;
+    let image = ranzip_core::Image::read(ranzip_core::sample_png()).unwrap();
+    let logo = ranzip_core::Attachment {
+        name: "logo.png".into(),
+        bytes: image.bytes().len() as u64,
+        image: Some(image.reference("logo.png")),
+        image_data: Some(Arc::new(image.bytes().to_vec())),
+        ..Default::default()
+    };
+    let first = Ask { attachments: vec![logo], ..asked("A system for a bakery, with this logo") };
+    let first = ran(&w, w.platform.prepare_ask(&using("demo"), first).unwrap()).await;
+
+    let mut second = Ask { conversation: first.conversation.clone(), ..asked("Staff and one admin.") };
+    w.platform.with_earlier_files(&mut second).await.unwrap();
+    assert_eq!(second.attachments.len(), 1);
+    let kept = &second.attachments[0];
+    assert!(kept.image.is_some(), "the picture goes on with the conversation");
+    let stored = w.platform.executions.image(&TenantId::local(), &kept.image.as_ref().unwrap().hash).await.unwrap();
+    assert!(stored.is_some(), "its bytes were kept when the first question was asked");
 }

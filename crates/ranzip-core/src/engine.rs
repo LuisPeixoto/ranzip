@@ -95,6 +95,12 @@ pub trait ExecutionEngine: Send + Sync {
     /// One execution.
     async fn get(&self, tenant: &TenantId, id: ExecutionId) -> Result<Execution>;
 
+    /// A picture that was attached to a run or shown to a model (ADR-0107), by the hash of its bytes; `None` when it is no longer kept.
+    async fn image(&self, tenant: &TenantId, hash: &str) -> Result<Option<crate::image::StoredImage>> {
+        let _ = (tenant, hash);
+        Ok(None)
+    }
+
     /// An execution with its tool calls and approvals.
     async fn detail(&self, tenant: &TenantId, id: ExecutionId) -> Result<ExecutionDetail>;
 
