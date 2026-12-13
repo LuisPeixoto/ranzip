@@ -1606,6 +1606,37 @@ export interface WorkJudgement {
   at: number;
 }
 
+/** A review of one commit by an agent that wrote none of the work. What it found was written by a model: show it as plain text. */
+export interface WorkCodeReview {
+  reviewer: string;
+  tree: string;
+  approved: boolean;
+  summary: string;
+  findings: { severity: "critical" | "high" | "medium" | "low"; file?: string; line?: number; text: string }[];
+  at: number;
+}
+
+/** A picture a proof kept. */
+export interface ProofImage {
+  hash: string;
+  mime: string;
+  width: number;
+  height: number;
+  bytes: number;
+  alt: string;
+}
+
+export type ProofStatus = "proved" | "failed" | "stale" | "accepted" | "unproved";
+
+/** How the criteria and approved screens of a work stand on proof (ADR-0109). `detail` is what a run found, written from a page: plain text. */
+export interface ProofsView {
+  required: boolean;
+  browser: boolean;
+  tip: string | null;
+  criteria: { criterion: string; status: ProofStatus; detail: string | null; accepted_by: string | null; images: ProofImage[] }[];
+  screens: { screen: string; status: Exclude<ProofStatus, "accepted">; detail: string | null; images: ProofImage[] }[];
+}
+
 export interface Work {
   id: string;
   title: string;
@@ -1638,6 +1669,10 @@ export interface Work {
   build?: { envelope: Envelope; envelope_hash: string } | null;
   review?: { hash: string; at: number; files: { path: string; sha256: string; bytes: number }[] } | null;
   revisions?: WorkRevision[];
+  /** Reviews of the built tree by agents that wrote none of it (ADR-0110). Left out of the record when there are none. */
+  reviews?: WorkCodeReview[];
+  /** The proofs that were added (ADR-0109). Left out of the record when there are none; the Review reads how they stand from `work_proofs`. */
+  proofs?: unknown[];
   design_rounds?: number;
   created_at: number;
   updated_at: number;
@@ -1692,6 +1727,13 @@ export function previewUrl(work: string, file: string): string {
 }
 export const workChanges = (id: string) => invoke<WorkChanges>("work_changes", { id });
 export const workPatch = (id: string, file: string | null) => invoke<{ text: string; truncated: boolean }>("work_patch", { id, file });
+export const workProofs = (id: string) => invoke<ProofsView>("work_proofs", { id });
+/** Run every proof again on the copy as it stands. Hands nothing over. */
+export const workRunProofs = (id: string) => invoke<ProofsView>("work_run_proofs", { id });
+/** Accept, by the person's name, a criterion no machine can prove. */
+export const workAcceptCriterion = (id: string, criterion: string) => invoke<ProofsView>("work_accept_criterion", { id, criterion });
+/** A picture a proof kept, as a `data:` address. */
+export const workProofPicture = (id: string, hash: string, mime: string) => invoke<string>("work_proof_picture", { id, hash, mime });
 /** Add the branch to the person's repository. Nothing is merged or pushed. Resolves with the branch's name. */
 export const workDeliver = (id: string) => invoke<string>("work_deliver", { id });
 
