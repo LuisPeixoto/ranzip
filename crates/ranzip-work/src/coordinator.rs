@@ -16,8 +16,17 @@ const RECENT_SUMMARY: usize = 4_000;
 const OLD_SUMMARY: usize = 600;
 
 /// The tools only the coordinator has.
-pub const TOOLS: [&str; 7] =
-    ["work.progress", "work.ask", "work.deliver", "work.lesson", "work.organise", "work.problem", "work.stage_done"];
+pub const TOOLS: [&str; 9] = [
+    "work.progress",
+    "work.ask",
+    "work.deliver",
+    "work.lesson",
+    "work.organise",
+    "work.problem",
+    "work.stage_done",
+    "work.prove",
+    "work.prove_screen",
+];
 
 /// The coordinator's tool that ends a stage before the build (ADR-0105).
 pub const STAGE_DONE: &str = "work.stage_done";
@@ -117,7 +126,8 @@ pub fn tool_ids(work: &Work) -> Vec<&'static str> {
         "code.check",
     ];
     let design = work.stage.is_design();
-    tools.extend(TOOLS.iter().filter(|t| if design { **t != DELIVER } else { **t != STAGE_DONE }));
+    let proves = |t: &str| matches!(t, "work.prove" | "work.prove_screen");
+    tools.extend(TOOLS.iter().filter(|t| if design { **t != DELIVER && !proves(t) } else { **t != STAGE_DONE }));
     if any("write:") {
         tools.extend(["workspace.write", "workspace.edit"]);
     }

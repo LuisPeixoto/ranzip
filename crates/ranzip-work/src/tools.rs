@@ -36,10 +36,22 @@ enum Op {
     Organise,
     Problem,
     StageDone,
+    Prove,
+    ProveScreen,
 }
 
 impl Op {
-    const ALL: [Op; 7] = [Op::Progress, Op::Ask, Op::Deliver, Op::Lesson, Op::Organise, Op::Problem, Op::StageDone];
+    const ALL: [Op; 9] = [
+        Op::Progress,
+        Op::Ask,
+        Op::Deliver,
+        Op::Lesson,
+        Op::Organise,
+        Op::Problem,
+        Op::StageDone,
+        Op::Prove,
+        Op::ProveScreen,
+    ];
 
     fn id(self) -> &'static str {
         match self {
@@ -50,6 +62,8 @@ impl Op {
             Op::Organise => "work.organise",
             Op::Problem => "work.problem",
             Op::StageDone => "work.stage_done",
+            Op::Prove => "work.prove",
+            Op::ProveScreen => "work.prove_screen",
         }
     }
 }
@@ -121,6 +135,43 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                            "retest_call": {"type": "string", "maxLength": 200, "description": "The call id of the exec.run that proves the fix."}}),
                     vec!["action"],
                 ),
+                Op::Prove => (
+                    "Adds a proof that the built system meets acceptance criteria of docs/requirements.md (R1.1 …) and runs it now. Either `command` (a program and its arguments that must exit 0, run in the sandbox) or `browser` (Ranzip starts the system by `app`, opens `path` in a browser that reaches nothing else, does the `steps` a person would, and looks for the words in `expect`; a page that throws, logs an error, fails a request of its own or is blank fails the proof). Controls in steps are named by the words on them. You cannot write a result: Ranzip runs it, keeps what happened, and runs every proof again on the tree you hand over.",
+                    json!({"criteria": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "string", "maxLength": 12}, "description": "The criteria it proves: R1.1 …"},
+                           "command": {"type": "object", "properties": {
+                               "program": {"type": "string", "minLength": 1, "maxLength": 1000},
+                               "args": {"type": "array", "items": {"type": "string", "maxLength": 1000}, "maxItems": 128},
+                               "cwd": {"type": "string", "maxLength": 512}}, "required": ["program"], "additionalProperties": false},
+                           "browser": {"type": "object", "properties": {
+                               "app": {"type": "object", "properties": {
+                            "program": {"type": "string", "minLength": 1, "maxLength": 1000},
+                            "args": {"type": "array", "items": {"type": "string", "maxLength": 1000}, "maxItems": 128},
+                            "cwd": {"type": "string", "maxLength": 512},
+                            "ready_seconds": {"type": "integer", "minimum": 1, "maximum": 120}
+                        }, "required": ["program"], "additionalProperties": false},
+                               "path": {"type": "string", "minLength": 1, "maxLength": 512, "description": "A page of the system, starting with /"},
+                               "viewport": {"type": "string", "enum": ["desktop", "mobile"]},
+                               "steps": {"type": "array", "maxItems": 30, "items": {"type": "object", "properties": {
+                                   "action": {"type": "string", "enum": ["click", "type", "select", "check", "press"]},
+                                   "label": {"type": "string", "maxLength": 200, "description": "The words on the control"},
+                                   "value": {"type": "string", "maxLength": 2000}}, "required": ["action"], "additionalProperties": false}},
+                               "expect": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 300}, "description": "Words that must be on the page at the end"}},
+                               "required": ["app", "path"], "additionalProperties": false}}),
+                    vec!["criteria"],
+                ),
+                Op::ProveScreen => (
+                    "Adds the proof that an approved screen (a file of docs/screens/) is in the built system, and runs it now. Ranzip starts the system by `app`, opens `path`, opens the approved screen in the same browser and compares what a person would find: every heading and four of five controls of the approved screen must be on the built page, and the built page must not be broken. Both pictures are kept for the person and the reviewer.",
+                    json!({"screen": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The file in docs/screens/, such as login.html"},
+                           "app": {"type": "object", "properties": {
+                            "program": {"type": "string", "minLength": 1, "maxLength": 1000},
+                            "args": {"type": "array", "items": {"type": "string", "maxLength": 1000}, "maxItems": 128},
+                            "cwd": {"type": "string", "maxLength": 512},
+                            "ready_seconds": {"type": "integer", "minimum": 1, "maximum": 120}
+                        }, "required": ["program"], "additionalProperties": false},
+                           "path": {"type": "string", "minLength": 1, "maxLength": 512},
+                           "viewport": {"type": "string", "enum": ["desktop", "mobile"]}}),
+                    vec!["screen", "app", "path"],
+                ),
                 Op::StageDone => (
                     "Before the build only: says the documents of this stage are done. Ranzip reads docs/requirements.md, docs/plan.md and docs/screens/ from the copy and checks them for the stage (sections, numbered acceptance criteria, an index that links every requirement to its screens, no script and nothing loaded from outside). When they hold the work moves to the next stage; otherwise you get the list of what to fix.",
                     json!({}),
@@ -134,7 +185,12 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                 json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false}),
             );
             spec.source = ToolSource::Builtin;
-            spec.timeout_ms = 120_000;
+            spec.timeout_ms = match op {
+                // Starting the system and a browser, and running every proof again at hand-over, take longer than a note.
+                Op::Prove | Op::ProveScreen => 300_000,
+                Op::Deliver => 1_500_000,
+                _ => 120_000,
+            };
             // Only the coordinator is shown them: they need a right nothing else names.
             spec.reserved = true;
             spec.required_permissions = vec![round_permission()];
@@ -256,6 +312,8 @@ impl Tool for WorkTool {
             Op::Organise => &["members"],
             Op::Problem => &["action", "id", "text", "severity", "owner", "status", "cause", "fix", "retest_call"],
             Op::StageDone => &[],
+            Op::Prove => &["criteria", "command", "browser"],
+            Op::ProveScreen => &["screen", "app", "path", "viewport"],
         };
         if let Some(unknown) = args.as_object().and_then(|o| o.keys().find(|k| !allowed.contains(&k.as_str()))) {
             return Err(failed(format!("`{unknown}` is not something {} takes.", self.op.id())));
@@ -345,6 +403,32 @@ impl Tool for WorkTool {
                     }
                 };
                 Ok(json!({"stage": stage.as_str(), "next": next}))
+            }
+            Op::Prove => {
+                let criteria = strings(&args, "criteria")?;
+                let kind = match (args.get("command"), args.get("browser")) {
+                    (Some(c), None) => {
+                        let mut value = c.clone();
+                        value["kind"] = json!("command");
+                        serde_json::from_value::<ranzip_core::ProofKind>(value)
+                            .map_err(|e| failed(format!("`command` is not a command: {e}")))?
+                    }
+                    (None, Some(b)) => {
+                        let mut value = b.clone();
+                        value["kind"] = json!("browser");
+                        serde_json::from_value::<ranzip_core::ProofKind>(value)
+                            .map_err(|e| failed(format!("`browser` is not a walk: {e}")))?
+                    }
+                    _ => return Err(failed("Give either `command` or `browser`, one of them.")),
+                };
+                service.prove(id, criteria, kind).await.map_err(refuse)
+            }
+            Op::ProveScreen => {
+                let app =
+                    serde_json::from_value::<ranzip_core::AppSpec>(args.get("app").cloned().unwrap_or(Value::Null))
+                        .map_err(|e| failed(format!("`app` says how to start the system: {e}")))?;
+                let viewport = args.get("viewport").and_then(Value::as_str).map(str::to_string);
+                service.prove_screen(id, text("screen"), app, text("path"), viewport).await.map_err(refuse)
             }
             Op::Lesson => {
                 let global = args.get("scope").and_then(Value::as_str) == Some("global");
