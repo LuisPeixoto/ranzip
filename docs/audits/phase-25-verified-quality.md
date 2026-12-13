@@ -57,6 +57,9 @@ The system asked for: a guestbook in Node with no dependencies, a list screen an
 | 11 | The team was not told a screen had been accepted, saw the comparison fail and added a link to the product to make it match | High | What a person accepted is in the record of every round, and asking to prove an accepted screen answers that it was accepted |
 | 12 | An acceptance from the command line was recorded as "cli", not as the person | Low | Recorded with the user's name |
 | 13 | `work extend` started a round with no model, which failed and used one of the rounds | Low | Open ([#190](https://github.com/LuisPeixoto/ranzip/issues/190)) |
+| 14 | **The Review went blank** (the whole Work screen) after an approval with no findings: the record leaves the empty list out | High | The empty list is put back before the screen reads it |
+| 15 | A screen accepted by a person did not count as holding, on the screen or in the exit code of `work proofs` | Medium | It counts in both |
+| 16 | Words for screen readers in the organisation of a work had no positioned parent and stretched the document to 15 697 px in an 820 px window (older than this phase) | Medium | The rows are positioned |
 
 ## The result
 
@@ -75,6 +78,11 @@ The work ended **done** after 12 rounds, at no cost (the free models report no p
 can (`mimo-v2.6-flash`) answered "Blue circle.", which is the logo.
 
 **The key** was given only in the environment; no file of the run holds it.
+
+## The screen, looked at
+
+Findings 14 to 16 passed the type check and the unit tests; they appeared only in the running app. The Review was looked at in Portuguese,
+light at 1280×820 and dark at 960×600, and in English for the screenshot.
 
 ## Not verified
 
