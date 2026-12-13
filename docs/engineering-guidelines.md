@@ -395,6 +395,7 @@ These guidelines ask for things Ranzip does not have yet. Each one is tracked, a
 | Parts of the screens of Phase 16 were not exercised by hand, a screen reader included | 2, 11 | [#145](https://github.com/LuisPeixoto/ranzip/issues/145) |
 | The backend's validation errors are English sentences recognised by the interface, not codes, so a program cannot tell two apart | 11 | [#26](https://github.com/LuisPeixoto/ranzip/issues/26) |
 | Opening a data folder with a newer Ranzip upgrades its database with no copy to go back to | 10 | [#147](https://github.com/LuisPeixoto/ranzip/issues/147) |
+| The application and the browser of a work run only where the sandbox can keep one port of the loopback (macOS); Linux and Windows are not offered them ([ADR-0108](adr/0108-loopback-sandbox-and-browser.md)) | 6, 2 | [#186](https://github.com/LuisPeixoto/ranzip/issues/186) |
 | Work was run with a real model once, on one small task and one free model; larger tasks, several agents and other models were not tried ([the audit](audits/phase-19-work.md)) | 13 | [#161](https://github.com/LuisPeixoto/ranzip/issues/161) |
 | A round started by a short-lived program is left running, and taking it up again has no automated test | 13 | [#177](https://github.com/LuisPeixoto/ranzip/issues/177) |
 | Work was run on a real application once (SupportHub, one provider, ten rounds); other requests, providers and systems were not tried, and the coordinator did most of the work ([the audit](audits/phase-22-supporthub.md)) | 13 | not opened yet |

@@ -188,12 +188,21 @@ would delete a run and leave its plans behind.
 A piece of work outlives the conversation that started it. Opening a schema-26 database upgrades it in one transaction, and a program older than 0.19
 refuses the database, because it would not know to wait for a round.
 
+### Images (schema 31)
+
+| Table | Holds |
+|---|---|
+| `images` | The pictures messages and attachments refer to, by tenant and SHA-256: media type, size and the bytes. A message keeps only the reference ([ADR-0107](adr/0107-images-in-messages.md)) |
+
+A work now also keeps its proofs, the criteria a person accepted by name and the reviews of what it built, inside the work's JSON
+([verified quality](verification.md)); a record written before has none. A program older than 0.25 refuses the database.
+
 ### Requirements and screens (schema 30)
 
 No table changes. A work may now be in a stage before its build (`requirements`, `screens`, `awaiting_approval`), with the summary of its interview, the
 envelope proposed for the build, the review that Start is bound to and the changes the person asked for, all inside the work's JSON
 ([requirements and screens](requirements-and-screens.md)). A work written before has none of them and reads as `building`. A program older than 0.24
-refuses the database, because it would run a work in design as an ordinary one. The link between a work and a project's tasks moves to schema 31.
+refuses the database, because it would run a work in design as an ordinary one. The link between a work and a project's tasks moves to schema 32.
 
 ### The outbox (schema 29)
 

@@ -465,7 +465,7 @@ The guide is [requirements and screens](requirements-and-screens.md); the decisi
 
 The [audit](audits/phase-24-requirements-and-screens.md) records a real run on free models, what it and the reviews found, what was fixed, and what it did not verify.
 
-## Phase 25 — Verified quality · v0.25.0
+## Phase 25 — Verified quality ✅ · v0.25.0
 
 A green test suite is not proof: in the SupportHub run of Phase 22 the suite passed while the interface did not work. This phase comes before the clones, so that code is not multiplied without verification.
 

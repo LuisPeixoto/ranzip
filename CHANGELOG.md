@@ -5,6 +5,23 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 25: what a team builds is run and checked before it is handed over. The roadmap's Command Center and Marketplace move to Phases 26 and 27.
+
+For an upgrade: **the database schema goes from 30 to 31** (a table of images; a program older than 0.25 refuses it).
+
+### Added
+
+- **Images in messages** ([ADR-0107](docs/adr/0107-images-in-messages.md)): agents receive screenshots, logos and the person's pictures, for the models that read images; the others are told an image was there. `image.view`, pictures attached in the assistant, with `--attach` and in `docs/sources/`.
+- **The system runs, and a browser uses it, inside the work** ([ADR-0108](docs/adr/0108-loopback-sandbox-and-browser.md), with its security review): `app.start`, `browser.open`, `browser.act`, `browser.look`. One port of the loopback is open, nothing else of the network; a dead proxy, resolver rules and a request guard keep the browser to the application. macOS for now; needs `exec:browser`.
+- **Proof at hand-over** ([ADR-0109](docs/adr/0109-proof-at-hand-over.md)): every acceptance criterion needs a proof that held, every approved screen is compared with the built one, and a broken interface (an exception, a console error, a failed request, a blank page) stops the hand-over and the delivery. A person can accept a criterion by name. `work.prove`, `work.prove_screen`, `ranzip work proofs`, a **Proof** section in the Review.
+- **The reviewer is never the author** ([ADR-0110](docs/adr/0110-reviewer-is-not-the-author.md)): `review:code`, `review.diff` (the diff, prepared by Ranzip) and `review.verdict`; a hand-over needs an approving review of its tree by an agent that wrote none of it. The assistant proposes a builder and a reviewer.
+- `code.check` tells whether a script is well formed without running it.
+- [Verified quality](docs/verification.md), a guide.
+
+### Changed
+
+- A `command` proof that cannot fail (`echo`, `true` …) is refused. Delivering the branch checks that the proofs held on the commit being delivered.
+
 ## [0.24.0] - 2026-12-13
 
 Phase 24: a new system goes through requirements and screens before any code, and the person approves the build once, on what they reviewed. The roadmap's Command Center and Marketplace move to Phases 25 and 26.
