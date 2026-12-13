@@ -58,6 +58,14 @@ pub struct ProofsView {
     pub screens: Vec<ScreenState>,
 }
 
+impl ProofsView {
+    /// Whether each criterion and each screen is proved on this commit or was accepted by a person.
+    pub fn all_hold(&self) -> bool {
+        let holds = |status: &str| matches!(status, "proved" | "accepted");
+        self.criteria.iter().all(|c| holds(c.status)) && self.screens.iter().all(|s| holds(s.status))
+    }
+}
+
 /// Whether what a screen proof found is a broken interface. The one thing that is not: the page of the proof itself not being there,
 /// and nothing else wrong, which is a proof left pointing at a page the system no longer has.
 fn breaks(detail: &str, path: &str) -> bool {
@@ -553,6 +561,33 @@ impl WorkService {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn everything_holds_when_each_criterion_and_screen_is_proved_or_accepted() {
+        let criterion = |status| CriterionState {
+            criterion: "R1.1".into(),
+            status,
+            detail: None,
+            accepted_by: None,
+            images: Vec::new(),
+        };
+        let screen = |status| ScreenState {
+            screen: "a.html".into(),
+            status,
+            detail: None,
+            accepted_by: None,
+            images: Vec::new(),
+        };
+        let view = |criteria, screens| ProofsView { required: true, browser: true, tip: None, criteria, screens };
+        assert!(
+            view(vec![criterion("proved"), criterion("accepted")], vec![screen("proved"), screen("accepted")])
+                .all_hold()
+        );
+        for wrong in ["failed", "stale", "unproved"] {
+            assert!(!view(vec![criterion(wrong)], vec![]).all_hold(), "{wrong}");
+            assert!(!view(vec![], vec![screen(wrong)]).all_hold(), "{wrong}");
+        }
+    }
 
     #[test]
     fn a_page_that_is_not_there_is_not_a_broken_interface() {
