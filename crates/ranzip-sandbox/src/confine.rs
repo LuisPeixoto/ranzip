@@ -78,6 +78,8 @@ pub struct Enforced {
     pub credentials: bool,
     /// What the server starts ends with it.
     pub processes: bool,
+    /// A process can be given one port of the loopback and nothing else of the network.
+    pub loopback: bool,
 }
 
 /// What native confinement enforces on this computer.
@@ -93,7 +95,13 @@ pub fn enforced() -> Enforced {
 /// What confinement enforces when the probe found it `available`. Split from [`enforced`] so a test can ask about a system that
 /// cannot confine without being on one.
 pub fn enforced_with(available: bool) -> Enforced {
-    Enforced { files: available, network: available, credentials: available, processes: true }
+    Enforced {
+        files: available,
+        network: available,
+        credentials: available,
+        processes: true,
+        loopback: available && cfg!(target_os = "macos"),
+    }
 }
 
 /// Whether this system really confines a process: it starts one under the same kind of rules a command gets and sees it run.
@@ -158,6 +166,15 @@ fn user_home() -> Option<PathBuf> {
     std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
+/// Why a process cannot be given the loopback where the system cannot keep it to one port.
+#[cfg(not(target_os = "macos"))]
+fn no_loopback() -> ConfineError {
+    ConfineError(
+        "this system cannot give a program one port of the loopback and nothing else of the network, so the program was not started."
+            .into(),
+    )
+}
+
 /// What a confined process may touch.
 #[derive(Clone, Debug)]
 pub struct Native {
@@ -180,6 +197,10 @@ pub struct Native {
     /// any sandbox, the next time a person's git or editor opened the folder. Enforced where the system can say it (macOS); elsewhere
     /// the caller has to look after the process (see `exec_tool`).
     pub sealed: Vec<PathBuf>,
+    /// The one port on this computer's loopback the process may listen on, and be reached on, when the network is otherwise off
+    /// (ADR-0108): a web application a browser of the same work visits. Nothing else: not another port, not another address, not the
+    /// network. Only where [`Enforced::loopback`] says the system keeps to it.
+    pub loopback: Option<u16>,
 }
 
 impl Native {
@@ -194,7 +215,25 @@ impl Native {
             user_data.extend(["/Users", "/Volumes"].map(PathBuf::from));
         }
         let folders = folders.into_iter().map(|(path, write)| (real(&path), write)).collect();
-        Native { own_dir, folders, network, private, user_data, home, own: Vec::new(), sealed: Vec::new() }
+        Native {
+            own_dir,
+            folders,
+            network,
+            private,
+            user_data,
+            home,
+            own: Vec::new(),
+            sealed: Vec::new(),
+            loopback: None,
+        }
+    }
+
+    /// Let the process listen on `port` of the loopback, and be reached there, and nothing else of the network. Where the system cannot
+    /// keep to that, [`command`](Native::command) refuses, so a process is never started with more than it was given.
+    pub fn with_loopback(mut self, port: u16) -> Native {
+        self.network = false;
+        self.loopback = Some(port);
+        self
     }
 
     /// Add folders Ranzip made for this process, and whether it may write in them (see [`own`](Native::own)).
@@ -439,6 +478,13 @@ mod platform {
             );
         } else {
             p.push_str("(deny network*)\n");
+            // One port of the loopback, to listen on and to reach, and nothing else: the filter names the address as well as the port, so
+            // another port, `0.0.0.0` and every other address stay refused.
+            if let Some(port) = c.loopback {
+                p.push_str(&format!("(allow network-bind (local ip \"localhost:{port}\"))\n"));
+                p.push_str(&format!("(allow network-inbound (local ip \"localhost:{port}\"))\n"));
+                p.push_str(&format!("(allow network-outbound (remote ip \"localhost:{port}\"))\n"));
+            }
         }
         p
     }
@@ -550,6 +596,9 @@ mod platform {
 
     pub(super) fn command(c: &Native, program: &Path, args: &[String]) -> Result<Command, ConfineError> {
         c.refuse_exposed()?;
+        if c.loopback.is_some() {
+            return Err(no_loopback());
+        }
         let mut rules = Some(ruleset(c, program)?);
         let sockets = filter(c.network)?;
         let mut command = Command::new(program);
@@ -576,7 +625,10 @@ mod platform {
     use super::*;
 
     /// Nothing to wrap: the Job Object of the process tree carries the limits ([`crate::job`]).
-    pub(super) fn command(_: &Native, program: &Path, args: &[String]) -> Result<Command, ConfineError> {
+    pub(super) fn command(c: &Native, program: &Path, args: &[String]) -> Result<Command, ConfineError> {
+        if c.loopback.is_some() {
+            return Err(no_loopback());
+        }
         let mut command = Command::new(program);
         command.args(args);
         Ok(command)
@@ -601,6 +653,7 @@ mod tests {
                 ("/Users/ana/Library/ranzip/work/7/refs".into(), false),
             ],
             sealed: vec!["/Users/ana/Library/ranzip/work/7/tree/.git".into()],
+            loopback: None,
         };
         let p = platform::profile(&c, Path::new("/usr/local/bin/node"));
         let at = |needle: &str| p.find(needle).unwrap_or_else(|| panic!("{needle} is not in:\n{p}"));
@@ -629,6 +682,18 @@ mod tests {
             .expect("the git folder is sealed");
         assert!(sealed > last_write && sealed > read_only, "{p}");
         assert!(at("(deny signal)") < at("(allow signal (target same-sandbox))"), "{p}");
+        assert!(!p.contains("localhost"), "without a port given the loopback is as closed as the rest: {p}");
+        let with_port = platform::profile(&c.clone().with_loopback(4173), Path::new("/usr/local/bin/node"));
+        assert!(with_port.contains("(deny network*)"), "{with_port}");
+        for rule in [
+            "(allow network-bind (local ip \"localhost:4173\"))",
+            "(allow network-inbound (local ip \"localhost:4173\"))",
+            "(allow network-outbound (remote ip \"localhost:4173\"))",
+        ] {
+            assert!(with_port.find("(deny network*)").unwrap() < with_port.find(rule).expect(rule), "{rule}");
+        }
+        assert_eq!(with_port.matches("localhost").count(), 3, "one port, three rules, nothing wider: {with_port}");
+        assert!(!with_port.contains("(allow network*") && !with_port.contains("0.0.0.0"));
         let with_network = platform::profile(&Native { network: true, ..c }, Path::new("/usr/local/bin/node"));
         assert!(
             !with_network.contains("(deny network*)")
@@ -733,7 +798,7 @@ mod probe_tests {
     #[test]
     fn a_system_that_cannot_confine_promises_nothing_about_files_or_the_network() {
         let none = enforced_with(false);
-        assert!(!none.files && !none.network && !none.credentials, "{none:?}");
+        assert!(!none.files && !none.network && !none.credentials && !none.loopback, "{none:?}");
         let all = enforced_with(true);
         assert!(all.files && all.network && all.credentials, "{all:?}");
     }
