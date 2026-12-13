@@ -22,7 +22,7 @@ use ranzip_core::{Result, Tool, ToolRegistry};
 pub use scratch::scratch_tools;
 pub use search::SearchTool;
 pub use simple::{ClockTool, TextStatsTool};
-pub use workspace::{EditTool, ListTool, ReadTool, RelativePath, WriteTool};
+pub use workspace::{EditTool, ListTool, ReadTool, RelativePath, ViewImageTool, WriteTool};
 
 /// Where the built-in tools keep what they need.
 #[derive(Clone, Debug)]
@@ -40,6 +40,7 @@ pub fn builtin_tools(config: &BuiltinConfig) -> Vec<Arc<dyn Tool>> {
         Arc::new(TextStatsTool::new()),
         Arc::new(ListTool::new()),
         Arc::new(ReadTool::new()),
+        Arc::new(ViewImageTool::new()),
         Arc::new(WriteTool::new()),
         Arc::new(EditTool::new()),
         Arc::new(SearchTool::new()),
