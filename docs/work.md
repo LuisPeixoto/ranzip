@@ -40,7 +40,7 @@ A **new system** starts differently: the assistant interviews you and proposes `
 Change the mode with `ranzip work mode <ID> manual|automatic|bypass` (it shows the change and asks you), or with `work extend`. In every mode the grants stay the envelope: nothing goes past its access, hosts, money and time, the copy of the
 repository, the operating system's confinement, or `work deliver`, which only you can do. Never allowed, whatever the mode: pushing, opening a pull request, sending a message, deleting, connecting something and fetching dependencies
 (`exec.fetch`; adding npm packages is the one network step an envelope can allow). The list of commands is hygiene, not a wall: `cargo test` runs what the project says. An interpreter may be named (`node`) so that it runs the files of the
-project, never with code on the command line (`node -e`).
+project, never with code on the command line (`node -e`). To check that a script is well formed without running it, agents have `code.check` ([ADR-0108](adr/0108-a-browser-inside-the-work.md)).
 
 A work is not handed over while a critical or high problem stands (open, investigating, or fixed without a command that proves it); each is proved, or left on purpose with the reason (`wont_fix`).
 

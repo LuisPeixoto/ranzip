@@ -31,7 +31,7 @@ use ranzip_mcp::{
 };
 use ranzip_providers::SecretStore;
 use ranzip_runtime::InMemoryToolRegistry;
-use ranzip_sandbox::{ExecConfig, Sandbox, exec_tools, sandbox_tools};
+use ranzip_sandbox::{CheckTool, ExecConfig, Sandbox, exec_tools, sandbox_tools};
 use ranzip_store::{SqliteAgentStore, SqliteIntegrationStore, database_path};
 use tokio_util::sync::CancellationToken;
 
@@ -187,7 +187,9 @@ impl Hub {
         tools.extend(discord_tools(self.services()));
         tools.extend(db_tools(self.services()));
         tools.extend(sandbox_tools(self.sandbox.clone()));
-        tools.extend(exec_tools(ExecConfig { state_dir: self.home.join("exec"), data_home: self.home.clone() }));
+        let exec_config = ExecConfig { state_dir: self.home.join("exec"), data_home: self.home.clone() };
+        tools.push(Arc::new(CheckTool::new(exec_config.clone())));
+        tools.extend(exec_tools(exec_config));
         tools.extend(ranzip_agents::skill_tools(
             self.agents.clone(),
             self.skills.clone(),
