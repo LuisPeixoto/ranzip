@@ -3,14 +3,16 @@
 //! A person who picks a file, or drops one on the form, is choosing it: so a file outside the workspace is allowed, and reading it gives the
 //! run no permission to read anything else. What is checked is the file itself, and every check is made before the run exists: that it is a
 //! regular file, that its name is not one that holds secrets, that it is not under a folder that holds credentials, how large it is, and
-//! that it reads as text. The text is read with the same extractors as the indexed documents, has anything that looks like a secret removed,
+//! that it reads as text (or, for a PNG, JPEG, WebP or GIF, that its bytes are that picture: it is attached as a picture, ADR-0107). The text is read with the same extractors as the indexed documents, has anything that looks like a secret removed,
 //! and is stored with the run as data (it reaches the model wrapped, as untrusted).
 
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use ranzip_core::{Attachment, MAX_ATTACHMENT_CHARS, MAX_ATTACHMENTS, MAX_ATTACHMENTS_CHARS, redact_text};
+use ranzip_core::{
+    Attachment, Image, MAX_ATTACHMENT_CHARS, MAX_ATTACHMENTS, MAX_ATTACHMENTS_CHARS, MAX_IMAGE_BYTES, redact_text,
+};
 
 use crate::index::PageReader;
 use crate::index::extract::Unreadable;
@@ -46,6 +48,14 @@ pub struct Checked {
     pub bytes: u64,
     /// How it will be read.
     pub kind: Kind,
+    /// It is a picture (by its name; the bytes are checked when it is read): it is attached as one, and may be up to 5 MB.
+    pub picture: bool,
+}
+
+/// Whether a name is one of a picture Ranzip can show a model. Only the name decides how a file is read; what it really is is decided by its bytes.
+fn is_picture_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    ["png", "jpg", "jpeg", "webp", "gif"].iter().any(|ext| lower.rsplit_once('.').is_some_and(|(_, e)| e == *ext))
 }
 
 fn name_of(path: &Path) -> String {
@@ -75,15 +85,28 @@ pub fn look(path: &Path) -> Result<Checked, AttachError> {
     }
     // A name Ranzip does not know is read as text when it is text: a person chose it, so there is no list of extensions to be on.
     let kind = kind_of(&given).or_else(|| kind_of(&real_name)).unwrap_or(Kind::Text);
-    let limit = if kind == Kind::Pdf { MAX_PDF_BYTES } else { MAX_TEXT_BYTES };
+    let picture = is_picture_name(&given) || is_picture_name(&real_name);
+    let limit = if picture {
+        MAX_IMAGE_BYTES as u64
+    } else if kind == Kind::Pdf {
+        MAX_PDF_BYTES
+    } else {
+        MAX_TEXT_BYTES
+    };
     if meta.len() > limit {
-        let what = if kind == Kind::Pdf { "a PDF of 25 MB" } else { "1 MB of text" };
+        let what = if picture {
+            "a picture of 5 MB"
+        } else if kind == Kind::Pdf {
+            "a PDF of 25 MB"
+        } else {
+            "1 MB of text"
+        };
         return Err(refuse(
             &shown,
             &format!("it is {:.1} MB and at most {what} can be attached", meta.len() as f64 / 1e6),
         ));
     }
-    Ok(Checked { path: real, name: shown, bytes: meta.len(), kind })
+    Ok(Checked { path: real, name: shown, bytes: meta.len(), kind, picture })
 }
 
 /// The credential folder a path is under, if any.
@@ -136,7 +159,13 @@ pub fn read_attachments(paths: &[PathBuf], ocr: Option<Arc<dyn PageReader>>) -> 
 }
 
 fn read_one(file: &Checked, ocr: Option<Arc<dyn PageReader>>, taken: &[Attachment]) -> Result<Attachment, AttachError> {
-    let limit = if file.kind == Kind::Pdf { MAX_PDF_BYTES } else { MAX_TEXT_BYTES };
+    let limit = if file.picture {
+        MAX_IMAGE_BYTES as u64
+    } else if file.kind == Kind::Pdf {
+        MAX_PDF_BYTES
+    } else {
+        MAX_TEXT_BYTES
+    };
     let opened =
         std::fs::File::open(&file.path).map_err(|e| refuse(&file.name, &format!("it cannot be read ({e})")))?;
     // The size was checked a moment ago; a file that grew since is cut here, and refused if it is now too large.
@@ -147,6 +176,19 @@ fn read_one(file: &Checked, ocr: Option<Arc<dyn PageReader>>, taken: &[Attachmen
         .map_err(|e| refuse(&file.name, &format!("it cannot be read ({e})")))?;
     if bytes.len() as u64 > limit {
         return Err(refuse(&file.name, "it is larger than the limit"));
+    }
+    if file.picture {
+        // A picture is what its bytes say it is: a file called .png that is anything else is refused, and so is a drawing that can run script.
+        let image = Image::read(bytes)
+            .map_err(|e| refuse(&file.name, e.to_string().trim_start_matches("Invalid request: ")))?;
+        let name = unique(&file.name, taken);
+        return Ok(Attachment {
+            image: Some(image.reference(name.clone())),
+            bytes: image.bytes().len() as u64,
+            image_data: Some(Arc::new(image.bytes().to_vec())),
+            name,
+            ..Attachment::default()
+        });
     }
     let (read, _) = extract_or_scan(file.kind, &bytes, ocr);
     let extracted = read.map_err(|why| match why {
@@ -173,7 +215,7 @@ fn read_one(file: &Checked, ocr: Option<Arc<dyn PageReader>>, taken: &[Attachmen
     } else {
         (text, false)
     };
-    Ok(Attachment { name: unique(&file.name, taken), text, bytes: file.bytes, truncated })
+    Ok(Attachment { name: unique(&file.name, taken), text, bytes: file.bytes, truncated, ..Attachment::default() })
 }
 
 /// A name that no earlier attached file has: `notes.md`, `notes.md (2)`, …
@@ -255,6 +297,38 @@ mod tests {
         let binary = put(d.path(), "image.bin", &[0, 1, 2, 3, 0, 255, 0, 9]);
         let message = why(read(&[binary]));
         assert!(message.starts_with("“image.bin” cannot be attached"), "{message}");
+    }
+
+    #[test]
+    fn a_picture_is_attached_as_a_picture_by_what_its_bytes_say() {
+        let d = dir();
+        let logo = put(d.path(), "brand/logo.png", &ranzip_core::sample_png());
+        let out = read(&[logo]).unwrap();
+        let file = &out[0];
+        assert_eq!((file.name.as_str(), file.text.as_str()), ("logo.png", ""));
+        let image = file.image.as_ref().expect("a picture");
+        assert_eq!(
+            (image.mime.as_str(), image.width, image.height, image.alt.as_str()),
+            ("image/png", 1, 1, "logo.png")
+        );
+        assert_eq!(file.image_data.as_deref().map(Vec::as_slice), Some(ranzip_core::sample_png().as_slice()));
+        assert!(!file.name.contains('/'));
+    }
+
+    #[test]
+    fn a_file_that_is_called_a_picture_but_is_not_one_is_refused_and_so_is_one_that_is_too_large() {
+        let d = dir();
+        let message = why(read(&[put(d.path(), "fake.png", b"<svg onload=alert(1)/>")]));
+        assert!(message.starts_with("“fake.png” cannot be attached"), "{message}");
+        // A drawing is text, not a picture: it is read as text and never shown to a model as an image.
+        let drawing = read(&[put(d.path(), "drawing.svg", b"<svg/>")]).unwrap();
+        assert!(drawing[0].image.is_none() && drawing[0].text == "<svg/>");
+        let mut big = ranzip_core::sample_png();
+        big.resize(ranzip_core::MAX_IMAGE_BYTES + 10, 0);
+        let message = why(read(&[put(d.path(), "big.png", &big)]));
+        assert!(message.contains("5 MB"), "{message}");
+        // A picture with a name that holds secrets is refused like any other file.
+        assert!(why(read(&[put(d.path(), ".env.png", &ranzip_core::sample_png())])).contains("secrets"));
     }
 
     #[test]
