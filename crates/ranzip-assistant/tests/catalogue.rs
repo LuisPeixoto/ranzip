@@ -36,7 +36,9 @@ fn every_example_is_the_operation_it_teaches_and_is_accepted() {
         assert_eq!(tag(&operation), info.op);
         // The example shows a path of the kind most people have; what is checked is the shape, and a full path is a different text on
         // Windows, where a rooted path without a drive is not one.
-        if let Operation::StartWork { repository: Some(folder), .. } = &mut operation {
+        if let Operation::StartWork { repository: Some(folder), .. }
+        | Operation::DesignWork { repository: Some(folder), .. } = &mut operation
+        {
             *folder = std::env::temp_dir().display().to_string();
         }
         operation.validate().unwrap_or_else(|e| panic!("{}: {e}", info.op));

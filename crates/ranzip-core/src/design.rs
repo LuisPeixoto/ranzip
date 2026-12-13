@@ -291,8 +291,25 @@ pub fn allowed_before_building(entry: &str) -> bool {
     }
 }
 
+/// Whether a path goes up with `..` anywhere. Read on the text as well as on its parts: on Windows a verbatim path (`\\?\C:\…`)
+/// does not split on `/`, so `a/../b` is a single part there, and its parts alone would miss it.
+pub fn climbs(path: &std::path::Path) -> bool {
+    path.to_string_lossy().split(['/', '\\']).any(|part| part == "..")
+        || path.components().any(|c| matches!(c, std::path::Component::ParentDir))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_path_that_goes_up_is_seen_on_either_separator_and_in_a_verbatim_path() {
+        use std::path::Path;
+        assert!(climbs(Path::new("/a/../b")));
+        assert!(climbs(Path::new(r"\\?\C:\Temp\a/../b")));
+        assert!(climbs(Path::new(r"C:\a\..\b")));
+        assert!(!climbs(Path::new("/a/..b/c..")));
+        assert!(!climbs(Path::new("/a/b")));
+    }
+
     use super::*;
 
     fn brief() -> DesignBrief {
