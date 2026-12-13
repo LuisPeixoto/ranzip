@@ -141,7 +141,7 @@ pub async fn new_repository(dir: &Path, cancel: &CancellationToken) -> Result<Pa
     if !dir.is_absolute() {
         return Err(failed("The folder of a new project is a full path."));
     }
-    if dir.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+    if ranzip_core::design::climbs(dir) {
         return Err(failed("The folder of a new project cannot go up with “..”."));
     }
     let parent = dir.parent().ok_or_else(|| failed("A new project needs a folder to be made in."))?;

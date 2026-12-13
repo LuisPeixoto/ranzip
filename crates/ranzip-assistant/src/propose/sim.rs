@@ -350,7 +350,7 @@ or set skip_design if they said it is a small change"
 
 /// The folder of a new project: a full path whose parent exists, and that does not exist yet or is an empty folder.
 fn new_project_folder(folder: &std::path::Path) -> std::result::Result<(), String> {
-    if !folder.is_absolute() || folder.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+    if !folder.is_absolute() || ranzip_core::design::climbs(folder) {
         return Err("the folder of a new project is a full path, without “..”".into());
     }
     if !folder.parent().is_some_and(std::path::Path::is_dir) {
