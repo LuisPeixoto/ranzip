@@ -5,6 +5,7 @@ import {
   type Envelope,
   type OutboxItem,
   type ReleaseChoice,
+  type ProofsView,
   type WorkChanges,
   type WorkFinished,
   type WorkEvent,
@@ -24,6 +25,9 @@ import {
   workOutboxDiscard,
   workOutboxSettle,
   workPatch,
+  workProofs,
+  workRunProofs,
+  workAcceptCriterion,
   workPause,
   workRevise,
   workStartBuild,
@@ -49,6 +53,9 @@ class WorkStore {
   view = $state<WorkView | null>(null);
   events = $state<WorkEvent[]>([]);
   changes = $state<WorkChanges | null>(null);
+  /** How the criteria and approved screens stand on proof, and whether the proofs are being run. */
+  proofs = $state<ProofsView | null>(null);
+  proving = $state(false);
   /** The patch of the file a person opened in the changes, and which file it is. */
   patch = $state<{ file: string; text: string; truncated: boolean } | null>(null);
   loading = $state(true);
@@ -174,6 +181,7 @@ class WorkStore {
     this.view = null;
     this.events = [];
     this.changes = null;
+    this.proofs = null;
     this.patch = null;
     this.outbox = [];
     this.outboxError = null;
@@ -276,6 +284,42 @@ class WorkStore {
       this.changes = await workChanges(id);
     } catch (error) {
       this.changes = null;
+      toast.err(errorText(error));
+    }
+  }
+
+  /** How the work stands on proof. Read again when its last commit changes; a failure to read is said once. */
+  async loadProofs(id: string): Promise<void> {
+    try {
+      const view = await workProofs(id);
+      if (this.selected === id) this.proofs = view;
+    } catch (error) {
+      if (this.selected === id) this.proofs = null;
+      toast.err(errorText(error));
+    }
+  }
+
+  /** Run every proof now, on the copy as it stands. It can take minutes: the screen says so while it runs. */
+  async runProofs(id: string): Promise<void> {
+    if (this.proving) return;
+    this.proving = true;
+    try {
+      const view = await workRunProofs(id);
+      if (this.selected === id) this.proofs = view;
+    } catch (error) {
+      toast.err(errorText(error));
+    } finally {
+      this.proving = false;
+    }
+  }
+
+  /** The person accepts, by name, a criterion no machine can prove. */
+  async acceptCriterion(id: string, criterion: string, done: string): Promise<void> {
+    try {
+      const view = await workAcceptCriterion(id, criterion);
+      if (this.selected === id) this.proofs = view;
+      toast.ok(done);
+    } catch (error) {
       toast.err(errorText(error));
     }
   }
