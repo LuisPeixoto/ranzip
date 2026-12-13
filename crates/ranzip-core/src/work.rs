@@ -573,6 +573,9 @@ pub struct Work {
     /// The criteria a person accepted by name because no machine can prove them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub acceptances: Vec<crate::proof::Acceptance>,
+    /// The reviews of what was built, by agents that wrote none of it (ADR-0110). Each one is about one commit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reviews: Vec<crate::code_review::CodeReview>,
     /// When it was made.
     pub created_at: Timestamp,
     /// When it last changed.
@@ -771,6 +774,7 @@ impl Work {
             proofs: Vec::new(),
             screen_proofs: Vec::new(),
             acceptances: Vec::new(),
+            reviews: Vec::new(),
             design_rounds: 0,
             created_at: now,
             updated_at: now,
@@ -1317,6 +1321,36 @@ impl Work {
         }
         self.updated_at = now;
         Ok(())
+    }
+
+    /// Keep a review. A reviewer's later review of the same commit replaces the earlier one.
+    pub fn record_review(&mut self, review: crate::code_review::CodeReview, now: Timestamp) -> Result<()> {
+        review.validate()?;
+        self.reviews.retain(|r| !(r.reviewer == review.reviewer && r.tree == review.tree));
+        if self.reviews.len() >= crate::code_review::MAX_REVIEWS {
+            self.reviews.remove(0);
+        }
+        self.reviews.push(review);
+        self.updated_at = now;
+        Ok(())
+    }
+
+    /// What stands between the work and a hand-over for want of a review of `tip` by someone who wrote none of it, as a sentence.
+    /// `authors` are the agents that wrote something. A review by an author never counts, nor does one of another commit.
+    pub fn review_gap(&self, tip: &str, authors: &[String]) -> Option<String> {
+        let by_others: Vec<_> = self.reviews.iter().filter(|r| !authors.contains(&r.reviewer)).collect();
+        let on_tip: Vec<_> = by_others.iter().filter(|r| r.tree == tip).collect();
+        if on_tip.iter().any(|r| r.approved) && !on_tip.iter().any(|r| !r.approved) {
+            return None;
+        }
+        Some(if let Some(refused) = on_tip.iter().find(|r| !r.approved) {
+            format!("{} asked for changes: {}", refused.reviewer, refused.summary)
+        } else if by_others.is_empty() {
+            "nobody who did not write it has reviewed it: ask a reviewer with review.diff and review.verdict"
+                .to_string()
+        } else {
+            "the review is of an older commit: the work changed since, ask the reviewer to look again".to_string()
+        })
     }
 
     /// A person accepts a criterion that no machine can prove, by name. It is kept with who and when, and never cleared by a proof.
@@ -2482,6 +2516,29 @@ mod tests {
         assert_eq!(w.proofs.len(), 1, "a proof left with no criterion goes");
         assert_eq!(w.proofs[0].criteria, ["R1.2", "R1.1"]);
         w.record_run(0, passed("tip1"), now).unwrap();
+        // A review counts when it is of this commit, by someone who wrote none of it, and approves.
+        let review = |who: &str, tree: &str, approved: bool| crate::code_review::CodeReview {
+            reviewer: who.into(),
+            tree: tree.into(),
+            approved,
+            summary: "Looked.".into(),
+            findings: vec![],
+            at: now,
+        };
+        let authors = vec!["coder".to_string(), "coordinator".to_string()];
+        assert!(w.review_gap("tip1", &authors).unwrap().contains("nobody"));
+        w.record_review(review("coder", "tip1", true), now).unwrap();
+        assert!(w.review_gap("tip1", &authors).is_some(), "the author's own review is nothing");
+        w.record_review(review("reviewer", "tip0", true), now).unwrap();
+        assert!(w.review_gap("tip1", &authors).unwrap().contains("older"));
+        w.record_review(review("reviewer", "tip1", false), now).unwrap();
+        assert!(w.review_gap("tip1", &authors).unwrap().contains("asked for changes"));
+        w.record_review(review("reviewer", "tip1", true), now).unwrap();
+        assert_eq!(w.review_gap("tip1", &authors), None, "a later review of the same commit replaces the earlier");
+        assert!(
+            w.review_gap("tip1", &["reviewer".to_string(), "coder".to_string()]).is_some(),
+            "an author found out afterwards takes the review away"
+        );
         // R2.1 can be accepted by a person, by name and only by name.
         assert!(
             w.accept("R2.1 and R2.2", "Ana", now).is_err()
