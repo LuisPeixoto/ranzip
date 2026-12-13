@@ -16,3 +16,11 @@ waits for the person and what Ranzip cannot do yet.
 - The footer shows the fingerprint of the plan in mono. The answer is bound to it and can be given once. There is no
   "do not ask again".
 - To change a plan, the person writes in the conversation; there is no edit button.
+- **A new system** (`design_work`, ADR-0105) is one row in **Create** that says *Requirements and screens first* and, under it, the summary
+  of the interview the person confirms by approving: the system in one line, then *Users*, *Roles*, *Data*, *Rules* and *Out of scope*,
+  each a short list, and whether it has screens. When the two ready-made agents (requirements analyst, UX designer) are missing, a line
+  says they are added; a new folder is named with *A new project is made in*; attached files are listed. The build's envelope is shown
+  as *Proposed for the build* and is not approved here: the person starts the build on the work's review.
+- **A change asked during the review** (`revise_work`) is one row in **Change** with the person's words as its detail.
+- **Start work** that says it is a small change (`skip_design`) carries the line *A change to something that exists: no requirements or
+  screens first*, so a person sees what the assistant decided.
