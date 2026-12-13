@@ -138,13 +138,29 @@ pub fn strip_think(text: &str) -> String {
     out.trim().to_string()
 }
 
+/// The parts of a message that has images: its text, then each image as a data URL.
+fn content_parts(text: &str, images: &[(ranzip_core::ImageRef, crate::images::Wire)]) -> Value {
+    let mut parts = Vec::new();
+    if !text.trim().is_empty() {
+        parts.push(json!({"type": "text", "text": text}));
+    }
+    for (_, wire) in images {
+        parts.push(json!({"type": "image_url", "image_url": {"url": wire.data_url()}}));
+    }
+    Value::Array(parts)
+}
+
 /// Build the request body. Pure, so it can be tested without a server.
 pub fn build_request(request: &ModelRequest, options: &OpenAiChatOptions) -> (Value, ToolNameMap) {
     let names = ToolNameMap::new(&request.tools, simple_name_char);
     let mut system: Vec<String> = Vec::new();
     let mut messages: Vec<Value> = Vec::new();
     let mut provider_ids: std::collections::HashMap<ToolCallId, String> = std::collections::HashMap::new();
+    let mut behind: Vec<Value> = Vec::new();
     for message in &request.messages {
+        if message.role != Role::Tool {
+            messages.append(&mut behind);
+        }
         match message.role {
             Role::System => {
                 if !message.content.trim().is_empty() {
@@ -152,8 +168,14 @@ pub fn build_request(request: &ModelRequest, options: &OpenAiChatOptions) -> (Va
                 }
             }
             Role::User => {
-                if !message.content.trim().is_empty() {
-                    messages.push(json!({"role": "user", "content": message.content}));
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                if ready.is_empty() {
+                    if !text.trim().is_empty() {
+                        messages.push(json!({"role": "user", "content": text}));
+                    }
+                } else {
+                    messages.push(json!({"role": "user", "content": content_parts(&text, &ready)}));
                 }
             }
             Role::Assistant => {
@@ -186,10 +208,17 @@ pub fn build_request(request: &ModelRequest, options: &OpenAiChatOptions) -> (Va
                     .and_then(|id| provider_ids.get(id).cloned())
                     .or_else(|| id.map(|i| i.0.clone()))
                     .unwrap_or_default();
-                messages.push(json!({"role": "tool", "tool_call_id": tool_call_id, "content": message.content}));
+                // A tool message holds text only: the images a tool returned follow the tool messages, in a message of the user's.
+                let (ready, notes) = crate::images::wire(request, message);
+                messages.push(json!({"role": "tool", "tool_call_id": tool_call_id, "content": crate::images::text_with(message, &notes)}));
+                if !ready.is_empty() {
+                    let intro = format!("Images returned by the tool call {tool_call_id}:");
+                    behind.push(json!({"role": "user", "content": content_parts(&intro, &ready)}));
+                }
             }
         }
     }
+    messages.append(&mut behind);
     if let Some(schema) = &request.response_schema {
         system.push(schema_instruction(schema));
     }
