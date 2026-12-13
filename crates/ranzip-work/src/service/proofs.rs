@@ -341,6 +341,11 @@ impl WorkService {
         if work.stage.is_design() {
             return Err(Error::InvalidInput("Proofs are for the build: the documents are still being written.".into()));
         }
+        // A screen a person accepted asks for nothing more: said here, where a failing comparison would invite a change to the product.
+        if let Some(accepted) = work.acceptances.iter().find(|a| a.criterion == screen) {
+            return Ok(json!({"screen": screen, "accepted_by": accepted.by,
+                  "next": "A person accepted this screen. Nothing more is asked of it: do not change the system to make it match."}));
+        }
         self.may_prove_screens(&work)?;
         let (dir, _) = self.tip_of(&work, false).await?;
         if !self.proof_targets(&work)?.1.contains(&screen) {
