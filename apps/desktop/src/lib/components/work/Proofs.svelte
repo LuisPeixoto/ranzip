@@ -6,7 +6,7 @@
   import type { Severity, Work } from "../../api.ts";
   import { severityLook } from "../../review.ts";
   import { oneLine, visibleText } from "../../plan.ts";
-  import { canAccept, proofCounts, reviewRows, statusLook } from "../../proofs.ts";
+  import { canAccept, isApprovedPicture, proofCounts, reviewRows, statusLook } from "../../proofs.ts";
   import { work } from "../../stores/work.svelte.ts";
   import { Badge, Button, Callout, Icon, Spinner } from "../../ui/index.ts";
   import ProofPicture from "./ProofPicture.svelte";
@@ -126,7 +126,7 @@
               {#if s.detail}<p class="mt-1.5 text-xs break-words whitespace-pre-wrap text-muted">{visibleText(s.detail)}</p>{/if}
               {#if s.images.length > 0}
                 <div class="mt-2 grid grid-cols-1 gap-2 @md:grid-cols-2">
-                  {#each s.images as image, i (`${image.hash}:${i}`)}<ProofPicture work={item.id} {image} caption={image.alt.endsWith("as approved") ? t("review.proofs.approved") : t("review.proofs.built")} />{/each}
+                  {#each s.images as image, i (`${image.hash}:${i}`)}<ProofPicture work={item.id} {image} caption={isApprovedPicture(image.alt) ? t("review.proofs.approved") : t("review.proofs.built")} />{/each}
                 </div>
               {/if}
             {/if}

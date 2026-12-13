@@ -26,6 +26,7 @@ const ALLOW = [
   { file: "lib/i18n/messages.zh-CN.ts", reason: "a translation of the catalogue into Chinese: the sentences have to be somewhere (ADR-0089)" },
   { file: "lib/i18n/backend.zh-CN.ts", reason: "a translation of the catalogue into Chinese: the sentences have to be somewhere (ADR-0089)" },
   { file: "lib/i18n/languages.ts", reason: "each language is named in itself, which is never translated" },
+  { file: "lib/proofs.ts", text: "as approved", reason: "what the record says of an approved screen's picture (written in Rust): compared, never shown" },
   { file: "lib/i18n/messages.en.ts", reason: "this is the catalogue: the sentences have to be somewhere" },
   { file: "lib/i18n/backend.en.ts", reason: "the generated table of the backend's sentences, a catalogue of its own (ADR-0088)" },
   { file: "lib/ui/icons.ts", reason: "SVG path data and icon names, not text" },

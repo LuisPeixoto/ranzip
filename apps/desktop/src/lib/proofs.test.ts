@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
 import type { ProofsView, WorkCodeReview } from "./api.ts";
-import { canAccept, proofCounts, reviewRows, statusLook } from "./proofs.ts";
+import { canAccept, isApprovedPicture, proofCounts, reviewRows, statusLook } from "./proofs.ts";
 
 const view = (criteria: string[], screens: string[]): Pick<ProofsView, "criteria" | "screens"> => ({
   criteria: criteria.map((status, i) => ({ criterion: `R${i + 1}.1`, status: status as never, detail: null, accepted_by: null, images: [] })),
@@ -44,4 +44,10 @@ test("a review with no findings is read as an empty list: the record leaves the 
   // Seen in the real app: an approval with nothing found blanked the whole Work screen.
   const kept = { reviewer: "reviewer", tree: "tip", approved: true, summary: "ok", at: 1 } as unknown as WorkCodeReview;
   assert.deepEqual(reviewRows([kept], "tip")[0].review.findings, []);
+});
+
+test("the picture of the approved screen is told apart from the built one by what the record says of it", () => {
+  assert.equal(isApprovedPicture("sign.html as approved"), true);
+  assert.equal(isApprovedPicture("sign.html as built"), false);
+  assert.equal(isApprovedPicture(""), false);
 });
