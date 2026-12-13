@@ -132,6 +132,9 @@ pub struct ScreenProof {
     /// `desktop` or `mobile`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewport: Option<String>,
+    /// What to do on the page before it is compared, when the approved screen shows a state no address opens (an error, a result).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<ProofStep>,
     /// The latest run.
     #[serde(default)]
     pub last: Option<ProofRun>,

@@ -160,7 +160,7 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                     vec!["criteria"],
                 ),
                 Op::ProveScreen => (
-                    "Adds the proof that an approved screen (a file of docs/screens/) is in the built system, and runs it now. Ranzip starts the system by `app`, opens `path`, opens the approved screen in the same browser and compares what a person would find: every heading and four of five controls of the approved screen must be on the built page, and the built page must not be broken. Both pictures are kept for the person and the reviewer.",
+                    "Adds the proof that an approved screen (a file of docs/screens/) is in the built system, and runs it now. Ranzip starts the system by `app`, opens `path`, does the `steps` when the approved screen shows a state no address opens (an error a form shows, a confirmation), opens the approved screen in the same browser and compares what a person would find: every heading and four of five controls of the approved screen must be on the built page, and the built page must not be broken. Both pictures are kept for the person and the reviewer.",
                     json!({"screen": {"type": "string", "minLength": 1, "maxLength": 200, "description": "The file in docs/screens/, such as login.html"},
                            "app": {"type": "object", "properties": {
                             "program": {"type": "string", "minLength": 1, "maxLength": 1000},
@@ -169,7 +169,11 @@ pub fn work_tools(service: Weak<WorkService>) -> Vec<Arc<dyn Tool>> {
                             "ready_seconds": {"type": "integer", "minimum": 1, "maximum": 120}
                         }, "required": ["program"], "additionalProperties": false},
                            "path": {"type": "string", "minLength": 1, "maxLength": 512},
-                           "viewport": {"type": "string", "enum": ["desktop", "mobile"]}}),
+                           "viewport": {"type": "string", "enum": ["desktop", "mobile"]},
+                           "steps": {"type": "array", "maxItems": 30, "items": {"type": "object", "properties": {
+                               "action": {"type": "string", "enum": ["click", "type", "select", "check", "press"]},
+                               "label": {"type": "string", "maxLength": 200, "description": "The words on the control"},
+                               "value": {"type": "string", "maxLength": 2000}}, "required": ["action"], "additionalProperties": false}}}),
                     vec!["screen", "app", "path"],
                 ),
                 Op::StageDone => (
@@ -313,7 +317,7 @@ impl Tool for WorkTool {
             Op::Problem => &["action", "id", "text", "severity", "owner", "status", "cause", "fix", "retest_call"],
             Op::StageDone => &[],
             Op::Prove => &["criteria", "command", "browser"],
-            Op::ProveScreen => &["screen", "app", "path", "viewport"],
+            Op::ProveScreen => &["screen", "app", "path", "viewport", "steps"],
         };
         if let Some(unknown) = args.as_object().and_then(|o| o.keys().find(|k| !allowed.contains(&k.as_str()))) {
             return Err(failed(format!("`{unknown}` is not something {} takes.", self.op.id())));
@@ -428,7 +432,12 @@ impl Tool for WorkTool {
                     serde_json::from_value::<ranzip_core::AppSpec>(args.get("app").cloned().unwrap_or(Value::Null))
                         .map_err(|e| failed(format!("`app` says how to start the system: {e}")))?;
                 let viewport = args.get("viewport").and_then(Value::as_str).map(str::to_string);
-                service.prove_screen(id, text("screen"), app, text("path"), viewport).await.map_err(refuse)
+                let steps: Vec<ranzip_core::ProofStep> = match args.get("steps") {
+                    None | Some(Value::Null) => Vec::new(),
+                    Some(list) => serde_json::from_value(list.clone())
+                        .map_err(|e| failed(format!("`steps` is a list of steps: {e}")))?,
+                };
+                service.prove_screen(id, text("screen"), app, text("path"), viewport, steps).await.map_err(refuse)
             }
             Op::Lesson => {
                 let global = args.get("scope").and_then(Value::as_str) == Some("global");

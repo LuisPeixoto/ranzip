@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use ranzip_core::{AppSpec, CriterionProof, Image, ImageRef, ProofKind, ProofRun, ScreenProof};
+use ranzip_core::{AppSpec, CriterionProof, Image, ImageRef, ProofKind, ProofRun, ProofStep, ScreenProof};
 use serde::Serialize;
 
 use super::*;
@@ -241,9 +241,16 @@ impl WorkService {
             return (false, format!("The approved screen {} is not in docs/screens/.", proof.screen), Vec::new());
         };
         let html = String::from_utf8_lossy(bytes).into_owned();
-        let outcome =
-            ranzip_browser::run_screen(&self.exec, dir, &proof.app, &proof.path, proof.viewport.as_deref(), &html)
-                .await;
+        let outcome = ranzip_browser::run_screen(
+            &self.exec,
+            dir,
+            &proof.app,
+            &proof.path,
+            proof.viewport.as_deref(),
+            &proof.steps,
+            &html,
+        )
+        .await;
         match outcome {
             Ok(out) => {
                 let mut images = Vec::new();
@@ -320,6 +327,7 @@ impl WorkService {
         app: AppSpec,
         path: String,
         viewport: Option<String>,
+        steps: Vec<ProofStep>,
     ) -> Result<Value> {
         let (work, _) = self.running_round(id).await?;
         if work.stage.is_design() {
@@ -333,7 +341,7 @@ impl WorkService {
             )));
         }
         let now = self.now();
-        let wanted = ScreenProof { screen: screen.clone(), app, path, viewport, last: None };
+        let wanted = ScreenProof { screen: screen.clone(), app, path, viewport, steps, last: None };
         let (saved, index) = self.update(id, |w| w.put_screen_proof(wanted.clone(), now)).await?;
         let (_, tip) = self.tip_of(&saved, false).await?;
         let (passed, detail, images) = self.run_screen_of(&saved, &dir, &saved.screen_proofs[index]).await;
