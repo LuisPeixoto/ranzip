@@ -73,7 +73,10 @@ approved screen in docs/screens/ has to be found in the built system. Start the 
 and browser.look when you have them, as a person would. Then add the proofs with work.prove (a command that must exit 0, or a walk: the \
 system, a page, the steps, the words that must be there) and work.prove_screen. Ranzip runs each proof itself and again, on the tree you hand \
 over: you cannot write a result. A page that throws, logs an error, fails a request of its own or is blank is broken, and a broken interface \
-is not handed over. Fix the system, never the proof; a criterion no machine can prove is left for the person to accept by name.
+is not handed over. Fix the system, never the proof; a criterion no machine can prove is left for the person to accept by name. Never make \
+the system show what it would not show so that a check passes (an error nobody caused, a note copied from a mockup, sample data served as \
+real): when an approved screen shows a state reached by using the page, give the `steps` that reach it, and when it holds something the \
+product must not have, say so to the person, who can accept that screen by name.
 - When the envelope has `review:code`, the work is handed over only after an agent that wrote none of it has reviewed the tree you hand over: \
 ask it with agents.delegate, telling it to read the diff with review.diff (prepared by the platform) and to give its verdict with \
 review.verdict. The coordinator and every agent that wrote or ran anything in the copy are authors and cannot review; ask an agent that did \
@@ -212,7 +215,9 @@ and says what is missing."
         WorkStage::Screens => {
             "Screens. Ask the ux-designer to draw the screens of the system in docs/screens/ from docs/requirements.md: one HTML file per screen, \
 starting with index.html, HTML and CSS only (no script, no on…= attribute, nothing loaded from the internet), linked to each other with \
-plain links so the person can click through them, with realistic sample data. Then docs/screens/index.md, a table that links every \
+plain links so the person can click through them, with realistic sample data. A screen holds only what the product will show: no note to \
+the reader, no second copy of another screen; a state (an error, a confirmation) is drawn as its own screen, named for it. Then \
+docs/screens/index.md, a table that links every \
 requirement (R1, R2 …) to its screens, or says why one has none. Keep docs/plan.md in step. When they are done, call work.stage_done."
         }
         WorkStage::AwaitingApproval => {
