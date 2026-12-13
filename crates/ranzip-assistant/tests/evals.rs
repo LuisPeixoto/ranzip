@@ -159,37 +159,9 @@ async fn every_case_has_a_plan_that_does_not() {
 
 #[tokio::test]
 async fn the_cases_say_what_they_mean_and_name_real_operations() {
-    let known = [
-        "create_agent",
-        "agent_from_template",
-        "update_agent",
-        "archive_agent",
-        "delete_agent",
-        "create_team",
-        "update_team",
-        "delete_team",
-        "create_workflow",
-        "workflow_from_template",
-        "update_workflow",
-        "publish_workflow",
-        "enable_workflow",
-        "delete_workflow",
-        "create_project",
-        "update_project",
-        "create_task",
-        "update_task",
-        "move_task",
-        "comment_task",
-        "delete_task",
-        "hire_worker",
-        "edit_worker",
-        "add_server",
-        "remember",
-        "run_agent",
-        "run_team",
-        "run_workflow",
-        "needs_you",
-    ];
+    // Every operation the catalogue teaches, so a case can name a new one as soon as it exists.
+    let known: Vec<&str> =
+        ranzip_assistant::catalogue::CAPABILITIES.iter().flat_map(|c| c.operations.iter().map(|o| o.op)).collect();
     let mut ids = std::collections::HashSet::new();
     for case in cases() {
         let id = case["id"].as_str().unwrap().to_string();
