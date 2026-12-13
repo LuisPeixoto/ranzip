@@ -272,7 +272,7 @@ pub fn check_index(
     if rows.is_empty() {
         return Err(vec![format!(
             "docs/screens/index.md has no table rows. Write it as a Markdown table with one row for each requirement ({}): the first cell is its id, the second its screens or why it has none. For example:\n| R1 | list.html, sign.html |\n| R2 | no screen: kept in memory |",
-            ids.iter().cloned().collect::<Vec<_>>().join(", ")
+            ids.to_vec().join(", ")
         )]);
     }
     for row in &rows {
