@@ -630,12 +630,12 @@ fn interpreter_carries_code(name: &str, args: &[String]) -> bool {
 fn refuses_program(name: &str, args: &[String]) -> Option<String> {
     if DENIED_PROGRAMS.contains(&name) {
         return Some(format!(
-            "“{name}” cannot be allowed to run on its own: it runs, reaches or changes what it is given"
+            "“{name}” cannot be allowed to run on its own: it runs, reaches or changes what it is given (to check that a script is well formed without running it, `code.check` is the tool)"
         ));
     }
     if is_interpreter(name) && interpreter_carries_code(name, args) {
         return Some(format!(
-            "“{name}” would run code written in the command; allow a script or a test command instead"
+            "“{name}” would run code written in the command; allow a script or a test command instead (to check that a script is well formed without running it, `code.check` is the tool)"
         ));
     }
     if SUBCOMMAND_TOOLS.contains(&name) {

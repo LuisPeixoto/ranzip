@@ -177,6 +177,11 @@ fn confinement(config: &ExecConfig, root: &Path, network: bool) -> Result<Native
     Ok(native)
 }
 
+/// The confinement of a command in `root`, for the other tools of this crate that run a program.
+pub(crate) fn confinement_of(config: &ExecConfig, root: &Path, network: bool) -> Result<Native, ToolError> {
+    confinement(config, root, network)
+}
+
 /// What every command is told about where its caches and build output go, so they stay out of the copy (and out of what is committed).
 fn environment(native: &Native, offline: bool) -> Vec<(String, OsString)> {
     let own = &native.own_dir;

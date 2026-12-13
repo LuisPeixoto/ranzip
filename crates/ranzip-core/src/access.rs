@@ -6,7 +6,7 @@ use crate::permission::{
 };
 
 /// The tools that read the files a `read:` entry names.
-const READ_TOOLS: [&str; 4] = ["workspace.read", "workspace.list", "workspace.search", "image.view"];
+const READ_TOOLS: [&str; 5] = ["workspace.read", "workspace.list", "workspace.search", "image.view", "code.check"];
 /// The tools that change the files a `write:` entry names.
 const WRITE_TOOLS: [&str; 2] = ["workspace.write", "workspace.edit"];
 
