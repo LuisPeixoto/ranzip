@@ -134,6 +134,42 @@ async fn open_copy(dir: &Path, cancel: &CancellationToken) -> Result<Repo, ToolE
     Repo::open_isolated(dir, cancel).await
 }
 
+/// Make a new, empty repository at `dir` for a new project (ADR-0105): the folder must not exist yet, or be empty, and its parent must
+/// exist. Nothing is configured in it and no hook is installed (`--template=`); no commit is made, so the work's copy starts from an
+/// empty commit of its own.
+pub async fn new_repository(dir: &Path, cancel: &CancellationToken) -> Result<PathBuf, ToolError> {
+    if !dir.is_absolute() {
+        return Err(failed("The folder of a new project is a full path."));
+    }
+    if dir.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err(failed("The folder of a new project cannot go up with “..”."));
+    }
+    let parent = dir.parent().ok_or_else(|| failed("A new project needs a folder to be made in."))?;
+    let name = dir.file_name().ok_or_else(|| failed("A new project needs a name."))?;
+    let parent = std::fs::canonicalize(parent)
+        .map_err(|_| failed("The folder a new project is made in does not exist: make it first, or choose another."))?;
+    let dir = parent.join(name);
+    match std::fs::symlink_metadata(&dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            std::fs::create_dir(&dir)
+                .map_err(|e| failed(format!("The folder of the new project could not be made: {e}")))?;
+        }
+        Ok(meta) if meta.file_type().is_dir() => {
+            let empty = std::fs::read_dir(&dir).map(|mut d| d.next().is_none()).unwrap_or(false);
+            if !empty {
+                return Err(failed(
+                    "That folder already has files: a new project goes in a folder that is empty or does not exist yet.",
+                ));
+            }
+        }
+        Ok(_) => return Err(failed("That path is a file or a link, not a folder for a new project.")),
+        Err(e) => return Err(failed(format!("The folder of the new project cannot be used: {e}"))),
+    }
+    let dir_text = text(&dir)?;
+    Repo::at(parent).ok(["init", "--quiet", "--template=", dir_text.as_str()], cancel).await?;
+    Ok(dir)
+}
+
 /// Make a copy of the repository at `source` in `dir` (which must not exist yet), on a new branch `branch` started at the commit the
 /// repository is at (or at an empty commit of its own, when the repository has none yet). The repository must be the top of a plain repository whose configuration can run nothing.
 pub async fn make_copy(

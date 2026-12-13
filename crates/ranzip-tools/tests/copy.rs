@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ranzip_tools::copy::{checkpoint, deliver, make_copy, patch, remove_copy, size_of, summary};
+use ranzip_tools::copy::{checkpoint, deliver, make_copy, new_repository, patch, remove_copy, size_of, summary};
 use tokio_util::sync::CancellationToken;
 
 struct Rig {
@@ -411,4 +411,39 @@ async fn a_copy_is_removed_even_when_a_program_took_away_the_right_to_enter_a_fo
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
     remove_copy(&copy.dir, &rig.copies).unwrap();
     assert!(!copy.dir.exists());
+}
+
+#[tokio::test]
+async fn a_new_project_is_an_empty_repository_with_no_hook_and_a_copy_can_be_made_of_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let made = new_repository(&base.join("bookings"), &token()).await.unwrap();
+    assert!(made.join(".git").is_dir());
+    let hooks = made.join(".git/hooks");
+    assert!(!hooks.exists() || std::fs::read_dir(&hooks).unwrap().next().is_none(), "no hook is installed");
+    assert!(git(&made, &["status", "--porcelain"]).is_empty());
+    let copy = make_copy(&made, &base.join("copies/one"), "ranzip/work-x", &token()).await.unwrap();
+    assert_eq!(copy.branch, "ranzip/work-x");
+    // An empty folder that exists is used too.
+    std::fs::create_dir(base.join("empty")).unwrap();
+    new_repository(&base.join("empty"), &token()).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_new_project_is_refused_where_it_would_touch_what_is_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = std::fs::canonicalize(dir.path()).unwrap();
+    write(&base.join("full/notes.txt"), "mine");
+    for (path, why) in [
+        (base.join("full"), "already has files"),
+        (base.join("missing/inner"), "does not exist"),
+        (base.join("full/notes.txt"), "not a folder"),
+        (PathBuf::from("relative/path"), "full path"),
+        (base.join("a/../b"), ".."),
+    ] {
+        let err = new_repository(&path, &token()).await.unwrap_err();
+        let text = format!("{err:?}");
+        assert!(text.contains(why), "{path:?}: {text}");
+    }
+    assert_eq!(std::fs::read_to_string(base.join("full/notes.txt")).unwrap(), "mine");
 }
