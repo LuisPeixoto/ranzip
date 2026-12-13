@@ -44,15 +44,17 @@ there, not typed.
 
 ## Ready-made agents
 
-Seventeen, by kind of work. `ranzip agent templates` lists them; the app has a search and a filter for each kind.
+Nineteen, by kind of work. `ranzip agent templates` lists them; the app has a search and a filter for each kind.
 
 | Kind | Templates |
 |---|---|
 | Engineering | `software-engineer`, `code-reviewer`, `qa-engineer`, `bug-triage`, `devops` |
-| Product | `product-manager`, `project-planner`, `meeting-notes` |
+| Product | `product-manager`, `requirements-analyst`, `ux-designer`, `project-planner`, `meeting-notes` |
 | Data | `data-analyst`, `sql-analyst`, `finance` |
 | Writing | `writer`, `translator`, `marketing` |
 | Research and support | `researcher`, `research-lead` (asks the researcher and the writer), `support` |
+
+The requirements analyst and the UX designer are the team of the design stages of a new system ([requirements and screens](requirements-and-screens.md)): Ranzip adds them by itself when a work needs them and you do not have them. In those stages they write under `docs/` only because the work's envelope lets them, not because of their own access.
 
 None of them can write files, push or send anything when it arrives: they read, some run code in the
 [sandbox](tools.md), and they ask before changing anything. To let one work with your tracker, database or repository, give it the

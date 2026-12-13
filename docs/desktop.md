@@ -197,6 +197,17 @@ of one; **Deliver**, in the Review of a work, adds the branch to your repository
 connects Brave Search or Tavily, with the key in the keychain. Conversations with the assistant can be renamed and deleted. A piece of work also has an
 **Organisation** card: each agent's rank, class of model, responsibility and activities, and the last changes to the arrangement ([allocation](allocation.md#work-and-structures)).
 
+## Requirements and screens (version 0.24)
+
+- A **new system** shows a **Requirements and screens** card at the top of its work while it is not building ([the design](../design/components/ScreenWorkDesign/README.md),
+  [the guide](requirements-and-screens.md)): the stages, what the team is writing and what it spent, and then the review, in tabs: the requirements, the screens with the index that links each
+  requirement to its screens and a preview of the chosen one, the plan with the envelope proposed for the build, and the cost. **Ask for this change** sends your words to the team; **Start the build**
+  is the only approval of the build, bound to the hash shown under it, and the text beside it says why it is not available.
+- The **preview** runs no script and loads nothing from the internet: the app serves the screens itself, from `docs/screens/` of that work's copy only, through `ranzip-preview:`, into a frame with
+  no access to the app ([ADR-0106](adr/0106-an-isolated-preview-of-the-screens.md)).
+- **Attach**, under the assistant's message box, gives the next message files to read, such as notes for a new system.
+- The plan card shows a `design_work` step as the summary of the interview, and a `start_work` marked as a small change says so.
+
 ## Review and permissions (version 0.23)
 
 - **Review** is the card at the top of a piece of work, and the one place that decides what leaves the computer ([the design](../design/components/ScreenWorkReview/README.md)). It lists what changed, the problems found with their severity,
