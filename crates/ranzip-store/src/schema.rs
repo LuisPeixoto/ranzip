@@ -844,6 +844,9 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;
     CREATE INDEX outbox_by_work ON outbox (tenant, work, queued_at);
     "#,
+    // 30: no table changes. A work may now be in a stage before its build (ADR-0105), with the envelope of its build waiting in the
+    // record as a proposal; an older Ranzip would read it as an ordinary work, so it must refuse the database instead.
+    "-- records only",
 ];
 
 /// The newest schema version this build knows.
@@ -1649,6 +1652,50 @@ mod outbox_upgrade {
 }
 
 #[cfg(test)]
+mod stages_upgrade {
+    use super::*;
+    use crate::SqliteWorkStore;
+    use ranzip_core::{TenantId, WorkId, WorkStage, WorkStore};
+
+    #[tokio::test]
+    async fn a_database_of_schema_29_upgrades_and_its_works_read_as_building() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ranzip.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            for (index, sql) in MIGRATIONS.iter().enumerate().take(29) {
+                conn.execute_batch(sql).unwrap();
+                conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+            }
+            // A work as 0.23 wrote it: no stage, no proposal of a build.
+            let id = WorkId::new();
+            let doc = serde_json::json!({
+                "id": id, "tenant": "local", "title": "Fix", "goal": "Fix the limit.", "criteria": [], "kind": "software",
+                "conversation": null, "plan": null, "status": "done", "note": null,
+                "envelope": {"max_cost_micros": 1, "max_active_minutes": 1, "max_rounds": 1, "max_agents": 1, "agents": ["coder"],
+                    "access": [], "commands": [], "hosts": [], "disk_mb": 64},
+                "envelope_hash": "x", "approved_by": "Luis", "approved_at": 1, "extensions": [], "workspace": null, "rounds": [],
+                "activities": [], "decisions": [], "problems": [], "deliverable": null, "created_at": 1, "updated_at": 1, "revision": 1
+            });
+            conn.execute(
+                "INSERT INTO works (id, tenant, conversation, status, created_at, revision, doc) VALUES (?1,'local',NULL,'done',1,1,?2)",
+                rusqlite::params![id.to_string(), doc.to_string()],
+            )
+            .unwrap();
+        }
+        let store = SqliteWorkStore::open(&path).unwrap();
+        let works = store.works(&TenantId::local(), &Default::default()).await.unwrap();
+        assert_eq!(works.len(), 1, "what was there is still there");
+        assert_eq!(works[0].stage, WorkStage::Building);
+        let conn = Connection::open(&path).unwrap();
+        let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(applied, LATEST);
+        let mut conn = conn;
+        migrate(&mut conn).unwrap();
+    }
+}
+
+#[cfg(test)]
 mod packages_upgrade {
     use super::*;
 
@@ -1843,6 +1890,6 @@ mod real_data {
         let conn = Connection::open(&path).unwrap();
         let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(applied, LATEST);
-        assert_eq!(LATEST, 29);
+        assert_eq!(LATEST, 30);
     }
 }
