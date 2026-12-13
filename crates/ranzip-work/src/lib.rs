@@ -12,6 +12,7 @@ pub mod judge;
 pub mod outbox;
 pub mod preflight;
 pub mod report;
+pub mod review_tools;
 pub mod runtime;
 pub mod service;
 pub mod tools;
@@ -20,6 +21,7 @@ mod lessons;
 pub use lessons::MemoryLessons;
 pub use outbox::{OutboxRunner, RegistryRunner};
 pub use preflight::{Finding, Preflight};
+pub use review_tools::review_tools;
 pub use service::{
     CreateWork, DesignStart, Lessons, Next, NoLessons, ReviewView, WorkService, WorkSettings, branch_name, next_step,
 };
