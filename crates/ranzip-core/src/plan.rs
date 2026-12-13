@@ -847,6 +847,7 @@ impl Operation {
                 title,
                 goal,
                 criteria,
+                kind,
                 repository,
                 new_repository,
                 sources,
@@ -864,6 +865,16 @@ impl Operation {
                     structure.as_ref(),
                     allowance.as_deref(),
                 )?;
+                // Software built from approved requirements is reviewed by an agent that wrote none of it (ADR-0110): the work is
+                // proposed with the right to review and with an agent besides the one that builds.
+                if *kind == crate::work::WorkKind::Software
+                    && (!envelope.access.iter().any(|a| a == crate::envelope::REVIEW_ACCESS)
+                        || envelope.agents.len() < 2)
+                {
+                    return Err(invalid(
+                        "A system is reviewed by an agent that wrote none of it: name at least two agents (one builds, another reviews, for example coder and code-reviewer) and add `review:code` to the access.",
+                    ));
+                }
                 let problems = brief.problems();
                 if !problems.is_empty() {
                     return Err(invalid(format!(

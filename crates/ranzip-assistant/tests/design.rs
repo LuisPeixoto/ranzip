@@ -39,6 +39,14 @@ fn envelope() -> Value {
         "access": ["read:*", "write:src/*", "exec:workspace"], "commands": [["echo"]], "hosts": [], "disk_mb": 512})
 }
 
+/// What a system is proposed with: an agent that builds and another that reviews (ADR-0110).
+fn reviewed_envelope() -> Value {
+    let mut e = envelope();
+    e["agents"] = json!(["writer", "code-reviewer"]);
+    e["access"] = json!(["read:*", "write:src/*", "exec:workspace", "review:code"]);
+    e
+}
+
 fn brief() -> Value {
     json!({"summary": "A system to book meeting rooms.", "users": ["Staff"], "roles": ["Staff book; the admin manages rooms."],
         "data": ["Rooms, bookings."], "rules": ["No overlapping bookings."], "out_of_scope": ["Payments."], "interface": true})
@@ -47,7 +55,7 @@ fn brief() -> Value {
 fn design(repository: &str, new_repository: bool) -> Value {
     json!({"op": "design_work", "brief": brief(), "title": "Room bookings", "goal": "Build the room booking system.",
         "criteria": ["the tests pass"], "kind": "software", "repository": repository, "new_repository": new_repository,
-        "envelope": envelope()})
+        "envelope": reviewed_envelope()})
 }
 
 async fn world_for_design() -> World {
@@ -141,7 +149,9 @@ async fn software_whose_envelope_runs_no_command_is_refused_when_it_is_proposed(
     notes["kind"] = json!("other");
     propose(&w, &[notes]).await.expect("a change that is not software needs no command");
     let mut new_system = design(&empty_repository(&w), false);
-    new_system["envelope"] = reading;
+    let mut reading_with_a_reviewer = reviewed_envelope();
+    reading_with_a_reviewer["access"] = json!(["read:*", "write:*", "review:code"]);
+    new_system["envelope"] = reading_with_a_reviewer;
     let said = propose(&w, &[new_system]).await.unwrap_err();
     assert!(said.contains("exec:workspace"), "{said}");
 }
@@ -176,4 +186,18 @@ async fn a_source_the_conversation_does_not_have_is_refused_when_the_plan_is_app
     let after = approved(&w.executor(), &plan).await;
     assert_eq!(after.steps[0].status, StepStatus::Failed, "{:?}", after.steps);
     assert!(after.steps[0].error.as_deref().unwrap_or_default().contains("was not attached"), "{:?}", after.steps[0]);
+}
+
+#[tokio::test]
+async fn a_system_is_proposed_with_a_reviewer_that_is_not_the_builder() {
+    let w = world_for_design().await;
+    let folder = empty_repository(&w);
+    let mut alone = design(&folder, false);
+    alone["envelope"] = envelope();
+    let said = propose(&w, &[alone]).await.unwrap_err();
+    assert!(said.contains("review:code") && said.contains("two agents"), "{said}");
+    let mut no_right = design(&folder, false);
+    no_right["envelope"]["access"] = json!(["read:*", "write:src/*", "exec:workspace"]);
+    assert!(propose(&w, &[no_right]).await.unwrap_err().contains("review:code"));
+    propose(&w, &[design(&folder, false)]).await.expect("a builder and a reviewer is what is asked");
 }
