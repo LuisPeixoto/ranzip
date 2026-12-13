@@ -227,7 +227,7 @@ fn standing_problems(work: &Work) -> Result<()> {
     let list: Vec<String> =
         in_the_way.iter().map(|p| format!("#{} ({}, {})", p.id, p.severity.as_str(), p.status.as_str())).collect();
     Err(Error::InvalidInput(format!(
-        "The work cannot be handed over with these problems still standing: {}. Prove each fix with a command that ran after it (work.problem update with retest_call), or leave it as it is on purpose (wont_fix, with the reason), then hand the work over.",
+        "The work cannot be handed over with these problems still standing: {}. Prove each fix with a command that ran after it (work.problem update with retest_call), or leave it as it is on purpose (wont_fix, with the reason; not for what a person reported, which only the person sets aside), then hand the work over.",
         list.join(", ")
     )))
 }
@@ -2017,11 +2017,19 @@ impl WorkService {
         let (_, number) = self
             .update(id, |w| {
                 let round = w.rounds.last().map_or(0, |r| r.number);
-                w.record_problem(round, new.clone(), now)
+                w.record_outside_problem(round, new.clone(), now)
             })
             .await?;
         self.note(id, WorkEventKind::Problem, &text).await;
         Ok(number)
+    }
+
+    /// A person leaves a problem as it is, by name and with the reason.
+    pub async fn set_problem_aside(&self, id: WorkId, problem: u32, reason: &str, by: &str) -> Result<()> {
+        let now = self.now();
+        self.update(id, |w| w.set_problem_aside(problem, reason, by, now)).await?;
+        self.note(id, WorkEventKind::Problem, &format!("{by} set problem {problem} aside.")).await;
+        Ok(())
     }
 
     /// The coordinator changes a problem. A retest is a call id of this round: what it ran and how it ended is read from the record.

@@ -773,6 +773,24 @@ async fn problem_of(
     printer: Printer,
     args: crate::cli::WorkProblemArgs,
 ) -> Result<Exit, CliError> {
+    if let Some(problem) = args.set_aside {
+        require_person("Leaving a reported problem as it is needs you at a terminal.")?;
+        let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
+        eprintln!("Leave problem {problem} as it is, because: {}", one_line(&args.text));
+        if !yes_or_no("Leave it? The work can then be handed over with it.".into()).await {
+            eprintln!("Nothing was changed.");
+            app.shutdown().await;
+            return Ok(Exit::Waiting);
+        }
+        app.work.set_problem_aside(args.id, problem, &args.text, &decider()).await?;
+        if printer.json {
+            println!("{}", serde_json::json!({"set_aside": problem}));
+        } else {
+            println!("Problem {problem} is left as it is.");
+        }
+        app.shutdown().await;
+        return Ok(Exit::Done);
+    }
     let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
     let number = app
         .work
