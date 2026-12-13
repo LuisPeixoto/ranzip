@@ -24,8 +24,9 @@ on a throwaway home. Left out: Windows and Linux by hand (the browser is not off
 
 ## The real run
 
-On a throwaway home, with OpenCode Go's free models. The plan was approved by the person at their terminal. The build's **Start** and the
-two problem reports were given through the command line by the engineer, at the person's request.
+On a throwaway home, with OpenCode Go's free models. The plan was approved by the person at their terminal. Every later decision that needs a
+person (**Start**, the problem reports, accepting one screen, widening the time limit from 120 to 180 minutes, adding the branch to the
+repository) was given through a terminal by the engineer, at the person's request.
 
 The system asked for: a guestbook in Node with no dependencies, a list screen and a sign form with its validation, and an attached logo.
 
@@ -53,14 +54,29 @@ The system asked for: a guestbook in Node with no dependencies, a list screen an
 | 8 | A rate-limited model is not routed around: delegated agents kept getting it | Medium | Open ([#187](https://github.com/LuisPeixoto/ranzip/issues/187)) |
 | 9 | Tests that listen on the loopback cannot run inside a work; the team rewrote them | Low | Open ([#188](https://github.com/LuisPeixoto/ranzip/issues/188)) |
 | 10 | The desktop app cannot set aside a reported problem | Low | Open ([#189](https://github.com/LuisPeixoto/ranzip/issues/189)) |
+| 11 | The team was not told a screen had been accepted, saw the comparison fail and added a link to the product to make it match | High | What a person accepted is in the record of every round, and asking to prove an accepted screen answers that it was accepted |
+| 12 | An acceptance from the command line was recorded as "cli", not as the person | Low | Recorded with the user's name |
+| 13 | `work extend` started a round with no model, which failed and used one of the rounds | Low | Open ([#190](https://github.com/LuisPeixoto/ranzip/issues/190)) |
 
-## Where the run stands
+## The result
 
-**Not finished.** The hand-over is refused for one screen, `list.html`, a duplicate drawing whose only unmatched control is the mockup's own
-note. It can only be accepted by a person, by name. Until that, the review of the final tree, the hand-over and the delivery have not
-happened, and the release is not made.
+The work ended **done** after 12 rounds, at no cost (the free models report no price):
+
+- all 25 acceptance criteria proved on the delivered commit, by the tests and by walks in the browser;
+- `index.html` and `sign.html` found in the built system (the error state reached by submitting the empty form), `list.html` accepted by
+  name;
+- the last review approved by an agent that wrote none of the work, of the same commit the proofs ran on;
+- the team started the application and used it in the browser; no request to anything but the application was made;
+- the branch added to the person's repository; the built pages show the attached logo and nothing that was staged.
+
+**Negative check:** with a thrown error added to the page's script, every walk and screen proof failed with `BROKEN: Uncaught exception`.
+
+**Images:** the free models cannot read images and were told one was there. One request with the logo to a model of the same service that
+can (`mimo-v2.6-flash`) answered "Blue circle.", which is the logo.
+
+**The key** was given only in the environment; no file of the run holds it.
 
 ## Not verified
 
-- A model that reads images was not used in the run; image delivery to a provider is covered by the adapters' tests only.
+- A work whose agents all read images was not run: one request proved the delivery, the other providers are covered by the adapters' tests.
 - Windows and Linux: built and tested by CI, the browser not offered there.
