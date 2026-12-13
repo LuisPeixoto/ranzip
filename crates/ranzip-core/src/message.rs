@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::ids::ToolCallId;
+use crate::image::{IMAGE_TOKENS, ImageRef};
 
 /// Who said something.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +79,10 @@ pub struct Message {
     /// For an assistant message: the provider's raw turn, replayed unchanged to the same model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native: Option<NativeTurn>,
+    /// Images shown with the text (ADR-0107): only where they are kept, never the bytes. A model that cannot read images is told
+    /// each one was there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<ImageRef>,
 }
 
 impl Message {
@@ -110,7 +115,14 @@ impl Message {
             is_error: false,
             provenance,
             native: None,
+            images: Vec::new(),
         }
+    }
+
+    /// This message with images shown along with its text.
+    pub fn with_images(mut self, images: Vec<ImageRef>) -> Self {
+        self.images = images;
+        self
     }
 
     /// This message with the provider's raw turn attached.
@@ -122,7 +134,7 @@ impl Message {
     /// A rough size in tokens (characters divided by four, rounded up). Phase 2 replaces it per model.
     pub fn estimated_tokens(&self) -> u64 {
         let calls: usize = self.tool_calls.iter().map(|c| c.tool.len() + c.arguments.to_string().len()).sum();
-        ((self.content.chars().count() + calls) as u64).div_ceil(4) + 4
+        ((self.content.chars().count() + calls) as u64).div_ceil(4) + 4 + self.images.len() as u64 * IMAGE_TOKENS
     }
 }
 
@@ -154,6 +166,19 @@ mod tests {
         let message: Message = serde_json::from_str(old).unwrap();
         assert_eq!(message.native, None);
         assert!(!serde_json::to_string(&message).unwrap().contains("native"), "nothing extra is written");
+    }
+
+    #[test]
+    fn images_cost_tokens_and_old_messages_load_without_them() {
+        let image = crate::image::Image::read(crate::image::tests::png()).unwrap().reference("logo");
+        let plain = Message::user("x");
+        let shown = Message::user("x").with_images(vec![image.clone()]);
+        assert_eq!(shown.estimated_tokens(), plain.estimated_tokens() + IMAGE_TOKENS);
+        let back: Message = serde_json::from_str(&serde_json::to_string(&shown).unwrap()).unwrap();
+        assert_eq!(back.images, vec![image]);
+        assert!(!serde_json::to_string(&plain).unwrap().contains("images"), "nothing extra is written");
+        let old = r#"{"role":"user","content":"hi","tool_calls":[],"tool_call_id":null,"is_error":false,"provenance":"trusted"}"#;
+        assert!(serde_json::from_str::<Message>(old).unwrap().images.is_empty());
     }
 
     #[test]
