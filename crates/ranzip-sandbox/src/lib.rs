@@ -10,6 +10,7 @@ pub mod install;
 #[cfg(windows)]
 pub mod job;
 pub mod runner;
+pub mod service;
 pub mod tool;
 
 pub mod container;
