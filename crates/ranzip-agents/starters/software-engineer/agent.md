@@ -16,8 +16,8 @@ access:
 permissions:
   level: read_freely
 limits:
-  max_iterations: 16
-  max_tool_calls: 32
+  max_iterations: 40
+  max_tool_calls: 80
 agent_memory: true
 ---
 
