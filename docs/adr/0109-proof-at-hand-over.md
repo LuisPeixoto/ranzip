@@ -32,7 +32,7 @@ refusal is the stronger stop and leaves no problem to verify by hand.
 | Threat | What stops it | Test |
 |---|---|---|
 | A model writes "passed" | Only Ranzip's run is kept; the tool takes no result | `proofs.rs` |
-| A proof that always passes | A short list of programs that prove nothing is refused (`echo`, `true`, `sleep` …); a browser walk needs words the page itself shows. The list stops a careless agent, not a determined one: that a proof is a real check is what the person reviews, with every proof shown and the latest replacing earlier ones | `proof.rs`, `proofs.rs` |
+| A proof that always passes | A short list of programs that prove nothing is refused (`echo`, `true`, `sleep` …), and so is code on the command line (`node -e`, `sh -c` …): a real run "proved" two criteria with a quoted `node -e` script that did nothing; a browser walk needs words the page itself shows. The list stops a careless agent, not a determined one: that a proof is a real check is what the person reviews, with every proof shown and the latest replacing earlier ones | `proof.rs`, `proofs.rs` |
 | A proof ran on an older tree | Every proof is run again on the checkpoint being handed over; `deliver_branch` compares the tree | `proofs.rs` |
 | An agent accepts its own criterion | `accept_criterion` refuses an agent's name; only the desktop and the CLI call it, from a person | `proofs.rs` |
 | A page reached through a proof leaks | The proof uses the browser of ADR-0108 | `real.rs` |
