@@ -306,6 +306,8 @@ const OP_TITLE: Record<string, Key> = {
   run_team: "plan.op.run_team",
   run_workflow: "plan.op.run_workflow",
   start_work: "plan.op.start_work",
+  design_work: "plan.op.design_work",
+  revise_work: "plan.op.revise_work",
   continue_work: "plan.op.continue_work",
   extend_work: "plan.op.extend_work",
   stop_work: "plan.op.stop_work",
@@ -371,6 +373,8 @@ const GROUP: Record<string, { section: SectionId; icon: IconName }> = {
   run_team: { section: "run", icon: "play" },
   run_workflow: { section: "run", icon: "play" },
   start_work: { section: "run", icon: "target" },
+  design_work: { section: "create", icon: "file-text" },
+  revise_work: { section: "change", icon: "edit" },
   continue_work: { section: "run", icon: "play" },
   extend_work: { section: "change", icon: "sliders" },
   stop_work: { section: "change", icon: "stop" },
@@ -403,6 +407,8 @@ const SUBJECT: Record<string, (op: PlanOperation) => unknown> = {
   run_team: (o) => o.team,
   run_workflow: (o) => o.workflow,
   start_work: (o) => o.title,
+  design_work: (o) => o.title,
+  revise_work: (o) => o.work,
   continue_work: (o) => o.work,
   extend_work: (o) => o.work,
   stop_work: (o) => o.work,
@@ -489,6 +495,32 @@ function stateOf(step: PlanStep): RowState | null {
   return step.sensitivity.length > 0 ? { text: say("plan.asksYou"), tone: "warn", icon: "shield" } : null;
 }
 
+/** What the interview found, as the card says it: the person confirms it by approving the plan (ADR-0105). Every line is written here
+ * from the plan's data; what the model wrote is a value, cut to one line. */
+export function designLines(op: PlanOperation): string[] {
+  const lines = [say("plan.design.first")];
+  const brief = (typeof op.brief === "object" && op.brief !== null ? op.brief : {}) as Record<string, unknown>;
+  if (typeof brief.summary === "string") lines.push(oneLine(brief.summary));
+  const parts: [string, Key][] = [
+    ["users", "plan.design.users"],
+    ["roles", "plan.design.roles"],
+    ["data", "plan.design.data"],
+    ["rules", "plan.design.rules"],
+    ["out_of_scope", "plan.design.outOfScope"],
+  ];
+  for (const [name, key] of parts) {
+    const items = Array.isArray(brief[name]) ? (brief[name] as unknown[]).map((i) => oneLine(asText(i))).filter(Boolean) : [];
+    if (items.length > 0) lines.push(say(key, { list: items.join("; ") }));
+  }
+  lines.push(say(brief.interface === false ? "plan.design.noScreens" : "plan.design.screens"));
+  if (op.new_repository === true && typeof op.repository === "string") lines.push(say("plan.design.newFolder", { folder: oneLine(op.repository) }));
+  if (Array.isArray(op.sources) && op.sources.length > 0) lines.push(say("plan.design.sources", { list: op.sources.map((n) => oneLine(asText(n))).join(", ") }));
+  lines.push(say("plan.design.agents"));
+  const envelope = asEnvelope(op.envelope);
+  if (envelope) lines.push(say("plan.design.build", { line: envelopeLine(envelope) }));
+  return lines;
+}
+
 function detailOf(step: PlanStep): string {
   const parts: string[] = [];
   const op = step.operation;
@@ -498,9 +530,12 @@ function detailOf(step: PlanStep): string {
   for (const name of FACTS) if (op[name] != null) parts.push(`${name}: ${oneLine(valueText(op[name]))}`);
   if (op.op === "start_work" || op.op === "extend_work") {
     if (op.op === "start_work" && typeof op.kind === "string") parts.push(oneLine(op.kind));
+    if (op.op === "start_work" && op.skip_design === true) parts.push(say("plan.skipDesign"));
     const envelope = asEnvelope(op.envelope);
     if (envelope) parts.push(say("plan.envelopeLine", { line: envelopeLine(envelope) }));
   }
+  if (op.op === "design_work") parts.push(...designLines(op));
+  if (op.op === "revise_work") parts.push(say("plan.revise.request", { text: oneLine(asText(op.request)) }));
   for (const reason of step.sensitivity) if (REASON[reason]) parts.push(say(REASON[reason]));
   if (step.acts && step.acts.length > 0) parts.push(say("plan.acts", { count: step.acts.length }));
   if (step.error && (step.status === "failed" || step.status === "skipped" || step.status === "needs_you" || step.status === "waiting")) {

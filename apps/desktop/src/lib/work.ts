@@ -3,7 +3,7 @@
 // Every sentence is written here from the record, in the person's language, so no model can phrase it. The words of a model or a
 // person that reach a screen (a title, a goal, a summary, a question) are shown on one line, with what could hide or reorder text
 // written out as its code.
-import type { ActivityStatus, Envelope, PermissionMode, RoundState, WorkKind, WorkRow, WorkStatus } from "./api.ts";
+import type { ActivityStatus, Envelope, PermissionMode, RoundState, WorkKind, WorkReviewView, WorkRow, WorkStage, WorkStatus } from "./api.ts";
 import { type Key, fmt, t } from "./i18n/index.ts";
 import { oneLine } from "./plan.ts";
 
@@ -217,5 +217,20 @@ export function outboxKindOf(entry: string): string | null {
   if (head === "git-push" || head === "jira" || head === "mcp" || head === "http" || head === "db") return head;
   if (head === "repo" && (second === "github" || second === "gitlab")) return second;
   if (head === "chat" && (second === "slack" || second === "discord")) return second;
+  return null;
+}
+
+/** Whether the person is shown the review: only once the platform says the documents wait for them, never on a review read in another stage. */
+export function designReviewing(stage: WorkStage, review: WorkReviewView | null): boolean {
+  return stage === "awaiting_approval" && review !== null && review.stage === "awaiting_approval";
+}
+
+/** Why Start cannot be pressed now, or `null` when it can. The platform checks all of it again; this only says it before the person tries. */
+export function designBlocked(review: WorkReviewView | null, status: WorkStatus): Key | null {
+  if (!review || !review.hash) return "work.design.blocked.notReady";
+  if (!review.current) return "work.design.blocked.changed";
+  if (review.problems.length > 0) return "work.design.blocked.problems";
+  if (status === "running") return "work.design.blocked.running";
+  if (status !== "waiting_you" && status !== "paused" && status !== "stopped") return "work.design.blocked.status";
   return null;
 }

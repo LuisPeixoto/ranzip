@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Envelope, WorkRow } from "./api.ts";
+import type { Envelope, WorkReviewView, WorkRow } from "./api.ts";
 import { useLocale } from "./i18n/index.ts";
 import { workItems } from "./inbox.ts";
 import { asAllowance, asEnvelope } from "./plan.ts";
 import {
   activityLook,
   crewRows,
+  designBlocked,
+  designReviewing,
   envelopeChanges,
   isOpen,
   mergeCommand,
@@ -201,4 +203,57 @@ test("the ceiling a plan proposes is read only when every figure and list is the
   assert.equal(asAllowance({ ...ceiling, fetch_dependencies: "no" }), null);
   const { hosts: _hosts, ...without } = ceiling;
   assert.equal(asAllowance(without), null);
+});
+
+test("a screen of the preview is addressed by its work and its path, every part escaped", async () => {
+  const { previewUrl } = await import("./api.ts");
+  // Each system's address, by the browser the app runs in: WebView2 on Windows serves a scheme as http://<scheme>.localhost.
+  const agent = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const as = (userAgent: string) => Object.defineProperty(globalThis, "navigator", { value: { userAgent }, configurable: true });
+  try {
+    as("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15");
+    assert.equal(previewUrl("w-1", "parts/a b.html"), "ranzip-preview://localhost/w-1/parts/a%20b.html");
+    as("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Edg/120.0");
+    assert.equal(previewUrl("w-1", "parts/a b.html"), "http://ranzip-preview.localhost/w-1/parts/a%20b.html");
+  } finally {
+    if (agent) Object.defineProperty(globalThis, "navigator", agent);
+    else Reflect.deleteProperty(globalThis, "navigator");
+  }
+  // What a name holds cannot add a query, a fragment or another folder to the address.
+  assert.ok(previewUrl("w-1", "a?b#c.html").endsWith("/w-1/a%3Fb%23c.html"));
+  assert.ok(previewUrl("w-1", "..%2F..%2Fx.html").endsWith("/w-1/..%252F..%252Fx.html"));
+});
+
+test("Start is offered only on a review that is current, clean and waiting for the person", () => {
+  const review = (over: Partial<WorkReviewView> = {}): WorkReviewView => ({
+    stage: "awaiting_approval",
+    hash: "ab12",
+    current: true,
+    requirements: "# R1",
+    plan: "plan",
+    index: [],
+    screens: [],
+    brief: null,
+    build: null,
+    design_cost_micros: 0,
+    design_limit_micros: 1_000_000,
+    revisions: [],
+    others: [],
+    problems: [],
+    ...over,
+  });
+  assert.equal(designBlocked(review(), "waiting_you"), null);
+  assert.equal(designBlocked(review(), "paused"), null);
+  assert.equal(designBlocked(null, "waiting_you"), "work.design.blocked.notReady");
+  assert.equal(designBlocked(review({ hash: null }), "waiting_you"), "work.design.blocked.notReady");
+  assert.equal(designBlocked(review({ current: false }), "waiting_you"), "work.design.blocked.changed");
+  assert.equal(designBlocked(review({ problems: ["x"] }), "waiting_you"), "work.design.blocked.problems");
+  assert.equal(designBlocked(review(), "running"), "work.design.blocked.running");
+  assert.equal(designBlocked(review(), "done"), "work.design.blocked.status");
+  assert.equal(designBlocked(review(), "planned"), "work.design.blocked.status");
+  // A review read while the work was in another stage is not shown as one to approve.
+  assert.ok(designReviewing("awaiting_approval", review()));
+  assert.ok(!designReviewing("awaiting_approval", review({ stage: "screens" })));
+  assert.ok(!designReviewing("screens", review()));
+  assert.ok(!designReviewing("awaiting_approval", null));
 });
