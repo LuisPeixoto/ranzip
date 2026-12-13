@@ -147,6 +147,10 @@ fn text_block(text: &str) -> Value {
     json!({"type": "text", "text": text})
 }
 
+fn image_block(wire: &crate::images::Wire) -> Value {
+    json!({"type": "image", "source": {"type": "base64", "media_type": wire.mime, "data": wire.base64}})
+}
+
 /// Push blocks for `role`, merging with the previous message of the same role (the API wants alternation).
 fn push(messages: &mut Vec<(&'static str, Vec<Value>)>, role: &'static str, blocks: Vec<Value>) {
     if blocks.is_empty() {
@@ -179,9 +183,14 @@ pub fn build_request(
                 }
             }
             Role::User => {
-                if !message.content.trim().is_empty() {
-                    push(&mut messages, "user", vec![text_block(&message.content)]);
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                // Images go before the text they are asked about, as the API recommends.
+                let mut blocks: Vec<Value> = ready.iter().map(|(_, wire)| image_block(wire)).collect();
+                if !text.trim().is_empty() {
+                    blocks.push(text_block(&text));
                 }
+                push(&mut messages, "user", blocks);
             }
             Role::Assistant => {
                 for call in &message.tool_calls {
@@ -217,7 +226,19 @@ pub fn build_request(
                     .and_then(|id| provider_ids.get(id).cloned())
                     .or_else(|| id.map(|i| i.0.clone()))
                     .unwrap_or_default();
-                let mut block = json!({"type": "tool_result", "tool_use_id": tool_use_id, "content": message.content});
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                // A result that has images is a list of blocks, as the API allows; one that has none stays a string.
+                let content = if ready.is_empty() {
+                    json!(text)
+                } else {
+                    let mut blocks: Vec<Value> = ready.iter().map(|(_, wire)| image_block(wire)).collect();
+                    if !text.trim().is_empty() {
+                        blocks.push(text_block(&text));
+                    }
+                    Value::Array(blocks)
+                };
+                let mut block = json!({"type": "tool_result", "tool_use_id": tool_use_id, "content": content});
                 if message.is_error {
                     block["is_error"] = json!(true);
                 }

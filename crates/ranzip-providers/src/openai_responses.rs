@@ -116,6 +116,18 @@ fn is_reasoning(model: &str, options: &OpenAiOptions) -> bool {
     options.reasoning_prefixes.iter().any(|prefix| model.starts_with(prefix.as_str()))
 }
 
+/// The parts of a user message: its text, then each image as a data URL.
+fn input_parts(text: &str, images: &[(ranzip_core::ImageRef, crate::images::Wire)]) -> Vec<Value> {
+    let mut parts = Vec::new();
+    if !text.trim().is_empty() {
+        parts.push(json!({"type": "input_text", "text": text}));
+    }
+    for (_, wire) in images {
+        parts.push(json!({"type": "input_image", "image_url": wire.data_url()}));
+    }
+    parts
+}
+
 /// Build the request body. Pure, so it can be tested without a server.
 pub fn build_request(request: &ModelRequest, options: &OpenAiOptions, replay_native: bool) -> (Value, ToolNameMap) {
     let names = ToolNameMap::new(&request.tools, simple_name_char);
@@ -124,7 +136,11 @@ pub fn build_request(request: &ModelRequest, options: &OpenAiOptions, replay_nat
     let mut instructions: Vec<String> = Vec::new();
     let mut input: Vec<Value> = Vec::new();
     let mut provider_ids: std::collections::HashMap<ToolCallId, String> = std::collections::HashMap::new();
+    let mut behind: Vec<Value> = Vec::new();
     for message in &request.messages {
+        if message.role != Role::Tool {
+            input.append(&mut behind);
+        }
         match message.role {
             Role::System => {
                 if !message.content.trim().is_empty() {
@@ -132,8 +148,11 @@ pub fn build_request(request: &ModelRequest, options: &OpenAiOptions, replay_nat
                 }
             }
             Role::User => {
-                if !message.content.trim().is_empty() {
-                    input.push(json!({"role": "user", "content": [{"type": "input_text", "text": message.content}]}));
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                let parts = input_parts(&text, &ready);
+                if !parts.is_empty() {
+                    input.push(json!({"role": "user", "content": parts}));
                 }
             }
             Role::Assistant => {
@@ -169,10 +188,18 @@ pub fn build_request(request: &ModelRequest, options: &OpenAiOptions, replay_nat
                     .and_then(|id| provider_ids.get(id).cloned())
                     .or_else(|| id.map(|i| i.0.clone()))
                     .unwrap_or_default();
-                input.push(json!({"type": "function_call_output", "call_id": call_id, "output": message.content}));
+                // The output of a call is text: the images a tool returned follow the outputs, in a message of the user's.
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                input.push(json!({"type": "function_call_output", "call_id": call_id, "output": text}));
+                if !ready.is_empty() {
+                    let intro = format!("Images returned by the tool call {call_id}:");
+                    behind.push(json!({"role": "user", "content": input_parts(&intro, &ready)}));
+                }
             }
         }
     }
+    input.append(&mut behind);
     if let Some(schema) = &request.response_schema {
         instructions.push(schema_instruction(schema));
     }

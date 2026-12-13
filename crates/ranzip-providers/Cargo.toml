@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 ranzip-core.workspace = true
 async-trait.workspace = true
+base64 = "0.22"
 bytes.workspace = true
 crc32fast = "1"
 futures-util.workspace = true

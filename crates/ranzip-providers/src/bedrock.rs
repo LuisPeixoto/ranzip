@@ -186,6 +186,12 @@ fn wire_id(id: &str) -> String {
     cleaned.chars().take(64).collect()
 }
 
+/// An image as Converse takes it: its format and the bytes in base64.
+fn image_block(wire: &crate::images::Wire) -> Value {
+    let format = wire.mime.strip_prefix("image/").unwrap_or("png");
+    json!({"image": {"format": format, "source": {"bytes": wire.base64}}})
+}
+
 /// Build the request body. Pure, so it can be tested without a server.
 pub fn build_request(
     request: &ModelRequest,
@@ -214,9 +220,13 @@ pub fn build_request(
                 }
             }
             Role::User => {
-                if !message.content.trim().is_empty() {
-                    push("user", vec![json!({"text": message.content})]);
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                let mut blocks: Vec<Value> = ready.iter().map(|(_, wire)| image_block(wire)).collect();
+                if !text.trim().is_empty() {
+                    blocks.push(json!({"text": text}));
                 }
+                push("user", blocks);
             }
             Role::Assistant => {
                 let mut blocks = Vec::new();
@@ -237,9 +247,12 @@ pub fn build_request(
                     .as_ref()
                     .map(|i| ids.get(i).cloned().unwrap_or_else(|| wire_id(&i.0)))
                     .unwrap_or_default();
-                let text =
-                    if message.content.trim().is_empty() { "(no output)".to_string() } else { message.content.clone() };
-                push("user", vec![json!({"toolResult": {"toolUseId": id, "content": [{"text": text}]}})]);
+                let (ready, notes) = crate::images::wire(request, message);
+                let shown = crate::images::text_with(message, &notes);
+                let text = if shown.trim().is_empty() { "(no output)".to_string() } else { shown };
+                let mut content = vec![json!({"text": text})];
+                content.extend(ready.iter().map(|(_, wire)| image_block(wire)));
+                push("user", vec![json!({"toolResult": {"toolUseId": id, "content": content}})]);
             }
         }
     }

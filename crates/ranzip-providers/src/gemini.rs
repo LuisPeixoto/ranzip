@@ -190,6 +190,10 @@ fn text_part(text: &str) -> Value {
     json!({"text": text})
 }
 
+fn inline_part(wire: &crate::images::Wire) -> Value {
+    json!({"inlineData": {"mimeType": wire.mime, "data": wire.base64}})
+}
+
 /// Build the request body. Pure, so it can be tested without a server.
 pub fn build_request(
     request: &ModelRequest,
@@ -221,9 +225,13 @@ pub fn build_request(
                 }
             }
             Role::User => {
-                if !message.content.trim().is_empty() {
-                    push("user", vec![text_part(&message.content)], &mut contents);
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                let mut parts: Vec<Value> = ready.iter().map(|(_, wire)| inline_part(wire)).collect();
+                if !text.trim().is_empty() {
+                    parts.push(text_part(&text));
                 }
+                push("user", parts, &mut contents);
             }
             Role::Assistant => {
                 for call in &message.tool_calls {
@@ -254,12 +262,12 @@ pub fn build_request(
             }
             Role::Tool => {
                 let name = message.tool_call_id.as_ref().and_then(|id| call_names.get(id)).cloned().unwrap_or_default();
-                let response = if message.is_error {
-                    json!({"error": message.content})
-                } else {
-                    json!({"output": message.content})
-                };
+                let (ready, notes) = crate::images::wire(request, message);
+                let text = crate::images::text_with(message, &notes);
+                let response = if message.is_error { json!({"error": text}) } else { json!({"output": text}) };
                 push("user", vec![json!({"functionResponse": {"name": name, "response": response}})], &mut contents);
+                // A response holds text: the images a tool returned follow it in the same turn.
+                push("user", ready.iter().map(|(_, wire)| inline_part(wire)).collect(), &mut contents);
             }
         }
     }
