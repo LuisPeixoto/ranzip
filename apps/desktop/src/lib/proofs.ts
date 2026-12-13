@@ -28,6 +28,9 @@ export function proofCounts(view: Pick<ProofsView, "criteria" | "screens">): { h
   return { held, total: view.criteria.length + view.screens.length };
 }
 
+/** Whether a screen's picture is of the approved screen: the record describes each as "… as built" or "… as approved", in English. */
+export const isApprovedPicture = (alt: string): boolean => alt.endsWith("as approved");
+
 /** Whether a person can accept the criterion by name: it is not proved or accepted already. */
 export const canAccept = (status: ProofStatus): boolean => status !== "proved" && status !== "accepted";
 
