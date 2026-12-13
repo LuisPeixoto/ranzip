@@ -12,6 +12,7 @@ pub mod allowance;
 pub mod approval;
 pub mod ask;
 pub mod autonomy;
+pub mod code_review;
 pub mod context;
 pub mod delegation;
 pub mod design;
@@ -78,6 +79,7 @@ pub use ask::{
     SampleReply, SampleRequest, SampleRole, ServerAsk, time_left,
 };
 pub use autonomy::{Autonomy, AutonomyLevel};
+pub use code_review::{COORDINATOR, CodeReview, FindingSeverity, ReviewFinding};
 pub use context::{ContextBuilder, ContextSegment, ContextSource, ExecutionView, Priority};
 pub use delegation::{
     AllocationRequest, ChildResult, DelegateRequest, DelegateTask, DelegateTool, DelegationPlanner, MAX_ACTIVITY_ID,
@@ -88,8 +90,8 @@ pub use design::{BuildProposal, DesignBrief, Review, ReviewedFile, Revision, Wor
 pub use engine::{ExecutionDetail, ExecutionEngine, LiveEvent, RecoveryReport, TreeApproval};
 pub use envelope::{
     APP_START_TOOL, BROWSER_ACCESS, BROWSER_TOOLS, EXEC_TOOL, Envelope, FETCH_TOOL, INSTALL_TOOL, LIFTED_BY_ENVELOPE,
-    LIFTED_OPEN_WORLD, NEVER_UNATTENDED, PermissionMode, command_line, default_hold_reasons, lifted_by_envelope,
-    never_unattended,
+    LIFTED_OPEN_WORLD, NEVER_UNATTENDED, PermissionMode, REVIEW_ACCESS, REVIEW_TOOLS, command_line,
+    default_hold_reasons, lifted_by_envelope, never_unattended,
 };
 pub use error::{Error, Result};
 pub use estimate::{EstimateBasis, EstimateInput, MAX_SAMPLES, MIN_SAMPLES, RunEstimate, RunSample, estimate_run};

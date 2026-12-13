@@ -291,8 +291,9 @@
      "goal": "Build the room booking system the requirements describe.",
      "criteria": ["the tests pass"],
      "kind": "software",
-     "envelope": {"max_cost_micros": 5000000, "max_active_minutes": 120, "max_rounds": 8, "max_agents": 2, "agents": ["writer"],
-      "access": ["read:*", "write:*", "exec:workspace"], "hosts": [], "disk_mb": 1024, "permissions": "contained"}
+     "envelope": {"max_cost_micros": 5000000, "max_active_minutes": 120, "max_rounds": 8, "max_agents": 2, "agents": ["software-engineer", "code-reviewer"],
+      "access": ["read:*", "write:*", "exec:workspace", "review:code"], "hosts": [], "disk_mb": 1024, "permissions": "contained",
+      "crew": {"software-engineer": ["read:*", "write:*", "exec:workspace"], "code-reviewer": ["read:*", "review:code"]}}
     }
    ],
    "bad": [

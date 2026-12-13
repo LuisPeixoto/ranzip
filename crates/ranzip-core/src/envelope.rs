@@ -63,6 +63,12 @@ pub const APP_START_TOOL: &str = "app.start";
 pub const BROWSER_TOOLS: &[&str] =
     &[APP_START_TOOL, "app.logs", "app.stop", "browser.open", "browser.act", "browser.look", "browser.close"];
 
+/// The access entry that makes an agent a reviewer of the work: it may read the diff Ranzip prepared and give a verdict on it (ADR-0110).
+pub const REVIEW_ACCESS: &str = "review:code";
+/// The tools of a reviewer. They change nothing in the copy: the diff is read, and the verdict is kept by Ranzip with the name of the
+/// agent as its own record of the run gives it, and refused when that agent wrote any of the work.
+pub const REVIEW_TOOLS: &[&str] = &["review.diff", "review.verdict"];
+
 /// The tools an envelope may let run without asking a person, when the call is otherwise inside it. A tool that is not here asks as it
 /// always did, so a tool added later is held until someone decides it belongs. A pattern ending in `*` is a prefix.
 pub const LIFTED_BY_ENVELOPE: &[&str] = &[
@@ -88,6 +94,8 @@ pub const LIFTED_BY_ENVELOPE: &[&str] = &[
     "work.problem",
     "work.prove",
     "work.prove_screen",
+    "review.diff",
+    "review.verdict",
     APP_START_TOOL,
     "app.logs",
     "app.stop",
@@ -253,7 +261,7 @@ pub fn install_request(arguments: &Value) -> Result<InstallRequest, String> {
 /// elsewhere, is left out on purpose: `git-push`, `chat`, `db`, `jira`, `mcp` and `http` (hosts have their own list), and `repo` only
 /// to read. `exec:fetch` is held for the right to ask: a person still answers every time, and no envelope lifts it.
 pub(crate) const FAMILIES: &[&str] =
-    &["read", "write", "git", "agent", "project", "task", "org", "code", "repo", "exec"];
+    &["read", "write", "git", "agent", "project", "task", "org", "code", "repo", "exec", "review"];
 
 /// Programs no command rule may name: shells and what runs another program it is given as text, ways to reach other computers or other
 /// programs of the system, and the tools that have their own, stricter, place (git).
@@ -906,6 +914,9 @@ impl Envelope {
         }
         if tool_id == INSTALL_TOOL {
             return self.access.iter().any(|a| a == INSTALL_NPM_ACCESS) && install_request(arguments).is_ok();
+        }
+        if REVIEW_TOOLS.contains(&tool_id) {
+            return self.access.iter().any(|a| a == REVIEW_ACCESS);
         }
         if BROWSER_TOOLS.contains(&tool_id) {
             // The application and the browser are held in by the sandbox and by one port of the loopback: only where that is what holds

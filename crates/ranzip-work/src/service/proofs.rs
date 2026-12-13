@@ -102,7 +102,7 @@ impl WorkService {
 
     /// The copy of the work and the commit it is at. With `commit`, what is in the copy is committed first, so the commit is what a
     /// proof ran on.
-    async fn tip_of(&self, work: &Work, commit: bool) -> Result<(PathBuf, String)> {
+    pub(super) async fn tip_of(&self, work: &Work, commit: bool) -> Result<(PathBuf, String)> {
         let space = work.workspace.as_ref().ok_or_else(|| {
             Error::InvalidInput("This work has no copy of a repository, so nothing can be proved in it.".into())
         })?;
