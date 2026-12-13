@@ -26,6 +26,7 @@ use crate::design::{self as documents, Documents};
 use crate::preflight::Preflight;
 
 mod proofs;
+mod review;
 pub use proofs::{CriterionState, ProofsView, ScreenState};
 
 /// The most time a single round may work, in milliseconds, whatever the envelope has left.
@@ -2101,6 +2102,7 @@ impl WorkService {
             .ok_or_else(|| Error::InvalidInput("The round has no run.".into()))?;
         standing_problems(&work)?;
         self.proof_gate(id).await?;
+        self.review_gate(id).await?;
         let evidence = self.evidence(&work, execution, call_ids).await?;
         let now = self.now();
         let deliverable = WorkDeliverable {
