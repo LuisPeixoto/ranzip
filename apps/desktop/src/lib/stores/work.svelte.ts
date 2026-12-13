@@ -55,7 +55,12 @@ class WorkStore {
   changes = $state<WorkChanges | null>(null);
   /** How the criteria and approved screens stand on proof, and whether the proofs are being run. */
   proofs = $state<ProofsView | null>(null);
-  proving = $state(false);
+  /** The work whose proofs are being run now, if any. */
+  provingId = $state<string | null>(null);
+  /** Why the proofs of the selected work could not be read, said on the screen and not on every read. */
+  proofsError = $state<string | null>(null);
+  #proofsLoad = 0;
+  #accepting = false;
   /** The patch of the file a person opened in the changes, and which file it is. */
   patch = $state<{ file: string; text: string; truncated: boolean } | null>(null);
   loading = $state(true);
@@ -182,6 +187,7 @@ class WorkStore {
     this.events = [];
     this.changes = null;
     this.proofs = null;
+    this.proofsError = null;
     this.patch = null;
     this.outbox = [];
     this.outboxError = null;
@@ -290,37 +296,56 @@ class WorkStore {
 
   /** How the work stands on proof. Read again when its last commit changes; a failure to read is said once. */
   async loadProofs(id: string): Promise<void> {
+    // Only the last read counts: one that was started earlier and ends later must not put an older view over a newer one.
+    const mine = ++this.#proofsLoad;
     try {
       const view = await workProofs(id);
-      if (this.selected === id) this.proofs = view;
+      if (this.selected === id && mine === this.#proofsLoad) {
+        this.proofs = view;
+        this.proofsError = null;
+      }
     } catch (error) {
-      if (this.selected === id) this.proofs = null;
-      toast.err(errorText(error));
+      if (this.selected === id && mine === this.#proofsLoad) {
+        this.proofs = null;
+        // Said once, where the proofs are; the next read tries again by itself.
+        if (this.proofsError === null) toast.err(errorText(error));
+        this.proofsError = errorText(error);
+      }
     }
   }
 
   /** Run every proof now, on the copy as it stands. It can take minutes: the screen says so while it runs. */
   async runProofs(id: string): Promise<void> {
-    if (this.proving) return;
-    this.proving = true;
+    if (this.provingId !== null) return;
+    this.provingId = id;
+    const mine = ++this.#proofsLoad;
     try {
       const view = await workRunProofs(id);
-      if (this.selected === id) this.proofs = view;
+      if (this.selected === id) {
+        this.proofs = view;
+        this.proofsError = null;
+        this.#proofsLoad = Math.max(this.#proofsLoad, mine);
+      }
     } catch (error) {
       toast.err(errorText(error));
     } finally {
-      this.proving = false;
+      this.provingId = null;
     }
   }
 
   /** The person accepts, by name, a criterion no machine can prove. */
   async acceptCriterion(id: string, criterion: string, done: string): Promise<void> {
+    // One click is one acceptance: a second before the first ends is not another.
+    if (this.#accepting) return;
+    this.#accepting = true;
     try {
       const view = await workAcceptCriterion(id, criterion);
       if (this.selected === id) this.proofs = view;
       toast.ok(done);
     } catch (error) {
       toast.err(errorText(error));
+    } finally {
+      this.#accepting = false;
     }
   }
 

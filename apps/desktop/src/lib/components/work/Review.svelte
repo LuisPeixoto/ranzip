@@ -42,9 +42,11 @@
   }
 
   // What the work changed is read from the copy, again when its last commit changes.
+  const workId = $derived(item.id);
+  const tipNow = $derived(item.deliverable?.tip);
   $effect(() => {
-    const id = item.id;
-    void item.deliverable?.tip;
+    const id = workId;
+    void tipNow;
     untrack(() => void work.loadChanges(id));
   });
   const FILES = 6;
@@ -52,7 +54,7 @@
 
   const plan = $derived(finishPlan({ branch: item.workspace?.branch ?? null, delivered, items: work.outbox, selected }));
   const running = $derived(item.status === "running");
-  const canDeliver = $derived(!running && !work.busy && hasWork(plan));
+  const canDeliver = $derived(!running && !work.busy && work.provingId === null && hasWork(plan));
   const sending = $derived(chosenItems(work.outbox, selected).length);
   const why = $derived(running ? t("review.deliver.stillRunning") : !hasWork(plan) ? t("review.deliver.nothingToDo") : null);
 

@@ -3,8 +3,9 @@
 
   import { ago } from "../../format.ts";
   import { t } from "../../i18n/index.ts";
-  import type { Work } from "../../api.ts";
-  import { oneLine } from "../../plan.ts";
+  import type { Severity, Work } from "../../api.ts";
+  import { severityLook } from "../../review.ts";
+  import { oneLine, visibleText } from "../../plan.ts";
   import { canAccept, proofCounts, reviewRows, statusLook } from "../../proofs.ts";
   import { work } from "../../stores/work.svelte.ts";
   import { Badge, Button, Callout, Icon, Spinner } from "../../ui/index.ts";
@@ -17,12 +18,24 @@
    */
   let { item, now }: { item: Work; now: number } = $props();
 
-  // Read again when the work or its last commit changes, by id and time, never by the object that is replaced on every read.
+  // Read again when the work or its last commit changes, by id and time (text and numbers), never by the object that is replaced on every
+  // read: a derived value that comes out the same does not wake the effect.
+  const workId = $derived(item.id);
+  const stamp = $derived(item.updated_at);
   $effect(() => {
-    const id = item.id;
-    void item.updated_at;
+    const id = workId;
+    void stamp;
+    open = null;
     untrack(() => void work.loadProofs(id));
   });
+  const proving = $derived(work.provingId === item.id);
+  const ranElsewhere = $derived(work.provingId !== null && work.provingId !== item.id);
+  let confirming = $state<string | null>(null);
+  const sayFinding = (severity: Severity, file: string | null | undefined, line: number | null | undefined, text: string): string => {
+    const place = file ? `${oneLine(file)}${line ? `:${line}` : ""}` : null;
+    const how = severityLook(severity).text;
+    return place ? t("review.proofs.findingAt", { severity: how, place, text: oneLine(text) }) : t("review.proofs.finding", { severity: how, text: oneLine(text) });
+  };
 
   const view = $derived(work.proofs);
   const counts = $derived(view ? proofCounts(view) : { held: 0, total: 0 });
@@ -35,16 +48,19 @@
     <h4 id="review-proofs" class="min-w-0 flex-1 text-sm font-semibold">{t("review.proofs.title")}</h4>
     {#if view?.required}
       <Badge tone={counts.held === counts.total ? "ok" : "warn"}>{t("review.proofs.counts", { held: counts.held, total: counts.total })}</Badge>
-      <Button size="sm" icon="refresh" disabled={work.proving || item.status === "running"} onclick={() => work.runProofs(item.id)}>{t("review.proofs.run")}</Button>
+      <Button size="sm" icon="refresh" disabled={work.provingId !== null || ranElsewhere || item.status === "running"} onclick={() => work.runProofs(item.id)}>{t("review.proofs.run")}</Button>
     {/if}
   </div>
 
-  {#if !view}
+  {#if !view && work.proofsError}
+    <Callout tone="warn">{t("review.proofs.error", { why: oneLine(work.proofsError) })}</Callout>
+    <div class="mt-2"><Button size="sm" icon="refresh" onclick={() => work.loadProofs(item.id)}>{t("review.proofs.retry")}</Button></div>
+  {:else if !view}
     <p class="flex items-center gap-2 text-sm text-muted"><Spinner size={14} />{t("common.loading")}</p>
   {:else if !view.required}
     <p class="text-sm text-muted">{t("review.proofs.notRequired")}</p>
   {:else}
-    {#if work.proving}<p class="mb-2 flex items-center gap-2 text-sm text-muted" aria-live="polite"><Spinner size={14} />{t("review.proofs.running")}</p>{/if}
+    {#if proving}<p class="mb-2 flex items-center gap-2 text-sm text-muted"><Spinner size={14} />{t("review.proofs.running")}</p>{/if}
     {#if !view.browser}<div class="mb-2"><Callout tone="warn">{t("review.proofs.noBrowser")}</Callout></div>{/if}
 
     <p class="mb-1 text-xs font-medium tracking-wide text-faint uppercase">{t("review.proofs.criteria")}</p>
@@ -57,17 +73,24 @@
             <Badge tone={look.tone}>{t(look.key)}</Badge>
             {#if c.accepted_by}<span class="min-w-0 flex-1 truncate text-xs text-muted">{t("review.proofs.acceptedBy", { who: oneLine(c.accepted_by) })}</span>{:else}<span class="flex-1"></span>{/if}
             {#if c.detail || c.images.length > 0}
-              <Button size="sm" variant="ghost" onclick={() => (open = open === c.criterion ? null : c.criterion)} aria-expanded={open === c.criterion}>{t("review.proofs.details")}</Button>
+              <Button size="sm" variant="ghost" aria-label={t("review.proofs.detailsOf", { name: c.criterion })} onclick={() => (open = open === c.criterion ? null : c.criterion)} aria-expanded={open === c.criterion}>{t("review.proofs.details")}</Button>
             {/if}
-            {#if canAccept(c.status)}
-              <Button size="sm" icon="check" disabled={work.busy} onclick={() => work.acceptCriterion(item.id, c.criterion, t("review.proofs.accepted", { criterion: c.criterion }))}>{t("review.proofs.accept")}</Button>
+            {#if canAccept(c.status) && confirming !== c.criterion}
+              <Button size="sm" icon="check" aria-label={t("review.proofs.acceptOf", { criterion: c.criterion })} disabled={work.busy || proving} onclick={() => (confirming = c.criterion)}>{t("review.proofs.accept")}</Button>
             {/if}
           </div>
+          {#if confirming === c.criterion}
+            <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.proofs.acceptOf", { criterion: c.criterion })}>
+              <p class="min-w-0 flex-1 text-sm">{t("review.proofs.confirmAccept", { criterion: c.criterion })}</p>
+              <Button size="sm" variant="ghost" onclick={() => (confirming = null)}>{t("common.cancel")}</Button>
+              <Button size="sm" icon="check" disabled={work.busy} onclick={() => { confirming = null; void work.acceptCriterion(item.id, c.criterion, t("review.proofs.accepted", { criterion: c.criterion })); }}>{t("review.proofs.confirm")}</Button>
+            </div>
+          {/if}
           {#if open === c.criterion}
-            {#if c.detail}<p class="mt-1.5 text-xs break-words whitespace-pre-wrap text-muted">{c.detail}</p>{/if}
+            {#if c.detail}<p class="mt-1.5 text-xs break-words whitespace-pre-wrap text-muted">{visibleText(c.detail)}</p>{/if}
             {#if c.images.length > 0}
               <div class="mt-2 grid grid-cols-1 gap-2 @md:grid-cols-2">
-                {#each c.images as image (image.hash)}<ProofPicture work={item.id} {image} caption={oneLine(image.alt) || c.criterion} />{/each}
+                {#each c.images as image, i (`${image.hash}:${i}`)}<ProofPicture work={item.id} {image} caption={oneLine(image.alt) || c.criterion} />{/each}
               </div>
             {/if}
           {/if}
@@ -85,14 +108,14 @@
               <span class="mono min-w-0 flex-1 truncate text-sm" title={oneLine(s.screen)}>{oneLine(s.screen)}</span>
               <Badge tone={look.tone}>{t(look.key)}</Badge>
               {#if s.detail || s.images.length > 0}
-                <Button size="sm" variant="ghost" onclick={() => (open = open === s.screen ? null : s.screen)} aria-expanded={open === s.screen}>{t("review.proofs.details")}</Button>
+                <Button size="sm" variant="ghost" aria-label={t("review.proofs.detailsOf", { name: oneLine(s.screen) })} onclick={() => (open = open === s.screen ? null : s.screen)} aria-expanded={open === s.screen}>{t("review.proofs.details")}</Button>
               {/if}
             </div>
             {#if open === s.screen}
-              {#if s.detail}<p class="mt-1.5 text-xs break-words whitespace-pre-wrap text-muted">{s.detail}</p>{/if}
+              {#if s.detail}<p class="mt-1.5 text-xs break-words whitespace-pre-wrap text-muted">{visibleText(s.detail)}</p>{/if}
               {#if s.images.length > 0}
                 <div class="mt-2 grid grid-cols-1 gap-2 @md:grid-cols-2">
-                  {#each s.images as image, i (image.hash)}<ProofPicture work={item.id} {image} caption={i === 0 ? t("review.proofs.built") : t("review.proofs.approved")} />{/each}
+                  {#each s.images as image, i (`${image.hash}:${i}`)}<ProofPicture work={item.id} {image} caption={oneLine(image.alt) || (i === 0 ? t("review.proofs.built") : t("review.proofs.approved"))} />{/each}
                 </div>
               {/if}
             {/if}
@@ -119,7 +142,7 @@
           {#if r.findings.length > 0}
             <ul class="mt-1 flex flex-col gap-0.5 text-xs text-muted">
               {#each r.findings as f, j (j)}
-                <li class="break-words">{f.severity}{#if f.file} · <span class="mono">{oneLine(f.file)}{f.line ? `:${f.line}` : ""}</span>{/if} · {oneLine(f.text)}</li>
+                <li class="break-words">{sayFinding(f.severity, f.file, f.line, f.text)}</li>
               {/each}
             </ul>
           {/if}
