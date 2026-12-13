@@ -1355,8 +1355,8 @@ impl Work {
 
     /// A person accepts a criterion that no machine can prove, by name. It is kept with who and when, and never cleared by a proof.
     pub fn accept(&mut self, criterion: &str, by: &str, now: Timestamp) -> Result<()> {
-        if !crate::proof::is_criterion_id(criterion) {
-            return invalid("A criterion is named like R1.1.");
+        if !crate::proof::is_criterion_id(criterion) && !crate::proof::is_screen_name(criterion) {
+            return invalid("A criterion is named like R1.1, and a screen by its file, such as login.html.");
         }
         let by = text("Who accepts", by, 100)?;
         if !self.acceptances.iter().any(|a| a.criterion == criterion) {
@@ -1388,7 +1388,7 @@ impl Work {
         }
         for screen in screens {
             let found = self.screen_proofs.iter().any(|p| &p.screen == screen && held(&p.last));
-            if found {
+            if found || self.acceptances.iter().any(|a| &a.criterion == screen) {
                 continue;
             }
             let tried = self.screen_proofs.iter().any(|p| &p.screen == screen);
@@ -2563,6 +2563,15 @@ mod tests {
         assert!(w.proof_gaps(&[], &screens, "tip1")[0].contains("was not found"));
         w.record_screen_run(at, passed("tip1"), now).unwrap();
         assert!(w.proof_gaps(&[], &screens, "tip1").is_empty());
+        // A screen no comparison can settle is accepted by a person by its name, as a criterion is.
+        let mut by_hand = w.clone();
+        by_hand.screen_proofs.clear();
+        assert!(!by_hand.proof_gaps(&[], &screens, "tip1").is_empty());
+        by_hand.accept("login.html", "Ana", now).unwrap();
+        assert!(by_hand.proof_gaps(&[], &screens, "tip1").is_empty());
+        for bad in ["../x.html", "a/b.html", "x.txt", ".html", "a\\b.html"] {
+            assert!(by_hand.accept(bad, "Ana", now).is_err(), "{bad}");
+        }
         // Giving the screen's proof again starts it over: what the old one found says nothing of the new one.
         w.put_screen_proof(crate::proof::ScreenProof { path: "/signin".into(), ..screen }, now).unwrap();
         assert_eq!(w.screen_proofs.len(), 1);

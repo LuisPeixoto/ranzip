@@ -282,3 +282,43 @@ async fn the_proofs_follow_the_requirements_the_person_approved_not_what_the_cop
     assert!(accept.to_string().contains("no longer what the person approved"), "{accept}");
     w.service.stop(work.id).await.unwrap();
 }
+
+#[tokio::test]
+async fn an_approved_screen_no_comparison_can_settle_is_accepted_by_a_person_by_its_name() {
+    if !ranzip_browser::available() {
+        eprintln!("skipped: no browser can be run here confined to one port, so screens are not compared");
+        return;
+    }
+    let screen = "<!doctype html><title>Rooms</title><h1>Rooms</h1><a href=\"index.html\">A note to the reader</a>";
+    let index = "| Requirement | Screens |\n|---|---|\n| R1 | index.html |\n| R2 | index.html |\n";
+    let w = world(vec![
+        Turn::call("work.stage_done", json!({})),
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+        write("docs/screens/index.html", screen),
+        write("docs/screens/index.md", index),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Drawn.".into()),
+        Turn::Hang,
+    ])
+    .await;
+    let mut asked = request_without_screens(&w);
+    asked.design.as_mut().unwrap().brief.interface = true;
+    let work = w.service.create(asked).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.stage == WorkStage::AwaitingApproval).await;
+    let hash = waiting.review.clone().unwrap().hash;
+    w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
+    assert!(w.service.accept_criterion(work.id, "other.html", "Luis").await.is_err(), "not an approved screen");
+    assert!(
+        w.service.accept_criterion(work.id, "index.html", "agent:coder").await.is_err(),
+        "an agent is not a person"
+    );
+    w.service.accept_criterion(work.id, "index.html", "Luis").await.unwrap();
+    let view = w.service.proofs_view(work.id).await.unwrap();
+    let drawn = view.screens.iter().find(|s| s.screen == "index.html").unwrap();
+    assert_eq!((drawn.status, drawn.accepted_by.as_deref()), ("accepted", Some("Luis")));
+    w.service.stop(work.id).await.unwrap();
+}

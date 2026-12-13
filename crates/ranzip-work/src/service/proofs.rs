@@ -33,10 +33,12 @@ pub struct CriterionState {
 pub struct ScreenState {
     /// The file in `docs/screens/`.
     pub screen: String,
-    /// `proved`, `failed`, `stale` or `unproved`.
+    /// `proved`, `failed`, `stale`, `accepted` (by a person) or `unproved`.
     pub status: &'static str,
     /// What the check found.
     pub detail: Option<String>,
+    /// Who accepted it, when a person did.
+    pub accepted_by: Option<String>,
     /// The built page and the approved screen, in that order, when it was checked.
     pub images: Vec<ImageRef>,
 }
@@ -365,7 +367,9 @@ impl WorkService {
             let run = self.run_record(passed, tip, detail.clone(), images);
             let now = self.now();
             self.update(id, |w| w.record_run(index, run.clone(), now)).await?;
-            if !passed {
+            // A proof whose every criterion a person accepted no longer decides anything.
+            let by_hand = proof.criteria.iter().all(|c| work.acceptances.iter().any(|a| &a.criterion == c));
+            if !passed && !by_hand {
                 failures.push(format!("{}: {detail}", proof.criteria.join(", ")));
             }
         }
@@ -378,7 +382,9 @@ impl WorkService {
             let run = self.run_record(passed, tip, detail.clone(), images);
             let now = self.now();
             self.update(id, |w| w.record_screen_run(index, run.clone(), now)).await?;
-            if !passed {
+            // A person who accepted the screen accepted how it looks and what it holds, never a page that is broken.
+            let by_hand = work.acceptances.iter().any(|a| a.criterion == proof.screen) && !detail.contains("; BROKEN:");
+            if !passed && !by_hand {
                 failures.push(format!("screen {}: {detail}", proof.screen));
             }
         }
@@ -454,9 +460,11 @@ impl WorkService {
             ));
         }
         let work = self.get(id).await?;
-        let (criteria, _) = self.proof_targets(&work)?;
-        if !criteria.iter().any(|c| c == criterion) {
-            return Err(Error::InvalidInput(format!("{criterion} is not a criterion of the approved requirements.")));
+        let (criteria, screens) = self.proof_targets(&work)?;
+        if !criteria.iter().chain(screens.iter()).any(|c| c == criterion) {
+            return Err(Error::InvalidInput(format!(
+                "{criterion} is not a criterion of the approved requirements, nor one of the approved screens."
+            )));
         }
         let now = self.now();
         self.update(id, |w| w.accept(criterion, by, now)).await?;
@@ -507,14 +515,17 @@ impl WorkService {
             .collect();
         let screen_states = screens
             .iter()
-            .map(|screen| match work.screen_proofs.iter().find(|p| &p.screen == screen) {
-                Some(p) => ScreenState {
+            .map(|screen| {
+                let accepted = work.acceptances.iter().find(|a| &a.criterion == screen);
+                let proof = work.screen_proofs.iter().find(|p| &p.screen == screen);
+                let status = proof.map_or("unproved", |p| status_of(&p.last));
+                ScreenState {
                     screen: screen.clone(),
-                    status: status_of(&p.last),
-                    detail: p.last.as_ref().map(|r| r.detail.clone()),
-                    images: p.last.as_ref().map(|r| r.images.clone()).unwrap_or_default(),
-                },
-                None => ScreenState { screen: screen.clone(), status: "unproved", detail: None, images: Vec::new() },
+                    status: if accepted.is_some() && status != "proved" { "accepted" } else { status },
+                    detail: proof.and_then(|p| p.last.as_ref()).map(|r| r.detail.clone()),
+                    accepted_by: accepted.map(|a| a.by.clone()),
+                    images: proof.and_then(|p| p.last.as_ref()).map(|r| r.images.clone()).unwrap_or_default(),
+                }
             })
             .collect();
         let required = !criteria.is_empty() || !screens.is_empty();
