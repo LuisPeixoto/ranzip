@@ -23,7 +23,8 @@ export function statusLook(status: ProofStatus): { tone: UiTone; key: Key } {
 
 /** How many criteria and screens hold, and how many there are. A criterion a person accepted holds. */
 export function proofCounts(view: Pick<ProofsView, "criteria" | "screens">): { held: number; total: number } {
-  const held = view.criteria.filter((c) => c.status === "proved" || c.status === "accepted").length + view.screens.filter((s) => s.status === "proved").length;
+  const holds = (status: ProofStatus) => status === "proved" || status === "accepted";
+  const held = view.criteria.filter((c) => holds(c.status)).length + view.screens.filter((s) => holds(s.status)).length;
   return { held, total: view.criteria.length + view.screens.length };
 }
 
@@ -33,6 +34,7 @@ export const canAccept = (status: ProofStatus): boolean => status !== "proved" &
 /** The reviews of the commit the work stands at now, then the older ones; each says whether it is of the current commit. */
 export function reviewRows(reviews: readonly WorkCodeReview[] | undefined, tip: string | null): { review: WorkCodeReview; current: boolean }[] {
   return [...(reviews ?? [])]
-    .map((review) => ({ review, current: tip !== null && review.tree === tip }))
+    // The record leaves an empty list of findings out, so it is put back here.
+    .map((review) => ({ review: { ...review, findings: review.findings ?? [] }, current: tip !== null && review.tree === tip }))
     .sort((a, b) => Number(b.current) - Number(a.current) || b.review.at - a.review.at);
 }
