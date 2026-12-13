@@ -439,7 +439,8 @@ async fn a_new_project_is_refused_where_it_would_touch_what_is_there() {
         (base.join("missing/inner"), "does not exist"),
         (base.join("full/notes.txt"), "not a folder"),
         (PathBuf::from("relative/path"), "full path"),
-        (base.join("a/../b"), ".."),
+        // Written as text, as a plan gives it: on Windows `join` onto a verbatim base (`\\?\C:\…`) would resolve the `..` itself.
+        (PathBuf::from(format!("{}/a/../b", base.display())), ".."),
     ] {
         let err = new_repository(&path, &token()).await.unwrap_err();
         let text = format!("{err:?}");
