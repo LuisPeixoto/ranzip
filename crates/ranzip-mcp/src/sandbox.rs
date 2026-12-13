@@ -268,6 +268,7 @@ mod tests {
                 own: Vec::new(),
                 sealed: Vec::new(),
                 loopback: None,
+                browser: false,
             },
             container: Some(plan.clone()),
         };
