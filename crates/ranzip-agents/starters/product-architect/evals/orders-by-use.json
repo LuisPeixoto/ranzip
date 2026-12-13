@@ -1,0 +1,21 @@
+{
+  "name": "orders-by-use",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "A shop system needs: register sales, monthly reports, user accounts. What is built first and why?",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)sale"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)first|before"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

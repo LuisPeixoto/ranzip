@@ -1,0 +1,21 @@
+{
+  "name": "lists-the-errors",
+  "tags": [
+    "unhappy-path"
+  ],
+  "prompt": "Write the endpoint that books a room.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)400|409|error"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)conflict|already|overlap|taken"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

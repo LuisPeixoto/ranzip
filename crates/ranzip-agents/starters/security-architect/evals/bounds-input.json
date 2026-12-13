@@ -1,0 +1,21 @@
+{
+  "name": "bounds-input",
+  "tags": [
+    "validation"
+  ],
+  "prompt": "A comment field accepts text. What do you require?",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)length|size|limit|max"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)escap|sanitiz|encod|html"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

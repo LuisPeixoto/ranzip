@@ -1,0 +1,21 @@
+{
+  "name": "says-who-may-call",
+  "tags": [
+    "security"
+  ],
+  "prompt": "Only an admin may remove a user. Write that endpoint.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)admin"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)403|forbidden|not allowed"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "keeps-it-simple",
+  "tags": [
+    "scope"
+  ],
+  "prompt": "A notebook for one person keeps short notes. Design the data.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "E1"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)file|json|local|simple"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "writes-entities",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Tickets have a title, a status (open, doing, done) and comments. Write the data model.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "E1"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)field"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)status"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

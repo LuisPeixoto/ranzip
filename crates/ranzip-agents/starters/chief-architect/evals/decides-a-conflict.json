@@ -1,0 +1,21 @@
+{
+  "name": "decides-a-conflict",
+  "tags": [
+    "conflicts"
+  ],
+  "prompt": "The data architect wants a database server and the backend architect wants one JSON file, for a to-do list of one person. Settle it.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)json file|file"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)because|why|since"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

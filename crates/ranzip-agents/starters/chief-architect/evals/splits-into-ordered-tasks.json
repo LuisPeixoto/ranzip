@@ -1,0 +1,25 @@
+{
+  "name": "splits-into-ordered-tasks",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "A to-do list has one entity (E1 Item) and two endpoints (A1 list, A2 add). The build agent is software-engineer. Write tasks.json.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "\"tasks\""
+    },
+    {
+      "kind": "regex",
+      "pattern": "depends_on"
+    },
+    {
+      "kind": "regex",
+      "pattern": "T1"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

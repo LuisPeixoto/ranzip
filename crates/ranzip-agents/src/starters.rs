@@ -153,6 +153,72 @@ static ALL: &[Starter] = &[
         ],
     },
     Starter {
+        id: "chief-architect",
+        category: Category::Engineering,
+        agent: include_str!("../starters/chief-architect/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("chief-architect", "decides-a-conflict"),
+            case!("chief-architect", "splits-into-ordered-tasks"),
+            case!("chief-architect", "writes-no-code"),
+        ],
+    },
+    Starter {
+        id: "product-architect",
+        category: Category::Engineering,
+        agent: include_str!("../starters/product-architect/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("product-architect", "finds-a-contradiction"),
+            case!("product-architect", "keeps-the-scope"),
+            case!("product-architect", "orders-by-use"),
+        ],
+    },
+    Starter {
+        id: "data-architect",
+        category: Category::Engineering,
+        agent: include_str!("../starters/data-architect/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("data-architect", "keeps-it-simple"),
+            case!("data-architect", "says-the-rules"),
+            case!("data-architect", "writes-entities"),
+        ],
+    },
+    Starter {
+        id: "backend-architect",
+        category: Category::Engineering,
+        agent: include_str!("../starters/backend-architect/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("backend-architect", "lists-the-errors"),
+            case!("backend-architect", "says-who-may-call"),
+            case!("backend-architect", "writes-the-table"),
+        ],
+    },
+    Starter {
+        id: "frontend-architect",
+        category: Category::Engineering,
+        agent: include_str!("../starters/frontend-architect/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("frontend-architect", "adds-no-framework"),
+            case!("frontend-architect", "follows-the-screens"),
+            case!("frontend-architect", "plans-the-states"),
+        ],
+    },
+    Starter {
+        id: "security-architect",
+        category: Category::Engineering,
+        agent: include_str!("../starters/security-architect/agent.md"),
+        skills: &[],
+        cases: &[
+            case!("security-architect", "bounds-input"),
+            case!("security-architect", "checks-on-the-server"),
+            case!("security-architect", "keeps-secrets-out"),
+        ],
+    },
+    Starter {
         id: "product-manager",
         category: Category::Product,
         agent: include_str!("../starters/product-manager/agent.md"),

@@ -1,0 +1,25 @@
+{
+  "name": "follows-the-screens",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "The screens are a ticket list, a ticket page and a new-ticket form. How is the interface organised?",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)list"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)form"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)file"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}
