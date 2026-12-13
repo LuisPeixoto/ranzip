@@ -15,6 +15,8 @@ checked that an approved screen exists in the built system, and a broken interfa
 2. **Ranzip runs them.** A model cannot write a result. A proof is a recipe; the run is Ranzip's, in the sandbox, with the pictures it kept.
 3. **A broken interface fails a proof:** an uncaught exception, a `console.error`, a failed or ≥ 400 request to the application's own origin, or a
    blank page.
+   A 400 or 422 that answers what a step typed or clicked is the system refusing the input, not a broken one (found in the real run: a form
+   that rightly answered an empty submission with 400 failed its own screen proof).
 4. **A screen is compared with its approved one** in the same browser: every heading and at least 80 % of the controls of the approved screen
    must be found on the built page, and the built text must contain the approved words. Data text is ignored. Both pictures are kept.
 5. **The gate.** For a work built from approved requirements, `hand_over` commits the copy, runs **all** the proofs again on that tree, and refuses with
