@@ -61,6 +61,7 @@ impl World {
                 home: Some(self.root.join("home")),
                 own: Vec::new(),
                 sealed: Vec::new(),
+                loopback: None,
             },
             container: None,
         }

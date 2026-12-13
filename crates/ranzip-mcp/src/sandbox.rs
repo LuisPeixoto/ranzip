@@ -267,6 +267,7 @@ mod tests {
                 home: None,
                 own: Vec::new(),
                 sealed: Vec::new(),
+                loopback: None,
             },
             container: Some(plan.clone()),
         };
