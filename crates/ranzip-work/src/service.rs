@@ -793,7 +793,7 @@ impl WorkService {
             made = Some((path.clone(), !existed));
             request.repository = Some(path);
         }
-        match self.create_checked(request, checked).await {
+        match Box::pin(self.create_checked(request, checked)).await {
             Ok(work) => Ok(work),
             Err(e) => match made {
                 Some((path, created)) => match undo_new_repository(&path, created) {
@@ -850,9 +850,14 @@ impl WorkService {
         self.derive_structure(&mut work, now).await;
         let dir = self.copies_dir().join(work.id.to_string());
         if let Some(repository) = &request.repository {
-            let copy = copy::make_copy(repository, &dir.join("tree"), &branch_name(&work), &CancellationToken::new())
-                .await
-                .map_err(tool_error)?;
+            let copy = Box::pin(copy::make_copy(
+                repository,
+                &dir.join("tree"),
+                &branch_name(&work),
+                &CancellationToken::new(),
+            ))
+            .await
+            .map_err(tool_error)?;
             work.set_workspace(
                 Workspace {
                     repository: repository.display().to_string(),
@@ -1041,7 +1046,7 @@ impl WorkService {
             tenant: Some(self.tenant.clone()),
             request: TaskRequest {
                 instructions: Some(coordinator::INSTRUCTIONS.to_string()),
-                prompt: coordinator::prompt(work, number, &lessons, &self.builder_limits(work).await?),
+                prompt: coordinator::prompt(work, number, &lessons, &Box::pin(self.builder_limits(work)).await?),
                 model,
                 metadata,
                 ..TaskRequest::default()
@@ -1079,7 +1084,7 @@ impl WorkService {
         let now = self.now();
         let (work, number) = self.update(id, |w| w.begin_round_from(from, now)).await?;
         self.note(id, WorkEventKind::RoundStarted, &format!("Round {number} started.")).await;
-        self.launch(&work, number).await;
+        Box::pin(self.launch(&work, number)).await;
         self.get(id).await
     }
 
@@ -1087,7 +1092,7 @@ impl WorkService {
     /// running with nothing running it.
     async fn launch(&self, work: &Work, number: u32) {
         let launched = async {
-            let new = self.round_request(work, number).await?;
+            let new = Box::pin(self.round_request(work, number)).await?;
             let created = self.engine.create(new).await?;
             if let Err(e) = self.update(work.id, |w| w.attach_execution(number, created.id)).await {
                 // The round was ended while its run was being made (a person stopped it): the run must not go on.
@@ -1244,8 +1249,8 @@ impl WorkService {
 
     /// Decide what comes next, then bring the board in step with where the plan stands.
     async fn after_round_on_board(&self, id: WorkId) -> Result<()> {
-        let decided = self.after_round(id).await;
-        self.sync_board(id).await;
+        let decided = Box::pin(self.after_round(id)).await;
+        Box::pin(self.sync_board(id)).await;
         decided
     }
 
@@ -1776,6 +1781,18 @@ impl WorkService {
         let now = self.now();
         let (work, ()) = self.update(id, |w| w.revise(request, by, now)).await?;
         self.note(id, WorkEventKind::Revision, &format!("{by} asked for a change.")).await;
+        if work.running_round().is_none() && work.open_decisions().is_empty() && work.exhausted().is_none() {
+            use WorkStatus::*;
+            return self.begin(id, &[WaitingYou, Paused, Stopped, Planned]).await;
+        }
+        Ok(work)
+    }
+
+    /// A change only to how the system will be built: the architects plan it again, and the person reviews it again.
+    pub async fn revise_plan(&self, id: WorkId, request: &str, by: &str) -> Result<Work> {
+        let now = self.now();
+        let (work, ()) = self.update(id, |w| w.revise_plan(request, by, now)).await?;
+        self.note(id, WorkEventKind::Revision, &format!("{by} asked for a change to the plan.")).await;
         if work.running_round().is_none() && work.open_decisions().is_empty() && work.exhausted().is_none() {
             use WorkStatus::*;
             return self.begin(id, &[WaitingYou, Paused, Stopped, Planned]).await;
