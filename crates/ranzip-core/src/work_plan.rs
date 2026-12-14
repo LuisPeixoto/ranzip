@@ -98,7 +98,16 @@ impl Work {
         let base_hash = self.may_replan()?.hash();
         let by = person(by, automatic, "changes what is being built")?;
         let request = words("The change", request)?;
-        self.replan = Some(PlanChange { request, by, at: now, base_hash, proposed: None, hash: None, split_of: None });
+        self.replan = Some(PlanChange {
+            request,
+            by,
+            at: now,
+            base_hash,
+            proposed: None,
+            hash: None,
+            split_of: None,
+            before: Default::default(),
+        });
         self.updated_at = now;
         Ok(())
     }
@@ -119,6 +128,7 @@ impl Work {
             proposed: None,
             hash: None,
             split_of: Some(task.to_string()),
+            before: Default::default(),
         });
         self.updated_at = now;
         Ok(())
