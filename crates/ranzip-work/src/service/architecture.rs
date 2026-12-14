@@ -5,7 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use ranzip_core::architecture::CHIEF_ARCHITECT;
-use ranzip_core::{AgentSlug, Result, TaskPlan, TaskSize, ToolCallStatus, Work, WorkEventKind, WorkId, WorkStage};
+use ranzip_core::{
+    AgentSlug, Result, TaskPlan, TaskSize, ToolCallStatus, Work, WorkEventKind, WorkFilter, WorkId, WorkStage,
+    WorkStatus,
+};
 
 use super::WorkService;
 use crate::architecture::{Activity, Architecture, Expected, check_architecture, read_architecture};
@@ -19,12 +22,14 @@ impl WorkService {
     /// written does not stop the work: what went wrong is said on its record.
     pub(crate) async fn sync_board(&self, id: WorkId) {
         let Some(board) = self.board.lock().clone() else { return };
+        let _one_at_a_time = self.mirroring.lock().await;
         let Ok(work) = self.get(id).await else { return };
         if work.task_plan.is_none() || work.stage != WorkStage::Building {
             return;
         }
         match board.mirror(&work).await {
             Ok((project, map)) => {
+                self.stale_boards.lock().remove(&id);
                 let behind =
                     work.project.as_ref() != Some(&project) || work.task_plan.as_ref().is_some_and(|p| p.board != map);
                 if !behind {
@@ -49,9 +54,33 @@ impl WorkService {
             }
             Err(e) => {
                 tracing::warn!(work = %id, "the plan could not be put on the board: {e}");
-                let said = format!("The tasks of the plan could not be put on the board: {e}");
-                self.note(id, WorkEventKind::Failed, &said).await;
+                // Said once; tried again until it works.
+                if self.stale_boards.lock().insert(id) {
+                    let said =
+                        format!("The tasks of the plan could not be put on the board, and it is tried again: {e}");
+                    self.note(id, WorkEventKind::Failed, &said).await;
+                }
             }
+        }
+    }
+
+    /// Bring in step the boards that a failed write left behind, and, once after the program starts, those of the works that are
+    /// not running: a board nobody would otherwise write again keeps its tasks held.
+    pub(crate) async fn retry_boards(&self) {
+        if self.board.lock().is_none() {
+            return;
+        }
+        let mut behind: Vec<WorkId> = self.stale_boards.lock().iter().copied().collect();
+        if !self.boards_checked.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            match self.store.works(&self.tenant, &WorkFilter::default()).await {
+                Ok(works) => behind.extend(
+                    works.iter().filter(|w| w.task_plan.is_some() && w.status != WorkStatus::Running).map(|w| w.id),
+                ),
+                Err(e) => tracing::warn!("the boards of the work could not be looked at: {e}"),
+            }
+        }
+        for id in behind {
+            self.sync_board(id).await;
         }
     }
 
@@ -63,13 +92,18 @@ impl WorkService {
         }
     }
 
-    /// The limits of each builder, from the version of the agent in use: the most one run of it may take.
+    /// The limits of each builder.
     pub(crate) async fn builder_limits(&self, work: &Work) -> Result<BTreeMap<String, TaskSize>> {
+        self.limits_of(&Self::builders(work)).await
+    }
+
+    /// The limits of each of these agents, from the version in use: the most one run of it may take.
+    pub(crate) async fn limits_of(&self, names: &[String]) -> Result<BTreeMap<String, TaskSize>> {
         let Some(store) = self.agents.lock().clone() else { return Ok(BTreeMap::new()) };
         let most = self.settings.lock().max_iterations.clamp(1, 1000);
         let mut limits = BTreeMap::new();
-        for name in Self::builders(work) {
-            let Ok(slug) = AgentSlug::new(&name) else { continue };
+        for name in names {
+            let Ok(slug) = AgentSlug::new(name) else { continue };
             let Some(agent) = store.agent_by_slug(&self.tenant, &slug).await? else { continue };
             let versions = store.versions(&self.tenant, agent.id).await?;
             let Some(version) = versions.iter().find(|v| v.version == agent.current_version) else { continue };
@@ -77,7 +111,7 @@ impl WorkService {
                 steps: version.spec.limits.max_iterations.min(most),
                 tool_calls: version.spec.limits.max_tool_calls,
             };
-            limits.insert(name, size);
+            limits.insert(name.clone(), size);
         }
         Ok(limits)
     }

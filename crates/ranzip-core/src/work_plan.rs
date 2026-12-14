@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::access_request::claims_to_be_an_agent;
-use crate::architecture::{PlanChange, PlanDiff, TaskPlan, diff_plans, only_splits};
+use crate::architecture::{PlanChange, PlanDiff, PlanTask, TaskPlan, diff_plans_keeping, only_splits};
 use crate::design::{MAX_REVISION, MAX_REVISIONS, Revision, WorkStage};
 use crate::error::Result;
 use crate::time::Timestamp;
@@ -107,6 +107,7 @@ impl Work {
             hash: None,
             split_of: None,
             before: Default::default(),
+            then_split: Vec::new(),
         });
         self.updated_at = now;
         Ok(())
@@ -129,6 +130,7 @@ impl Work {
             hash: None,
             split_of: Some(task.to_string()),
             before: Default::default(),
+            then_split: Vec::new(),
         });
         self.updated_at = now;
         Ok(())
@@ -139,21 +141,77 @@ impl Work {
         self.replan.as_ref().is_some_and(|r| r.proposed.is_none())
     }
 
-    /// Keep the plan the architects wrote for the change. A split that does the same work goes in force at once; anything else waits
-    /// for the person, under `hash`. Returns what changes, and whether it is in force.
-    pub fn propose_replan(&mut self, proposed: TaskPlan, hash: &str, now: Timestamp) -> Result<(PlanDiff, bool)> {
+    /// Whether the round that is running is the architects' for a change. One that was already building when the change was asked
+    /// is not.
+    pub fn architects_are_planning(&self) -> bool {
+        let Some(change) = self.replan.as_ref().filter(|r| r.proposed.is_none()) else { return false };
+        self.running_round().is_some_and(|round| round.started_at >= change.at)
+    }
+
+    /// A task was too big while another change waited: its split is asked once that change is settled.
+    pub fn split_later(&mut self, task: &str) {
+        if let Some(change) = &mut self.replan
+            && change.split_of.as_deref() != Some(task)
+            && !change.then_split.iter().any(|t| t == task)
+        {
+            change.then_split.push(task.to_string());
+        }
+    }
+
+    /// Ask for the next split that waited, for a task the plan still has and that is still failed.
+    fn split_next(&mut self, waiting: Vec<String>, now: Timestamp) -> Result<()> {
+        let mut waiting = waiting.into_iter().filter(|id| {
+            let number = crate::architecture::task_number(id);
+            self.task_plan.as_ref().is_some_and(|p| p.task(id).is_some())
+                && self.activities.iter().any(|a| Some(a.id) == number && a.status == ActivityStatus::Failed)
+        });
+        let Some(task) = waiting.next() else { return Ok(()) };
+        let rest: Vec<String> = waiting.collect();
+        self.request_split(&task, "it ended on its limit while another change waited.", now)?;
+        if let Some(change) = &mut self.replan {
+            change.then_split = rest;
+        }
+        Ok(())
+    }
+
+    /// Keep the plan the architects wrote for the change. A split that does the same work, with the decisions and contracts as they
+    /// were (`prose_unchanged`), goes in force at once; anything else waits for the person, under `hash`. Returns what changes, and
+    /// whether it is in force.
+    pub fn propose_replan(
+        &mut self,
+        proposed: TaskPlan,
+        hash: &str,
+        prose_unchanged: bool,
+        now: Timestamp,
+    ) -> Result<(PlanDiff, bool)> {
         let Some(replan) = self.replan.as_ref() else { return invalid("No change to the plan was asked for.") };
         let Some(current) = self.task_plan.as_ref() else { return invalid("This piece of work has no plan of tasks.") };
-        let diff = diff_plans(current, &proposed);
-        if diff.is_empty() {
-            return invalid("The plan says the same as before: change the tasks or contracts the request is about.");
-        }
-        if let Some(done) = diff.removed.iter().chain(&diff.changed).find(|id| self.task_is_done(id)) {
+        let done = self.done_tasks();
+        let diff = diff_plans_keeping(current, &proposed, &done);
+        if let Some(done) = diff.removed.iter().chain(&diff.changed).find(|id| done.contains(*id)) {
             // What was built stays; a change to it is a task of its own, so the record says what happened.
             return invalid(format!("{done} is already done: keep it as it was and add a new task for the change."));
         }
-        if replan.split_of.as_deref().is_some_and(|task| only_splits(current, &proposed, task)) {
+        // A contract a done task built may change, when a task still to be done builds the change.
+        let names =
+            |task: &PlanTask, contract: &String| task.provides.contains(contract) || task.uses.contains(contract);
+        if let Some(contract) = proposed.contracts.iter().find_map(|(contract, hash)| {
+            let changed = current.contracts.get(contract) != Some(hash);
+            let built = current.tasks.iter().any(|t| done.contains(&t.id) && names(t, contract));
+            let taken = proposed.tasks.iter().any(|t| !done.contains(&t.id) && names(t, contract));
+            (changed && built && !taken).then_some(contract)
+        }) {
+            return invalid(format!(
+                "{contract} changes, and only tasks already done use it: add a task that uses {contract} and builds the change."
+            ));
+        }
+        if diff.is_empty() {
+            return invalid("The plan says the same as before: change the tasks or contracts the request is about.");
+        }
+        if prose_unchanged && replan.split_of.as_deref().is_some_and(|task| only_splits(current, &proposed, task)) {
+            let waiting = replan.then_split.clone();
             self.put_in_force(proposed, now)?;
+            self.split_next(waiting, now)?;
             return Ok((diff, true));
         }
         if let Some(replan) = self.replan.as_mut() {
@@ -164,14 +222,15 @@ impl Work {
         Ok((diff, false))
     }
 
-    fn task_is_done(&self, id: &str) -> bool {
-        let number = crate::architecture::task_number(id);
-        self.activities.iter().any(|a| Some(a.id) == number && a.status == crate::work::ActivityStatus::Done)
+    /// The tasks of the plan that are built.
+    fn done_tasks(&self) -> BTreeSet<String> {
+        self.activities.iter().filter(|a| a.status == ActivityStatus::Done).map(|a| format!("T{}", a.id)).collect()
     }
 
     /// What the proposed change touches.
     pub fn replan_diff(&self) -> Option<PlanDiff> {
-        Some(diff_plans(self.task_plan.as_ref()?, self.replan.as_ref()?.proposed.as_ref()?))
+        let proposed = self.replan.as_ref()?.proposed.as_ref()?;
+        Some(diff_plans_keeping(self.task_plan.as_ref()?, proposed, &self.done_tasks()))
     }
 
     /// The tasks that wait while the person looks at a change: the ones it touches or takes away. The others go on.
@@ -225,24 +284,24 @@ impl Work {
         let (Some(proposed), Some(current)) = (replan.proposed.clone(), self.task_plan.as_ref()) else {
             return invalid("The architects have not finished planning the change.");
         };
-        let diff = diff_plans(current, &proposed);
+        let diff = diff_plans_keeping(current, &proposed, &self.done_tasks());
+        let waiting = replan.then_split.clone();
         self.put_in_force(proposed, now)?;
+        self.split_next(waiting, now)?;
         Ok(diff)
     }
 
     /// Drop a change that was asked for: the plan stays as it was. A person's act.
     pub fn drop_replan(&mut self, by: &str, automatic: bool, now: Timestamp) -> Result<()> {
         person(by, automatic, "drops a change to the plan")?;
-        if self.replan.take().is_none() {
-            return invalid("No change to the plan is waiting.");
-        }
+        let Some(dropped) = self.replan.take() else { return invalid("No change to the plan is waiting.") };
         self.updated_at = now;
-        Ok(())
+        self.split_next(dropped.then_split, now)
     }
 
     fn put_in_force(&mut self, mut proposed: TaskPlan, now: Timestamp) -> Result<()> {
         let current = self.task_plan.clone().unwrap_or_default();
-        let diff = diff_plans(&current, &proposed);
+        let diff = diff_plans_keeping(&current, &proposed, &self.done_tasks());
         proposed.board = current.board.clone();
         proposed.board.retain(|task, _| proposed.tasks.iter().any(|t| &t.id == task));
         // What the change touches starts again; the rest stays where it stands.

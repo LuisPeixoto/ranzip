@@ -2175,16 +2175,16 @@ mod tests {
         assert!(work.request_replan("more", "Luis", false, Timestamp(6)).is_err(), "one at a time");
 
         let same = work.task_plan.clone().unwrap();
-        assert!(work.propose_replan(same, &"a".repeat(64), Timestamp(7)).is_err(), "nothing changed");
+        assert!(work.propose_replan(same, &"a".repeat(64), true, Timestamp(7)).is_err(), "nothing changed");
         let mut touching_done = work.task_plan.clone().unwrap();
         touching_done.tasks[0].title = "Another store".into();
-        let err = work.propose_replan(touching_done, &"a".repeat(64), Timestamp(7)).unwrap_err();
+        let err = work.propose_replan(touching_done, &"a".repeat(64), true, Timestamp(7)).unwrap_err();
         assert!(err.to_string().contains("T1 is already done"), "{err}");
 
         let mut proposed = work.task_plan.clone().unwrap();
         proposed.tasks[1].title = "Route with a filter".into();
         proposed.tasks.push(plan_task(4, &[2], "Filter on the page"));
-        let (diff, in_force) = work.propose_replan(proposed, &"a".repeat(64), Timestamp(7)).unwrap();
+        let (diff, in_force) = work.propose_replan(proposed, &"a".repeat(64), true, Timestamp(7)).unwrap();
         assert!(!in_force);
         assert_eq!(diff.affected, ["T2", "T4"]);
         assert!(!work.is_replanning());
@@ -2224,10 +2224,74 @@ mod tests {
         first.acceptance = vec!["it works".into()];
         let second = plan_task(5, &[4], "Page: the form");
         split.tasks.extend([first, second]);
-        let (diff, in_force) = work.propose_replan(split, &"c".repeat(64), Timestamp(8)).unwrap();
+        let (diff, in_force) = work.propose_replan(split, &"c".repeat(64), true, Timestamp(8)).unwrap();
         assert!(in_force, "{diff:?}");
         assert!(work.replan.is_none());
         assert_eq!(work.activities.iter().map(|a| a.id).collect::<Vec<_>>(), [1, 2, 4, 5]);
+    }
+
+    /// A work in its build where T1 builds the entity E1, done, and T2 uses it.
+    fn started_with_a_contract() -> Work {
+        let mut work = started_with_a_plan();
+        let plan = work.task_plan.as_mut().unwrap();
+        plan.tasks[0].provides = vec!["E1".into()];
+        plan.tasks[1].uses = vec!["E1".into()];
+        plan.contracts.insert("E1".into(), "one".into());
+        work.activities[0].status = ActivityStatus::Done;
+        work
+    }
+
+    #[test]
+    fn a_contract_a_done_task_built_changes_when_another_task_builds_the_change() {
+        let mut work = started_with_a_contract();
+        work.activities[1].status = ActivityStatus::Done;
+        work.request_replan("Add a field", "Luis", false, Timestamp(6)).unwrap();
+        let mut proposed = work.task_plan.clone().unwrap();
+        proposed.contracts.insert("E1".into(), "two".into());
+        let nobody = work.propose_replan(proposed.clone(), &"a".repeat(64), true, Timestamp(7)).unwrap_err();
+        assert!(nobody.to_string().contains("E1 changes"), "{nobody}");
+
+        let mut with_task = proposed;
+        let mut change = plan_task(4, &[1], "Add the field");
+        change.uses = vec!["E1".into()];
+        with_task.tasks.push(change);
+        let (diff, _) = work.propose_replan(with_task, &"a".repeat(64), true, Timestamp(7)).unwrap();
+        assert_eq!(diff.affected, ["T4"], "what is done and says the same stays done");
+        work.approve_replan(&"a".repeat(64), "Luis", false, Timestamp(8)).unwrap();
+        let status: Vec<(u32, ActivityStatus)> = work.activities.iter().map(|a| (a.id, a.status)).collect();
+        assert_eq!(
+            status,
+            [
+                (1, ActivityStatus::Done),
+                (2, ActivityStatus::Done),
+                (3, ActivityStatus::Todo),
+                (4, ActivityStatus::Todo)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_task_too_big_while_another_change_waits_is_split_once_it_is_settled() {
+        let mut work = started_with_a_plan();
+        work.activities[2].status = ActivityStatus::Failed;
+        work.request_replan("filter", "Luis", false, Timestamp(6)).unwrap();
+        work.split_later("T3");
+        work.split_later("T3");
+        assert_eq!(work.replan.as_ref().unwrap().then_split, ["T3"]);
+        work.drop_replan("Luis", false, Timestamp(7)).unwrap();
+        let next = work.replan.as_ref().expect("the split is asked");
+        assert_eq!(next.split_of.as_deref(), Some("T3"));
+        assert!(next.then_split.is_empty());
+    }
+
+    #[test]
+    fn a_round_that_was_building_when_a_change_was_asked_is_not_the_architects() {
+        let mut work = started_with_a_plan();
+        work.begin_round(Timestamp(6)).unwrap();
+        work.request_replan("filter", "Luis", false, Timestamp(7)).unwrap();
+        assert!(!work.architects_are_planning(), "that round was building");
+        work.rounds.last_mut().unwrap().started_at = Timestamp(7);
+        assert!(work.architects_are_planning());
     }
 
     fn new_work() -> NewWork {
