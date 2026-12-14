@@ -14,6 +14,8 @@ approving it **is** approving the envelope, and the card shows the envelope whol
 
 A **new system** starts differently: the assistant interviews you and proposes `design_work`, and the work writes its requirements and screens under
 `docs/` first, with no command and a cost limit of its own, until you review them and press **Start**. Read [requirements and screens](requirements-and-screens.md).
+Before the review, architects close the API and the data model and split the build into small tasks, which the build then follows and which you
+can change while it runs: [architects and the plan](planning.md).
 
 ## The envelope
 

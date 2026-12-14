@@ -389,6 +389,7 @@ These guidelines ask for things Ranzip does not have yet. Each one is tracked, a
 
 | Gap | Section | Tracked in |
 |---|---|---|
+| The translations of the screens of the architects and the plan were not read by native speakers | 11 | [#191](https://github.com/LuisPeixoto/ranzip/issues/191) |
 | The end-to-end flows are driven only on Linux; macOS and Windows start the app and check that it loads | 2 | [#27](https://github.com/LuisPeixoto/ranzip/issues/27) |
 | GitHub Sponsors have not been evaluated | 1 | [#4](https://github.com/LuisPeixoto/ranzip/issues/4) |
 | Learning, drafting and the newer ready-made agents were not run against a real model | 13 | [#144](https://github.com/LuisPeixoto/ranzip/issues/144) |
