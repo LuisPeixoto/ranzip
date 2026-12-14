@@ -1,0 +1,47 @@
+# ADR-0111: Architects close the design and the plan before any code
+
+Status: accepted (Phase 26). Related: [ADR-0105](0105-requirements-and-screens-before-code.md), [ADR-0092](0092-work-and-its-rounds.md), [ADR-0110](0110-reviewer-is-not-the-author.md).
+
+## Context
+
+Before the build, a new system had requirements and screens, and a plan in prose that was checked for length. No API or data model was fixed, and
+the build's tasks were a list the coordinator rewrote every round, with no acceptance criteria and no size. In a real run a third of the
+delegations ended on their step limit.
+
+## Decision
+
+1. **A stage of its own**, *architecture*, between the screens and the person's review.
+2. **How many architects is decided by Ranzip** from the confirmed summary (users, roles, data and rules): up to 8 items, only the
+   `chief-architect`; up to 24, also `data-architect` and `backend-architect`, `frontend-architect` with screens and `security-architect` with two
+   roles or more; above that, all of them and `product-architect`. A model cannot ask for more or skip one.
+3. **Four files** under `docs/architecture/`: `decisions.md` (each decision with its owner and the files it is based on, conflicts settled by the
+   chief, assumptions), `api.md`, `data-model.md` and `tasks.json`.
+4. **Reading before deciding is checked from the record of the runs.** A file a decision is based on must have been read with `workspace.read` by
+   its owner; `docs/requirements.md` must be among them; every architect of the team must have run, and after a change the chief must have run
+   again.
+5. **The plan is checked by rules, not by taste:** ids, dependencies without cycles, every `uses` of a contract after the task that `provides`
+   it, every acceptance criterion, endpoint and entity in some task, owners that are agents of the build's envelope, and each task within 60% of
+   its owner's step and tool call limit, at most 8 files and 6 criteria.
+6. **One approval.** The plan is shown on the same review as the requirements and screens, in plain words (who does what, what each may reach,
+   size and expected cost, assumptions), and its hash is part of the hash Start names.
+7. **The build follows it.** `work.progress` changes only the state of existing tasks. A delegation names its `plan_task`; it is refused when the
+   owner is another agent, what it waits for is not done, or a change holds it, and it gets the owner's limits. A run that ends on a limit marks
+   the task too big and asks the architects to split it.
+
+The design rounds stay contained: they read, and write only under `docs/`; only the architects may be asked in the architecture stage.
+
+## Security review
+
+| Threat | What stops it | Test |
+|---|---|---|
+| A model skips the architects, or adds agents | The team comes from the summary; the round's envelope holds only those agents | `architecture.rs`, `design.rs` |
+| An architect claims to have read what it did not | Reads are taken from the tool calls of its runs | `design.rs` |
+| Code runs before Start | Design rounds have no exec access and write only `docs/` | `design.rs` |
+| A plan gives a task to an agent outside the envelope, or one too big for it | Refused at `stage_done` and again before the review | `architecture.rs` |
+| The plan changes between reading and Start | Its hash is part of the review hash | `design.rs` |
+| Text of a task or a decision carries instructions or control characters | It is data: shown on one line each, never executed; no tool result widens a permission | `work.rs` (CLI), `PlanDetails` |
+| A round delegates past the plan | The delegation is checked by Ranzip against the plan before any run starts | `design.rs` |
+
+**Residual risks.** The checks read structure, not quality: a plan can be well formed and still wrong, which is what the person's review is for.
+The estimate of a task is the architect's; a task can still end on a limit, and is then split. The expected cost uses what a step of this work has
+cost so far, and says nothing when the models have no known price.
