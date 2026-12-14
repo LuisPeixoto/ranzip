@@ -234,9 +234,11 @@ async fn a_change_after_a_delivery_moves_the_delivered_branch_forward_and_nothin
     write(&copy.dir.join("src/lib.rs"), "changed\n");
     let first = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
     deliver(&rig.original, &copy.dir, branch, &first, None, &token()).await.unwrap();
-    let twice =
-        deliver(&rig.original, &copy.dir, branch, &first, Some(&first), &token()).await.unwrap_err().to_string();
-    assert!(twice.contains("already has a branch"), "nothing new to move on to: {twice}");
+    // Delivered before and still there: a later hand-over that changed no file, or a delivery whose record was not written, has
+    // nothing to move and is not held up.
+    for before in [&first, &copy.base] {
+        assert_eq!(deliver(&rig.original, &copy.dir, branch, &first, Some(before), &token()).await.unwrap(), first);
+    }
     write(&copy.dir.join("src/lib.rs"), "changed again\n");
     let second = checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().unwrap();
     let at = || git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]);

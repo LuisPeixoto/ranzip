@@ -453,10 +453,12 @@ pub async fn deliver(
     let there = original.run(["rev-parse", "--verify", "-q", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
     let onward = if there.ok {
         let at = there.stdout.trim();
-        if delivered_before != Some(at) || at == tip {
-            return Err(taken());
+        match delivered_before {
+            // It is there already: nothing moves, whether no file changed since or the record of a delivery was not written.
+            Some(_) if at == tip => return Ok(tip),
+            Some(before) if before == at => Some(at.to_string()),
+            _ => return Err(taken()),
         }
-        Some(at.to_string())
     } else {
         None
     };
