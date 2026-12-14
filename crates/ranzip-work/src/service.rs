@@ -195,6 +195,17 @@ fn backoff_ms(failures: usize) -> u64 {
     doubled.min(MAX_BACKOFF_MS)
 }
 
+/// A work sent back while it waited for the review no longer waits for Start: what it says has to say what to do instead. (A round
+/// that just ended is still running here, and the next one follows by itself.)
+fn say_it_went_back(work: &mut Work, now: Timestamp) -> ranzip_core::Result<()> {
+    if work.status == WorkStatus::WaitingYou {
+        let said = "The documents no longer pass Ranzip's checks: continue the work, and the team fixes them before your review.";
+        work.note = Some(said.into());
+        work.updated_at = now;
+    }
+    Ok(())
+}
+
 /// What a check found, cut to the length of a request.
 fn clipped(problems: &[String]) -> String {
     let found: String = problems.iter().take(20).cloned().collect::<Vec<_>>().join(" ");
@@ -1677,7 +1688,12 @@ impl WorkService {
                             "Ranzip checked the architecture again when the round ended and found: {}",
                             clipped(&found)
                         );
-                        let (work, ()) = self.update(work.id, |w| w.send_back_to_architects(&why, now)).await?;
+                        let (work, ()) = self
+                            .update(work.id, |w| {
+                                w.send_back_to_architects(&why, now)?;
+                                say_it_went_back(w, now)
+                            })
+                            .await?;
                         self.note(work.id, WorkEventKind::Revision, &why).await;
                         return Ok(work);
                     }
@@ -1698,7 +1714,12 @@ impl WorkService {
         }
         // Ranzip's own request is kept apart from the person's by who made it (`ranzip`), and cut to the length of a request.
         let why = format!("Ranzip checked the documents again when the round ended and found: {}", clipped(&problems));
-        let (work, ()) = self.update(work.id, |w| w.revise(&why, RANZIP, now)).await?;
+        let (work, ()) = self
+            .update(work.id, |w| {
+                w.revise(&why, RANZIP, now)?;
+                say_it_went_back(w, now)
+            })
+            .await?;
         self.note(work.id, WorkEventKind::Revision, &why).await;
         Ok(work)
     }
