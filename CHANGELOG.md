@@ -5,6 +5,28 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 26: architects plan a new system before anyone programs. The roadmap's Command Center and Marketplace move to Phases 27 and 28.
+
+For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a task of a work; a program older than 0.26 refuses it).
+
+### Added
+
+- **An architecture stage** ([ADR-0111](docs/adr/0111-architects-and-plan-before-code.md)): a chief architect, and product, data, backend, frontend and security architects as the size of the system asks, close the API and the data model and split the build into small tasks with an owner, what each waits for and how to know it is done. Six ready-made agents.
+- The review shows the plan in plain words: who does what, what each may reach, size and expected cost, assumptions and decisions. `work revise --plan` changes only the plan.
+- The build follows the plan: a task is delegated only to its owner once what it waits for is done; a task too big for one run is split.
+- **The tasks of a plan are tasks of a project**, moved by the work ([ADR-0112](docs/adr/0112-project-link-and-replanning.md)).
+- **Change what is being built**: `work replan`, `work replan-approve`, `work replan-drop`, the Plan card and an assistant step. Only the tasks a change touches wait, and you approve what changes.
+- `ranzip work plan`, the tasks of a work over MCP (read only), and [Architects and the plan](docs/planning.md), a guide.
+
+### Changed
+
+- The stages before a build have 14 rounds and 180 minutes.
+- The `software-engineer` starter may take 40 steps and 80 tool calls in a run.
+
+### Fixed
+
+- The steps of a plan that start or change work no longer need more stack than the desktop app's threads have in a debug build.
+
 ## [0.25.0] - 2026-12-13
 
 Phase 25: what a team builds is run and checked before it is handed over. The roadmap's Command Center and Marketplace move to Phases 26 and 27.
