@@ -103,7 +103,8 @@ pub fn architecture_round_with(tasks: &str) -> Vec<Turn> {
         Turn::call(
             "agents.delegate",
             json!({"tasks": [{"agent": "chief-architect", "task": "Close the design.",
-                              "limits": {"steps": 3, "tool_calls": 3}, "files": ["docs/requirements.md"]}]}),
+                              "limits": {"steps": 3, "tool_calls": 3}, "files": ["docs/requirements.md"],
+                              "expected_output": {"type": "object", "required": ["summary"]}}]}),
         ),
         Turn::call("workspace.read", json!({"path": "docs/requirements.md"})),
         Turn::call("workspace.read", json!({"path": "docs/plan.md"})),

@@ -307,8 +307,10 @@ impl DelegationPlanner for AgentPlanner {
                 if limits.is_some() {
                     task.limits = limits;
                     // What the work decides for a task it decides whole: an architect or a builder that may not read the design
-                    // and the code around its task cannot do it.
+                    // and the code around its task cannot do it, and what it hands over is the files of the copy, so no shape
+                    // of answer the coordinator made up can fail it.
                     task.files.clear();
+                    task.expected_output = None;
                 }
             }
         }
