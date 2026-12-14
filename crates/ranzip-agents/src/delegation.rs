@@ -515,6 +515,10 @@ impl AgentPlanner {
                     metadata.insert(key.to_string(), value);
                 }
             }
+            // Only the tasks of a plan build it: a run asked without one keeps to the folder the run that asked it keeps to.
+            if !of_the_plan && let Some(folder) = parent.request.metadata.get(meta::OWN_WRITES) {
+                metadata.insert(meta::OWN_WRITES.to_string(), folder.clone());
+            }
             for key in [meta::WORK, meta::PROJECT, meta::ACTIVITY, meta::STRUCTURE] {
                 if let Some(value) = parent.request.metadata.get(key)
                     && !metadata.contains_key(key)
