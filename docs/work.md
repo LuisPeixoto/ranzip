@@ -97,7 +97,7 @@ A call the outbox does not name is refused; a call whose arguments hold a secret
    work, runs commands in the sandbox with the network off, and hands over. After each round the copy is committed as a checkpoint.
 3. A **question** ends the round and waits for you. A **failure** is tried again after a pause with the reason; three failed rounds, or two that change nothing, ask you.
 4. **Software is handed over with proof**: a command that ran and exited 0, read by Ranzip from what ran, plus the diff worked out from the copy.
-5. You see a **branch** and a diff in the **Review**. **Deliver** adds the branch to your repository as a new branch (nothing is merged), and sends only the items of the outbox that you ticked; then merge the branch yourself. **Undo delivery** removes the branch again while it is still what was delivered.
+5. You see a **branch** and a diff in the **Review**. **Deliver** adds the branch to your repository as a new branch (nothing is merged; after a later change to the work, it moves that branch forward, only while it is still what was delivered and is not checked out), and sends only the items of the outbox that you ticked; then merge the branch yourself. **Undo delivery** removes the branch again while it is still what was delivered.
 
 ## Who does the work
 
