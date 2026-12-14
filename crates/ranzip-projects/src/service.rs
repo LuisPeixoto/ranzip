@@ -12,7 +12,7 @@ use ranzip_core::{
     AgentSlug, Clock, Date, Deliverable, DeliverableKind, Error, ExecutionId, MAX_LANES, NeedsYou, Project,
     ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey, ProjectLane, ProjectStore, Repeat, Result,
     RunOutcome, RunRequest, Task, TaskKey, TaskLink, TaskPriority, TaskRun, TaskState, TenantId, Timestamp, When, Who,
-    WorkflowRunId, check_dependencies, check_lanes, default_lanes,
+    WorkTaskLink, WorkflowRunId, check_dependencies, check_lanes, default_lanes,
 };
 use ranzip_workflows::launcher::{Outcome, RunStart, StepLauncher, Target};
 use ranzip_workflows::schedule::{fires_between, next_fire};
@@ -34,6 +34,17 @@ pub trait RunShaper: Send + Sync {
 pub const RUN_GOING: &str = "run going:";
 
 const ATTEMPTS: usize = 4;
+
+/// Refuse to move or give away a task that follows a piece of work that goes on.
+fn held_by_work(task: &Task) -> Result<()> {
+    match &task.work {
+        Some(link) if link.live => Err(invalid(format!(
+            "{} is task {} of work {}: it follows the work. Replan or stop the work to change it.",
+            task.key, link.task, link.work
+        ))),
+        _ => Ok(()),
+    }
+}
 
 fn invalid(what: impl Into<String>) -> Error {
     Error::InvalidInput(what.into())
@@ -461,7 +472,7 @@ impl ProjectService {
         self.clock.now()
     }
 
-    fn draft(&self, task: Option<&TaskKey>, by: &Option<Who>, kind: ProjectEventKind) -> ProjectEventDraft {
+    pub(crate) fn draft(&self, task: Option<&TaskKey>, by: &Option<Who>, kind: ProjectEventKind) -> ProjectEventDraft {
         ProjectEventDraft { task: task.cloned(), by: by.clone(), kind, at: self.now() }
     }
 
@@ -701,7 +712,7 @@ impl ProjectService {
     // -----------------------------------------------------------------------------------------------------------------
     // Tasks
 
-    async fn load(&self, key: &TaskKey) -> Result<(Task, Project, Vec<Task>)> {
+    pub(crate) async fn load(&self, key: &TaskKey) -> Result<(Task, Project, Vec<Task>)> {
         let task = self
             .store
             .task(&self.tenant, key)
@@ -718,7 +729,7 @@ impl ProjectService {
 
     /// Read a task and change it with `change`, retrying when somebody else wrote it first. `change` returns the events to record,
     /// or none when there is nothing to write.
-    async fn update<F>(&self, key: &TaskKey, change: F) -> Result<Task>
+    pub(crate) async fn update<F>(&self, key: &TaskKey, change: F) -> Result<Task>
     where
         F: Fn(&mut Task, &Project, &[Task], Timestamp) -> Result<Option<Vec<ProjectEventDraft>>>,
     {
@@ -768,6 +779,11 @@ impl ProjectService {
         self.add_task_from(project, new, by, None).await
     }
 
+    /// Make a task that mirrors a task of a work's plan.
+    pub(crate) async fn add_linked_task(&self, project: &ProjectKey, new: NewTask, link: WorkTaskLink) -> Result<Task> {
+        self.make_task(project, new, None, None, Some(link)).await
+    }
+
     /// Make a task, noting the workflow run that made it, if one did.
     pub(crate) async fn add_task_from(
         &self,
@@ -775,6 +791,17 @@ impl ProjectService {
         new: NewTask,
         by: Option<Who>,
         workflow_run: Option<WorkflowRunId>,
+    ) -> Result<Task> {
+        self.make_task(project, new, by, workflow_run, None).await
+    }
+
+    async fn make_task(
+        &self,
+        project: &ProjectKey,
+        new: NewTask,
+        by: Option<Who>,
+        workflow_run: Option<WorkflowRunId>,
+        work: Option<WorkTaskLink>,
     ) -> Result<Task> {
         let project = self.project_of(project).await?;
         if project.archived {
@@ -803,6 +830,7 @@ impl ProjectService {
         task.depends_on = new.depends_on;
         task.links = new.links;
         task.workflow_run = workflow_run;
+        task.work = work;
         task.rank = siblings.iter().filter(|t| t.state == task.state).map(|t| t.rank).max().unwrap_or(0) + RANK_STEP;
         if task.state == TaskState::Done {
             task.progress = 100;
@@ -840,6 +868,9 @@ impl ProjectService {
                     return Err(invalid(format!(
                         "{key} has a run going. Move it out of In progress to stop it before giving it to someone else."
                     )));
+                }
+                if before.assignee != fields.assignee || before.depends_on != fields.depends_on {
+                    held_by_work(task)?;
                 }
                 check_dependencies(key, &fields.depends_on, siblings)?;
                 // A changed schedule starts counting from now; an unchanged one keeps its place.
@@ -909,6 +940,7 @@ impl ProjectService {
         if project.archived {
             return Err(invalid(format!("{} is archived. Bring it back to change its tasks.", project.key)));
         }
+        held_by_work(&task)?;
         let lane = match &mv.lane {
             Some(text) => {
                 Some(project.find_lane(text).ok_or_else(|| invalid(format!("{} has no lane {text}.", project.key)))?)
@@ -1237,7 +1269,8 @@ impl ProjectService {
     /// Returns whether a run started.
     pub async fn start_ready(&self, key: &TaskKey) -> Result<bool> {
         let (task, project, siblings) = self.load(key).await?;
-        if task.state != TaskState::InProgress || task.current_run().is_some() || project.archived {
+        let held = task.work.as_ref().is_some_and(|l| l.live);
+        if task.state != TaskState::InProgress || task.current_run().is_some() || project.archived || held {
             return Ok(false);
         }
         let Some(request) = task.run_requested.clone() else {

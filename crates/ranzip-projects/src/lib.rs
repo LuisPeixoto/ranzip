@@ -7,6 +7,7 @@
 mod desk;
 pub mod file;
 pub mod links;
+pub mod mirror;
 pub mod rules;
 pub mod runtime;
 pub mod service;
@@ -14,6 +15,7 @@ pub mod tools;
 
 pub use file::{Directory, FileTask, ImportPreview, ProjectFile};
 pub use links::{HubPullReader, PullReader, PullState};
+pub use mirror::PlanBoard;
 pub use rules::{LinkKind, sentence};
 pub use service::{
     Board, Counts, LaneDraft, LinkState, ManagerRun, Move, NewProject, NewTask, ProjectCard, ProjectFields,

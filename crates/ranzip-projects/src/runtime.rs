@@ -4,13 +4,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ranzip_agents::ModelResolver;
-use ranzip_core::{ExecutionEngine, Result, SystemClock, TenantId, ToolRegistry};
+use ranzip_core::{ExecutionEngine, Result, SystemClock, TenantId, ToolRegistry, WorkBoard};
 use ranzip_hub::Hub;
 use ranzip_runtime::Engine;
 use ranzip_store::{SqliteProjectStore, database_path};
 use ranzip_workflows::launcher::HubLauncher;
 
 use crate::links::HubPullReader;
+use crate::mirror::PlanBoard;
 use crate::service::ProjectService;
 use crate::tools::{ProjectTicker, project_tools};
 
@@ -31,6 +32,11 @@ pub fn open(
         hub.registry.replace(tool)?;
     }
     Ok(service)
+}
+
+/// The projects as the board that mirrors the plans of pieces of work (ADR-0112), for the work service.
+pub fn board(service: &Arc<ProjectService>) -> Arc<dyn WorkBoard> {
+    Arc::new(PlanBoard(service.clone()))
 }
 
 /// The ticker that keeps tasks moving, for the workflow host.

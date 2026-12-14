@@ -12,8 +12,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::AgentSlug;
 use crate::error::{Error, Result};
-use crate::ids::{ExecutionId, ProjectId, TaskId, TenantId, WorkflowRunId};
+use crate::ids::{ExecutionId, ProjectId, TaskId, TenantId, WorkId, WorkflowRunId};
 use crate::time::Timestamp;
+use crate::work::Work;
 use crate::workflow::When;
 
 /// Most projects one tenant keeps.
@@ -514,6 +515,33 @@ pub struct Task {
     /// When it went to Done, if it is there. Older tasks have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub done_at: Option<Timestamp>,
+    /// The task of a piece of work's plan this one mirrors (ADR-0112).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<WorkTaskLink>,
+}
+
+/// The task of the plan of a piece of work that a task of the board mirrors. While the work goes on, its status follows the work:
+/// it is not moved, given away or run by the project.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkTaskLink {
+    /// The work.
+    pub work: WorkId,
+    /// Its task (`T1`, …).
+    pub task: String,
+    /// Whether the work still goes on.
+    #[serde(default)]
+    pub live: bool,
+}
+
+/// The board that mirrors the plans of pieces of work, so the work and the project show the same tasks (ADR-0112). Implemented by
+/// the projects; the work service asks it without depending on them.
+#[async_trait]
+pub trait WorkBoard: Send + Sync {
+    /// Bring the board in step with the plan of `work`: make the tasks that are missing (in the project the work names, or in a new
+    /// one), and set each to where its task of the plan stands. Returns the project and the task of the board for each task of the
+    /// plan. Calling it again changes only what moved.
+    async fn mirror(&self, work: &Work) -> Result<(ProjectKey, BTreeMap<String, String>)>;
 }
 
 impl Task {
@@ -545,6 +573,7 @@ impl Task {
             created_at: now,
             updated_at: now,
             done_at: None,
+            work: None,
         }
     }
 

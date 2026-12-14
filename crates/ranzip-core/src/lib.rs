@@ -150,7 +150,7 @@ pub use project::{
     Date, Deliverable, DeliverableKind, MAX_DELIVERABLES, MAX_DEPENDENCIES, MAX_LANES, MAX_LINKS, MAX_PROJECT_TASKS,
     MAX_PROJECTS, MAX_TASK_RUNS, NeedsYou, Project, ProjectEvent, ProjectEventDraft, ProjectEventKind, ProjectKey,
     ProjectLane, ProjectStore, Repeat, RunOutcome, RunRequest, Task, TaskCount, TaskKey, TaskLink, TaskPriority,
-    TaskRun, TaskState, Who, check_dependencies, check_lanes, default_lanes,
+    TaskRun, TaskState, Who, WorkBoard, WorkTaskLink, check_dependencies, check_lanes, default_lanes,
 };
 pub use proof::{
     Acceptance, AppSpec, CriterionProof, PageWords, ProofKind, ProofRun, ProofStep, ScreenCheck, ScreenProof,
