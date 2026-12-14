@@ -869,7 +869,11 @@ impl ProjectService {
                         "{key} has a run going. Move it out of In progress to stop it before giving it to someone else."
                     )));
                 }
-                if before.assignee != fields.assignee || before.depends_on != fields.depends_on {
+                if before.assignee != fields.assignee
+                    || before.depends_on != fields.depends_on
+                    || before.title != fields.title
+                    || before.description != fields.description
+                {
                     held_by_work(task)?;
                 }
                 check_dependencies(key, &fields.depends_on, siblings)?;
@@ -1062,6 +1066,7 @@ impl ProjectService {
                 if task.current_run().is_some() {
                     return Err(invalid(format!("{key} already has a run going.")));
                 }
+                held_by_work(task)?;
                 task.run_requested =
                     Some(RunRequest { note: note.clone().filter(|n| !n.trim().is_empty()), error: None });
                 Ok(Some(Vec::new()))
