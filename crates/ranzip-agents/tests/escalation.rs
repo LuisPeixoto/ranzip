@@ -61,15 +61,19 @@ impl ModelGateway for Models {
             return Ok(match result {
                 Some(text) => say(&request, &format!("results: {text}")),
                 None => {
+                    let mut asked = json!({
+                        "agent": "worker", "task": prompt.trim_start_matches("LEAD").trim(),
+                        "expected_output": {"type": "object", "required": ["ok"]},
+                        "kind": "code", "complexity": "medium"
+                    });
+                    if prompt.contains("planned") {
+                        asked["plan_task"] = json!("T1");
+                    }
                     let call = ToolCallRequest {
                         id: ToolCallId(String::new()),
                         provider_id: None,
                         tool: "agents.delegate".into(),
-                        arguments: json!({"tasks": [{
-                            "agent": "worker", "task": prompt.trim_start_matches("LEAD").trim(),
-                            "expected_output": {"type": "object", "required": ["ok"]},
-                            "kind": "code", "complexity": "medium"
-                        }]}),
+                        arguments: json!({ "tasks": [asked] }),
                     };
                     ModelResponse::new(
                         request.model.clone(),
@@ -96,6 +100,19 @@ impl ModelGateway for Models {
         }
         if model.contains("big") {
             return Ok(say(&request, r#"{"ok": true}"#));
+        }
+        // A task of a plan asks no shape of its answer: the weak model fails it by running out of steps.
+        if prompt.contains("planned") {
+            let again = ToolCallRequest {
+                id: ToolCallId(String::new()),
+                provider_id: None,
+                tool: "nothing.here".into(),
+                arguments: json!({}),
+            };
+            if !model.contains("big") {
+                return Ok(answered(&request, "", vec![again], FinishReason::ToolCalls));
+            }
+            return Ok(say(&request, "done"));
         }
         // Words, not the data that was asked for: the answer is rejected until the child runs out of tries.
         Ok(say(&request, "not what was asked"))
@@ -455,4 +472,108 @@ async fn a_lead_and_a_worker_that_both_allow_any_model_still_get_a_model_of_thei
         "the first try is on the class the policy chose, not the agent's own model"
     );
     assert_eq!(kids[0].request.metadata.get("alloc.class").map(String::as_str), Some("economy"));
+}
+
+/// Lets every delegation through with limits for its task, as the plan of a piece of work does (ADR-0111).
+struct Planned;
+
+#[async_trait]
+impl ranzip_core::PlanGate for Planned {
+    async fn gate(
+        &self,
+        _parent: &ranzip_core::Execution,
+        request: &ranzip_core::DelegateRequest,
+    ) -> Result<Vec<Option<ranzip_core::delegation::TaskLimits>>, String> {
+        let limits = ranzip_core::delegation::TaskLimits { steps: Some(2), tool_calls: Some(8) };
+        Ok(request.tasks.iter().map(|_| Some(limits)).collect())
+    }
+}
+
+#[tokio::test]
+async fn a_task_of_the_plan_tried_again_is_still_of_the_plan_in_every_permission_mode() {
+    use ranzip_core::PermissionMode as Mode;
+    for mode in [Mode::Contained, Mode::Bypass, Mode::Manual] {
+        let w = gated(ALL, 50_000).await;
+        w.planner.set_allocator(Some(Ladder::new(ModelClass::Economy, 2)));
+
+        let agent = w.store.agent_by_slug(&tenant(), &AgentSlug::new("lead").unwrap()).await.unwrap().unwrap();
+        let version = w.store.version(&tenant(), agent.id, agent.current_version).await.unwrap().unwrap();
+        let envelope = ranzip_core::Envelope {
+            max_cost_micros: 50_000,
+            max_active_minutes: 60,
+            max_rounds: 4,
+            max_agents: 4,
+            agents: vec!["lead".into(), "worker".into()],
+            access: vec!["read:*".into()],
+            commands: vec![],
+            hosts: vec![],
+            disk_mb: 1024,
+            permissions: mode,
+            crew: Default::default(),
+            outbox: Default::default(),
+        };
+        // The run at the top of a planned build keeps to docs/.
+        let metadata = [(ranzip_core::delegation::meta::OWN_WRITES.to_string(), "docs/".to_string())].into();
+        let ask = AgentAsk {
+            prompt: "LEAD planned find it".into(),
+            envelope: Some(envelope),
+            metadata,
+            ..AgentAsk::default()
+        };
+        let new = prepare(&agent, &version, ask, &*w.store, &Anything).await.unwrap();
+        let created = w.engine.create(new).await.unwrap();
+        w.engine.start(&tenant(), created.id).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(20), w.engine.settle(&tenant(), created.id))
+            .await
+            .expect("settles")
+            .unwrap();
+        let kids = w.children(created.id).await;
+        let seen: Vec<_> = kids
+            .iter()
+            .map(|k| (k.state, k.request.model.clone(), k.failure.as_ref().map(|f| f.message.clone())))
+            .collect();
+        assert!(
+            kids.len() > 1,
+            "{mode:?}: it was tried again: {seen:?} {:?}",
+            w.engine
+                .detail(&tenant(), created.id)
+                .await
+                .unwrap()
+                .tool_calls
+                .iter()
+                .map(|c| c.error.clone())
+                .collect::<Vec<_>>()
+        );
+        for kid in &kids {
+            let meta = &kid.request.metadata;
+            assert!(
+                !meta.contains_key(ranzip_core::delegation::meta::OWN_WRITES),
+                "{mode:?}: the owner of a task writes the product, on its retries too"
+            );
+        }
+    }
+}
+
+/// The same world, with every delegation held to a plan.
+async fn gated(lead_allows: &[&str], lead_budget: u64) -> World {
+    let store = Arc::new(SqliteAgentStore::open_in_memory().unwrap());
+    let registry = Arc::new(InMemoryToolRegistry::new());
+    registry.register(Arc::new(DelegateTool::new())).unwrap();
+    let slot = ranzip_agents::GateSlot::default();
+    *slot.write() = Some(Arc::new(Planned));
+    let planner = Arc::new(AgentPlanner::new(store.clone(), Arc::new(Anything)).with_gate(slot));
+    let config = EngineConfig { workers: 3, lease_ttl_ms: 1_000, ..EngineConfig::default() };
+    let engine = Engine::builder(Arc::new(MemoryRepository::new()), Arc::new(Models))
+        .tools(registry)
+        .delegation(planner.clone())
+        .config(config)
+        .build();
+    let allowed: Vec<String> = lead_allows.iter().map(|s| s.to_string()).collect();
+    make(&store, "lead", &["agent:worker"], |s| {
+        s.models.allowed = allowed;
+        s.limits.max_cost_micros = Some(lead_budget);
+    })
+    .await;
+    make(&store, "worker", &[], |_| {}).await;
+    World { engine, store, planner }
 }
