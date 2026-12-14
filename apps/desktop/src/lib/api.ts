@@ -1515,6 +1515,17 @@ export interface WorkChangeView {
   tasks: PlanTask[];
   cost: PlanCost;
   left_micros: number;
+  contracts: WorkContractChange[];
+  access: Record<string, string[]>;
+  /** Whether the architects' round for it is running now. */
+  planning: boolean;
+}
+
+/** One thing of the architecture a change adds, rewrites or takes away. With neither side, a file whose text changed. */
+export interface WorkContractChange {
+  id: string;
+  before: string | null;
+  after: string | null;
 }
 
 /** What a person reviews before the build of a new system, read from the copy now. Start names `hash`. */
