@@ -237,6 +237,7 @@ impl WorkService {
         let limits = self.builder_limits(work).await?;
         let activity = self.architects_activity(work).await?;
         let files = self.files_named(work, docs);
+        let built = work.built_tasks();
         let mut checked = check_architecture(
             &docs.architecture,
             &Expected {
@@ -244,6 +245,7 @@ impl WorkService {
                 criteria: &criteria,
                 builders: &builders,
                 limits: &limits,
+                built: &built,
                 activity: &activity,
                 files: &files,
             },

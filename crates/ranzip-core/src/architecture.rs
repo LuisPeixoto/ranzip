@@ -234,6 +234,9 @@ pub struct PlanContext<'a> {
     pub agents: &'a BTreeSet<String>,
     /// The limits of each of them.
     pub limits: &'a BTreeMap<String, TaskSize>,
+    /// The tasks already built, as they were. One that still says the same is not measured again: it is not run again, and a limit
+    /// lowered or a rule added since must not leave a plan no change can touch.
+    pub built: &'a [PlanTask],
 }
 
 /// Every reason a plan cannot be built as it is, as sentences for the architect who wrote it.
@@ -307,6 +310,7 @@ pub fn check_plan_tasks(tasks: &[PlanTask], context: &PlanContext<'_>) -> Vec<St
 }
 
 fn check_one(task: &PlanTask, ids: &BTreeSet<&str>, context: &PlanContext<'_>, problems: &mut Vec<String>) {
+    let built = context.built.contains(task);
     let id = task.id.as_str();
     // A task becomes an activity of the work, so its title is bounded as theirs are: a longer one could never start.
     if task.title.trim().is_empty() || task.title.chars().count() > crate::work::MAX_TITLE {
@@ -333,19 +337,19 @@ fn check_one(task: &PlanTask, ids: &BTreeSet<&str>, context: &PlanContext<'_>, p
     }
     if task.acceptance.iter().all(|a| a.trim().is_empty()) {
         problems.push(format!("{id} needs its acceptance criteria: how to know it is done."));
-    } else if task.acceptance.len() > MAX_TASK_ACCEPTANCE {
+    } else if !built && task.acceptance.len() > MAX_TASK_ACCEPTANCE {
         problems.push(format!("{id} has more than {MAX_TASK_ACCEPTANCE} acceptance criteria: split it."));
     }
-    if task.requirements.len() > MAX_TASK_REQUIREMENTS {
+    if !built && task.requirements.len() > MAX_TASK_REQUIREMENTS {
         problems.push(format!(
             "{id} meets {} requirements, and a task meets at most {MAX_TASK_REQUIREMENTS}: split it, by area when it is tests or documentation.",
             task.requirements.len()
         ));
     }
-    if task.files.len() > MAX_TASK_FILES {
+    if !built && task.files.len() > MAX_TASK_FILES {
         problems.push(format!("{id} writes at most {MAX_TASK_FILES} files: split it."));
     }
-    if task.provides.len() > MAX_TASK_PROVIDES {
+    if !built && task.provides.len() > MAX_TASK_PROVIDES {
         problems.push(format!(
             "{id} builds more than {MAX_TASK_PROVIDES} endpoints and entities: name each in the provides of the task that writes its code."
         ));
@@ -357,7 +361,7 @@ fn check_one(task: &PlanTask, ids: &BTreeSet<&str>, context: &PlanContext<'_>, p
     }
     let Some(limit) = context.limits.get(&task.owner) else { return };
     let (size, most) = (task.size(), TaskSize::share(*limit));
-    if size.steps > most.steps || size.tool_calls > most.tool_calls {
+    if !built && (size.steps > most.steps || size.tool_calls > most.tool_calls) {
         problems.push(format!(
             "{id} is too big for {}: it takes {} steps and {} tool calls, and a task may take {} and {}. Split it into smaller tasks.",
             task.owner, size.steps, size.tool_calls, most.steps, most.tool_calls
@@ -543,6 +547,7 @@ mod tests {
         contracts: BTreeSet<String>,
         agents: BTreeSet<String>,
         limits: BTreeMap<String, TaskSize>,
+        built: Vec<PlanTask>,
     }
 
     impl Ctx {
@@ -552,6 +557,7 @@ mod tests {
                 contracts: contracts.iter().map(|s| s.to_string()).collect(),
                 agents: ["software-engineer".to_string()].into(),
                 limits: [("software-engineer".to_string(), TaskSize { steps: 20, tool_calls: 40 })].into(),
+                built: Vec::new(),
             }
         }
 
@@ -563,6 +569,7 @@ mod tests {
                     contracts: &self.contracts,
                     agents: &self.agents,
                     limits: &self.limits,
+                    built: &self.built,
                 },
             )
         }
@@ -666,6 +673,21 @@ mod tests {
         rest.requirements = vec!["R1.13".into()];
         let problems = ctx.check(&[tests, rest]).join(" ");
         assert!(!problems.contains("meets"), "{problems}");
+    }
+
+    #[test]
+    fn a_task_already_built_as_it_stands_is_not_measured_again() {
+        let mut ctx = Ctx::new(&["R1.1"], &[]);
+        let mut done = task(1, &[]);
+        done.requirements = vec!["R1.1".into()];
+        done.files = (0..=MAX_TASK_FILES).map(|i| format!("f{i}")).collect();
+        done.estimate = TaskSize { steps: 19, tool_calls: 30 };
+        assert!(!ctx.check(&[done.clone()]).is_empty());
+        ctx.built = vec![done.clone()];
+        assert_eq!(ctx.check(&[done.clone()]), Vec::<String>::new());
+        // Changed, it is a task to run again, and is measured like any other.
+        done.title.push_str(", and more");
+        assert!(says(&ctx.check(&[done]), "at most 8 files"));
     }
 
     #[test]

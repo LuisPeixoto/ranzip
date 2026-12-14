@@ -423,6 +423,8 @@ pub struct Expected<'a> {
     pub builders: &'a BTreeSet<String>,
     /// The limits of each of them.
     pub limits: &'a BTreeMap<String, TaskSize>,
+    /// The tasks already built, as they were.
+    pub built: &'a [PlanTask],
     /// Who ran and what each read.
     pub activity: &'a Activity,
     /// The files of the copy that exist, by their path.
@@ -446,6 +448,7 @@ pub fn check_architecture(
                 contracts: &names,
                 agents: expected.builders,
                 limits: expected.limits,
+                built: expected.built,
             },
         ));
     }
@@ -600,6 +603,7 @@ Why: One person, few tickets.
                 criteria: &c.criteria,
                 builders: &c.builders,
                 limits: &c.limits,
+                built: &[],
                 activity: &c.activity,
                 files: &c.files,
             },
