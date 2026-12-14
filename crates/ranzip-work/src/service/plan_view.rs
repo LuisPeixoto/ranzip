@@ -167,7 +167,10 @@ impl WorkService {
             .unwrap_or_default();
         let cost = cost_of(&tasks, self.step_price(work).await?);
         let contracts = match proposed {
-            Some(_) => contract_changes(&change.before, &self.documents(work).await?.architecture),
+            Some(_) => {
+                let before = self.kept_files(work.id, &change.before)?;
+                contract_changes(&before, &self.documents(work).await?.architecture)
+            }
             None => Vec::new(),
         };
         let access = access_of(&work.envelope, &tasks);

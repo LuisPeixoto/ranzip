@@ -336,6 +336,24 @@ fn relaxed(text: &str) -> Option<serde_json::Value> {
     Some(file)
 }
 
+/// The plan is kept in the record of the work, which refuses anything that reads as a secret. A sentence about a password reads as
+/// one when a word follows `password:`, so it is named here, where it can be written another way.
+fn secrets_said(tasks: &[PlanTask]) -> Vec<String> {
+    tasks
+        .iter()
+        .flat_map(|task| std::iter::once(&task.title).chain(&task.acceptance).map(move |said| (task, said)))
+        .filter_map(|(task, said)| {
+            let shown = ranzip_core::redact_text(said);
+            (shown != *said).then(|| {
+                format!(
+                    "{}: “{shown}” reads as a secret written down, and secrets are never kept in a plan. Say it without a value after `password:`, `token=` and the like.",
+                    task.id
+                )
+            })
+        })
+        .collect()
+}
+
 /// Parse what the architects wrote. What is missing or unreadable is a problem.
 pub fn read_architecture(docs: &ArchitectureDocs) -> (Architecture, Vec<PlanTask>, Vec<String>) {
     let mut out = Architecture::default();
@@ -355,7 +373,10 @@ pub fn read_architecture(docs: &ArchitectureDocs) -> (Architecture, Vec<PlanTask
     }
     match &docs.tasks {
         Some(text) => match parse_tasks(text) {
-            Ok(found) => tasks = found,
+            Ok(found) => {
+                problems.extend(secrets_said(&found));
+                tasks = found;
+            }
             Err(e) => problems.push(e),
         },
         None => {
@@ -693,6 +714,17 @@ Why: One person, few tickets.
         let (plan, architecture) = check(&d, &ctx()).unwrap();
         assert!(plan.contracts.is_empty());
         assert_eq!(architecture.no_api.as_deref(), Some("a command line tool."));
+    }
+
+    #[test]
+    fn a_task_that_reads_as_a_secret_is_named_with_how_to_say_it() {
+        let mut d = docs();
+        let tasks = d.tasks.unwrap();
+        let spoken =
+            tasks.replacen(r#""acceptance":["#, r#""acceptance":["A wrong password: eight or less is refused","#, 1);
+        assert_ne!(spoken, tasks, "the test file has an acceptance to add to");
+        d.tasks = Some(spoken);
+        refused(&d, &ctx(), "reads as a secret");
     }
 
     #[test]
