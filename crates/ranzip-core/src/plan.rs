@@ -532,6 +532,9 @@ pub enum Operation {
         /// The names of files the person attached in this conversation, put in `docs/sources/` of the copy.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         sources: Vec<String>,
+        /// The project whose board shows the tasks of the plan; without one, Start makes a project for the work.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<ProjectKey>,
         /// The envelope proposed for the build, shown again on the review screen and approved there by Start.
         envelope: Envelope,
         /// How the agents of the build are arranged.
@@ -552,6 +555,17 @@ pub enum Operation {
         /// Another envelope for the build, when the person asked for one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         envelope: Option<Envelope>,
+        /// The change is only to how it will be built (the tasks, the API, the data), so only the architects plan it again.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        plan: bool,
+    },
+    /// Ask for a change to a work that is already being built (ADR-0112). The architects plan it without running anything, only the
+    /// tasks it touches wait, and the person approves what changes before it is built.
+    ReplanWork {
+        /// Which one.
+        work: WorkId,
+        /// What the person asked to change, in their words.
+        request: String,
     },
     /// Go on with a piece of work from where it stopped, inside the envelope it has.
     ContinueWork {
@@ -689,7 +703,9 @@ impl Operation {
                     found.push(Thing::Work(*work));
                 }
             }
-            Operation::ContinueWork { work } | Operation::StopWork { work } => found.push(Thing::Work(*work)),
+            Operation::ContinueWork { work } | Operation::StopWork { work } | Operation::ReplanWork { work, .. } => {
+                found.push(Thing::Work(*work))
+            }
             Operation::ReviseWork { work, envelope, .. } => {
                 found.push(Thing::Work(*work));
                 found.extend(envelope.iter().flat_map(|e| e.agents.iter().map(|a| Thing::Agent(a.as_str()))));
@@ -745,7 +761,8 @@ impl Operation {
             Operation::ContinueWork { work }
             | Operation::ExtendWork { work, .. }
             | Operation::StopWork { work }
-            | Operation::ReviseWork { work, .. } => Thing::Work(*work),
+            | Operation::ReviseWork { work, .. }
+            | Operation::ReplanWork { work, .. } => Thing::Work(*work),
             Operation::StartWork { .. }
             | Operation::DesignWork { .. }
             | Operation::CreateTask { .. }
@@ -901,6 +918,7 @@ impl Operation {
                     envelope.validate().map_err(invalid)?;
                 }
             }
+            Operation::ReplanWork { request, .. } => sized("request", request, crate::design::MAX_REVISION)?,
             Operation::NeedsYou { what, .. } => sized("step", what, MAX_STEP_WHY)?,
             _ => {}
         }
@@ -1135,6 +1153,8 @@ pub fn sensitivity(operation: &Operation, now: &Known) -> Vec<Sensitivity> {
         Operation::DesignWork { .. } => {}
         // A change to documents under the design limit; a new build envelope still waits for Start.
         Operation::ReviseWork { .. } => {}
+        // Planned inside the envelope already approved; what changes waits for the person's approval of the change itself.
+        Operation::ReplanWork { .. } => {}
         // An envelope also carries the permission mode, so widening it may widen who is asked.
         Operation::ExtendWork { .. } => found.extend([S::SetsBudget, S::GrantsAutonomy]),
         Operation::EnableWorkflow { enabled: true, .. } => found.push(S::Unattended),
