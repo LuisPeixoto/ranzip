@@ -1192,6 +1192,7 @@ export const ptBRBackend = {
   "said.theCopyHasNoGit_1b9250": "A cópia não tem uma pasta git própria.",
   "said.theCopyIsNotOn_6cbafb": "A cópia não está na sua branch {branch}, então nada é commitado.",
   "said.theCopyIsNotOn_9c37a5": "A cópia não está em uma branch.",
+  "said.theCopyIsNotOn_f11b5d": "A cópia não está no ramo {branch}, então nada nela é restaurado.",
   "said.theCopyNeedsAFolder_18eea8": "A cópia precisa de uma pasta onde ser feita.",
   "said.theCopyNeedsAName_47f098": "A cópia precisa de um nome.",
   "said.theCopySGitFolder_289a18": "A pasta git da cópia tem {borrowed}, o que a deixaria mostrar o que não é dela, então o Ranzip não a usa.",
