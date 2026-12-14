@@ -578,6 +578,9 @@ pub struct Work {
     /// The tasks of the build and the contracts they were written against.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task_plan: Option<crate::architecture::TaskPlan>,
+    /// The plan as it was before the last change the person asked for, so the review can say what changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_plan: Option<crate::architecture::TaskPlan>,
     /// The project whose tasks mirror the plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<crate::project::ProjectKey>,
@@ -794,6 +797,7 @@ impl Work {
             architects: Vec::new(),
             architecture_done: false,
             task_plan: None,
+            previous_plan: None,
             project: None,
             replan: None,
             proofs: Vec::new(),
@@ -1626,6 +1630,9 @@ impl Work {
             return invalid(format!("A piece of work takes at most {MAX_REVISIONS} changes before the build."));
         }
         self.revisions.push(Revision { at: now, by, request, plan_only: false });
+        if self.task_plan.is_some() {
+            self.previous_plan = self.task_plan.clone();
+        }
         if matches!(self.stage, WorkStage::AwaitingApproval | WorkStage::Architecture) {
             self.stage = WorkStage::Requirements;
         }
