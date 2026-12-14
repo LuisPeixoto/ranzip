@@ -58,7 +58,7 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
   aprovar a partir delas.
 - **Agentes em que você pode confiar para mudar.** [Agentes](docs/agents.md) reutilizáveis, com instruções, [habilidades](docs/skills.md) (com [pacotes](docs/skills.md#packages) fixados e em sandbox, quando precisam deles), ferramentas, memória própria e
   uma lista de modelos que podem usar. Cada mudança é uma versão, cada execução registra qual versão usou, e as [avaliações](docs/evals.md) dizem se uma mudança deixou
-  o agente pior. Comece do zero, de uma descrição ou de um entre dezenove agentes prontos, converse com eles no app ou chame-os por MCP.
+  o agente pior. Comece do zero, de uma descrição ou de um entre vinte e cinco agentes prontos, converse com eles no app ou chame-os por MCP.
 - **Agentes que trabalham juntos.** Um agente pode consultar outros agentes, vários ao mesmo tempo e em vários níveis, por uma única ferramenta, `agents.delegate`.
   As [equipes](docs/teams.md) dizem quem lidera e quem pode ser consultado. Quem delegou espera sem ocupar um worker, o que ele gasta e pode fazer só
   **diminui** ao descer pela árvore, uma aprovação pedida em qualquer ponto abaixo chega até você, no topo, e o app desenha toda a [árvore](docs/orchestration.md).
@@ -76,6 +76,7 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
   agentes, quem pode usar o quê e o que pode esperar para ser enviado. **Nada o interrompe.** Qualquer comando roda na cópia e no sandbox do sistema operacional, sem rede; os agentes de cima aprovam o que os de baixo precisam, e cada recusa diz o que fazer em vez disso; o que sairia do seu computador (um push, um pull request, uma mensagem) espera numa **caixa de saída**. No fim você vê o que mudou e o que espera, e uma confirmação entrega a branch e envia o que você escolheu, pelo app. Onde o sistema não consegue confinar comandos (o Windows, por ora), eles ainda perguntam.
   Push, pull requests, mensagens, apagar e baixar dependências sempre perguntam. Feche o app e continue depois; no app, com `ranzip work` ou por MCP.
 - **Um sistema novo começa pelos requisitos e telas.** O assistente entrevista você em palavras simples; a equipe escreve [requisitos numerados e telas HTML](docs/requirements-and-screens.md) que você navega numa prévia isolada, que não roda nada. Você muda tudo conversando, e nada é construído até apertar **Iniciar a construção** sobre o que revisou.
+- **Arquitetos planejam antes do código.** A API e o modelo de dados são fechados e a construção vira [tarefas pequenas com responsável e dependências](docs/planning.md), mostradas antes de começar e num quadro de projeto; uma mudança depois replaneja só o que ela toca.
 - **Provado, não apenas verde.** Um sistema novo roda dentro do sandbox e é usado em um navegador que não alcança mais nada: cada critério
   de aceite precisa de uma prova, cada tela que você aprovou é comparada com a construída, uma página quebrada impede a entrega e o código
   é revisado por um agente que não escreveu nada dele ([qualidade verificada](docs/verification.md)).
@@ -152,6 +153,7 @@ Os guias são escritos em inglês. Estes são os dez mais úteis para começar:
 - [O assistente](docs/assistant.md): planos que você aprova, o que ainda pergunta e [o que ele sabe fazer](docs/assistant-capabilities.md).
 - [O trabalho](docs/work.md): rodadas, o envelope, a cópia e a branch, o que sempre pergunta e os limites.
 - [Requisitos e telas](docs/requirements-and-screens.md): a entrevista, os requisitos e as telas de um sistema novo, a revisão e o botão Iniciar a construção.
+- [Arquitetos e o plano](docs/planning.md): quem projeta, o plano que você aprova, o quadro e como mudá-lo durante a construção.
 - [Linha de comando](docs/cli.md): cada comando, opção e código de saída.
 - [App desktop](docs/desktop.md): o app em Tauri.
 - [Solução de problemas](docs/troubleshooting.md): sintoma, causa e correção.
