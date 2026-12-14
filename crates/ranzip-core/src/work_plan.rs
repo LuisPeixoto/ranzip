@@ -224,7 +224,17 @@ impl Work {
 
     /// The tasks of the plan that are built.
     fn done_tasks(&self) -> BTreeSet<String> {
-        self.activities.iter().filter(|a| a.status == ActivityStatus::Done).map(|a| format!("T{}", a.id)).collect()
+        let done = self.task_activities().iter().filter(|a| a.status == ActivityStatus::Done);
+        done.map(|a| format!("T{}", a.id)).collect()
+    }
+
+    /// Where the tasks of the plan stand: the activity with a task's number is that task. Before the build there is nothing to say,
+    /// as the activities are then the coordinator's own notes of the design.
+    pub fn task_activities(&self) -> &[Activity] {
+        match self.stage {
+            WorkStage::Building => &self.activities,
+            _ => &[],
+        }
     }
 
     /// What the proposed change touches.

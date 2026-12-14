@@ -151,7 +151,7 @@ fn change_text(out: &mut String, change: &ranzip_work::ChangeView) {
 /// The status of each task of the plan, with its task on the project's board.
 async fn states(app: &App, work: &Work) -> Result<BTreeMap<String, String>, CliError> {
     let mut states = BTreeMap::new();
-    for activity in &work.activities {
+    for activity in work.task_activities() {
         let status = format!("{:?}", activity.status).to_lowercase();
         states.insert(format!("T{}", activity.id), status);
     }
