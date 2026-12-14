@@ -33,7 +33,7 @@ For a work built from approved requirements, each criterion of `docs/requirement
 
 - a **command** that must exit 0 (the tests, a check). A program that succeeds whatever the system does, such as `echo` or `true`, is refused, and so is code written on the command line (`node -e`, `python -c`, `sh -c`): the check is a file of the work, so it is read in the diff;
 - or a **walk**: Ranzip starts the system, opens a page, does the steps and looks for the words that must be there. A page that throws, logs an
-  error, fails a request of its own, or is blank fails the walk. A 400, 401, 403, 409 or 422 that answers what a step did is the system refusing it (bad input, a wrong password, something not allowed, a conflict), which is right: it is said in the result and not held against it. A 404 or a 5xx is broken, and so is a page that opens with any of these.
+  error, fails a request of its own, or is blank fails the walk. A 400, 401, 403, 409 or 422 that answers what a step did is the system refusing it (bad input, a wrong password, something not allowed, a conflict), which is right: it is said in the result and not held against it. A 404 or a 5xx is broken, so is a page that opens with any of these, and so is a 401, 403 or 409 in a walk that says no words to find.
 
 Each approved screen (`docs/screens/*.html`) needs a **screen proof**: the built page and the approved screen are opened in the same browser,
 and the built page has to hold every heading and at least 80 % of the controls of the approved one. Both pictures are kept. When the approved screen shows a state no address opens (the error a form shows, a confirmation), the proof says the steps that reach it, and they are done before the comparison.
