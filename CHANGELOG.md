@@ -27,6 +27,8 @@ For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a 
 
 ### Fixed
 
+- An agent a piece of work delegates to waits for one model call as long as the work does, not the 60 seconds of a run alone:
+  a slow model no longer ends it early.
 - A work whose system keeps data in its own folder can be handed over: what a proof writes is thrown away, so it no longer changes the commit that was reviewed.
 - A screen a person accepted by name no longer holds the hand-over because a step of its old proof cannot be done.
 - A screen or walk proof no longer fails because the system answered a step with 401, 403 or 409: a wrong password, a refused page or a conflict is the system doing its job.
