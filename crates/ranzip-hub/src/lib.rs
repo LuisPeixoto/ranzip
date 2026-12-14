@@ -116,6 +116,8 @@ pub struct Hub {
     pub sandbox: Arc<Sandbox>,
     /// Agents, their versions, skills and evaluations.
     pub agents: Arc<SqliteAgentStore>,
+    /// Where the work service puts what holds delegations to a plan (ADR-0111).
+    pub plan_gate: ranzip_agents::GateSlot,
     /// The skill files on disk.
     pub skills: Arc<ranzip_agents::SkillLibrary>,
     /// The files of skills' packages on disk.
@@ -163,6 +165,7 @@ impl Hub {
             manager,
             sandbox,
             agents,
+            plan_gate: Default::default(),
             skills,
             packages,
             services,
@@ -213,7 +216,7 @@ impl Hub {
 
     /// The planner an engine needs for `agents.delegate`: it finds agents in this hub's store and resolves models with `resolver`.
     pub fn planner(&self, resolver: Arc<dyn ranzip_agents::ModelResolver>) -> Arc<ranzip_agents::AgentPlanner> {
-        Arc::new(ranzip_agents::AgentPlanner::new(self.agents.clone(), resolver))
+        Arc::new(ranzip_agents::AgentPlanner::new(self.agents.clone(), resolver).with_gate(self.plan_gate.clone()))
     }
 
     /// Whether the skill tools are registered (tests).

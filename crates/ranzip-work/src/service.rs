@@ -26,6 +26,7 @@ use crate::design::{self as documents, Documents};
 use crate::preflight::Preflight;
 
 mod architecture;
+pub(crate) mod plan_gate;
 mod proofs;
 mod review;
 pub use proofs::{CriterionState, ProofsView, ScreenState};
@@ -2072,7 +2073,7 @@ impl WorkService {
     pub async fn record_activities(&self, id: WorkId, activities: Vec<Activity>) -> Result<usize> {
         let now = self.now();
         let count = activities.len();
-        self.update(id, |w| w.set_activities(activities.clone(), now)).await?;
+        self.update(id, |w| w.report_progress(activities.clone(), now)).await?;
         self.note(id, WorkEventKind::Activities, &format!("{count} activities.")).await;
         Ok(count)
     }

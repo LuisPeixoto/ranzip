@@ -59,6 +59,8 @@ pub mod meta {
     pub const WORK: &str = "work";
     /// The project a run belongs to.
     pub const PROJECT: &str = "project";
+    /// The task of the plan of a piece of work a run does (ADR-0111).
+    pub const PLAN_TASK: &str = "plan_task";
 }
 
 /// The longest id of an activity a task may name.
@@ -90,6 +92,10 @@ pub struct DelegateTask {
     /// and never more than the delegating run has left: money, time and the envelope are not touched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limits: Option<TaskLimits>,
+    /// In a piece of work with a plan: the task of the plan (`T1`, …) this delegation does. It decides the agent that may be asked
+    /// and the steps and tool calls the run gets (ADR-0111).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_task: Option<String>,
     /// What kind of activity it is. Together with `complexity` and `risk` it helps Ranzip give the task a model that is enough for it
     /// and no dearer (ADR-0098). It decides nothing about what the agent may do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -217,6 +223,7 @@ impl DelegateRequest {
                                 "additionalProperties": false,
                                 "description": "Inside a piece of work only: the steps and tool calls this task may use, when its usual share is too small or too large for it. Never more than you have left; money and time are not touched."
                             },
+                            "plan_task": {"type": "string", "maxLength": 8, "description": "In a piece of work with a plan: the id of the task of the plan this does (T1, …). Required when the agent owns a task of it."},
                             "kind": {"type": "string", "enum": ["plan", "research", "code", "review", "write", "operate", "other"], "description": "What kind of work it is. Helps pick a model that is enough for it."},
                             "complexity": {"type": "string", "enum": ["low", "medium", "high"], "description": "How hard it is. Say high only when it needs the most capable model."},
                             "risk": {"type": "string", "enum": ["low", "medium", "high"], "description": "How costly a wrong result would be."},
@@ -332,6 +339,14 @@ pub struct PlanContext<'a> {
     pub ancestors: Vec<Execution>,
     /// How many descendants the root already has.
     pub descendants: usize,
+}
+
+/// Holds the delegations of a piece of work to its plan (ADR-0111): which agent does which task, in what order, and with what limits.
+#[async_trait]
+pub trait PlanGate: Send + Sync {
+    /// The steps and tool calls each task of the call gets (`None` leaves its usual share), or why the call is refused: a sentence
+    /// for the model.
+    async fn gate(&self, parent: &Execution, request: &DelegateRequest) -> Result<Vec<Option<TaskLimits>>, String>;
 }
 
 /// Turns the tasks of one delegate call into executions: checks who may be asked, narrows grants, splits the budget and shapes the

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use ranzip_core::architecture::CHIEF_ARCHITECT;
 use ranzip_core::design::allowed_before_building;
-use ranzip_core::{Action, Envelope, Grants, Permission, TaskSize, Work, WorkKind, WorkStage};
+use ranzip_core::{Action, ActivityStatus, Envelope, Grants, Permission, TaskSize, Work, WorkKind, WorkStage};
 
 /// The label of the runs of the coordinator, and the key of the metadata that names the piece of work.
 pub const LABEL: &str = "work";
@@ -275,6 +275,43 @@ fn architecture_sections(work: &Work, builders: &BTreeMap<String, TaskSize>) -> 
     out
 }
 
+/// The tasks the person approved and where each stands: what the build follows.
+fn plan_section(work: &Work) -> String {
+    let Some(plan) = &work.task_plan else { return String::new() };
+    let frozen = work.frozen_tasks();
+    let mut out = String::from(
+        "PLAN (the tasks the person approved, closed in docs/architecture/. Delegate each with plan_task, to its owner, once what it waits \
+for is done, and tell the agent the contracts it provides and uses. Report where they stand with work.progress; the tasks themselves \
+do not change in a round.)\n",
+    );
+    for task in &plan.tasks {
+        let status =
+            work.activities.iter().find(|a| Some(a.id) == task.number()).map_or(ActivityStatus::Todo, |a| a.status);
+        let status = match status {
+            ActivityStatus::Todo => "to do",
+            ActivityStatus::Doing => "doing",
+            ActivityStatus::Blocked => "blocked",
+            ActivityStatus::Done => "done",
+            ActivityStatus::Failed => "failed",
+        };
+        let held = if frozen.contains(&task.id) { ", waits for the person to approve a change" } else { "" };
+        out.push_str(&format!("- {} [{status}{held}] {}: {}", task.id, task.owner, line(&task.title, 200)));
+        for (name, list) in [
+            ("waits for", &task.depends_on),
+            ("provides", &task.provides),
+            ("uses", &task.uses),
+            ("files", &task.files),
+        ] {
+            if !list.is_empty() {
+                out.push_str(&format!("; {name} {}", line(&list.join(", "), 400)));
+            }
+        }
+        out.push_str(&format!("; done when {}\n", line(&task.acceptance.join("; "), 600)));
+    }
+    out.push('\n');
+    out
+}
+
 /// The record of the design: the stage, what the interview found and what the person asked to change.
 fn design_sections(work: &Work) -> String {
     let mut out = String::new();
@@ -369,6 +406,9 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String], builders: &BTreeMap<
     }
     if work.stage == WorkStage::Architecture {
         out.push_str(&architecture_sections(work, builders));
+    }
+    if work.stage == WorkStage::Building {
+        out.push_str(&plan_section(work));
     }
     if let Some(structure) = work.structure.as_ref().filter(|s| !s.is_empty()) {
         out.push_str(&organisation_section(work, structure));

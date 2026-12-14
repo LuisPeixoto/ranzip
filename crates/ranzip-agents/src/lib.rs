@@ -15,6 +15,6 @@ pub mod team_format;
 pub mod yaml;
 
 pub use cards::{AgentCard, cards};
-pub use delegation::AgentPlanner;
+pub use delegation::{AgentPlanner, GateSlot};
 pub use runner::{AgentAsk, ModelResolver, RunnerError, agent_grants, prepare};
 pub use skills::{SkillError, SkillLibrary, skill_tools};
