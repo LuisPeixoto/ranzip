@@ -585,6 +585,11 @@ impl AgentPlanner {
             let mut new = prepare(&agent, &version, ask, &*self.store, &*self.resolver).await.map_err(|e| match e {
                 RunnerError::Refused(why) | RunnerError::Store(why) => why,
             })?;
+            // A member of a work waits for one model call as long as the work does, unless its definition says a time of its own: the
+            // default for a run alone is a third of the work's, and a slow model ends a member that the work would have waited for.
+            if parent.envelope.is_some() && version.spec.limits.model_timeout_ms == Limits::default().model_timeout_ms {
+                new.limits.model_timeout_ms = limits.model_timeout_ms;
+            }
             // A work whose person chose that nobody is asked gives every agent in it what the work was granted, not only the agent's own
             // access (ADR-0102): never more than the work, and never the coordinator's own `work.*` tools.
             if let Some(envelope) = &parent.envelope {
