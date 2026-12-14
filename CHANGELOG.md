@@ -30,6 +30,7 @@ For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a 
 - The names of the steps of a flow are no longer cut in a narrow column: there the current step is named under the numbers.
 - `workspace.search` looks in one file when its path names one, instead of refusing it.
 - A screen index that names files other than `.html` pages is told so, and where the screens are linked, instead of only that no requirement has a screen.
+- A plan under review no longer shows tasks as done because of the notes the coordinator kept during the design.
 
 ## [0.25.0] - 2026-12-13
 
