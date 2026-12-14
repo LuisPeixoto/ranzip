@@ -5,6 +5,7 @@ import { useLocale } from "./i18n/index.ts";
 import { workItems } from "./inbox.ts";
 import { asAllowance, asEnvelope } from "./plan.ts";
 import {
+  waitingReason,
   activityLook,
   crewRows,
   designStep,
@@ -63,6 +64,14 @@ const row = (over: Partial<WorkRow> = {}): WorkRow => ({
   handed_over: false,
   files_changed: 0,
   ...over,
+});
+
+test("why a work waits is what it says now, and a failure only when the last round was the one that failed", () => {
+  const old = [{ failure: "Stopped by a person." }, { failure: null }];
+  assert.deepEqual(waitingReason({ note: "A change to the plan waits for your approval.", rounds: old }), ["A change to the plan waits for your approval."]);
+  assert.deepEqual(waitingReason({ note: "3 rounds in a row failed.", rounds: [{ failure: "No model answered." }] }), ["3 rounds in a row failed.", "No model answered."]);
+  assert.deepEqual(waitingReason({ note: "No model answered.", rounds: [{ failure: "No model answered." }] }), ["No model answered."]);
+  assert.deepEqual(waitingReason({ note: null, rounds: [] }), []);
 });
 
 test("every state is a word, a tone and whether something is going on, so colour is never alone", () => {
