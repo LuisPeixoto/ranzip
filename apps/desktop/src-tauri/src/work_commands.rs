@@ -200,8 +200,34 @@ pub async fn work_start_build(state: State<'_, AppState>, id: String, hash: Stri
 
 /// The person asks for a change to the requirements, screens or plan. The team changes them and the person reviews them again.
 #[tauri::command]
-pub async fn work_revise(state: State<'_, AppState>, id: String, request: String) -> Result<WorkRow, UiError> {
-    control(&state, &id, async |work, id| work.revise(id, &request, PERSON).await).await
+pub async fn work_revise(
+    state: State<'_, AppState>,
+    id: String,
+    request: String,
+    plan_only: bool,
+) -> Result<WorkRow, UiError> {
+    control(&state, &id, async |work, id| {
+        if plan_only { work.revise_plan(id, &request, PERSON).await } else { work.revise(id, &request, PERSON).await }
+    })
+    .await
+}
+
+/// The person asks for a change to what is being built (ADR-0112). The architects plan it; only the tasks it touches wait.
+#[tauri::command]
+pub async fn work_replan(state: State<'_, AppState>, id: String, request: String) -> Result<WorkRow, UiError> {
+    control(&state, &id, async |work, id| work.replan(id, &request, PERSON, false).await).await
+}
+
+/// The person approves the change they read, under its hash.
+#[tauri::command]
+pub async fn work_replan_approve(state: State<'_, AppState>, id: String, hash: String) -> Result<WorkRow, UiError> {
+    control(&state, &id, async |work, id| work.approve_replan(id, &hash, PERSON, false).await).await
+}
+
+/// The person drops the change: the plan stays as it was.
+#[tauri::command]
+pub async fn work_replan_drop(state: State<'_, AppState>, id: String) -> Result<WorkRow, UiError> {
+    control(&state, &id, async |work, id| work.drop_replan(id, PERSON, false).await).await
 }
 
 /// Delete the copy of the repository and what a build made there. The record stays.
