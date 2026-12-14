@@ -190,6 +190,19 @@ fn is_refused_input(problem: &str) -> bool {
         && [400, 401, 403, 409, 422].iter().any(|status| problem.ends_with(&format!(" returned {status}")))
 }
 
+/// Take from what was refused what a walk with no expected words cannot let pass: 401, 403 and 409 are how a sign-in or a permission
+/// that does not work answers too, and only the words the person should then see tell the two apart.
+fn unexplained_refusals(refused: &mut Vec<String>, expect: &[String]) -> Vec<String> {
+    if !expect.is_empty() {
+        return Vec::new();
+    }
+    let (held, said): (Vec<_>, Vec<_>) = std::mem::take(refused)
+        .into_iter()
+        .partition(|p| [401, 403, 409].iter().any(|status| p.ends_with(&format!(" returned {status}"))));
+    *refused = said;
+    held
+}
+
 /// Do the steps on the page `start` shows, one after the other, until one cannot be done.
 async fn take_steps(browser: &Browser, start: &PageReport, steps: &[ProofStep]) -> Result<Walked, String> {
     let mut walked = Walked::default();
@@ -245,6 +258,7 @@ async fn walk(
     let mut walked = take_steps(browser, &report, steps).await?;
     problems.append(&mut walked.problems);
     problems.extend(walked.stopped.take());
+    problems.extend(unexplained_refusals(&mut walked.refused_input, expect));
     refused.append(&mut walked.blocked);
     said.append(&mut walked.said);
     said.append(&mut walked.refused_input);
@@ -385,6 +399,19 @@ mod tests {
         ] {
             assert!(!is_refused_input(problem), "{problem}");
         }
+    }
+
+    #[test]
+    fn a_walk_that_expects_no_words_holds_a_refused_sign_in_against_the_system() {
+        let refused = || {
+            vec!["/api/a returned 400".to_string(), "/api/b returned 401".to_string(), "/c returned 403".to_string()]
+        };
+        let mut said = refused();
+        assert_eq!(unexplained_refusals(&mut said, &[]), ["/api/b returned 401", "/c returned 403"]);
+        assert_eq!(said, ["/api/a returned 400"], "a refused input is said all the same, as before");
+        let mut said = refused();
+        assert!(unexplained_refusals(&mut said, &["Wrong password".to_string()]).is_empty());
+        assert_eq!(said.len(), 3);
     }
 
     #[test]
