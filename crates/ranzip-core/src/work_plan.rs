@@ -222,13 +222,13 @@ impl Work {
         Ok((diff, false))
     }
 
-    /// The tasks of the plan that are built.
     /// The tasks of the plan that are built, as the plan has them.
     pub fn built_tasks(&self) -> Vec<crate::architecture::PlanTask> {
         let done = self.done_tasks();
         self.task_plan.iter().flat_map(|p| &p.tasks).filter(|t| done.contains(&t.id)).cloned().collect()
     }
 
+    /// The ids of the tasks of the plan that are built.
     fn done_tasks(&self) -> BTreeSet<String> {
         let done = self.task_activities().iter().filter(|a| a.status == ActivityStatus::Done);
         done.map(|a| format!("T{}", a.id)).collect()
