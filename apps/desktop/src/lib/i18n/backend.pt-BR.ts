@@ -1347,6 +1347,7 @@ export const ptBRBackend = {
   "said.thePlanHoldsSomethingThat_2b1326": "O plano contém algo que parece um segredo. Segredos nunca ficam guardados em um plano: conecte o serviço em Integrações.",
   "said.thePlanHoldsSomethingThat_8d678d": "O plano contém algo que parece um segredo. Nunca coloque chaves ou senhas em um plano: adicione uma etapa needs_you para que a pessoa as informe.",
   "said.thePlanIsLargerThan_2f0484": "O plano é maior que {a1} KB.",
+  "said.thePlanIsNotBuilt_abd307": "O plano ainda não foi construído: {a1} não concluídas. Delegue-as aos donos com plan_task e depois entregue.",
   "said.thePlanIsWrittenBy_c4f660": "O plano é escrito pelos arquitetos, antes da construção.",
   "said.thePlanSaysTheSame_107e26": "O plano diz o mesmo de antes: mude as tarefas ou os contratos de que o pedido trata.",
   "said.thePlanWasStopped_abf647": "O plano foi interrompido.",

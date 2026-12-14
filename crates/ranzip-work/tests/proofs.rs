@@ -70,23 +70,25 @@ async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criter
         eprintln!("skipped: this system cannot confine a command, so commands ask and are no proof (ADR-0104)");
         return;
     }
-    let mut turns = designed(vec![]);
+    let mut turns = designed(build_the_plan(
+        ("src/store.rs", "pub fn store() {}\n"),
+        ("src/rooms.rs", "pub fn rooms() -> u32 { 2 }\n"),
+    ));
     turns.extend([
-        write("src/rooms.rs", "pub fn rooms() -> u32 { 2 }\n"),
         Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
         // No proof at all.
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         // A proof that does not hold: the folder is not there.
         prove(&["R1.1", "R1.2"], &["no-such-folder"]),
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         // A proof that holds for two criteria, and the third has none.
         prove(&["R1.1", "R1.2"], &["docs"]),
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         // The criteria the requirements do not have are refused, and a program that proves nothing is too.
         Turn::call("work.prove", json!({"criteria": ["R9.9"], "command": {"program": "ls", "args": ["docs"]}})),
         Turn::call("work.prove", json!({"criteria": ["R2.1"], "command": {"program": "echo", "args": ["ok"]}})),
         prove(&["R2.1"], &["docs"]),
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         Turn::Say("Handed over.".into()),
     ]);
     let w = world_design(turns).await;
@@ -180,17 +182,20 @@ async fn a_broken_interface_stops_the_hand_over_and_the_fixed_one_goes_through()
     let broken =
         server("<!doctype html><title>Rooms</title><h1>Rooms</h1><script>throw new Error('rooms are broken')</script>");
     let fixed = server("<!doctype html><title>Rooms</title><h1>Rooms</h1><button>Book</button>");
-    let w = world_design(designed(vec![
-        write("src/server.js", &broken),
+    let mut build = build_the_plan(("src/store.js", "// bookings\n"), ("src/server.js", &broken));
+    build.extend([
         Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
         walk("Rooms"),
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
+        // The fix is asked of the task's owner: the run at the top writes no file of the product.
+        Turn::call("agents.delegate", json!({"tasks": [{"agent": "coder", "task": "Fix it.", "plan_task": "T2"}]})),
         write("src/server.js", &fixed),
+        Turn::Say("Fixed.".into()),
         walk("Rooms"),
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         Turn::Say("Handed over.".into()),
-    ]))
-    .await;
+    ]);
+    let w = world_design(designed(build)).await;
     let mut asked = request_without_screens(&w);
     asked.envelope.access.push(ranzip_core::BROWSER_ACCESS.into());
     let work = w.service.create(asked).await.unwrap();

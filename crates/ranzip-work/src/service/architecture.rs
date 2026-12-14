@@ -5,9 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use ranzip_core::architecture::CHIEF_ARCHITECT;
+use ranzip_core::repository::ToolCallRecord;
 use ranzip_core::{
-    AgentSlug, Result, TaskPlan, TaskSize, ToolCallStatus, Work, WorkEventKind, WorkFilter, WorkId, WorkStage,
-    WorkStatus,
+    AgentSlug, ExecutionState, PlanTask, Result, TaskPlan, TaskSize, ToolCallStatus, Work, WorkEventKind, WorkFilter,
+    WorkId, WorkStage, WorkStatus,
 };
 
 use super::WorkService;
@@ -114,6 +115,67 @@ impl WorkService {
             limits.insert(name.clone(), size);
         }
         Ok(limits)
+    }
+
+    /// Of the tasks `reported` as newly done, those a run of their owner did: it was asked for that task since the plan last
+    /// touched it, ended well, and left its work in the copy.
+    pub(crate) async fn built_by_owners(
+        &self,
+        work: &Work,
+        reported: &[ranzip_core::Activity],
+    ) -> Result<BTreeSet<String>> {
+        let mut built = BTreeSet::new();
+        let Some(plan) = work.task_plan.as_ref().filter(|_| work.stage == ranzip_core::WorkStage::Building) else {
+            return Ok(built);
+        };
+        let finishes = |id: &str| {
+            let number = ranzip_core::architecture::task_number(id);
+            let is = |a: &ranzip_core::Activity, done: bool| {
+                Some(a.id) == number && (a.status == ranzip_core::ActivityStatus::Done) == done
+            };
+            reported.iter().any(|a| is(a, true)) && !work.activities.iter().any(|a| is(a, true))
+        };
+        let mut wanted: Vec<&PlanTask> = plan.tasks.iter().filter(|t| finishes(&t.id)).collect();
+        for round in work.rounds.iter().rev() {
+            if wanted.is_empty() {
+                break;
+            }
+            let Some(execution) = round.execution else { continue };
+            for run in self.engine.tree(&self.tenant, execution).await? {
+                let Some(id) = run.request.metadata.get(ranzip_core::delegation::meta::PLAN_TASK) else { continue };
+                let Some(at) = wanted.iter().position(|t| &t.id == id) else { continue };
+                let task = wanted[at];
+                let owner = run.agent.as_ref().is_some_and(|a| a.slug.to_string() == task.owner);
+                if !owner || run.state != ExecutionState::Completed || run.created_at < work.task_since(id) {
+                    continue;
+                }
+                let calls = self.engine.detail(&self.tenant, run.id).await?.tool_calls;
+                if self.left_its_work(work, task, &calls) {
+                    built.insert(wanted.swap_remove(at).id.clone());
+                }
+            }
+        }
+        Ok(built)
+    }
+
+    /// Whether a run that ended well did its task, and did not only say what it would do. An owner that may change files wrote
+    /// one, or every file the task names is there already; a task that names none is shown by a command that ran.
+    fn left_its_work(&self, work: &Work, task: &PlanTask, calls: &[ToolCallRecord]) -> bool {
+        let access = work.envelope.crew.get(&task.owner).unwrap_or(&work.envelope.access);
+        let ran = |tools: &[&str]| {
+            calls.iter().any(|c| c.status == ToolCallStatus::Succeeded && tools.contains(&c.tool.as_str()))
+        };
+        if !access.iter().any(|a| a.starts_with("write:")) || ran(&["workspace.write", "workspace.edit"]) {
+            return true;
+        }
+        if task.files.is_empty() {
+            return ran(&["exec.run"]);
+        }
+        let root = self.workspace_dir(work);
+        task.files.iter().all(|file| {
+            let inside = Path::new(file).components().all(|c| matches!(c, Component::Normal(_)));
+            inside && std::fs::symlink_metadata(root.join(file)).is_ok_and(|m| m.file_type().is_file())
+        })
     }
 
     /// Who ran in the rounds of a work and which files each read, from the record of the runs.

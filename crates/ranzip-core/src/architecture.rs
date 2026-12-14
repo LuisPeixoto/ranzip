@@ -135,6 +135,10 @@ pub struct TaskPlan {
     /// The project task made for each task of the plan, once the build started. Not part of what is reviewed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub board: BTreeMap<String, String>,
+    /// When a change approved after Start last touched a task: what ran before does not count as having done it. Not part of
+    /// what is reviewed.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub since: BTreeMap<String, Timestamp>,
 }
 
 impl TaskPlan {
@@ -689,7 +693,7 @@ mod tests {
         TaskPlan {
             tasks,
             contracts: contracts.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
-            board: BTreeMap::new(),
+            ..Default::default()
         }
     }
 

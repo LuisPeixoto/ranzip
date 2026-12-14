@@ -1060,6 +1060,9 @@ impl WorkService {
         let mut metadata = std::collections::BTreeMap::new();
         metadata.insert(coordinator::LABEL.to_string(), work.id.to_string());
         metadata.insert("work_round".to_string(), number.to_string());
+        if work.stage == ranzip_core::WorkStage::Building && work.task_plan.is_some() {
+            metadata.insert(ranzip_core::delegation::meta::OWN_WRITES.to_string(), "docs/".to_string());
+        }
         // The structure tells the planner which class each agent of this work works with.
         if let Some(structure) = &work.structure {
             metadata.insert(ranzip_core::delegation::meta::STRUCTURE.to_string(), structure.encode_lines());
@@ -2196,7 +2199,8 @@ impl WorkService {
     pub async fn record_activities(&self, id: WorkId, activities: Vec<Activity>) -> Result<usize> {
         let now = self.now();
         let count = activities.len();
-        self.update(id, |w| w.report_progress(activities.clone(), now)).await?;
+        let built = self.built_by_owners(&self.get(id).await?, &activities).await?;
+        self.update(id, |w| w.report_progress(activities.clone(), &built, now)).await?;
         self.note(id, WorkEventKind::Activities, &format!("{count} activities.")).await;
         self.sync_board(id).await;
         Ok(count)
@@ -2325,6 +2329,13 @@ impl WorkService {
         self.proof_gate(id).await?;
         self.review_gate(id).await?;
         let evidence = self.evidence(&work, execution, call_ids).await?;
+        let unbuilt = work.unbuilt_tasks();
+        if !unbuilt.is_empty() {
+            return Err(Error::InvalidInput(format!(
+                "The plan is not built yet: {} not done. Delegate them to their owners with plan_task, then hand over.",
+                unbuilt.join(", ")
+            )));
+        }
         let now = self.now();
         let deliverable = WorkDeliverable {
             summary: summary.to_string(),

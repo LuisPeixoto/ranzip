@@ -8,6 +8,7 @@
 //! outside the computer, an agent's own list of what it always asks, a worker's list, an explicit rule, a level that only suggests, and
 //! every denial stay as they were.
 
+use ranzip_core::delegation::meta;
 use ranzip_core::{
     AgentPermissions, Autonomy, AutonomyLevel, Execution, Failure, Grants, LimitKind, Permission, PermissionLevel,
     PermissionMode, PolicyDecision, PolicyEngine, PolicyRequest, ToolSpec, lists_tool,
@@ -256,6 +257,20 @@ impl<'a> Call<'a> {
     }
 }
 
+/// Whether a call changes a file outside the folder the run at the top of a planned build keeps for itself (ADR-0111). Children
+/// are not held by it: they write as their own access allows.
+fn leaves_its_folder(request: &PolicyRequest<'_>) -> bool {
+    let execution = request.execution;
+    let Some(folder) = execution.request.metadata.get(meta::OWN_WRITES) else { return false };
+    if execution.depth > 0 || !matches!(request.tool.id.as_str(), "workspace.write" | "workspace.edit") {
+        return false;
+    }
+    let path = request.arguments.get("path").and_then(|p| p.as_str()).unwrap_or_default();
+    let mut parts = path.split('/').filter(|part| !part.is_empty() && *part != ".");
+    let inside = parts.next() == Some(folder.trim_end_matches('/')) && parts.clone().next().is_some();
+    !inside || parts.any(|part| part == "..")
+}
+
 impl PolicyEngine for DefaultPolicy {
     fn standing_denial(&self, tool: &ToolSpec, grants: &Grants) -> Option<String> {
         let required = tool.all_required_permissions();
@@ -332,6 +347,12 @@ impl PolicyEngine for DefaultPolicy {
             (!any.iter().any(|p| named.allows(p)))
                 .then(|| "the outbox of this work does not name where it goes.".to_string())
         });
+        if standing.is_none() && leaves_its_folder(request) {
+            return deny(ranzip_core::refusal(
+                "This piece of work builds a plan, so you change only docs/: the product is written by the tasks of the plan",
+                "delegate the change with plan_task to the owner of its task.",
+            ));
+        }
         if let Some(reason) = standing {
             return if contained.is_some() {
                 deny(ranzip_core::refusal(
@@ -537,6 +558,30 @@ mod tests {
         let PolicyDecision::Deny { reason } = decision else { panic!("expected a denial") };
         assert!(reason.contains("use_tool files.read"), "{reason}");
         assert!(reason.contains("read workspace:docs/a.txt"), "{reason}");
+    }
+
+    #[test]
+    fn the_run_at_the_top_of_a_planned_build_writes_only_the_folder_it_keeps() {
+        let mut top = execution(full_grants().with(Permission::new(Action::UseTool, "workspace.*")));
+        top.request.metadata.insert(meta::OWN_WRITES.to_string(), "docs/".to_string());
+        let mut spec = ToolSpec::new("workspace.write", "Write", "writes", json!({"type": "object"}));
+        spec.annotations = ToolAnnotations::safe_read();
+        let asked = |execution: &Execution, path: &str| {
+            let arguments = json!({ "path": path });
+            let request = PolicyRequest { execution, tool: &spec, arguments: &arguments };
+            DefaultPolicy::default().evaluate_tool_call(&request)
+        };
+        for kept in ["docs/plan.md", "./docs/notes/a.md", "docs//a.md"] {
+            assert_eq!(asked(&top, kept), PolicyDecision::Allow, "{kept}");
+        }
+        for other in ["server.js", "docs", "docsx/a", "docs/../server.js", "DOCS/../src/a", ""] {
+            let PolicyDecision::Deny { reason } = asked(&top, other) else { panic!("{other} was allowed") };
+            assert!(reason.contains("plan_task"), "{reason}");
+        }
+        // A run it asked writes as its own access allows.
+        let mut asked_run = top.clone();
+        asked_run.depth = 1;
+        assert_eq!(asked(&asked_run, "server.js"), PolicyDecision::Allow);
     }
 
     #[test]
