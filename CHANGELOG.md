@@ -26,6 +26,8 @@ For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a 
 ### Fixed
 
 - The steps of a plan that start or change work no longer need more stack than the desktop app's threads have in a debug build.
+- The work screen says why a piece of work waits now, instead of the failure of an older round, and says it once before the build.
+- The names of the steps of a flow are no longer cut in a narrow column: there the current step is named under the numbers.
 
 ## [0.25.0] - 2026-12-13
 
