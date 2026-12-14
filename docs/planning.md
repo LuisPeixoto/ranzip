@@ -61,9 +61,10 @@ ranzip work replan-drop 01JX…                      # leave the plan as it was
 ```
 
 The same is on the work screen (**Plan**), and the assistant can propose it as a step you approve. The architects plan the change without running
-anything. Only the tasks it touches wait; the others go on. You see what changes, its size and cost and what the work has left, and nothing of it
-is built until you approve it. A task already done is never changed: a change that needs one adds a task. While a change waits, the work is not
-handed over.
+anything. Only the tasks it touches wait; the others go on. You see the contracts and decisions as they were and as they will be, the tasks, the
+size and cost and what the work has left, and nothing of it is built until you approve it. A task already done is never changed: a change that
+needs one adds a task, and a contract a done task built changes when that new task builds the change. While a change waits, the work is not handed
+over. A paused work stays paused; continue it for the change to be planned or built.
 
 These commands need you at a terminal. MCP clients can read the tasks of a work and cannot ask for, approve or drop a change.
 
