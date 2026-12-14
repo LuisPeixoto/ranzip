@@ -331,6 +331,12 @@ async fn a_screen_that_shows_a_state_is_reached_by_using_the_page_before_it_is_c
     let lost = [ProofStep { action: "click".into(), label: Some("Nowhere".into()), value: None }];
     let failed = run_screen(&rig.config, &rig.root, &app(), "/", None, &lost, approved).await.unwrap();
     assert!(!failed.passed && failed.detail.contains("Nowhere"), "{}", failed.detail);
+    // Seen in a real run: a person had accepted the screen, and a step that no longer fitted still held the hand-over as broken.
+    assert!(
+        !failed.detail.contains("; BROKEN: "),
+        "a step that cannot be done is not a broken page: {}",
+        failed.detail
+    );
 }
 
 /// Seen in a real run: the proof that submits an empty form got the answer it should (400) and was called broken.
