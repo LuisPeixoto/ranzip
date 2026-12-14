@@ -25,6 +25,8 @@ use serde_json::{Value, json};
 use crate::shape;
 use crate::tools::{Platform, clean};
 
+mod work;
+
 /// The most bytes of why a step failed.
 const WHY: usize = 600;
 /// How often a write is tried again when the plan was written meanwhile.
@@ -263,7 +265,7 @@ impl Executor {
             if plan.steps[index].status == StepStatus::Waiting {
                 return Ok(plan);
             }
-            if let Err(error) = self.advance(&plan, index).await {
+            if let Err(error) = Box::pin(self.advance(&plan, index)).await {
                 // Stopped or replaced while this was being done: that is how it ends, unless a result is still unwritten.
                 let latest = self.plan(id).await?;
                 let unwritten = latest.steps.iter().any(|s| s.status == StepStatus::Applying);
@@ -309,7 +311,19 @@ impl Executor {
             return Ok(());
         }
         let started = self.change(plan.id, |p, now| p.begin_step(index, &found, now)).await?;
-        let outcome = self.perform(&started, index, &operation).await.map_err(|why| clean(&why, WHY));
+        // The steps on pieces of work have their own way: a `match` keeps room on the stack for every arm, and theirs are large,
+        // more together than the desktop's threads have.
+        let outcome = match &operation {
+            Operation::DesignWork { .. } => Box::pin(self.design_work(&started, index, &operation)).await,
+            Operation::StartWork { .. }
+            | Operation::ContinueWork { .. }
+            | Operation::ExtendWork { .. }
+            | Operation::StopWork { .. }
+            | Operation::ReplanWork { .. }
+            | Operation::ReviseWork { .. } => Box::pin(self.perform_on_work(&started, index, &operation)).await,
+            _ => Box::pin(self.perform(&started, index, &operation)).await,
+        }
+        .map_err(|why| clean(&why, WHY));
         self.change(plan.id, |p, now| p.finish_step(index, outcome.clone(), now)).await?;
         Ok(())
     }
@@ -348,7 +362,7 @@ impl Executor {
         // Oldest first, as they were proposed.
         for plan in left.into_iter().rev() {
             let read = plan.revision;
-            match self.apply(plan.id).await {
+            match Box::pin(self.apply(plan.id)).await {
                 Ok(plan) if plan.revision == read => {}
                 Ok(plan) => recovery.plans.push(plan),
                 Err(error) => recovery.failed.push((plan.id, said(error))),
@@ -530,6 +544,13 @@ impl Executor {
                 .await
                 .ok()
                 .filter(|w| w.revisions.iter().any(|r| r.at >= since && r.request == request.trim()))
+                .map(|_| Some(work.to_string())),
+            Operation::ReplanWork { work, request } => platform
+                .work
+                .get(*work)
+                .await
+                .ok()
+                .filter(|w| w.replan.as_ref().is_some_and(|r| r.at >= since && r.request == request.trim()))
                 .map(|_| Some(work.to_string())),
             Operation::StopWork { work } => platform
                 .work
@@ -823,118 +844,13 @@ impl Executor {
                 let run = self.flows.start(StartRequest::manual(id, payload(input))).await.map_err(said)?;
                 made(&run.id)
             }
-            Operation::DesignWork {
-                brief,
-                title,
-                goal,
-                criteria,
-                kind,
-                repository,
-                new_repository,
-                sources,
-                envelope,
-                structure,
-                allowance,
-            } => {
-                if let Some(allowance) = allowance {
-                    platform.work.save_allowance_if_none(allowance).await.map_err(said)?;
-                }
-                // The agents of the design (the writers and the architects its size calls for), and the ready-made agents the build
-                // names, are installed now when the person does not have them, and said on the card. An archived one is refused:
-                // bringing it back is the person's choice.
-                let architects = ranzip_core::architects_for(&brief.cleaned());
-                let design = ranzip_core::design::design_agents(&architects);
-                for agent in design.into_iter().chain(envelope.agents.iter().cloned()) {
-                    let slug = AgentSlug::new(&agent).map_err(said)?;
-                    match self.agent_card(&slug).await.map_err(said)? {
-                        Some(false) => {}
-                        Some(true) => {
-                            return Err(format!(
-                                "the agent {agent} is archived: bring it back in Agents, then approve again."
-                            ));
-                        }
-                        None if ranzip_agents::starters::get(&agent).is_some() => {
-                            hub.add_template_new(&agent, None, &note).await.map_err(said)?;
-                        }
-                        None => return Err(format!("there is no agent called {agent}.")),
-                    }
-                }
-                let sources = self.attachments(&plan.conversation, sources).await?;
-                let work = platform
-                    .work
-                    .create(ranzip_work::CreateWork {
-                        title: title.clone(),
-                        goal: goal.clone(),
-                        criteria: criteria.clone(),
-                        kind: *kind,
-                        conversation: Some(plan.conversation.clone()),
-                        plan: Some(plan.id),
-                        envelope: envelope.clone(),
-                        approved_by: by,
-                        repository: repository.as_ref().map(std::path::PathBuf::from),
-                        structure: structure.clone(),
-                        design: Some(ranzip_work::DesignStart {
-                            brief: brief.cleaned(),
-                            sources,
-                            new_repository: *new_repository,
-                            project: None,
-                        }),
-                    })
-                    .await
-                    .map_err(said)?;
-                platform.work.start_round(work.id).await.map_err(said)?;
-                made(&work.id)
-            }
-            Operation::StartWork {
-                title, goal, criteria, kind, repository, envelope, structure, allowance, ..
-            } => {
-                // The approval of the plan covered the ceiling it carried: it is saved now, before the work is held to it.
-                if let Some(allowance) = allowance {
-                    platform.work.save_allowance_if_none(allowance).await.map_err(said)?;
-                }
-                let work = platform
-                    .work
-                    .create(ranzip_work::CreateWork {
-                        title: title.clone(),
-                        goal: goal.clone(),
-                        criteria: criteria.clone(),
-                        kind: *kind,
-                        conversation: Some(plan.conversation.clone()),
-                        plan: Some(plan.id),
-                        envelope: envelope.clone(),
-                        approved_by: by,
-                        repository: repository.as_ref().map(std::path::PathBuf::from),
-                        structure: structure.clone(),
-                        design: None,
-                    })
-                    .await
-                    .map_err(said)?;
-                platform.work.start_round(work.id).await.map_err(said)?;
-                made(&work.id)
-            }
-            Operation::ContinueWork { work } => {
-                platform.work.resume(*work).await.map_err(said)?;
-                made(work)
-            }
-            Operation::ExtendWork { work, envelope } => {
-                platform.work.extend(*work, envelope.clone(), &by).await.map_err(said)?;
-                made(work)
-            }
-            Operation::StopWork { work } => {
-                platform.work.stop(*work).await.map_err(said)?;
-                made(work)
-            }
-            Operation::ReviseWork { work, request, envelope } => {
-                // The envelope is checked before anything changes, so a refused one does not leave a request recorded without it.
-                if let Some(envelope) = envelope {
-                    platform.work.check_build(envelope).map_err(said)?;
-                }
-                platform.work.revise(*work, request, &by).await.map_err(said)?;
-                if let Some(envelope) = envelope {
-                    platform.work.revise_build(*work, envelope, &by).await.map_err(said)?;
-                }
-                made(work)
-            }
+            Operation::DesignWork { .. }
+            | Operation::StartWork { .. }
+            | Operation::ContinueWork { .. }
+            | Operation::ExtendWork { .. }
+            | Operation::StopWork { .. }
+            | Operation::ReplanWork { .. }
+            | Operation::ReviseWork { .. } => Err("That step is about a piece of work.".to_string()),
             Operation::NeedsYou { .. } => Err("Only you can do this step.".to_string()),
         }
     }

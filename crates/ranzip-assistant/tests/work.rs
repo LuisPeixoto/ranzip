@@ -135,6 +135,14 @@ async fn a_step_that_names_what_does_not_exist_or_cannot_be_done_is_refused_befo
     for op in ["continue_work", "stop_work"] {
         assert!(propose(&w, &[json!({"op": op, "work": missing})]).await.unwrap_err().contains("no piece of work"));
     }
+    for op in ["replan_work", "revise_work"] {
+        let step = json!({"op": op, "work": missing, "request": "Add a filter."});
+        assert!(propose(&w, &[step]).await.unwrap_err().contains("no piece of work"), "{op}");
+    }
+    assert!(
+        propose(&w, &[json!({"op": "replan_work", "work": missing, "request": "x".repeat(9_000)})]).await.is_err(),
+        "a change is said in a bounded number of words"
+    );
     assert!(propose(&w, &[json!({"op": "extend_work", "work": missing, "envelope": envelope()})]).await.is_err());
     assert!(w.platform.work.list(&Default::default()).await.unwrap().is_empty(), "nothing was started");
 }
