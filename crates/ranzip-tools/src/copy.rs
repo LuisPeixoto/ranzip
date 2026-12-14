@@ -413,12 +413,15 @@ pub async fn patch(
 
 /// Put the work's branch in the original repository as a new branch of the same name, and say the commit it is at. `expected_tip` is
 /// the commit that was reviewed: if the branch has moved since, nothing is delivered. The original's own files, branches and settings
-/// are not changed: a branch that is already there is never replaced, and what is checked out stays.
+/// are not changed, and what is checked out stays. A branch that is already there is replaced only when it is still at
+/// `delivered_before`, the commit an earlier delivery put there, the new commit comes after it and no working tree has it checked
+/// out: it is moved forward, and nothing on it is lost.
 pub async fn deliver(
     source: &Path,
     dir: &Path,
     branch: &str,
     expected_tip: &str,
+    delivered_before: Option<&str>,
     cancel: &CancellationToken,
 ) -> Result<String, ToolError> {
     plain_name("branch", branch)?;
@@ -438,11 +441,28 @@ pub async fn deliver(
         ));
     }
     let original = Repo::open(Some(source), cancel).await?;
-    if original.run(["show-ref", "--verify", "--quiet", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?.ok {
-        return Err(failed(format!(
+    let taken = || {
+        failed(format!(
             "The repository already has a branch called {branch}. Give the work another name, or remove that branch."
-        )));
-    }
+        ))
+    };
+    let there = original.run(["rev-parse", "--verify", "-q", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
+    let onward = if there.ok {
+        let at = there.stdout.trim();
+        if delivered_before != Some(at) || at == tip {
+            return Err(taken());
+        }
+        // A working tree that cannot be listed is taken as one that has it.
+        let trees = original.run(["worktree", "list", "--porcelain"], None, cancel, LOCAL_TIMEOUT).await?;
+        if !trees.ok || trees.stdout.lines().any(|line| line.strip_prefix("branch ") == Some(own.as_str())) {
+            return Err(failed(format!(
+                "The branch {branch} is checked out in your repository. Switch to another branch first, then deliver again."
+            )));
+        }
+        Some(at.to_string())
+    } else {
+        None
+    };
     let from = text(&std::fs::canonicalize(dir).map_err(|e| failed(format!("The copy cannot be used: {e}")))?)?;
     // Fetched into a ref of Ranzip's own with every object checked, then made the branch only if there is none: two things that would
     // meet in between (the person making the same branch) cannot be overwritten.
@@ -478,10 +498,17 @@ pub async fn deliver(
         if got.stdout.trim() != tip {
             return Err(failed("The branch that arrived is not the one of the copy."));
         }
-        let none = "0".repeat(tip.len());
-        let made = original
-            .run(["update-ref", own.as_str(), tip.as_str(), none.as_str()], None, cancel, LOCAL_TIMEOUT)
-            .await?;
+        if let Some(old) = &onward {
+            let after =
+                original.run(["merge-base", "--is-ancestor", old.as_str(), tip.as_str()], None, cancel, LOCAL_TIMEOUT);
+            if !after.await?.ok {
+                return Err(taken());
+            }
+        }
+        // The commit the branch must still be at, or none at all: if it moved since it was looked at, git refuses.
+        let was = onward.clone().unwrap_or_else(|| "0".repeat(tip.len()));
+        let made =
+            original.run(["update-ref", own.as_str(), tip.as_str(), was.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
         if made.ok {
             Ok(())
         } else {

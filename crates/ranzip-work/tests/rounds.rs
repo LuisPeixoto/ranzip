@@ -79,7 +79,9 @@ async fn a_piece_of_work_is_done_in_a_round_and_its_proof_is_read_from_the_recor
     assert_eq!(git(&w.original, &["rev-parse", &space.branch]), tip);
     assert_eq!(git(&w.original, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
     assert!(!w.original.join("src/two.rs").exists(), "the person's files are as they were");
-    assert!(w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_some());
+    let kept = w.service.get(work.id).await.unwrap();
+    assert!(kept.deliverable.unwrap().delivered_at.is_some());
+    assert_eq!(kept.delivered.as_deref(), Some(tip.as_str()), "what a later hand-over may move on from");
     assert!(w.service.deliver_branch(work.id).await.is_err(), "not twice");
 }
 
@@ -118,7 +120,8 @@ async fn a_delivery_is_taken_back_by_a_person_only_while_the_branch_is_what_was_
     let branch = w.service.undo_delivery(work.id, "Luis").await.unwrap();
     assert_eq!(branch, space.branch);
     assert_eq!(git(&w.original, &["branch", "--format=%(refname:short)"]), "main");
-    assert!(w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_none());
+    let back = w.service.get(work.id).await.unwrap();
+    assert!(back.deliverable.unwrap().delivered_at.is_none() && back.delivered.is_none());
     let again = w.service.deliver_branch(work.id).await.unwrap();
     assert_eq!(again, tip);
     // The person removed the branch by hand: taking it back is still answered, and the record stops saying "delivered".

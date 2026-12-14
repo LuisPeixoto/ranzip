@@ -133,7 +133,7 @@ async fn a_repository_with_no_commit_starts_the_copy_from_an_empty_commit_of_its
     let tip = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().expect("something changed");
     let changes = summary(&copy.dir, &copy.base, &copy.branch, &token()).await.unwrap();
     assert_eq!(changes.total_files, 1);
-    let delivered = deliver(&empty, &copy.dir, &copy.branch, &tip, &token()).await.unwrap();
+    let delivered = deliver(&empty, &copy.dir, &copy.branch, &tip, None, &token()).await.unwrap();
     assert_eq!(delivered, tip);
     assert_eq!(git(&empty, &["rev-parse", "refs/heads/ranzip/work-new-1"]), tip);
     // A folder that is not a repository at all is still refused.
@@ -203,7 +203,7 @@ async fn the_branch_is_put_in_the_original_only_when_asked_and_never_over_one_th
     let tip = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
     write(&rig.original.join("README.md"), "# edited by the person meanwhile\n");
     let before_head = git(&rig.original, &["rev-parse", "HEAD"]);
-    let delivered = deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, &token()).await.unwrap();
+    let delivered = deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, None, &token()).await.unwrap();
     assert_eq!(delivered, tip);
     assert_eq!(git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]), tip);
     // What the person had checked out and edited is exactly as it was.
@@ -215,15 +215,58 @@ async fn the_branch_is_put_in_the_original_only_when_asked_and_never_over_one_th
     write(&copy.dir.join("src/lib.rs"), "changed again\n");
     let second = checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().unwrap();
     let again =
-        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &second, &token()).await.unwrap_err().to_string();
+        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &second, None, &token()).await.unwrap_err().to_string();
     assert!(again.contains("already has a branch"), "{again}");
     assert_eq!(git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]), tip);
-    assert!(deliver(&rig.original, &copy.dir, "ranzip/no-such-branch", &tip, &token()).await.is_err());
+    assert!(deliver(&rig.original, &copy.dir, "ranzip/no-such-branch", &tip, None, &token()).await.is_err());
     assert_eq!(
         git(&rig.original, &["for-each-ref", "refs/ranzip"]),
         "",
         "Ranzip leaves no ref of its own in the original"
     );
+}
+
+#[tokio::test]
+async fn a_change_after_a_delivery_moves_the_delivered_branch_forward_and_nothing_else() {
+    let rig = rig();
+    let copy = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-demo-1", &token()).await.unwrap();
+    let branch = "ranzip/work-demo-1";
+    write(&copy.dir.join("src/lib.rs"), "changed\n");
+    let first = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
+    deliver(&rig.original, &copy.dir, branch, &first, None, &token()).await.unwrap();
+    let twice =
+        deliver(&rig.original, &copy.dir, branch, &first, Some(&first), &token()).await.unwrap_err().to_string();
+    assert!(twice.contains("already has a branch"), "nothing new to move on to: {twice}");
+    write(&copy.dir.join("src/lib.rs"), "changed again\n");
+    let second = checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().unwrap();
+    let at = || git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]);
+    let refused = |before: Option<String>| {
+        let (original, dir, second) = (rig.original.clone(), copy.dir.clone(), second.clone());
+        async move { deliver(&original, &dir, branch, &second, before.as_deref(), &token()).await.unwrap_err().to_string() }
+    };
+    // Checked out, here or in another working tree, it is the person's to leave.
+    git(&rig.original, &["checkout", "--quiet", branch]);
+    let on = refused(Some(first.clone())).await;
+    assert!(on.contains("is checked out"), "{on}");
+    git(&rig.original, &["checkout", "--quiet", "main"]);
+    // The person went on from it: what they added is never taken off it.
+    git(&rig.original, &["checkout", "--quiet", branch]);
+    write(&rig.original.join("extra.txt"), "theirs\n");
+    git(&rig.original, &["add", "extra.txt"]);
+    git(&rig.original, &["commit", "--quiet", "-m", "Mine"]);
+    git(&rig.original, &["checkout", "--quiet", "main"]);
+    let theirs = at();
+    let moved = refused(Some(first.clone())).await;
+    assert!(moved.contains("already has a branch"), "{moved}");
+    assert_eq!(at(), theirs);
+    // A branch Ranzip did not put there is never touched.
+    git(&rig.original, &["branch", "-f", branch, &first]);
+    assert!(refused(None).await.contains("already has a branch"));
+    assert_eq!(at(), first);
+    let delivered = deliver(&rig.original, &copy.dir, branch, &second, Some(&first), &token()).await.unwrap();
+    assert_eq!((delivered, at()), (second.clone(), second.clone()));
+    assert_eq!(git(&rig.original, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
+    assert_eq!(git(&rig.original, &["for-each-ref", "refs/ranzip"]), "");
 }
 
 #[tokio::test]
@@ -238,7 +281,7 @@ async fn a_delivered_branch_is_taken_back_only_while_it_is_what_was_delivered_an
         !undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap(),
         "no branch: it was not removed now"
     );
-    deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, &token()).await.unwrap();
+    deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, None, &token()).await.unwrap();
     git(&rig.original, &["branch", "mine"]);
     write(&rig.original.join("README.md"), "# edited by the person meanwhile\n");
 
@@ -287,7 +330,7 @@ async fn a_copy_whose_configuration_was_changed_to_run_something_is_not_used() {
     for refused in [
         checkpoint(&copy.dir, &copy.branch, "x", &token()).await.map(|_| ()),
         summary(&copy.dir, &copy.base, &copy.branch, &token()).await.map(|_| ()),
-        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &copy.base, &token()).await.map(|_| ()),
+        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &copy.base, None, &token()).await.map(|_| ()),
     ] {
         assert!(refused.unwrap_err().to_string().contains("fsmonitor"));
     }
@@ -394,11 +437,12 @@ async fn the_work_is_reviewed_and_delivered_on_its_own_branch_and_only_the_commi
         &copy.dir,
         &["-c", "user.name=x", "-c", "user.email=x@x", "commit", "--quiet", "--allow-empty", "-m", "sneaked in"],
     );
-    let late = deliver(&rig.original, &copy.dir, &copy.branch, &reviewed, &token()).await.unwrap_err().to_string();
+    let late =
+        deliver(&rig.original, &copy.dir, &copy.branch, &reviewed, None, &token()).await.unwrap_err().to_string();
     assert!(late.contains("has changed since it was looked at"), "{late}");
     assert_eq!(git(&rig.original, &["branch", "--format=%(refname:short)"]), "main");
     let now = git(&copy.dir, &["rev-parse", "HEAD"]);
-    assert_eq!(deliver(&rig.original, &copy.dir, &copy.branch, &now, &token()).await.unwrap(), now);
+    assert_eq!(deliver(&rig.original, &copy.dir, &copy.branch, &now, None, &token()).await.unwrap(), now);
 }
 
 #[cfg(unix)]
