@@ -26,6 +26,9 @@
 #   tools/live-tests.sh assistant  the assistant and its plans through the real command line (it proposes and changes nothing, only a person
 #                                  at a terminal approves, a step that asks again waits, MCP offers it only when asked); a script
 #                                  stands in for the model, so nothing leaves the computer
+#   tools/live-tests.sh architecture architects and the plan before the code through the real command line (the review shows the tasks,
+#                                  the board follows the build, a change after Start waits for its own yes); a script stands in for the
+#                                  model, so nothing leaves the computer
 #   tools/live-tests.sh embeddings embeddings and memory: Ollama (all-minilm, plus qwen3:1.7b for the run that cites a
 #                                  document) and, with a stored key, OpenAI and Gemini embeddings
 #
@@ -66,6 +69,10 @@ fi
 
 if [ "$filter" = assistant ]; then
   exec tools/live-assistant.sh
+fi
+
+if [ "$filter" = architecture ]; then
+  exec tools/live-architecture.sh
 fi
 
 if [ "$filter" = phase16 ]; then
