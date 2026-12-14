@@ -48,7 +48,7 @@ only way was to stop and start again.
 | The person approves a contract they were not shown | The change lists what each contract and decision said and says, and names a file whose other text changed | `plan_view.rs` |
 | What the files of the architecture say about passwords blocks the change, or a secret in them lands in the record | The record keeps the hash of each file; the text stays beside the work's copy and is checked against the hash when read. A task that reads as a secret is named when the plan is checked | `design.rs`, `architecture.rs` |
 | A person's board edit fights the work | Refused while the link is live | `mirror.rs` |
-| A later delivery rewrites a branch of the person | It moves forward only a branch still at the commit delivered before, to a commit that descends from it, and only while no working tree has it checked out | `ranzip-tools/tests/copy.rs` |
+| A later delivery rewrites a branch of the person, or one it stands for | It moves forward only a branch still at the commit delivered before, by a fetch that is not forced, so git refuses one that is checked out, being rebased or bisected; a name that is a symbolic ref is left alone, to move and to take back | `ranzip-tools/tests/copy.rs` |
 
 **Residual risks.** The architects write `docs/architecture/` in place, so while a change waits, a builder of a task it does not touch can read
 the proposed files. The words around the tables are named as changed, not shown. Tasks of a change that removes them keep their history on the
