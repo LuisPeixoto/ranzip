@@ -19,7 +19,6 @@ use crate::runner::{AgentAsk, ModelResolver, RunnerError, prepare};
 pub type GateSlot = Arc<parking_lot::RwLock<Option<Arc<dyn PlanGate>>>>;
 
 /// Plans delegation to the agents in a store.
-
 pub struct AgentPlanner {
     store: Arc<dyn AgentStore>,
     resolver: Arc<dyn ModelResolver>,

@@ -51,6 +51,14 @@ fn delegate(agent: &str, task: &str) -> Turn {
     Turn::call("agents.delegate", json!({"tasks": [{"agent": agent, "task": task}]}))
 }
 
+fn build(agent: &str, task: &str, plan_task: &str) -> Turn {
+    Turn::call("agents.delegate", json!({"tasks": [{"agent": agent, "task": task, "plan_task": plan_task}]}))
+}
+
+fn check(agent: &str, task: &str) -> Turn {
+    Turn::call("agents.delegate", json!({"tasks": [{"agent": agent, "task": task, "kind": "review"}]}))
+}
+
 fn verdict(kind: &str, findings: serde_json::Value) -> Turn {
     Turn::call("review.verdict", json!({"verdict": kind, "summary": "Read the diff.", "findings": findings}))
 }
@@ -61,14 +69,19 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
         eprintln!("skipped: this system cannot confine a command, so commands ask (ADR-0104)");
         return;
     }
-    let w = world_crew(vec![
+    let mut turns = vec![
         Turn::call("work.stage_done", json!({})),
         write("docs/requirements.md", REQUIREMENTS),
         write("docs/plan.md", PLAN),
         Turn::call("work.stage_done", json!({})),
         Turn::Say("Written.".into()),
+    ];
+    // These requirements have one requirement, so the tasks cover only it.
+    turns.extend(architecture_round_with(&TASKS.replace(r#","R2.1""#, "")));
+    turns.extend([
+        Turn::Say("Planned.".into()),
         // The build round.
-        delegate("coder", "Write src/rooms.rs."),
+        build("coder", "Write src/rooms.rs.", "T1"),
         write("src/rooms.rs", "pub fn rooms() -> u32 { 2 }\n"),
         Turn::Say("Written.".into()),
         Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
@@ -76,7 +89,7 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
         // No review yet.
         Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
         // The author cannot review its own work.
-        delegate("coder", "Review what was built."),
+        check("coder", "Review what was built."),
         Turn::call("review.diff", json!({})),
         verdict("approve", json!([])),
         Turn::Say("Reviewed.".into()),
@@ -101,8 +114,8 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
         Turn::Say("Reviewed.".into()),
         Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
         Turn::Say("Handed over.".into()),
-    ])
-    .await;
+    ]);
+    let w = world_design(turns).await;
     let mut asked: CreateWork = request(&w);
     asked.kind = WorkKind::Software;
     asked.design = Some(DesignStart {
@@ -126,7 +139,7 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
     w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
     let done = until(&w.service, work.id, |x| x.deliverable.is_some() && x.status != WorkStatus::Running).await;
 
-    let tree = w.engine.tree(&TenantId::local(), done.rounds[1].execution.unwrap()).await.unwrap();
+    let tree = w.engine.tree(&TenantId::local(), done.rounds[2].execution.unwrap()).await.unwrap();
     let mut deliveries = Vec::new();
     let mut verdicts = Vec::new();
     let mut diffs = Vec::new();
