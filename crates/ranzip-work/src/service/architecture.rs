@@ -169,7 +169,13 @@ impl WorkService {
         if !access.iter().any(|a| a.starts_with("write:")) || ran(&["workspace.write", "workspace.edit"]) {
             return true;
         }
-        if !ran(&["exec.run"]) {
+        // A command that ends in an error answers the run all the same: only its exit says it did something.
+        let worked = calls.iter().any(|c| {
+            c.status == ToolCallStatus::Succeeded
+                && c.tool == "exec.run"
+                && c.result.as_ref().and_then(|r| r.get("exit_code")).and_then(serde_json::Value::as_i64) == Some(0)
+        });
+        if !worked {
             return false;
         }
         let root = self.workspace_dir(work);
