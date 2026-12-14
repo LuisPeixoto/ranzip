@@ -405,6 +405,9 @@ impl Tool for WorkTool {
                     ranzip_core::WorkStage::Architecture => {
                         "The documents hold. The architects close the design next, in a round of their own: end your turn with a short summary of what you wrote."
                     }
+                    ranzip_core::WorkStage::Building => {
+                        "The change to the plan is kept. End your turn with a short summary: the person approves it, unless it only splits a task and is in force already."
+                    }
                     _ => {
                         "The documents hold, and the person reviews them now. Do not change them any more: end your turn with a short summary of what is in them."
                     }

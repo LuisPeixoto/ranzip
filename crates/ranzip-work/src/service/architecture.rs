@@ -85,7 +85,7 @@ impl WorkService {
     /// Who ran in the rounds of a work and which files each read, from the record of the runs.
     async fn architects_activity(&self, work: &Work) -> Result<Activity> {
         let mut activity = Activity::default();
-        let changed = work.revisions.last().map(|r| r.at);
+        let changed = work.revisions.last().map(|r| r.at).max(work.replan.as_ref().map(|r| r.at));
         for round in &work.rounds {
             let Some(execution) = round.execution else { continue };
             let since_change = changed.is_none_or(|at| round.started_at >= at);
@@ -157,7 +157,8 @@ impl WorkService {
             work.build.as_ref().is_some_and(|b| b.envelope.access.iter().any(|a| a == ranzip_core::REVIEW_ACCESS));
         let mut more = Vec::new();
         // A change nobody of the architects looked at is not designed: the chief has to have run since it was asked.
-        if !work.revisions.is_empty() && !activity.ran_since_change.contains(CHIEF_ARCHITECT) {
+        if (!work.revisions.is_empty() || work.replan.is_some()) && !activity.ran_since_change.contains(CHIEF_ARCHITECT)
+        {
             more.push("The chief-architect has not run since the last change was asked: delegate to it.".into());
         }
         if !unknown.is_empty() {

@@ -107,7 +107,28 @@ Otherwise the person does those, with what you hand over (a branch with the chan
 /// The envelope a round runs on. Before the build (ADR-0105) it is the envelope in force with everything but reading and writing under
 /// `docs/` taken out, whatever the record holds: no command, no host, no outbox, no install, no git write. A record that was edited to
 /// give a design round more is never what a round gets.
+/// The envelope of a round that plans a change after Start (ADR-0112): the architects read the copy and write only the architecture,
+/// with what the work has left. Nothing runs and nothing leaves the computer.
+fn replan_envelope(work: &Work) -> Envelope {
+    let built = &work.envelope;
+    let mut envelope = ranzip_core::design_envelope(built.max_cost_micros, built.disk_mb, &work.architects);
+    envelope.agents.retain(|a| work.architects.contains(a));
+    envelope.max_agents = u32::try_from(envelope.agents.len()).unwrap_or(u32::MAX);
+    envelope.access = vec!["read:*".into(), "write:docs/architecture/*".into()];
+    envelope.max_rounds = built.max_rounds;
+    envelope.max_active_minutes = built.max_active_minutes;
+    envelope
+}
+
+/// Whether the round being made is one of design: before Start, or the architects planning a change after it.
+pub fn is_design_round(work: &Work) -> bool {
+    work.stage.is_design() || work.is_replanning()
+}
+
 pub fn round_envelope(work: &Work) -> Envelope {
+    if work.is_replanning() && !work.stage.is_design() {
+        return replan_envelope(work);
+    }
     let mut envelope = work.envelope.clone();
     if work.stage.is_design() {
         // Each stage has its own agents: the writers of the documents, or the architects (ADR-0111).
@@ -149,7 +170,7 @@ pub fn tool_ids(work: &Work) -> Vec<&'static str> {
         "image.view",
         "code.check",
     ];
-    let design = work.stage.is_design();
+    let design = is_design_round(work);
     let proves = |t: &str| matches!(t, "work.prove" | "work.prove_screen");
     tools.extend(TOOLS.iter().filter(|t| if design { **t != DELIVER && !proves(t) } else { **t != STAGE_DONE }));
     if any("write:") {
@@ -265,7 +286,16 @@ fn architecture_sections(work: &Work, builders: &BTreeMap<String, TaskSize>) -> 
     if work.build.as_ref().is_some_and(|b| b.envelope.access.iter().any(|a| a == ranzip_core::REVIEW_ACCESS)) {
         out.push_str("- leave one builder with no task: it reviews what the others built\n");
     }
-    if let Some(revision) = work.revisions.last().filter(|r| r.plan_only) {
+    if let Some(change) = work.replan.as_ref().filter(|_| work.is_replanning()) {
+        let who = if change.split_of.is_some() { "Ranzip asked" } else { "The person asked" };
+        out.push_str(&format!(
+            "\nSTAGE\nReplanning. {who} to change what is being built: {}\nNo code in this round. Delegate to the chief-architect, and to the architects the \
+change concerns, to change only what it touches in docs/architecture/: keep the ids of the tasks and contracts that stay, never change \
+a task that is done (add a new one for what must change), and do not write docs/requirements.md. Then call work.stage_done and end \
+your turn.\n",
+            line(&change.request, 2000)
+        ));
+    } else if let Some(revision) = work.revisions.last().filter(|r| r.plan_only) {
         out.push_str(&format!(
             "\nThe plan was sent back: {}\nChange only what that asks and what depends on it; keep the ids of the tasks and contracts that stay.\n",
             line(&revision.request, 2000)
@@ -279,11 +309,18 @@ fn architecture_sections(work: &Work, builders: &BTreeMap<String, TaskSize>) -> 
 fn plan_section(work: &Work) -> String {
     let Some(plan) = &work.task_plan else { return String::new() };
     let frozen = work.frozen_tasks();
-    let mut out = String::from(
+    let mut out = String::from(if work.is_replanning() {
+        "PLAN (in force; the change above is planned on top of it)\n"
+    } else {
         "PLAN (the tasks the person approved, closed in docs/architecture/. Delegate each with plan_task, to its owner, once what it waits \
 for is done, and tell the agent the contracts it provides and uses. Report where they stand with work.progress; the tasks themselves \
-do not change in a round.)\n",
-    );
+do not change in a round.)\n"
+    });
+    if work.replan.is_some() && !work.is_replanning() {
+        out.push_str(
+            "A change waits for the person: the tasks marked so are not delegated, and nothing is handed over until they decide.\n",
+        );
+    }
     for task in &plan.tasks {
         let status =
             work.activities.iter().find(|a| Some(a.id) == task.number()).map_or(ActivityStatus::Todo, |a| a.status);
@@ -404,7 +441,7 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String], builders: &BTreeMap<
     if work.brief.is_some() {
         out.push_str(&design_sections(work));
     }
-    if work.stage == WorkStage::Architecture {
+    if work.stage == WorkStage::Architecture || work.is_replanning() {
         out.push_str(&architecture_sections(work, builders));
     }
     if work.stage == WorkStage::Building {
@@ -415,7 +452,11 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String], builders: &BTreeMap<
     }
     out.push_str("ENVELOPE\n");
     out.push_str(&format!("- agents you may ask: {}\n", work.envelope.agents.join(", ")));
-    if work.stage.is_design() {
+    if work.is_replanning() {
+        out.push_str(
+            "- commands: none in this round: the architects read the copy and write only docs/architecture/\n",
+        );
+    } else if work.stage.is_design() {
         out.push_str(
             "- commands: none. The person has not approved the build: you and the agents read the copy and write only under docs/\n",
         );

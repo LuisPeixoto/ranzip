@@ -28,6 +28,7 @@ use crate::preflight::Preflight;
 mod architecture;
 pub(crate) mod plan_gate;
 mod proofs;
+mod replan;
 mod review;
 pub use proofs::{CriterionState, ProofsView, ScreenState};
 
@@ -204,8 +205,19 @@ pub fn next_step(work: &Work, now: Timestamp) -> Next {
     }
     // A hand-over closes the work only while no critical or high problem stands: one recorded after it (by the coordinator in the same
     // round, or by a person while it ran) has to be dealt with by another round first.
-    if work.deliverable.is_some() && work.problems_in_the_way().is_empty() {
+    if work.deliverable.is_some() && work.problems_in_the_way().is_empty() && work.replan.is_none() {
         return Next::Finish;
+    }
+    // With a change waiting and nothing left that it does not touch, a round would have nothing to do.
+    if work.replan.as_ref().is_some_and(|r| r.proposed.is_some()) {
+        let frozen = work.frozen_tasks();
+        let left = work
+            .activities
+            .iter()
+            .any(|a| a.status != ranzip_core::ActivityStatus::Done && !frozen.contains(&format!("T{}", a.id)));
+        if !left {
+            return Next::Ask("A change to the plan waits for your approval.".into());
+        }
     }
     if let Some(spent) = work.exhausted() {
         let what = match spent {
@@ -1542,6 +1554,9 @@ impl WorkService {
     /// hold does the work move on. When the next stage is the person's review, the review is made from the files as they are.
     pub async fn stage_done(&self, id: WorkId) -> Result<ranzip_core::WorkStage> {
         let (work, _) = self.running_round(id).await?;
+        if work.is_replanning() && !work.stage.is_design() {
+            return self.replan_done(work).await;
+        }
         if !work.stage.is_design() || work.stage == ranzip_core::WorkStage::AwaitingApproval {
             return Err(Error::InvalidInput(
                 "There is no stage to end: the documents are with the person, or the build has started.".into(),
@@ -2206,6 +2221,12 @@ impl WorkService {
 
     /// The coordinator hands the work over, with the call ids of the commands that prove it.
     pub async fn hand_over(&self, id: WorkId, summary: &str, call_ids: &[String]) -> Result<WorkDeliverable> {
+        if self.get(id).await?.replan.is_some() {
+            return Err(Error::InvalidInput(
+                "A change to the plan waits for the person: the work is handed over after they approve or drop it."
+                    .into(),
+            ));
+        }
         let (work, number) = self.running_round(id).await?;
         let execution = work
             .rounds
