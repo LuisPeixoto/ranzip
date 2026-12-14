@@ -243,10 +243,11 @@ impl Sim {
                 self.check_team(team)?;
                 Ok(Known::default())
             }
-            Operation::DesignWork { envelope, repository, new_repository, allowance, .. } => {
+            Operation::DesignWork { brief, envelope, repository, new_repository, allowance, .. } => {
                 // The person sets nothing up (ADR-0105): a ready-made agent of the build or of the design that they do not have is
                 // installed when the plan is applied. One they have and archived is theirs to bring back, not Ranzip's.
-                let design = ranzip_core::design::DESIGN_AGENTS.iter().map(|a| a.to_string());
+                let architects = ranzip_core::architects_for(&brief.cleaned());
+                let design = ranzip_core::design::design_agents(&architects);
                 for agent in envelope.agents.iter().cloned().chain(design) {
                     let ready_made = ranzip_agents::starters::get(&agent).is_some();
                     if !(ready_made && !self.agents.contains_key(agent.as_str())) {

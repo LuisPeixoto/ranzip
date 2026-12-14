@@ -839,10 +839,12 @@ impl Executor {
                 if let Some(allowance) = allowance {
                     platform.work.save_allowance_if_none(allowance).await.map_err(said)?;
                 }
-                // The agents of the design, and the ready-made agents the build names, are installed now when the person does not
-                // have them, and said on the card. An archived one is refused: bringing it back is the person's choice.
-                let design = ranzip_core::design::DESIGN_AGENTS.iter().map(|a| a.to_string());
-                for agent in design.chain(envelope.agents.iter().cloned()) {
+                // The agents of the design (the writers and the architects its size calls for), and the ready-made agents the build
+                // names, are installed now when the person does not have them, and said on the card. An archived one is refused:
+                // bringing it back is the person's choice.
+                let architects = ranzip_core::architects_for(&brief.cleaned());
+                let design = ranzip_core::design::design_agents(&architects);
+                for agent in design.into_iter().chain(envelope.agents.iter().cloned()) {
                     let slug = AgentSlug::new(&agent).map_err(said)?;
                     match self.agent_card(&slug).await.map_err(said)? {
                         Some(false) => {}
