@@ -306,6 +306,9 @@ impl DelegationPlanner for AgentPlanner {
             for (task, limits) in request.tasks.iter_mut().zip(chosen) {
                 if limits.is_some() {
                     task.limits = limits;
+                    // What the work decides for a task it decides whole: an architect or a builder that may not read the design
+                    // and the code around its task cannot do it.
+                    task.files.clear();
                 }
             }
         }

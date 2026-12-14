@@ -98,11 +98,12 @@ pub fn architecture_round() -> Vec<Turn> {
 /// The same, with the tasks the requirements of a test call for.
 pub fn architecture_round_with(tasks: &str) -> Vec<Turn> {
     vec![
-        // The coordinator hands over less than the job takes, as models do: an architect still gets its own limits.
+        // The coordinator hands over less than the job takes and names only some of the files, as models do: an architect still gets
+        // its own limits and reads what it has to.
         Turn::call(
             "agents.delegate",
             json!({"tasks": [{"agent": "chief-architect", "task": "Close the design.",
-                              "limits": {"steps": 3, "tool_calls": 3}}]}),
+                              "limits": {"steps": 3, "tool_calls": 3}, "files": ["docs/requirements.md"]}]}),
         ),
         Turn::call("workspace.read", json!({"path": "docs/requirements.md"})),
         Turn::call("workspace.read", json!({"path": "docs/plan.md"})),
