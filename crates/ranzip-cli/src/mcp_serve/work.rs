@@ -101,6 +101,24 @@ fn described(work: &Work) -> Value {
         .iter()
         .map(|a| json!({"id": a.id, "title": one_line(&a.title, 200), "status": format!("{:?}", a.status).to_lowercase()}))
         .collect::<Vec<_>>());
+    // The plan is read only: asking for a change and approving it are a person's acts, never a tool's.
+    if let Some(plan) = &work.task_plan {
+        out["tasks"] = json!(
+            plan.tasks
+                .iter()
+                .map(|t| json!({
+                    "id": t.id,
+                    "title": one_line(&t.title, 200),
+                    "owner": t.owner,
+                    "depends_on": t.depends_on,
+                    "uses": t.uses,
+                    "provides": t.provides,
+                }))
+                .collect::<Vec<_>>()
+        );
+        out["project"] = json!(work.project);
+        out["change_waiting"] = json!(work.replan.as_ref().map(|r| one_line(&r.request, MAX_TEXT)));
+    }
     out["questions"] = json!(work
         .open_decisions()
         .iter()
