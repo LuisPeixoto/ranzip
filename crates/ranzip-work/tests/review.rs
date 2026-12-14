@@ -130,6 +130,7 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
         },
         sources: vec![],
         new_repository: false,
+        project: None,
     });
     asked.envelope = crew_envelope();
     let work = w.service.create(asked).await.unwrap();

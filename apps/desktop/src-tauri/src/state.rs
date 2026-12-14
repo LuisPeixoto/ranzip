@@ -294,6 +294,7 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     let work =
         ranzip_work::runtime::open(home, TenantId::local(), hub.clone(), engine.clone(), router.clone()).map_err(ui)?;
     ranzip_work::runtime::attach_outbox(&work, outbox, &hub, TenantId::local());
+    work.set_board(Some(ranzip_projects::runtime::board(&projects)));
     // Delegated work gets the model that is enough for it, within the lists of whoever asked (ADR-0098).
     let allocator = ranzip_workforce::runtime::allocator(home, router.clone()).map_err(ui)?;
     planner.set_allocator(Some(allocator.clone()));

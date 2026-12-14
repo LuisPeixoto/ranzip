@@ -88,6 +88,7 @@ impl WorkService {
                 .await;
             match recorded {
                 Ok((_, true)) => self.note(work.id, WorkEventKind::Activities, &text).await,
+                // The board follows at the end of the round.
                 Ok((_, false)) => {}
                 Err(e) => tracing::warn!(work = %work.id, "that {task} was too big could not be recorded: {e}"),
             }

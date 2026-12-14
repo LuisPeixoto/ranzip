@@ -877,6 +877,7 @@ impl Executor {
                             brief: brief.cleaned(),
                             sources,
                             new_repository: *new_repository,
+                            project: None,
                         }),
                     })
                     .await

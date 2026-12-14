@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use ranzip_core::architecture::CHIEF_ARCHITECT;
-use ranzip_core::{AgentSlug, Result, TaskPlan, TaskSize, ToolCallStatus, Work};
+use ranzip_core::{AgentSlug, Result, TaskPlan, TaskSize, ToolCallStatus, Work, WorkEventKind, WorkId, WorkStage};
 
 use super::WorkService;
 use crate::architecture::{Activity, Architecture, Expected, check_architecture, read_architecture};
@@ -15,6 +15,46 @@ use crate::design::{self as documents, Documents};
 const READ_TOOL: &str = "workspace.read";
 
 impl WorkService {
+    /// Show the tasks of the plan of a work that is being built on its board, and keep the two in step. A board that cannot be
+    /// written does not stop the work: what went wrong is said on its record.
+    pub(crate) async fn sync_board(&self, id: WorkId) {
+        let Some(board) = self.board.lock().clone() else { return };
+        let Ok(work) = self.get(id).await else { return };
+        if work.task_plan.is_none() || work.stage != WorkStage::Building {
+            return;
+        }
+        match board.mirror(&work).await {
+            Ok((project, map)) => {
+                let behind =
+                    work.project.as_ref() != Some(&project) || work.task_plan.as_ref().is_some_and(|p| p.board != map);
+                if !behind {
+                    return;
+                }
+                let kept = self
+                    .update(id, |w| {
+                        w.project = Some(project.clone());
+                        if let Some(plan) = &mut w.task_plan {
+                            plan.board.clone_from(&map);
+                        }
+                        Ok(())
+                    })
+                    .await;
+                match kept {
+                    Ok(_) => {
+                        let said = format!("The tasks of the plan are on the board of {project}.");
+                        self.note(id, WorkEventKind::Activities, &said).await;
+                    }
+                    Err(e) => tracing::warn!(work = %id, "the board of the work could not be written down: {e}"),
+                }
+            }
+            Err(e) => {
+                tracing::warn!(work = %id, "the plan could not be put on the board: {e}");
+                let said = format!("The tasks of the plan could not be put on the board: {e}");
+                self.note(id, WorkEventKind::Failed, &said).await;
+            }
+        }
+    }
+
     /// The agents of the build of a work: before Start those of the envelope proposed, afterwards those in force.
     pub(crate) fn builders(work: &Work) -> Vec<String> {
         match (&work.build, work.stage.is_design()) {
