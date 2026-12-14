@@ -1177,6 +1177,7 @@ impl WorkService {
         };
         let limit_only = run.failure.as_ref().is_some_and(|f| f.kind == FailureKind::LimitExceeded);
         self.record_superiors(id, &run, round.number).await;
+        self.record_oversized(&work, run.id, round.number).await;
         let progress = self.checkpoint(&work, round.number).await;
         // What the round handed over is kept in its summary: a deliverable belongs to the round that made it, and a round that goes on
         // from here starts from the record, not from a deliverable that is no longer this round's.

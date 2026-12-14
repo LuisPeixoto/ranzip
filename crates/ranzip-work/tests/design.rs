@@ -454,3 +454,31 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
     assert!(prompt.contains("- T2 [to do] coder: Book a room; waits for T1"), "{prompt}");
     w.service.stop(work.id).await.unwrap();
 }
+
+#[tokio::test]
+async fn a_task_whose_run_ends_on_its_limit_is_marked_too_big() {
+    let mut turns = vec![
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+    ];
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    turns.push(Turn::call(
+        "agents.delegate",
+        json!({"tasks": [{"agent": "coder", "task": "Keep the bookings.", "plan_task": "T1"}]}),
+    ));
+    // The run of the task never stops looking: it has one step less than the round, which is what is left when it is asked.
+    turns.extend((0..19).map(|n| Turn::call("workspace.list", json!({"path": format!("src/{n}")}))));
+    turns.extend([Turn::Say("It did not finish.".into()), Turn::Hang]);
+    let w = world_design(turns).await;
+    let work = w.service.create(design_request(&w, false)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    let after = until(&w.service, work.id, |x| !x.problems.is_empty()).await;
+    assert_eq!(after.activities[0].status, ranzip_core::ActivityStatus::Failed);
+    assert!(after.problems[0].text.contains("T1 ended on its limit of steps"), "{}", after.problems[0].text);
+    w.service.stop(work.id).await.unwrap();
+}

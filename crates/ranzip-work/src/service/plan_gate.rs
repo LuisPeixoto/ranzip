@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Weak;
 
 use async_trait::async_trait;
-use ranzip_core::delegation::TaskLimits;
+use ranzip_core::delegation::{TaskLimits, meta};
 use ranzip_core::{
-    ActivityStatus, DelegateRequest, DelegateTask, Execution, PlanGate, PlanTask, TaskPlan, TaskSize, Work, WorkId,
-    WorkStage, refusal,
+    ActivityKind, ActivityStatus, DelegateRequest, DelegateTask, Execution, ExecutionId, LimitKind, NewProblem,
+    PlanGate, PlanTask, Severity, TaskPlan, TaskSize, Work, WorkEventKind, WorkId, WorkStage, refusal,
 };
 
 use super::WorkService;
@@ -36,6 +36,65 @@ impl PlanGate for PlanKeeper {
     }
 }
 
+impl WorkService {
+    /// A task whose run ended on its own steps or tool calls was too big, whatever its estimate said: it is marked, and the problem
+    /// is on record. What cannot be read is said instead of passed over.
+    pub(crate) async fn record_oversized(&self, work: &Work, execution: ExecutionId, round: u32) {
+        if work.task_plan.is_none() || work.stage != WorkStage::Building {
+            return;
+        }
+        let runs = match self.engine.tree(&self.tenant, execution).await {
+            Ok(runs) => runs,
+            Err(e) => {
+                tracing::warn!(work = %work.id, "the runs of the round could not be read for the plan: {e}");
+                return;
+            }
+        };
+        // The last run of each task of the round is the one that counts: a later attempt may have finished it.
+        let mut last: BTreeMap<String, &Execution> = BTreeMap::new();
+        let mut planned: Vec<&Execution> = runs.iter().filter(|r| r.id != execution).collect();
+        planned.sort_by_key(|r| r.created_at);
+        for run in planned {
+            if let Some(task) = run.request.metadata.get(meta::PLAN_TASK) {
+                last.insert(task.clone(), run);
+            }
+        }
+        for (task, run) in last {
+            let Some(what) = run.failure.as_ref().and_then(|f| match f.limit {
+                Some(LimitKind::Iterations) => Some("steps"),
+                Some(LimitKind::ToolCalls) => Some("tool calls"),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let now = self.now();
+            let text = format!("{task} ended on its limit of {what} before it was done: the task is too big.");
+            let owner = run.agent.as_ref().map(|a| a.slug.to_string());
+            let recorded = self
+                .update(work.id, |w| {
+                    let number = ranzip_core::architecture::task_number(&task);
+                    let Some(activity) = w.activities.iter_mut().find(|a| Some(a.id) == number) else {
+                        return Ok(false);
+                    };
+                    if activity.status == ActivityStatus::Done || activity.status == ActivityStatus::Failed {
+                        return Ok(false);
+                    }
+                    activity.status = ActivityStatus::Failed;
+                    activity.note = Some(text.clone());
+                    let problem =
+                        NewProblem { text: text.clone(), severity: Severity::High, owner: owner.clone(), cause: None };
+                    w.record_problem(round, problem, now).map(|_| true)
+                })
+                .await;
+            match recorded {
+                Ok((_, true)) => self.note(work.id, WorkEventKind::Activities, &text).await,
+                Ok((_, false)) => {}
+                Err(e) => tracing::warn!(work = %work.id, "that {task} was too big could not be recorded: {e}"),
+            }
+        }
+    }
+}
+
 /// The limits each task of a delegation gets, or why the call is refused.
 pub(crate) fn hold_to_plan(
     work: &Work,
@@ -50,14 +109,14 @@ pub(crate) fn hold_to_plan(
     for task in tasks {
         let Some(id) = task.plan_task.as_deref() else {
             let owned: Vec<&str> = plan.tasks.iter().filter(|t| t.owner == task.agent).map(|t| t.id.as_str()).collect();
-            if owned.is_empty() {
-                // Who owns nothing reviews or looks: that is not a task of the plan.
+            if owned.is_empty() || task.kind == Some(ActivityKind::Review) {
+                // Who owns nothing, or is asked to check what others made, does no task of the plan.
                 given.push(None);
                 continue;
             }
             return Err(refusal(
                 &format!("{} owns tasks of the plan ({}).", task.agent, owned.join(", ")),
-                "say which one this delegation does, with plan_task.",
+                "say which one this delegation does, with plan_task, or set kind to review when it only checks what others made.",
             ));
         };
         let Some(planned) = plan.task(id) else {
