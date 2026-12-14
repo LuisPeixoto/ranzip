@@ -17,6 +17,7 @@ permissions:
 limits:
   max_iterations: 40
   max_tool_calls: 80
+  max_active_ms: 900000
 agent_memory: true
 ---
 
