@@ -340,7 +340,17 @@ fn a_new_system_in_its_requirements_shows_its_stage_and_only_a_person_at_a_termi
     assert_eq!((value["stage"].as_str(), value["hash"].as_str()), (Some("requirements"), None));
 
     let hash = "a".repeat(64);
-    for args in [vec!["work", "start", &id, "--hash", &hash], vec!["work", "revise", &id, "Add a title."]] {
+    let plan = z.run(&["work", "plan", &id]);
+    assert_eq!(code(&plan), 1);
+    assert!(said(&plan).contains("no plan of tasks yet"), "{}", said(&plan));
+    for args in [
+        vec!["work", "start", &id, "--hash", &hash],
+        vec!["work", "revise", &id, "Add a title."],
+        vec!["work", "revise", &id, "Split the tasks.", "--plan"],
+        vec!["work", "replan", &id, "Add a filter."],
+        vec!["work", "replan-approve", &id, "--hash", &hash],
+        vec!["work", "replan-drop", &id],
+    ] {
         let refused = z.run(&args);
         assert_eq!(code(&refused), 1, "{args:?}: {}", said(&refused));
         assert!(said(&refused).contains("at a terminal"), "{args:?}: {}", said(&refused));

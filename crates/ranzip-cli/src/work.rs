@@ -13,6 +13,8 @@ use crate::cli::{ModelArgs, WorkCommand, WorkExtendArgs, WorkListArgs, WorkModeA
 use crate::follow::{Exit, Printer, ask as yes_or_no, decider};
 use crate::render::{on_terminal, shorten, visible};
 
+mod plan;
+
 /// Text a model or a person wrote, on one line: a line break in it must not start a line of ours, such as a question that is not there.
 fn one_line(text: &str) -> String {
     visible(text).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -154,6 +156,10 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             app.shutdown().await;
             Ok(Exit::Done)
         }
+        WorkCommand::Plan(arg) => plan::plan(home, &tenant, printer, arg.id).await,
+        WorkCommand::Replan(args) => plan::replan(home, &tenant, printer, args).await,
+        WorkCommand::ReplanApprove(args) => plan::approve(home, &tenant, printer, args).await,
+        WorkCommand::ReplanDrop(arg) => plan::drop_change(home, &tenant, printer, arg.id).await,
         WorkCommand::Revise(args) => {
             require_person("Asking for a change needs you at a terminal.")?;
             let app = open_engine(home, &tenant, &args.model)?;
@@ -164,7 +170,11 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
                 app.shutdown().await;
                 return Ok(Exit::Waiting);
             }
-            let work = app.work.revise(args.id, &args.text, &decider()).await?;
+            let work = if args.plan {
+                app.work.revise_plan(args.id, &args.text, &decider()).await?
+            } else {
+                app.work.revise(args.id, &args.text, &decider()).await?
+            };
             say(printer, &work, "Asked. A round changes the documents; `ranzip serve` keeps it moving.");
             app.shutdown().await;
             Ok(Exit::Done)
@@ -591,6 +601,7 @@ fn review_text(review: &ranzip_work::ReviewView) -> String {
             out.push('\n');
         }
     }
+    plan::review_plan(&mut out, review);
     for revision in &review.revisions {
         let _ = writeln!(out, "asked by {}: {}", one_line(&revision.by), one_line(&revision.request));
     }
