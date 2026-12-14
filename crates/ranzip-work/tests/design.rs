@@ -82,8 +82,10 @@ async fn a_new_system_goes_through_requirements_and_screens_and_waits_for_start_
     turns.push(Turn::Say("The requirements and the plan are written.".into()));
     turns.extend(screens_round());
     turns.push(Turn::Say("The screens are drawn.".into()));
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("The plan is ready.".into()));
     turns.push(Turn::Hang);
-    let w = world(turns).await;
+    let w = world_design(turns).await;
     let work = w.service.create(design_request(&w, true)).await.unwrap();
     assert_eq!(work.stage, WorkStage::Requirements);
     // The design envelope is in force: nothing to run, nothing to reach, the design limit, and the build's envelope waiting.
@@ -119,8 +121,10 @@ async fn start_is_refused_for_an_agent_a_stale_hash_or_changed_files_and_then_th
     turns.push(Turn::Say("Written.".into()));
     turns.extend(screens_round());
     turns.push(Turn::Say("Drawn.".into()));
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
     turns.push(Turn::Hang);
-    let w = world(turns).await;
+    let w = world_design(turns).await;
     let work = w.service.create(design_request(&w, true)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
@@ -140,7 +144,7 @@ async fn start_is_refused_for_an_agent_a_stale_hash_or_changed_files_and_then_th
     assert_eq!(started.stage, WorkStage::Building);
     assert_eq!(started.envelope.max_cost_micros, 5_000_000);
     assert_eq!(started.envelope.commands, vec![vec!["echo".to_string()]]);
-    assert_eq!(started.design_rounds, 2);
+    assert_eq!(started.design_rounds, 3);
     assert_eq!(started.extensions.len(), 1, "the change of envelope is on record");
     assert!(started.criteria.iter().any(|c| c.contains("docs/requirements.md")));
     assert_eq!(started.status, WorkStatus::Running);
@@ -153,11 +157,15 @@ async fn a_change_the_person_asks_for_goes_back_to_the_documents_and_makes_a_new
     turns.push(Turn::Say("Written.".into()));
     turns.extend(screens_round());
     turns.push(Turn::Say("Drawn.".into()));
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
     turns.push(write("docs/plan.md", &format!("{PLAN}\nThe admin screen comes first, as asked.\n")));
     turns.push(Turn::call("work.stage_done", json!({})));
     turns.push(Turn::Say("Changed the plan.".into()));
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned again.".into()));
     turns.push(Turn::Hang);
-    let w = world(turns).await;
+    let w = world_design(turns).await;
     let work = w.service.create(design_request(&w, true)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let first = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
@@ -166,12 +174,12 @@ async fn a_change_the_person_asks_for_goes_back_to_the_documents_and_makes_a_new
     assert!(w.service.revise(work.id, "Put the admin screen first.", "agent:coder").await.is_err());
     w.service.revise(work.id, "Put the admin screen first.", "Luis").await.unwrap();
     let again = until(&w.service, work.id, |x| {
-        x.status == WorkStatus::WaitingYou && x.stage == WorkStage::AwaitingApproval && x.rounds.len() == 3
+        x.status == WorkStatus::WaitingYou && x.stage == WorkStage::AwaitingApproval && x.rounds.len() == 5
     })
     .await;
     let new = again.review.clone().unwrap().hash;
     assert_ne!(old, new, "the review names what the copy holds now");
-    let prompt = w.engine.get(&TenantId::local(), again.rounds[2].execution.unwrap()).await.unwrap().request.prompt;
+    let prompt = w.engine.get(&TenantId::local(), again.rounds[3].execution.unwrap()).await.unwrap().request.prompt;
     assert!(prompt.contains("Put the admin screen first."), "{prompt}");
     assert!(w.service.start_build(work.id, &old, "Luis", false).await.is_err(), "the old hash is refused");
     w.service.start_build(work.id, &new, "Luis", false).await.unwrap();
@@ -180,15 +188,17 @@ async fn a_change_the_person_asks_for_goes_back_to_the_documents_and_makes_a_new
 
 #[tokio::test]
 async fn a_system_without_screens_skips_the_screens_and_a_stage_with_missing_documents_is_refused() {
-    let w = world(vec![
+    let mut turns = vec![
         Turn::call("work.stage_done", json!({})),
         write("docs/requirements.md", REQUIREMENTS),
         write("docs/plan.md", PLAN),
         Turn::call("work.stage_done", json!({})),
         Turn::Say("Written.".into()),
-        Turn::Hang,
-    ])
-    .await;
+    ];
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    turns.push(Turn::Hang);
+    let w = world_design(turns).await;
     let work = w.service.create(design_request(&w, false)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
@@ -324,4 +334,61 @@ async fn software_that_may_run_no_command_is_refused_before_it_is_made_because_i
         1,
         "nothing was made for the refusals"
     );
+}
+
+#[tokio::test]
+async fn an_architecture_nobody_wrote_read_or_could_build_is_refused_until_it_is_right() {
+    let big = TASKS
+        .replacen(r#""steps":6,"tool_calls":10"#, r#""steps":999,"tool_calls":999"#, 1)
+        .replace(r#""title":"Book a room","owner":"coder""#, r#""title":"Book a room","owner":"nobody""#);
+    let delegate =
+        || Turn::call("agents.delegate", json!({"tasks": [{"agent": "chief-architect", "task": "Design."}]}));
+    let stage_done = || Turn::call("work.stage_done", json!({}));
+    let w = world_design(vec![
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        stage_done(),
+        Turn::Say("Written.".into()),
+        // The coordinator writes the files itself: no architect worked.
+        write("docs/architecture/decisions.md", DECISIONS),
+        write("docs/architecture/api.md", API),
+        write("docs/architecture/data-model.md", DATA),
+        write("docs/architecture/tasks.json", &big),
+        stage_done(),
+        // The architect runs and reads nothing.
+        delegate(),
+        Turn::Say("Looks fine.".into()),
+        stage_done(),
+        // It reads, and gives the tasks an owner and a size that can be built.
+        delegate(),
+        Turn::call("workspace.read", json!({"path": "docs/requirements.md"})),
+        Turn::call("workspace.read", json!({"path": "docs/plan.md"})),
+        write("docs/architecture/tasks.json", TASKS),
+        Turn::Say("Fixed.".into()),
+        stage_done(),
+        Turn::Say("Planned.".into()),
+    ])
+    .await;
+    let work = w.service.create(design_request(&w, false)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    assert_eq!(waiting.stage, WorkStage::AwaitingApproval);
+
+    let execution = waiting.rounds[1].execution.unwrap();
+    let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
+    let done: Vec<_> = detail.tool_calls.iter().filter(|c| c.tool == "work.stage_done").collect();
+    assert_eq!(done.len(), 3);
+    let why: Vec<String> = done.iter().map(|c| c.error.clone().unwrap_or_default()).collect();
+    assert!(why[0].contains("chief-architect has not worked on the architecture yet"), "{}", why[0]);
+    for wanted in ["has not read", "T1 is too big for coder", "T2 is owned by nobody"] {
+        assert!(why[1].contains(wanted), "{wanted}: {}", why[1]);
+    }
+    assert_eq!(done[2].status, ToolCallStatus::Succeeded, "{}", why[2]);
+    let plan = waiting.task_plan.clone().expect("the plan is kept on the work");
+    assert_eq!(plan.tasks.len(), 2);
+    let view = w.service.review(work.id).await.unwrap();
+    assert!(view.current && view.problems.is_empty(), "{:?}", view.problems);
+    assert_eq!(view.tasks, plan.tasks);
+    assert_eq!(view.architects, ["chief-architect"]);
+    w.service.stop(work.id).await.unwrap();
 }

@@ -361,6 +361,8 @@ pub fn read_architecture(docs: &ArchitectureDocs) -> (Architecture, Vec<PlanTask
 pub struct Activity {
     /// The agents that ran.
     pub ran: BTreeSet<String>,
+    /// The architects that ran after the last change asked for, when one was.
+    pub ran_since_change: BTreeSet<String>,
     /// The files each of them read.
     pub read: BTreeMap<String, BTreeSet<String>>,
 }
@@ -534,6 +536,7 @@ Why: One person, few tickets.
             limits: [("software-engineer".to_string(), TaskSize { steps: 40, tool_calls: 80 })].into(),
             activity: Activity {
                 ran: [CHIEF_ARCHITECT.to_string()].into(),
+                ran_since_change: BTreeSet::new(),
                 read: [(CHIEF_ARCHITECT.to_string(), read.clone())].into(),
             },
             files: read,

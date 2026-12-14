@@ -38,6 +38,21 @@ fn write(path: &str, content: &str) -> Turn {
     Turn::call("workspace.write", json!({"path": path, "content": content}))
 }
 
+/// The rounds before Start: the requirements, then the architects.
+fn designed(rest: Vec<Turn>) -> Vec<Turn> {
+    let mut turns = vec![
+        Turn::call("work.stage_done", json!({})),
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+    ];
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    turns.extend(rest);
+    turns
+}
+
 fn prove(criteria: &[&str], args: &[&str]) -> Turn {
     Turn::call("work.prove", json!({"criteria": criteria, "command": {"program": "ls", "args": args}}))
 }
@@ -54,13 +69,7 @@ async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criter
         eprintln!("skipped: this system cannot confine a command, so commands ask and are no proof (ADR-0104)");
         return;
     }
-    let mut turns = vec![
-        Turn::call("work.stage_done", json!({})),
-        write("docs/requirements.md", REQUIREMENTS),
-        write("docs/plan.md", PLAN),
-        Turn::call("work.stage_done", json!({})),
-        Turn::Say("Written.".into()),
-    ];
+    let mut turns = designed(vec![]);
     turns.extend([
         write("src/rooms.rs", "pub fn rooms() -> u32 { 2 }\n"),
         Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
@@ -79,7 +88,7 @@ async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criter
         Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
         Turn::Say("Handed over.".into()),
     ]);
-    let w = world(turns).await;
+    let w = world_design(turns).await;
     let work = w.service.create(request_without_screens(&w)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
@@ -89,13 +98,13 @@ async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criter
     w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
     let done = until(&w.service, work.id, |x| x.deliverable.is_some() && x.status != WorkStatus::Running).await;
 
-    let deliveries = statuses(&w, &done, 1, "work.deliver").await;
+    let deliveries = statuses(&w, &done, 2, "work.deliver").await;
     assert_eq!(
         deliveries,
         [ToolCallStatus::Failed, ToolCallStatus::Failed, ToolCallStatus::Failed, ToolCallStatus::Succeeded],
         "no proof, a failing proof, a missing criterion, then everything proved"
     );
-    let proves = statuses(&w, &done, 1, "work.prove").await;
+    let proves = statuses(&w, &done, 2, "work.prove").await;
     assert_eq!(proves.len(), 5);
     assert_eq!(
         proves.iter().filter(|s| **s == ToolCallStatus::Failed).count(),
@@ -114,16 +123,7 @@ async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criter
 
 #[tokio::test]
 async fn a_criterion_no_machine_can_prove_is_accepted_by_a_person_by_name_and_never_by_an_agent() {
-    let w = world(vec![
-        Turn::call("work.stage_done", json!({})),
-        write("docs/requirements.md", REQUIREMENTS),
-        write("docs/plan.md", PLAN),
-        Turn::call("work.stage_done", json!({})),
-        Turn::Say("Written.".into()),
-        prove(&["R1.1", "R1.2"], &["docs"]),
-        Turn::Hang,
-    ])
-    .await;
+    let w = world_design(designed(vec![prove(&["R1.1", "R1.2"], &["docs"]), Turn::Hang])).await;
     let work = w.service.create(request_without_screens(&w)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
@@ -179,12 +179,7 @@ async fn a_broken_interface_stops_the_hand_over_and_the_fixed_one_goes_through()
     let broken =
         server("<!doctype html><title>Rooms</title><h1>Rooms</h1><script>throw new Error('rooms are broken')</script>");
     let fixed = server("<!doctype html><title>Rooms</title><h1>Rooms</h1><button>Book</button>");
-    let w = world(vec![
-        Turn::call("work.stage_done", json!({})),
-        write("docs/requirements.md", REQUIREMENTS),
-        write("docs/plan.md", PLAN),
-        Turn::call("work.stage_done", json!({})),
-        Turn::Say("Written.".into()),
+    let w = world_design(designed(vec![
         write("src/server.js", &broken),
         Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
         walk("Rooms"),
@@ -193,7 +188,7 @@ async fn a_broken_interface_stops_the_hand_over_and_the_fixed_one_goes_through()
         walk("Rooms"),
         Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
         Turn::Say("Handed over.".into()),
-    ])
+    ]))
     .await;
     let mut asked = request_without_screens(&w);
     asked.envelope.access.push(ranzip_core::BROWSER_ACCESS.into());
@@ -203,7 +198,7 @@ async fn a_broken_interface_stops_the_hand_over_and_the_fixed_one_goes_through()
     let hash = waiting.review.clone().unwrap().hash;
     w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
     let done = until(&w.service, work.id, |x| x.deliverable.is_some() && x.status != WorkStatus::Running).await;
-    let execution = done.rounds[1].execution.unwrap();
+    let execution = done.rounds[2].execution.unwrap();
     let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
     let proves: Vec<_> = detail.tool_calls.iter().filter(|c| c.tool == "work.prove").collect();
     let first = proves[0].result.as_ref().unwrap();
@@ -223,19 +218,14 @@ async fn a_broken_interface_stops_the_hand_over_and_the_fixed_one_goes_through()
 
 #[tokio::test]
 async fn a_page_is_not_a_proof_in_a_work_that_was_not_given_the_browser() {
-    let w = world(vec![
-        Turn::call("work.stage_done", json!({})),
-        write("docs/requirements.md", REQUIREMENTS),
-        write("docs/plan.md", PLAN),
-        Turn::call("work.stage_done", json!({})),
-        Turn::Say("Written.".into()),
+    let w = world_design(designed(vec![
         Turn::call(
             "work.prove",
             json!({"criteria": ["R1.1"], "browser": {
                 "app": {"program": "node", "args": ["src/server.js"]}, "path": "/", "expect": ["Rooms"]}}),
         ),
         Turn::Hang,
-    ])
+    ]))
     .await;
     let work = w.service.create(request_without_screens(&w)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
@@ -243,10 +233,10 @@ async fn a_page_is_not_a_proof_in_a_work_that_was_not_given_the_browser() {
     let hash = waiting.review.clone().unwrap().hash;
     w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
     let done = until(&w.service, work.id, |x| {
-        x.rounds.get(1).and_then(|r| r.execution).is_some() && x.status == WorkStatus::Running
+        x.rounds.get(2).and_then(|r| r.execution).is_some() && x.status == WorkStatus::Running
     })
     .await;
-    let execution = done.rounds[1].execution.unwrap();
+    let execution = done.rounds[2].execution.unwrap();
     let call = loop {
         let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
         // Only an ending counts: a call is also seen as asked and as running before it.
@@ -265,21 +255,13 @@ async fn a_page_is_not_a_proof_in_a_work_that_was_not_given_the_browser() {
 
 #[tokio::test]
 async fn the_proofs_follow_the_requirements_the_person_approved_not_what_the_copy_says_now() {
-    let w = world(vec![
-        Turn::call("work.stage_done", json!({})),
-        write("docs/requirements.md", REQUIREMENTS),
-        write("docs/plan.md", PLAN),
-        Turn::call("work.stage_done", json!({})),
-        Turn::Say("Written.".into()),
-        Turn::Hang,
-    ])
-    .await;
+    let w = world_design(designed(vec![Turn::Hang])).await;
     let work = w.service.create(request_without_screens(&w)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
     let hash = waiting.review.clone().unwrap().hash;
     w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
-    let done = until(&w.service, work.id, |x| x.rounds.len() == 2).await;
+    let done = until(&w.service, work.id, |x| x.rounds.len() == 3).await;
     // Whatever way the team's hands reach the copy, the requirements are rewritten after approval, to need less proof.
     let copy = std::path::PathBuf::from(&done.workspace.as_ref().unwrap().copy).join("docs/requirements.md");
     std::fs::write(&copy, "# Nothing to prove\n").unwrap();
@@ -299,7 +281,7 @@ async fn an_approved_screen_no_comparison_can_settle_is_accepted_by_a_person_by_
     }
     let screen = "<!doctype html><title>Rooms</title><h1>Rooms</h1><a href=\"index.html\">A note to the reader</a>";
     let index = "| Requirement | Screens |\n|---|---|\n| R1 | index.html |\n| R2 | index.html |\n";
-    let w = world(vec![
+    let mut turns = vec![
         Turn::call("work.stage_done", json!({})),
         write("docs/requirements.md", REQUIREMENTS),
         write("docs/plan.md", PLAN),
@@ -309,9 +291,10 @@ async fn an_approved_screen_no_comparison_can_settle_is_accepted_by_a_person_by_
         write("docs/screens/index.md", index),
         Turn::call("work.stage_done", json!({})),
         Turn::Say("Drawn.".into()),
-        Turn::Hang,
-    ])
-    .await;
+    ];
+    turns.extend(architecture_round());
+    turns.extend([Turn::Say("Planned.".into()), Turn::Hang]);
+    let w = world_design(turns).await;
     let mut asked = request_without_screens(&w);
     asked.design.as_mut().unwrap().brief.interface = true;
     let work = w.service.create(asked).await.unwrap();

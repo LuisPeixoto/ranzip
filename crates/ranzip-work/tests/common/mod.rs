@@ -30,6 +30,7 @@ impl ModelResolver for Anything {
 }
 
 pub struct World {
+    pub hub: Arc<Hub>,
     pub registry: Arc<InMemoryToolRegistry>,
     pub service: Arc<WorkService>,
     pub original: PathBuf,
@@ -81,6 +82,36 @@ pub async fn world_crew(turns: Vec<Turn>) -> World {
     world_in_with(tempfile::tempdir().unwrap(), turns, true).await
 }
 
+pub const DECISIONS: &str = "# Decisions\n\n## D1 — One file\nOwner: chief-architect\nBased on: docs/requirements.md, docs/plan.md\n\
+Decision: Keep rooms and bookings in one file.\nWhy: One office.\n\n## Conflicts\nNone.\n\n## Assumptions\n- One process writes.\n";
+pub const API: &str = "| Id | Method | Path | Input | Output | Errors | Requirements |\n|---|---|---|---|---|---|---|\n| A1 | POST | /bookings | {room, time} | 201 | 409 | R1.1 |\n";
+pub const DATA: &str =
+    "## E1 — Booking\n| Field | Type | Required | Rules |\n|---|---|---|---|\n| room | string | yes | exists |\n";
+pub const TASKS: &str = r#"{"tasks":[{"id":"T1","title":"Keep bookings","owner":"coder","requirements":["R1.2","R2.1"],"provides":["E1"],"acceptance":["overlaps are refused"],"files":["src/store.js"],"estimate":{"steps":6,"tool_calls":10}},{"id":"T2","title":"Book a room","owner":"coder","depends_on":["T1"],"requirements":["R1.1"],"provides":["A1"],"uses":["E1"],"acceptance":["a booking is made"],"files":["src/server.js"],"estimate":{"steps":6,"tool_calls":10}}]}"#;
+
+/// The architecture stage: the coordinator delegates to the chief architect, who reads, decides, closes the contracts and writes the
+/// tasks; then the stage ends.
+pub fn architecture_round() -> Vec<Turn> {
+    vec![
+        Turn::call("agents.delegate", json!({"tasks": [{"agent": "chief-architect", "task": "Close the design."}]})),
+        Turn::call("workspace.read", json!({"path": "docs/requirements.md"})),
+        Turn::call("workspace.read", json!({"path": "docs/plan.md"})),
+        Turn::call("workspace.write", json!({"path": "docs/architecture/decisions.md", "content": DECISIONS})),
+        Turn::call("workspace.write", json!({"path": "docs/architecture/api.md", "content": API})),
+        Turn::call("workspace.write", json!({"path": "docs/architecture/data-model.md", "content": DATA})),
+        Turn::call("workspace.write", json!({"path": "docs/architecture/tasks.json", "content": TASKS})),
+        Turn::Say("The design is closed.".into()),
+        Turn::call("work.stage_done", json!({})),
+    ]
+}
+
+/// The crew of a build, the chief architect who designs it, and the delegation between them.
+pub async fn world_design(turns: Vec<Turn>) -> World {
+    let w = world_crew(turns).await;
+    w.hub.add_template_new("chief-architect", None, "for the test").await.unwrap();
+    w
+}
+
 const CREW: [(&str, &str); 2] = [("coder", "Writes the code."), ("reviewer", "Reads what was written.")];
 
 async fn world_in_with(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> World {
@@ -124,7 +155,7 @@ async fn world_in_with(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> 
     ranzip_work::runtime::attach_outbox(&service, outbox, &hub, tenant);
     service.set_settings(WorkSettings { model: Some("demo".into()), max_iterations: 20 });
     let store = Arc::new(SqliteWorkStore::open(&database_path(&home)).unwrap());
-    World { registry, service, original, engine, store, home, _dir: dir }
+    World { hub, registry, service, original, engine, store, home, _dir: dir }
 }
 
 pub fn request(world: &World) -> CreateWork {
