@@ -13,7 +13,9 @@ For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a 
 
 - **An architecture stage** ([ADR-0111](docs/adr/0111-architects-and-plan-before-code.md)): a chief architect, and product, data, backend, frontend and security architects as the size of the system asks, close the API and the data model and split the build into small tasks with an owner, what each waits for and how to know it is done. Six ready-made agents.
 - The review shows the plan in plain words: who does what, what each may reach, size and expected cost, assumptions and decisions. `work revise --plan` changes only the plan.
-- The build follows the plan: a task is delegated only to its owner once what it waits for is done; a task too big for one run is split.
+- The build follows the plan: a task is delegated only to its owner once what it waits for is done; a task too big for one run is split. Only
+  the tasks build it: the coordinator changes only `docs/`, a task is done only after its owner wrote it, and nothing is handed over with a task
+  left.
 - **The tasks of a plan are tasks of a project**, moved by the work ([ADR-0112](docs/adr/0112-project-link-and-replanning.md)).
 - **Change what is being built**: `work replan`, `work replan-approve`, `work replan-drop`, the Plan card and an assistant step. Only the tasks a change touches wait, and you approve what changes.
 - `ranzip work plan`, the tasks of a work over MCP (read only), and [Architects and the plan](docs/planning.md), a guide.
