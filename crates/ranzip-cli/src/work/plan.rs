@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::Path;
 
-use ranzip_core::{PlanDiff, PlanTask, TenantId, Work, WorkId};
+use ranzip_core::{PlanDiff, PlanTask, TenantId, Work, WorkId, WorkStatus};
 
 use super::{money, one_line, require_person, say};
 use crate::app::{App, CliError, open_engine};
@@ -122,7 +122,28 @@ fn change_text(out: &mut String, change: &ranzip_work::ChangeView) {
         return;
     };
     diff_text(out, &change.diff);
+    for item in &change.contracts {
+        let said = |text: &str| shorten(&one_line(text), 400);
+        let _ = match (&item.before, &item.after) {
+            (None, None) => writeln!(out, "  the text of {} changed", one_line(&item.id)),
+            (None, Some(now)) => writeln!(out, "  new {}: {}", one_line(&item.id), said(now)),
+            (Some(was), None) => writeln!(out, "  gone {}: {}", one_line(&item.id), said(was)),
+            (Some(was), Some(now)) => {
+                writeln!(
+                    out,
+                    "  {} was: {}\n  {} will be: {}",
+                    one_line(&item.id),
+                    said(was),
+                    one_line(&item.id),
+                    said(now)
+                )
+            }
+        };
+    }
     tasks_text(out, &change.tasks, &BTreeMap::new());
+    for (owner, access) in &change.access {
+        let _ = writeln!(out, "  {} may reach: {}", one_line(owner), one_line(&access.join(", ")));
+    }
     let _ = writeln!(out, "  {}; the work has {} left", cost_line(&change.cost), money(change.left_micros));
     let _ = writeln!(out, "  hash: {hash}");
 }
@@ -197,7 +218,12 @@ pub(super) async fn replan(
         return Ok(Exit::Waiting);
     }
     let work = app.work.replan(args.id, &args.text, &decider(), false).await?;
-    say(printer, &work, "Asked. The architects plan it in the next round; `ranzip serve` keeps it moving.");
+    let said = if work.status == WorkStatus::Running {
+        "Asked. The architects plan it in the next round; `ranzip serve` keeps it moving."
+    } else {
+        "Asked. It is planned once the work runs again: `ranzip work continue`."
+    };
+    say(printer, &work, said);
     app.shutdown().await;
     Ok(Exit::Done)
 }
@@ -225,7 +251,12 @@ pub(super) async fn approve(
         return Ok(Exit::Waiting);
     }
     let work = app.work.approve_replan(args.id, &args.hash, &decider(), false).await?;
-    say(printer, &work, "The change is approved.");
+    let said = if work.status == WorkStatus::Running {
+        "The change is approved."
+    } else {
+        "The change is approved. It is built once the work runs again: `ranzip work continue`."
+    };
+    say(printer, &work, said);
     app.shutdown().await;
     Ok(Exit::Done)
 }

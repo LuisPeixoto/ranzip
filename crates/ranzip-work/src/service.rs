@@ -31,7 +31,7 @@ mod plan_view;
 mod proofs;
 mod replan;
 mod review;
-pub use plan_view::{ChangeView, PlanCost};
+pub use plan_view::{ChangeView, ContractChange, PlanCost};
 pub use proofs::{CriterionState, ProofsView, ScreenState};
 
 /// The most time a single round may work, in milliseconds, whatever the envelope has left.

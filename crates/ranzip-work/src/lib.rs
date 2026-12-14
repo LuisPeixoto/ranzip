@@ -23,7 +23,7 @@ pub use lessons::MemoryLessons;
 pub use outbox::{OutboxRunner, RegistryRunner};
 pub use preflight::{Finding, Preflight};
 pub use review_tools::review_tools;
-pub use service::{ChangeView, PlanCost};
+pub use service::{ChangeView, ContractChange, PlanCost};
 pub use service::{
     CreateWork, CriterionState, DesignStart, Lessons, Next, NoLessons, ProofsView, ReviewView, ScreenState,
     WorkService, WorkSettings, branch_name, next_step,

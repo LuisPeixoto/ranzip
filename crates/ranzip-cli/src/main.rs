@@ -49,7 +49,8 @@ fn run(cli: Cli) -> ExitCode {
     match outcome {
         Ok(exit) => ExitCode::from(exit as u8),
         Err(error) => {
-            eprintln!("ranzip: {error}");
+            // A message may quote what a model wrote: nothing in it reaches the terminal as a command to it.
+            eprintln!("ranzip: {}", render::visible(&error.to_string()));
             ExitCode::from(1)
         }
     }
