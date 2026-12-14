@@ -7,6 +7,9 @@ import { asAllowance, asEnvelope } from "./plan.ts";
 import {
   activityLook,
   crewRows,
+  designStep,
+  hasChanges,
+  tasksByOwner,
   designBlocked,
   designReviewing,
   envelopeChanges,
@@ -256,4 +259,23 @@ test("Start is offered only on a review that is current, clean and waiting for t
   assert.ok(!designReviewing("awaiting_approval", review({ stage: "screens" })));
   assert.ok(!designReviewing("screens", review()));
   assert.ok(!designReviewing("awaiting_approval", null));
+});
+
+test("the stages of a new system have the architecture before the review", () => {
+  assert.deepEqual((["requirements", "screens", "architecture", "awaiting_approval", "building"] as const).map(designStep), [0, 1, 2, 3, 4]);
+});
+
+test("tasks are shown under who does them, and a change that says nothing is none", () => {
+  const groups = tasksByOwner([
+    { id: "T1", owner: "coder" },
+    { id: "T2", owner: "qa" },
+    { id: "T3", owner: "coder" },
+  ]);
+  assert.deepEqual(
+    groups.map((g) => [g.owner, g.tasks.map((t) => t.id)]),
+    [["coder", ["T1", "T3"]], ["qa", ["T2"]]],
+  );
+  assert.equal(hasChanges(null), false);
+  assert.equal(hasChanges({ added: [], changed: [], removed: [], affected: [] }), false);
+  assert.equal(hasChanges({ added: [], changed: [], removed: ["T2"], affected: [] }), true);
 });

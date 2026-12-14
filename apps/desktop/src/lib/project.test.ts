@@ -108,6 +108,9 @@ test("a card says what needs you first, then what blocks it, then who is at work
   assert.deepEqual(cardStatus(working, manager, name), { text: "Scout is working", tone: "info", live: true });
   const planning = view("OPS-4", { state: "in_progress", assignee: { type: "agent", slug: "atlas" } }, { working: true });
   assert.equal(cardStatus(planning, manager, name)?.text, "Atlas is planning");
+  const mirrored = view("OPS-5", { work: { work: "w", task: "T1", live: true } });
+  assert.deepEqual(cardStatus(mirrored, manager, name), { text: "Moved by its work", tone: "muted", live: false });
+  assert.equal(cardStatus(view("OPS-5", { work: { work: "w", task: "T1", live: false } }), manager, name), null);
 });
 
 test("the keyboard moves a card across lanes and up and down a lane", () => {

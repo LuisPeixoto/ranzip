@@ -13,6 +13,7 @@
   import QuestionDialog from "./QuestionDialog.svelte";
   import Review from "./Review.svelte";
   import WorkDesign from "./WorkDesign.svelte";
+  import PlanChange from "./PlanChange.svelte";
 
   // The list is read quickly while this screen is shown.
   $effect(() => work.acquire());
@@ -151,6 +152,7 @@
             {/if}
 
             {#if item.brief && (item.stage ?? "building") !== "building"}{#key item.id}<WorkDesign work={item} />{/key}{/if}
+            {#if item.task_plan && (item.stage ?? "building") === "building"}{#key item.id}<PlanChange work={item} />{/key}{/if}
 
             {#if reviewing}<Review {item} now={store.now} onseechanges={() => (seeing = true)} />{/if}
 

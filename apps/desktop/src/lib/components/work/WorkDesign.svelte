@@ -5,8 +5,9 @@
   import { fmt, t } from "../../i18n/index.ts";
   import { shortHash } from "../../plan.ts";
   import { work as works } from "../../stores/work.svelte.ts";
-  import { designBlocked, designReviewing, oneLine } from "../../work.ts";
-  import { Button, Callout, Card, EnvelopeCard, Field, KeyValue, Markdown, Skeleton, Stepper, Tabs, Textarea } from "../../ui/index.ts";
+  import { designBlocked, designReviewing, designStep, hasChanges, oneLine } from "../../work.ts";
+  import { Button, Callout, Card, EnvelopeCard, Field, KeyValue, Markdown, Skeleton, Stepper, Tabs, Textarea, ToggleRow } from "../../ui/index.ts";
+  import PlanDetails from "./PlanDetails.svelte";
 
   /** A new system before its build (ADR-0105): the stages, and once the team is done, what the person reviews before Start. Everything
    * the team wrote is data: Markdown that no markup reaches, names on one line, and screens in a frame that runs nothing (ADR-0106). */
@@ -17,6 +18,8 @@
   let tab = $state("requirements");
   let chosen = $state<string | null>(null);
   let request = $state("");
+  // The change is only to how it is built: only the architects plan it again.
+  let planOnly = $state(false);
   // Each read has a number: an answer that comes back after a newer read started is not shown.
   let reads = 0;
 
@@ -43,14 +46,17 @@
 
   const stage = $derived(work.stage ?? "building");
   const screensSkipped = $derived(work.brief?.interface === false);
-  const current = $derived(stage === "requirements" ? 0 : stage === "screens" ? 1 : stage === "awaiting_approval" ? 2 : 3);
+  const current = $derived(designStep(stage));
   const steps = $derived([
     { label: t("work.design.stage.requirements") },
     { label: t("work.design.stage.screens"), hint: screensSkipped ? t("work.design.stage.skipped") : undefined },
+    { label: t("work.design.stage.architecture") },
     { label: t("work.design.stage.review") },
     { label: t("work.design.stage.build") },
   ]);
-  const writing = $derived(stage === "requirements" ? t("work.design.writingRequirements") : t("work.design.writingScreens"));
+  const writing = $derived(
+    stage === "requirements" ? t("work.design.writingRequirements") : stage === "screens" ? t("work.design.writingScreens") : t("work.design.writingArchitecture"),
+  );
   const reviewing = $derived(designReviewing(stage, review));
   const blockedKey = $derived(designBlocked(review, work.status));
   const blocked = $derived(blockedKey ? t(blockedKey) : null);
@@ -71,7 +77,10 @@
   async function ask() {
     const text = request.trim();
     if (!text) return;
-    if (await works.revise(work.id, text, t("work.design.asked"))) request = "";
+    if (await works.revise(work.id, text, t("work.design.asked"), planOnly)) {
+      request = "";
+      planOnly = false;
+    }
   }
 </script>
 
@@ -170,6 +179,15 @@
           </div>
         {/if}
       {:else if tab === "plan"}
+        {#if review.tasks.length > 0}
+          <PlanDetails
+            tasks={review.tasks}
+            access={review.access}
+            architecture={review.architecture}
+            cost={review.cost}
+            changed={hasChanges(review.changed) ? review.changed : null}
+          />
+        {/if}
         {#if review.plan}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable region must be reachable by keyboard) -->
           <div class="max-h-[36rem] overflow-y-auto rounded-xl border border-line-soft p-4" role="region" tabindex="0" aria-label={t("work.design.tab.plan")}>
@@ -191,6 +209,7 @@
         <KeyValue
           items={[
             { key: t("work.design.cost.design"), value: spent },
+            { key: t("work.design.cost.expected"), value: review.cost?.cost_micros == null ? null : fmt.usd(review.cost.cost_micros) },
             { key: t("work.design.cost.buildMoney"), value: review.build ? fmt.usd(review.build.max_cost_micros) : null },
             { key: t("work.design.cost.buildTime"), value: review.build ? t("work.design.minutes", { count: review.build.max_active_minutes }) : null },
             { key: t("work.design.cost.buildRounds"), value: review.build ? fmt.number(review.build.max_rounds) : null },
@@ -215,6 +234,9 @@
           <Textarea id={fieldId} aria-describedby={describedby} rows={2} bind:value={request} />
         {/snippet}
       </Field>
+      {#if review.tasks.length > 0}
+        <ToggleRow class="px-0 py-0" label={t("work.design.planOnly")} description={t("work.design.planOnlyHint")} bind:checked={planOnly} />
+      {/if}
       <div class="flex flex-wrap items-center gap-2">
         <Button icon="edit" disabled={works.busy || request.trim() === ""} onclick={ask}>{t("work.design.ask")}</Button>
         <span class="flex-1"></span>

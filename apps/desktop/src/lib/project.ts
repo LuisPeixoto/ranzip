@@ -206,6 +206,8 @@ export function cardStatus(view: TaskView, manager: string | null, agentName: (s
     const name = agentName(who.slug);
     return { text: who.type === "agent" && who.slug === manager ? t("project.isPlanning", { name }) : t("project.isWorking", { name }), tone: "info", live: true };
   }
+  // A task a work moves (ADR-0112): a person reads why it does not move by hand.
+  if (view.task.work?.live) return { text: t("project.fromWork"), tone: "muted", live: false };
   return null;
 }
 
