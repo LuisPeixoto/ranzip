@@ -86,7 +86,7 @@ pub use code_review::{COORDINATOR, CodeReview, FindingSeverity, ReviewFinding};
 pub use context::{ContextBuilder, ContextSegment, ContextSource, ExecutionView, Priority};
 pub use delegation::{
     AllocationRequest, ChildResult, DelegateRequest, DelegateTask, DelegateTool, DelegationPlanner, MAX_ACTIVITY_ID,
-    MAX_DEPTH, MAX_DESCENDANTS, MAX_TASKS, MAX_WEIGHT, ModelAllocator, PlanContext, PlannedChild, Replan,
+    MAX_DEPTH, MAX_DESCENDANTS, MAX_TASKS, MAX_WEIGHT, ModelAllocator, PlanContext, PlanGate, PlannedChild, Replan,
     ReplanRequest, Retry, child_key,
 };
 pub use design::{

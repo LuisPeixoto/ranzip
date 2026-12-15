@@ -2117,6 +2117,25 @@ mod tests {
     }
 
     #[test]
+    fn while_a_plan_is_built_the_coordinator_reports_where_its_tasks_stand_and_nothing_else() {
+        let mut work = started_with_a_plan();
+        let mut report = work.activities.clone();
+        report[1].status = ActivityStatus::Done;
+        let early = work.report_progress(report.clone(), Timestamp(6)).unwrap_err();
+        assert!(early.to_string().contains("T2 waits for T1"), "{early}");
+        report[0].status = ActivityStatus::Done;
+        report[0].title = "Something else".into();
+        work.report_progress(report.clone(), Timestamp(6)).unwrap();
+        assert_eq!(work.activities[0].status, ActivityStatus::Done);
+        assert_eq!(work.activities[0].title, "Store", "the plan's title stays");
+        let mut more = work.activities.clone();
+        more[0].id = 9;
+        let added = work.report_progress(more, Timestamp(7)).unwrap_err();
+        assert!(added.to_string().contains("no task T9"), "{added}");
+        assert_eq!(work.activities.len(), 3);
+    }
+
+    #[test]
     fn a_change_to_the_plan_under_review_goes_back_to_the_architects_only() {
         let mut work = design_work(true);
         let review = review_of(&work, "aa");

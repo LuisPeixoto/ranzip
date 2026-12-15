@@ -92,6 +92,11 @@ pub const TASKS: &str = r#"{"tasks":[{"id":"T1","title":"Keep bookings","owner":
 /// The architecture stage: the coordinator delegates to the chief architect, who reads, decides, closes the contracts and writes the
 /// tasks; then the stage ends.
 pub fn architecture_round() -> Vec<Turn> {
+    architecture_round_with(TASKS)
+}
+
+/// The same, with the tasks the requirements of a test call for.
+pub fn architecture_round_with(tasks: &str) -> Vec<Turn> {
     vec![
         Turn::call("agents.delegate", json!({"tasks": [{"agent": "chief-architect", "task": "Close the design."}]})),
         Turn::call("workspace.read", json!({"path": "docs/requirements.md"})),
@@ -99,7 +104,7 @@ pub fn architecture_round() -> Vec<Turn> {
         Turn::call("workspace.write", json!({"path": "docs/architecture/decisions.md", "content": DECISIONS})),
         Turn::call("workspace.write", json!({"path": "docs/architecture/api.md", "content": API})),
         Turn::call("workspace.write", json!({"path": "docs/architecture/data-model.md", "content": DATA})),
-        Turn::call("workspace.write", json!({"path": "docs/architecture/tasks.json", "content": TASKS})),
+        Turn::call("workspace.write", json!({"path": "docs/architecture/tasks.json", "content": tasks})),
         Turn::Say("The design is closed.".into()),
         Turn::call("work.stage_done", json!({})),
     ]

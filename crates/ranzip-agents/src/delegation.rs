@@ -7,13 +7,16 @@ use async_trait::async_trait;
 use ranzip_core::delegation::meta;
 use ranzip_core::{
     Action, AgentStore, AllocationRequest, DelegateRequest, DelegateTask, DelegationPlanner, EVAL_LABEL, Escalation,
-    Execution, Grants, Limits, MAX_DEPTH, ModelAllocator, ModelClass, Permission, PlanContext, PlannedChild, Replan,
-    ReplanRequest, Retry, StayReason, child_key, decide_escalation as decide, model_allowed, shared_models,
+    Execution, Grants, Limits, MAX_DEPTH, ModelAllocator, ModelClass, Permission, PlanContext, PlanGate, PlannedChild,
+    Replan, ReplanRequest, Retry, StayReason, child_key, decide_escalation as decide, model_allowed, shared_models,
     workspace_grant,
 };
 use serde_json::json;
 
 use crate::runner::{AgentAsk, ModelResolver, RunnerError, prepare};
+
+/// Where the gate of the plans is put once the work service exists, which is after the planner and the engine (ADR-0111).
+pub type GateSlot = Arc<parking_lot::RwLock<Option<Arc<dyn PlanGate>>>>;
 
 /// Plans delegation to the agents in a store.
 pub struct AgentPlanner {
@@ -22,12 +25,20 @@ pub struct AgentPlanner {
     /// Chooses the model of each child (ADR-0098). Given after both this planner and the workforce exist; with none, every child uses
     /// its agent's own model, as before.
     allocator: parking_lot::RwLock<Option<Arc<dyn ModelAllocator>>>,
+    /// Holds the delegations of a piece of work to its plan.
+    gate: GateSlot,
 }
 
 impl AgentPlanner {
     /// A planner that finds agents in `store` and resolves models with `resolver`.
     pub fn new(store: Arc<dyn AgentStore>, resolver: Arc<dyn ModelResolver>) -> Self {
-        Self { store, resolver, allocator: parking_lot::RwLock::new(None) }
+        Self { store, resolver, allocator: parking_lot::RwLock::new(None), gate: GateSlot::default() }
+    }
+
+    /// Ask the gate in `slot`, once there is one, about every delegation.
+    pub fn with_gate(mut self, slot: GateSlot) -> Self {
+        self.gate = slot;
+        self
     }
 
     /// Let `allocator` choose the model of the children this planner makes. Replaces the one given before, if any.
@@ -287,6 +298,18 @@ pub fn narrow_reads(grants: Grants, files: &[String]) -> Result<Grants, String> 
 impl DelegationPlanner for AgentPlanner {
     async fn plan(&self, context: PlanContext<'_>, request: &DelegateRequest) -> Result<Vec<PlannedChild>, String> {
         let parent = context.parent;
+        // A piece of work with a plan decides who does what, in what order and with what limits, whatever the model asked for.
+        let gate = self.gate.read().clone();
+        let mut request = request.clone();
+        if let Some(gate) = gate {
+            let chosen = gate.gate(parent, &request).await?;
+            for (task, limits) in request.tasks.iter_mut().zip(chosen) {
+                if limits.is_some() {
+                    task.limits = limits;
+                }
+            }
+        }
+        let request = &request;
         let weights: Vec<u32> = request.tasks.iter().map(|t| t.weight.unwrap_or(1)).collect();
         let limits = with_work_steps(parent, child_limits(parent, &weights)?);
         let limits = with_task_limits(parent, &request.tasks, limits)?;
@@ -474,6 +497,7 @@ impl AgentPlanner {
                 (meta::COMPLEXITY, task.complexity.map(|d| d.to_string())),
                 (meta::RISK, task.risk.map(|d| d.to_string())),
                 (meta::ACTIVITY, task.activity.clone()),
+                (meta::PLAN_TASK, task.plan_task.clone()),
             ] {
                 if let Some(value) = value {
                     metadata.insert(key.to_string(), value);

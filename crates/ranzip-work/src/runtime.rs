@@ -10,6 +10,7 @@ use ranzip_runtime::Engine;
 use ranzip_store::{SqliteOutboxStore, SqliteWorkStore, database_path};
 
 use crate::service::WorkService;
+use crate::service::plan_gate::PlanKeeper;
 use crate::tools::{WorkTicker, work_tools};
 
 /// What a program needs to run work: the service, with the coordinator's tools registered for the runs that hold the right to them.
@@ -24,6 +25,7 @@ pub fn open(
     let executions: Arc<dyn ExecutionEngine> = Arc::new(engine);
     let service = Arc::new(WorkService::new(store, executions, resolver, tenant, Arc::new(SystemClock), home));
     service.set_agents(Some(hub.agents.clone()));
+    *hub.plan_gate.write() = Some(Arc::new(PlanKeeper(Arc::downgrade(&service))));
     for tool in work_tools(Arc::downgrade(&service))
         .into_iter()
         .chain(crate::review_tools::review_tools(Arc::downgrade(&service)))

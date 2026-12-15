@@ -392,3 +392,93 @@ async fn an_architecture_nobody_wrote_read_or_could_build_is_refused_until_it_is
     assert_eq!(view.architects, ["chief-architect"]);
     w.service.stop(work.id).await.unwrap();
 }
+
+#[tokio::test]
+async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_of_what_they_wait_for() {
+    let ask = |agent: &str, task: Option<&str>| {
+        let mut one = json!({"agent": agent, "task": "Build it."});
+        if let Some(id) = task {
+            one["plan_task"] = json!(id);
+        }
+        Turn::call("agents.delegate", json!({ "tasks": [one] }))
+    };
+    let mut turns = vec![
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+    ];
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    turns.extend([
+        ask("coder", None),
+        ask("coder", Some("T2")),
+        ask("reviewer", Some("T1")),
+        ask("coder", Some("T1")),
+        Turn::Say("The bookings are kept.".into()),
+        Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep bookings", "status": "done"}]})),
+        ask("coder", Some("T2")),
+        Turn::Say("A room can be booked.".into()),
+        ask("reviewer", None),
+        Turn::Say("I read it.".into()),
+        Turn::Hang,
+    ]);
+    let w = world_design(turns).await;
+    let work = w.service.create(design_request(&w, false)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    let building = until(&w.service, work.id, |x| x.rounds.len() == 3 && x.rounds[2].execution.is_some()).await;
+    let execution = building.rounds[2].execution.unwrap();
+    let delegations = loop {
+        let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
+        let calls: Vec<_> = detail.tool_calls.into_iter().filter(|c| c.tool == "agents.delegate").collect();
+        if calls.len() == 6 && calls[5].status == ToolCallStatus::Succeeded {
+            break calls;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    };
+    let why: Vec<String> = delegations.iter().map(|c| c.error.clone().unwrap_or_default()).collect();
+    assert!(why[0].contains("coder owns tasks of the plan (T1, T2)"), "{}", why[0]);
+    assert!(why[1].contains("T2 waits for T1"), "{}", why[1]);
+    assert!(why[2].contains("T1 is owned by coder, not by reviewer"), "{}", why[2]);
+    for done in &delegations[3..] {
+        assert_eq!(done.status, ToolCallStatus::Succeeded, "{:?}", done.error);
+    }
+    let runs = w.engine.tree(&TenantId::local(), execution).await.unwrap();
+    let mut planned: Vec<&str> =
+        runs.iter().filter_map(|r| r.request.metadata.get("plan_task").map(String::as_str)).collect();
+    planned.sort_unstable();
+    assert_eq!(planned, ["T1", "T2"], "each run is counted to its task");
+    let prompt = w.engine.get(&TenantId::local(), execution).await.unwrap().request.prompt;
+    assert!(prompt.contains("- T2 [to do] coder: Book a room; waits for T1"), "{prompt}");
+    w.service.stop(work.id).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_task_whose_run_ends_on_its_limit_is_marked_too_big() {
+    let mut turns = vec![
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+    ];
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    turns.push(Turn::call(
+        "agents.delegate",
+        json!({"tasks": [{"agent": "coder", "task": "Keep the bookings.", "plan_task": "T1"}]}),
+    ));
+    // The run of the task never stops looking: it has one step less than the round, which is what is left when it is asked.
+    turns.extend((0..19).map(|n| Turn::call("workspace.list", json!({"path": format!("src/{n}")}))));
+    turns.extend([Turn::Say("It did not finish.".into()), Turn::Hang]);
+    let w = world_design(turns).await;
+    let work = w.service.create(design_request(&w, false)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    let after = until(&w.service, work.id, |x| !x.problems.is_empty()).await;
+    assert_eq!(after.activities[0].status, ranzip_core::ActivityStatus::Failed);
+    assert!(after.problems[0].text.contains("T1 ended on its limit of steps"), "{}", after.problems[0].text);
+    w.service.stop(work.id).await.unwrap();
+}

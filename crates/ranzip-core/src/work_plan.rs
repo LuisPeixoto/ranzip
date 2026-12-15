@@ -7,7 +7,7 @@ use crate::architecture::{PlanChange, PlanDiff, TaskPlan, diff_plans, only_split
 use crate::design::{MAX_REVISION, MAX_REVISIONS, Revision, WorkStage};
 use crate::error::Result;
 use crate::time::Timestamp;
-use crate::work::{Work, invalid};
+use crate::work::{Activity, ActivityStatus, Work, invalid};
 
 /// Who is recorded when Ranzip itself asks for a task to be split.
 const RANZIP: &str = "ranzip";
@@ -167,6 +167,42 @@ impl Work {
     /// The tasks that wait while the person looks at a change: the ones it touches or takes away. The others go on.
     pub fn frozen_tasks(&self) -> BTreeSet<String> {
         self.replan_diff().map(|d| d.affected.into_iter().chain(d.removed).collect()).unwrap_or_default()
+    }
+
+    /// What the coordinator reports while it builds a plan: where each task stands, and a line about it. The tasks are the ones the
+    /// person approved, so nothing is added, removed, renamed or given to someone else. Without a plan the list is the coordinator's
+    /// own.
+    pub fn report_progress(&mut self, activities: Vec<Activity>, now: Timestamp) -> Result<()> {
+        if self.task_plan.is_none() || self.stage != WorkStage::Building {
+            return self.set_activities(activities, now);
+        }
+        let frozen = self.frozen_tasks();
+        let mut next = self.activities.clone();
+        let mut finished = Vec::new();
+        for reported in activities {
+            let id = format!("T{}", reported.id);
+            let Some(current) = next.iter_mut().find(|a| a.id == reported.id) else {
+                return invalid(format!(
+                    "The plan has no task {id}. The tasks are those the person approved: report where those stand."
+                ));
+            };
+            let started = matches!(reported.status, ActivityStatus::Doing | ActivityStatus::Done);
+            if current.status != reported.status && started && frozen.contains(&id) {
+                return invalid(format!("{id} waits for the person to approve a change of the plan."));
+            }
+            if reported.status == ActivityStatus::Done && current.status != ActivityStatus::Done {
+                finished.push(reported.id);
+            }
+            current.status = reported.status;
+            current.note = reported.note;
+        }
+        let done: BTreeSet<u32> = next.iter().filter(|a| a.status == ActivityStatus::Done).map(|a| a.id).collect();
+        for activity in next.iter().filter(|a| finished.contains(&a.id)) {
+            if let Some(waiting) = activity.depends_on.iter().find(|d| !done.contains(*d)) {
+                return invalid(format!("T{} waits for T{waiting}, which is not done.", activity.id));
+            }
+        }
+        self.set_activities(next, now)
     }
 
     /// The person approves the change they were shown.
