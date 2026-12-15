@@ -306,18 +306,6 @@ fn a_new_system_in_its_requirements_shows_its_stage_and_only_a_person_at_a_termi
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let id = runtime.block_on(async {
         let store = SqliteWorkStore::open(&database_path(&z.home())).unwrap();
-        let new = NewWork {
-            tenant: TenantId::local(),
-            title: "Room bookings".into(),
-            goal: "Build the room booking system.".into(),
-            criteria: vec![],
-            kind: WorkKind::Software,
-            conversation: None,
-            plan: None,
-            envelope: ranzip_core::design_envelope(1_000_000, 256, &[]),
-            approved_by: "you".into(),
-        };
-        let mut work = Work::new(new, Timestamp(1)).unwrap();
         let brief = ranzip_core::DesignBrief {
             summary: "Book rooms.".into(),
             users: vec!["Staff".into()],
@@ -327,6 +315,18 @@ fn a_new_system_in_its_requirements_shows_its_stage_and_only_a_person_at_a_termi
             out_of_scope: vec!["Payments.".into()],
             interface: true,
         };
+        let new = NewWork {
+            tenant: TenantId::local(),
+            title: "Room bookings".into(),
+            goal: "Build the room booking system.".into(),
+            criteria: vec![],
+            kind: WorkKind::Software,
+            conversation: None,
+            plan: None,
+            envelope: ranzip_core::design_envelope(1_000_000, 256, &ranzip_core::architects_for(&brief)),
+            approved_by: "you".into(),
+        };
+        let mut work = Work::new(new, Timestamp(1)).unwrap();
         work.begin_design(&brief, ranzip_core::BuildProposal::new(&envelope()).unwrap(), Timestamp(2)).unwrap();
         store.insert_work(&work).await.unwrap();
         work.id

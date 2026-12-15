@@ -402,6 +402,9 @@ impl Tool for WorkTool {
                     ranzip_core::WorkStage::Screens => {
                         "The requirements hold. Go on with the screens in this round if you have room, then call work.stage_done again."
                     }
+                    ranzip_core::WorkStage::Architecture => {
+                        "The documents hold. The architects close the design next, in a round of their own: end your turn with a short summary of what you wrote."
+                    }
                     _ => {
                         "The documents hold, and the person reviews them now. Do not change them any more: end your turn with a short summary of what is in them."
                     }

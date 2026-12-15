@@ -54,11 +54,30 @@ impl Work {
             return invalid(format!("A piece of work takes at most {MAX_REVISIONS} changes before the build."));
         }
         self.revisions.push(Revision { at: now, by, request, plan_only: true });
+        self.previous_plan = self.task_plan.clone();
+        self.back_to_the_architects(now);
+        Ok(())
+    }
+
+    /// Ranzip's own check found the architecture wrong after a round: it goes back to the architects, with what was found.
+    pub fn send_back_to_architects(&mut self, why: &str, now: Timestamp) -> Result<()> {
+        if self.stage != WorkStage::AwaitingApproval || self.architects.is_empty() {
+            return invalid("There is no architecture under review to send back.");
+        }
+        let request = words("Why", why)?;
+        if self.revisions.len() >= MAX_REVISIONS {
+            return invalid(format!("A piece of work takes at most {MAX_REVISIONS} changes before the build."));
+        }
+        self.revisions.push(Revision { at: now, by: RANZIP.into(), request, plan_only: true });
+        self.back_to_the_architects(now);
+        Ok(())
+    }
+
+    fn back_to_the_architects(&mut self, now: Timestamp) {
         self.stage = WorkStage::Architecture;
         self.architecture_done = false;
         self.review = None;
         self.updated_at = now;
-        Ok(())
     }
 
     fn may_replan(&self) -> Result<&TaskPlan> {

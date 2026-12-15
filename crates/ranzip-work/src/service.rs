@@ -25,6 +25,7 @@ use crate::coordinator;
 use crate::design::{self as documents, Documents};
 use crate::preflight::Preflight;
 
+mod architecture;
 mod proofs;
 mod review;
 pub use proofs::{CriterionState, ProofsView, ScreenState};
@@ -147,6 +148,14 @@ pub struct ReviewView {
     pub design_cost_micros: u64,
     /// The limit of the design stages while they run; the build's envelope once started.
     pub design_limit_micros: u64,
+    /// The architects of the work (ADR-0111).
+    pub architects: Vec<String>,
+    /// What the architects decided and closed, as Ranzip read it from the files.
+    pub architecture: Option<crate::architecture::Architecture>,
+    /// The tasks of the build.
+    pub tasks: Vec<ranzip_core::PlanTask>,
+    /// What changed in the plan since the last change the person asked for.
+    pub changed: Option<ranzip_core::PlanDiff>,
     /// The changes the person asked for.
     pub revisions: Vec<ranzip_core::Revision>,
     /// The other files under `docs/` that the review covers (the sources, notes): the build reads them too.
@@ -172,6 +181,12 @@ pub enum Next {
 fn backoff_ms(failures: usize) -> u64 {
     let doubled = BACKOFF_MS.saturating_mul(1u64 << failures.saturating_sub(1).min(10));
     doubled.min(MAX_BACKOFF_MS)
+}
+
+/// What a check found, cut to the length of a request.
+fn clipped(problems: &[String]) -> String {
+    let found: String = problems.iter().take(20).cloned().collect::<Vec<_>>().join(" ");
+    found.chars().take(ranzip_core::design::MAX_REVISION - 200).collect()
 }
 
 /// What to do after the last round that ended. A pure rule: it reads only the record and the time.
@@ -274,6 +289,8 @@ pub struct WorkService {
     allocator: Mutex<Option<Arc<dyn ranzip_core::ModelAllocator>>>,
     /// Where the structure of a piece of work comes from when a person gave none (ADR-0097).
     organisation: Mutex<Option<Arc<dyn ranzip_core::Organisation>>>,
+    /// The agents, to know the limits each builder has when the tasks of a plan are sized (ADR-0111).
+    pub(crate) agents: Mutex<Option<Arc<dyn ranzip_core::AgentStore>>>,
     /// The pieces of work whose approvals the coordinator is deciding now, so that two callers (the tick and a waiting command) never
     /// decide the same approval at once.
     judging: Mutex<std::collections::HashSet<WorkId>>,
@@ -312,6 +329,7 @@ impl WorkService {
             lessons: Mutex::new(Arc::new(NoLessons)),
             allocator: Mutex::new(None),
             organisation: Mutex::new(None),
+            agents: Mutex::new(None),
             judging: Mutex::new(std::collections::HashSet::new()),
             judge_failures: Mutex::new(std::collections::HashMap::new()),
             app_settings: Mutex::new(None),
@@ -379,6 +397,11 @@ impl WorkService {
     /// Let `allocator` choose the model of the coordinator of each round when no model was named for it.
     pub fn set_allocator(&self, allocator: Option<Arc<dyn ranzip_core::ModelAllocator>>) {
         *self.allocator.lock() = allocator;
+    }
+
+    /// Where the agents of the builds are kept, for their limits.
+    pub fn set_agents(&self, agents: Option<Arc<dyn ranzip_core::AgentStore>>) {
+        *self.agents.lock() = agents;
     }
 
     /// Where the structure of a piece of work comes from when a person gave none.
@@ -994,7 +1017,7 @@ impl WorkService {
             tenant: Some(self.tenant.clone()),
             request: TaskRequest {
                 instructions: Some(coordinator::INSTRUCTIONS.to_string()),
-                prompt: coordinator::prompt(work, number, &lessons),
+                prompt: coordinator::prompt(work, number, &lessons, &self.builder_limits(work).await?),
                 model,
                 metadata,
                 ..TaskRequest::default()
@@ -1506,27 +1529,48 @@ impl WorkService {
         }
         let next = work.next_stage().ok_or_else(|| Error::InvalidInput("There is no stage to end.".into()))?;
         let review_due = next == ranzip_core::WorkStage::AwaitingApproval;
-        let with_screens = work.stage == ranzip_core::WorkStage::Screens || work.screens_are_due();
+        // The plan in words is due once the documents are done: when the stage goes on to the architects or to the review.
+        let plan_due = next != ranzip_core::WorkStage::Screens;
+        let with_screens = work.screens_are_due();
         let docs = self.documents(&work).await?;
-        let problems = documents::check_documents(&docs, review_due, with_screens);
+        let mut problems = documents::check_documents(&docs, plan_due, with_screens);
+        let mut plan = None;
+        if problems.is_empty() && work.stage == ranzip_core::WorkStage::Architecture {
+            match self.checked_plan(&work, &docs).await? {
+                Ok((found, _)) => plan = Some(found),
+                Err(found) => problems = found,
+            }
+        }
         if !problems.is_empty() {
             return Err(Error::InvalidInput(format!(
                 "The stage cannot end yet. Fix these, then call work.stage_done again: {}",
                 problems.iter().take(40).cloned().collect::<Vec<_>>().join(" ")
             )));
         }
-        let review = if review_due { Some(self.review_now(&work, &docs)?) } else { None };
         let now = self.now();
+        let review = if review_due {
+            let mut reviewed = work.clone();
+            if let Some(plan) = &plan {
+                reviewed.set_plan(plan.clone(), now)?;
+            }
+            Some(self.review_now(&reviewed, &docs)?)
+        } else {
+            None
+        };
         let (_, stage) = self
             .update(id, |w| {
                 if w.stage != work.stage {
                     return Err(Error::InvalidInput("The stage changed meanwhile: look at the record again.".into()));
+                }
+                if let Some(plan) = &plan {
+                    w.set_plan(plan.clone(), now)?;
                 }
                 w.advance_stage(review.clone(), now)
             })
             .await?;
         let said = match stage {
             ranzip_core::WorkStage::Screens => "The requirements are written; the screens are next.",
+            ranzip_core::WorkStage::Architecture => "The documents are written; the architects are next.",
             _ => "The requirements, screens and plan are ready for the person's review.",
         };
         self.note(id, WorkEventKind::Stage, said).await;
@@ -1542,6 +1586,22 @@ impl WorkService {
         let problems = documents::check_documents(&docs, true, interface);
         let now = self.now();
         if problems.is_empty() {
+            let mut work = work;
+            if !work.architects.is_empty() {
+                match self.checked_plan(&work, &docs).await? {
+                    Ok((plan, _)) if work.task_plan.as_ref().is_some_and(|p| p.hash() == plan.hash()) => {}
+                    Ok((plan, _)) => (work, ()) = self.update(work.id, |w| w.set_plan(plan.clone(), now)).await?,
+                    Err(found) => {
+                        let why = format!(
+                            "Ranzip checked the architecture again when the round ended and found: {}",
+                            clipped(&found)
+                        );
+                        let (work, ()) = self.update(work.id, |w| w.send_back_to_architects(&why, now)).await?;
+                        self.note(work.id, WorkEventKind::Revision, &why).await;
+                        return Ok(work);
+                    }
+                }
+            }
             let review = self.review_now(&work, &docs)?;
             if work.review.as_ref().is_some_and(|r| r.hash == review.hash) {
                 return Ok(work);
@@ -1556,9 +1616,7 @@ impl WorkService {
             return Ok(work);
         }
         // Ranzip's own request is kept apart from the person's by who made it (`ranzip`), and cut to the length of a request.
-        let found: String = problems.iter().take(20).cloned().collect::<Vec<_>>().join(" ");
-        let found: String = found.chars().take(ranzip_core::design::MAX_REVISION - 200).collect();
-        let why = format!("Ranzip checked the documents again when the round ended and found: {found}");
+        let why = format!("Ranzip checked the documents again when the round ended and found: {}", clipped(&problems));
         let (work, ()) = self.update(work.id, |w| w.revise(&why, RANZIP, now)).await?;
         self.note(work.id, WorkEventKind::Revision, &why).await;
         Ok(work)
@@ -1590,8 +1648,20 @@ impl WorkService {
             (Some(kept), Some(now)) => kept.hash == now.hash,
             _ => false,
         };
+        let architecture =
+            (!docs.architecture.is_empty()).then(|| crate::architecture::read_architecture(&docs.architecture).0);
+        let changed = match (&work.previous_plan, &work.task_plan) {
+            (Some(before), Some(now)) => Some(ranzip_core::architecture::diff_plans(before, now)),
+            _ => None,
+        };
         if waiting {
             problems.extend(documents::check_documents(&docs, true, interface));
+            if problems.is_empty()
+                && !work.architects.is_empty()
+                && let Err(found) = self.checked_plan(&work, &docs).await?
+            {
+                problems.extend(found);
+            }
         } else {
             problems.extend(docs.problems.iter().cloned());
         }
@@ -1610,6 +1680,10 @@ impl WorkService {
             build: work.build.as_ref().map(|b| b.envelope.clone()),
             design_cost_micros: work.design_cost_micros(),
             design_limit_micros: if work.stage.is_design() { work.envelope.max_cost_micros } else { 0 },
+            architects: work.architects.clone(),
+            architecture,
+            tasks: work.task_plan.as_ref().map(|p| p.tasks.clone()).unwrap_or_default(),
+            changed,
             revisions: work.revisions.iter().filter(|r| r.by != RANZIP).cloned().collect(),
             problems,
         })
