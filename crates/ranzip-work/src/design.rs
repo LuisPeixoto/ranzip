@@ -13,6 +13,8 @@ use sha2::{Digest, Sha256};
 
 use ranzip_core::ReviewedFile;
 
+use crate::architecture::{API, ArchitectureDocs, DATA_MODEL, DECISIONS, MAX_ARCHITECTURE_BYTES, TASKS};
+
 /// The requirements, from the top of the copy.
 pub const REQUIREMENTS: &str = "docs/requirements.md";
 /// The plan of the build, in words.
@@ -390,6 +392,8 @@ pub struct Documents {
     /// Every other file under `docs/` (the sources, notes the team wrote), by its path from the top of the copy, with its hash and
     /// size: the build reads them too, so they are part of what the person reviews.
     pub others: BTreeMap<String, (String, u64)>,
+    /// What the architects wrote in `docs/architecture/`; those files are also among `others`, so they are reviewed.
+    pub architecture: ArchitectureDocs,
     /// What could not be read, as sentences.
     pub problems: Vec<String>,
 }
@@ -630,6 +634,13 @@ pub fn read_documents(root: &Path) -> Documents {
     docs.plan = read_text(root, PLAN, MAX_PLAN_BYTES, &mut docs.problems);
     read_screens(root, &mut docs);
     read_others(root, &mut docs);
+    let mut read = |file| read_text(root, file, MAX_ARCHITECTURE_BYTES, &mut docs.problems);
+    docs.architecture = ArchitectureDocs {
+        decisions: read(DECISIONS),
+        api: read(API),
+        data_model: read(DATA_MODEL),
+        tasks: read(TASKS),
+    };
     docs
 }
 
