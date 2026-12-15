@@ -37,6 +37,9 @@ pub const MAX_PLAN_TASKS: usize = crate::work::MAX_ACTIVITIES;
 pub const MAX_TASK_FILES: usize = 8;
 /// The most acceptance criteria of its own one task has.
 pub const MAX_TASK_ACCEPTANCE: usize = 6;
+/// The most requirement criteria one task meets. A task that meets them all (the tests of the whole system) does not fit in one run,
+/// whatever its estimate says.
+pub const MAX_TASK_REQUIREMENTS: usize = 12;
 /// The longest title, acceptance criterion or file name of a task, in characters.
 pub const MAX_TASK_LINE: usize = 300;
 /// The most endpoints and entities one task builds. Every contract has to be built by some task, and a model that names them all
@@ -332,6 +335,12 @@ fn check_one(task: &PlanTask, ids: &BTreeSet<&str>, context: &PlanContext<'_>, p
         problems.push(format!("{id} needs its acceptance criteria: how to know it is done."));
     } else if task.acceptance.len() > MAX_TASK_ACCEPTANCE {
         problems.push(format!("{id} has more than {MAX_TASK_ACCEPTANCE} acceptance criteria: split it."));
+    }
+    if task.requirements.len() > MAX_TASK_REQUIREMENTS {
+        problems.push(format!(
+            "{id} meets {} requirements, and a task meets at most {MAX_TASK_REQUIREMENTS}: split it, by area when it is tests or documentation.",
+            task.requirements.len()
+        ));
     }
     if task.files.len() > MAX_TASK_FILES {
         problems.push(format!("{id} writes at most {MAX_TASK_FILES} files: split it."));
@@ -642,6 +651,21 @@ mod tests {
         let mut none = task(1, &[]);
         none.acceptance.clear();
         assert!(says(&ctx.check(&[none]), "acceptance"));
+    }
+
+    #[test]
+    fn a_task_meets_no_more_requirements_than_one_run_can_work_through() {
+        let all: Vec<String> = (1..=13).map(|n| format!("R1.{n}")).collect();
+        let ctx = Ctx::new(&all.iter().map(String::as_str).collect::<Vec<_>>(), &[]);
+        let mut tests = task(1, &[]);
+        tests.requirements = all.clone();
+        let problems = ctx.check(&[tests.clone()]).join(" ");
+        assert!(problems.contains("T1 meets 13 requirements, and a task meets at most 12"), "{problems}");
+        tests.requirements.pop();
+        let mut rest = task(2, &[]);
+        rest.requirements = vec!["R1.13".into()];
+        let problems = ctx.check(&[tests, rest]).join(" ");
+        assert!(!problems.contains("meets"), "{problems}");
     }
 
     #[test]

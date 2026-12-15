@@ -21,7 +21,7 @@ delegations ended on their step limit.
    again.
 5. **The plan is checked by rules, not by taste:** ids, dependencies without cycles, every `uses` of a contract after the task that `provides`
    it, every acceptance criterion, endpoint and entity in some task, owners that are agents of the build's envelope, and each task within 60% of
-   its owner's step and tool call limit, at most 8 files, 6 criteria and 6 contracts it builds (a real model named every endpoint on the
+   its owner's step and tool call limit, at most 8 files, 6 acceptance criteria, 12 requirement criteria (a real model put the tests of all 24 in one task, which ran out of steps twice), 6 contracts it builds (a real model named every endpoint on the
    scaffold task to pass the rule that each is built once).
 6. **One approval.** The plan is shown on the same review as the requirements and screens, in plain words (who does what, what each may reach,
    size and expected cost, assumptions), and its hash is part of the hash Start names.
