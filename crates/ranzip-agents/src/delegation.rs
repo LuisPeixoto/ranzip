@@ -590,6 +590,10 @@ impl AgentPlanner {
             if parent.envelope.is_some() && version.spec.limits.model_timeout_ms == Limits::default().model_timeout_ms {
                 new.limits.model_timeout_ms = limits.model_timeout_ms;
             }
+            // What a retry knows the task by, in every permission mode: a retry of a task of the plan is still of the plan.
+            if of_the_plan {
+                new.request.metadata.insert(meta::OF_THE_PLAN.to_string(), "1".to_string());
+            }
             // A work whose person chose that nobody is asked gives every agent in it what the work was granted, not only the agent's own
             // access (ADR-0102): never more than the work, and never the coordinator's own `work.*` tools.
             if let Some(envelope) = &parent.envelope {
@@ -609,7 +613,6 @@ impl AgentPlanner {
                     // not do in the modes that ask: it would have no way to write (ADR-0111). Whether a call waits for a yes
                     // stays as the mode says.
                     _ if of_the_plan => {
-                        new.request.metadata.insert(meta::OF_THE_PLAN.to_string(), "1".to_string());
                         new.grants =
                             contained_member_grants(envelope, slug_parsed.as_str(), &parent.grants, new.grants)?;
                     }

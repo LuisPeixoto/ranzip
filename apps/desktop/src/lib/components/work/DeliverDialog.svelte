@@ -20,7 +20,7 @@
   let result = $state<{ branch: string | null; outcomes: Outcome[]; error: string | null } | null>(null);
   onOpen(() => open, () => {
     result = null;
-    shown = { plan: finishPlan({ branch: item.workspace?.branch ?? null, delivered: isDelivered(item), items, selected }), items: [...items] };
+    shown = { plan: finishPlan({ branch: item.workspace?.branch ?? null, delivered: isDelivered(item), before: item.delivered != null, items, selected }), items: [...items] };
   });
 
   const handed = $derived(item.deliverable);

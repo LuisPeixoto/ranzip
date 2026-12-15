@@ -2070,7 +2070,8 @@ impl WorkService {
         self.proofs_hold_on(&work, &tip).await?;
         self.review_holds_on(&work, &tip).await?;
         let cancel = CancellationToken::new();
-        let before = work.delivered.as_deref();
+        // Asked twice for the same hand-over, the branch that is there is refused as any other.
+        let before = work.delivered.as_deref().filter(|_| deliverable.delivered_at.is_none());
         let got =
             copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, before, &cancel)
                 .await

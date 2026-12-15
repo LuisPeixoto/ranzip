@@ -539,6 +539,8 @@ async fn an_owner_that_only_answers_does_no_task_and_without_its_task_writes_onl
         Turn::call("exec.run", json!({"program": "mkdir", "args": ["src"]})),
         Turn::call("exec.run", json!({"program": "touch", "args": ["src/store.js"]})),
         ask(json!({"agent": "coder", "task": "Build it.", "plan_task": "T1"})),
+        // A command that fails is an answer to the run, and no work: the owner wrote nothing.
+        Turn::call("exec.run", json!({"program": "false"})),
         Turn::Say("Done.".into()),
         Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep bookings", "status": "done"}]})),
         ask(json!({"agent": "coder", "task": "Look it over.", "kind": "review"})),

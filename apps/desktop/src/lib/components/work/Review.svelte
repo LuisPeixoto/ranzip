@@ -52,7 +52,7 @@
   const FILES = 6;
   const changes = $derived(work.changes);
 
-  const plan = $derived(finishPlan({ branch: item.workspace?.branch ?? null, delivered, items: work.outbox, selected }));
+  const plan = $derived(finishPlan({ branch: item.workspace?.branch ?? null, delivered, before: item.delivered != null, items: work.outbox, selected }));
   const running = $derived(item.status === "running");
   const canDeliver = $derived(!running && !work.busy && work.provingId === null && hasWork(plan));
   const sending = $derived(chosenItems(work.outbox, selected).length);
@@ -199,9 +199,9 @@
     {#snippet footer()}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p class="min-w-0 flex-1 basis-56 text-xs break-words text-muted" aria-live="polite">
-          {#if why}{why}{:else}{plan.branch !== null ? t("review.footer.branch", { branch: oneLine(plan.branch) }) : t("review.footer.noBranch")} {t("review.footer.sends", { count: sending })}{/if}
+          {#if why}{why}{:else}{plan.branch !== null ? t(plan.moves ? "review.footer.moves" : "review.footer.branch", { branch: oneLine(plan.branch) }) : t("review.footer.noBranch")} {t("review.footer.sends", { count: sending })}{/if}
         </p>
-        {#if delivered}<Button size="sm" icon="undo" disabled={work.busy || running} onclick={() => (undoing = true)}>{t("review.undo.button")}</Button>{/if}
+        {#if delivered || item.delivered != null}<Button size="sm" icon="undo" disabled={work.busy || running} onclick={() => (undoing = true)}>{t("review.undo.button")}</Button>{/if}
         <Button variant="primary" icon="git-branch" disabled={!canDeliver} onclick={() => (delivering = true)}>{t("review.deliver.button")}</Button>
       </div>
     {/snippet}

@@ -49,13 +49,16 @@ export const releaseChoices = (chosen: readonly OutboxItem[]): ReleaseChoice[] =
 export interface FinishPlan {
   /** The branch the delivery adds to the repository, or null when there is nothing to add (none made, or already added). */
   branch: string | null;
+  /** The branch is already there from an earlier delivery: it is moved on to the new work, not added. */
+  moves?: boolean;
   /** The items that will be sent. */
   send: OutboxItem[];
 }
 
 /** What the one confirmation will do: add the branch (once), and send what is ticked. Either may be nothing; nothing at all is not a delivery. */
-export function finishPlan(input: { branch: string | null; delivered: boolean; items: readonly OutboxItem[]; selected: ReadonlySet<string> }): FinishPlan {
-  return { branch: input.delivered ? null : input.branch, send: chosenItems(input.items, input.selected) };
+export function finishPlan(input: { branch: string | null; delivered: boolean; before?: boolean; items: readonly OutboxItem[]; selected: ReadonlySet<string> }): FinishPlan {
+  const branch = input.delivered ? null : input.branch;
+  return { branch, moves: branch !== null && input.before === true, send: chosenItems(input.items, input.selected) };
 }
 
 /** Whether the confirmation has anything to do. */
@@ -65,7 +68,7 @@ export const hasWork = (plan: FinishPlan): boolean => plan.branch !== null || pl
  * because a push sends it from the repository; nothing is merged, and nothing is sent that is not ticked. */
 export function confirmLines(plan: FinishPlan): string[] {
   const lines: string[] = [];
-  if (plan.branch !== null) lines.push(t("review.confirm.branch", { branch: oneLine(plan.branch) }), t("review.confirm.nothingMerged"));
+  if (plan.branch !== null) lines.push(t(plan.moves ? "review.confirm.moves" : "review.confirm.branch", { branch: oneLine(plan.branch) }), t("review.confirm.nothingMerged"));
   lines.push(plan.send.length > 0 ? t("review.confirm.sends", { count: plan.send.length }) : t("review.confirm.sendsNothing"));
   return lines;
 }

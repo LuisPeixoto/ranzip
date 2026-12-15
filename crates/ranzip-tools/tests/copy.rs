@@ -234,9 +234,11 @@ async fn a_change_after_a_delivery_moves_the_delivered_branch_forward_and_nothin
     write(&copy.dir.join("src/lib.rs"), "changed\n");
     let first = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
     deliver(&rig.original, &copy.dir, branch, &first, None, &token()).await.unwrap();
-    let twice =
-        deliver(&rig.original, &copy.dir, branch, &first, Some(&first), &token()).await.unwrap_err().to_string();
-    assert!(twice.contains("already has a branch"), "nothing new to move on to: {twice}");
+    // Delivered before and still there: a later hand-over that changed no file, or a delivery whose record was not written, has
+    // nothing to move and is not held up.
+    for before in [&first, &copy.base] {
+        assert_eq!(deliver(&rig.original, &copy.dir, branch, &first, Some(before), &token()).await.unwrap(), first);
+    }
     write(&copy.dir.join("src/lib.rs"), "changed again\n");
     let second = checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().unwrap();
     let at = || git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]);
@@ -263,6 +265,30 @@ async fn a_change_after_a_delivery_moves_the_delivered_branch_forward_and_nothin
     git(&rig.original, &["branch", "-f", branch, &first]);
     assert!(refused(None).await.contains("already has a branch"));
     assert_eq!(at(), first);
+    // Stopped in a rebase of it, the branch is in use although no working tree names it: moving it would strand what is rebased.
+    git(&rig.original, &["checkout", "--quiet", branch]);
+    let rebase = Command::new("git")
+        .args(["rebase", "--quiet", "--force-rebase", "--exec", "false", "HEAD~1"])
+        .current_dir(&rig.original)
+        .output()
+        .expect("git is installed");
+    assert!(!rebase.status.success(), "the rebase stops at its failing step");
+    let rebasing = refused(Some(at())).await;
+    assert!(rebasing.contains("could not be moved") || rebasing.contains("already has a branch"), "{rebasing}");
+    git(&rig.original, &["rebase", "--abort"]);
+    git(&rig.original, &["checkout", "--quiet", "main"]);
+    git(&rig.original, &["branch", "-f", branch, &first]);
+    // Turned into another name of `main`, moving it would move `main`: it is left alone, and so is taking it back.
+    let main = git(&rig.original, &["rev-parse", "main"]);
+    git(&rig.original, &["symbolic-ref", "refs/heads/ranzip/work-demo-1", "refs/heads/main"]);
+    git(&rig.original, &["checkout", "--quiet", "--detach"]);
+    let through = refused(Some(main.clone())).await;
+    assert!(through.contains("already has a branch"), "{through}");
+    assert!(ranzip_tools::copy::undeliver(&rig.original, branch, &main, &token()).await.is_err());
+    assert_eq!(git(&rig.original, &["rev-parse", "main"]), main, "main is where it was");
+    git(&rig.original, &["symbolic-ref", "--delete", "refs/heads/ranzip/work-demo-1"]);
+    git(&rig.original, &["checkout", "--quiet", "main"]);
+    git(&rig.original, &["branch", "-f", branch, &first]);
     let delivered = deliver(&rig.original, &copy.dir, branch, &second, Some(&first), &token()).await.unwrap();
     assert_eq!((delivered, at()), (second.clone(), second.clone()));
     assert_eq!(git(&rig.original, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");

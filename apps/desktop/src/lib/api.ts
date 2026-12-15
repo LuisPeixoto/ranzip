@@ -1733,6 +1733,8 @@ export interface Work {
   decisions: WorkDecision[];
   problems: WorkProblem[];
   deliverable: WorkDeliverable | null;
+  /** The commit the last delivery put in the person's repository, until it is taken back. */
+  delivered?: string | null;
   /** What was decided about calls that needed a yes; the newest are kept. Left out of the record when there are none. */
   judgements?: WorkJudgement[];
   judging_cost_micros?: number;

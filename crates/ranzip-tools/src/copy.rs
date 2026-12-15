@@ -446,20 +446,19 @@ pub async fn deliver(
             "The repository already has a branch called {branch}. Give the work another name, or remove that branch."
         ))
     };
+    // A name that only stands for another branch would move that one.
+    if original.run(["symbolic-ref", "-q", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?.ok {
+        return Err(taken());
+    }
     let there = original.run(["rev-parse", "--verify", "-q", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
     let onward = if there.ok {
         let at = there.stdout.trim();
-        if delivered_before != Some(at) || at == tip {
-            return Err(taken());
+        match delivered_before {
+            // It is there already: nothing moves, whether no file changed since or the record of a delivery was not written.
+            Some(_) if at == tip => return Ok(tip),
+            Some(before) if before == at => Some(at.to_string()),
+            _ => return Err(taken()),
         }
-        // A working tree that cannot be listed is taken as one that has it.
-        let trees = original.run(["worktree", "list", "--porcelain"], None, cancel, LOCAL_TIMEOUT).await?;
-        if !trees.ok || trees.stdout.lines().any(|line| line.strip_prefix("branch ") == Some(own.as_str())) {
-            return Err(failed(format!(
-                "The branch {branch} is checked out in your repository. Switch to another branch first, then deliver again."
-            )));
-        }
-        Some(at.to_string())
     } else {
         None
     };
@@ -498,21 +497,54 @@ pub async fn deliver(
         if got.stdout.trim() != tip {
             return Err(failed("The branch that arrived is not the one of the copy."));
         }
-        if let Some(old) = &onward {
-            let after =
-                original.run(["merge-base", "--is-ancestor", old.as_str(), tip.as_str()], None, cancel, LOCAL_TIMEOUT);
-            if !after.await?.ok {
-                return Err(taken());
+        let Some(old) = &onward else {
+            // Made only if there is none: if the person made it meanwhile, git refuses.
+            let none = "0".repeat(tip.len());
+            let made = original
+                .run(["update-ref", "--no-deref", own.as_str(), tip.as_str(), none.as_str()], None, cancel, LOCAL_TIMEOUT)
+                .await?;
+            if made.ok {
+                return Ok(());
             }
+            return Err(failed(format!("The branch could not be made in the repository: {}", made.stderr)));
+        };
+        let after =
+            original.run(["merge-base", "--is-ancestor", old.as_str(), tip.as_str()], None, cancel, LOCAL_TIMEOUT);
+        if !after.await?.ok {
+            return Err(taken());
         }
-        // The commit the branch must still be at, or none at all: if it moved since it was looked at, git refuses.
-        let was = onward.clone().unwrap_or_else(|| "0".repeat(tip.len()));
-        let made =
-            original.run(["update-ref", own.as_str(), tip.as_str(), was.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
-        if made.ok {
+        // Looked at last, after the slow part. A list that cannot be read, or not whole, is taken as naming it.
+        let trees = original.run(["worktree", "list", "--porcelain"], None, cancel, LOCAL_TIMEOUT).await?;
+        if !trees.ok || trees.cut || trees.stdout.lines().any(|line| line.strip_prefix("branch ") == Some(own.as_str())) {
+            return Err(failed(format!(
+                "The branch {branch} is checked out in your repository. Switch to another branch first, then deliver again."
+            )));
+        }
+        // A fetch of the repository from itself that is not forced is how git moves a branch only forward, and only one that no
+        // working tree has checked out, is rebasing or is bisecting.
+        let here = text(&std::fs::canonicalize(source).map_err(|e| failed(format!("The repository cannot be used: {e}")))?)?;
+        let onto = format!("{incoming}:{own}");
+        let moved = original
+            .run(
+                [
+                    "fetch",
+                    "--quiet",
+                    "--no-tags",
+                    "--no-write-fetch-head",
+                    "--no-recurse-submodules",
+                    "--",
+                    here.as_str(),
+                    onto.as_str(),
+                ],
+                None,
+                cancel,
+                BIG_TIMEOUT,
+            )
+            .await?;
+        if moved.ok {
             Ok(())
         } else {
-            Err(failed(format!("The branch could not be made in the repository: {}", made.stderr)))
+            Err(failed(format!("The branch could not be moved in the repository: {}", moved.stderr)))
         }
     }
     .await;
@@ -541,7 +573,8 @@ pub async fn undeliver(
     if !now.ok {
         return Ok(false);
     }
-    if now.stdout.trim() != expected_tip {
+    let linked = original.run(["symbolic-ref", "-q", own.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
+    if linked.ok || now.stdout.trim() != expected_tip {
         return Err(failed(format!(
             "The branch {branch} has moved since it was delivered, so it was not removed. It holds work that is not Ranzip's: remove it yourself if you do not need it."
         )));
@@ -554,13 +587,15 @@ pub async fn undeliver(
     }
     // A branch that another working tree of the repository has checked out is in use there: it is not removed from under it.
     let trees = original.run(["worktree", "list", "--porcelain"], None, cancel, LOCAL_TIMEOUT).await?;
-    if trees.ok && trees.stdout.lines().any(|line| line.strip_prefix("branch ") == Some(own.as_str())) {
+    if !trees.ok || trees.cut || trees.stdout.lines().any(|line| line.strip_prefix("branch ") == Some(own.as_str())) {
         return Err(failed(format!(
             "The branch {branch} is checked out in another working tree of your repository. Switch it to another branch first, then take it back."
         )));
     }
     // Deleting with the commit it must still be at: if it moved between the look and now, git refuses and nothing is lost.
-    let gone = original.run(["update-ref", "-d", own.as_str(), expected_tip], None, cancel, LOCAL_TIMEOUT).await?;
+    let gone = original
+        .run(["update-ref", "--no-deref", "-d", own.as_str(), expected_tip], None, cancel, LOCAL_TIMEOUT)
+        .await?;
     if gone.ok { Ok(true) } else { Err(failed(format!("The branch could not be removed: {}", gone.stderr))) }
 }
 

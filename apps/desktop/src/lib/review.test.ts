@@ -111,6 +111,11 @@ test("the confirmation says the branch, that nothing is merged and how many item
   ]);
   assert.deepEqual(confirmLines(finishPlan({ branch: "ranzip/w", delivered: false, items, selected: new Set(["a"]) })).at(-1), "Sends 1 item from the outbox, as shown below.");
   assert.deepEqual(confirmLines(finishPlan({ branch: "ranzip/w", delivered: false, items, selected: new Set() })).at(-1), "Sends nothing from the outbox.");
+  // A change delivered again moves the branch that is there: it is not said to add one.
+  assert.deepEqual(confirmLines(finishPlan({ branch: "ranzip/w", delivered: false, before: true, items, selected: new Set() })).slice(0, 2), [
+    "Moves the branch ranzip/w in your repository on to the new work.",
+    "Nothing is merged: you review the branch and merge it yourself.",
+  ]);
   // A branch that is already delivered is not announced again.
   assert.deepEqual(confirmLines(finishPlan({ branch: "ranzip/w", delivered: true, items, selected: new Set(["a"]) })), ["Sends 1 item from the outbox, as shown below."]);
 });
