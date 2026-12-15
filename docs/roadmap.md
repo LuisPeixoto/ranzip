@@ -477,7 +477,7 @@ A green test suite is not proof: in the SupportHub run of Phase 22 the suite pas
 
 Done when: a broken interface prevents delivery; the delivered screen is compared with the approved one; every acceptance criterion has a proof; opening ports in the sandbox went through a security review, with tests of the refusals.
 
-## Phase 26 — Architects and planning · v0.26.0
+## ✅ Phase 26 — Architects and planning · v0.26.0
 
 A group of architects plans before anybody programs. The assistant coordinates, a chief architect settles the conflicts and the builders build. A small project uses one architect.
 Before this phase the plan of a build was a few paragraphs, the tasks were whatever the team wrote as it went, with no size, order or way to know they were done, and nothing could be replanned after **Start**.
@@ -492,6 +492,11 @@ Before this phase the plan of a build was a few paragraphs, the tasks were whate
 - **A change after the start replans only the tasks it affects**, and the person approves only what changed.
 
 Done when: a medium project produces a plan with contracts and tasks with the right dependencies; the person changes the plan before starting; no task goes over the limit for being too big.
+
+The guide is [architects and the plan](planning.md); the decisions are [ADR-0111](adr/0111-architects-and-plan-before-code.md) (the stage and the plan) and
+[ADR-0112](adr/0112-project-link-and-replanning.md) (the link with the project and replanning). The database goes to schema 32.
+
+The [audit](audits/phase-26-architects.md) records the real runs on a free model, what they and the reviews found, what was fixed, and what was not fixed or verified.
 
 ## Phase 27 — Command Center · v0.27.0
 
