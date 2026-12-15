@@ -1,7 +1,7 @@
 # Getting started
 
 Ranzip runs on macOS, Windows and Linux from one code base. This guide builds it from source and runs the first activity.
-Prebuilt installers will be attached to each [release](https://github.com/LuisPeixoto/ranzip/releases) when the first one is published.
+Every [release](https://github.com/LuisPeixoto/ranzip/releases) has installers for each system (see [distribution](distribution.md)); building from source is for changing Ranzip.
 
 ## Requirements
 

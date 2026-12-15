@@ -7,7 +7,7 @@ Phases 1 to 9 built the product. Phases 10 to 14 made sure what was built meets 
 fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16 puts
 agents, their memory and what is kept under the person's control, and Phase 17 finishes the interface and adds its languages. Phase 18
 puts a conversational assistant over the whole platform, and Phase 19 turns Ranzip into a place where agents do real work for you; the
-new name, brand and responsive layout come in Phase 20, Phase 21 gives the organisation a rank and a model for every responsibility, and Phase 22 puts all of it to the test by building real software with real models, and Phase 23 lets a work run on one approval without interruptions; Phase 24 puts requirements and screens before any code of a new system, Phase 25 makes delivery prove that what was built works, and Phase 27 puts a team of architects and a plan between the screens and the code; the dashboards of the Command Center and the Marketplace come after them, on a base that has been audited.
+new name, brand and responsive layout come in Phase 20, Phase 21 gives the organisation a rank and a model for every responsibility, and Phase 22 puts all of it to the test by building real software with real models, and Phase 23 lets a work run on one approval without interruptions; Phase 24 puts requirements and screens before any code of a new system, Phase 25 makes delivery prove that what was built works, and Phase 26 puts a team of architects and a plan between the screens and the code; the dashboards of the Command Center and the Marketplace come after them, on a base that has been audited.
 
 ## ✅ Phase 1 — Harness Runtime · v0.1.0
 
