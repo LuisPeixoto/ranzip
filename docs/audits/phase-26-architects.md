@@ -1,7 +1,7 @@
 # Phase 26: architects and plan before code, the real run
 
-**Status: passed**, on the fourth run. That run was resumed after each fix it called for. It was not repeated from the start with the
-final code: the stages that had already passed were not run again.
+**Status: passed**, on the fifth run, which went from the first question to the delivery of a change asked after Start. The fourth had
+passed too, but was resumed after each fix it called for. A sixth run repeats the build with the last code.
 
 ## Setup
 
@@ -22,7 +22,8 @@ final code: the stages that had already passed were not run again.
 | 1 | The design stages | Architects stopped by limits and by refusals they could not act on; fixed |
 | 2 | The build, four tasks done | The API key expired (HTTP 401) |
 | 3 | The build | A builder said it would write and ended; the coordinator then wrote the whole system itself and marked all eleven tasks done |
-| 4 | Delivery, a change after Start, delivery | Passed |
+| 4 | Delivery, a change after Start, delivery | Passed, resumed after each fix |
+| 5 | The same, from the start | Passed, with one fix needed for the second delivery |
 
 ## The fourth run
 
@@ -38,6 +39,20 @@ final code: the stages that had already passed were not run again.
 | A change after Start ("a filter by priority") | One new task (`T6`), no contract changed, the five done tasks left done; approved by its hash |
 | Build of the change and delivery | `T6` written by its owner in 12 tool calls; delivered in one round |
 | The delivered system, tried by hand | 31 of 31 checks from a clean start: roles, each customer seeing only their own tickets, the allowed states, comments, pages and the filter |
+
+## The fifth run
+
+One model, `iceman-contributor-free`. The approvals were typed by the assistant, as above, and no screen was accepted by name.
+
+| Step | Result |
+|---|---|
+| Design and plan | Nine tasks. The architects failed seven times, each on one model call longer than 60 seconds; fixed, and the run went on |
+| A change before Start | One new task, two others affected |
+| Build | Ten tasks, each written by its owner; the reviewer, which has no task, stayed in `docs/`. The eighth task (tests of everything, 24 criteria) hit its 40 steps twice and finished on the third run; a task now meets at most 12 |
+| Delivery | Every screen and criterion proved by the platform. The product's own tests passed 26 of 26, and 32 of 32 checks by hand |
+| A change after Start ("a filter by priority") | Two new tasks, one contract changed, the built tasks left done. The 120 minutes of the build were spent; the envelope was widened to 240, by the assistant |
+| Delivery of the change | Refused: the branch of the first delivery was already there. Fixed. The record of the first delivery, made by the older binary, was then set by hand in the throwaway database, and the branch moved forward |
+| The delivered system | 29 of 29 of its tests and 37 of 37 checks by hand, including the filter and each customer seeing only their own tickets |
 
 ## Found and fixed
 
@@ -65,6 +80,22 @@ Each with a test that failed first, unless the table says otherwise. Those marke
 | *Phase 25:* the system kept its data in its own folder; each proof changed it, each hand-over committed it, and the review was always of an older commit: the work could never be handed over | The work is committed before a proof and put back after it |
 | No change could be asked for after Start in a system with a sign-in: the files of the architecture were kept in the record, which refused a sentence about a password as a secret | The record keeps their hashes; a task that reads as a secret is named when the plan is checked |
 
+Found after the fourth run:
+
+| Found by | Fix |
+|---|---|
+| A security review: a walk that names no words could take a failed sign-in for a refusal, and the copy's folder was compared as written | A refused step is accepted only with words to find; both folders are resolved |
+| A security review: a task could be marked done without its owner doing anything, and a run asked without a task could write the product | The owner must act; a run with no planned task keeps to `docs/` |
+| Run 5: the architects' model calls ended at 60 seconds | A delegated agent waits for a model call as long as the work does |
+| Run 5: one task held 24 criteria and twice hit its limit | A task meets at most 12 criteria |
+| Run 5: a built task would have been measured again when a change was planned | A built task that did not change is not measured again |
+| Run 5: a second delivery was refused | The branch is moved forward, only from the commit delivered before |
+| A second review: a task retried with a stronger model lost its mark and could not write the code | The mark stays in every permission mode |
+| A second review: a command that failed counted as work | Only one that ends well counts |
+| A second review: moving a delivered branch could rewrite one checked out, being rebased, or a symbolic ref | It moves by a fetch that is not forced; a symbolic ref is left alone |
+| A second review: the screen said a later delivery adds the branch, and lost the undo | It says the branch moves, and keeps the undo |
+| Run 6: every task built, and the work stopped saying two rounds changed nothing. *Phase 25:* each proof commits the copy, so the round's end found nothing | A round whose changes a proof committed counts as progress |
+
 On the screen, looked at in the running app (Portuguese and English, light and dark, 1280×820 and 960×600): the names of five steps were
 cut; the reason a design waits was shown twice; and a work showed the failure of an older round instead of why it waits now.
 
@@ -81,9 +112,15 @@ cut; the reason a design waits was shown twice; and a work showed the failure of
 - A run that ends on its time limit does not mark its task as too big: only steps and tool calls do.
 - The built system starts with the password `admin` for its first user: the free model chose it, and the approved requirements did not
   say otherwise.
+- The team wrote data files for its screen proofs, with password hashes of test users, and they are in the delivered branch. The built
+  server does not load them.
+- Two problems of medium weight stayed open on the record of the fifth run (a race on the first set-up, which the team said it fixed).
+- A screen proof takes a refusal of one of its steps as a refusal, and a walk whose words were on the page before its steps does not
+  tell a failed sign-in apart (see [ADR-0109](../adr/0109-proof-at-hand-over.md)).
+- With a free model the build is slow and can run past the time of the work: the coordinator spends many steps checking by hand.
 
 ## Not verified
 
-- A whole run from the start with the final code.
+- A whole run from the start with the very last code: the sixth run starts after its design was accepted.
 - A split of a task that was too big, with a real model: no task of this plan was.
 - Windows and Linux with a real model.
