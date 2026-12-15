@@ -979,6 +979,14 @@ impl Work {
             .ok_or_else(|| Error::InvalidInput(format!("There is no round {number}.")))
     }
 
+    /// The round that is going changed the copy before its end (a proof or a hand-over committed it), so that its end finding nothing
+    /// left to commit does not count it as one that did nothing.
+    pub fn round_changed_the_copy(&mut self) {
+        if let Some(round) = self.rounds.iter_mut().find(|r| r.state == RoundState::Running) {
+            round.progress = true;
+        }
+    }
+
     /// Record how a round ended. A round that ended is not changed again, so a late report cannot spend twice.
     pub fn finish_round(&mut self, number: u32, outcome: RoundOutcome, now: Timestamp) -> Result<()> {
         let round = self.round_mut(number)?;
@@ -992,7 +1000,7 @@ impl Work {
         round.finished_at = Some(now);
         round.cost_micros = outcome.cost_micros;
         round.active_ms = outcome.active_ms;
-        round.progress = outcome.progress;
+        round.progress |= outcome.progress;
         round.summary =
             outcome.summary.map(|s| crate::redact::redact_text(&s.chars().take(MAX_SUMMARY).collect::<String>()));
         round.failure =

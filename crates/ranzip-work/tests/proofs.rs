@@ -124,6 +124,28 @@ async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criter
     assert!(!tip.is_empty());
 }
 
+/// Seen in a real run: the round that built every task was counted as one that changed nothing, because each proof had already committed
+/// the copy. Two such rounds stopped the work.
+#[tokio::test]
+async fn a_round_whose_changes_were_committed_by_a_proof_counts_as_progress() {
+    if !ranzip_sandbox::confine::enforced().files {
+        eprintln!("skipped: this system cannot confine a command, so commands ask and are no proof (ADR-0104)");
+        return;
+    }
+    let mut turns = designed(build_the_plan(
+        ("src/store.rs", "pub fn store() {}\n"),
+        ("src/rooms.rs", "pub fn rooms() -> u32 { 2 }\n"),
+    ));
+    turns.extend([prove(&["R1.1"], &["docs"]), Turn::Say("Built, not handed over yet.".into())]);
+    let w = world_design(turns).await;
+    let work = w.service.create(request_without_screens(&w)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    let built = until(&w.service, work.id, |x| x.rounds.get(2).is_some_and(|r| r.finished_at.is_some())).await;
+    assert!(built.rounds[2].progress, "what the proof committed is work the round did");
+}
+
 /// Seen in a real run: the built system kept its data in its own folder. Each proof changed the file, each hand-over committed it, and
 /// the review was then always of an older commit, so the work could never be handed over.
 #[tokio::test]
