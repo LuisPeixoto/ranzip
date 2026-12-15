@@ -14,7 +14,8 @@ only way was to stop and start again.
 - At Start the plan is mirrored on a project: the one named on `design_work`, or one made from the work's title. One task per plan task, assigned
   to its owner, with its dependencies, criteria and contracts.
 - The work moves those tasks (to do is Backlog, doing or blocked is In progress, failed is Review, done is Done). While the link is live, a person
-  cannot move one or change its assignee or dependencies, and moving it starts no run of its own.
+  cannot move one, rename it, rewrite its text, change its assignee or dependencies or run it again, and the board starts no run for it. Once the
+  work lets go of a task, nothing is written over it.
 - The two crates do not know each other: a trait in `ranzip-core` (`WorkBoard`), implemented in `ranzip-projects` and given to the work service by
   the command line and the desktop app. A board that cannot be written does not stop the work; the failure is recorded.
 - Database schema 32 (records only: tasks may carry the link).
@@ -25,12 +26,15 @@ only way was to stop and start again.
   refused.
 - The next round is the architects': no command, only `docs/architecture/` written. Ranzip computes which tasks the change touches (added,
   changed, those whose contracts changed, and everything that waits for one of those) and holds only them; the others go on being built.
-- The person sees only what changes, with its size and expected cost and what the work has left, and approves it by a hash of the plan and the
-  files. A change to a task that is done is refused.
-- Dropping the change writes the four files back as they were when it was asked.
-- While a change waits, the work is not handed over.
-- A split of a task that was too big, keeping its criteria, contracts and owner, is the same work: it is recorded and put in force without a
-  question.
+- The person sees only what changes: the decisions, endpoints and entities as they were and as they will be, the tasks, what each owner may
+  reach, the size and expected cost and what the work has left. They approve it by a hash of the plan and the files. If the files move while it
+  waits, it is read and proposed again.
+- A done task is never rewritten. A contract it built may change when a task still to be done uses it and builds the change.
+- Dropping the change writes the four files back as they were when it was asked, and resumes only a work that was waiting for that answer.
+- While a change waits, the work is not handed over, and a work does not end over a change asked while it was closing.
+- A split of a task that was too big is the same work, and is put in force without a question, only when it keeps the criteria, contracts and
+  owner, leaves `decisions.md`, `api.md` and `data-model.md` exactly as they were and has at most five parts. A task found too big while another
+  change waits is split after that one is settled.
 
 ## Security review
 
@@ -38,10 +42,12 @@ only way was to stop and start again.
 |---|---|---|
 | An agent or a model asks for or approves a change | Only a person; names starting `agent:` and automatic decisions are refused | `design.rs`, `live-architecture.sh` |
 | The person approves one change and another is applied | The hash covers the plan and the files, which are read again at approval | `design.rs`, `live-architecture.sh` |
-| A change undoes built work | A change to a done task is refused; a held task cannot be delegated | `work_plan.rs`, `design.rs` |
+| A change undoes built work | A done task is never rewritten; a held task cannot be delegated, under its own name, another spelling or a review | `work.rs` (core), `design.rs` |
 | A replanning round runs code or writes the system | It has no exec access and writes only `docs/architecture/` | `design.rs` |
-| Putting the files back follows a link out of the copy | Only the four files, and never through a symbolic link | `replan.rs` |
+| Putting the files back follows a link out of the copy | Only the four files, nothing when any folder on the way is a link, and before the record lets go of them | `replan.rs` |
+| The person approves a contract they were not shown | The change lists what each contract and decision said and says, and names a file whose other text changed | `plan_view.rs` |
 | A person's board edit fights the work | Refused while the link is live | `mirror.rs` |
 
-**Residual risks.** A task mirrored on the board keeps the text it had; renaming it by hand is allowed and is overwritten by the next change of
-the plan. Tasks of a change that removes them keep their history on the board, unlinked, with a comment.
+**Residual risks.** The architects write `docs/architecture/` in place, so while a change waits, a builder of a task it does not touch can read
+the proposed files. The words around the tables are named as changed, not shown. Tasks of a change that removes them keep their history on the
+board, unlinked, with a comment.

@@ -37,10 +37,13 @@
     }
   }
 
-  // Read again when the work changes: by its id and the time it changed, never by the object, which is replaced on every read.
+  // Read again when the work changes: by its id and the time it changed. They are derived so that a poll that brings the same
+  // values does not read again: the object itself is replaced on every one.
+  const workId = $derived(work.id);
+  const changedAt = $derived(work.updated_at);
   $effect(() => {
-    const id = work.id;
-    void work.updated_at;
+    const id = workId;
+    void changedAt;
     untrack(() => void read(id));
   });
 

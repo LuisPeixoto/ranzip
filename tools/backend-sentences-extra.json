@@ -30,5 +30,8 @@
   { "file": "crates/ranzip-core/src/plan.rs", "template": "An earlier step failed." },
   { "file": "crates/ranzip-core/src/plan.rs", "template": "The plan was stopped." },
   { "file": "crates/ranzip-core/src/plan.rs", "template": "A newer plan replaced this one." },
-  { "file": "crates/ranzip-core/src/plan.rs", "template": "Ranzip closed while applying this step. It may already have happened: check before you approve it again." }
+  { "file": "crates/ranzip-core/src/plan.rs", "template": "Ranzip closed while applying this step. It may already have happened: check before you approve it again." },
+  { "file": "crates/ranzip-work/src/service/replan.rs", "template": "The work has no more money: widen it first, with `work extend`." },
+  { "file": "crates/ranzip-work/src/service/replan.rs", "template": "The work has no more time: widen it first, with `work extend`." },
+  { "file": "crates/ranzip-work/src/service/replan.rs", "template": "The work has no more rounds: widen it first, with `work extend`." }
 ]

@@ -308,6 +308,7 @@ const OP_TITLE: Record<string, Key> = {
   start_work: "plan.op.start_work",
   design_work: "plan.op.design_work",
   revise_work: "plan.op.revise_work",
+  replan_work: "plan.op.replan_work",
   continue_work: "plan.op.continue_work",
   extend_work: "plan.op.extend_work",
   stop_work: "plan.op.stop_work",
@@ -375,6 +376,7 @@ const GROUP: Record<string, { section: SectionId; icon: IconName }> = {
   start_work: { section: "run", icon: "target" },
   design_work: { section: "create", icon: "file-text" },
   revise_work: { section: "change", icon: "edit" },
+  replan_work: { section: "change", icon: "edit" },
   continue_work: { section: "run", icon: "play" },
   extend_work: { section: "change", icon: "sliders" },
   stop_work: { section: "change", icon: "stop" },
@@ -409,6 +411,7 @@ const SUBJECT: Record<string, (op: PlanOperation) => unknown> = {
   start_work: (o) => o.title,
   design_work: (o) => o.title,
   revise_work: (o) => o.work,
+  replan_work: (o) => o.work,
   continue_work: (o) => o.work,
   extend_work: (o) => o.work,
   stop_work: (o) => o.work,
@@ -535,7 +538,7 @@ function detailOf(step: PlanStep): string {
     if (envelope) parts.push(say("plan.envelopeLine", { line: envelopeLine(envelope) }));
   }
   if (op.op === "design_work") parts.push(...designLines(op));
-  if (op.op === "revise_work") parts.push(say("plan.revise.request", { text: oneLine(asText(op.request)) }));
+  if (op.op === "revise_work" || op.op === "replan_work") parts.push(say("plan.revise.request", { text: oneLine(asText(op.request)) }));
   for (const reason of step.sensitivity) if (REASON[reason]) parts.push(say(REASON[reason]));
   if (step.acts && step.acts.length > 0) parts.push(say("plan.acts", { count: step.acts.length }));
   if (step.error && (step.status === "failed" || step.status === "skipped" || step.status === "needs_you" || step.status === "waiting")) {

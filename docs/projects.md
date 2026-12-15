@@ -58,8 +58,8 @@ nothing starts a run, and the imported tasks do not start *Task changes* workflo
 | Out of *In progress* while a run is going | Ranzip asks first, then stops the run. What the run already produced stays |
 | To **In progress** while a task it **waits for** is not Done | The card says *Waiting for OPS-31*; the run starts by itself once it is Done |
 
-A task made from the plan of a [work](planning.md) is moved by its work: while the work is going, it does not move by hand, its assignee and
-dependencies do not change, and moving it starts no run. Its card says so.
+A task made from the plan of a [work](planning.md) is moved by its work: while the work is going, it is not moved, renamed, rewritten, reassigned
+or run by hand, its dependencies do not change and it starts no run of its own. Its card says so.
 
 A task has **dependencies** on tasks of its own project, with no cycles. The timeline draws them. *Needs you* is never stored: it is read from the task (in Review, a failed run, a run waiting for an
 approval) and it also puts an item in the **Inbox**.

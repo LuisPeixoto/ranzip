@@ -45,12 +45,15 @@ fn room_for_a_change(work: &Work) -> Result<()> {
     else {
         return Ok(());
     };
-    let what = match spent {
-        Spent::Cost => "money",
-        Spent::Time => "time",
-        Spent::Rounds => "rounds",
-    };
-    Err(Error::InvalidInput(format!("The work has no more {what}: widen it first, with `work extend`.")))
+    // Each whole, so each can be translated.
+    Err(Error::InvalidInput(
+        match spent {
+            Spent::Cost => "The work has no more money: widen it first, with `work extend`.",
+            Spent::Time => "The work has no more time: widen it first, with `work extend`.",
+            Spent::Rounds => "The work has no more rounds: widen it first, with `work extend`.",
+        }
+        .into(),
+    ))
 }
 
 /// The files of the architecture that the copy holds.

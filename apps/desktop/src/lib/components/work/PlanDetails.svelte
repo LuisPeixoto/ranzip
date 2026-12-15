@@ -105,7 +105,7 @@
       <section aria-label={t("work.plan.assumptions")}>
         <h4 class="mb-2 text-sm font-semibold">{t("work.plan.assumptions")}</h4>
         <ul class="list-disc pl-5 text-sm">
-          {#each architecture.assumptions.slice(0, 30) as assumption, i (i)}<li class="break-words">{oneLine(assumption)}</li>{/each}
+          {#each architecture.assumptions as assumption, i (i)}<li class="break-words">{oneLine(assumption)}</li>{/each}
         </ul>
       </section>
     {/if}
@@ -121,7 +121,15 @@
               <span class="text-xs text-muted">{t("work.plan.decidedBy", { who: oneLine(decision.owner) })}</span>
             </li>
           {/each}
-          {#each architecture.conflicts.slice(0, 20) as conflict, i (i)}<li class="text-xs break-words text-muted">{oneLine(conflict)}</li>{/each}
+        </ul>
+      </section>
+    {/if}
+
+    {#if architecture.conflicts.length > 0}
+      <section aria-label={t("work.plan.conflicts")}>
+        <h4 class="mb-2 text-sm font-semibold">{t("work.plan.conflicts")}</h4>
+        <ul class="list-disc pl-5 text-sm">
+          {#each architecture.conflicts as conflict, i (i)}<li class="break-words">{oneLine(conflict)}</li>{/each}
         </ul>
       </section>
     {/if}
