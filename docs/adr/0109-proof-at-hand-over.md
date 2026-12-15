@@ -18,7 +18,7 @@ checked that an approved screen exists in the built system, and a broken interfa
    A 400 or 422 that answers what a step typed or clicked is the system refusing the input, not a broken one (found in the real run: a form
    that rightly answered an empty submission with 400 failed its own screen proof). The same holds for 401, 403 and 409 (found in the real
    run of Phase 26: an approved "wrong password" screen could never pass). Opening a page that answers any of them, a 404 and a 5xx stay
-   broken.
+   broken, and so does a 401, 403 or 409 in a walk that names no words to find: nothing else would tell it from a sign-in that fails.
 4. **A screen is compared with its approved one** in the same browser: every heading and at least 80 % of the controls of the approved screen
    must be found on the built page, and the built text must contain the approved words. Data text is ignored. Both pictures are kept.
 5. **The gate.** For a work built from approved requirements, `hand_over` commits the copy, runs **all** the proofs again on that tree, and refuses with

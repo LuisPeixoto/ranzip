@@ -29,9 +29,9 @@ delegations ended on their step limit.
    owner is another agent, what it waits for is not done, or a change holds it, and it gets the owner's limits. A run that ends on a limit marks
    the task too big and asks the architects to split it.
 8. **Only the tasks build it** (a real model wrote the whole program in the coordinator's run and marked every task done). The coordinator
-   changes only `docs/`. A task is done only after a run of its owner, asked for it since the plan last touched it, ended well and left its work
-   in the copy: it wrote a file, or every file the task names is there, or, for a task that names none, a command ran. The work is handed over
-   only with every task done. So that an owner can do its task, its run reaches what the review said it may, in every permission mode; whether a
+   changes only `docs/` with the file tools, and so does every run it asks without a task of the plan. A task is done only after a run of its
+   owner, asked for it since the plan last touched it, ended well and did something: it wrote a file, or it ran a command that succeeded and
+   every file the task names is there. The work is handed over only with every task done. So that an owner can do its task, its run reaches what the review said it may, in every permission mode; whether a
    call waits for a yes stays as the mode says.
 
 The design rounds stay contained: they read, and write only under `docs/`; only the architects may be asked in the architecture stage.
@@ -40,7 +40,7 @@ The design rounds stay contained: they read, and write only under `docs/`; only 
 
 | Threat | What stops it | Test |
 |---|---|---|
-| The coordinator builds the product itself, or calls done what nobody did | It changes only `docs/`; done and handed over need the owner's run | `policy.rs`, `design.rs`, `work.rs` |
+| The coordinator builds the product itself, or calls done what nobody did | Its file tools change only `docs/`, as do those of a run asked without a task; done and handed over need the owner's run to have written or run something | `policy.rs`, `design.rs`, `work.rs` |
 | Giving a task's owner the access of the review widens what an agent may do | Only for a task the gate holds to the approved plan, never more than the coordinator has or than the person saw; approvals stay as the mode says | `design.rs` |
 | A model skips the architects, or adds agents | The team comes from the summary; the round's envelope holds only those agents | `architecture.rs`, `design.rs` |
 | An architect claims to have read what it did not | Reads are taken from the tool calls of its runs | `design.rs` |
@@ -51,6 +51,6 @@ The design rounds stay contained: they read, and write only under `docs/`; only 
 | A round delegates past the plan | The delegation is checked by Ranzip against the plan before any run starts: names are trimmed, only the coordinator delegates, and an agent with write access that owns no task is not asked | `design.rs` |
 | The coordinator starves an architect of steps or of files | In a design round, and for a task of the plan, the work decides the run's limits, what it reads and what it answers: the share, the `files` and the `expected_output` the coordinator chose are left aside, within the envelope as before | `design.rs` |
 
-**Residual risks.** The checks read structure, not quality: a plan can be well formed and still wrong, which is what the person's review is for.
+**Residual risks.** A command (`exec.run`) writes where the confinement lets it, so the run at the top can still write product files through one; the rule stops the file tools, and a task still needs its owner to act. A link inside `docs/` that points at another folder of the copy is followed. The checks read structure, not quality: a plan can be well formed and still wrong, which is what the person's review is for.
 The estimate of a task is the architect's; a task can still end on a limit, and is then split. The expected cost uses what a step of this work has
 cost so far, and says nothing when the models have no known price.

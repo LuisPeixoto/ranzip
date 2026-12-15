@@ -257,12 +257,12 @@ impl<'a> Call<'a> {
     }
 }
 
-/// Whether a call changes a file outside the folder the run at the top of a planned build keeps for itself (ADR-0111). Children
-/// are not held by it: they write as their own access allows.
+/// Whether a call changes a file outside the folder a run of a planned build is given to keep (ADR-0111): the run at the top, and
+/// every run it asks without a task of the plan. The owner of a task is given none, and writes as its own access allows.
 fn leaves_its_folder(request: &PolicyRequest<'_>) -> bool {
     let execution = request.execution;
     let Some(folder) = execution.request.metadata.get(meta::OWN_WRITES) else { return false };
-    if execution.depth > 0 || !matches!(request.tool.id.as_str(), "workspace.write" | "workspace.edit") {
+    if !matches!(request.tool.id.as_str(), "workspace.write" | "workspace.edit") {
         return false;
     }
     let path = request.arguments.get("path").and_then(|p| p.as_str()).unwrap_or_default();
@@ -350,7 +350,7 @@ impl PolicyEngine for DefaultPolicy {
         if standing.is_none() && leaves_its_folder(request) {
             return deny(ranzip_core::refusal(
                 "This piece of work builds a plan, so you change only docs/: the product is written by the tasks of the plan",
-                "delegate the change with plan_task to the owner of its task.",
+                "say what should change: the owner of its task does it, asked with plan_task.",
             ));
         }
         if let Some(reason) = standing {
@@ -578,9 +578,12 @@ mod tests {
             let PolicyDecision::Deny { reason } = asked(&top, other) else { panic!("{other} was allowed") };
             assert!(reason.contains("plan_task"), "{reason}");
         }
-        // A run it asked writes as its own access allows.
+        // The rule goes with the folder a run is given to keep, at any depth: a run it asked without a task of the plan is held too.
         let mut asked_run = top.clone();
         asked_run.depth = 1;
+        assert!(matches!(asked(&asked_run, "server.js"), PolicyDecision::Deny { .. }));
+        // The owner of a task is given no folder to keep, so it writes as its own access allows.
+        asked_run.request.metadata.remove(meta::OWN_WRITES);
         assert_eq!(asked(&asked_run, "server.js"), PolicyDecision::Allow);
     }
 

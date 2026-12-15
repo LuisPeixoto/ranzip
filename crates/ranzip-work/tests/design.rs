@@ -516,6 +516,64 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
     w.service.stop(work.id).await.unwrap();
 }
 
+/// A command may leave the files of a task behind without its owner: a run that only answers has still done nothing. And an owner
+/// asked without its task builds nothing, whatever the call says it is for.
+#[tokio::test]
+async fn an_owner_that_only_answers_does_no_task_and_without_its_task_writes_only_the_docs() {
+    if !ranzip_sandbox::confine::enforced().files {
+        eprintln!("skipped: this system cannot confine a command, so commands ask (ADR-0104)");
+        return;
+    }
+    let ask = |one: serde_json::Value| Turn::call("agents.delegate", json!({ "tasks": [one] }));
+    let mut turns = vec![
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+    ];
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    turns.extend([
+        Turn::call("exec.run", json!({"program": "mkdir", "args": ["src"]})),
+        Turn::call("exec.run", json!({"program": "touch", "args": ["src/store.js"]})),
+        ask(json!({"agent": "coder", "task": "Build it.", "plan_task": "T1"})),
+        Turn::Say("Done.".into()),
+        Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep bookings", "status": "done"}]})),
+        ask(json!({"agent": "coder", "task": "Look it over.", "kind": "review"})),
+        write("src/sneaked.js", "by a review"),
+        Turn::Say("Looked.".into()),
+        Turn::Hang,
+    ]);
+    let w = world_design(turns).await;
+    let mut asked = design_request(&w, false);
+    asked.envelope.permissions = ranzip_core::PermissionMode::Contained;
+    let work = w.service.create(asked).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    let building = until(&w.service, work.id, |x| x.rounds.len() == 3 && x.rounds[2].execution.is_some()).await;
+    let execution = building.rounds[2].execution.unwrap();
+    let mut tries = 0;
+    let calls = loop {
+        let detail = w.engine.detail(&TenantId::local(), execution).await.unwrap();
+        let second = detail.tool_calls.iter().filter(|c| c.tool == "agents.delegate").nth(1);
+        if second.is_some_and(|c| c.status == ToolCallStatus::Succeeded) {
+            break detail.tool_calls;
+        }
+        tries += 1;
+        let seen: Vec<_> = detail.tool_calls.iter().map(|c| (c.tool.clone(), c.status, c.error.clone())).collect();
+        assert!(tries < 200, "the two delegations did not end: {seen:?}");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    };
+    let progress = calls.iter().find(|c| c.tool == "work.progress").unwrap();
+    let why = progress.error.clone().unwrap_or_default();
+    assert!(why.contains("no run of theirs has"), "{:?} {why}", progress.status);
+    let now = w.service.get(work.id).await.unwrap();
+    let copy = w.service.workspace_dir(&now);
+    assert!(!copy.join("src/sneaked.js").exists(), "an owner asked without its task writes only docs/");
+    w.service.stop(work.id).await.unwrap();
+}
+
 #[tokio::test]
 async fn a_task_whose_run_ends_on_its_limit_is_marked_too_big() {
     let mut turns = vec![

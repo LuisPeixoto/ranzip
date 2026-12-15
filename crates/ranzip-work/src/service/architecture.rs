@@ -159,7 +159,8 @@ impl WorkService {
     }
 
     /// Whether a run that ended well did its task, and did not only say what it would do. An owner that may change files wrote
-    /// one, or every file the task names is there already; a task that names none is shown by a command that ran.
+    /// one, or ran a command that succeeded and left every file the task names there. Files that are there already show nothing
+    /// by themselves: a command of another run can leave them.
     fn left_its_work(&self, work: &Work, task: &PlanTask, calls: &[ToolCallRecord]) -> bool {
         let access = work.envelope.crew.get(&task.owner).unwrap_or(&work.envelope.access);
         let ran = |tools: &[&str]| {
@@ -168,8 +169,8 @@ impl WorkService {
         if !access.iter().any(|a| a.starts_with("write:")) || ran(&["workspace.write", "workspace.edit"]) {
             return true;
         }
-        if task.files.is_empty() {
-            return ran(&["exec.run"]);
+        if !ran(&["exec.run"]) {
+            return false;
         }
         let root = self.workspace_dir(work);
         task.files.iter().all(|file| {

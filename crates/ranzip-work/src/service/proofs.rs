@@ -72,6 +72,12 @@ fn breaks(detail: &str, path: &str) -> bool {
     detail.split_once("; BROKEN: ").is_some_and(|(_, broken)| broken != format!("{path} returned 404"))
 }
 
+/// Whether `dir` is inside `root`, both as the file system resolves them: a stored path and the data folder as it was named differ
+/// behind a link, and on Windows in how a path is written.
+fn is_within(dir: &Path, root: &Path) -> bool {
+    matches!((std::fs::canonicalize(dir), std::fs::canonicalize(root)), (Ok(dir), Ok(root)) if dir.starts_with(&root))
+}
+
 fn tool_text(error: ToolError) -> String {
     match error {
         ToolError::Failed(t) | ToolError::Retryable(t) => t,
@@ -137,7 +143,7 @@ impl WorkService {
     async fn after_a_proof(&self, work: &Work, dir: &Path) -> Result<()> {
         let Some(space) = &work.workspace else { return Ok(()) };
         // Nothing is ever thrown away outside the copies Ranzip made.
-        if !dir.starts_with(self.copies_dir()) {
+        if !is_within(dir, &self.copies_dir()) {
             return Err(Error::Internal("A proof ran outside the copies of the works.".into()));
         }
         copy::put_back(dir, &space.branch, &CancellationToken::new()).await.map_err(tool_error)
@@ -577,6 +583,21 @@ impl WorkService {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_reached_through_a_link_is_still_inside_the_copies() {
+        let at = std::env::temp_dir().join(format!("ranzip-within-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&at);
+        std::fs::create_dir_all(at.join("real/work/tree")).unwrap();
+        std::fs::create_dir_all(at.join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink(at.join("real"), at.join("link")).unwrap();
+        // The stored path of a copy is resolved; the data folder is as the person named it.
+        assert!(is_within(&at.join("real/work/tree"), &at.join("link/work")));
+        assert!(!is_within(&at.join("elsewhere"), &at.join("link/work")));
+        assert!(!is_within(&at.join("real/work/gone"), &at.join("link/work")), "what is not there is not inside");
+        std::fs::remove_dir_all(&at).unwrap();
+    }
 
     #[test]
     fn everything_holds_when_each_criterion_and_screen_is_proved_or_accepted() {
