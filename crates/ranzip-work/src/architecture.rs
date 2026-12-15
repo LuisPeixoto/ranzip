@@ -129,6 +129,8 @@ impl Architecture {
     }
 }
 
+/// A note after a file's name, as in `docs/plan.md (step 3)`.
+static PARENTHESES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+\([^()]*\)").expect("a valid pattern"));
 static DECISION_HEADING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^#{2,4}\s*(D\d{1,3})\b\s*[—:.\-–]?\s*(.*)$").expect("a valid pattern"));
 static ENTITY_HEADING: LazyLock<Regex> =
@@ -198,7 +200,8 @@ fn parse_decisions(text: &str, out: &mut Architecture) {
                 match found[1].to_ascii_lowercase().as_str() {
                     "owner" => decision.owner = value.trim_matches(['`', '*']).to_string(),
                     "based on" => {
-                        decision.based_on = value
+                        decision.based_on = PARENTHESES
+                            .replace_all(&value, "")
                             .split(',')
                             .map(|p| p.trim().trim_matches(['`', '*', '.']).trim_start_matches("./").to_string())
                             .filter(|p| !p.is_empty())
@@ -308,8 +311,29 @@ const TASK_EXAMPLE: &str = r#"{"tasks": [{"id": "T1", "title": "Store the items"
 /// Read `tasks.json`.
 fn parse_tasks(text: &str) -> Result<Vec<PlanTask>, String> {
     serde_json::from_str::<Tasks>(text)
+        .or_else(|strict| match relaxed(text) {
+            Some(file) => serde_json::from_value::<Tasks>(file),
+            None => Err(strict),
+        })
         .map(|t| t.tasks)
         .map_err(|e| format!("{TASKS} could not be read: {e}. It looks like this: {TASK_EXAMPLE}"))
+}
+
+/// The file without what models add of their own to a task: words about it are left aside, and `limits` is read as the estimate.
+/// Any other unknown field still stops the reading: a misspelt `depends_on` must never be dropped in silence.
+fn relaxed(text: &str) -> Option<serde_json::Value> {
+    let mut file: serde_json::Value = serde_json::from_str(text).ok()?;
+    for task in file.get_mut("tasks").and_then(|t| t.as_array_mut()).into_iter().flatten() {
+        let Some(task) = task.as_object_mut() else { continue };
+        task.remove("description");
+        task.remove("notes");
+        if !task.contains_key("estimate")
+            && let Some(limits) = task.remove("limits")
+        {
+            task.insert("estimate".into(), limits);
+        }
+    }
+    Some(file)
 }
 
 /// Parse what the architects wrote. What is missing or unreadable is a problem.
@@ -440,7 +464,11 @@ fn check_decisions(architecture: &Architecture, expected: &Expected<'_>, problem
         let read = expected.activity.read.get(&decision.owner);
         for file in &decision.based_on {
             based_on_requirements |= file == crate::design::REQUIREMENTS;
-            if !expected.files.contains(file) {
+            if file.ends_with('/') {
+                problems.push(format!(
+                    "{DECISIONS}: {id} is based on {file}, which is a folder: name the files you read in it."
+                ));
+            } else if !expected.files.contains(file) {
                 problems.push(format!("{DECISIONS}: {id} is based on {file}, which is not in the project."));
             } else if !read.is_some_and(|r| r.contains(file)) {
                 problems.push(format!(
@@ -575,6 +603,28 @@ Why: One person, few tickets.
         let mut other = docs();
         other.api = Some(API_OK.replace("201 ticket", "200 ticket"));
         assert_ne!(check(&other, &ctx()).unwrap().0.contracts["A1"], plan.contracts["A1"]);
+    }
+
+    #[test]
+    fn what_models_add_around_a_file_name_or_a_task_does_not_stop_the_reading() {
+        let mut d = docs();
+        d.decisions = Some(DECISIONS_OK.replace(
+            "Based on: docs/requirements.md, `docs/plan.md`",
+            "Based on: docs/requirements.md (R1, R2), `docs/plan.md` (step 3)",
+        ));
+        d.tasks = Some(
+            TASKS_OK
+                .replace(r#""title":"Store","#, r#""title":"Store","description":"Keep them.","notes":"Small.","#)
+                .replace(r#""files":["src/server.js"],"estimate""#, r#""files":["src/server.js"],"limits""#),
+        );
+        let (plan, _) = check(&d, &ctx()).unwrap();
+        assert_eq!(plan.tasks[1].estimate, TaskSize { steps: 8, tool_calls: 12 });
+        // A misspelt field still stops it: what a task waits for is never dropped in silence.
+        d.tasks = Some(TASKS_OK.replace(r#""depends_on""#, r#""dependsOn""#));
+        refused(&d, &ctx(), "unknown field `dependsOn`");
+        let mut d = docs();
+        d.decisions = Some(DECISIONS_OK.replace("`docs/plan.md`", "docs/screens/"));
+        refused(&d, &ctx(), "is a folder: name the files");
     }
 
     #[test]

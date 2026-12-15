@@ -456,7 +456,7 @@ pub fn prompt(work: &Work, number: u32, lessons: &[String], builders: &BTreeMap<
         out.push_str(&organisation_section(work, structure));
     }
     out.push_str("ENVELOPE\n");
-    out.push_str(&format!("- agents you may ask: {}\n", work.envelope.agents.join(", ")));
+    out.push_str(&format!("- agents you may ask: {}\n", round_envelope(work).agents.join(", ")));
     if work.is_replanning() {
         out.push_str(
             "- commands: none in this round: the architects read the copy and write only docs/architecture/\n",
@@ -640,6 +640,16 @@ mod tests {
             Timestamp(1),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_round_names_only_the_agents_it_may_ask() {
+        let mut w = work(&["read:*", "write:docs/*"], &[]);
+        w.stage = WorkStage::Architecture;
+        w.architects = vec!["chief-architect".into()];
+        w.envelope.agents = vec!["ux-designer".into(), "chief-architect".into()];
+        let said = prompt(&w, 1, &[], &BTreeMap::new());
+        assert!(said.contains("- agents you may ask: chief-architect\n"), "{said}");
     }
 
     #[test]
