@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.25.0 -->
+<!-- ranzip-readme-version: 0.26.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -89,6 +89,7 @@ registra todo. No depende de un modelo ni de un proveedor en particular, y el n�
 | | |
 |---|---|
 | ![Las pruebas de un trabajo terminado: cada pantalla aprobada junto a la construida, y la revisión de quien no escribió el código](docs/screenshots/work-proofs-light.png) | |
+| ![El plan en revisión: quién hace qué, qué alcanza cada uno, las tareas en orden, la API y los datos](docs/screenshots/work-plan-light.png) | ![Un cambio pedido durante la construcción: solo la tarea nueva espera tu aprobación](docs/screenshots/work-replan-light.png) |
 | ![Una ejecución esperando aprobación](docs/screenshots/run-approval-es-light.png) | ![Un tablero de proyecto](docs/screenshots/projects-board-es-light.png) |
 | Una ejecución esperando tu aprobación antes de que una herramienta cambie algo. | Un tablero de proyecto, con tareas para ti y para tus agentes. |
 | ![El organigrama de la organización de colaboradores](docs/screenshots/workforce-chart-es-light.png) | ![El grafo de memoria](docs/screenshots/memory-graph-es-light.png) |

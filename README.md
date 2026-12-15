@@ -87,6 +87,7 @@ everything. It is not tied to one model or provider, and the core does not know 
 |---|---|
 | ![A plan from the assistant: steps in order, the ones that ask again, what only you can do, and Approve plan](docs/screenshots/assistant-plan-dark.png) | ![A plan the platform applied: every step done, with the fingerprint of what was approved](docs/screenshots/assistant-done-light.png) |
 | ![The proofs of a finished work: each approved screen beside the built one, and the review by an agent that wrote none of it](docs/screenshots/work-proofs-light.png) | |
+| ![The plan under review: who does what, what each may reach, the tasks in order, the API and the data](docs/screenshots/work-plan-light.png) | ![A change asked for while it builds: only the new task waits, for your approval](docs/screenshots/work-replan-light.png) |
 | The assistant proposes; you read the plan, and steps that widen access or spend still ask you on their own. | An approved plan, applied step by step. |
 
 | | |

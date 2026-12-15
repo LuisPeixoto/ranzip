@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.25.0 -->
+<!-- ranzip-readme-version: 0.26.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Ranzip logo" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -79,6 +79,7 @@
 | | |
 |---|---|
 | ![已完成工作的证明：每个批准的界面与构建结果并排显示，以及由未参与编写者给出的评审](docs/screenshots/work-proofs-light.png) | |
+| ![审阅中的计划：谁做什么、各自能访问什么、按顺序排列的任务、API 和数据](docs/screenshots/work-plan-light.png) | ![构建过程中提出的改动：只有新任务等待你批准](docs/screenshots/work-replan-light.png) |
 | ![一次运行正在等待审批](docs/screenshots/run-approval-zh-CN-light.png) | ![一个项目看板](docs/screenshots/projects-board-zh-CN-light.png) |
 | 一次运行正在等待你的审批，才会让工具改动任何内容。 | 项目看板：你和智能体的任务，一目了然。 |
 | ![员工团队的组织架构图](docs/screenshots/workforce-chart-zh-CN-light.png) | ![记忆图谱](docs/screenshots/memory-graph-zh-CN-light.png) |
