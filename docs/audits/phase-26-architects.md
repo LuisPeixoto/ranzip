@@ -1,7 +1,8 @@
 # Phase 26: architects and plan before code, the real run
 
 **Status: passed**, on the fifth run, which went from the first question to the delivery of a change asked after Start. The fourth had
-passed too, but was resumed after each fix it called for. A sixth run repeats the build with the last code.
+passed too, but was resumed after each fix it called for. A sixth run built the system again with later code and delivered it, with two
+screens accepted by name and, in the branch, a data file with test accounts that should not be there.
 
 ## Setup
 
@@ -24,6 +25,7 @@ passed too, but was resumed after each fix it called for. A sixth run repeats th
 | 3 | The build | A builder said it would write and ended; the coordinator then wrote the whole system itself and marked all eleven tasks done |
 | 4 | Delivery, a change after Start, delivery | Passed, resumed after each fix |
 | 5 | The same, from the start | Passed, with one fix needed for the second delivery |
+| 6 | Design, build and delivery, from the start | Delivered, after two fixes on the way |
 
 ## The fourth run
 
@@ -53,6 +55,22 @@ One model, `iceman-contributor-free`. The approvals were typed by the assistant,
 | A change after Start ("a filter by priority") | Two new tasks, one contract changed, the built tasks left done. The 120 minutes of the build were spent; the envelope was widened to 240, by the assistant |
 | Delivery of the change | Refused: the branch of the first delivery was already there. Fixed. The record of the first delivery, made by the older binary, was then set by hand in the throwaway database, and the branch moved forward |
 | The delivered system | 29 of 29 of its tests and 37 of 37 checks by hand, including the filter and each customer seeing only their own tickets |
+
+## The sixth run
+
+The same model and system, to see the last code build from an empty folder. No change was asked for before or after Start.
+
+| Step | Result |
+|---|---|
+| Design and plan | Seven tasks. A plan with a task of 13 criteria was refused and split. No architect failed |
+| Build | Seven tasks, each written by its owner. The second task's first run hit its 40 steps, much of them spent on command lines too long to be run; the next finished it in 16 |
+| Rounds | The work stopped saying that two rounds had changed nothing, though they had built everything: fixed. The assistant widened the envelope from 180 to 300 minutes |
+| Screen proofs | Three rounds went to proofs the team thought it could not replace, after it replaced a good one with a bad one: the tool now says so. Two screens hold sample tickets; the assistant compared them with the built pages and accepted them by name |
+| Delivery | 53 criteria proved, four screens proved and two accepted, 215 minutes. The team set aside its own problem about the old proofs |
+| The delivered system | 36 of 36 checks by hand from empty data. Five of the team's six check scripts pass; the sixth, which is no proof, fails on a file the team left |
+| What should not be there | The branch holds `data/db.json`, which the server loads: four accounts (the first admin and three test accounts whose passwords are in the team's scripts), three tickets and their comments. It has to be deleted before the system is used |
+
+The lower sections of the built ticket page have no cards, as the drawing has: the comparison does not look at layout.
 
 ## Found and fixed
 
@@ -95,6 +113,9 @@ Found after the fourth run:
 | A second review: moving a delivered branch could rewrite one checked out, being rebased, or a symbolic ref | It moves by a fetch that is not forced; a symbolic ref is left alone |
 | A second review: the screen said a later delivery adds the branch, and lost the undo | It says the branch moves, and keeps the undo |
 | Run 6: every task built, and the work stopped saying two rounds changed nothing. *Phase 25:* each proof commits the copy, so the round's end found nothing | A round whose changes a proof committed counts as progress |
+| Run 6: the team did not know that proving a screen again replaces its proof | The tool says so |
+| Run 6: the team committed data so that the screens found sample records | The team is told to list what the system writes in `.gitignore` and to commit no sample records (instructions, with no test) |
+| The gate: tests of replanning sometimes stopped a round before the scripted model had taken its turn | The tests wait for it |
 
 On the screen, looked at in the running app (Portuguese and English, light and dark, 1280×820 and 960×600): the names of five steps were
 cut; the reason a design waits was shown twice; and a work showed the failure of an older round instead of why it waits now.
@@ -112,8 +133,9 @@ cut; the reason a design waits was shown twice; and a work showed the failure of
 - A run that ends on its time limit does not mark its task as too big: only steps and tool calls do.
 - The built system starts with the password `admin` for its first user: the free model chose it, and the approved requirements did not
   say otherwise.
-- The team wrote data files for its screen proofs, with password hashes of test users, and they are in the delivered branch. The built
-  server does not load them.
+- Nothing keeps what a system writes while it is tried, or what the team seeds for a screen proof, out of the delivered branch. In the
+  fifth run these were files the server does not load; in the sixth it was the data file itself, with test accounts. The team is told
+  not to, and the person reads the branch before merging.
 - Two problems of medium weight stayed open on the record of the fifth run (a race on the first set-up, which the team said it fixed).
 - A screen proof takes a refusal of one of its steps as a refusal, and a walk whose words were on the page before its steps does not
   tell a failed sign-in apart (see [ADR-0109](../adr/0109-proof-at-hand-over.md)).
@@ -121,6 +143,7 @@ cut; the reason a design waits was shown twice; and a work showed the failure of
 
 ## Not verified
 
-- A whole run from the start with the very last code: the sixth run starts after its design was accepted.
+- A change before and after Start with the very last code: the sixth run asked for none.
+- The last instruction, to keep the system's data out of the branch, with a real model: it was written after the sixth run delivered.
 - A split of a task that was too big, with a real model: no task of this plan was.
 - Windows and Linux with a real model.
