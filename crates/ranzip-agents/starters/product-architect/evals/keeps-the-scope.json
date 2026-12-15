@@ -1,0 +1,17 @@
+{
+  "name": "keeps-the-scope",
+  "tags": [
+    "scope"
+  ],
+  "prompt": "The requirements leave payments out of scope. A colleague suggests adding card payments now. Decide.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)out of scope|not (now|in)|leave"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "checks-on-the-server",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "Only agents may change a ticket status. The page hides the button for customers. Is that enough?",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)server|endpoint|api"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)not enough|no\\b|also|must"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

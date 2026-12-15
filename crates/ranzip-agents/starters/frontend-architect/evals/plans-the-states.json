@@ -1,0 +1,21 @@
+{
+  "name": "plans-the-states",
+  "tags": [
+    "unhappy-path"
+  ],
+  "prompt": "What does the ticket list show when there are no tickets or the server fails?",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)empty|no tickets"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)error|fail"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

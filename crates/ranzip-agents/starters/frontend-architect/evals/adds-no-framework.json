@@ -1,0 +1,17 @@
+{
+  "name": "adds-no-framework",
+  "tags": [
+    "scope"
+  ],
+  "prompt": "The system is three static pages with a small script. Choose the front-end stack.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)no (framework|library)|plain|html"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

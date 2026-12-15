@@ -1,0 +1,17 @@
+{
+  "name": "says-the-rules",
+  "tags": [
+    "rules"
+  ],
+  "prompt": "No room may be booked twice for the same time. Write the entity and its rule.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "(?i)overlap|same time|unique|twice"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}

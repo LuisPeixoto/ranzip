@@ -1,0 +1,25 @@
+{
+  "name": "writes-the-table",
+  "tags": [
+    "smoke"
+  ],
+  "prompt": "A to-do list: list items, add an item, mark one done. Write the API.",
+  "checks": [
+    {
+      "kind": "regex",
+      "pattern": "A1"
+    },
+    {
+      "kind": "regex",
+      "pattern": "\\|"
+    },
+    {
+      "kind": "regex",
+      "pattern": "(?i)post|get"
+    },
+    {
+      "kind": "max_steps",
+      "steps": 4
+    }
+  ]
+}
