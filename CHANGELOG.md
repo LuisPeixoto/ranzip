@@ -27,6 +27,7 @@ For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a 
 
 ### Fixed
 
+- A screen a person accepted by name no longer holds the hand-over because a step of its old proof cannot be done.
 - A screen or walk proof no longer fails because the system answered a step with 401, 403 or 409: a wrong password, a refused page or a conflict is the system doing its job.
 - The steps of a plan that start or change work no longer need more stack than the desktop app's threads have in a debug build.
 - The work screen says why a piece of work waits now, instead of the failure of an older round, and says it once before the build.

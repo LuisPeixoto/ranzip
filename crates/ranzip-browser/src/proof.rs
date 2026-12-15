@@ -172,8 +172,10 @@ pub async fn run_walk(
 struct Walked {
     /// Each step, as words.
     said: Vec<String>,
-    /// What broke, or could not be done.
+    /// What broke.
     problems: Vec<String>,
+    /// The step that could not be done, after which none was tried: the proof did not fit the page, which by itself breaks nothing.
+    stopped: Option<String>,
     /// Requests that were refused.
     blocked: Vec<String>,
     /// Answers that refused what a step sent (400, 401, 403, 409, 422): a system doing its job, said but not held against it.
@@ -198,13 +200,13 @@ async fn take_steps(browser: &Browser, start: &PageReport, steps: &[ProofStep]) 
             _ => match find_control(&report.controls, step.label.as_deref().unwrap_or_default()) {
                 Ok(r) => Some(r),
                 Err(why) => {
-                    walked.problems.push(format!("step {}: {why}", n + 1));
+                    walked.stopped = Some(format!("step {}: {why}", n + 1));
                     break;
                 }
             },
         };
         if let Err(why) = browser.act(&step.action, reference, step.value.as_deref()).await {
-            walked.problems.push(format!("step {}: {why}", n + 1));
+            walked.stopped = Some(format!("step {}: {why}", n + 1));
             break;
         }
         walked.said.push(match (&step.label, &step.value) {
@@ -242,6 +244,7 @@ async fn walk(
     problems.append(&mut report.problems);
     let mut walked = take_steps(browser, &report, steps).await?;
     problems.append(&mut walked.problems);
+    problems.extend(walked.stopped.take());
     refused.append(&mut walked.blocked);
     said.append(&mut walked.said);
     said.append(&mut walked.refused_input);
@@ -324,11 +327,15 @@ async fn screen(
             detail.push_str(". If the approved screen shows a state reached by using the page (an error, a confirmation), say how to reach it in `steps`");
         }
     }
+    // Said before what is broken: a person who accepts the screen by name is held back by a broken page, not by this.
+    if let Some(stopped) = &walked.stopped {
+        detail.push_str(&format!("; the steps stopped at {stopped}"));
+    }
     if !problems.is_empty() {
         detail.push_str(&format!("; BROKEN: {}", problems.join(" | ")));
     }
     Ok(ScreenOutcome {
-        passed: check.matches && problems.is_empty(),
+        passed: check.matches && problems.is_empty() && walked.stopped.is_none(),
         detail,
         built: built.screenshot,
         approved: approved.screenshot,
