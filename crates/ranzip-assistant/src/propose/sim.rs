@@ -171,6 +171,7 @@ impl Sim {
             Operation::ExtendWork { work, .. } => (*work, "extend"),
             Operation::StopWork { work } => (*work, "stop"),
             Operation::ReviseWork { work, .. } => (*work, "revise"),
+            Operation::ReplanWork { work, .. } => (*work, "replan"),
             _ => return Ok(Known::default()),
         };
         let work = platform
@@ -186,8 +187,17 @@ impl Sim {
             }
             ("stop", Stopped | Done) => Err(no(format!("that piece of work is {} already.", work.status.as_str()))),
             ("revise", _) if !work.stage.is_design() => Err(no(
-                "that piece of work is past its requirements and screens: the build has started. Propose a new piece of work for the change.",
+                "that piece of work is past its requirements and screens: the build has started. Use replan_work for the change.",
             )),
+            ("replan", _) if work.stage.is_design() => {
+                Err(no("that piece of work has not started: ask for the change with revise_work."))
+            }
+            ("replan", _) if work.task_plan.is_none() => {
+                Err(no("that piece of work has no plan of tasks. Propose a new piece of work for the change."))
+            }
+            ("replan", _) if work.replan.is_some() => {
+                Err(no("a change to its plan already waits: the person approves or drops it first."))
+            }
             ("revise", Stopped | Done) => Err(no(format!("that piece of work is {}.", work.status.as_str()))),
             _ => Ok(Known::default()),
         }
@@ -328,7 +338,9 @@ or set skip_design if they said it is a small change"
                 }
                 Ok(known)
             }
-            Operation::ContinueWork { .. } | Operation::StopWork { .. } => self.known_work(platform, operation).await,
+            Operation::ContinueWork { .. } | Operation::StopWork { .. } | Operation::ReplanWork { .. } => {
+                self.known_work(platform, operation).await
+            }
             Operation::ReviseWork { envelope, .. } => {
                 if let Some(envelope) = envelope {
                     for agent in &envelope.agents {
