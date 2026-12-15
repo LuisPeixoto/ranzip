@@ -183,6 +183,9 @@ pub struct PlanChange {
     /// Ranzip asked for it: the task that was too big for its owner and is to be split.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub split_of: Option<String>,
+    /// The files of the architecture as they were when it was asked, to put back if the change is dropped.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub before: BTreeMap<String, String>,
 }
 
 /// The architects a project of this size gets. Decided from the confirmed summary, so a model cannot ask for more or skip them.

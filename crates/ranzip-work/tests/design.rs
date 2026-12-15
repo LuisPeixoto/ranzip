@@ -507,3 +507,106 @@ async fn a_task_whose_run_ends_on_its_limit_is_marked_too_big() {
     assert!(after.problems[0].text.contains("T1 ended on its limit of steps"), "{}", after.problems[0].text);
     w.service.stop(work.id).await.unwrap();
 }
+
+/// The plan with a third task: a filter, on top of the bookings.
+fn with_a_filter() -> String {
+    TASKS.replace(
+        r#""estimate":{"steps":6,"tool_calls":10}}]}"#,
+        r#""estimate":{"steps":6,"tool_calls":10}},{"id":"T3","title":"Filter bookings","owner":"coder","depends_on":["T1"],"uses":["E1"],"acceptance":["bookings are filtered"],"files":["src/filter.js"]}]}"#,
+    )
+}
+
+/// The architects' round of a change: the chief rewrites the tasks and the stage ends.
+fn replanning_round(tasks: &str) -> Vec<Turn> {
+    vec![
+        Turn::call("agents.delegate", json!({"tasks": [{"agent": "chief-architect", "task": "Plan the change."}]})),
+        write("docs/architecture/tasks.json", tasks),
+        Turn::Say("The filter is a task of its own.".into()),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("The change waits for you.".into()),
+    ]
+}
+
+/// A work in its build with the bookings' plan, its first build round hanging.
+async fn being_built(rest: Vec<Turn>) -> (World, ranzip_core::WorkId) {
+    let mut turns = vec![
+        write("docs/requirements.md", REQUIREMENTS),
+        write("docs/plan.md", PLAN),
+        Turn::call("work.stage_done", json!({})),
+        Turn::Say("Written.".into()),
+    ];
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    turns.extend(rest);
+    let w = world_design(turns).await;
+    let work = w.service.create(design_request(&w, false)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    (w, work.id)
+}
+
+#[tokio::test]
+async fn a_change_after_start_holds_only_what_it_touches_until_a_person_approves_exactly_that() {
+    let mut rest = vec![
+        Turn::call("agents.delegate", json!({"tasks": [{"agent": "coder", "task": "Keep.", "plan_task": "T1"}]})),
+        Turn::Say("Kept.".into()),
+        Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep", "status": "done"}]})),
+        Turn::Say("T1 is built.".into()),
+        Turn::Hang,
+    ];
+    rest.extend(replanning_round(&with_a_filter()));
+    // The build goes on with what the change does not touch.
+    rest.extend([
+        Turn::call("agents.delegate", json!({"tasks": [{"agent": "coder", "task": "Book.", "plan_task": "T2"}]})),
+        Turn::Say("Booked.".into()),
+        Turn::call("work.progress", json!({"activities": [{"id": 2, "title": "Book", "status": "done"}]})),
+        Turn::Say("T2 is built.".into()),
+        Turn::Hang,
+    ]);
+    let (w, id) = being_built(rest).await;
+    until(&w.service, id, |x| x.rounds.len() == 4).await;
+    w.service.stop(id).await.unwrap();
+
+    assert!(w.service.replan(id, "Add a filter.", "agent:coder", false).await.is_err(), "an agent does not ask");
+    assert!(w.service.replan(id, "Add a filter.", "Luis", true).await.is_err(), "nor anything by itself");
+    w.service.replan(id, "Add a filter.", "Luis", false).await.unwrap();
+    let asked = until(&w.service, id, |x| x.status == WorkStatus::WaitingYou).await;
+    let change = asked.replan.clone().expect("the change waits");
+    let hash = change.hash.clone().expect("it was planned");
+    assert_eq!(asked.task_plan.as_ref().unwrap().tasks.len(), 2, "not in force yet");
+    assert_eq!(asked.frozen_tasks().into_iter().collect::<Vec<_>>(), ["T3"]);
+    assert!(asked.activities.iter().all(|a| a.status == ranzip_core::ActivityStatus::Done), "T2 went on");
+    let held = w.service.hand_over(id, "Done.", &[]).await.unwrap_err();
+    assert!(held.to_string().contains("waits for the person"), "{held}");
+
+    assert!(w.service.approve_replan(id, &"0".repeat(64), "Luis", false).await.is_err(), "another hash");
+    assert!(w.service.approve_replan(id, &hash, "agent:coder", false).await.is_err(), "an agent does not approve");
+    let approved = w.service.approve_replan(id, &hash, "Luis", false).await.unwrap();
+    assert!(approved.replan.is_none());
+    assert_eq!(approved.task_plan.as_ref().unwrap().tasks.len(), 3);
+    let states: Vec<_> = approved.activities.iter().map(|a| a.status).collect();
+    use ranzip_core::ActivityStatus::{Done, Todo};
+    assert_eq!(states, [Done, Done, Todo], "what was built stays built");
+    w.service.stop(id).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_change_that_is_dropped_leaves_the_plan_and_the_files_as_they_were() {
+    let mut rest = vec![Turn::Hang];
+    rest.extend(replanning_round(&with_a_filter()));
+    rest.push(Turn::Hang);
+    let (w, id) = being_built(rest).await;
+    until(&w.service, id, |x| x.rounds.len() == 3 && x.rounds[2].execution.is_some()).await;
+    w.service.stop(id).await.unwrap();
+    w.service.replan(id, "Add a filter.", "Luis", false).await.unwrap();
+    let asked = until(&w.service, id, |x| x.replan.as_ref().is_some_and(|r| r.proposed.is_some())).await;
+    let file = w.service.workspace_dir(&asked).join("docs/architecture/tasks.json");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("Filter bookings"));
+    assert!(w.service.drop_replan(id, "agent:coder", false).await.is_err());
+    let dropped = w.service.drop_replan(id, "Luis", false).await.unwrap();
+    assert!(dropped.replan.is_none());
+    assert_eq!(dropped.task_plan.unwrap().tasks.len(), 2);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), TASKS);
+    w.service.stop(id).await.unwrap();
+}

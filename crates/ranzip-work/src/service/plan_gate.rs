@@ -83,7 +83,12 @@ impl WorkService {
                     activity.note = Some(text.clone());
                     let problem =
                         NewProblem { text: text.clone(), severity: Severity::High, owner: owner.clone(), cause: None };
-                    w.record_problem(round, problem, now).map(|_| true)
+                    w.record_problem(round, problem, now)?;
+                    // The architects split it, unless a change of the person's already waits.
+                    if w.replan.is_none() {
+                        w.request_split(&task, &text, now)?;
+                    }
+                    Ok(true)
                 })
                 .await;
             match recorded {
