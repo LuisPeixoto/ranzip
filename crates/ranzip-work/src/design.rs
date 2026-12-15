@@ -258,6 +258,14 @@ pub fn index_rows(text: &str) -> Vec<IndexRow> {
     rows
 }
 
+/// The first word of a cell that names a file of the screens folder.
+fn other_file<'a>(cell: &'a str, files: &BTreeSet<String>) -> Option<&'a str> {
+    cell.split(|c: char| c == ',' || c.is_whitespace() || c == '(' || c == ')' || c == '[' || c == ']')
+        .map(|w| w.trim_matches(|c: char| c == '`' || c == '*' || c == '<' || c == '>'))
+        .map(|w| w.trim_start_matches("./").trim_start_matches("docs/screens/"))
+        .find(|w| files.contains(*w))
+}
+
 /// Check the index of the screens: every requirement appears once; every screen it names is one of `files`; a requirement with no
 /// screen says why.
 pub fn check_index(
@@ -281,6 +289,15 @@ pub fn check_index(
         if row.screens.is_empty() && row.reason.is_none() {
             problems.push(format!("{} has no screen in the index, and does not say why.", row.requirement));
         }
+        // A file of the folder that is not a page reads as a reason, and the writer would never learn why it does not count.
+        if row.screens.is_empty()
+            && let Some(other) = row.reason.as_deref().and_then(|reason| other_file(reason, files))
+        {
+            problems.push(format!(
+                "The index names {other} for {}, which is not a screen: a screen is an .html file of docs/screens/.",
+                row.requirement
+            ));
+        }
         for screen in &row.screens {
             if !files.contains(screen) {
                 problems.push(format!(
@@ -303,7 +320,10 @@ pub fn check_index(
         }
     }
     if !rows.iter().any(|r| !r.screens.is_empty()) {
-        problems.push("No requirement has a screen: a system with an interface needs at least one.".to_string());
+        problems.push(
+            "No row of the table in docs/screens/index.md names a screen: a system with an interface needs at least one, an .html file of docs/screens/. For example: | R1 | list.html |"
+                .to_string(),
+        );
     }
     if problems.is_empty() { Ok(rows) } else { Err(problems) }
 }
@@ -889,6 +909,25 @@ Staff sign in with their email.
         let problems = check_index(list, &r, &files(&["login.html", "rooms.html"])).unwrap_err();
         assert_eq!(problems.len(), 1, "one problem, not one for each requirement: {problems:?}");
         assert!(problems[0].contains("table") && problems[0].contains("| R1 |"), "{problems:?}");
+    }
+
+    #[test]
+    fn an_index_that_names_other_files_of_the_folder_is_told_that_a_screen_is_a_page() {
+        let r = check_requirements(GOOD).unwrap();
+        // Seen in a real run: the table named the notes written beside each page, was told only that no requirement had a screen, and
+        // the team tried other formats in docs/requirements.md until it gave up and asked the person.
+        let index = "| Requirement | Screens |\n|---|---|\n| R1 | login.md |\n| R2 | `rooms.md` (the list) |\n";
+        let there = files(&["login.html", "login.md", "rooms.html", "rooms.md"]);
+        let problems = check_index(index, &r, &there).unwrap_err();
+        let told =
+            |id: &str, name: &str| problems.iter().any(|p| p.contains(id) && p.contains(name) && p.contains(".html"));
+        assert!(told("R1", "login.md") && told("R2", "rooms.md"), "{problems:?}");
+        let none = "| R1 | no screen: a job |\n| R2 | no screen: a job |\n";
+        let problems = check_index(none, &r, &files(&["login.html"])).unwrap_err();
+        assert!(
+            problems.iter().any(|p| p.contains("docs/screens/index.md") && p.contains(".html") && p.contains("| R1 |")),
+            "{problems:?}"
+        );
     }
 
     #[test]

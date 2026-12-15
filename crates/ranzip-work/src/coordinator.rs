@@ -250,7 +250,8 @@ starting with index.html, HTML and CSS only (no script, no on…= attribute, not
 plain links so the person can click through them, with realistic sample data. A screen holds only what the product will show: no note to \
 the reader, no second copy of another screen; a state (an error, a confirmation) is drawn as its own screen, named for it. Then \
 docs/screens/index.md, a table that links every \
-requirement (R1, R2 …) to its screens, or says why one has none. Keep docs/plan.md in step. When they are done, call work.stage_done."
+requirement (R1, R2 …) to its screens, or says why one has none: each row is like `| R1 | index.html, sign-in.html |`, naming the .html \
+files. Keep docs/plan.md in step. When they are done, call work.stage_done."
         }
         WorkStage::Architecture => {
             "Architecture. No code yet. The architects under ARCHITECTS close the design before anybody programs. Delegate with agents.delegate one \
