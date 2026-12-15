@@ -301,10 +301,13 @@ impl DelegationPlanner for AgentPlanner {
         // A piece of work with a plan decides who does what, in what order and with what limits, whatever the model asked for.
         let gate = self.gate.read().clone();
         let mut request = request.clone();
+        // The tasks of the call the gate holds to a task of the plan.
+        let mut of_the_plan = vec![false; request.tasks.len()];
         if let Some(gate) = gate {
             let chosen = gate.gate(parent, &request).await?;
-            for (task, limits) in request.tasks.iter_mut().zip(chosen) {
+            for ((task, limits), of_the_plan) in request.tasks.iter_mut().zip(chosen).zip(&mut of_the_plan) {
                 if limits.is_some() {
+                    *of_the_plan = task.plan_task.is_some();
                     task.limits = limits;
                     // What the work decides for a task it decides whole: an architect or a builder that may not read the design
                     // and the code around its task cannot do it, and what it hands over is the files of the copy, so no shape
@@ -327,7 +330,7 @@ impl DelegationPlanner for AgentPlanner {
                 request.tasks.len()
             ));
         }
-        self.plan_tasks(&context, &request.tasks, limits, 0, None).await
+        self.plan_tasks(&context, &request.tasks, limits, &of_the_plan, 0, None).await
     }
 
     async fn replan(&self, request: ReplanRequest<'_>) -> Result<Replan, String> {
@@ -371,8 +374,9 @@ impl DelegationPlanner for AgentPlanner {
             key_suffix: format!(":e{}", tries.saturating_add(1)),
         };
         let _ = key;
-        let mut planned =
-            self.plan_tasks(&context, std::slice::from_ref(&again), vec![limits], index, Some(retry)).await?;
+        let of_the_plan = [failed.request.metadata.contains_key(meta::OF_THE_PLAN)];
+        let tasks = std::slice::from_ref(&again);
+        let mut planned = self.plan_tasks(&context, tasks, vec![limits], &of_the_plan, index, Some(retry)).await?;
         let Some(mut child) = planned.pop() else { return Ok(Replan::Stay(StayReason::AtTheTop)) };
         // The new attempt is the task as it was asked, not the longer words it is told.
         child.task = task.clone();
@@ -427,6 +431,8 @@ impl AgentPlanner {
         context: &PlanContext<'_>,
         tasks: &[DelegateTask],
         limits: Vec<Limits>,
+        // Which of the tasks the gate holds to a task of a plan.
+        of_the_plan: &[bool],
         first: usize,
         retry: Option<RetryOf>,
     ) -> Result<Vec<PlannedChild>, String> {
@@ -439,6 +445,7 @@ impl AgentPlanner {
 
         let mut planned = Vec::with_capacity(tasks.len());
         for (index, (task, limits)) in tasks.iter().zip(limits).enumerate() {
+            let of_the_plan = of_the_plan.get(index).copied().unwrap_or_default();
             let index = first + index;
             let slug = task.agent.trim();
             let may = parent.grants.allows(&Permission::new(Action::Execute, format!("agent:{slug}")));
@@ -588,6 +595,14 @@ impl AgentPlanner {
                                 .with(Permission::use_tool(ranzip_core::access_request::TOOL));
                         // And to ask for what the outbox holds, which waits there for a person: where it may go stays with the envelope.
                         new.grants = envelope.outbox_tools().iter().fold(new.grants, |g, p| g.with(p.clone()));
+                    }
+                    // The owner of a task the person approved may reach what the review said it may, which without this it could
+                    // not do in the modes that ask: it would have no way to write (ADR-0111). Whether a call waits for a yes
+                    // stays as the mode says.
+                    _ if of_the_plan => {
+                        new.request.metadata.insert(meta::OF_THE_PLAN.to_string(), "1".to_string());
+                        new.grants =
+                            contained_member_grants(envelope, slug_parsed.as_str(), &parent.grants, new.grants)?;
                     }
                     _ => {}
                 }

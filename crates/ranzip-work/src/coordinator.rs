@@ -319,8 +319,9 @@ fn plan_section(work: &Work) -> String {
         "PLAN (in force; the change above is planned on top of it)\n"
     } else {
         "PLAN (the tasks the person approved, closed in docs/architecture/. Delegate each with plan_task, to its owner, once what it waits \
-for is done, and tell the agent the contracts it provides and uses. Report where they stand with work.progress; the tasks themselves \
-do not change in a round.)\n"
+for is done, and tell the agent the contracts it provides and uses. You change only docs/ yourself: the product is written by the \
+tasks, and one is done only after a run of its owner wrote it. Report where they stand with work.progress; the tasks themselves do not \
+change in a round.)\n"
     });
     if work.replan.is_some() && !work.is_replanning() {
         out.push_str(

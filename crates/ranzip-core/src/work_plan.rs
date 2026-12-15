@@ -1,6 +1,6 @@
 //! The plan of a piece of work: setting it, changing it before the build, and replanning after Start (ADR-0111, ADR-0112).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::access_request::claims_to_be_an_agent;
 use crate::architecture::{PlanChange, PlanDiff, PlanTask, TaskPlan, diff_plans_keeping, only_splits};
@@ -248,10 +248,28 @@ impl Work {
         self.replan_diff().map(|d| d.affected.into_iter().chain(d.removed).collect()).unwrap_or_default()
     }
 
+    /// The tasks of the plan that are not built yet: what a hand-over still waits for.
+    pub fn unbuilt_tasks(&self) -> Vec<String> {
+        let Some(plan) = &self.task_plan else { return Vec::new() };
+        let done = self.done_tasks();
+        plan.tasks.iter().filter(|t| !done.contains(&t.id)).map(|t| t.id.clone()).collect()
+    }
+
+    /// Since when a run counts as having done a task: Start, or the change to the plan that last touched it.
+    pub fn task_since(&self, task: &str) -> Timestamp {
+        let changed = self.task_plan.as_ref().and_then(|p| p.since.get(task).copied());
+        changed.unwrap_or(self.approved_at)
+    }
+
     /// What the coordinator reports while it builds a plan: where each task stands, and a line about it. The tasks are the ones the
-    /// person approved, so nothing is added, removed, renamed or given to someone else. Without a plan the list is the coordinator's
-    /// own.
-    pub fn report_progress(&mut self, activities: Vec<Activity>, now: Timestamp) -> Result<()> {
+    /// person approved, so nothing is added, removed, renamed or given to someone else, and a task becomes done only when it is
+    /// among `built`, the ones whose owner's run did them. Without a plan the list is the coordinator's own.
+    pub fn report_progress(
+        &mut self,
+        activities: Vec<Activity>,
+        built: &BTreeSet<String>,
+        now: Timestamp,
+    ) -> Result<()> {
         if self.task_plan.is_none() || self.stage != WorkStage::Building {
             return self.set_activities(activities, now);
         }
@@ -279,6 +297,20 @@ impl Work {
         for activity in next.iter().filter(|a| finished.contains(&a.id)) {
             if let Some(waiting) = activity.depends_on.iter().find(|d| !done.contains(*d)) {
                 return invalid(format!("T{} waits for T{waiting}, which is not done.", activity.id));
+            }
+        }
+        let owners = self.task_plan.iter().flat_map(|p| &p.tasks);
+        let owners: BTreeMap<&str, &str> = owners.map(|t| (t.id.as_str(), t.owner.as_str())).collect();
+        for number in &finished {
+            let id = format!("T{number}");
+            if !built.contains(&id) {
+                let owner = owners.get(id.as_str()).copied().unwrap_or("its owner");
+                return invalid(crate::policy::refusal(
+                    &format!("{id} is done when {owner} has done it, and no run of theirs has"),
+                    &format!(
+                        "delegate it to {owner} with plan_task, and mark it done when that run has written its files."
+                    ),
+                ));
             }
         }
         self.set_activities(next, now)
@@ -314,6 +346,9 @@ impl Work {
         let diff = diff_plans_keeping(&current, &proposed, &self.done_tasks());
         proposed.board = current.board.clone();
         proposed.board.retain(|task, _| proposed.tasks.iter().any(|t| &t.id == task));
+        proposed.since = current.since.clone();
+        proposed.since.extend(diff.affected.iter().map(|task| (task.clone(), now)));
+        proposed.since.retain(|task, _| proposed.tasks.iter().any(|t| &t.id == task));
         // What the change touches starts again; the rest stays where it stands.
         let affected: BTreeSet<u32> =
             diff.affected.iter().filter_map(|id| crate::architecture::task_number(id)).collect();

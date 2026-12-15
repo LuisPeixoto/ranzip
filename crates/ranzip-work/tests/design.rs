@@ -452,14 +452,19 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
     turns.extend(architecture_round());
     turns.push(Turn::Say("Planned.".into()));
     turns.extend([
+        // Neither writes the program itself nor calls a task done that nobody did: both seen in a real run.
+        write("src/bookings.txt", "by the coordinator"),
+        Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep bookings", "status": "done"}]})),
         // A space around the name does not make it another agent.
         ask("coder ", None),
         ask("coder", Some("T2")),
         ask("reviewer", Some("T1")),
         ask("coder", Some("T1")),
+        write("src/bookings.txt", "kept"),
         Turn::Say("The bookings are kept.".into()),
         Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep bookings", "status": "done"}]})),
         ask("coder", Some("T2")),
+        write("src/book.txt", "booked"),
         Turn::Say("A room can be booked.".into()),
         ask("reviewer", None),
         Turn::Say("I read it.".into()),
@@ -499,6 +504,13 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
     assert_eq!(planned, ["T1", "T2"], "each run is counted to its task");
     let prompt = w.engine.get(&TenantId::local(), execution).await.unwrap().request.prompt;
     assert!(prompt.contains("- T2 [to do] coder: Book a room; waits for T1"), "{prompt}");
+    let calls = w.engine.detail(&TenantId::local(), execution).await.unwrap().tool_calls;
+    let refused = |tool: &str| {
+        let call = calls.iter().find(|c| c.tool == tool).unwrap();
+        call.error.clone().unwrap_or_default()
+    };
+    assert!(refused("workspace.write").contains("plan_task"), "{}", refused("workspace.write"));
+    assert!(refused("work.progress").contains("no run of theirs has"), "{}", refused("work.progress"));
     use ranzip_core::ActivityStatus::{Done, Todo};
     assert!(board.0.lock().unwrap().contains(&vec![Done, Todo]), "the board follows the progress");
     w.service.stop(work.id).await.unwrap();
@@ -574,6 +586,7 @@ async fn being_built(rest: Vec<Turn>) -> (World, ranzip_core::WorkId) {
 async fn a_change_after_start_holds_only_what_it_touches_until_a_person_approves_exactly_that() {
     let mut rest = vec![
         Turn::call("agents.delegate", json!({"tasks": [{"agent": "coder", "task": "Keep.", "plan_task": "T1"}]})),
+        write("src/store.js", "// bookings\n"),
         Turn::Say("Kept.".into()),
         Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep", "status": "done"}]})),
         Turn::Say("T1 is built.".into()),
@@ -583,6 +596,7 @@ async fn a_change_after_start_holds_only_what_it_touches_until_a_person_approves
     // The build goes on with what the change does not touch.
     rest.extend([
         Turn::call("agents.delegate", json!({"tasks": [{"agent": "coder", "task": "Book.", "plan_task": "T2"}]})),
+        write("src/server.js", "// booking\n"),
         Turn::Say("Booked.".into()),
         Turn::call("work.progress", json!({"activities": [{"id": 2, "title": "Book", "status": "done"}]})),
         Turn::Say("T2 is built.".into()),

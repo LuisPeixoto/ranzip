@@ -432,7 +432,7 @@ pub fn check_architecture(
     if !problems.is_empty() {
         return Err(problems);
     }
-    Ok((TaskPlan { tasks, contracts, board: BTreeMap::new() }, architecture))
+    Ok((TaskPlan { tasks, contracts, ..Default::default() }, architecture))
 }
 
 fn check_decisions(architecture: &Architecture, expected: &Expected<'_>, problems: &mut Vec<String>) {

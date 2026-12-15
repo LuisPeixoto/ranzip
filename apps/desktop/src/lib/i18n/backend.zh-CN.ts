@@ -1347,6 +1347,7 @@ export const zhCNBackend = {
   "said.thePlanHoldsSomethingThat_2b1326": "计划中包含疑似机密的内容。计划中从不保存机密：请改在“集成”中连接该服务。",
   "said.thePlanHoldsSomethingThat_8d678d": "计划中包含疑似机密的内容。切勿在计划中放入密钥或密码：请添加一个 needs_you 步骤，让对方自己输入。",
   "said.thePlanIsLargerThan_2f0484": "计划超过了 {a1} KB。",
+  "said.thePlanIsNotBuilt_abd307": "计划尚未构建完成：{a1} 未完成。请用 plan_task 委派给各自的负责人，然后再交付。",
   "said.thePlanIsWrittenBy_c4f660": "计划由架构师在构建之前编写。",
   "said.thePlanSaysTheSame_107e26": "计划与之前完全相同：请修改该请求涉及的任务或契约。",
   "said.thePlanWasStopped_abf647": "计划已停止。",

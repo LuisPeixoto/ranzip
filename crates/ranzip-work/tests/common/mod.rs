@@ -91,6 +91,26 @@ pub const TASKS: &str = r#"{"tasks":[{"id":"T1","title":"Keep bookings","owner":
 
 /// The architecture stage: the coordinator delegates to the chief architect, who reads, decides, closes the contracts and writes the
 /// tasks; then the stage ends.
+/// The build of the plan of `TASKS`: each task asked of its owner, which writes its file, and then marked done. The next call of
+/// the run at the top is its fifth.
+#[allow(dead_code)]
+pub fn build_the_plan(first: (&str, &str), second: (&str, &str)) -> Vec<Turn> {
+    let mut turns = Vec::new();
+    for (number, (path, content)) in [first, second].into_iter().enumerate() {
+        let id = number + 1;
+        turns.extend([
+            Turn::call(
+                "agents.delegate",
+                json!({"tasks": [{"agent": "coder", "task": "Write it.", "plan_task": format!("T{id}")}]}),
+            ),
+            Turn::call("workspace.write", json!({"path": path, "content": content})),
+            Turn::Say("Written.".into()),
+            Turn::call("work.progress", json!({"activities": [{"id": id, "title": "Build", "status": "done"}]})),
+        ]);
+    }
+    turns
+}
+
 pub fn architecture_round() -> Vec<Turn> {
     architecture_round_with(TASKS)
 }

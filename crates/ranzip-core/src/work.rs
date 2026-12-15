@@ -2103,6 +2103,10 @@ mod tests {
     }
 
     /// A work whose plan the person approved: in the build, with three tasks.
+    fn every() -> BTreeSet<String> {
+        (1..=9).map(|n| format!("T{n}")).collect()
+    }
+
     fn started_with_a_plan() -> Work {
         let mut work = design_work(false);
         work.advance_stage(None, Timestamp(3)).unwrap();
@@ -2131,9 +2135,25 @@ mod tests {
             depends_on: Vec::new(),
             note: None,
         };
-        work.report_progress(vec![note], Timestamp(3)).unwrap();
+        work.report_progress(vec![note], &BTreeSet::new(), Timestamp(3)).unwrap();
         assert!(work.task_activities().is_empty());
         assert_eq!(started_with_a_plan().task_activities().len(), 3);
+    }
+
+    #[test]
+    fn a_task_of_the_plan_is_done_only_when_its_owner_did_it_and_again_after_a_change_touches_it() {
+        // Seen in a real run: the coordinator wrote the whole program itself and marked every task done, one of which its owner
+        // had run without writing a file.
+        let mut work = started_with_a_plan();
+        let mut report = work.activities.clone();
+        report[0].status = ActivityStatus::Done;
+        let refused = work.report_progress(report.clone(), &BTreeSet::new(), Timestamp(6)).unwrap_err().to_string();
+        assert!(refused.contains("T1") && refused.contains("plan_task"), "{refused}");
+        assert_eq!(work.activities[0].status, ActivityStatus::Todo);
+        assert_eq!(work.unbuilt_tasks(), ["T1", "T2", "T3"]);
+        work.report_progress(report, &BTreeSet::from(["T1".to_string()]), Timestamp(6)).unwrap();
+        assert_eq!(work.unbuilt_tasks(), ["T2", "T3"]);
+        assert_eq!(work.task_since("T1"), Timestamp(5), "what counts is what ran since Start");
     }
 
     #[test]
@@ -2141,16 +2161,16 @@ mod tests {
         let mut work = started_with_a_plan();
         let mut report = work.activities.clone();
         report[1].status = ActivityStatus::Done;
-        let early = work.report_progress(report.clone(), Timestamp(6)).unwrap_err();
+        let early = work.report_progress(report.clone(), &every(), Timestamp(6)).unwrap_err();
         assert!(early.to_string().contains("T2 waits for T1"), "{early}");
         report[0].status = ActivityStatus::Done;
         report[0].title = "Something else".into();
-        work.report_progress(report.clone(), Timestamp(6)).unwrap();
+        work.report_progress(report.clone(), &every(), Timestamp(6)).unwrap();
         assert_eq!(work.activities[0].status, ActivityStatus::Done);
         assert_eq!(work.activities[0].title, "Store", "the plan's title stays");
         let mut more = work.activities.clone();
         more[0].id = 9;
-        let added = work.report_progress(more, Timestamp(7)).unwrap_err();
+        let added = work.report_progress(more, &every(), Timestamp(7)).unwrap_err();
         assert!(added.to_string().contains("no task T9"), "{added}");
         assert_eq!(work.activities.len(), 3);
     }

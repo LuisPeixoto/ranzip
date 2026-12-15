@@ -28,6 +28,11 @@ delegations ended on their step limit.
 7. **The build follows it.** `work.progress` changes only the state of existing tasks. A delegation names its `plan_task`; it is refused when the
    owner is another agent, what it waits for is not done, or a change holds it, and it gets the owner's limits. A run that ends on a limit marks
    the task too big and asks the architects to split it.
+8. **Only the tasks build it** (a real model wrote the whole program in the coordinator's run and marked every task done). The coordinator
+   changes only `docs/`. A task is done only after a run of its owner, asked for it since the plan last touched it, ended well and left its work
+   in the copy: it wrote a file, or every file the task names is there, or, for a task that names none, a command ran. The work is handed over
+   only with every task done. So that an owner can do its task, its run reaches what the review said it may, in every permission mode; whether a
+   call waits for a yes stays as the mode says.
 
 The design rounds stay contained: they read, and write only under `docs/`; only the architects may be asked in the architecture stage.
 
@@ -35,6 +40,8 @@ The design rounds stay contained: they read, and write only under `docs/`; only 
 
 | Threat | What stops it | Test |
 |---|---|---|
+| The coordinator builds the product itself, or calls done what nobody did | It changes only `docs/`; done and handed over need the owner's run | `policy.rs`, `design.rs`, `work.rs` |
+| Giving a task's owner the access of the review widens what an agent may do | Only for a task the gate holds to the approved plan, never more than the coordinator has or than the person saw; approvals stay as the mode says | `design.rs` |
 | A model skips the architects, or adds agents | The team comes from the summary; the round's envelope holds only those agents | `architecture.rs`, `design.rs` |
 | An architect claims to have read what it did not | Reads are taken from the tool calls of its runs | `design.rs` |
 | Code runs before Start | Design rounds have no exec access and write only `docs/` | `design.rs` |

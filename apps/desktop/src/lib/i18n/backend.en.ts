@@ -1348,6 +1348,7 @@ export const backend = {
   "said.thePlanHoldsSomethingThat_2b1326": "The plan holds something that looks like a secret. Secrets are never kept in a plan: connect the service in Integrations instead.",
   "said.thePlanHoldsSomethingThat_8d678d": "The plan holds something that looks like a secret. Never put keys or passwords in a plan: add a needs_you step so the person enters them.",
   "said.thePlanIsLargerThan_2f0484": "The plan is larger than {a1} KB.",
+  "said.thePlanIsNotBuilt_abd307": "The plan is not built yet: {a1} not done. Delegate them to their owners with plan_task, then hand over.",
   "said.thePlanIsWrittenBy_c4f660": "The plan is written by the architects, before the build.",
   "said.thePlanSaysTheSame_107e26": "The plan says the same as before: change the tasks or contracts the request is about.",
   "said.thePlanWasStopped_abf647": "The plan was stopped.",

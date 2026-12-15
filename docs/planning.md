@@ -44,7 +44,8 @@ changed.
 
 The build follows the tasks. An agent is asked for one task at a time, its owner's, only when what it waits for is done, with the contracts it
 uses and provides. The tasks are on a [project](projects.md) board, made for the work or the one you named, and the work moves them; while it does,
-they do not move by hand. A task that turns out too big for one run is split by the architects; a split that keeps its criteria, contracts and
+they do not move by hand. The coordinator does not write the product itself: it changes only `docs/`, a task is done only after a run of its owner
+wrote it, and the work is handed over only with every task done. A task that turns out too big for one run is split by the architects; a split that keeps its criteria, contracts and
 owner needs no new approval.
 
 ```sh
@@ -81,4 +82,6 @@ These commands need you at a terminal. MCP clients can read the tasks of a work 
 - **The review says the design is not ready.** The team is told what is missing and fixes it; when the work stops, the note says why.
 - **“A change to the plan waits for the person”.** Approve it or drop it before the work can be handed over.
 - **A task cannot be delegated.** It waits for another task, or a change holds it; `ranzip work plan` shows which.
+- **A task will not become done, or the work is not handed over.** Its owner has to have run it and written its files; a model that answers
+  with a plan and writes nothing is asked again. After several rounds without progress the work stops and asks you.
 - **A task on the board will not move.** Its work moves it; stop or finish the work, or change the plan.

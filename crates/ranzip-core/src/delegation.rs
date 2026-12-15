@@ -61,6 +61,10 @@ pub mod meta {
     pub const PROJECT: &str = "project";
     /// The task of the plan of a piece of work a run does (ADR-0111).
     pub const PLAN_TASK: &str = "plan_task";
+    /// The run does a task of a plan the person approved, so it reaches what the review said it may.
+    pub const OF_THE_PLAN: &str = "of_the_plan";
+    /// The only folder the run at the top of a planned build may change itself (ADR-0111).
+    pub const OWN_WRITES: &str = "own_writes";
 }
 
 /// The longest id of an activity a task may name.

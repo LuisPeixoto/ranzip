@@ -1347,6 +1347,7 @@ export const esBackend = {
   "said.thePlanHoldsSomethingThat_2b1326": "El plan contiene algo que parece un secreto. En un plan nunca se guardan secretos: conecta el servicio en Integraciones.",
   "said.thePlanHoldsSomethingThat_8d678d": "El plan contiene algo que parece un secreto. Nunca pongas claves ni contraseñas en un plan: añade un paso needs_you para que la persona las introduzca.",
   "said.thePlanIsLargerThan_2f0484": "El plan pesa más de {a1} KB.",
+  "said.thePlanIsNotBuilt_abd307": "El plan aún no está construido: {a1} sin terminar. Delégalas a sus responsables con plan_task y después entrega.",
   "said.thePlanIsWrittenBy_c4f660": "El plan lo escriben los arquitectos, antes de la construcción.",
   "said.thePlanSaysTheSame_107e26": "El plan dice lo mismo que antes: cambie las tareas o los contratos de los que trata la petición.",
   "said.thePlanWasStopped_abf647": "El plan se detuvo.",

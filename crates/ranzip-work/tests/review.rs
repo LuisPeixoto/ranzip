@@ -84,10 +84,15 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
         build("coder", "Write src/rooms.rs.", "T1"),
         write("src/rooms.rs", "pub fn rooms() -> u32 { 2 }\n"),
         Turn::Say("Written.".into()),
+        Turn::call("work.progress", json!({"activities": [{"id": 1, "title": "Keep", "status": "done"}]})),
+        build("coder", "Write the server.", "T2"),
+        write("src/server.rs", "pub fn serve() {}\n"),
+        Turn::Say("Written.".into()),
+        Turn::call("work.progress", json!({"activities": [{"id": 2, "title": "Book", "status": "done"}]})),
         Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
         Turn::call("work.prove", json!({"criteria": ["R1.1", "R1.2"], "command": {"program": "ls", "args": ["docs"]}})),
         // No review yet.
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         // The author cannot review its own work.
         check("coder", "Review what was built."),
         Turn::call("review.diff", json!({})),
@@ -106,13 +111,15 @@ async fn a_hand_over_needs_an_approving_review_of_this_tree_by_an_agent_that_wro
         ),
         Turn::Say("Reviewed.".into()),
         // The tree changes after the review: the review is of an older commit.
+        build("coder", "Add what is missing.", "T2"),
         write("src/late.rs", "pub fn late() {}\n"),
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::Say("Added.".into()),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         delegate("reviewer", "Review it again."),
         Turn::call("review.diff", json!({})),
         verdict("approve", json!([])),
         Turn::Say("Reviewed.".into()),
-        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_2_0"]})),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
         Turn::Say("Handed over.".into()),
     ]);
     let w = world_design(turns).await;
