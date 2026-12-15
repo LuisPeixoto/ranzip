@@ -132,7 +132,13 @@ impl WorkService {
         let cancel = CancellationToken::new();
         if commit {
             let message = format!("Before hand-over: {}", work.title);
-            copy::checkpoint(&dir, &space.branch, &message, &cancel).await.map_err(tool_error)?;
+            if copy::checkpoint(&dir, &space.branch, &message, &cancel).await.map_err(tool_error)?.is_some() {
+                self.update(work.id, |w| {
+                    w.round_changed_the_copy();
+                    Ok(())
+                })
+                .await?;
+            }
         }
         let tip = copy::branch_tip(&dir, &space.branch, &cancel).await.map_err(tool_error)?;
         Ok((dir, tip))

@@ -27,6 +27,8 @@ For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a 
 
 ### Fixed
 
+- A work no longer stops saying that two rounds changed nothing when they did: a round whose changes a proof had already
+  committed counts as one that worked.
 - A work changed after it was delivered can be delivered again: the branch it put in your repository is moved forward, only
   while it is still what was delivered and you do not have it checked out.
 - An agent a piece of work delegates to waits for one model call as long as the work does, not the 60 seconds of a run alone:
