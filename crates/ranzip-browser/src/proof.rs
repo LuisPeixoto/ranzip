@@ -176,14 +176,16 @@ struct Walked {
     problems: Vec<String>,
     /// Requests that were refused.
     blocked: Vec<String>,
-    /// Answers that refused what a step sent (400, 422): a system doing its job, said but not held against it.
+    /// Answers that refused what a step sent (400, 401, 403, 409, 422): a system doing its job, said but not held against it.
     refused_input: Vec<String>,
 }
 
-/// Whether a problem the browser noted is the system refusing what it was sent: `/path returned 400` or 422. Opening a page is never
-/// sending something, so a page that opens like that is broken; and what the page logged itself is not this.
+/// Whether a problem the browser noted is the system refusing what it was sent: `/path returned` 400 or 422 (bad input), 401 (a wrong
+/// password), 403 (not allowed) or 409 (a conflict). Opening a page is never sending something, so a page that opens like that is
+/// broken; a missing page or a failing server is broken either way; and what the page logged itself is not this.
 fn is_refused_input(problem: &str) -> bool {
-    problem.starts_with('/') && (problem.ends_with(" returned 400") || problem.ends_with(" returned 422"))
+    problem.starts_with('/')
+        && [400, 401, 403, 409, 422].iter().any(|status| problem.ends_with(&format!(" returned {status}")))
 }
 
 /// Do the steps on the page `start` shows, one after the other, until one cannot be done.
@@ -359,6 +361,23 @@ mod tests {
         let missing = find_control(&controls(), "Delete").unwrap_err();
         assert!(missing.contains("“Delete”") && missing.contains("Save"), "it says what is there: {missing}");
         assert!(find_control(&[], "x").is_err());
+    }
+
+    #[test]
+    fn what_the_system_refuses_after_a_step_is_said_and_what_it_fails_is_broken() {
+        for status in [400, 401, 403, 409, 422] {
+            let problem = format!("/api/sign-in returned {status}");
+            assert!(is_refused_input(&problem), "{problem}");
+        }
+        for problem in [
+            "/style.css returned 404",
+            "/api/tickets returned 500",
+            "/api/tickets returned 429",
+            "console.error: POST /api/sign-in returned 401",
+            "Uncaught exception: it returned 403",
+        ] {
+            assert!(!is_refused_input(problem), "{problem}");
+        }
     }
 
     #[test]
