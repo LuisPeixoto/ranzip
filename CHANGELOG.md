@@ -5,9 +5,15 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-14
+
 Phase 26: architects plan a new system before anyone programs. The roadmap's Command Center and Marketplace move to Phases 27 and 28.
 
 For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a task of a work; a program older than 0.26 refuses it).
+
+**Know before you merge a work's branch:** what a team writes while it tries the system is committed with the work unless the repository ignores it,
+and a team may commit sample data or test accounts so that a screen finds what its drawing shows. The team is told not to; nothing enforces it
+yet. Look for data files in the branch.
 
 ### Added
 
