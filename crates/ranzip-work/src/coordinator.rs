@@ -291,10 +291,15 @@ fn architecture_sections(work: &Work, builders: &BTreeMap<String, TaskSize>) -> 
         out.push_str(&format!(
             "\nSTAGE\nReplanning. {who} to change what is being built: {}\nNo code in this round. Delegate to the chief-architect, and to the architects the \
 change concerns, to change only what it touches in docs/architecture/: keep the ids of the tasks and contracts that stay, never change \
-a task that is done (add a new one for what must change), and do not write docs/requirements.md. Then call work.stage_done and end \
-your turn.\n",
+a task that is done (add a new one for what must change; to change a contract a done task built, the new task uses it), and do not \
+write docs/requirements.md. Then call work.stage_done and end your turn.\n",
             line(&change.request, 2000)
         ));
+        if change.split_of.is_some() {
+            out.push_str(
+                "A split changes only docs/architecture/tasks.json: leave the other files exactly as they are.\n",
+            );
+        }
     } else if let Some(revision) = work.revisions.last().filter(|r| r.plan_only) {
         out.push_str(&format!(
             "\nThe plan was sent back: {}\nChange only what that asks and what depends on it; keep the ids of the tasks and contracts that stay.\n",

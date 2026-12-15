@@ -8,7 +8,7 @@ use ranzip_core::{
     ActivityStatus, BuildProposal, Envelope, ExecutionId, ManualClock, NewWork, TaskKey, TaskPlan, TaskState, TenantId,
     Timestamp, Who, Work, WorkKind, WorkStatus,
 };
-use ranzip_projects::{Move, ProjectService};
+use ranzip_projects::{Move, ProjectService, TaskFields};
 use ranzip_store::SqliteProjectStore;
 use ranzip_workflows::launcher::{Outcome, RunStart, StepLauncher, ToolCall};
 use serde_json::{Value, json};
@@ -124,8 +124,24 @@ async fn the_tasks_of_a_plan_are_made_in_order_follow_the_work_and_start_no_run_
     let dropped = service.stored_task(&key("HDFT-2")).await.unwrap().task.task;
     assert!(!dropped.work.unwrap().live);
 
-    // Once the work ends, what is left is the person's to move.
+    // Once the work ends, what is left is the person's to move, and nothing is written over it afterwards.
     work.status = WorkStatus::Done;
     service.mirror_plan(&work).await.unwrap();
     service.move_task(&key("HDFT-1"), Move { to: Some(TaskState::Review), ..Move::default() }, None).await.unwrap();
+    service.mirror_plan(&work).await.unwrap();
+    assert_eq!(service.stored_task(&key("HDFT-1")).await.unwrap().task.task.state, TaskState::Review);
+}
+
+#[tokio::test]
+async fn a_task_that_follows_a_work_is_not_renamed_or_run_again_by_hand() {
+    let service = service();
+    let work = work();
+    service.mirror_plan(&work).await.unwrap();
+    let task = service.stored_task(&key("HDFT-1")).await.unwrap().task.task;
+    let mut fields = TaskFields::of(&task);
+    fields.title = "Another name".into();
+    let renamed = service.update_task(&task.key, fields, None).await.unwrap_err();
+    assert!(renamed.to_string().contains("follows the work"), "{renamed}");
+    let again = service.restart_task(&task.key, None, None).await.unwrap_err();
+    assert!(again.to_string().contains("follows the work") || again.to_string().contains("not in progress"), "{again}");
 }

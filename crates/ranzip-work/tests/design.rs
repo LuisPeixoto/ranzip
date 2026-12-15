@@ -429,7 +429,8 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
     turns.extend(architecture_round());
     turns.push(Turn::Say("Planned.".into()));
     turns.extend([
-        ask("coder", None),
+        // A space around the name does not make it another agent.
+        ask("coder ", None),
         ask("coder", Some("T2")),
         ask("reviewer", Some("T1")),
         ask("coder", Some("T1")),

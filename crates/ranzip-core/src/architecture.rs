@@ -39,6 +39,8 @@ pub const MAX_TASK_FILES: usize = 8;
 pub const MAX_TASK_ACCEPTANCE: usize = 6;
 /// The longest title, acceptance criterion or file name of a task, in characters.
 pub const MAX_TASK_LINE: usize = 300;
+/// The most parts a split that needs no approval may have.
+pub const MAX_SPLIT_PARTS: usize = 5;
 /// The part of its owner's limits a task may take, leaving room to read, fail and try again.
 pub const TASK_SHARE_PERCENT: u32 = 60;
 
@@ -186,6 +188,9 @@ pub struct PlanChange {
     /// The files of the architecture as they were when it was asked, to put back if the change is dropped.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub before: BTreeMap<String, String>,
+    /// Tasks found too big while this change waited: each is split once it is settled.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub then_split: Vec<String>,
 }
 
 /// The architects a project of this size gets. Decided from the confirmed summary, so a model cannot ask for more or skip them.
@@ -292,8 +297,9 @@ pub fn check_plan_tasks(tasks: &[PlanTask], context: &PlanContext<'_>) -> Vec<St
 
 fn check_one(task: &PlanTask, ids: &BTreeSet<&str>, context: &PlanContext<'_>, problems: &mut Vec<String>) {
     let id = task.id.as_str();
-    if task.title.trim().is_empty() || task.title.chars().count() > MAX_TASK_LINE {
-        problems.push(format!("{id} needs a title of at most {MAX_TASK_LINE} characters."));
+    // A task becomes an activity of the work, so its title is bounded as theirs are: a longer one could never start.
+    if task.title.trim().is_empty() || task.title.chars().count() > crate::work::MAX_TITLE {
+        problems.push(format!("{id} needs a title of at most {} characters.", crate::work::MAX_TITLE));
     }
     let lines = std::iter::once(&task.title).chain(&task.acceptance).chain(&task.files);
     if lines.into_iter().any(|l| l.chars().any(char::is_control) || l.chars().count() > MAX_TASK_LINE) {
@@ -381,6 +387,13 @@ impl PlanDiff {
 
 /// What changed from `old` to `new`.
 pub fn diff_plans(old: &TaskPlan, new: &TaskPlan) -> PlanDiff {
+    diff_plans_keeping(old, new, &BTreeSet::new())
+}
+
+/// The same, with the tasks already built: one of `done` that says what it said stays built, whatever changed around it, and what
+/// changed in a contract of its own is built by another task.
+pub fn diff_plans_keeping(old: &TaskPlan, new: &TaskPlan, done: &BTreeSet<String>) -> PlanDiff {
+    let stays = |id: &str| done.contains(id) && old.task(id) == new.task(id);
     let mut diff = PlanDiff::default();
     for task in &new.tasks {
         match old.task(&task.id) {
@@ -388,7 +401,7 @@ pub fn diff_plans(old: &TaskPlan, new: &TaskPlan) -> PlanDiff {
             Some(before) => {
                 let contract_changed =
                     task.provides.iter().chain(&task.uses).any(|c| old.contracts.get(c) != new.contracts.get(c));
-                if before != task || contract_changed {
+                if before != task || (contract_changed && !stays(&task.id)) {
                     diff.changed.push(task.id.clone());
                 }
             }
@@ -404,6 +417,7 @@ pub fn diff_plans(old: &TaskPlan, new: &TaskPlan) -> PlanDiff {
             .iter()
             .chain(old.tasks.iter().filter(|t| new.task(&t.id).is_some()))
             .filter(|t| !touched.contains(t.id.as_str()) && t.depends_on.iter().any(|d| touched.contains(d.as_str())))
+            .filter(|t| !stays(&t.id))
             .map(|t| t.id.as_str())
             .collect();
         if more.is_empty() {
@@ -423,7 +437,7 @@ pub fn only_splits(old: &TaskPlan, new: &TaskPlan, id: &str) -> bool {
         return false;
     }
     let parts: Vec<&PlanTask> = new.tasks.iter().filter(|t| old.task(&t.id).is_none()).collect();
-    if parts.len() < 2 || parts.iter().any(|p| p.owner != big.owner) {
+    if parts.len() < 2 || parts.len() > MAX_SPLIT_PARTS || parts.iter().any(|p| p.owner != big.owner) {
         return false;
     }
     let together =
@@ -615,6 +629,32 @@ mod tests {
         let mut none = task(1, &[]);
         none.acceptance.clear();
         assert!(says(&ctx.check(&[none]), "acceptance"));
+    }
+
+    #[test]
+    fn a_title_is_no_longer_than_the_activity_it_becomes() {
+        let ctx = Ctx::new(&["R1.1"], &[]);
+        let mut long = task(1, &[]);
+        long.title = "x".repeat(crate::work::MAX_TITLE + 1);
+        long.requirements = vec!["R1.1".into()];
+        let problems = ctx.check(&[long]).join(" ");
+        assert!(problems.contains("a title of at most 200"), "{problems}");
+    }
+
+    #[test]
+    fn a_split_into_too_many_parts_waits_for_the_person() {
+        let big = task(1, &[]);
+        let old = plan(vec![big.clone()], &[]);
+        let part = |n: u32| {
+            let mut part = task(n, &[]);
+            part.owner.clone_from(&big.owner);
+            part.acceptance.clone_from(&big.acceptance);
+            part.requirements.clone_from(&big.requirements);
+            part
+        };
+        assert!(only_splits(&old, &plan(vec![part(2), part(3)], &[]), "T1"));
+        let many = (2..2 + MAX_SPLIT_PARTS as u32 + 1).map(part).collect();
+        assert!(!only_splits(&old, &plan(many, &[]), "T1"), "too many parts");
     }
 
     #[test]

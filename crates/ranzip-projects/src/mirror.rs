@@ -116,7 +116,8 @@ impl ProjectService {
         let ordered = in_order(&plan.tasks)
             .ok_or_else(|| Error::InvalidInput("The tasks of the plan wait for each other in a circle.".into()))?;
         for planned in ordered {
-            if board.contains_key(&planned.id) {
+            // A work that ended makes no new tasks: what a person removed stays removed.
+            if board.contains_key(&planned.id) || !goes_on(work) {
                 continue;
             }
             let new = NewTask {
@@ -134,8 +135,10 @@ impl ProjectService {
             let Some(key) = board.get(&planned.id).and_then(|k| k.parse::<TaskKey>().ok()) else { continue };
             self.follow(&key, work, planned, &board).await?;
         }
-        // A task the plan no longer has stays on the board as an ordinary task, and says why.
-        for task in mine.iter().filter(|t| t.work.as_ref().is_some_and(|l| l.live && plan.task(&l.task).is_none())) {
+        // A task the plan no longer has, or a second one for the same task, stays on the board as an ordinary task, and says why.
+        let gone =
+            |t: &&&Task| t.work.as_ref().is_some_and(|l| l.live && board.get(&l.task) != Some(&t.key.to_string()));
+        for task in mine.iter().filter(gone) {
             self.update(&task.key, |task, _, _, _| {
                 if let Some(link) = &mut task.work {
                     link.live = false;
@@ -165,6 +168,14 @@ impl ProjectService {
         let depends_on = waits_for(planned, board);
         let live = goes_on(work);
         self.update(key, |task, project, _, now| {
+            // Once the work ended and let go of a task, it is the person's: nothing is written over what they did with it.
+            if !live && task.work.as_ref().is_some_and(|l| !l.live) {
+                return Ok(None);
+            }
+            // A run a person started while the work was stopped is left to end where it is.
+            let running = task.current_run().is_some();
+            let (state, progress) = if running { (task.state, task.progress) } else { (state, progress) };
+            let assignee = if running { task.assignee.clone() } else { assignee.clone() };
             let same = task.state == state
                 && task.title == title
                 && task.description == description

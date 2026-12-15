@@ -316,6 +316,12 @@ pub struct WorkService {
     pub(crate) agents: Mutex<Option<Arc<dyn ranzip_core::AgentStore>>>,
     /// The board that mirrors the plans of the builds (ADR-0112).
     board: Mutex<Option<Arc<dyn ranzip_core::WorkBoard>>>,
+    /// One mirror at a time: two at once would each make the task the other has not written down yet.
+    pub(crate) mirroring: tokio::sync::Mutex<()>,
+    /// The works whose board could not be written, tried again on every look.
+    pub(crate) stale_boards: Mutex<std::collections::HashSet<WorkId>>,
+    /// Whether the boards of the works that are not running were looked at since the program started.
+    pub(crate) boards_checked: std::sync::atomic::AtomicBool,
     /// The pieces of work whose approvals the coordinator is deciding now, so that two callers (the tick and a waiting command) never
     /// decide the same approval at once.
     judging: Mutex<std::collections::HashSet<WorkId>>,
@@ -356,6 +362,9 @@ impl WorkService {
             organisation: Mutex::new(None),
             agents: Mutex::new(None),
             board: Mutex::new(None),
+            mirroring: tokio::sync::Mutex::new(()),
+            stale_boards: Mutex::default(),
+            boards_checked: std::sync::atomic::AtomicBool::new(false),
             judging: Mutex::new(std::collections::HashSet::new()),
             judge_failures: Mutex::new(std::collections::HashMap::new()),
             app_settings: Mutex::new(None),
@@ -1092,6 +1101,8 @@ impl WorkService {
         let now = self.now();
         let (work, number) = self.update(id, |w| w.begin_round_from(from, now)).await?;
         self.note(id, WorkEventKind::RoundStarted, &format!("Round {number} started.")).await;
+        // The board is taken back before anything runs, so nobody moves by hand what the round is about to build.
+        Box::pin(self.sync_board(id)).await;
         Box::pin(self.launch(&work, number)).await;
         self.get(id).await
     }
@@ -1155,6 +1166,7 @@ impl WorkService {
     /// One look at every piece of work that is running: the rounds that ended are settled and the next steps taken. It never fails
     /// loudly.
     pub async fn tick(&self) {
+        Box::pin(self.retry_boards()).await;
         let running = match self.store.running(&self.tenant).await {
             Ok(running) => running,
             Err(e) => {
@@ -1297,6 +1309,13 @@ impl WorkService {
             return Ok(());
         }
         self.stop_application(&work).await;
+        // A round that ended may have touched the files of a change that waits.
+        if let Err(e) = Box::pin(self.renew_change(&work)).await {
+            tracing::warn!(work = %id, "the change that waits could not be read again: {e}");
+            let said = format!("The change that waits could not be read again: {e}");
+            self.note(id, WorkEventKind::Failed, &said).await;
+        }
+        let work = self.get(id).await?;
         let now = self.now();
         if let Some(over) = self.over_disk(&work) {
             let _ = self.update(id, |w| w.become_(WorkStatus::WaitingYou, Some(over.clone()), now)).await;
@@ -1377,17 +1396,24 @@ impl WorkService {
         }
         let now = self.now();
         let (tip, files, added, removed) = figures;
-        self.update(id, |w| {
-            if let Some(d) = w.deliverable.as_mut() {
-                d.tip = tip.clone();
-                d.files_changed = files;
-                d.added = added;
-                d.removed = removed;
-            }
-            w.become_(WorkStatus::Done, None, now)
-        })
-        .await?;
-        self.note(id, WorkEventKind::Done, "The work is done.").await;
+        let (_, done) = self
+            .update(id, |w| {
+                // A change asked while the copy was being read is planned first: the work does not end over it.
+                if w.replan.is_some() {
+                    return Ok(false);
+                }
+                if let Some(d) = w.deliverable.as_mut() {
+                    d.tip = tip.clone();
+                    d.files_changed = files;
+                    d.added = added;
+                    d.removed = removed;
+                }
+                w.become_(WorkStatus::Done, None, now).map(|()| true)
+            })
+            .await?;
+        if done {
+            self.note(id, WorkEventKind::Done, "The work is done.").await;
+        }
         Ok(())
     }
 }
@@ -1567,12 +1593,19 @@ impl WorkService {
     /// hold does the work move on. When the next stage is the person's review, the review is made from the files as they are.
     pub async fn stage_done(&self, id: WorkId) -> Result<ranzip_core::WorkStage> {
         let (work, _) = self.running_round(id).await?;
-        if work.is_replanning() && !work.stage.is_design() {
+        if work.architects_are_planning() && !work.stage.is_design() {
             return self.replan_done(work).await;
         }
         if !work.stage.is_design() || work.stage == ranzip_core::WorkStage::AwaitingApproval {
             return Err(Error::InvalidInput(
                 "There is no stage to end: the documents are with the person, or the build has started.".into(),
+            ));
+        }
+        // A change asked after this round started has not been looked at: the stage is ended by the round that reads it.
+        let started = work.running_round().map(|r| r.started_at);
+        if work.revisions.last().is_some_and(|r| started.is_some_and(|at| r.at > at)) {
+            return Err(Error::InvalidInput(
+                "The person asked for a change after this round started: end your turn, and the next round takes it up.".into(),
             ));
         }
         let next = work.next_stage().ok_or_else(|| Error::InvalidInput("There is no stage to end.".into()))?;
