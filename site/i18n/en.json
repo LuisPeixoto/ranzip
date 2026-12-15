@@ -1,0 +1,11 @@
+{
+  "meta": {
+    "title": "Ranzip, a harness for AI agents you control",
+    "description": "Ranzip is a local-first platform for AI agents: you decide what a model may see and do, and when a person has to say yes."
+  },
+  "hero": {
+    "title": "Agents that do real work, under rules you set.",
+    "lead": "Run activities with explicit permissions, human approval, limits, checkpoints and a complete record, whichever model does the thinking."
+  },
+  "footer": { "license": "MIT licence" }
+}

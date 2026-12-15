@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{page.lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{meta.title}}</title>
+<meta name="description" content="{{meta.description}}">
+<link rel="canonical" href="{{page.canonical}}">
+{{{page.alternates}}}
+<link rel="stylesheet" href="{{page.root}}{{page.css}}">
+</head>
+<body>
+<main id="main">
+<h1>{{hero.title}}</h1>
+<p>{{hero.lead}}</p>
+</main>
+<footer><p>{{site.name}} {{site.version}} · {{footer.license}}</p></footer>
+<script src="{{page.root}}{{page.js}}" defer></script>
+</body>
+</html>
