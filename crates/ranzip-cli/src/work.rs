@@ -236,12 +236,17 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             for e in &delivered.evidence {
                 eprintln!("  proof: {} exited {}", one_line(&e.command.join(" ")), e.exit_code);
             }
-            eprintln!(
-                "This adds the branch {} to {}. Nothing is merged or pushed.",
-                one_line(&space.branch),
-                one_line(&space.repository)
-            );
-            if !yes_or_no("Add the branch?".into()).await {
+            let (branch, repository) = (one_line(&space.branch), one_line(&space.repository));
+            let question = if work.delivered.is_some() {
+                eprintln!(
+                    "This moves the branch {branch} of {repository} on to the new work. Nothing is merged or pushed."
+                );
+                "Move the branch on?"
+            } else {
+                eprintln!("This adds the branch {branch} to {repository}. Nothing is merged or pushed.");
+                "Add the branch?"
+            };
+            if !yes_or_no(question.into()).await {
                 eprintln!("Nothing was added.");
                 app.shutdown().await;
                 return Ok(Exit::Waiting);

@@ -1126,6 +1126,7 @@ export const ptBRBackend = {
   "said.theBranchCouldNotBe_4b7b5c": "A branch não pôde ser colocada no repositório: {a1}",
   "said.theBranchCouldNotBe_a6edcb": "Não foi possível remover a branch: {a1}",
   "said.theBranchHasMovedSince_43589a": "A branch {branch} andou desde que foi entregue, então não foi removida. Ela tem trabalho que não é do Ranzip: remova-a você mesmo se não precisar dela.",
+  "said.theBranchIsCheckedOut_72272a": "A branch {branch} está aberta no seu repositório. Mude para outra branch primeiro e entregue de novo.",
   "said.theBranchIsCheckedOut_d6d23c": "A branch {branch} está em uso em outra árvore de trabalho do seu repositório. Mude essa árvore para outra branch primeiro e então desfaça a entrega.",
   "said.theBranchIsNotAt_595503": "O branch {branch} não está mais em {commit}, então nada foi enviado.",
   "said.theBranchOfTheCopy_00d9e4": "A branch da cópia mudou desde que foi vista, então não foi entregue. Veja-a de novo.",

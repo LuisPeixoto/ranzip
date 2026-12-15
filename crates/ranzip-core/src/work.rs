@@ -535,6 +535,9 @@ pub struct Work {
     pub problems: Vec<Problem>,
     /// What it handed over.
     pub deliverable: Option<WorkDeliverable>,
+    /// The commit the last delivery put in the person's repository, until it is taken back: what a later hand-over may move on from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivered: Option<String>,
     /// Who of the agents of the envelope has which rank and class in this work. Not part of the envelope: it changes which model is
     /// chosen, not what anyone may do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -785,6 +788,7 @@ impl Work {
             decisions: Vec::new(),
             problems: Vec::new(),
             deliverable: None,
+            delivered: None,
             structure: None,
             judgements: Vec::new(),
             judging_cost_micros: 0,

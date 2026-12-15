@@ -1126,6 +1126,7 @@ export const esBackend = {
   "said.theBranchCouldNotBe_4b7b5c": "No se pudo poner la branch en el repositorio: {a1}",
   "said.theBranchCouldNotBe_a6edcb": "No se pudo quitar la branch: {a1}",
   "said.theBranchHasMovedSince_43589a": "La branch {branch} se movió desde que se entregó, así que no se quitó. Contiene trabajo que no es de Ranzip: quítala tú si no la necesitas.",
+  "said.theBranchIsCheckedOut_72272a": "La rama {branch} está activa en tu repositorio. Cambia primero a otra rama y vuelve a entregar.",
   "said.theBranchIsCheckedOut_d6d23c": "La branch {branch} está en uso en otro árbol de trabajo de tu repositorio. Cambia ese árbol a otra branch primero y luego deshaz la entrega.",
   "said.theBranchIsNotAt_595503": "El branch {branch} ya no está en {commit}, así que no se envió nada.",
   "said.theBranchOfTheCopy_00d9e4": "La branch de la copia cambió desde que se vio, así que no se entregó. Mírala de nuevo.",

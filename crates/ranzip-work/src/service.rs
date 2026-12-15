@@ -2070,14 +2070,17 @@ impl WorkService {
         self.proofs_hold_on(&work, &tip).await?;
         self.review_holds_on(&work, &tip).await?;
         let cancel = CancellationToken::new();
-        let got = copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, &cancel)
-            .await
-            .map_err(tool_error)?;
+        let before = work.delivered.as_deref();
+        let got =
+            copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, before, &cancel)
+                .await
+                .map_err(tool_error)?;
         let now = self.now();
         self.update(id, |w| {
             if let Some(d) = w.deliverable.as_mut() {
                 d.delivered_at = Some(now);
             }
+            w.delivered = Some(got.clone());
             w.updated_at = now;
             Ok(())
         })
@@ -2106,8 +2109,9 @@ impl WorkService {
             .workspace
             .clone()
             .ok_or_else(|| Error::InvalidInput("This work has no copy of a repository.".into()))?;
-        let delivered = work.deliverable.as_ref().filter(|d| d.delivered_at.is_some());
-        let tip = delivered.and_then(|d| d.tip.clone()).ok_or_else(|| {
+        // What is in the repository is what was delivered, which a later hand-over does not change.
+        let handed = work.deliverable.as_ref().filter(|d| d.delivered_at.is_some()).and_then(|d| d.tip.clone());
+        let tip = work.delivered.clone().or(handed).ok_or_else(|| {
             Error::InvalidInput("Nothing was delivered to the repository, so there is nothing to take back.".into())
         })?;
         let removed = copy::undeliver(Path::new(&space.repository), &space.branch, &tip, &CancellationToken::new())
@@ -2118,6 +2122,7 @@ impl WorkService {
             if let Some(d) = w.deliverable.as_mut() {
                 d.delivered_at = None;
             }
+            w.delivered = None;
             w.updated_at = now;
             Ok(())
         })

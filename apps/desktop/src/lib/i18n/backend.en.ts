@@ -1127,6 +1127,7 @@ export const backend = {
   "said.theBranchCouldNotBe_4b7b5c": "The branch could not be put in the repository: {a1}",
   "said.theBranchCouldNotBe_a6edcb": "The branch could not be removed: {a1}",
   "said.theBranchHasMovedSince_43589a": "The branch {branch} has moved since it was delivered, so it was not removed. It holds work that is not Ranzip's: remove it yourself if you do not need it.",
+  "said.theBranchIsCheckedOut_72272a": "The branch {branch} is checked out in your repository. Switch to another branch first, then deliver again.",
   "said.theBranchIsCheckedOut_d6d23c": "The branch {branch} is checked out in another working tree of your repository. Switch it to another branch first, then take it back.",
   "said.theBranchIsNotAt_595503": "The branch {branch} is not at {commit} any more, so nothing was pushed.",
   "said.theBranchOfTheCopy_00d9e4": "The branch of the copy has changed since it was looked at, so it was not delivered. Look at it again.",

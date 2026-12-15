@@ -27,6 +27,8 @@ For an upgrade: **the database schema goes from 31 to 32** (a task may mirror a 
 
 ### Fixed
 
+- A work changed after it was delivered can be delivered again: the branch it put in your repository is moved forward, only
+  while it is still what was delivered and you do not have it checked out.
 - An agent a piece of work delegates to waits for one model call as long as the work does, not the 60 seconds of a run alone:
   a slow model no longer ends it early.
 - A work whose system keeps data in its own folder can be handed over: what a proof writes is thrown away, so it no longer changes the commit that was reviewed.
