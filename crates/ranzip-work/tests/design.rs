@@ -629,6 +629,31 @@ async fn a_change_after_start_holds_only_what_it_touches_until_a_person_approves
     w.service.stop(id).await.unwrap();
 }
 
+/// Seen in a real run: the files of the architecture were kept whole in the record, a sentence about a password read as one written
+/// down, and no change could be asked for in a system people sign in to.
+#[tokio::test]
+async fn a_change_can_be_asked_for_and_dropped_when_the_architecture_speaks_of_passwords() {
+    let mut rest = vec![Turn::Hang];
+    rest.extend(replanning_round(&with_a_filter()));
+    rest.push(Turn::Hang);
+    let (w, id) = being_built(rest).await;
+    let going = until(&w.service, id, |x| x.rounds.len() == 3 && x.rounds[2].execution.is_some()).await;
+    w.service.stop(id).await.unwrap();
+    let file = w.service.workspace_dir(&going).join("docs/architecture/decisions.md");
+    let spoken = format!(
+        "{}\nThe sign-in form asks for a password: eight characters or more.\n",
+        std::fs::read_to_string(&file).unwrap()
+    );
+    std::fs::write(&file, &spoken).unwrap();
+
+    w.service.replan(id, "Add a filter.", "Luis", false).await.expect("speaking of a password is no secret");
+    until(&w.service, id, |x| x.replan.as_ref().is_some_and(|r| r.proposed.is_some())).await;
+    std::fs::write(&file, "written over").unwrap();
+    w.service.drop_replan(id, "Luis", false).await.unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), spoken, "the file is as it was when the change was asked for");
+    w.service.stop(id).await.unwrap();
+}
+
 #[tokio::test]
 async fn a_change_that_is_dropped_leaves_the_plan_and_the_files_as_they_were() {
     let mut rest = vec![Turn::Hang];

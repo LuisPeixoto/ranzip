@@ -46,6 +46,7 @@ only way was to stop and start again.
 | A replanning round runs code or writes the system | It has no exec access and writes only `docs/architecture/` | `design.rs` |
 | Putting the files back follows a link out of the copy | Only the four files, nothing when any folder on the way is a link, and before the record lets go of them | `replan.rs` |
 | The person approves a contract they were not shown | The change lists what each contract and decision said and says, and names a file whose other text changed | `plan_view.rs` |
+| What the files of the architecture say about passwords blocks the change, or a secret in them lands in the record | The record keeps the hash of each file; the text stays beside the work's copy and is checked against the hash when read. A task that reads as a secret is named when the plan is checked | `design.rs`, `architecture.rs` |
 | A person's board edit fights the work | Refused while the link is live | `mirror.rs` |
 
 **Residual risks.** The architects write `docs/architecture/` in place, so while a change waits, a builder of a task it does not touch can read

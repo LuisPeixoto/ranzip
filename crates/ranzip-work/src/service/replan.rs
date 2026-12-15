@@ -2,7 +2,7 @@
 //! touches wait, and the person approves exactly what they were shown.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ranzip_core::{Error, Result, Spent, TaskPlan, Work, WorkEventKind, WorkId, WorkStage, WorkStatus};
 
@@ -75,11 +75,47 @@ fn change_hash(docs: &Documents, plan: &TaskPlan) -> String {
 }
 
 impl WorkService {
+    fn before_dir(&self, id: WorkId) -> PathBuf {
+        self.copies_dir().join(id.to_string()).join("plan-before")
+    }
+
+    /// Keep the files of the architecture as they are, beside the copy of the work, and give the hash of each. The record keeps only
+    /// the hashes: the files are prose, and a sentence about a password would read as a secret written there.
+    pub(super) fn keep_files(&self, id: WorkId, files: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
+        let dir = self.before_dir(id);
+        let failed = |e: std::io::Error| Error::Storage(format!("The files of the plan could not be kept: {e}"));
+        std::fs::create_dir_all(&dir).map_err(failed)?;
+        let mut kept = BTreeMap::new();
+        for (path, content) in files {
+            let hash = documents::sha256(content.as_bytes());
+            std::fs::write(dir.join(&hash), content).map_err(failed)?;
+            kept.insert(path.clone(), hash);
+        }
+        Ok(kept)
+    }
+
+    /// What [`Self::keep_files`] kept, each checked against its hash.
+    pub(super) fn kept_files(&self, id: WorkId, kept: &BTreeMap<String, String>) -> Result<BTreeMap<String, String>> {
+        let dir = self.before_dir(id);
+        kept.iter()
+            .map(|(path, hash)| {
+                let content = Some(hash)
+                    .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+                    .and_then(|h| std::fs::read_to_string(dir.join(h)).ok())
+                    .filter(|c| &documents::sha256(c.as_bytes()) == hash)
+                    .ok_or_else(|| {
+                        Error::Storage(format!("What {path} held when the change was asked for is no longer kept."))
+                    })?;
+                Ok((path.clone(), content))
+            })
+            .collect()
+    }
+
     /// A person asks for a change to what is being built. The next round is the architects'.
     pub async fn replan(&self, id: WorkId, request: &str, by: &str, automatic: bool) -> Result<Work> {
         let work = self.get(id).await?;
         room_for_a_change(&work)?;
-        let before = architecture_files(&self.documents(&work).await?);
+        let before = self.keep_files(id, &architecture_files(&self.documents(&work).await?))?;
         let now = self.now();
         let (work, ()) = self
             .update(id, |w| {
@@ -116,10 +152,11 @@ impl WorkService {
         let now = self.now();
         // A split goes in force by itself only with the decisions and contracts exactly as they were.
         let files = architecture_files(&docs);
-        let prose_unchanged = work
-            .replan
-            .as_ref()
-            .is_some_and(|r| [DECISIONS, API, DATA_MODEL].iter().all(|path| r.before.get(*path) == files.get(*path)));
+        let prose_unchanged = work.replan.as_ref().is_some_and(|r| {
+            [DECISIONS, API, DATA_MODEL].iter().all(|path| {
+                r.before.get(*path) == files.get(*path).map(|text| documents::sha256(text.as_bytes())).as_ref()
+            })
+        });
         let (work, (diff, in_force)) =
             self.update(work.id, |w| w.propose_replan(plan.clone(), &hash, prose_unchanged, now)).await?;
         let touched = diff.affected.join(", ");
@@ -200,7 +237,7 @@ impl WorkService {
             .update(id, |w| {
                 let before = w.replan.as_ref().map(|r| r.before.clone()).unwrap_or_default();
                 w.drop_replan(by, automatic, now)?;
-                put_back(&root, &before)
+                put_back(&root, &self.kept_files(id, &before)?)
             })
             .await?;
         self.note(id, WorkEventKind::Revision, &format!("{by} dropped the change to the plan.")).await;
@@ -216,7 +253,7 @@ impl WorkService {
             if !work.replan.as_ref().is_some_and(due) {
                 return Ok(());
             }
-            let before = architecture_files(&self.documents(&work).await?);
+            let before = self.keep_files(id, &architecture_files(&self.documents(&work).await?))?;
             self.update(id, |w| {
                 if let Some(change) = w.replan.as_mut().filter(|r| due(r)) {
                     change.before.clone_from(&before);
