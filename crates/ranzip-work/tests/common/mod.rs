@@ -37,6 +37,7 @@ pub struct World {
     pub engine: Engine,
     pub store: Arc<SqliteWorkStore>,
     pub home: PathBuf,
+    pub model: Arc<ScriptedModel>,
     pub _dir: tempfile::TempDir,
 }
 
@@ -168,10 +169,9 @@ async fn world_in_with(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> 
     let repository = Arc::new(SqliteRepository::open(&database_path(&home)).unwrap());
     let config = EngineConfig { sole_owner: true, lease_ttl_ms: 1_000, ..EngineConfig::default() };
     let outbox = ranzip_work::runtime::outbox(&home).unwrap();
-    let mut builder = Engine::builder(repository, Arc::new(ScriptedModel::new(turns)))
-        .tools(registry.clone())
-        .outbox(outbox.clone())
-        .config(config);
+    let model = Arc::new(ScriptedModel::new(turns));
+    let mut builder =
+        Engine::builder(repository, model.clone()).tools(registry.clone()).outbox(outbox.clone()).config(config);
     if crew {
         for (slug, about) in CREW {
             let file = format!(
@@ -187,7 +187,7 @@ async fn world_in_with(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> 
     ranzip_work::runtime::attach_outbox(&service, outbox, &hub, tenant);
     service.set_settings(WorkSettings { model: Some("demo".into()), max_iterations: 20 });
     let store = Arc::new(SqliteWorkStore::open(&database_path(&home)).unwrap());
-    World { hub, registry, service, original, engine, store, home, _dir: dir }
+    World { hub, registry, service, original, engine, store, home, model, _dir: dir }
 }
 
 pub fn request(world: &World) -> CreateWork {
@@ -217,6 +217,18 @@ pub async fn until(service: &WorkService, id: WorkId, done: impl Fn(&Work) -> bo
         }
         assert!(started.elapsed() < Duration::from_secs(60), "the work did not get there: {work:#?}");
         tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Follow the work until the script has only `left` turns. A round stopped before it took the turn that hangs it leaves that turn to
+/// the next round, which then never ends.
+#[allow(dead_code)]
+pub async fn taken(w: &World, left: usize) {
+    let started = Instant::now();
+    while w.model.remaining() > left {
+        w.service.tick().await;
+        assert!(started.elapsed() < Duration::from_secs(60), "{} turns are left, not {left}", w.model.remaining());
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 

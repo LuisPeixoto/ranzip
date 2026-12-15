@@ -664,8 +664,10 @@ async fn a_change_after_start_holds_only_what_it_touches_until_a_person_approves
         Turn::Say("T2 is built.".into()),
         Turn::Hang,
     ]);
+    let after_the_first_hang = rest.len() - 6;
     let (w, id) = being_built(rest).await;
     until(&w.service, id, |x| x.rounds.len() == 4).await;
+    taken(&w, after_the_first_hang).await;
     w.service.stop(id).await.unwrap();
 
     assert!(w.service.replan(id, "Add a filter.", "agent:coder", false).await.is_err(), "an agent does not ask");
@@ -698,8 +700,10 @@ async fn a_change_can_be_asked_for_and_dropped_when_the_architecture_speaks_of_p
     let mut rest = vec![Turn::Hang];
     rest.extend(replanning_round(&with_a_filter()));
     rest.push(Turn::Hang);
+    let after_the_first_hang = rest.len() - 1;
     let (w, id) = being_built(rest).await;
     let going = until(&w.service, id, |x| x.rounds.len() == 3 && x.rounds[2].execution.is_some()).await;
+    taken(&w, after_the_first_hang).await;
     w.service.stop(id).await.unwrap();
     let file = w.service.workspace_dir(&going).join("docs/architecture/decisions.md");
     let spoken = format!(
@@ -721,8 +725,10 @@ async fn a_change_that_is_dropped_leaves_the_plan_and_the_files_as_they_were() {
     let mut rest = vec![Turn::Hang];
     rest.extend(replanning_round(&with_a_filter()));
     rest.push(Turn::Hang);
+    let after_the_first_hang = rest.len() - 1;
     let (w, id) = being_built(rest).await;
     until(&w.service, id, |x| x.rounds.len() == 3 && x.rounds[2].execution.is_some()).await;
+    taken(&w, after_the_first_hang).await;
     w.service.stop(id).await.unwrap();
     w.service.replan(id, "Add a filter.", "Luis", false).await.unwrap();
     let asked = until(&w.service, id, |x| x.replan.as_ref().is_some_and(|r| r.proposed.is_some())).await;
