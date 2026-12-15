@@ -5,7 +5,7 @@
   import { fmt, t } from "../../i18n/index.ts";
   import { work } from "../../stores/work.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { kindLabel, meters, minutes, nowLine, oneLine, roundLook, share, shortId, workActions, workLook } from "../../work.ts";
+  import { kindLabel, meters, minutes, nowLine, oneLine, roundLook, share, shortId, workActions, workLook, waitingReason } from "../../work.ts";
   import { ActivityList, Badge, Button, Callout, Card, ConfirmDelete, EmptyState, EnvelopeCard, Icon, KeyValue, PageHeader, Sparkbar, Tabs } from "../../ui/index.ts";
   import ChangesDialog from "./ChangesDialog.svelte";
   import ExtendDialog from "./ExtendDialog.svelte";
@@ -75,7 +75,7 @@
       part.focus({ preventScroll: true });
     });
   });
-  const lastFailure = $derived(item ? ([...item.rounds].reverse().find((r) => r.failure)?.failure ?? item.note) : null);
+  const reason = $derived(item ? waitingReason(item) : []);
 </script>
 
 <div class="@container flex h-full min-h-0">
@@ -147,7 +147,7 @@
             {:else if item.status === "failed" || (item.status === "waiting_you" && !(item.brief && (item.stage ?? "building") !== "building"))}
               <!-- Before the build the requirements card says why it waits. -->
               <Callout tone={item.status === "failed" ? "err" : "warn"} title={item.status === "failed" ? t("work.callout.failed") : t("work.callout.waiting")}>
-                {#if lastFailure}<p class="break-words">{oneLine(lastFailure)}</p>{/if}
+                {#each reason as line (line)}<p class="break-words">{oneLine(line)}</p>{/each}
                 {#if item.status === "failed" && item.workspace}<p class="mt-1 text-sm text-muted">{t("work.callout.copyKept")}</p>{/if}
               </Callout>
             {/if}

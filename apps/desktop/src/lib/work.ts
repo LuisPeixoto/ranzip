@@ -89,6 +89,13 @@ export function nowLine(row: Pick<WorkRow, "status" | "rounds" | "open_questions
   }
 }
 
+/** Why a work waits or failed, a sentence a line: what it says now, and the failure of its last round when that is what stopped it. An
+ * older round that failed is history, not the reason. */
+export function waitingReason(work: { note: string | null; rounds: readonly { failure: string | null }[] }): string[] {
+  const said = [work.note, work.rounds.at(-1)?.failure].filter((line): line is string => !!line);
+  return [...new Set(said)];
+}
+
 /** What a person can do with a piece of work in a state. The answers are on the question and the envelope, not here. */
 export function workActions(status: WorkStatus): { pause: boolean; stop: boolean; continue: boolean; discard: boolean } {
   return {
