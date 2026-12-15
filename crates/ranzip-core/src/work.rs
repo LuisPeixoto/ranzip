@@ -2117,6 +2117,26 @@ mod tests {
     }
 
     #[test]
+    fn before_the_build_no_task_of_the_plan_stands_anywhere_whatever_the_coordinator_noted() {
+        // Seen in a real run: the coordinator kept its own list while the architects worked, and the plan under review showed
+        // task T1 as done because the first note of that list was.
+        let mut work = design_work(false);
+        work.advance_stage(None, Timestamp(3)).unwrap();
+        work.set_plan(plan_of(vec![plan_task(1, &[], "Store")]), Timestamp(3)).unwrap();
+        let note = Activity {
+            id: 1,
+            title: "Data model design".into(),
+            owner: None,
+            status: ActivityStatus::Done,
+            depends_on: Vec::new(),
+            note: None,
+        };
+        work.report_progress(vec![note], Timestamp(3)).unwrap();
+        assert!(work.task_activities().is_empty());
+        assert_eq!(started_with_a_plan().task_activities().len(), 3);
+    }
+
+    #[test]
     fn while_a_plan_is_built_the_coordinator_reports_where_its_tasks_stand_and_nothing_else() {
         let mut work = started_with_a_plan();
         let mut report = work.activities.clone();
