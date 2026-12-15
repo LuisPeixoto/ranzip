@@ -220,6 +220,9 @@ the reader, no second copy of another screen; a state (an error, a confirmation)
 docs/screens/index.md, a table that links every \
 requirement (R1, R2 …) to its screens, or says why one has none. Keep docs/plan.md in step. When they are done, call work.stage_done."
         }
+        WorkStage::Architecture => {
+            "Architecture. No code yet. The architects of this work write docs/architecture/. When they are done, call work.stage_done."
+        }
         WorkStage::AwaitingApproval => {
             "Review. The person is reviewing the documents. Do not change them: end your turn with a short summary."
         }

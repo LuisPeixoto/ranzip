@@ -771,11 +771,12 @@ impl WorkService {
             s
         });
         let (envelope, build) = match &request.design {
-            Some(_) => {
+            Some(design) => {
                 let build = ranzip_core::BuildProposal::new(&request.envelope)
                     .and_then(|b| b.with_structure(given.clone()))
                     .map_err(Error::InvalidInput)?;
-                (self.design_envelope(request.envelope.disk_mb)?, Some(build))
+                let architects = ranzip_core::architects_for(&design.brief.cleaned());
+                (self.design_envelope(request.envelope.disk_mb, &architects)?, Some(build))
             }
             None => (request.envelope.clone(), None),
         };
@@ -1434,12 +1435,14 @@ impl WorkService {
 
     /// The envelope of the design stages: the limit of the settings, held to the ceiling a person set, so the requirements and screens
     /// never spend or reach more than any work may.
-    fn design_envelope(&self, disk_mb: u32) -> Result<Envelope> {
-        let mut envelope = ranzip_core::design_envelope(self.design_limit(), disk_mb);
+    fn design_envelope(&self, disk_mb: u32, architects: &[String]) -> Result<Envelope> {
+        let mut envelope = ranzip_core::design_envelope(self.design_limit(), disk_mb, architects);
         if let Some(ceiling) = self.allowance() {
             envelope.max_cost_micros = envelope.max_cost_micros.min(ceiling.max_cost_micros);
             envelope.max_active_minutes = envelope.max_active_minutes.min(ceiling.max_active_minutes);
             envelope.max_rounds = envelope.max_rounds.min(ceiling.max_rounds);
+            // How many at once, not how many: every architect still takes a turn.
+            envelope.max_agents = envelope.max_agents.min(ceiling.max_agents);
             envelope.disk_mb = envelope.disk_mb.min(ceiling.disk_mb);
         }
         self.hold_to_allowance(&envelope, None)?;
@@ -1487,7 +1490,8 @@ impl WorkService {
         let build =
             work.build.as_ref().ok_or_else(|| Error::InvalidInput("No envelope was proposed for the build.".into()))?;
         let files = docs.reviewed();
-        let hash = ranzip_core::review_hash(&work.id, &files, build, &work.criteria);
+        let plan = work.task_plan.as_ref().map(|p| p.hash());
+        let hash = ranzip_core::review_hash(&work.id, &files, build, &work.criteria, plan.as_deref());
         Ok(ranzip_core::Review { hash, at: self.now(), files })
     }
 
