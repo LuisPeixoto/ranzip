@@ -1193,6 +1193,7 @@ export const backend = {
   "said.theCopyHasNoGit_1b9250": "The copy has no git folder of its own.",
   "said.theCopyIsNotOn_6cbafb": "The copy is not on its branch {branch}, so nothing is committed.",
   "said.theCopyIsNotOn_9c37a5": "The copy is not on a branch.",
+  "said.theCopyIsNotOn_f11b5d": "The copy is not on its branch {branch}, so nothing in it is put back.",
   "said.theCopyNeedsAFolder_18eea8": "The copy needs a folder to be made in.",
   "said.theCopyNeedsAName_47f098": "The copy needs a name.",
   "said.theCopySGitFolder_289a18": "The copy's git folder has {borrowed}, which lets it show what is not its own, so Ranzip does not use it.",

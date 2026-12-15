@@ -24,7 +24,9 @@ checked that an approved screen exists in the built system, and a broken interfa
 5. **The gate.** For a work built from approved requirements, `hand_over` commits the copy, runs **all** the proofs again on that tree, and refuses with
    the list when any criterion has no proof that held on that tree (a person may have accepted it by name) or an approved screen was not found.
    `deliver_branch` checks again that the proofs held on the commit being delivered. A work that was not built from approved requirements keeps
-   the old rule.
+   the old rule. **A proof leaves nothing behind:** the team's work is committed before each proof and the copy is put back to that commit
+   after it (what `.gitignore` names stays). Found in the real run of Phase 26: the built system kept its data in its own folder, each proof
+   changed it, each hand-over committed it, and the review was always of an older commit.
 6. **A person may accept a criterion no machine can prove**, by name, recorded with who and when. An agent never can.
 7. **Where no browser can be run confined to the system,** the screens are not compared, and the Review says so.
 
@@ -43,6 +45,8 @@ refusal is the stronger stop and leaves no problem to verify by hand.
 | A page reached through a proof leaks | The proof uses the browser of ADR-0108 | `real.rs` |
 | The team changes the requirements or an approved screen so that less is asked | What is asked comes from the hashes of the review the person approved; a document that is no longer what was approved, or that cannot be read, refuses the hand-over | `proofs.rs` |
 | A proof runs a program nobody approved | `work.prove` needs `exec:workspace` (a command) or `exec:browser` (a page) in the envelope, and a command runs only where the system confines it | `proofs.rs` |
+| What a proof writes ends up in the deliverable (test data, password hashes, session tokens of a built system) | The copy is put back after every proof | `proofs.rs` |
+| Putting the copy back throws away the wrong files | It runs only on a folder under Ranzip's own copies, with its own `.git` and on the work's branch, right after the commit of what the team did; tool calls run one at a time, so nothing else writes meanwhile | `proofs.rs` |
 | A picture path escapes | Pictures are named by hash, checked, under the work's folder | `proof_picture` test |
 
 **Residual risks.** A criterion accepted by a person stays accepted after the tree changes (it is the person's word about the requirement, not about a commit); a screen is compared by its headings and controls, not by how it looks; where no browser can be run the screens are not compared, and the hand-over records that in the work's events and in the Review.

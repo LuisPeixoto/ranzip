@@ -124,6 +124,46 @@ async fn a_work_with_approved_requirements_is_handed_over_only_when_every_criter
     assert!(!tip.is_empty());
 }
 
+/// Seen in a real run: the built system kept its data in its own folder. Each proof changed the file, each hand-over committed it, and
+/// the review was then always of an older commit, so the work could never be handed over.
+#[tokio::test]
+async fn what_a_proof_writes_is_thrown_away_so_the_tree_that_was_proved_is_the_tree_handed_over() {
+    if !ranzip_sandbox::confine::enforced().files {
+        eprintln!("skipped: this system cannot confine a command, so commands ask and are no proof (ADR-0104)");
+        return;
+    }
+    let mut turns = designed(build_the_plan(
+        ("src/store.rs", "pub fn store() {}\n"),
+        ("src/rooms.rs", "pub fn rooms() -> u32 { 2 }\n"),
+    ));
+    let proof = |criteria: &[&str], program: &str, args: &[&str]| {
+        Turn::call("work.prove", json!({"criteria": criteria, "command": {"program": program, "args": args}}))
+    };
+    turns.extend([
+        Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
+        // One proof leaves a new file behind, the other writes over a file of the product.
+        proof(&["R1.1", "R1.2"], "touch", &["bookings.json"]),
+        proof(&["R2.1"], "cp", &["src/store.rs", "src/rooms.rs"]),
+        Turn::call("work.deliver", json!({"summary": "Done.", "evidence": ["call_5_0"]})),
+        Turn::Say("Handed over.".into()),
+    ]);
+    let w = world_design(turns).await;
+    let work = w.service.create(request_without_screens(&w)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    let hash = waiting.review.clone().unwrap().hash;
+    w.service.start_build(work.id, &hash, "Luis", false).await.unwrap();
+    let done = until(&w.service, work.id, |x| x.deliverable.is_some() && x.status != WorkStatus::Running).await;
+
+    assert_eq!(statuses(&w, &done, 2, "work.deliver").await, [ToolCallStatus::Succeeded]);
+    let copy = std::path::PathBuf::from(&done.workspace.as_ref().unwrap().copy);
+    assert!(!copy.join("bookings.json").exists(), "what a proof added is not part of the work");
+    assert_eq!(std::fs::read_to_string(copy.join("src/rooms.rs")).unwrap(), "pub fn rooms() -> u32 { 2 }\n");
+    let trees: std::collections::BTreeSet<&str> =
+        done.proofs.iter().filter_map(|p| p.last.as_ref()).map(|r| r.tree.as_str()).collect();
+    assert_eq!(trees.len(), 1, "every proof ran on the tree handed over: {trees:?}");
+}
+
 #[tokio::test]
 async fn a_criterion_no_machine_can_prove_is_accepted_by_a_person_by_name_and_never_by_an_agent() {
     let w = world_design(designed(vec![prove(&["R1.1", "R1.2"], &["docs"]), Turn::Hang])).await;

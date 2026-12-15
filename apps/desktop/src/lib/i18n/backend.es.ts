@@ -1192,6 +1192,7 @@ export const esBackend = {
   "said.theCopyHasNoGit_1b9250": "La copia no tiene una carpeta git propia.",
   "said.theCopyIsNotOn_6cbafb": "La copia no está en su branch {branch}, así que no se hace commit de nada.",
   "said.theCopyIsNotOn_9c37a5": "La copia no está en una branch.",
+  "said.theCopyIsNotOn_f11b5d": "La copia no está en su rama {branch}, así que no se restaura nada en ella.",
   "said.theCopyNeedsAFolder_18eea8": "La copia necesita una carpeta donde crearse.",
   "said.theCopyNeedsAName_47f098": "La copia necesita un nombre.",
   "said.theCopySGitFolder_289a18": "La carpeta git de la copia tiene {borrowed}, lo que le permitiría mostrar lo que no es suyo, así que Ranzip no la usa.",

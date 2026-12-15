@@ -1192,6 +1192,7 @@ export const zhCNBackend = {
   "said.theCopyHasNoGit_1b9250": "副本没有自己的 git 文件夹。",
   "said.theCopyIsNotOn_6cbafb": "副本不在它的分支 {branch} 上，因此不会提交任何内容。",
   "said.theCopyIsNotOn_9c37a5": "副本不在任何分支上。",
+  "said.theCopyIsNotOn_f11b5d": "副本不在分支 {branch} 上，因此其中的内容不会被还原。",
   "said.theCopyNeedsAFolder_18eea8": "创建副本需要一个文件夹。",
   "said.theCopyNeedsAName_47f098": "副本需要一个名称。",
   "said.theCopySGitFolder_289a18": "副本的 git 文件夹含有 {borrowed}，这会让它显示不属于自己的内容，因此 Ranzip 不会使用它。",

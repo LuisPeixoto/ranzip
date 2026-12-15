@@ -132,6 +132,17 @@ impl WorkService {
         Ok((dir, tip))
     }
 
+    /// Throw away what a proof wrote in the copy. A system that keeps its data in its own folder changed it on every proof, and the next
+    /// hand-over committed it: the tree handed over was never the one reviewed, and one proof started from what another left.
+    async fn after_a_proof(&self, work: &Work, dir: &Path) -> Result<()> {
+        let Some(space) = &work.workspace else { return Ok(()) };
+        // Nothing is ever thrown away outside the copies Ranzip made.
+        if !dir.starts_with(self.copies_dir()) {
+            return Err(Error::Internal("A proof ran outside the copies of the works.".into()));
+        }
+        copy::put_back(dir, &space.branch, &CancellationToken::new()).await.map_err(tool_error)
+    }
+
     /// The criteria and the screens a hand-over has to find proved: those of the approved requirements and screens, for a work that was
     /// approved with them. Empty for a work that was not. What is required comes from what the person approved (the hashes of the
     /// review), never from the copy alone: the team writes in the copy, so a requirement it deleted or a screen it rewrote must not
@@ -327,8 +338,10 @@ impl WorkService {
         self.may_prove_with(&work, &kind)?;
         let now = self.now();
         let (saved, index) = self.update(id, |w| w.put_proof(criteria.clone(), kind.clone(), now)).await?;
-        let (dir, tip) = self.tip_of(&saved, false).await?;
+        // Committed first, so that what the proof writes can be told from what the team did, and thrown away.
+        let (dir, tip) = self.tip_of(&saved, true).await?;
         let (passed, detail, images) = self.run_kind(&saved, &dir, &kind).await;
+        self.after_a_proof(&saved, &dir).await?;
         let run = self.run_record(passed, &tip, detail.clone(), images);
         self.update(id, |w| w.record_run(index, run.clone(), now)).await?;
         Ok(json!({"proof": index + 1, "criteria": saved.proofs[index].criteria, "passed": passed, "detail": detail,
@@ -364,8 +377,9 @@ impl WorkService {
         let now = self.now();
         let wanted = ScreenProof { screen: screen.clone(), app, path, viewport, steps, last: None };
         let (saved, index) = self.update(id, |w| w.put_screen_proof(wanted.clone(), now)).await?;
-        let (_, tip) = self.tip_of(&saved, false).await?;
+        let (_, tip) = self.tip_of(&saved, true).await?;
         let (passed, detail, images) = self.run_screen_of(&saved, &dir, &saved.screen_proofs[index]).await;
+        self.after_a_proof(&saved, &dir).await?;
         let run = self.run_record(passed, &tip, detail.clone(), images);
         self.update(id, |w| w.record_screen_run(index, run.clone(), now)).await?;
         Ok(json!({"screen": screen, "passed": passed, "detail": detail,
@@ -383,6 +397,7 @@ impl WorkService {
                 break;
             }
             let (passed, detail, images) = self.run_kind(&work, dir, &proof.kind).await;
+            self.after_a_proof(&work, dir).await?;
             let run = self.run_record(passed, tip, detail.clone(), images);
             let now = self.now();
             self.update(id, |w| w.record_run(index, run.clone(), now)).await?;
@@ -398,6 +413,7 @@ impl WorkService {
                 break;
             }
             let (passed, detail, images) = self.run_screen_of(&work, dir, proof).await;
+            self.after_a_proof(&work, dir).await?;
             let run = self.run_record(passed, tip, detail.clone(), images);
             let now = self.now();
             self.update(id, |w| w.record_screen_run(index, run.clone(), now)).await?;

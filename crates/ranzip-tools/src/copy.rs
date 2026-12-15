@@ -334,6 +334,22 @@ pub async fn checkpoint(
     Ok(Some(copy.ok(["rev-parse", &format!("refs/heads/{branch}")], cancel).await?.stdout.trim().to_string()))
 }
 
+/// Put a work's copy back to what `branch` holds: what a program run in it changed or added since the last checkpoint is thrown away.
+/// What `.gitignore` names (dependencies, build output) stays. Only for the work's own copy, right after a [`checkpoint`]: anything not
+/// committed is lost.
+pub async fn put_back(dir: &Path, branch: &str, cancel: &CancellationToken) -> Result<(), ToolError> {
+    plain_name("branch", branch)?;
+    let copy = open_copy(dir, cancel).await?;
+    let on =
+        copy.ok(["symbolic-ref", "-q", "HEAD"], cancel).await.map_err(|_| failed("The copy is not on a branch."))?;
+    if on.stdout.trim() != format!("refs/heads/{branch}") {
+        return Err(failed(format!("The copy is not on its branch {branch}, so nothing in it is put back.")));
+    }
+    copy.ok(["reset", "--quiet", "--hard", "HEAD"], cancel).await?;
+    copy.ok(["clean", "--quiet", "--force", "-d"], cancel).await?;
+    Ok(())
+}
+
 /// The commit the branch of the copy is at.
 pub async fn branch_tip(dir: &Path, branch: &str, cancel: &CancellationToken) -> Result<String, ToolError> {
     plain_name("branch", branch)?;
