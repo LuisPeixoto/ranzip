@@ -39,6 +39,9 @@ pub const MAX_TASK_FILES: usize = 8;
 pub const MAX_TASK_ACCEPTANCE: usize = 6;
 /// The longest title, acceptance criterion or file name of a task, in characters.
 pub const MAX_TASK_LINE: usize = 300;
+/// The most endpoints and entities one task builds. Every contract has to be built by some task, and a model that names them all
+/// on its first task has planned nothing.
+pub const MAX_TASK_PROVIDES: usize = 6;
 /// The most parts a split that needs no approval may have.
 pub const MAX_SPLIT_PARTS: usize = 5;
 /// The part of its owner's limits a task may take, leaving room to read, fail and try again.
@@ -327,6 +330,11 @@ fn check_one(task: &PlanTask, ids: &BTreeSet<&str>, context: &PlanContext<'_>, p
     }
     if task.files.len() > MAX_TASK_FILES {
         problems.push(format!("{id} writes at most {MAX_TASK_FILES} files: split it."));
+    }
+    if task.provides.len() > MAX_TASK_PROVIDES {
+        problems.push(format!(
+            "{id} builds more than {MAX_TASK_PROVIDES} endpoints and entities: name each in the provides of the task that writes its code."
+        ));
     }
     if !context.agents.contains(&task.owner) {
         let agents: Vec<&str> = context.agents.iter().map(String::as_str).collect();
@@ -639,6 +647,17 @@ mod tests {
         long.requirements = vec!["R1.1".into()];
         let problems = ctx.check(&[long]).join(" ");
         assert!(problems.contains("a title of at most 200"), "{problems}");
+    }
+
+    #[test]
+    fn a_task_does_not_claim_to_build_the_whole_api() {
+        let contracts: Vec<String> = (1..=MAX_TASK_PROVIDES + 1).map(|n| format!("A{n}")).collect();
+        let names: Vec<&str> = contracts.iter().map(String::as_str).collect();
+        let ctx = Ctx::new(&["R1.1"], &names);
+        let mut all = task(1, &[]);
+        all.requirements = vec!["R1.1".into()];
+        all.provides.clone_from(&contracts);
+        assert!(says(&ctx.check(&[all]), "the task that writes its code"), "{:?}", ctx.check(&[]));
     }
 
     #[test]

@@ -27,7 +27,7 @@ They are added to your agents when you do not have them.
 
 Ranzip checks them before you see them: each decision's files were read by its owner, every acceptance criterion, endpoint and entity belongs to
 a task, whoever uses a contract waits for the task that provides it, there is no cycle, and no task is bigger than 60% of what its owner may do in
-one run (steps and tool calls), with at most 8 files and 6 criteria. What is missing goes back to the team.
+one run (steps and tool calls), with at most 8 files, 6 criteria and 6 endpoints or entities of its own. What is missing goes back to the team.
 
 ## Your review
 
