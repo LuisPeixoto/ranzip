@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.25.0 -->
+<!-- ranzip-readme-version: 0.26.0 -->
 <p align="center"><img src="docs/images/icon.png" width="96" alt="Logotipo do Ranzip" /></p>
 
 <h1 align="center">Ranzip</h1>
@@ -89,6 +89,7 @@ tudo. Ele não está preso a um modelo ou a um provedor, e o núcleo não sabe q
 | | |
 |---|---|
 | ![As provas de um trabalho concluído: cada tela aprovada ao lado da construída, e a revisão de quem não escreveu o código](docs/screenshots/work-proofs-light.png) | |
+| ![O plano em revisão: quem faz o quê, o que cada um alcança, as tarefas em ordem, a API e os dados](docs/screenshots/work-plan-light.png) | ![Uma mudança pedida durante a construção: só a tarefa nova espera a sua aprovação](docs/screenshots/work-replan-light.png) |
 | ![Um plano do assistente: os passos, os que ainda perguntam e o que só você pode fazer](docs/screenshots/assistant-plan-pt-BR-light.png) | ![O painel do assistente sobre a tela de Execuções, aberto com ⌘J](docs/screenshots/assistant-panel-pt-BR-dark.png) |
 | O assistente propõe; você lê o plano, e o que amplia acessos ou gasta ainda pergunta por conta própria. | ⌘J abre a mesma conversa sobre qualquer tela. |
 
