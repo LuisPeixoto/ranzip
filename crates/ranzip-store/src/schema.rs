@@ -860,6 +860,9 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;
     CREATE INDEX images_by_age ON images (tenant, created_at);
     ",
+    // 32: no table changes. A task may say which task of a work's plan it mirrors (ADR-0112), and a work may hold a plan and the
+    // architecture stage (ADR-0111). An older Ranzip refuses the unknown field of a task, so it must refuse the database instead.
+    "-- records only",
 ];
 
 /// The newest schema version this build knows.
@@ -1934,6 +1937,26 @@ mod real_data {
         let conn = Connection::open(&path).unwrap();
         let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(applied, LATEST);
-        assert_eq!(LATEST, 31);
+    }
+
+    const SCHEMA_31: &str = include_str!("../tests/fixtures/schema31.sql");
+
+    #[tokio::test]
+    async fn tasks_written_by_0_25_0_are_read_after_the_upgrade_and_may_mirror_a_work() {
+        let (_dir, path) = old_database(31, SCHEMA_31);
+        let tenant = TenantId::local();
+        let store = SqliteProjectStore::open(&path).unwrap();
+        let task = store.task(&tenant, &"OPS-1".parse().unwrap()).await.unwrap().expect("the task is still there");
+        assert_eq!((task.title.as_str(), task.work.clone()), ("Write the notes", None));
+        let mut linked = task.clone();
+        linked.work =
+            Some(ranzip_core::WorkTaskLink { work: ranzip_core::WorkId::new(), task: "T1".into(), live: true });
+        assert!(store.put_task(&tenant, &linked, Some(task.revision), &[]).await.unwrap());
+        let read = store.task(&tenant, &task.key).await.unwrap().unwrap();
+        assert_eq!(read.work, linked.work);
+        let conn = Connection::open(&path).unwrap();
+        let applied: u32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(applied, LATEST);
+        assert_eq!(LATEST, 32);
     }
 }

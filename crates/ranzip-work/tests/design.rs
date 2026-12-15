@@ -40,6 +40,7 @@ fn design_request(w: &World, interface: bool) -> CreateWork {
             ..Default::default()
         }],
         new_repository: false,
+        project: None,
     });
     asked
 }
@@ -67,6 +68,23 @@ fn screens_round() -> Vec<Turn> {
         write("docs/screens/index.md", INDEX),
         Turn::call("work.stage_done", json!({})),
     ]
+}
+
+/// A board that keeps what it was last shown.
+#[derive(Default)]
+struct Shown(std::sync::Mutex<Vec<Vec<ranzip_core::ActivityStatus>>>);
+
+#[async_trait::async_trait]
+impl ranzip_core::WorkBoard for Shown {
+    async fn mirror(
+        &self,
+        work: &Work,
+    ) -> ranzip_core::Result<(ranzip_core::ProjectKey, std::collections::BTreeMap<String, String>)> {
+        self.0.lock().unwrap().push(work.activities.iter().map(|a| a.status).collect());
+        let tasks = &work.task_plan.as_ref().expect("only a plan is shown").tasks;
+        let map = tasks.iter().enumerate().map(|(n, t)| (t.id.clone(), format!("HD-{}", n + 1))).collect();
+        Ok((ranzip_core::ProjectKey::new("HD").unwrap(), map))
+    }
 }
 
 async fn calls(w: &World, work: &Work, round: usize) -> Vec<(String, ToolCallStatus)> {
@@ -424,10 +442,15 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
         Turn::Hang,
     ]);
     let w = world_design(turns).await;
+    let board = std::sync::Arc::new(Shown::default());
+    w.service.set_board(Some(board.clone()));
     let work = w.service.create(design_request(&w, false)).await.unwrap();
     w.service.start_round(work.id).await.unwrap();
     let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
-    w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    assert!(board.0.lock().unwrap().is_empty(), "nothing is on the board before Start");
+    let started = w.service.start_build(work.id, &waiting.review.unwrap().hash, "Luis", false).await.unwrap();
+    assert_eq!(started.project.as_ref().map(|p| p.as_str()), Some("HD"));
+    assert_eq!(started.task_plan.as_ref().unwrap().board["T2"], "HD-2");
     let building = until(&w.service, work.id, |x| x.rounds.len() == 3 && x.rounds[2].execution.is_some()).await;
     let execution = building.rounds[2].execution.unwrap();
     let delegations = loop {
@@ -452,6 +475,8 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
     assert_eq!(planned, ["T1", "T2"], "each run is counted to its task");
     let prompt = w.engine.get(&TenantId::local(), execution).await.unwrap().request.prompt;
     assert!(prompt.contains("- T2 [to do] coder: Book a room; waits for T1"), "{prompt}");
+    use ranzip_core::ActivityStatus::{Done, Todo};
+    assert!(board.0.lock().unwrap().contains(&vec![Done, Todo]), "the board follows the progress");
     w.service.stop(work.id).await.unwrap();
 }
 

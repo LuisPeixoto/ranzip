@@ -30,6 +30,7 @@ fn request_without_screens(w: &World) -> CreateWork {
         },
         sources: vec![],
         new_repository: false,
+        project: None,
     });
     asked
 }

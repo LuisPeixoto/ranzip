@@ -214,6 +214,7 @@ pub fn open_engine(home: &Path, tenant: &TenantId, args: &ModelArgs) -> Result<A
         ranzip_workforce::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone(), &projects)?;
     let work = ranzip_work::runtime::open(home, tenant.clone(), hub.clone(), engine.clone(), router.clone())?;
     ranzip_work::runtime::attach_outbox(&work, outbox, &hub, tenant.clone());
+    work.set_board(Some(ranzip_projects::runtime::board(&projects)));
     // Delegated work gets the model that is enough for it, within the lists of whoever asked (ADR-0098).
     let allocator = ranzip_workforce::runtime::allocator(home, router.clone())?;
     planner.set_allocator(Some(allocator.clone()));

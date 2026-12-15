@@ -122,6 +122,8 @@ pub struct DesignStart {
     pub sources: Vec<ranzip_core::Attachment>,
     /// Make `repository` as a new, empty git repository first (a new project in a folder that does not exist yet, or is empty).
     pub new_repository: bool,
+    /// The project whose board shows the tasks of the plan; without one, Start makes a project for the work.
+    pub project: Option<ranzip_core::ProjectKey>,
 }
 
 /// What a person reviews before they press Start (ADR-0105), read from the copy.
@@ -292,6 +294,8 @@ pub struct WorkService {
     organisation: Mutex<Option<Arc<dyn ranzip_core::Organisation>>>,
     /// The agents, to know the limits each builder has when the tasks of a plan are sized (ADR-0111).
     pub(crate) agents: Mutex<Option<Arc<dyn ranzip_core::AgentStore>>>,
+    /// The board that mirrors the plans of the builds (ADR-0112).
+    board: Mutex<Option<Arc<dyn ranzip_core::WorkBoard>>>,
     /// The pieces of work whose approvals the coordinator is deciding now, so that two callers (the tick and a waiting command) never
     /// decide the same approval at once.
     judging: Mutex<std::collections::HashSet<WorkId>>,
@@ -331,6 +335,7 @@ impl WorkService {
             allocator: Mutex::new(None),
             organisation: Mutex::new(None),
             agents: Mutex::new(None),
+            board: Mutex::new(None),
             judging: Mutex::new(std::collections::HashSet::new()),
             judge_failures: Mutex::new(std::collections::HashMap::new()),
             app_settings: Mutex::new(None),
@@ -403,6 +408,11 @@ impl WorkService {
     /// Where the agents of the builds are kept, for their limits.
     pub fn set_agents(&self, agents: Option<Arc<dyn ranzip_core::AgentStore>>) {
         *self.agents.lock() = agents;
+    }
+
+    /// Where the tasks of a plan are shown beside the other work of a project.
+    pub fn set_board(&self, board: Option<Arc<dyn ranzip_core::WorkBoard>>) {
+        *self.board.lock() = board;
     }
 
     /// Where the structure of a piece of work comes from when a person gave none.
@@ -820,6 +830,7 @@ impl WorkService {
         )?;
         if let (Some(design), Some(build)) = (&request.design, build) {
             work.begin_design(&design.brief, build, now)?;
+            work.project.clone_from(&design.project);
         } else {
             // An empty arrangement says nothing, and one a person gave is never labelled as derived from the organisation.
             work.set_structure(given, now)?;
@@ -1140,7 +1151,7 @@ impl WorkService {
             return Ok(());
         }
         let Some(round) = work.running_round().cloned() else {
-            return self.after_round(id).await;
+            return self.after_round_on_board(id).await;
         };
         let Some(execution) = round.execution else {
             // The round was written before its run was made (the program stopped between the two): make it now.
@@ -1216,7 +1227,14 @@ impl WorkService {
             &format!("Round {number} ended ({:?}), {} micro-units spent.", outcome.state, outcome.cost_micros),
         )
         .await;
-        self.after_round(id).await
+        self.after_round_on_board(id).await
+    }
+
+    /// Decide what comes next, then bring the board in step with where the plan stands.
+    async fn after_round_on_board(&self, id: WorkId) -> Result<()> {
+        let decided = self.after_round(id).await;
+        self.sync_board(id).await;
+        decided
     }
 
     /// Commit what a round changed in the copy. Says whether the round changed anything, in the copy or in what the work lists.
@@ -1733,6 +1751,7 @@ impl WorkService {
             &format!("{by} reviewed the requirements, screens and plan, and started the build."),
         )
         .await;
+        self.sync_board(id).await;
         self.begin(id, &[WorkStatus::WaitingYou, WorkStatus::Paused, WorkStatus::Stopped]).await
     }
 
@@ -1838,6 +1857,7 @@ impl WorkService {
         let now = self.now();
         let (work, ()) = self.update(id, |w| w.become_(WorkStatus::Stopped, None, now)).await?;
         self.note(id, WorkEventKind::Stopped, "Stopped.").await;
+        self.sync_board(id).await;
         Ok(work)
     }
 
@@ -2076,6 +2096,7 @@ impl WorkService {
         let count = activities.len();
         self.update(id, |w| w.report_progress(activities.clone(), now)).await?;
         self.note(id, WorkEventKind::Activities, &format!("{count} activities.")).await;
+        self.sync_board(id).await;
         Ok(count)
     }
 
