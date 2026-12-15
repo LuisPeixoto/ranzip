@@ -170,6 +170,29 @@ async fn start_is_refused_for_an_agent_a_stale_hash_or_changed_files_and_then_th
 }
 
 #[tokio::test]
+async fn a_review_that_stops_passing_says_to_continue_and_not_to_press_start() {
+    let mut turns = requirements_round();
+    turns.push(Turn::Say("Written.".into()));
+    turns.extend(screens_round());
+    turns.push(Turn::Say("Drawn.".into()));
+    turns.extend(architecture_round());
+    turns.push(Turn::Say("Planned.".into()));
+    let w = world_design(turns).await;
+    let work = w.service.create(design_request(&w, true)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let waiting = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    std::fs::write(w.service.workspace_dir(&waiting).join("docs/architecture/tasks.json"), "{}").unwrap();
+
+    // Reading the review checks the files again.
+    w.service.review(work.id).await.unwrap();
+    let back = w.service.get(work.id).await.unwrap();
+    assert_eq!(back.stage, WorkStage::Architecture);
+    assert_eq!(back.status, WorkStatus::WaitingYou);
+    let note = back.note.unwrap_or_default();
+    assert!(note.contains("continue the work"), "{note}");
+}
+
+#[tokio::test]
 async fn a_change_the_person_asks_for_goes_back_to_the_documents_and_makes_a_new_hash() {
     let mut turns = requirements_round();
     turns.push(Turn::Say("Written.".into()));

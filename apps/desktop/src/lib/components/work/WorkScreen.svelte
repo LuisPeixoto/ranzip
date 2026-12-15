@@ -144,7 +144,8 @@
                 {t("work.callout.limitText")}
                 {#snippet actions()}<Button size="sm" variant="primary" icon="sliders" onclick={() => (widening = true)}>{t("work.envelope.widen")}</Button>{/snippet}
               </Callout>
-            {:else if item.status === "failed" || item.status === "waiting_you"}
+            {:else if item.status === "failed" || (item.status === "waiting_you" && !(item.brief && (item.stage ?? "building") !== "building"))}
+              <!-- Before the build the requirements card says why it waits. -->
               <Callout tone={item.status === "failed" ? "err" : "warn"} title={item.status === "failed" ? t("work.callout.failed") : t("work.callout.waiting")}>
                 {#if lastFailure}<p class="break-words">{oneLine(lastFailure)}</p>{/if}
                 {#if item.status === "failed" && item.workspace}<p class="mt-1 text-sm text-muted">{t("work.callout.copyKept")}</p>{/if}
