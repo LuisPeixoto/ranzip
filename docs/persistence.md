@@ -246,6 +246,12 @@ schema-9 database builds them in one transaction (the larger the history, the lo
 a workflow are kept, so a repeat is recognised and the table cannot grow without bound ([workflows](workflows.md#webhooks)). Opening a schema-8 database upgrades it in one
 transaction; a 0.9 program refuses a schema-9 database.
 
+### Tasks that mirror a work (schema 32)
+
+A task's record may hold the work and task it mirrors (`work`), and a work's record holds its architects, the plan of its build, the plan
+before the last change and a change that waits ([architects and the plan](planning.md)). The tables do not change: the version keeps an older
+Ranzip, which would not read the link, from opening them. Opening a schema-31 database upgrades it in one transaction.
+
 ### Projects (schema 7)
 
 | Table | What it holds |

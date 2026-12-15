@@ -108,7 +108,11 @@ keep it going.
 | `ranzip work answer <ID> <QUESTION> "<TEXT>"` | Answers a question the work asked, after showing it. **Needs you at a terminal**; no `--yes`. |
 | `ranzip work review <ID> [--json]` | What a new system's requirements, screens and plan say now, the cost so far, the proposed build envelope, the problems that block Start and the review hash `work start` needs ([requirements and screens](requirements-and-screens.md)). |
 | `ranzip work start <ID> --hash <HASH>` | Starts the build of a new system after showing its review: the only approval of the build. A hash that is not the current review's is refused. **Needs you at a terminal**; no `--yes`. |
-| `ranzip work revise <ID> "<TEXT>"` | Asks the team to change the requirements, screens or plan of a new system you are reviewing; a new review follows. **Needs you at a terminal**. |
+| `ranzip work revise <ID> "<TEXT>" [--plan]` | Asks the team to change the requirements, screens or plan of a new system you are reviewing; a new review follows. With `--plan` only the architects plan it again. **Needs you at a terminal**. |
+| `ranzip work plan <ID> [--json]` | The plan of a build: each task with its owner, what it waits for, when it is done, its state and its task on the project's board; a change that waits, with its hash ([architects and the plan](planning.md)). |
+| `ranzip work replan <ID> "<TEXT>"` | Asks for a change to what is being built. The architects plan it; only the tasks it touches wait. **Needs you at a terminal**. |
+| `ranzip work replan-approve <ID> --hash <HASH>` | Approves exactly the change `work plan` shows. **Needs you at a terminal**; no `--yes`. |
+| `ranzip work replan-drop <ID>` | Drops the change: the plan and its files stay as they were. **Needs you at a terminal**. |
 | `ranzip work diff <ID> [FILE]` | The files it changed, or the patch of one. |
 | `ranzip work calls <ID> [--failed]` | The calls the work made to models, oldest first: each answer with the model and provider that gave it, its tokens and cost; each retry and why; each run that failed. `--failed` keeps only the retries and failures. Read from the events of the runs. |
 | `ranzip work report <ID> [--out FILE]` | The report of the work in Markdown, made only from records: goal, organisation, rounds, problems and how each ended, the commands that proved it, cost by agent, model and provider, tries and escalations, and the journal. |

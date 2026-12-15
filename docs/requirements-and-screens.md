@@ -19,9 +19,10 @@ content) and [ADR-0106](adr/0106-an-isolated-preview-of-the-screens.md) (the pre
    summary and starts the design stages; it does **not** approve the build.
 4. **Requirements.** The requirements analyst writes `docs/requirements.md` and `docs/plan.md`.
 5. **Screens.** The UX designer draws the screens in `docs/screens/`, with an index that links every requirement to its screens.
-6. **Your review.** The work screen shows the requirements, the screens (clickable), the plan and the cost. Ask for any change in your words;
+6. **Architecture.** Architects close the API and the data model and break the build into small tasks ([architects and the plan](planning.md)).
+7. **Your review.** The work screen shows the requirements, the screens (clickable), the plan and the cost. Ask for any change in your words;
    the team changes the documents and you review them again.
-7. **Start.** Pressing **Start the build** approves the build with exactly what you read. The work then runs like any other
+8. **Start.** Pressing **Start the build** approves the build with exactly what you read. The work then runs like any other
    [work](work.md), and its criteria include that every acceptance criterion of `docs/requirements.md` is met.
 
 The assistant says whether it took your request as a new system or as an adjustment. A request for software in a folder that is not a
@@ -50,16 +51,16 @@ Before the build, the work runs with an envelope Ranzip writes, not the one prop
 - it reads the project and writes **only under `docs/`**;
 - it runs **no command**, reaches **no host** and sends nothing out;
 - it may hand nothing over (`work.deliver` is not offered);
-- it has a cost limit of its own, 10 rounds and 120 minutes.
+- it has a cost limit of its own, 14 rounds and 180 minutes.
 
 This is enforced where the round is prepared, from the stage in the record, whatever the record's envelope says: an edited record or an
-agent that asks for more cannot widen a design round. The agents the step needs (the requirements analyst and the UX designer), and the
+agent that asks for more cannot widen a design round. The agents the step needs (the requirements analyst, the UX designer and the [architects](planning.md)), and the
 ready-made agents the build's envelope names (such as `software-engineer` and `code-reviewer`), are added to your agents when you do not
 have them, and the card says so. One you have archived is not brought back for you: approving the step says so and stops.
 
 ## What it costs
 
-The requirements and screens of one system may spend at most **US$ 1.00** unless you change it:
+The requirements, screens and plan of one system may spend at most **US$ 1.00** unless you change it:
 
 ```sh
 ranzip settings set design.max_cost 2.50
@@ -77,7 +78,8 @@ The review is the work screen of the system while it waits for you:
 
 - **Requirements:** `docs/requirements.md` as it is now.
 - **Screens:** the index of requirements and their screens, and a preview of the chosen screen. Move between screens with their links.
-- **Plan:** `docs/plan.md` and the envelope proposed for the build.
+- **Plan:** who does what and after what, what each may reach, the API and data, the assumptions and decisions ([architects and the
+  plan](planning.md)), then `docs/plan.md` and the envelope proposed for the build.
 - **Cost:** what the design spent and the most the build may spend in money, time and rounds.
 
 Below them, **Ask for this change** sends your words to the team, and **Start the build** approves the build. The review has a hash made
@@ -93,6 +95,7 @@ From the command line:
 ```sh
 ranzip work review 01JX…            # the documents, the cost and the hash
 ranzip work revise 01JX… "Put the admin screen first"
+ranzip work revise 01JX… "Comments as their own task" --plan
 ranzip work start 01JX… --hash 4f9c…
 ```
 
