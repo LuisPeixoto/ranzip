@@ -2310,6 +2310,14 @@ pub enum WorkCommand {
     Start(WorkStartArgs),
     /// Ask for a change to the requirements, screens or plan of a new system you are reviewing. Needs you at a terminal.
     Revise(WorkReviseArgs),
+    /// The plan of the build: the tasks, who does each, what each waits for and where it stands.
+    Plan(WorkIdArg),
+    /// Ask for a change to what is being built. The architects plan it and you approve what changes. Needs you at a terminal.
+    Replan(WorkReplanArgs),
+    /// Approve the change to the plan you read, by its hash. Needs you at a terminal.
+    ReplanApprove(WorkStartArgs),
+    /// Drop the change you asked for: the plan stays as it was. Needs you at a terminal.
+    ReplanDrop(WorkIdArg),
     /// What the work changed: the files, or the patch of one file.
     Diff(WorkDiffArgs),
     /// The calls the work made to models, oldest first: each answer with its model, provider and cost, each retry and why, each run that failed.
@@ -2495,6 +2503,17 @@ pub struct WorkStartArgs {
     pub model: ModelArgs,
 }
 
+/// Options for `work replan`.
+#[derive(Debug, Args)]
+pub struct WorkReplanArgs {
+    /// The work's id.
+    pub id: ranzip_core::WorkId,
+    /// What to change, in your words.
+    pub text: String,
+    #[command(flatten)]
+    pub model: ModelArgs,
+}
+
 /// Options for `work revise`.
 #[derive(Debug, Args)]
 pub struct WorkReviseArgs {
@@ -2502,6 +2521,9 @@ pub struct WorkReviseArgs {
     pub id: ranzip_core::WorkId,
     /// What to change, in your words.
     pub text: String,
+    /// The change is only to how it will be built (tasks, API, data): only the architects plan it again.
+    #[arg(long)]
+    pub plan: bool,
     #[command(flatten)]
     pub model: ModelArgs,
 }

@@ -27,9 +27,11 @@ use crate::preflight::Preflight;
 
 mod architecture;
 pub(crate) mod plan_gate;
+mod plan_view;
 mod proofs;
 mod replan;
 mod review;
+pub use plan_view::{ChangeView, PlanCost};
 pub use proofs::{CriterionState, ProofsView, ScreenState};
 
 /// The most time a single round may work, in milliseconds, whatever the envelope has left.
@@ -158,6 +160,12 @@ pub struct ReviewView {
     pub architecture: Option<crate::architecture::Architecture>,
     /// The tasks of the build.
     pub tasks: Vec<ranzip_core::PlanTask>,
+    /// What each owner of a task may reach in the build.
+    pub access: std::collections::BTreeMap<String, Vec<String>>,
+    /// How big the tasks are and what they are expected to cost.
+    pub cost: Option<PlanCost>,
+    /// A change to the plan asked for after Start, when one waits.
+    pub change: Option<ChangeView>,
     /// What changed in the plan since the last change the person asked for.
     pub changed: Option<ranzip_core::PlanDiff>,
     /// The changes the person asked for.
@@ -1707,6 +1715,11 @@ impl WorkService {
         }
         problems.dedup();
         let others = docs.others.keys().cloned().collect();
+        let tasks = work.task_plan.as_ref().map(|p| p.tasks.clone()).unwrap_or_default();
+        let envelope = work.build.as_ref().filter(|_| work.stage.is_design()).map_or(&work.envelope, |b| &b.envelope);
+        let access = plan_view::access_of(envelope, &tasks);
+        let cost = self.plan_cost(&work).await?;
+        let change = self.change_view(&work).await?;
         Ok(ReviewView {
             stage: work.stage,
             hash: work.review.as_ref().map(|r| r.hash.clone()),
@@ -1722,7 +1735,10 @@ impl WorkService {
             design_limit_micros: if work.stage.is_design() { work.envelope.max_cost_micros } else { 0 },
             architects: work.architects.clone(),
             architecture,
-            tasks: work.task_plan.as_ref().map(|p| p.tasks.clone()).unwrap_or_default(),
+            tasks,
+            access,
+            cost,
+            change,
             changed,
             revisions: work.revisions.iter().filter(|r| r.by != RANZIP).cloned().collect(),
             problems,
