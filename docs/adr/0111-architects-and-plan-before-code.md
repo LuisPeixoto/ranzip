@@ -42,7 +42,7 @@ The design rounds stay contained: they read, and write only under `docs/`; only 
 | The plan changes between reading and Start | Its hash is part of the review hash | `design.rs` |
 | Text of a task or a decision carries instructions or control characters | It is data: shown on one line each, never executed; no tool result widens a permission | `work.rs` (CLI), `PlanDetails` |
 | A round delegates past the plan | The delegation is checked by Ranzip against the plan before any run starts: names are trimmed, only the coordinator delegates, and an agent with write access that owns no task is not asked | `design.rs` |
-| The coordinator starves an architect of steps or of files | In a design round, and for a task of the plan, the work decides the run's limits and what it reads: the share and the `files` the coordinator chose are left aside, within the envelope as before | `design.rs` |
+| The coordinator starves an architect of steps or of files | In a design round, and for a task of the plan, the work decides the run's limits, what it reads and what it answers: the share, the `files` and the `expected_output` the coordinator chose are left aside, within the envelope as before | `design.rs` |
 
 **Residual risks.** The checks read structure, not quality: a plan can be well formed and still wrong, which is what the person's review is for.
 The estimate of a task is the architect's; a task can still end on a limit, and is then split. The expected cost uses what a step of this work has

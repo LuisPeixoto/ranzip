@@ -164,19 +164,27 @@ fn is_text(file: &mut fs::File) -> bool {
     !head[..n].contains(&0)
 }
 
+/// The folders of git and of Ranzip.
+fn kept_out(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy();
+    name.eq_ignore_ascii_case(".git") || name.eq_ignore_ascii_case(".ranzip")
+}
+
 /// Search the workspace. `root` is its folder.
 pub fn search(root: &Path, grants: &Grants, query: &Query) -> Result<Value, ToolError> {
     let root = fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
     let base = RelativePath::parse(&query.path)?;
     let start = fs::canonicalize(base.join_onto(&root)).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => failed(format!("There is no such folder: {}.", base.display())),
+        std::io::ErrorKind::NotFound => failed(format!("There is no such file or folder: {}.", base.display())),
         _ => failed(format!("Cannot open {}: {e}", base.display())),
     })?;
     if !start.starts_with(&root) {
         return Err(failed("That path leads outside the workspace."));
     }
-    if !start.is_dir() {
-        return Err(failed(format!("{} is not a folder.", base.display())));
+    // One file may be named as well as a folder. The walker leaves these folders out below where it starts, so a path that starts
+    // inside one of them is refused here.
+    if start.strip_prefix(&root).is_ok_and(|inside| inside.components().any(|c| kept_out(c.as_os_str()))) {
+        return Err(failed(format!("{} is in a folder of git or of Ranzip, which is not searched.", base.display())));
     }
     let finder = query.pattern.as_deref().map(|p| Finder::new(query, p)).transpose()?;
     let matcher = query.glob.as_deref().map(glob_matcher).transpose()?;
@@ -190,10 +198,7 @@ pub fn search(root: &Path, grants: &Grants, query: &Query) -> Result<Value, Tool
         .parents(false)
         .require_git(false)
         .sort_by_file_name(Ord::cmp)
-        .filter_entry(|entry| {
-            let name = entry.file_name().to_string_lossy();
-            !(name.eq_ignore_ascii_case(".git") || name.eq_ignore_ascii_case(".ranzip"))
-        })
+        .filter_entry(|entry| !kept_out(entry.file_name()))
         .build();
 
     let (mut looked, mut skipped_big, mut skipped_binary, mut denied) = (0usize, 0usize, 0usize, 0usize);
@@ -295,7 +300,7 @@ impl SearchTool {
                 "regex": {"type": "boolean", "description": "Treat pattern as a regular expression"},
                 "ignore_case": {"type": "boolean", "description": "Do not tell upper from lower case"},
                 "glob": {"type": "string", "maxLength": MAX_PATTERN, "description": "Only files whose path matches, such as src/**/*.rs or *.md"},
-                "path": {"type": "string", "maxLength": 512, "description": "The folder to look in, relative to the workspace (the whole workspace if left out)"},
+                "path": {"type": "string", "maxLength": 512, "description": "The folder or file to look in, relative to the workspace (the whole workspace if left out)"},
                 "max_results": {"type": "integer", "minimum": 1, "maximum": MAX_RESULTS, "description": "At most this many results (50 if left out)"}
             },
             "additionalProperties": false
@@ -414,6 +419,21 @@ mod tests {
                 && !names.iter().any(|p| p.starts_with("target/") || p.starts_with(".git/")),
             "{names:?}"
         );
+    }
+
+    #[test]
+    fn one_file_can_be_searched_by_its_path_under_the_same_rules() {
+        let dir = project();
+        let mut one = query(Some("main"), None);
+        one.path = "src/a.rs".into();
+        assert_eq!(paths(&search(dir.path(), &everything(), &one).unwrap()), ["src/a.rs"]);
+        for kept_out in [".git/config", ".ranzip/state"] {
+            one.path = kept_out.into();
+            assert!(search(dir.path(), &everything(), &one).is_err(), "{kept_out}");
+        }
+        one.path = "src/a.rs".into();
+        let readme_only = Grants::none().with(Permission::new(Action::Read, "workspace:README.md"));
+        assert_eq!(paths(&search(dir.path(), &readme_only, &one).unwrap()), Vec::<String>::new());
     }
 
     #[test]
