@@ -1,0 +1,10 @@
+{
+  "url": "https://ranzip.com",
+  "name": "Ranzip",
+  "repo": "https://github.com/LuisPeixoto/ranzip",
+  "releases": "https://github.com/LuisPeixoto/ranzip/releases/latest",
+  "author": { "name": "Luis Peixoto", "github": "https://github.com/LuisPeixoto" },
+  "locales": [
+    { "code": "en", "path": "", "lang": "en", "hreflang": "en", "label": "English", "og": "en_US" }
+  ]
+}

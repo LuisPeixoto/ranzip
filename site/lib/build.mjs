@@ -1,0 +1,194 @@
+// Builds the website into `dist`: one landing page per language from template.html and i18n/<code>.json, then the sitemap
+// and the files GitHub Pages needs. Everything is written to be served from any folder (see urls.mjs).
+
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { minifyCss, minifyHtml, minifyJs } from "./minify.mjs";
+import { escapeHtml, render } from "./template.mjs";
+import { href, rootPrefix } from "./urls.mjs";
+
+const hash = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 10);
+
+function walk(dir) {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+/** The version of the workspace, from the root Cargo.toml: the site never says another one than the program. */
+export function cargoVersion(repoRoot) {
+  const toml = readFileSync(join(repoRoot, "Cargo.toml"), "utf8");
+  const m = /^\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m.exec(toml);
+  if (!m) throw new Error("no [workspace.package] version in Cargo.toml");
+  return m[1];
+}
+
+/** The day the newest of `files` (paths from the repository root) was last committed, or today when git cannot say. */
+export function lastModified(repoRoot, files) {
+  let newest = 0;
+  for (const f of files) {
+    try {
+      const out = execFileSync("git", ["log", "-1", "--format=%ct", "--", f], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      if (out) newest = Math.max(newest, Number(out));
+    } catch {
+      // No git here: the fallback below applies.
+    }
+  }
+  return new Date(newest ? newest * 1000 : Date.now()).toISOString().slice(0, 10);
+}
+
+/**
+ * Builds the site.
+ *   root      the site folder (site.json, template.html, i18n/, assets/, static/)
+ *   repoRoot  the repository (Cargo.toml for the version, git for the dates)
+ *   dist      where to write
+ *   extra     (context) => pages   more pages, built after the landing pages (the documentation)
+ * Returns { site, strings, pages, assets, problems }. Each page is { path, html, kind, locale, title, description, lastmod, alternates }.
+ */
+export async function buildSite({ root, repoRoot, dist, extra }) {
+  const site = JSON.parse(readFileSync(join(root, "site.json"), "utf8"));
+  site.version = cargoVersion(repoRoot);
+  const problems = [];
+
+  rmSync(dist, { recursive: true, force: true });
+  mkdirSync(join(dist, "assets"), { recursive: true });
+
+  // Assets get a hash in their name, so they can be cached for ever. Fonts and images come first, so the stylesheet can
+  // point at their final names; inside the stylesheet a name is relative to the stylesheet itself.
+  const assets = {};
+  const writeAsset = (rel, body) => {
+    const dot = rel.lastIndexOf(".");
+    const name = `${rel.slice(0, dot)}.${hash(body)}${rel.slice(dot)}`;
+    assets[rel] = `assets/${name}`;
+    mkdirSync(dirname(join(dist, "assets", name)), { recursive: true });
+    writeFileSync(join(dist, "assets", name), body);
+  };
+  const assetFiles = existsSync(join(root, "assets")) ? walk(join(root, "assets")).map((file) => ({ file, rel: relative(join(root, "assets"), file).split("\\").join("/") })) : [];
+  for (const { file, rel } of assetFiles.filter((a) => !/\.(css|js)$/.test(a.rel))) writeAsset(rel, readFileSync(file));
+  for (const { file, rel } of assetFiles.filter((a) => a.rel.endsWith(".css"))) {
+    const css = readFileSync(file, "utf8").replace(/url\("([^"]+)"\)/g, (m, u) => {
+      if (/^(data:|https?:)/.test(u)) return m;
+      if (!assets[u]) throw new Error(`the stylesheet points at ${u}, which is not an asset`);
+      return `url("${assets[u].slice("assets/".length)}")`;
+    });
+    writeAsset(rel, Buffer.from(minifyCss(css)));
+  }
+  for (const { file, rel } of assetFiles.filter((a) => a.rel.endsWith(".js"))) writeAsset(rel, Buffer.from(minifyJs(readFileSync(file, "utf8"))));
+  const asset = (rel) => {
+    if (!assets[rel]) throw new Error(`no such asset: ${rel}`);
+    return assets[rel];
+  };
+
+  /** A template with its {{> partial}} includes filled in from partials/. */
+  const loadTemplate = (file) =>
+    readFileSync(join(root, file), "utf8").replace(/\{\{> ([\w-]+)\}\}/g, (_, name) => readFileSync(join(root, "partials", `${name}.html`), "utf8"));
+
+  const strings = {};
+  for (const l of site.locales) strings[l.code] = JSON.parse(readFileSync(join(root, "i18n", `${l.code}.json`), "utf8"));
+
+  const canonical = (path) => `${site.url}/${path}`;
+
+  /** What every page of a locale shares. `path` is the page's own path; `alternates` are its translations. */
+  function pageScope(l, path, alternates, own = {}) {
+    const t = strings[l.code];
+    const prefix = rootPrefix(path);
+    const links = alternates
+      .map((a) => `<link rel="alternate" hreflang="${a.hreflang}" href="${canonical(a.path)}">`)
+      .concat(alternates.length ? `<link rel="alternate" hreflang="x-default" href="${canonical(alternates[0].path)}">` : [])
+      .join("\n");
+    const ogAlt = site.locales
+      .filter((o) => o.code !== l.code && alternates.some((a) => a.hreflang === o.hreflang))
+      .map((o) => `<meta property="og:locale:alternate" content="${o.og}">`)
+      .join("\n");
+    return {
+      ...t,
+      site,
+      locale: l,
+      switcher: site.locales.map((o) => ({
+        label: o.label,
+        href: href(path, alternates.find((a) => a.hreflang === o.hreflang)?.path ?? o.path),
+        hreflang: o.hreflang,
+        lang: o.lang,
+        current: o.code === l.code ? ' aria-current="true"' : "",
+      })),
+      page: {
+        lang: l.lang,
+        code: l.code,
+        root: prefix,
+        path,
+        home: prefix + l.path,
+        canonical: canonical(path),
+        alternates: links,
+        ogLocale: l.og,
+        ogAlt,
+        css: asset("styles.css"),
+        js: asset("main.js"),
+        ...own,
+      },
+    };
+  }
+
+  const context = { root, repoRoot, dist, site, strings, asset, assets, loadTemplate, pageScope, canonical, render, minifyHtml, escapeHtml, lastModified: (files) => lastModified(repoRoot, files) };
+
+  const pages = [];
+  const write = (path, html) => {
+    const dir = join(dist, path);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "index.html"), html);
+  };
+
+  const template = loadTemplate("template.html");
+  const alternatesOfLanding = site.locales.map((o) => ({ hreflang: o.hreflang, path: o.path }));
+  for (const l of site.locales) {
+    const t = strings[l.code];
+    const html = minifyHtml(render(template, [pageScope(l, l.path, alternatesOfLanding, { jsonld: JSON.stringify({ "@context": "https://schema.org", "@graph": [] }) })]));
+    write(l.path, html);
+    pages.push({
+      path: l.path,
+      html,
+      kind: "landing",
+      locale: l.code,
+      title: t.meta.title,
+      description: t.meta.description,
+      lastmod: lastModified(repoRoot, ["site/template.html", `site/i18n/${l.code}.json`, "site/site.json", "site/assets/styles.css"]),
+      alternates: alternatesOfLanding,
+    });
+  }
+
+  if (extra) for (const p of await extra(context)) pages.push(p);
+
+  // The page GitHub Pages serves for any address that is not a page. It can be asked for at any depth, so it is the one page
+  // that links from the root of the site.
+  if (existsSync(join(root, "404.html"))) {
+    const l = site.locales[0];
+    const scope = pageScope(l, "", [], {});
+    scope.page.root = "/";
+    scope.page.home = "/";
+    writeFileSync(join(dist, "404.html"), minifyHtml(render(loadTemplate("404.html"), [scope])));
+  }
+
+  // Sitemap: every page once, with the day it last changed (Google reads lastmod and ignores changefreq and priority) and its translations.
+  const alternatesXml = (list) =>
+    list.length < 2
+      ? ""
+      : list
+          .map((a) => `<xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${canonical(a.path)}"/>`)
+          .concat(`<xhtml:link rel="alternate" hreflang="x-default" href="${canonical(list[0].path)}"/>`)
+          .join("");
+  writeFileSync(
+    join(dist, "sitemap.xml"),
+    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${pages
+      .map((p) => `<url><loc>${canonical(p.path)}</loc><lastmod>${p.lastmod}</lastmod>${alternatesXml(p.alternates)}</url>`)
+      .join("")}</urlset>\n`,
+  );
+
+  // Static files (CNAME, robots.txt, the manifest, icons, .nojekyll) are copied as they are.
+  if (existsSync(join(root, "static"))) cpSync(join(root, "static"), dist, { recursive: true });
+
+  return { site, strings, pages, assets, problems, context };
+}
+
+export const SITE_FILES = ["sitemap.xml", "robots.txt", "CNAME", ".nojekyll", "404.html"];
