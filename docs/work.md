@@ -50,7 +50,7 @@ Software is handed over only with a check that passed (the tests, the build), so
 (`exec:workspace`) is refused when it is proposed and when it is made: it would do the job and then wait for ever. A change that runs no
 check, such as a word in a README, is proposed as kind `other`.
 
-The agents a work delegates to each get at least 120 steps, whatever the coordinator has left; their money share, the time, the tool calls and the 32 sub-runs of the work still bound them.
+The agents a work delegates to each get at least 120 steps, whatever the coordinator has left; their money share, the time, the tool calls and the 32 sub-runs of the work still bound them. Each waits for one model call as long as the work does (3 minutes), unless its definition gives its own `model_timeout_ms`.
 
 ## Proof and review
 

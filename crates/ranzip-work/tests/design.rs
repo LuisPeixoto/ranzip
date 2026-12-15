@@ -502,6 +502,8 @@ async fn the_build_delegates_the_tasks_of_the_plan_to_their_owners_in_the_order_
         runs.iter().filter_map(|r| r.request.metadata.get("plan_task").map(String::as_str)).collect();
     planned.sort_unstable();
     assert_eq!(planned, ["T1", "T2"], "each run is counted to its task");
+    let times: Vec<u64> = runs.iter().map(|r| r.limits.model_timeout_ms).collect();
+    assert!(times.iter().all(|t| *t == 180_000), "a member waits for a model as long as the work does: {times:?}");
     let prompt = w.engine.get(&TenantId::local(), execution).await.unwrap().request.prompt;
     assert!(prompt.contains("- T2 [to do] coder: Book a room; waits for T1"), "{prompt}");
     let calls = w.engine.detail(&TenantId::local(), execution).await.unwrap().tool_calls;
