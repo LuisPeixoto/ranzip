@@ -1436,7 +1436,7 @@ export interface Allowance {
 }
 
 /** Where a piece of work stands before its build (ADR-0105). Work that did not begin with requirements is `building` from the start. */
-export type WorkStage = "requirements" | "screens" | "awaiting_approval" | "building";
+export type WorkStage = "requirements" | "screens" | "architecture" | "awaiting_approval" | "building";
 
 /** What the interview of a new system found, as the person confirmed it. */
 export interface DesignBrief {
@@ -1463,6 +1463,60 @@ export interface RequirementScreens {
   reason: string | null;
 }
 
+/** A task of the plan of a build (ADR-0111). */
+export interface PlanTask {
+  id: string;
+  title: string;
+  owner: string;
+  depends_on: string[];
+  requirements: string[];
+  provides: string[];
+  uses: string[];
+  acceptance: string[];
+  files: string[];
+  estimate: { steps: number; tool_calls: number };
+}
+
+/** What the architects decided and closed, as Ranzip read it from their files. */
+export interface WorkArchitecture {
+  decisions: { id: string; title: string; owner: string; decision: string; why: string }[];
+  conflicts: string[];
+  assumptions: string[];
+  endpoints: { id: string; method: string; path: string; input: string; output: string; errors: string }[];
+  /** Each field is name, type, required and rules. */
+  entities: { id: string; name: string; fields: [string, string, string, string][] }[];
+  no_api: string | null;
+  no_data: string | null;
+}
+
+/** Which tasks a change of the plan adds, changes, removes and touches. */
+export interface PlanDiff {
+  added: string[];
+  changed: string[];
+  removed: string[];
+  affected: string[];
+}
+
+/** How big a set of tasks is and what it is expected to cost; no cost when the models have no known price. */
+export interface PlanCost {
+  steps: number;
+  tool_calls: number;
+  cost_micros: number | null;
+}
+
+/** A change asked for after Start (ADR-0112). Approving it names `hash`. */
+export interface WorkChangeView {
+  request: string;
+  by: string;
+  at: number;
+  split_of: string | null;
+  hash: string | null;
+  diff: PlanDiff;
+  tasks: PlanTask[];
+  cost: PlanCost;
+  left_micros: number;
+}
+
 /** What a person reviews before the build of a new system, read from the copy now. Start names `hash`. */
 export interface WorkReviewView {
   stage: WorkStage;
@@ -1477,6 +1531,15 @@ export interface WorkReviewView {
   build: Envelope | null;
   design_cost_micros: number;
   design_limit_micros: number;
+  architects: string[];
+  architecture: WorkArchitecture | null;
+  tasks: PlanTask[];
+  /** What each owner of a task may reach in the build. */
+  access: Record<string, string[]>;
+  cost: PlanCost | null;
+  change: WorkChangeView | null;
+  /** What the last request of the person changed in the plan. */
+  changed: PlanDiff | null;
   revisions: WorkRevision[];
   /** The other files under `docs/` the review covers: the build reads them too. */
   others: string[];
@@ -1675,6 +1738,11 @@ export interface Work {
   /** The proofs that were added (ADR-0109). Left out of the record when there are none; the Review reads how they stand from `work_proofs`. */
   proofs?: unknown[];
   design_rounds?: number;
+  /** The architects of a new system, the tasks of its build and a change that waits (ADR-0111, ADR-0112). */
+  architects?: string[];
+  task_plan?: { tasks: PlanTask[] } | null;
+  replan?: { request: string; hash?: string | null } | null;
+  project?: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -1719,7 +1787,12 @@ export const workDiscard = (id: string) => invoke<WorkRow>("work_discard", { id 
 export const workReview = (id: string) => invoke<WorkReviewView>("work_review", { id });
 /** Start the build of a new system, bound to the hash of the review the person read. */
 export const workStartBuild = (id: string, hash: string) => invoke<WorkRow>("work_start_build", { id, hash });
-export const workRevise = (id: string, request: string) => invoke<WorkRow>("work_revise", { id, request });
+export const workRevise = (id: string, request: string, planOnly = false) => invoke<WorkRow>("work_revise", { id, request, planOnly });
+/** Ask for a change to what is being built. The architects plan it; only the tasks it touches wait. */
+export const workReplan = (id: string, request: string) => invoke<WorkRow>("work_replan", { id, request });
+/** Approve the change the person read, by its hash. */
+export const workReplanApprove = (id: string, hash: string) => invoke<WorkRow>("work_replan_approve", { id, hash });
+export const workReplanDrop = (id: string) => invoke<WorkRow>("work_replan_drop", { id });
 /** The address of a screen of a new system in the isolated preview (ADR-0106). Windows serves custom schemes over http. */
 export function previewUrl(work: string, file: string): string {
   const path = file.split("/").map(encodeURIComponent).join("/");
@@ -2245,6 +2318,8 @@ export interface Task {
   deliverables: Deliverable[];
   runs: TaskRun[];
   run_requested: { note: string | null; error: string | null } | null;
+  /** The task of a work's plan it mirrors. While `live`, the work moves it. */
+  work?: { work: string; task: string; live: boolean } | null;
   rank: number;
   revision: number;
   created_at: number;

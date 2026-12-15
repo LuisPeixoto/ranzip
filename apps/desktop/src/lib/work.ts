@@ -3,7 +3,7 @@
 // Every sentence is written here from the record, in the person's language, so no model can phrase it. The words of a model or a
 // person that reach a screen (a title, a goal, a summary, a question) are shown on one line, with what could hide or reorder text
 // written out as its code.
-import type { ActivityStatus, Envelope, PermissionMode, RoundState, WorkKind, WorkReviewView, WorkRow, WorkStage, WorkStatus } from "./api.ts";
+import type { ActivityStatus, Envelope, PermissionMode, PlanDiff, RoundState, WorkKind, WorkReviewView, WorkRow, WorkStage, WorkStatus } from "./api.ts";
 import { type Key, fmt, t } from "./i18n/index.ts";
 import { oneLine } from "./plan.ts";
 
@@ -233,4 +233,21 @@ export function designBlocked(review: WorkReviewView | null, status: WorkStatus)
   if (status === "running") return "work.design.blocked.running";
   if (status !== "waiting_you" && status !== "paused" && status !== "stopped") return "work.design.blocked.status";
   return null;
+}
+
+/** The step of the stages of a new system a work is on, from requirements (0) to its build (4). */
+export function designStep(stage: WorkStage): number {
+  return { requirements: 0, screens: 1, architecture: 2, awaiting_approval: 3, building: 4 }[stage];
+}
+
+/** The tasks of a plan under who does them, the owners in the order their first task comes. */
+export function tasksByOwner<T extends { owner: string }>(tasks: T[]): { owner: string; tasks: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const task of tasks) groups.set(task.owner, [...(groups.get(task.owner) ?? []), task]);
+  return [...groups].map(([owner, list]) => ({ owner, tasks: list }));
+}
+
+/** Whether a change of the plan says anything. */
+export function hasChanges(diff: PlanDiff | null | undefined): boolean {
+  return !!diff && diff.added.length + diff.changed.length + diff.removed.length + diff.affected.length > 0;
 }

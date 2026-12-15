@@ -29,6 +29,9 @@ import {
   workRunProofs,
   workAcceptCriterion,
   workPause,
+  workReplan,
+  workReplanApprove,
+  workReplanDrop,
   workRevise,
   workStartBuild,
   workStop,
@@ -226,7 +229,11 @@ class WorkStore {
   /** Start the build of a new system, with the hash of the review that was shown (ADR-0105). */
   startBuild = (id: string, hash: string, done: string) => this.#act(done, () => workStartBuild(id, hash));
   /** Ask the team to change the requirements, screens or plan. */
-  revise = (id: string, request: string, done: string) => this.#act(done, () => workRevise(id, request));
+  revise = (id: string, request: string, done: string, planOnly = false) => this.#act(done, () => workRevise(id, request, planOnly));
+  /** Ask for a change to what is being built; approve or drop the change that waits. */
+  replan = (id: string, request: string, done: string) => this.#act(done, () => workReplan(id, request));
+  approveReplan = (id: string, hash: string, done: string) => this.#act(done, () => workReplanApprove(id, hash));
+  dropReplan = (id: string, done: string) => this.#act(done, () => workReplanDrop(id));
 
   /** Add the branch to the person's repository. Resolves with its name, or null when it failed (and said why). */
   async deliver(id: string): Promise<string | null> {
