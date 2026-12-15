@@ -1125,6 +1125,7 @@ export const zhCNBackend = {
   "said.theBranchCouldNotBe_1afb64": "无法在仓库中创建分支：{a1}",
   "said.theBranchCouldNotBe_4b7b5c": "无法把分支放入仓库：{a1}",
   "said.theBranchCouldNotBe_a6edcb": "无法移除分支：{a1}",
+  "said.theBranchCouldNotBe_b3bca8": "无法在仓库中移动该分支：{a1}",
   "said.theBranchHasMovedSince_43589a": "分支 {branch} 在交付之后已经移动，所以没有移除。它包含不是 Ranzip 做的工作：如果不需要，请自行移除。",
   "said.theBranchIsCheckedOut_72272a": "分支 {branch} 在你的仓库中处于检出状态。请先切换到其他分支，然后重新交付。",
   "said.theBranchIsCheckedOut_d6d23c": "分支 {branch} 在你仓库的另一个工作树中被检出。请先把那个工作树切换到另一个分支，再撤销交付。",

@@ -1126,6 +1126,7 @@ export const backend = {
   "said.theBranchCouldNotBe_1afb64": "The branch could not be made in the repository: {a1}",
   "said.theBranchCouldNotBe_4b7b5c": "The branch could not be put in the repository: {a1}",
   "said.theBranchCouldNotBe_a6edcb": "The branch could not be removed: {a1}",
+  "said.theBranchCouldNotBe_b3bca8": "The branch could not be moved in the repository: {a1}",
   "said.theBranchHasMovedSince_43589a": "The branch {branch} has moved since it was delivered, so it was not removed. It holds work that is not Ranzip's: remove it yourself if you do not need it.",
   "said.theBranchIsCheckedOut_72272a": "The branch {branch} is checked out in your repository. Switch to another branch first, then deliver again.",
   "said.theBranchIsCheckedOut_d6d23c": "The branch {branch} is checked out in another working tree of your repository. Switch it to another branch first, then take it back.",

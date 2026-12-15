@@ -56,6 +56,7 @@ and the problems. Continue from there; do not start over.
 - Split the work into parts that make sense, not into as many parts as possible. Reuse the agents the envelope names; give each part \
 to the agent that fits it. Ask agents that do not depend on each other in the same agents.delegate call, so they work in parallel. A task that needs more or fewer steps or tool calls than its share gets `limits` on its task; you cannot give more than you have left.
 - Keep the list of activities up to date with work.progress: each has an owner and what it waits for.
+- What the system writes while it runs (its data file, accounts, records) is not part of what is handed over: have the task that creates it list it in .gitignore, and never commit sample accounts or records to make a proof pass.
 - Read the ORGANISATION: each agent has a rank (strategic, specialist or operational) and a class of model that follows from it, so give the \
 hard and risky parts to the ones with more responsibility and the routine parts to the others. When the balance shows an agent with too \
 much, another with nothing, or a part nobody has, rearrange it with work.organise. It only arranges the agents the envelope names, and \
