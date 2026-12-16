@@ -1,0 +1,87 @@
+// The real site, built into a temporary folder: what the pages promise is checked on the pages themselves.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { buildSite, cargoVersion } from "./build.mjs";
+import { checkSite } from "./check.mjs";
+import { demoFingerprint } from "./demo.mjs";
+import { facts } from "./facts.mjs";
+import { palette } from "./palette.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const repoRoot = join(root, "..");
+const dist = mkdtempSync(join(tmpdir(), "ranzip-real-site-"));
+let built;
+let landing;
+let notFound;
+
+before(async () => {
+  const site = JSON.parse(readFileSync(join(root, "site.json"), "utf8"));
+  built = await buildSite({ root, repoRoot, dist, palette: palette(repoRoot), facts: facts(repoRoot, site) });
+  landing = readFileSync(join(dist, "index.html"), "utf8");
+  notFound = readFileSync(join(dist, "404.html"), "utf8");
+});
+after(() => rmSync(dist, { recursive: true, force: true }));
+
+const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
+
+test("the real site builds with no problem and passes every check", () => {
+  assert.deepEqual(built.problems, []);
+  assert.deepEqual(checkSite({ dist, ...built }), []);
+});
+
+test("the page makes no request to another site: every script, style, font and image is its own", () => {
+  const loaded = [...landing.matchAll(/<(?:script|link|img|source)\b[^>]*?\b(?:src|href|srcset)="([^"]+)"/g)].map((m) => m[1]).filter((u) => !/rel="(canonical|alternate)"/.test(u));
+  const tags = [...landing.matchAll(/<(?:script|img|source)\b[^>]*\b(?:src|srcset)="([^"]+)"/g), ...landing.matchAll(/<link\b[^>]*rel="(?:stylesheet|preload)"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(tags.length > 10);
+  for (const u of tags) assert.ok(!/^(https?:)?\/\//.test(u), `${u} is not from this site`);
+  assert.ok(loaded.length >= tags.length);
+});
+
+test("the structured data names the version of Cargo.toml and parses", () => {
+  const json = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(landing)[1];
+  const graph = JSON.parse(json)["@graph"];
+  const app = graph.find((n) => n["@type"] === "SoftwareApplication");
+  assert.equal(app.softwareVersion, cargoVersion(repoRoot));
+  assert.equal(app.offers.price, "0");
+  assert.ok(graph.some((n) => n["@type"] === "WebSite"));
+});
+
+test("the download links are those of the release of this version, for every system", () => {
+  const v = cargoVersion(repoRoot);
+  for (const name of [`Ranzip_${v}_aarch64.dmg`, `Ranzip_${v}_x64.dmg`, `Ranzip_${v}_x64_en-US.msi`, `Ranzip_${v}_x64-setup.exe`, `Ranzip_${v}_amd64.AppImage`, `Ranzip_${v}_amd64.deb`, `Ranzip-${v}-1.x86_64.rpm`, "SHA256SUMS"]) {
+    assert.ok(landing.includes(`/releases/download/v${v}/${name}"`), name);
+  }
+});
+
+test("the fingerprint of the demo is the one the script computes, and the hero picture is loaded first", () => {
+  assert.ok(landing.includes(`data-fp="${demoFingerprint()}"`));
+  assert.ok(landing.includes(`${demoFingerprint()}…`));
+  assert.match(landing, /<img[^>]*fetchpriority="high"/);
+  assert.equal((landing.match(/fetchpriority="high"/g) || []).length, 1);
+});
+
+test("every ready-made agent is named, and the numbers on the page are the counted ones", () => {
+  for (const name of built.context && facts(repoRoot, built.site).agentNames) assert.ok(landing.includes(`<li class="mono">${name}</li>`), name);
+  assert.ok(landing.includes(`<dd>${facts(repoRoot, built.site).guides}</dd>`));
+});
+
+test("the page that is not found links from the root, so it works at any depth, and is not indexed", () => {
+  assert.match(notFound, /<meta name="robots" content="noindex">/);
+  const own = [...notFound.matchAll(/(?:href|src)="([^"#][^"]*)"/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u));
+  assert.ok(own.length > 5);
+  for (const u of own) assert.ok(u.startsWith("/"), `${u} would break at /a/b/c`);
+});
+
+test("the stylesheet and the script stay small", () => {
+  const gz = async (file) => (await import("node:zlib")).gzipSync(readFileSync(file)).length;
+  return Promise.all(
+    walk(join(dist, "assets")).filter((f) => /\.(css|js)$/.test(f)).map(async (f) => {
+      const limit = f.endsWith(".css") ? 80 * 1024 : 60 * 1024;
+      assert.ok((await gz(f)) < limit, `${f} is over ${limit} bytes gzipped`);
+    }),
+  );
+});

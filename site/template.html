@@ -1,20 +1,236 @@
 <!doctype html>
 <html lang="{{page.lang}}">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{meta.title}}</title>
 <meta name="description" content="{{meta.description}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{site.name}}">
+<meta property="og:title" content="{{meta.title}}">
+<meta property="og:description" content="{{meta.description}}">
+<meta property="og:url" content="{{page.canonical}}">
+<meta property="og:locale" content="{{page.ogLocale}}">
+{{{page.ogAlt}}}
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{{page.canonical}}">
 {{{page.alternates}}}
-<link rel="stylesheet" href="{{page.root}}{{page.css}}">
+{{> head}}
+<script type="application/ld+json">{{{page.jsonld}}}</script>
 </head>
-<body>
+<body class="home">
+{{> header}}
 <main id="main">
-<h1>{{hero.title}}</h1>
-<p>{{hero.lead}}</p>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-bg" aria-hidden="true"><div class="halo"></div><div class="flame">{{{brand.flame}}}</div></div>
+  <div class="wrap hero-in">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span class="mono">v{{site.version}}</span><span aria-hidden="true">·</span><span>{{hero.eyebrow}}</span></p>
+    <h1 id="hero-title">{{~hero.title}}</h1>
+    <p class="lead">{{hero.lead}}</p>
+    <div class="cta">
+      <a class="btn btn-lg" id="download" href="{{page.home}}#install" data-for="{{hero.download_for}}">{{hero.download}}</a>
+      <a class="btn btn-ghost btn-lg" href="{{site.repo}}" rel="noopener">{{hero.github}}</a>
+    </div>
+    <p class="fine">{{hero.fine}}</p>
+  </div>
+  <div class="wrap hero-shot">
+    <figure class="shot">
+      <img src="{{img.work_plan.src}}" srcset="{{img.work_plan.srcset}}" sizes="(min-width: 1180px) 1132px, 94vw" width="{{img.work_plan.width}}" height="{{img.work_plan.height}}" alt="{{hero.alt}}" fetchpriority="high">
+    </figure>
+  </div>
+</section>
+
+<section class="section idea" id="idea" aria-labelledby="idea-title">
+  <div class="wrap">
+    <p class="kicker reveal">{{idea.kicker}}</p>
+    <h2 class="statement reveal" id="idea-title">{{~idea.title}}</h2>
+    <p class="lead reveal">{{idea.lead}}</p>
+    <ul class="pillars">
+      <li class="reveal"><h3>{{idea.p1.title}}</h3><p>{{idea.p1.text}}</p></li>
+      <li class="reveal"><h3>{{idea.p2.title}}</h3><p>{{idea.p2.text}}</p></li>
+      <li class="reveal"><h3>{{idea.p3.title}}</h3><p>{{idea.p3.text}}</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section journey" id="journey" aria-labelledby="journey-title">
+  <div class="wrap">
+    <p class="kicker reveal">{{journey.kicker}}</p>
+    <h2 class="title reveal" id="journey-title">{{~journey.title}}</h2>
+    <p class="lead reveal">{{journey.lead}}</p>
+    <div class="journey-grid">
+      <ol class="steps">
+        <li class="step" data-step="1">
+          <p class="num mono">01</p><h3>{{journey.s1.title}}</h3><p>{{journey.s1.text}}</p>
+          <figure class="shot step-fig"><img src="{{img.work_requirements.src}}" srcset="{{img.work_requirements.srcset}}" sizes="94vw" width="{{img.work_requirements.width}}" height="{{img.work_requirements.height}}" alt="{{journey.s1.alt}}" loading="lazy"></figure>
+        </li>
+        <li class="step" data-step="2">
+          <p class="num mono">02</p><h3>{{journey.s2.title}}</h3><p>{{journey.s2.text}}</p>
+          <figure class="shot step-fig"><img src="{{img.work_screens.src}}" srcset="{{img.work_screens.srcset}}" sizes="94vw" width="{{img.work_screens.width}}" height="{{img.work_screens.height}}" alt="{{journey.s2.alt}}" loading="lazy"></figure>
+        </li>
+        <li class="step" data-step="3">
+          <p class="num mono">03</p><h3>{{journey.s3.title}}</h3><p>{{journey.s3.text}}</p>
+          <figure class="shot step-fig"><img src="{{img.work_plan.src}}" srcset="{{img.work_plan.srcset}}" sizes="94vw" width="{{img.work_plan.width}}" height="{{img.work_plan.height}}" alt="{{journey.s3.alt}}" loading="lazy"></figure>
+        </li>
+        <li class="step" data-step="4">
+          <p class="num mono">04</p><h3>{{journey.s4.title}}</h3><p>{{journey.s4.text}}</p>
+          <figure class="shot step-fig"><img src="{{img.work_start.src}}" srcset="{{img.work_start.srcset}}" sizes="94vw" width="{{img.work_start.width}}" height="{{img.work_start.height}}" alt="{{journey.s4.alt}}" loading="lazy"></figure>
+        </li>
+        <li class="step" data-step="5">
+          <p class="num mono">05</p><h3>{{journey.s5.title}}</h3><p>{{journey.s5.text}}</p>
+          <figure class="shot step-fig"><img src="{{img.work_owners.src}}" srcset="{{img.work_owners.srcset}}" sizes="94vw" width="{{img.work_owners.width}}" height="{{img.work_owners.height}}" alt="{{journey.s5.alt}}" loading="lazy"></figure>
+        </li>
+      </ol>
+      <div class="stage" aria-hidden="true">
+        <div class="stage-frame shot">
+          <img data-step="1" src="{{img.work_requirements.src}}" srcset="{{img.work_requirements.srcset}}" sizes="(min-width: 1180px) 860px, 62vw" width="{{img.work_requirements.width}}" height="{{img.work_requirements.height}}" alt="" loading="lazy">
+          <img data-step="2" src="{{img.work_screens.src}}" srcset="{{img.work_screens.srcset}}" sizes="(min-width: 1180px) 860px, 62vw" width="{{img.work_screens.width}}" height="{{img.work_screens.height}}" alt="" loading="lazy">
+          <img data-step="3" src="{{img.work_plan.src}}" srcset="{{img.work_plan.srcset}}" sizes="(min-width: 1180px) 860px, 62vw" width="{{img.work_plan.width}}" height="{{img.work_plan.height}}" alt="" loading="lazy">
+          <img data-step="4" src="{{img.work_start.src}}" srcset="{{img.work_start.srcset}}" sizes="(min-width: 1180px) 860px, 62vw" width="{{img.work_start.width}}" height="{{img.work_start.height}}" alt="" loading="lazy">
+          <img data-step="5" src="{{img.work_owners.src}}" srcset="{{img.work_owners.srcset}}" sizes="(min-width: 1180px) 860px, 62vw" width="{{img.work_owners.width}}" height="{{img.work_owners.height}}" alt="" loading="lazy">
+        </div>
+        <p class="stage-cap mono"><span id="stage-n">01</span> / 05</p>
+      </div>
+    </div>
+    <p class="more reveal"><a class="link" href="{{links.work}}">{{journey.more}}</a></p>
+  </div>
+</section>
+
+<section class="section control" id="control" aria-labelledby="control-title">
+  <div class="wrap control-grid">
+    <div>
+      <p class="kicker reveal">{{control.kicker}}</p>
+      <h2 class="title reveal" id="control-title">{{~control.title}}</h2>
+      <p class="lead reveal">{{control.lead}}</p>
+      <ul class="rules">
+        <li class="reveal"><h3>{{control.r1.title}}</h3><p>{{control.r1.text}}</p></li>
+        <li class="reveal"><h3>{{control.r2.title}}</h3><p>{{control.r2.text}}</p></li>
+        <li class="reveal"><h3>{{control.r3.title}}</h3><p>{{control.r3.text}}</p></li>
+        <li class="reveal"><h3>{{control.r4.title}}</h3><p>{{control.r4.text}}</p></li>
+      </ul>
+      <p class="more reveal"><a class="link" href="{{links.permissions}}">{{control.more}}</a></p>
+    </div>
+    <div class="demo reveal" id="demo" data-fp="{{demoFp}}" data-approved="{{demo.approved}}" data-ran="{{demo.ran}}" data-refused="{{demo.refused}}" data-reused="{{demo.reused}}" data-changed="{{demo.changed}}">
+      <p class="demo-tag mono">{{demo.tag}}</p>
+      <div class="demo-card">
+        <p class="demo-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.9-8 9-4.8-1.1-8-4.5-8-9V6z"/></svg><strong>{{demo.title}}</strong></p>
+        <p>{{~demo.wants}}</p>
+        <div class="demo-args mono">
+          <p>{{demo.key}} <span class="v">"release-note"</span></p>
+          <label for="demo-value">{{demo.value}}</label>
+          <input id="demo-value" type="text" value="Release 0.26.0 is ready." maxlength="60" spellcheck="false" autocomplete="off">
+        </div>
+        <p class="demo-fp">{{demo.fingerprint}} <code class="mono" id="demo-fp">{{demoFp}}…</code></p>
+        <div class="demo-actions">
+          <button class="btn" type="button" id="demo-approve" disabled>{{demo.approve}}</button>
+          <button class="btn btn-ghost" type="button" id="demo-refuse" disabled>{{demo.refuse}}</button>
+          <button class="btn btn-ghost" type="button" id="demo-again" hidden>{{demo.again}}</button>
+        </div>
+      </div>
+      <div class="demo-log mono" role="log" aria-live="polite" aria-label="{{demo.log}}">
+        <ol id="demo-log"><li class="muted">{{demo.empty}}</li></ol>
+      </div>
+      <p class="demo-note">{{demo.note}}</p>
+    </div>
+  </div>
+</section>
+
+<section class="section agents" id="agents" aria-labelledby="agents-title">
+  <div class="wrap">
+    <p class="kicker reveal">{{agents.kicker}}</p>
+    <h2 class="title reveal" id="agents-title">{{~agents.title}}</h2>
+    <p class="lead reveal">{{agents.lead}}</p>
+    <ul class="cols">
+      <li class="reveal"><h3>{{agents.c1.title}}</h3><p>{{agents.c1.text}}</p></li>
+      <li class="reveal"><h3>{{agents.c2.title}}</h3><p>{{agents.c2.text}}</p></li>
+      <li class="reveal"><h3>{{agents.c3.title}}</h3><p>{{agents.c3.text}}</p></li>
+    </ul>
+    <ul class="chips reveal" aria-label="{{agents.chips}}">
+      {{#each facts.agentNames}}<li class="mono">{{this}}</li>{{/each}}
+    </ul>
+    <p class="more reveal"><a class="link" href="{{links.agents}}">{{agents.more}}</a></p>
+  </div>
+</section>
+
+<section class="section models" id="models" aria-labelledby="models-title">
+  <div class="wrap models-grid">
+    <div>
+      <p class="kicker reveal">{{models.kicker}}</p>
+      <h2 class="title reveal" id="models-title">{{~models.title}}</h2>
+      <p class="lead reveal">{{models.lead}}</p>
+      <p class="more reveal"><a class="link" href="{{links.providers}}">{{models.more}}</a></p>
+    </div>
+    <ul class="provs reveal" aria-label="{{models.list}}">
+      <li>Anthropic</li><li>OpenAI</li><li>Gemini</li><li>Amazon Bedrock</li><li>Azure OpenAI</li><li>Google Vertex AI</li><li>OpenRouter</li><li>Ollama</li><li class="soft">{{models.others}}</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section proof" id="proof" aria-labelledby="proof-title">
+  <div class="wrap">
+    <p class="kicker reveal">{{proof.kicker}}</p>
+    <h2 class="title reveal" id="proof-title">{{~proof.title}}</h2>
+    <p class="lead reveal">{{proof.lead}}</p>
+    <ol class="ledger">
+      <li class="reveal"><span class="mono">01</span><h3>{{proof.p1.title}}</h3><p>{{proof.p1.text}}</p></li>
+      <li class="reveal"><span class="mono">02</span><h3>{{proof.p2.title}}</h3><p>{{proof.p2.text}}</p></li>
+      <li class="reveal"><span class="mono">03</span><h3>{{proof.p3.title}}</h3><p>{{proof.p3.text}}</p></li>
+      <li class="reveal"><span class="mono">04</span><h3>{{proof.p4.title}}</h3><p>{{proof.p4.text}}</p></li>
+    </ol>
+    <p class="more reveal"><a class="link" href="{{links.verification}}">{{proof.more}}</a></p>
+  </div>
+</section>
+
+<section class="section numbers" aria-labelledby="numbers-title">
+  <div class="wrap">
+    <h2 class="kicker" id="numbers-title">{{numbers.title}}</h2>
+    <dl class="stats">
+      {{#if facts.releases}}<div class="reveal"><dt>{{numbers.releases}}</dt><dd>{{facts.releases}}</dd></div>{{/if}}
+      <div class="reveal"><dt>{{numbers.guides}}</dt><dd>{{facts.guides}}</dd></div>
+      <div class="reveal"><dt>{{numbers.agents}}</dt><dd>{{facts.agents}}</dd></div>
+      <div class="reveal"><dt>{{numbers.languages}}</dt><dd>{{facts.languages}}</dd></div>
+      <div class="reveal"><dt>{{numbers.systems}}</dt><dd>3</dd></div>
+    </dl>
+    <p class="fine">{{numbers.note}}</p>
+  </div>
+</section>
+
+<section class="section install" id="install" aria-labelledby="install-title">
+  <div class="wrap">
+    <p class="kicker reveal">{{install.kicker}}</p>
+    <h2 class="title reveal" id="install-title">{{~install.title}}</h2>
+    <p class="lead reveal">{{install.lead}}</p>
+    <div class="os-set">
+      <div class="os" id="os-mac" data-os="mac">
+        <h3>macOS</h3>
+        <p class="dl">{{#each dl.app.0.items}}<a class="btn" href="{{url}}" rel="noopener">{{label}}<span class="mono">.dmg</span></a>{{/each}}</p>
+        <p>{{install.mac}}</p>
+      </div>
+      <div class="os" id="os-win" data-os="win">
+        <h3>Windows</h3>
+        <p class="dl">{{#each dl.app.1.items}}<a class="btn" href="{{url}}" rel="noopener"><span class="mono">{{label}}</span></a>{{/each}}</p>
+        <p>{{install.win}}</p>
+      </div>
+      <div class="os" id="os-linux" data-os="linux">
+        <h3>Linux</h3>
+        <p class="dl">{{#each dl.app.2.items}}<a class="btn" href="{{url}}" rel="noopener"><span class="mono">{{label}}</span></a>{{/each}}</p>
+        <p>{{install.linux}}</p>
+      </div>
+    </div>
+    <p class="warn"><strong>{{install.unsigned_title}}</strong> {{install.unsigned}} <a class="link" href="{{links.troubleshooting}}#windows-smartscreen-or-macos-cannot-be-opened">{{install.unsigned_link}}</a></p>
+    <details class="cli">
+      <summary>{{install.cli_title}}</summary>
+      <p>{{install.cli}}</p>
+      <ul>
+        {{#each dl.cli}}<li><a href="{{url}}" rel="noopener">{{label}}</a></li>{{/each}}
+        <li><a href="{{dl.checksums.url}}" rel="noopener">SHA256SUMS</a></li>
+      </ul>
+    </details>
+    <p class="fine">{{install.status}} <a class="link" href="{{links.getting_started}}">{{install.source}}</a> · <a class="link" href="{{dl.tag}}" rel="noopener">{{install.notes}}</a></p>
+  </div>
+</section>
+
 </main>
-<footer><p>{{site.name}} {{site.version}} · {{footer.license}}</p></footer>
+{{> footer}}
 <script src="{{page.root}}{{page.js}}" defer></script>
 </body>
 </html>

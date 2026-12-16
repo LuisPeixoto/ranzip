@@ -6,6 +6,11 @@ test("values are escaped, triple braces are not", () => {
   assert.equal(render("{{a}} {{{a}}}", [{ a: "<b>&\"" }]), "&lt;b&gt;&amp;&quot; <b>&\"");
 });
 
+test("tilde text keeps its tags out and lets `code` and *emphasis* through", () => {
+  assert.equal(render("{{~a}}", [{ a: "Use `--local-only` and *stay* <b>home</b> & \"safe\"" }]), "Use <code>--local-only</code> and <em>stay</em> &lt;b&gt;home&lt;/b&gt; &amp; &quot;safe&quot;");
+  assert.equal(render("{{~a}}", [{ a: "2 * 3 = 6" }]), "2 * 3 = 6");
+});
+
 test("each repeats its body with the item first and the outer scopes behind it", () => {
   assert.equal(render("{{#each xs}}{{@index}}:{{n}}/{{site}} {{/each}}", [{ xs: [{ n: "a" }, { n: "b" }], site: "S" }]), "1:a/S 2:b/S ");
   assert.equal(render("{{#each xs}}[{{this}}]{{/each}}", [{ xs: ["p", "q"] }]), "[p][q]");
