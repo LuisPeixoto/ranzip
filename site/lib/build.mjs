@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { webpSize } from "./imagesize.mjs";
 import { minifyCss, minifyHtml, minifyJs } from "./minify.mjs";
 import { escapeHtml, render } from "./template.mjs";
 import { href, rootPrefix } from "./urls.mjs";
@@ -82,6 +83,24 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
     return assets[rel];
   };
 
+  // The pictures: img/<name>-<width>.webp are the same picture at several widths. Each one is offered to a page as
+  // img.<name>.src, .srcset, .width and .height (the size of src), with the links already relative to that page.
+  const pictures = {};
+  for (const rel of Object.keys(assets)) {
+    const m = /^img\/(.+)-(\d+)\.webp$/.exec(rel);
+    if (!m) continue;
+    const size = webpSize(readFileSync(join(dist, assets[rel])));
+    (pictures[m[1]] ??= []).push({ path: assets[rel], ...size });
+  }
+  const picturesFor = (prefix) =>
+    Object.fromEntries(
+      Object.entries(pictures).map(([name, list]) => {
+        const sorted = [...list].sort((a, b) => a.width - b.width);
+        const main = [...sorted].reverse().find((i) => i.width <= 1600) ?? sorted.at(-1);
+        return [name.replace(/-/g, "_"), { src: prefix + main.path, srcset: sorted.map((i) => `${prefix + i.path} ${i.width}w`).join(", "), width: main.width, height: main.height }];
+      }),
+    );
+
   /** A template with its {{> partial}} includes filled in from partials/. */
   const loadTemplate = (file) =>
     readFileSync(join(root, file), "utf8").replace(/\{\{> ([\w-]+)\}\}/g, (_, name) => readFileSync(join(root, "partials", `${name}.html`), "utf8"));
@@ -107,6 +126,7 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
       ...t,
       site,
       locale: l,
+      img: picturesFor(prefix),
       switcher: site.locales.map((o) => ({
         label: o.label,
         href: href(path, alternates.find((a) => a.hreflang === o.hreflang)?.path ?? o.path),
