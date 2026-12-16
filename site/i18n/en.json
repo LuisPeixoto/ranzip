@@ -27,9 +27,18 @@
     "kicker": "The idea",
     "title": "A model can be powerful. The strength is in *integration, orchestration and control.*",
     "lead": "Ranzip is the infrastructure under that. It is not tied to one model, and its core does not know which one is behind it.",
-    "p1": { "title": "What it may see", "text": "Every run has explicit grants: folders, sites, tools. What it was never given it cannot reach, even if it asks, and a prompt hidden in a tool result unlocks nothing." },
-    "p2": { "title": "What it may do", "text": "Each tool call is checked against the rules before it runs. Money, time, steps and size are limited, and a run that goes past a limit stops with a reason." },
-    "p3": { "title": "When a person says yes", "text": "A call that changes something waits for you. Your answer is tied to that exact call, counts once, and survives closing the program." }
+    "p1": {
+      "title": "What it may see",
+      "text": "Every run has explicit grants: folders, sites, tools. What it was never given it cannot reach, even if it asks, and a prompt hidden in a tool result unlocks nothing."
+    },
+    "p2": {
+      "title": "What it may do",
+      "text": "Each tool call is checked against the rules before it runs. Money, time, steps and size are limited, and a run that goes past a limit stops with a reason."
+    },
+    "p3": {
+      "title": "When a person says yes",
+      "text": "A call that changes something waits for you. Your answer is tied to that exact call, counts once, and survives closing the program."
+    }
   },
   "journey": {
     "kicker": "From a sentence to a delivered branch",
@@ -67,10 +76,22 @@
     "title": "Nothing is allowed by default. *Everything is recorded.*",
     "lead": "Try it. This is the approval card of the app, made small. Change the value, approve, and watch what the approval does and does not cover.",
     "more": "Read how permissions work",
-    "r1": { "title": "Bound to the exact call", "text": "An approval is tied to the tool and its arguments by a fingerprint. Change one letter and it asks again." },
-    "r2": { "title": "Counts once", "text": "An answer cannot be reused for another call, and a model cannot forge one." },
-    "r3": { "title": "Survives a crash", "text": "State is saved after every step. A finished tool never runs twice, and one that cannot be repeated asks first." },
-    "r4": { "title": "Leaves a record", "text": "Ordered events that can be replayed, with secrets removed from events and logs." }
+    "r1": {
+      "title": "Bound to the exact call",
+      "text": "An approval is tied to the tool and its arguments by a fingerprint. Change one letter and it asks again."
+    },
+    "r2": {
+      "title": "Counts once",
+      "text": "An answer cannot be reused for another call, and a model cannot forge one."
+    },
+    "r3": {
+      "title": "Survives a crash",
+      "text": "State is saved after every step. A finished tool never runs twice, and one that cannot be repeated asks first."
+    },
+    "r4": {
+      "title": "Leaves a record",
+      "text": "Ordered events that can be replayed, with secrets removed from events and logs."
+    }
   },
   "demo": {
     "tag": "A demonstration. Nothing runs.",
@@ -97,9 +118,18 @@
     "lead": "An agent is a reusable worker with instructions, skills, tools, memory of its own and a list of models it may use. Every change is a version, and every run records which one it used.",
     "chips": "The ready-made agents",
     "more": "Read about agents",
-    "c1": { "title": "Versions and evaluations", "text": "Evaluations tell you whether a change made an agent worse before you trust it." },
-    "c2": { "title": "Teams that stay inside limits", "text": "An agent can ask other agents. What a child may spend and do only shrinks down the tree, and an approval asked below reaches you at the top." },
-    "c3": { "title": "The cheapest model that is enough", "text": "Each task gets a model of the class it needs, and you see what each model costs and how well it does." }
+    "c1": {
+      "title": "Versions and evaluations",
+      "text": "Evaluations tell you whether a change made an agent worse before you trust it."
+    },
+    "c2": {
+      "title": "Teams that stay inside limits",
+      "text": "An agent can ask other agents. What a child may spend and do only shrinks down the tree, and an approval asked below reaches you at the top."
+    },
+    "c3": {
+      "title": "The cheapest model that is enough",
+      "text": "Each task gets a model of the class it needs, and you see what each model costs and how well it does."
+    }
   },
   "models": {
     "kicker": "Any model",
@@ -114,10 +144,22 @@
     "title": "Proved, *not just green.*",
     "lead": "A passing test suite is not proof that a system works. Before a hand-over, the work is held to what you approved.",
     "more": "Read how work is verified",
-    "p1": { "title": "Every criterion has a proof", "text": "Each acceptance criterion of the requirements needs a proof before the work can be handed over." },
-    "p2": { "title": "Every screen is compared", "text": "Each screen you approved is compared with the one that was built." },
-    "p3": { "title": "A broken page stops it", "text": "The system runs inside the sandbox and is used in a browser that reaches nothing else. A page that fails stops the hand-over." },
-    "p4": { "title": "A reviewer who wrote none of it", "text": "The code is reviewed by an agent that did not write it." }
+    "p1": {
+      "title": "Every criterion has a proof",
+      "text": "Each acceptance criterion of the requirements needs a proof before the work can be handed over."
+    },
+    "p2": {
+      "title": "Every screen is compared",
+      "text": "Each screen you approved is compared with the one that was built."
+    },
+    "p3": {
+      "title": "A broken page stops it",
+      "text": "The system runs inside the sandbox and is used in a browser that reaches nothing else. A page that fails stops the hand-over."
+    },
+    "p4": {
+      "title": "A reviewer who wrote none of it",
+      "text": "The code is reviewed by an agent that did not write it."
+    }
   },
   "numbers": {
     "title": "In numbers",
@@ -160,5 +202,44 @@
     "releases": "Releases",
     "issues": "Issues",
     "security": "Security"
+  },
+  "docs": {
+    "sections": {
+      "start": "Start",
+      "work": "Work",
+      "agents": "Agents",
+      "control": "Control",
+      "connect": "Connect",
+      "reference": "Reference"
+    },
+    "title_a": "{h1} · Ranzip documentation",
+    "title_b": "{h1} guide · Ranzip documentation",
+    "title_c": "{h1}: a guide to Ranzip, the harness for AI agents",
+    "description_fallback": "A guide to Ranzip, the local-first harness for AI agents, with its limits stated plainly.",
+    "in_english": "A guide in English.",
+    "home_title": "Ranzip documentation: guides for every feature",
+    "home_description": "The guides of Ranzip, from your first run to approvals, agents, work, providers and the command line, written for people who use it and change it.",
+    "home_h1": "Documentation",
+    "home_lead": "One guide for each part of Ranzip: what it is, how to use it in the app and on the command line, how it works inside, and what its limits are.",
+    "breadcrumb": "Breadcrumb",
+    "browse": "All guides",
+    "nav": "Guides",
+    "toc": "On this page",
+    "search": "Search the guides",
+    "search_placeholder": "Search the guides…",
+    "search_hint": "Type to search. Use the arrows and Enter to open a result.",
+    "search_none": "No guide matches that.",
+    "search_loading": "Loading the index…",
+    "search_failed": "The search index could not be loaded.",
+    "close": "Close",
+    "results": "Results",
+    "theme_light": "Light page",
+    "theme_dark": "Dark page",
+    "edit": "Edit this page on GitHub",
+    "pager": "Previous and next guide",
+    "previous": "Previous",
+    "next": "Next",
+    "notice": "This guide is only in English for now. The rest of the page is in your language.",
+    "notice_link": "Read the English page"
   }
 }

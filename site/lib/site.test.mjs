@@ -7,6 +7,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSite, cargoVersion } from "./build.mjs";
 import { checkSite } from "./check.mjs";
+import { buildDocs, docsConfig } from "./docs.mjs";
 import { demoFingerprint } from "./demo.mjs";
 import { facts } from "./facts.mjs";
 import { palette } from "./palette.mjs";
@@ -20,7 +21,7 @@ let notFound;
 
 before(async () => {
   const site = JSON.parse(readFileSync(join(root, "site.json"), "utf8"));
-  built = await buildSite({ root, repoRoot, dist, palette: palette(repoRoot), facts: facts(repoRoot, site) });
+  built = await buildSite({ root, repoRoot, dist, palette: palette(repoRoot), facts: facts(repoRoot, site), docs: docsConfig(root, repoRoot).slugs, extra: buildDocs });
   landing = readFileSync(join(dist, "index.html"), "utf8");
   notFound = readFileSync(join(dist, "404.html"), "utf8");
 });
@@ -74,6 +75,48 @@ test("the page that is not found links from the root, so it works at any depth, 
   const own = [...notFound.matchAll(/(?:href|src)="([^"#][^"]*)"/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u));
   assert.ok(own.length > 5);
   for (const u of own) assert.ok(u.startsWith("/"), `${u} would break at /a/b/c`);
+});
+
+test("every guide of docs/ has its page, canonical at its own address, with article and breadcrumb data", () => {
+  const guides = readdirSync(join(repoRoot, "docs")).filter((n) => n.endsWith(".md")).map((n) => n.slice(0, -3));
+  assert.ok(guides.length >= 39);
+  for (const slug of guides) {
+    const html = readFileSync(join(dist, "docs", slug, "index.html"), "utf8");
+    assert.ok(html.includes(`<link rel="canonical" href="https://ranzip.com/docs/${slug}/">`), slug);
+    assert.equal((html.match(/<h1\b/g) || []).length, 1, `${slug} has one h1`);
+    const types = [...html.matchAll(/"@type":"(TechArticle|BreadcrumbList)"/g)].map((m) => m[1]);
+    assert.deepEqual(types.sort(), ["BreadcrumbList", "TechArticle"], slug);
+  }
+  const sitemap = readFileSync(join(dist, "sitemap.xml"), "utf8");
+  for (const slug of guides) assert.equal(sitemap.split(`<loc>https://ranzip.com/docs/${slug}/</loc>`).length - 1, 1, `${slug} is in the sitemap once`);
+});
+
+test("the search index has an entry for every guide and stays small enough to load on first use", () => {
+  const raw = readFileSync(join(dist, "docs", "search.json"), "utf8");
+  const index = JSON.parse(raw);
+  assert.ok(index.length > 300);
+  assert.ok(Buffer.byteLength(raw) < 400 * 1024, `${Buffer.byteLength(raw)} bytes`);
+  const pages = new Set(index.map((e) => e.p));
+  for (const slug of ["work", "permissions", "troubleshooting", "getting-started"]) assert.ok(pages.has(slug), slug);
+  for (const e of index) assert.ok(e.t && typeof e.x === "string");
+});
+
+test("braces shown in a guide stay as text, links to other guides stay on the site, links to the repository go to GitHub", () => {
+  const workflows = readFileSync(join(dist, "docs", "workflows", "index.html"), "utf8");
+  assert.ok(workflows.includes("<code>{{path}}</code>"));
+  const work = readFileSync(join(dist, "docs", "work", "index.html"), "utf8");
+  assert.ok(work.includes('href="../../docs/requirements-and-screens/"'));
+  assert.ok(work.includes('href="https://github.com/LuisPeixoto/ranzip/blob/main/docs/adr/0092'));
+  assert.ok(!/href="[^"]*\.md[#"]/.test(work.replace(/https:\/\/github\.com[^"]*/g, "")), "no link to a .md file is left on the site");
+});
+
+test("every page declares its charset in the first 1024 bytes and links the icon, which is the mark of the logo", () => {
+  for (const p of built.pages) {
+    assert.ok(p.html.indexOf('<meta charset="utf-8">') >= 0 && p.html.indexOf('<meta charset="utf-8">') < 1024, `${p.path}: charset`);
+    assert.match(p.html, /<link rel="icon" href="(?:\.\/|(?:\.\.\/)+)favicon\.svg" type="image\/svg\+xml">/, `${p.path}: icon`);
+  }
+  const icon = readFileSync(join(dist, "favicon.svg"), "utf8");
+  assert.equal(icon, readFileSync(join(repoRoot, "design/assets/Logos/ranzip-logo.svg"), "utf8"));
 });
 
 test("the stylesheet and the script stay small", () => {
