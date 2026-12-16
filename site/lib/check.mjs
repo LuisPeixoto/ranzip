@@ -20,6 +20,32 @@ function linksOf(html) {
   return found;
 }
 
+/** What a sentence carries besides words: its `{name}` slots, its `code` spans and its *emphasis*. */
+const markupOf = (text) => ({
+  slots: [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(","),
+  code: (text.match(/`/g) || []).length,
+  emphasis: (text.match(/\*/g) || []).length,
+});
+
+/** The sentences of a translation that lost a slot, a code span or an emphasis of the English one, or are empty. */
+export function markupProblems(reference, translation, path = "") {
+  const found = [];
+  if (typeof reference === "string") {
+    if (typeof translation !== "string") return [`${path} is not a sentence`];
+    if (!translation.trim()) found.push(`${path} is empty`);
+    const a = markupOf(reference);
+    const b = markupOf(translation);
+    if (a.slots !== b.slots) found.push(`${path} has the slots {${b.slots}}, English has {${a.slots}}`);
+    if (a.code !== b.code) found.push(`${path} has ${b.code} backticks, English has ${a.code}`);
+    if (a.emphasis !== b.emphasis) found.push(`${path} has ${b.emphasis} asterisks, English has ${a.emphasis}`);
+    return found;
+  }
+  if (reference && typeof reference === "object" && translation && typeof translation === "object") {
+    for (const [k, v] of Object.entries(reference)) if (k in translation) found.push(...markupProblems(v, translation[k], path ? `${path}.${k}` : k));
+  }
+  return found;
+}
+
 export function checkSite({ dist, site, strings, pages }) {
   const problems = [];
   const fail = (msg) => problems.push(msg);
@@ -31,6 +57,7 @@ export function checkSite({ dist, site, strings, pages }) {
     const own = new Set(keysOf(strings[l.code]));
     for (const k of reference) if (!own.has(k)) fail(`${l.code}: missing ${k}`);
     for (const k of own) if (!reference.has(k)) fail(`${l.code}: extra ${k}`);
+    for (const m of markupProblems(strings[first.code], strings[l.code])) fail(`${l.code}: ${m}`);
   }
 
   const byPath = new Map(pages.map((p) => [p.path, p]));

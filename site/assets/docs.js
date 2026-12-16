@@ -27,17 +27,19 @@
   }
 
   // ── Copy buttons on code blocks ──
-  if (navigator.clipboard) {
+  var page = $("main.doc");
+  if (navigator.clipboard && page) {
+    var words = { copy: page.getAttribute("data-copy"), copied: page.getAttribute("data-copied"), label: page.getAttribute("data-copy-label") };
     $$("pre.code").forEach(function (pre) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "copy";
-      b.textContent = "Copy";
-      b.setAttribute("aria-label", "Copy the code");
+      b.textContent = words.copy;
+      b.setAttribute("aria-label", words.label);
       b.addEventListener("click", function () {
         navigator.clipboard.writeText($("code", pre).textContent).then(function () {
-          b.textContent = "Copied";
-          setTimeout(function () { b.textContent = "Copy"; }, 1600);
+          b.textContent = words.copied;
+          setTimeout(function () { b.textContent = words.copy; }, 1600);
         });
       });
       pre.appendChild(b);
