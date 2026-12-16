@@ -1,5 +1,6 @@
 // A small template engine, enough for the pages of the site and no more.
 //   {{path}}  the value, HTML-escaped       {{{path}}}  the value as it is
+//   {{~path}}  the value, HTML-escaped, then `code` becomes <code> and *words* become <em>: text a translator can write plainly
 //   {{#each path}} … {{/each}}  once per item; inside, names are looked up in the item first, then outward.
 //                               {{@index}} is the position from 1 and {{this}} the item itself.
 //   {{#if path}} … {{/if}}      only when the value is there (not missing, empty, false or zero)
@@ -49,6 +50,12 @@ function outermostBlock(text) {
   return null;
 }
 
+/** Escaped text with `code` and *emphasis* turned into the two tags the pages allow. */
+const inline = (text) =>
+  escapeHtml(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
 export function render(template, scopes) {
   let out = template;
   for (;;) {
@@ -70,6 +77,7 @@ export function render(template, scopes) {
     out = out.slice(0, block.start) + body + out.slice(block.end);
   }
   return out
+    .replace(/\{\{~([\w.@]+)\}\}/g, (_, p) => inline(String(lookup(scopes, p))))
     .replace(/\{\{\{([\w.@]+)\}\}\}/g, (_, p) => String(lookup(scopes, p)))
     .replace(/\{\{([\w.@]+)\}\}/g, (_, p) => escapeHtml(lookup(scopes, p)));
 }
