@@ -1,0 +1,57 @@
+name: Website
+
+# Builds the website in site/ (the landing page and the guides of docs/) and publishes it with GitHub Pages at https://ranzip.com.
+# The site is built again on every release, because the version and the download names come from the release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/**"
+      - "Cargo.toml"
+      - "design/assets/Logos/**"
+      - "crates/ranzip-agents/starters/**"
+      - ".github/workflows/pages.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time, and the one that is running is allowed to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the dates of the sitemap and the count of releases come from git history and tags
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test, build and check the pages
+        run: node --test "site/lib/*.test.mjs" && node site/build.mjs --check
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
