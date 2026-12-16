@@ -5,6 +5,8 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { demoFingerprint } from "./demo.mjs";
+import { downloads } from "./downloads.mjs";
 import { webpSize } from "./imagesize.mjs";
 import { minifyCss, minifyHtml, minifyJs } from "./minify.mjs";
 import { escapeHtml, render } from "./template.mjs";
@@ -46,13 +48,16 @@ export function lastModified(repoRoot, files) {
  *   root      the site folder (site.json, template.html, i18n/, assets/, static/)
  *   repoRoot  the repository (Cargo.toml for the version, git for the dates)
  *   dist      where to write
+ *   palette   the colours of the logo (palette.mjs): their variables go in front of the stylesheet, and the marks into every page
+ *   facts     numbers counted from the repository, offered to the pages as {{facts.…}}
+ *   docs      the slugs of the guides that the site publishes; {{links.<slug>}} is the page of a guide there, or its file on GitHub
  *   extra     (context) => pages   more pages, built after the landing pages (the documentation)
  * Returns { site, strings, pages, assets, problems }. Each page is { path, html, kind, locale, title, description, lastmod, alternates }.
  */
-export async function buildSite({ root, repoRoot, dist, extra }) {
+export async function buildSite({ root, repoRoot, dist, palette, facts, docs, extra }) {
   const site = JSON.parse(readFileSync(join(root, "site.json"), "utf8"));
   site.version = cargoVersion(repoRoot);
-  const problems = [];
+  const problems = [...(palette?.problems ?? [])];
 
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(join(dist, "assets"), { recursive: true });
@@ -70,7 +75,7 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
   const assetFiles = existsSync(join(root, "assets")) ? walk(join(root, "assets")).map((file) => ({ file, rel: relative(join(root, "assets"), file).split("\\").join("/") })) : [];
   for (const { file, rel } of assetFiles.filter((a) => !/\.(css|js)$/.test(a.rel))) writeAsset(rel, readFileSync(file));
   for (const { file, rel } of assetFiles.filter((a) => a.rel.endsWith(".css"))) {
-    const css = readFileSync(file, "utf8").replace(/url\("([^"]+)"\)/g, (m, u) => {
+    const css = ((rel === "styles.css" && palette?.css) || "") + readFileSync(file, "utf8").replace(/url\("([^"]+)"\)/g, (m, u) => {
       if (/^(data:|https?:)/.test(u)) return m;
       if (!assets[u]) throw new Error(`the stylesheet points at ${u}, which is not an asset`);
       return `url("${assets[u].slice("assets/".length)}")`;
@@ -110,6 +115,22 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
 
   const canonical = (path) => `${site.url}/${path}`;
 
+  // Where a guide lives: on this site once it is published here, on GitHub until then. A name in a template is the slug with
+  // its dashes as underscores ({{links.getting_started}}); docs_home is the list of guides.
+  const guideSlugs = (existsSync(join(repoRoot, "docs")) ? readdirSync(join(repoRoot, "docs")) : []).filter((n) => n.endsWith(".md")).map((n) => n.slice(0, -3));
+  const linksFor = (prefix) => {
+    const links = {
+      docs_home: docs ? `${prefix}docs/` : `${site.repo}/tree/main/docs`,
+      changelog: `${site.repo}/blob/main/CHANGELOG.md`,
+      security: `${site.repo}/blob/main/SECURITY.md`,
+      license: `${site.repo}/blob/main/LICENSE`,
+      issues: `${site.repo}/issues`,
+      discussions: `${site.repo}/discussions`,
+    };
+    for (const slug of guideSlugs) links[slug.replace(/-/g, "_")] = docs?.has(slug) ? `${prefix}docs/${slug}/` : `${site.repo}/blob/main/docs/${slug}.md`;
+    return links;
+  };
+
   /** What every page of a locale shares. `path` is the page's own path; `alternates` are its translations. */
   function pageScope(l, path, alternates, own = {}) {
     const t = strings[l.code];
@@ -125,6 +146,12 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
     return {
       ...t,
       site,
+      facts: facts ?? {},
+      dl: downloads(site, site.version),
+      links: linksFor(prefix),
+      palette: palette?.colors ?? {},
+      demoFp: demoFingerprint(),
+      brand: palette ? { mark1: palette.mark("mark-a"), mark2: palette.mark("mark-b"), flame: palette.flameSvg } : {},
       locale: l,
       img: picturesFor(prefix),
       switcher: site.locales.map((o) => ({
@@ -146,6 +173,7 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
         ogAlt,
         css: asset("styles.css"),
         js: asset("main.js"),
+        font: { inter: assets["fonts/inter.woff2"] ?? "", serif: assets["fonts/instrument-serif-italic.woff2"] ?? "" },
         ...own,
       },
     };
@@ -164,7 +192,7 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
   const alternatesOfLanding = site.locales.map((o) => ({ hreflang: o.hreflang, path: o.path }));
   for (const l of site.locales) {
     const t = strings[l.code];
-    const html = minifyHtml(render(template, [pageScope(l, l.path, alternatesOfLanding, { jsonld: JSON.stringify({ "@context": "https://schema.org", "@graph": [] }) })]));
+    const html = minifyHtml(render(template, [pageScope(l, l.path, alternatesOfLanding, { jsonld: landingJsonLd(site, t, l, alternatesOfLanding) })]));
     write(l.path, html);
     pages.push({
       path: l.path,
@@ -187,6 +215,9 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
     const scope = pageScope(l, "", [], {});
     scope.page.root = "/";
     scope.page.home = "/";
+    scope.links = linksFor("/");
+    scope.img = picturesFor("/");
+    scope.switcher = site.locales.map((o) => ({ label: o.label, href: `/${o.path}`, hreflang: o.hreflang, lang: o.lang, current: o.code === l.code ? ' aria-current="true"' : "" }));
     writeFileSync(join(dist, "404.html"), minifyHtml(render(loadTemplate("404.html"), [scope])));
   }
 
@@ -209,6 +240,34 @@ export async function buildSite({ root, repoRoot, dist, extra }) {
   if (existsSync(join(root, "static"))) cpSync(join(root, "static"), dist, { recursive: true });
 
   return { site, strings, pages, assets, problems, context };
+}
+
+/** The structured data of a landing page: the site, and the program it presents. */
+function landingJsonLd(site, t, l, alternates) {
+  const url = `${site.url}/${l.path}`;
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": `${site.url}/#site`, url: `${site.url}/`, name: site.name, inLanguage: alternates.map((a) => a.hreflang) },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${site.url}/#app`,
+        name: site.name,
+        url,
+        description: t.meta.description,
+        inLanguage: l.hreflang,
+        applicationCategory: "DeveloperApplication",
+        operatingSystem: "macOS, Windows, Linux",
+        softwareVersion: site.version,
+        license: "https://opensource.org/license/mit",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        downloadUrl: site.releases,
+        codeRepository: site.repo,
+        ...(site.author ? { author: { "@type": "Person", name: site.author.name, url: site.author.github } } : {}),
+      },
+    ],
+  }).replace(/</g, "\\u003c");
 }
 
 export const SITE_FILES = ["sitemap.xml", "robots.txt", "CNAME", ".nojekyll", "404.html"];
