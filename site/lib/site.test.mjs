@@ -1,6 +1,6 @@
 // The real site, built into a temporary folder: what the pages promise is checked on the pages themselves.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
@@ -154,6 +154,37 @@ test("a translation that drops a slot, a code span or an emphasis, or is empty, 
   assert.equal(markupProblems(en, { a: "Usa `x` y {np} para *esto*", b: { c: "simple" } }).length, 1);
   assert.equal(markupProblems(en, { a: "Usa `x` y {fp} para esto", b: { c: "simple" } }).length, 1);
   assert.equal(markupProblems(en, { a: "Usa `x` y {fp} para *esto*", b: { c: " " } }).length, 1);
+});
+
+test("every page that can be shared carries the card of its language, and the manifest and the icons exist", () => {
+  const png = (file) => { const b = readFileSync(join(dist, file)); return [b.readUInt32BE(0), b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  for (const name of ["en", "pt-br", "es", "zh-cn"]) assert.deepEqual(png(`og/${name}.png`), [0x89504e47, 1200, 630], name);
+  for (const p of built.pages) {
+    const want = `https://ranzip.com/og/${p.locale.toLowerCase()}.png`;
+    assert.ok(p.html.includes(`<meta property="og:image" content="${want}">`) && p.html.includes(`<meta name="twitter:image" content="${want}">`), `${p.path}: card`);
+    assert.ok(p.html.includes('<meta name="twitter:card" content="summary_large_image">'), `${p.path}: twitter card`);
+  }
+  const manifest = JSON.parse(readFileSync(join(dist, "site.webmanifest"), "utf8"));
+  assert.equal(manifest.name, "Ranzip");
+  assert.match(manifest.theme_color, /^#[0-9a-f]{6}$/);
+  for (const icon of manifest.icons) assert.ok(statSync(join(dist, icon.src)).size > 100, icon.src);
+  const ico = readFileSync(join(dist, "favicon.ico"));
+  assert.deepEqual([ico.readUInt16LE(2), ico.readUInt16LE(4)], [1, 1], "an .ico that holds one image");
+  assert.equal(ico.readUInt32BE(22), 0x89504e47, "of PNG");
+});
+
+test("a card that is missing or the wrong size stops the build check", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ranzip-card-"));
+  try {
+    cpSync(dist, dir, { recursive: true });
+    writeFileSync(join(dir, "og", "es.png"), Buffer.alloc(64));
+    const problems = checkSite({ dist: dir, ...built });
+    assert.ok(problems.some((m) => m.includes("is not a 1200 x 630 PNG")), problems.slice(0, 3).join("\n"));
+    rmSync(join(dir, "og", "en.png"));
+    assert.ok(checkSite({ dist: dir, ...built }).some((m) => m.includes("is not a file of the site")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the stylesheet and the script stay small", () => {
