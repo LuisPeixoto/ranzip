@@ -173,7 +173,10 @@ export async function buildSite({ root, repoRoot, dist, palette, facts, docs, ex
         ogAlt,
         css: asset("styles.css"),
         js: asset("main.js"),
-        icon: palette ? `<link rel="icon" href="${prefix}favicon.svg" type="image/svg+xml">` : "",
+        icon: palette
+          ? [`<link rel="icon" href="${prefix}favicon.svg" type="image/svg+xml">`, `<link rel="icon" href="${prefix}favicon.ico" sizes="48x48">`, `<link rel="apple-touch-icon" href="${prefix}apple-touch-icon.png">`, `<link rel="manifest" href="${prefix}site.webmanifest">`].join("\n")
+          : "",
+        ogImage: `${site.url}/og/${l.code.toLowerCase()}.png`,
         font: { inter: assets["fonts/inter.woff2"] ?? "", serif: assets["fonts/instrument-serif-italic.woff2"] ?? "" },
         ...own,
       },
@@ -220,7 +223,7 @@ export async function buildSite({ root, repoRoot, dist, palette, facts, docs, ex
     const scope = pageScope(l, "", [], {});
     scope.page.root = "/";
     scope.page.home = "/";
-    scope.page.icon = scope.page.icon && '<link rel="icon" href="/favicon.svg" type="image/svg+xml">';
+    scope.page.icon = scope.page.icon && ['<link rel="icon" href="/favicon.svg" type="image/svg+xml">', '<link rel="icon" href="/favicon.ico" sizes="48x48">', '<link rel="apple-touch-icon" href="/apple-touch-icon.png">', '<link rel="manifest" href="/site.webmanifest">'].join("\n");
     scope.links = linksFor("/");
     scope.img = picturesFor("/");
     scope.switcher = site.locales.map((o) => ({ label: o.label, href: `/${o.path}`, hreflang: o.hreflang, lang: o.lang, current: o.code === l.code ? ' aria-current="true"' : "" }));
@@ -244,7 +247,24 @@ export async function buildSite({ root, repoRoot, dist, palette, facts, docs, ex
   );
 
   // The mark of the logo is the icon of every tab.
-  if (palette) writeFileSync(join(dist, "favicon.svg"), palette.svg);
+  if (palette) {
+    writeFileSync(join(dist, "favicon.svg"), palette.svg);
+    const manifest = {
+      name: site.name,
+      short_name: site.name,
+      description: strings[site.locales[0].code].meta.description,
+      start_url: "/",
+      display: "browser",
+      background_color: palette.colors.ink0,
+      theme_color: palette.colors.ink0,
+      icons: [
+        { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+        { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+        { src: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+      ],
+    };
+    writeFileSync(join(dist, "site.webmanifest"), `${JSON.stringify(manifest, null, 2)}\n`);
+  }
 
   // Static files (CNAME, robots.txt, the manifest, icons, .nojekyll) are copied as they are.
   if (existsSync(join(root, "static"))) cpSync(join(root, "static"), dist, { recursive: true });

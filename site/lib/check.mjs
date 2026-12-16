@@ -81,6 +81,17 @@ export function checkSite({ dist, site, strings, pages }) {
     if (count(html, /<h1[\s>]/g) !== 1) at(`needs exactly one h1, has ${count(html, /<h1[\s>]/g)}`);
     const lang = site.locales.find((l) => l.code === p.locale)?.lang;
     if (!new RegExp(`<html[^>]*lang="${lang}"`).test(html)) at("html lang is wrong");
+    const card = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+    if (card) {
+      const file = join(dist, card.startsWith(`${site.url}/`) ? card.slice(site.url.length + 1) : "\0");
+      if (!existsSync(file)) at(`og:image ${card} is not a file of the site`);
+      else {
+        const png = readFileSync(file);
+        const sized = png.length > 24 && png.readUInt32BE(0) === 0x89504e47 && png.readUInt32BE(16) === 1200 && png.readUInt32BE(20) === 630;
+        if (!sized) at(`og:image ${card} is not a 1200 x 630 PNG`);
+      }
+      if (!html.includes(`<meta name="twitter:image" content="${card}">`)) at("twitter:image does not match og:image");
+    } else if (p.kind !== "notfound" && p.locale && existsSync(join(dist, "og"))) at("og:image is missing");
     if (!html.includes(`<link rel="canonical" href="${site.url}/${p.canonicalPath ?? p.path}">`)) at("canonical is missing or wrong");
     for (const a of p.alternates) if (!html.includes(`hreflang="${a.hreflang}" href="${site.url}/${a.path}"`)) at(`hreflang ${a.hreflang} is missing`);
     if (p.alternates.length > 1 && !html.includes('hreflang="x-default"')) at("x-default is missing");
@@ -125,6 +136,12 @@ export function checkSite({ dist, site, strings, pages }) {
         if (page && !idsOf(page.html).includes(decodeURIComponent(target.hash))) at(`link ${link} has no target #${target.hash}`);
       }
     }
+  }
+
+  // The manifest names icons that exist.
+  if (existsSync(join(dist, "site.webmanifest"))) {
+    const manifest = JSON.parse(readFileSync(join(dist, "site.webmanifest"), "utf8"));
+    for (const icon of manifest.icons ?? []) if (!existsSync(join(dist, icon.src.replace(/^\//, "")))) fail(`site.webmanifest names ${icon.src}, which is missing`);
   }
 
   // 5. Files that have to exist.
