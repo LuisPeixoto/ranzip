@@ -1,0 +1,33 @@
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <span class="brand-mark">{{{brand.mark2}}}</span>
+      <p>{{footer.tagline}}</p>
+      <p class="mono small">{{footer.license}} · v{{site.version}}</p>
+    </div>
+    <nav aria-label="{{footer.product}}">
+      <h2>{{footer.product}}</h2>
+      <ul>
+        <li><a href="{{links.docs_home}}">{{nav.docs}}</a></li>
+        <li><a href="{{links.getting_started}}">{{footer.start}}</a></li>
+        <li><a href="{{links.roadmap}}">{{footer.roadmap}}</a></li>
+        <li><a href="{{links.changelog}}" rel="noopener">{{footer.changelog}}</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="{{footer.project}}">
+      <h2>{{footer.project}}</h2>
+      <ul>
+        <li><a href="{{site.repo}}" rel="noopener">GitHub</a></li>
+        <li><a href="{{site.releases}}" rel="noopener">{{footer.releases}}</a></li>
+        <li><a href="{{links.issues}}" rel="noopener">{{footer.issues}}</a></li>
+        <li><a href="{{links.security}}" rel="noopener">{{footer.security}}</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="{{nav.language}}">
+      <h2>{{nav.language}}</h2>
+      <ul>
+        {{#each switcher}}<li><a href="{{href}}" hreflang="{{hreflang}}" lang="{{lang}}"{{{current}}}>{{label}}</a></li>{{/each}}
+      </ul>
+    </nav>
+  </div>
+</footer>

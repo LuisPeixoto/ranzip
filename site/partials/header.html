@@ -1,0 +1,23 @@
+<a class="skip" href="#main">{{nav.skip}}</a>
+<header class="bar" id="top">
+  <div class="bar-in">
+    <a class="brand" href="{{page.home}}" aria-label="{{site.name}}">
+      <span class="brand-mark">{{{brand.mark1}}}</span><span class="brand-name">{{site.name}}</span>
+    </a>
+    <nav class="nav" aria-label="{{nav.label}}">
+      <a href="{{page.home}}#journey">{{nav.journey}}</a>
+      <a href="{{page.home}}#control">{{nav.control}}</a>
+      <a href="{{page.home}}#agents">{{nav.agents}}</a>
+      <a href="{{links.docs_home}}">{{nav.docs}}</a>
+    </nav>
+    <div class="bar-end">
+      <details class="lang">
+        <summary aria-label="{{locale.label}}, {{nav.language}}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 4 5.7 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.7-4-9s1.4-6.4 4-9z"/></svg><span>{{locale.label}}</span></summary>
+        <ul>
+          {{#each switcher}}<li><a href="{{href}}" hreflang="{{hreflang}}" lang="{{lang}}"{{{current}}}>{{label}}</a></li>{{/each}}
+        </ul>
+      </details>
+      <a class="btn btn-sm" href="{{page.home}}#install">{{nav.install}}</a>
+    </div>
+  </div>
+</header>

@@ -1,16 +1,21 @@
 <!doctype html>
 <html lang="{{page.lang}}">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{notfound.title}} · {{site.name}}</title>
 <meta name="robots" content="noindex">
-<title>Page not found · {{site.name}}</title>
-<link rel="stylesheet" href="{{page.root}}{{page.css}}">
+{{> head}}
 </head>
-<body>
-<main id="main">
-<h1>This page does not exist.</h1>
-<p><a href="{{page.home}}">Go to the home page</a></p>
+<body class="plain">
+{{> header}}
+<main id="main" class="lost">
+  <div class="hero-bg" aria-hidden="true"><div class="halo"></div><div class="flame">{{{brand.flame}}}</div></div>
+  <div class="wrap">
+    <p class="kicker">404</p>
+    <h1 class="statement">{{notfound.title}}</h1>
+    <p class="lead">{{notfound.text}}</p>
+    <p class="cta"><a class="btn btn-lg" href="{{page.home}}">{{notfound.home}}</a><a class="btn btn-ghost btn-lg" href="{{links.docs_home}}">{{nav.docs}}</a></p>
+  </div>
 </main>
+{{> footer}}
 </body>
 </html>
