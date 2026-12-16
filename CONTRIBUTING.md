@@ -37,6 +37,9 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 
 For interface changes also run, in `apps/desktop`, `npm run check && npm test && npm run build`, and from the root `node tools/design-tokens.mjs --check && node tools/check-design.mjs && node tools/check-text.mjs && node tools/backend-sentences.mjs --check && node --experimental-strip-types --no-warnings tools/check-translations.mjs && node tools/check-docs.mjs && node tools/check-name.mjs`.
 
+For a change to the website (`site/`, or a guide of `docs/`, which is also a page of the site), run from the root
+`node --test "site/lib/*.test.mjs" && node site/build.mjs --check`, and read [the website guide](docs/website.md) for how it is built.
+
 ## Design system contract
 
 The app follows the design system in [`design/`](design/README.md) strictly ([ADR-0032](docs/adr/0032-design-system-v3-is-the-contract.md), [how to follow it](docs/design-system.md#the-contract)):
