@@ -11,7 +11,6 @@ export function slugify(text) {
   return text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .trim()
     .replace(/\s/g, "-");
 }
 
@@ -19,12 +18,20 @@ const ALLOWED_TAGS = new Set(["kbd", "br", "sup", "sub", "b", "i", "em", "strong
 
 /** Text of inline markup, as plain text (for tables of contents, titles and search). */
 export function plain(md) {
+  // What is between backticks is text, whatever it looks like: `<PROMPT>` is a word, not a tag.
   return md
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/[`*_~]/g, "")
-    .replace(/\\(.)/g, "$1")
+    .split(/(`[^`]*`)/)
+    .map((part, i) =>
+      i % 2
+        ? part.slice(1, -1)
+        : part
+            .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+            .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+            .replace(/<[^>]+>/g, "")
+            .replace(/[*_~]/g, "")
+            .replace(/\\(.)/g, "$1"),
+    )
+    .join("")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -280,7 +287,7 @@ function tagHtml(close, tag, attrs, ctx) {
 function imageHtml(src, alt, ctx) {
   const made = ctx.options.image ? ctx.options.image(src, alt) : { src };
   if (!made) return "";
-  const srcset = made.srcset ? ` srcset="${esc(made.srcset)}" sizes="(max-width: 900px) 94vw, 820px"` : "";
+  const srcset = made.srcset ? ` srcset="${esc(made.srcset)}" sizes="(max-width: 860px) 94vw, 760px"` : "";
   const size = made.width && made.height ? ` width="${made.width}" height="${made.height}"` : "";
   return `<img src="${esc(made.src)}"${srcset} alt="${esc(alt)}"${size} loading="lazy" decoding="async">`;
 }

@@ -70,6 +70,14 @@ test("plain text drops markup", () => {
   assert.equal(plain("A **b** [c](d) `e` ![f](g)"), "A b c e f");
 });
 
+test("what is in backticks stays as written, and ids follow GitHub's, so the links of the guides land", () => {
+  assert.equal(plain("`ranzip run <PROMPT> [--x ID]` and <b>bold</b>"), "ranzip run <PROMPT> [--x ID] and bold");
+  assert.equal(slugify("`ranzip assistant <PROMPT> [--conversation ID]`"), "ranzip-assistant-prompt---conversation-id");
+  assert.equal(slugify("✅ Phase 22 — Real-world work · v0.22.0"), "-phase-22--real-world-work--v0220");
+  const out = render("### `ranzip assistant <PROMPT> [--x ID]`\n\ntext");
+  assert.equal(out.headings[0].id, "ranzip-assistant-prompt---x-id");
+});
+
 test("highlighting escapes what it does not know and handles each language", () => {
   assert.equal(highlight("<a & b>", "nope"), "&lt;a &amp; b&gt;");
   assert.match(highlight('{"a": [1, true]}', "json"), /<span class="t-t">"a"<\/span>: \[<span class="t-n">1<\/span>, <span class="t-k">true<\/span>\]/);
