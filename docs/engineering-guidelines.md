@@ -364,7 +364,7 @@ Where the project already enforces a section, this is where. A guideline with no
 | 6. Security | Least-privilege grants and approvals ([permissions](permissions.md), [ADR-0006](adr/0006-permissions-approvals.md), [ADR-0030](adr/0030-budgets-permissions-and-approvals-down-the-tree.md)), the [sandbox](sandbox.md), the autonomy rules ([ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md)), secret redaction, and [SECURITY.md](../SECURITY.md) |
 | 7. Performance | Bounded sizes, counts and times on every tool and loop; limits are stated in each guide |
 | 8. Errors | Small error enums with human sentences, limits and timeouts on every run, recovery of interrupted executions ([persistence](persistence.md)) |
-| 9. Documentation | One guide per feature, `tools/check-docs.mjs` for links and anchors, ADRs, and the changelog |
+| 9. Documentation | One guide per feature, `tools/check-docs.mjs` for links and anchors, ADRs, and the changelog. The guides are also [the website](website.md), whose build checks every link, title and translation |
 | 10. Compatibility | Numbered database migrations with upgrade tests, a versioned event contract ([events](events.md)) |
 | 11. Accessibility | Keyboard use, visible focus and an accessibility review for every screen. Interface strings are in the catalogue and translated into three languages, a lint keeps the text out of the code and a check keeps the translations whole; the validation errors that are still plain sentences are in [known gaps](#known-gaps) |
 | 12. Observability | The event stream, usage and cost on every run, correlation by execution and parent ([events](events.md)) |
@@ -390,6 +390,7 @@ These guidelines ask for things Ranzip does not have yet. Each one is tracked, a
 | Gap | Section | Tracked in |
 |---|---|---|
 | The translations of the screens of the architects and the plan were not read by native speakers | 11 | [#191](https://github.com/LuisPeixoto/ranzip/issues/191) |
+| The guides on the website are in English only; its landing page and the chrome of the documentation are in four languages, and the translations of the site were written by an assistant and not read by native speakers | 11 | [#198](https://github.com/LuisPeixoto/ranzip/issues/198) |
 | The end-to-end flows are driven only on Linux; macOS and Windows start the app and check that it loads | 2 | [#27](https://github.com/LuisPeixoto/ranzip/issues/27) |
 | GitHub Sponsors have not been evaluated | 1 | [#4](https://github.com/LuisPeixoto/ranzip/issues/4) |
 | Learning, drafting and the newer ready-made agents were not run against a real model | 13 | [#144](https://github.com/LuisPeixoto/ranzip/issues/144) |
