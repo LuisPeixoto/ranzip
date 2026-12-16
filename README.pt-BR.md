@@ -5,6 +5,8 @@
 
 <p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
+<p align="center"><a href="https://ranzip.com/pt-br/"><strong>ranzip.com</strong></a></p>
+
 <p align="center"><strong>Um harness para IA.</strong> Execute atividades com permissões explícitas, aprovação humana, limites,<br/>
 checkpoints e um registro completo, seja qual for o modelo que faz o raciocínio.</p>
 

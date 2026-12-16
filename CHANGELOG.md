@@ -5,6 +5,11 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **A website at [ranzip.com](https://ranzip.com)**, published with GitHub Pages ([the guide](docs/website.md)): a landing page in English, Português (Brasil), Español and 简体中文, with the colours of the logo, a journey from a sentence to a delivered branch with screenshots of the real app, and a demonstration of an approval that computes a real fingerprint in the browser. The 39 guides are pages of the site, with a table of contents, search, a light reading theme and links that stay on the site; the guides stay in English on every language, with a notice ([#198](https://github.com/LuisPeixoto/ranzip/issues/198)).
+- The build of the site is checked before it goes out: translations that lose a placeholder, broken links and anchors, titles and descriptions, the sitemap with real dates, the contrast of every colour pair, the social cards and the icons. CI runs it on every change, and the site is published again on every release.
+
 ## [0.26.0] - 2026-12-14
 
 Phase 26: architects plan a new system before anyone programs. The roadmap's Command Center and Marketplace move to Phases 27 and 28.
