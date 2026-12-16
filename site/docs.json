@@ -1,0 +1,10 @@
+{
+  "sections": [
+    { "id": "start", "pages": ["getting-started", "desktop", "cli", "troubleshooting", "distribution"] },
+    { "id": "work", "pages": ["assistant", "assistant-capabilities", "requirements-and-screens", "planning", "work", "verification", "autonomous-engineering", "projects", "workflows", "workforce"] },
+    { "id": "agents", "pages": ["agents", "skills", "teams", "orchestration", "evals", "allocation", "memory", "knowledge"] },
+    { "id": "control", "pages": ["permissions", "sandbox", "runtime", "persistence", "events"] },
+    { "id": "connect", "pages": ["providers", "connections", "mcp", "integrations", "tools"] },
+    { "id": "reference", "pages": ["architecture", "design-system", "engineering-guidelines", "testing", "translating", "roadmap"] }
+  ]
+}

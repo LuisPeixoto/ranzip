@@ -33,6 +33,11 @@ test("a name that is not found, a loop over a non-list and an unclosed block are
   assert.throws(() => render("{{#if x}}a{{/each}}", [{ x: 1 }]), /closes/);
 });
 
+test("what a value holds is never read as a template", () => {
+  const value = "{{nope}} {{#each x}} {{{y}}} {{/if}}";
+  assert.equal(render("{{{a}}}|{{a}}|{{#each xs}}{{{this}}}{{/each}}", [{ a: value, xs: [value] }]), `${value}|${value}|${value}`);
+});
+
 test("keysOf lists every path, and a list through its first item", () => {
   assert.deepEqual(keysOf({ a: { b: 1 }, c: [{ d: 1 }, { e: 2 }], f: [] }), ["a.b", "c[]", "c[].d", "f[]"]);
 });

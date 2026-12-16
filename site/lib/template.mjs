@@ -30,56 +30,78 @@ function lookup(scopes, path) {
 
 const truthy = (v) => !(v === undefined || v === null || v === false || v === "" || v === 0 || (Array.isArray(v) && v.length === 0));
 
-/** The first {{#each}} or {{#if}} with the tag that closes it, counting the blocks inside. */
-function outermostBlock(text) {
-  const tokens = /\{\{#(each|if) ([\w.@]+)\}\}|\{\{\/(each|if)\}\}/g;
-  const stack = [];
-  let first = null;
-  let t;
-  while ((t = tokens.exec(text))) {
-    if (t[1]) {
-      stack.push(t[1]);
-      if (!first) first = { kind: t[1], path: t[2], start: t.index, bodyStart: t.index + t[0].length };
-    } else {
-      const open = stack.pop();
-      if (open !== t[3]) throw new Error(`{{/${t[3]}}} closes {{#${open ?? "nothing"}}}`);
-      if (!stack.length) return { ...first, end: t.index + t[0].length, body: text.slice(first.bodyStart, t.index) };
-    }
-  }
-  if (first) throw new Error(`{{#${first.kind} ${first.path}}} is never closed`);
-  return null;
-}
-
 /** Escaped text with `code` and *emphasis* turned into the two tags the pages allow. */
 const inline = (text) =>
   escapeHtml(text)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>");
 
-export function render(template, scopes) {
-  let out = template;
-  for (;;) {
-    const block = outermostBlock(out);
-    if (!block) break;
-    let body = "";
-    if (block.kind === "if") {
-      if (truthy(find(scopes, block.path))) body = render(block.body, scopes);
-    } else {
-      const list = lookup(scopes, block.path);
-      if (!Array.isArray(list)) throw new Error(`{{#each ${block.path}}} needs a list`);
-      body = list
-        .map((item, i) => {
-          const scope = item && typeof item === "object" ? { ...item, "@index": i + 1 } : { this: item, "@index": i + 1 };
-          return render(block.body, [scope, ...scopes]);
-        })
-        .join("");
-    }
-    out = out.slice(0, block.start) + body + out.slice(block.end);
+const TOKEN = /\{\{\{([\w.@]+)\}\}\}|\{\{~([\w.@]+)\}\}|\{\{#(each|if) ([\w.@]+)\}\}|\{\{\/(each|if)\}\}|\{\{([\w.@]+)\}\}/g;
+
+/** The template as a tree of text, values and blocks. A value is never read again as a template, whatever it holds. */
+function parse(template) {
+  const root = { children: [] };
+  const stack = [root];
+  let last = 0;
+  const text = (to) => {
+    if (to > last) stack.at(-1).children.push({ type: "text", text: template.slice(last, to) });
+  };
+  TOKEN.lastIndex = 0;
+  let t;
+  while ((t = TOKEN.exec(template))) {
+    text(t.index);
+    last = t.index + t[0].length;
+    if (t[1]) stack.at(-1).children.push({ type: "raw", path: t[1] });
+    else if (t[2]) stack.at(-1).children.push({ type: "inline", path: t[2] });
+    else if (t[3]) {
+      const node = { type: t[3], path: t[4], children: [] };
+      stack.at(-1).children.push(node);
+      stack.push(node);
+    } else if (t[5]) {
+      const open = stack.length > 1 ? stack.pop() : null;
+      if (!open || open.type !== t[5]) throw new Error(`{{/${t[5]}}} closes {{#${open?.type ?? "nothing"}}}`);
+    } else stack.at(-1).children.push({ type: "escaped", path: t[6] });
   }
-  return out
-    .replace(/\{\{~([\w.@]+)\}\}/g, (_, p) => inline(String(lookup(scopes, p))))
-    .replace(/\{\{\{([\w.@]+)\}\}\}/g, (_, p) => String(lookup(scopes, p)))
-    .replace(/\{\{([\w.@]+)\}\}/g, (_, p) => escapeHtml(lookup(scopes, p)));
+  text(template.length);
+  if (stack.length > 1) throw new Error(`{{#${stack.at(-1).type} ${stack.at(-1).path}}} is never closed`);
+  return root;
+}
+
+function evaluate(node, scopes) {
+  let out = "";
+  for (const n of node.children) {
+    switch (n.type) {
+      case "text":
+        out += n.text;
+        break;
+      case "raw":
+        out += String(lookup(scopes, n.path));
+        break;
+      case "inline":
+        out += inline(String(lookup(scopes, n.path)));
+        break;
+      case "escaped":
+        out += escapeHtml(lookup(scopes, n.path));
+        break;
+      case "if":
+        if (truthy(find(scopes, n.path))) out += evaluate(n, scopes);
+        break;
+      case "each": {
+        const list = lookup(scopes, n.path);
+        if (!Array.isArray(list)) throw new Error(`{{#each ${n.path}}} needs a list`);
+        list.forEach((item, i) => {
+          const scope = item && typeof item === "object" ? { ...item, "@index": i + 1 } : { this: item, "@index": i + 1 };
+          out += evaluate(n, [scope, ...scopes]);
+        });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+export function render(template, scopes) {
+  return evaluate(parse(template), scopes);
 }
 
 /** Every dotted path of a JSON value, lists as `list[]` with the paths of their first item. */

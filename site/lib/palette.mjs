@@ -70,6 +70,15 @@ export function palette(repoRoot) {
     amber: "#f0cc62",
     yes: "#8fe3b8",
     no: "#ffa3b5",
+    // The reading theme of the documentation: paper tinted by the first colour of the mark, its text, and the deep end of the mark for links.
+    paper: mix(WHITE, first, 0.035),
+    paper2: mix(WHITE, first, 0.075),
+    paperLine: mix(WHITE, first, 0.16),
+    paperText: mix(first, BLACK, 0.62),
+    paperText2: mix(first, WHITE, 0.22),
+    paperAccent: stops[4].color,
+    paperString: "#0f4f32",
+    paperNumber: "#6b3705",
   });
   const css = `:root{${Object.entries(colors).map(([k, v]) => `--${k}:${v}`).join(";")}}`;
 
@@ -78,6 +87,7 @@ export function palette(repoRoot) {
   const pairs = [
     ...surfaces.flatMap((s) => [["text", s, 7], ["text2", s, 4.5], ["accent", s, 4.5], ["glow", s, 4.5], ["amber", s, 7], ["yes", s, 7], ["no", s, 7]]),
     ["dim", "ink0", 4.5], ["dim", "ink1", 4.5], // only the journey, on a band, uses it
+    ...["paper", "paper2"].flatMap((s) => [["paperText", s, 10], ["paperText2", s, 4.5], ["paperAccent", s, 7], ["paperString", s, 7], ["paperNumber", s, 7]]),
     ...["b0", "b1", "b2", "b3", "b4"].map((b) => ["text2", b, 4.5]),
     ...stops.map((_, i) => ["text", `b${i}`, 4.5]),
     ["ink0", "text", 7], // the dark label of the white button
@@ -90,5 +100,5 @@ export function palette(repoRoot) {
   // The mark as inline SVG. Its gradient needs an id of its own for each copy on a page.
   const mark = (id) => svg.replace('id="g"', `id="${id}"`).replace("url(#g)", `url(#${id})`).replace("<svg ", '<svg aria-hidden="true" focusable="false" ');
   const flameSvg = `<svg viewBox="0 0 1024 1024" aria-hidden="true" focusable="false"><path d="${flame}"/></svg>`;
-  return { colors, css, flame, mark, flameSvg, problems };
+  return { colors, css, flame, mark, flameSvg, svg, problems };
 }
