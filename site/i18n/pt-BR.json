@@ -1,0 +1,248 @@
+{
+  "meta": {
+    "title": "Ranzip, um harness para agentes de IA sob o seu controle",
+    "description": "O Ranzip é uma plataforma local para agentes de IA: você decide o que um modelo pode ver e fazer, e quando uma pessoa precisa dizer sim."
+  },
+  "nav": {
+    "skip": "Ir para o conteúdo",
+    "label": "Principal",
+    "journey": "Como funciona",
+    "control": "Controle",
+    "agents": "Agentes",
+    "docs": "Documentação",
+    "install": "Instalar",
+    "language": "Idioma"
+  },
+  "hero": {
+    "eyebrow": "em desenvolvimento inicial",
+    "title": "Agentes que fazem trabalho de verdade, *sob as regras que você define.*",
+    "lead": "O Ranzip é o harness que fica debaixo do modelo. Ele decide o que um agente pode ver e fazer, para e chama uma pessoa quando importa, e guarda o registro de tudo. Seja qual for o modelo que pensa.",
+    "download": "Baixar",
+    "download_for": "Baixar para",
+    "github": "Ver no GitHub",
+    "fine": "Gratuito e de código aberto, licença MIT. Para macOS, Windows e Linux. Roda no seu computador.",
+    "alt": "A tela Work do Ranzip: um plano que diz quem faz o quê e, ao lado, o envelope de dinheiro, tempo e agentes que a pessoa aprovou."
+  },
+  "idea": {
+    "kicker": "A ideia",
+    "title": "Um modelo pode ser poderoso. A força está na *integração, na orquestração e no controle.*",
+    "lead": "O Ranzip é a infraestrutura por baixo disso. Ele não depende de um modelo, e o seu núcleo não sabe qual está atrás dele.",
+    "p1": {
+      "title": "O que ele pode ver",
+      "text": "Toda execução tem permissões explícitas: pastas, sites, ferramentas. O que nunca foi dado, ele não alcança, mesmo que peça, e um comando escondido no resultado de uma ferramenta não libera nada."
+    },
+    "p2": {
+      "title": "O que ele pode fazer",
+      "text": "Cada chamada de ferramenta é conferida com as regras antes de rodar. Dinheiro, tempo, passos e tamanho têm limite, e uma execução que passa de um limite para com um motivo."
+    },
+    "p3": {
+      "title": "Quando uma pessoa diz sim",
+      "text": "Uma chamada que muda alguma coisa espera por você. A sua resposta fica presa àquela chamada exata, vale uma vez e sobrevive a fechar o programa."
+    }
+  },
+  "journey": {
+    "kicker": "De uma frase a um branch entregue",
+    "title": "Você descreve. Um time planeja. *Você aprova uma vez.*",
+    "lead": "Num sistema novo, nenhum código é escrito antes. O time anota o que você pediu, desenha as telas, planeja o trabalho, e você lê tudo antes de qualquer coisa ser construída.",
+    "more": "Leia como o trabalho roda",
+    "s1": {
+      "title": "Ele anota o que você pediu",
+      "text": "O assistente entrevista você, depois um analista escreve os requisitos: quem usa, o que pode fazer, as regras e critérios de aceite numerados. Nada é construído por palpite.",
+      "alt": "A aba de requisitos de um trabalho: usuários e papéis, dados, regras e o requisito R1 com os seus critérios de aceite numerados."
+    },
+    "s2": {
+      "title": "Ele desenha as telas",
+      "text": "Um designer desenha cada tela em HTML e CSS simples, ligada aos requisitos. Você navega por elas numa prévia que não executa script e não alcança nada.",
+      "alt": "A aba de telas: a prévia da página de chamados de um help desk, com a lista de telas logo abaixo."
+    },
+    "s3": {
+      "title": "Arquitetos planejam a construção",
+      "text": "Os arquitetos fecham a API e o modelo de dados e cortam o trabalho em tarefas pequenas, cada uma com um responsável, o que ela espera e como saber que terminou.",
+      "alt": "A aba do plano: quem faz o quê, com as tarefas do engenheiro de software, cada uma com o que espera e quando está pronta."
+    },
+    "s4": {
+      "title": "Uma aprovação, presa ao que você leu",
+      "text": "Você vê o custo, os limites e o envelope do que os agentes podem alcançar. Apertar Start aprova exatamente isso, e nada além.",
+      "alt": "A aba de custo, com o preço do planejamento, os limites da construção, uma caixa para pedir mudança e o botão Start the build."
+    },
+    "s5": {
+      "title": "Ele constrói numa cópia, e nada sai",
+      "text": "O trabalho acontece numa cópia do seu repositório, dentro do sandbox do sistema. Um push, um pull request ou uma mensagem esperam numa caixa de saída até você enviar.",
+      "alt": "O plano com os responsáveis de cada tarefa e um aviso de que o que sai do computador espera pela pessoa."
+    }
+  },
+  "control": {
+    "kicker": "Controle",
+    "title": "Nada é permitido por padrão. *Tudo fica registrado.*",
+    "lead": "Experimente. Este é o cartão de aprovação do app, em miniatura. Mude o valor, aprove e veja o que a aprovação cobre e o que não cobre.",
+    "more": "Leia como as permissões funcionam",
+    "r1": {
+      "title": "Presa à chamada exata",
+      "text": "Uma aprovação fica presa à ferramenta e aos seus argumentos por uma impressão digital. Mude uma letra e ela pergunta de novo."
+    },
+    "r2": {
+      "title": "Vale uma vez",
+      "text": "Uma resposta não pode ser reaproveitada em outra chamada, e um modelo não consegue forjar uma."
+    },
+    "r3": {
+      "title": "Sobrevive a uma queda",
+      "text": "O estado é salvo a cada passo. Uma ferramenta que terminou nunca roda duas vezes, e uma que não pode ser repetida pergunta antes."
+    },
+    "r4": {
+      "title": "Deixa um registro",
+      "text": "Eventos em ordem, que podem ser reproduzidos, com os segredos removidos dos eventos e dos logs."
+    }
+  },
+  "demo": {
+    "tag": "Uma demonstração. Nada é executado.",
+    "title": "Aprovação necessária",
+    "wants": "A execução quer usar `notes.put`. Nada aconteceu ainda.",
+    "key": "chave",
+    "value": "valor",
+    "fingerprint": "Impressão digital desta chamada",
+    "approve": "Aprovar",
+    "refuse": "Recusar",
+    "again": "Usar esta aprovação de novo",
+    "log": "O que aconteceu",
+    "empty": "Nada aconteceu ainda.",
+    "note": "A impressão digital é um SHA-256 de verdade da chamada, calculado no seu navegador.",
+    "approved": "aprovada · chamada {fp} · vale uma vez",
+    "ran": "executou · notes.put · 1 vez",
+    "refused": "recusada · o modelo é avisado e pode ler a sua nota",
+    "reused": "recusada · esta aprovação já foi usada. Ele pergunta de novo.",
+    "changed": "alterada · {old} para {new} · a aprovação era de outra chamada. Ele pergunta de novo."
+  },
+  "agents": {
+    "kicker": "Uma organização de agentes",
+    "title": "Agentes em que você pode *confiar para mudar.*",
+    "lead": "Um agente é um trabalhador reutilizável, com instruções, habilidades, ferramentas, memória própria e uma lista de modelos que ele pode usar. Toda mudança é uma versão, e cada execução registra qual usou.",
+    "chips": "Os agentes prontos",
+    "more": "Leia sobre os agentes",
+    "c1": {
+      "title": "Versões e avaliações",
+      "text": "As avaliações dizem se uma mudança piorou um agente antes de você confiar nela."
+    },
+    "c2": {
+      "title": "Times que ficam dentro dos limites",
+      "text": "Um agente pode pedir ajuda a outros agentes. O que um filho pode gastar e fazer só diminui ao descer na árvore, e uma aprovação pedida lá embaixo chega até você, no topo."
+    },
+    "c3": {
+      "title": "O modelo mais barato que basta",
+      "text": "Cada tarefa recebe um modelo da classe de que precisa, e você vê quanto cada modelo custa e como ele se sai."
+    }
+  },
+  "models": {
+    "kicker": "Qualquer modelo",
+    "title": "O núcleo não sabe qual modelo está *atrás dele.*",
+    "lead": "O laço conversa com um contrato pequeno. Os provedores se encaixam atrás dele, as chaves ficam no chaveiro do seu sistema, e uma rota recua para outra quando um provedor falha. Use o modo só local para manter tudo no seu computador.",
+    "more": "Leia sobre os provedores",
+    "list": "Provedores com suporte",
+    "others": "e qualquer servidor compatível"
+  },
+  "proof": {
+    "kicker": "Qualidade verificada",
+    "title": "Provado, *não só verde.*",
+    "lead": "Uma suíte de testes passando não prova que um sistema funciona. Antes da entrega, o trabalho é cobrado pelo que você aprovou.",
+    "more": "Leia como o trabalho é verificado",
+    "p1": {
+      "title": "Todo critério tem uma prova",
+      "text": "Cada critério de aceite dos requisitos precisa de uma prova antes de o trabalho poder ser entregue."
+    },
+    "p2": {
+      "title": "Toda tela é comparada",
+      "text": "Cada tela que você aprovou é comparada com a que foi construída."
+    },
+    "p3": {
+      "title": "Uma página quebrada para tudo",
+      "text": "O sistema roda dentro do sandbox e é usado num navegador que não alcança mais nada. Uma página que falha impede a entrega."
+    },
+    "p4": {
+      "title": "Um revisor que não escreveu nada disso",
+      "text": "O código é revisado por um agente que não o escreveu."
+    }
+  },
+  "numbers": {
+    "title": "Em números",
+    "releases": "Versões",
+    "guides": "Guias",
+    "agents": "Agentes prontos",
+    "languages": "Idiomas",
+    "systems": "Sistemas",
+    "note": "Contado a partir do repositório quando esta página foi gerada."
+  },
+  "install": {
+    "kicker": "Instalar",
+    "title": "Baixe e *teste numa pasta descartável.*",
+    "lead": "O Ranzip está em desenvolvimento inicial. Seus dados ficam numa pasta do seu computador, e você pode apontar o programa para uma pasta vazia enquanto testa.",
+    "mac": "Abra a imagem de disco e arraste o Ranzip para Aplicativos. Na primeira vez, clique com o botão direito no app, escolha Abrir e confirme uma vez.",
+    "win": "Execute o instalador. Se o SmartScreen disser que o editor é desconhecido, escolha Mais informações e depois Executar assim mesmo.",
+    "linux": "Torne o AppImage executável e rode-o, ou instale o deb ou o rpm.",
+    "unsigned_title": "Estas versões ainda não são assinadas.",
+    "unsigned": "O seu sistema vai avisar na primeira vez que você abrir o Ranzip.",
+    "unsigned_link": "O que fazer com o aviso",
+    "cli_title": "Arquivos da linha de comando e somas de verificação",
+    "cli": "A ferramenta de linha de comando é um download separado para cada sistema. Confira o arquivo com o SHA256SUMS antes de executá-lo.",
+    "status": "É um projeto jovem: espere arestas.",
+    "source": "Compile a partir do código",
+    "notes": "Notas da versão"
+  },
+  "notfound": {
+    "title": "Esta página não existe.",
+    "text": "O endereço pode ter mudado, ou nunca esteve aqui. A documentação e os downloads estão a um clique.",
+    "home": "Ir para a página inicial"
+  },
+  "footer": {
+    "tagline": "Um harness para agentes de IA sob o seu controle.",
+    "license": "Licença MIT",
+    "product": "Produto",
+    "start": "Primeiros passos",
+    "roadmap": "Roteiro",
+    "changelog": "Histórico de mudanças",
+    "project": "Projeto",
+    "releases": "Versões",
+    "issues": "Issues",
+    "security": "Segurança"
+  },
+  "docs": {
+    "sections": {
+      "start": "Começar",
+      "work": "Work",
+      "agents": "Agentes",
+      "control": "Controle",
+      "connect": "Conectar",
+      "reference": "Referência"
+    },
+    "title_a": "{h1} · Documentação do Ranzip",
+    "title_b": "{h1}, guia · Documentação do Ranzip",
+    "title_c": "{h1}: um guia do Ranzip, o harness para agentes de IA",
+    "description_fallback": "Um guia do Ranzip, o harness local para agentes de IA, com os seus limites ditos com franqueza.",
+    "in_english": "Guia em inglês.",
+    "home_title": "Documentação do Ranzip: um guia para cada recurso",
+    "home_description": "Os guias do Ranzip, do primeiro uso às aprovações, agentes, work, provedores e à linha de comando, escritos para quem o usa e para quem o modifica.",
+    "home_h1": "Documentação",
+    "home_lead": "Um guia para cada parte do Ranzip: o que é, como usar no app e na linha de comando, como funciona por dentro e quais são os seus limites.",
+    "breadcrumb": "Trilha de navegação",
+    "browse": "Todos os guias",
+    "nav": "Guias",
+    "toc": "Nesta página",
+    "search": "Buscar nos guias",
+    "search_placeholder": "Buscar nos guias…",
+    "search_hint": "Digite para buscar. Use as setas e Enter para abrir um resultado.",
+    "search_none": "Nenhum guia combina com isso.",
+    "search_loading": "Carregando o índice…",
+    "search_failed": "Não foi possível carregar o índice de busca.",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copy_label": "Copiar o código",
+    "close": "Fechar",
+    "results": "Resultados",
+    "theme_light": "Página clara",
+    "theme_dark": "Página escura",
+    "edit": "Editar esta página no GitHub",
+    "pager": "Guia anterior e próximo",
+    "previous": "Anterior",
+    "next": "Próximo",
+    "notice": "Por enquanto, este guia só existe em inglês. O resto da página está no seu idioma.",
+    "notice_link": "Ler a página em inglês"
+  }
+}

@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSite, cargoVersion } from "./build.mjs";
-import { checkSite } from "./check.mjs";
+import { checkSite, markupProblems } from "./check.mjs";
 import { buildDocs, docsConfig } from "./docs.mjs";
 import { demoFingerprint } from "./demo.mjs";
 import { facts } from "./facts.mjs";
@@ -117,6 +117,43 @@ test("every page declares its charset in the first 1024 bytes and links the icon
   }
   const icon = readFileSync(join(dist, "favicon.svg"), "utf8");
   assert.equal(icon, readFileSync(join(repoRoot, "design/assets/Logos/ranzip-logo.svg"), "utf8"));
+});
+
+test("each language has its landing, in its own language, pointing at the others", () => {
+  const roots = { en: "index.html", "pt-BR": "pt-br/index.html", es: "es/index.html", "zh-CN": "zh-cn/index.html" };
+  for (const [code, file] of Object.entries(roots)) {
+    const html = readFileSync(join(dist, file), "utf8");
+    const lang = code === "en" ? "en" : code;
+    assert.match(html, new RegExp(`<html[^>]*lang="${lang}"`), code);
+    for (const hl of ["en", "pt-BR", "es", "zh-CN", "x-default"]) assert.ok(html.includes(`hreflang="${hl}"`), `${code} lists ${hl}`);
+    assert.equal((html.match(/<h1\b/g) || []).length, 1, `${code}: one h1`);
+  }
+  assert.ok(readFileSync(join(dist, "pt-br/index.html"), "utf8").includes("Agentes que fazem trabalho de verdade"));
+  assert.ok(readFileSync(join(dist, "zh-cn/index.html"), "utf8").includes("智能体做真正的工作"));
+  const pt = readFileSync(join(dist, "pt-br/index.html"), "utf8");
+  assert.ok(pt.includes('href="../es/"') && pt.includes('href="../zh-cn/"') && pt.includes('href="../"'), "the switcher reaches every language with relative links");
+});
+
+test("a guide in another language is the English guide, says so, and leaves the indexing to the English page", () => {
+  const pt = readFileSync(join(dist, "pt-br/docs/work/index.html"), "utf8");
+  const en = readFileSync(join(dist, "docs/work/index.html"), "utf8");
+  assert.ok(pt.includes('<link rel="canonical" href="https://ranzip.com/docs/work/">'));
+  assert.ok(pt.includes("Ler a página em inglês") && pt.includes('<article lang="en"'));
+  assert.ok(!pt.includes('<link rel="alternate"'), "no alternate links between guides that are the same text");
+  assert.ok(pt.includes("Documentação do Ranzip"));
+  const sitemap = readFileSync(join(dist, "sitemap.xml"), "utf8");
+  assert.ok(!sitemap.includes("/pt-br/docs/") && !sitemap.includes("/zh-cn/docs/"), "translated guides are not in the sitemap");
+  assert.ok(sitemap.includes("https://ranzip.com/pt-br/</loc>") && sitemap.includes("https://ranzip.com/zh-cn/</loc>"));
+  assert.ok(en.includes('<link rel="canonical" href="https://ranzip.com/docs/work/">'));
+});
+
+test("a translation that drops a slot, a code span or an emphasis, or is empty, is caught", () => {
+  const en = { a: "Use `x` and {fp} for *this*", b: { c: "plain" } };
+  assert.deepEqual(markupProblems(en, { a: "Usa `x` y {fp} para *esto*", b: { c: "simple" } }), []);
+  assert.equal(markupProblems(en, { a: "Usa x y {fp} para *esto*", b: { c: "simple" } }).length, 1);
+  assert.equal(markupProblems(en, { a: "Usa `x` y {np} para *esto*", b: { c: "simple" } }).length, 1);
+  assert.equal(markupProblems(en, { a: "Usa `x` y {fp} para esto", b: { c: "simple" } }).length, 1);
+  assert.equal(markupProblems(en, { a: "Usa `x` y {fp} para *esto*", b: { c: " " } }).length, 1);
 });
 
 test("the stylesheet and the script stay small", () => {
