@@ -62,7 +62,8 @@ export function checkSite({ dist, site, strings, pages }) {
     for (const id of new Set(ids.filter((v, i) => ids.indexOf(v) !== i))) at(`duplicate id ${id}`);
     for (const a of html.match(/<a\b[^>]*>/g) || []) if (!/\shref="/.test(a)) at(`an <a> has no href: ${a}`);
     if (/\sstyle="/.test(html)) at("inline style attributes are not allowed");
-    const stripped = html.replace(/<script[\s\S]*?<\/script>/g, "");
+    // Braces may be shown in code, as the guides do for the templates of workflows.
+    const stripped = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<pre\b[\s\S]*?<\/pre>/g, "").replace(/<code\b[\s\S]*?<\/code>/g, "");
     if (/\{\{|\}\}/.test(stripped)) at("an unresolved placeholder is left");
     for (const m of html.matchAll(/<a\b[^>]*\shref="[^"]*"[^>]*>/g)) if (/target="_blank"/.test(m[0]) && !/rel="[^"]*noopener/.test(m[0])) at(`a link opens a new tab without rel="noopener": ${m[0].slice(0, 80)}`);
     for (const ld of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
@@ -118,7 +119,7 @@ export function checkSite({ dist, site, strings, pages }) {
     const path = loc.replace(site.url + "/", "");
     if (!byPath.has(path)) fail(`sitemap lists ${loc}, which was not built`);
   }
-  for (const p of pages) if (!p.noindex && !seen.has(`${site.url}/${p.path}`)) fail(`sitemap does not list ${site.url}/${p.path}`);
+  for (const p of pages) if (p.sitemap !== false && !seen.has(`${site.url}/${p.path}`)) fail(`sitemap does not list ${site.url}/${p.path}`);
 
   return problems;
 }

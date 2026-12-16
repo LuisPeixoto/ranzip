@@ -173,13 +173,18 @@ export async function buildSite({ root, repoRoot, dist, palette, facts, docs, ex
         ogAlt,
         css: asset("styles.css"),
         js: asset("main.js"),
+        icon: palette ? `<link rel="icon" href="${prefix}favicon.svg" type="image/svg+xml">` : "",
         font: { inter: assets["fonts/inter.woff2"] ?? "", serif: assets["fonts/instrument-serif-italic.woff2"] ?? "" },
         ...own,
       },
     };
   }
 
-  const context = { root, repoRoot, dist, site, strings, asset, assets, loadTemplate, pageScope, canonical, render, minifyHtml, escapeHtml, lastModified: (files) => lastModified(repoRoot, files) };
+  const context = {
+    root, repoRoot, dist, site, strings, asset, assets, loadTemplate, pageScope, canonical, render, minifyHtml, escapeHtml, problems,
+    imageSize: (path) => webpSize(readFileSync(join(dist, path))),
+    lastModified: (files) => lastModified(repoRoot, files),
+  };
 
   const pages = [];
   const write = (path, html) => {
@@ -215,6 +220,7 @@ export async function buildSite({ root, repoRoot, dist, palette, facts, docs, ex
     const scope = pageScope(l, "", [], {});
     scope.page.root = "/";
     scope.page.home = "/";
+    scope.page.icon = scope.page.icon && '<link rel="icon" href="/favicon.svg" type="image/svg+xml">';
     scope.links = linksFor("/");
     scope.img = picturesFor("/");
     scope.switcher = site.locales.map((o) => ({ label: o.label, href: `/${o.path}`, hreflang: o.hreflang, lang: o.lang, current: o.code === l.code ? ' aria-current="true"' : "" }));
@@ -232,9 +238,13 @@ export async function buildSite({ root, repoRoot, dist, palette, facts, docs, ex
   writeFileSync(
     join(dist, "sitemap.xml"),
     `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${pages
+      .filter((p) => p.sitemap !== false)
       .map((p) => `<url><loc>${canonical(p.path)}</loc><lastmod>${p.lastmod}</lastmod>${alternatesXml(p.alternates)}</url>`)
       .join("")}</urlset>\n`,
   );
+
+  // The mark of the logo is the icon of every tab.
+  if (palette) writeFileSync(join(dist, "favicon.svg"), palette.svg);
 
   // Static files (CNAME, robots.txt, the manifest, icons, .nojekyll) are copied as they are.
   if (existsSync(join(root, "static"))) cpSync(join(root, "static"), dist, { recursive: true });

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { buildSite } from "./lib/build.mjs";
 import { checkSite } from "./lib/check.mjs";
+import { buildDocs, docsConfig } from "./lib/docs.mjs";
 import { facts } from "./lib/facts.mjs";
 import { palette } from "./lib/palette.mjs";
 
@@ -17,7 +18,7 @@ const repoRoot = join(root, "..");
 const dist = join(root, "dist");
 
 const site = JSON.parse(readFileSync(join(root, "site.json"), "utf8"));
-const built = await buildSite({ root, repoRoot, dist, palette: palette(repoRoot), facts: facts(repoRoot, site), docs: undefined });
+const built = await buildSite({ root, repoRoot, dist, palette: palette(repoRoot), facts: facts(repoRoot, site), docs: docsConfig(root, repoRoot).slugs, extra: buildDocs });
 console.log(`Built ${built.pages.length} pages into ${relative(process.cwd(), dist) || "."}`);
 
 if (process.argv.includes("--check")) {
