@@ -5,6 +5,8 @@
 
 <p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
+<p align="center"><a href="https://ranzip.com/zh-cn/"><strong>ranzip.com</strong></a></p>
+
 <p align="center"><strong>AI 的控制框架。</strong> 无论由哪个模型来思考，都让任务在明确的权限、人工审批、限额、<br/>
 检查点和完整记录之下运行。</p>
 

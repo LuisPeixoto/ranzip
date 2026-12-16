@@ -4,6 +4,8 @@
 
 <p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
+<p align="center"><a href="https://ranzip.com"><strong>ranzip.com</strong></a></p>
+
 <p align="center"><strong>A harness for AI.</strong> Run activities with explicit permissions, human approval, limits,<br/>
 checkpoints and a complete record, whichever model does the thinking.</p>
 
@@ -263,6 +265,7 @@ cargo run -p ranzip-runtime --example embed
 | [Testing](docs/testing.md) | How each required case is proven, and the benchmarks, fuzzing, coverage and end-to-end tests |
 | [Engineering guidelines](docs/engineering-guidelines.md) | The rules every change follows, and where Ranzip enforces them |
 | [Distribution](docs/distribution.md) | Installers, signing, releases |
+| [Website](docs/website.md) | The site at ranzip.com: how it is built, checked and published, and its domain |
 | [Troubleshooting](docs/troubleshooting.md) | Symptom, cause, fix |
 | [Roadmap](docs/roadmap.md) | What is done, and the twenty phases |
 

@@ -5,6 +5,8 @@
 
 <p align="center">English · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
+<p align="center"><a href="https://ranzip.com/es/"><strong>ranzip.com</strong></a></p>
+
 <p align="center"><strong>Un arnés para la IA.</strong> Ejecuta actividades con permisos explícitos, aprobación humana, límites,<br/>
 puntos de control y un registro completo, sin importar qué modelo haga el trabajo de pensar.</p>
 
