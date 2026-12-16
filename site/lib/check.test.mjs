@@ -1,10 +1,12 @@
 // The check has to be able to fail: each test builds a small site, breaks one thing on purpose and expects the check to say so.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { dirname } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { buildSite } from "./build.mjs";
 import { checkSite } from "./check.mjs";
 
@@ -32,6 +34,11 @@ async function fixture(o = {}) {
   writeFileSync(join(root, "404.html"), "<!doctype html><title>x</title><h1>x</h1>");
   writeFileSync(join(root, "assets", "styles.css"), "a{color:red}");
   writeFileSync(join(root, "assets", "main.js"), "var a = 1;");
+  if (o.pictures) {
+    mkdirSync(join(root, "assets", "img"), { recursive: true });
+    const real = join(dirname(fileURLToPath(import.meta.url)), "../assets/img");
+    for (const w of [800, 1600]) copyFileSync(join(real, `work-plan-${w}.webp`), join(root, "assets", "img", `shot-${w}.webp`));
+  }
   writeFileSync(join(root, "static", "CNAME"), o.cname ?? "example.test\n");
   writeFileSync(join(root, "static", "robots.txt"), o.robots ?? "Sitemap: https://example.test/sitemap.xml\n");
   writeFileSync(join(root, "static", ".nojekyll"), "");
@@ -105,4 +112,14 @@ test("a placeholder left in the text fails, and a name the strings lack stops th
   const left = { meta: { title: TITLE, description: DESCRIPTION }, hero: "Hello {{oops}}" };
   const problems = checkSite(await fixture({ locales: [{ code: "en", path: "", lang: "en", hreflang: "en", label: "English", og: "en_US" }], strings: { en: left } }));
   assert.ok(problems.some((p) => /an unresolved placeholder is left/.test(p)), problems.join("\n"));
+});
+
+test("a picture offered at two widths reaches each page with relative links and its real size", async () => {
+  const body = '<img src="{{img.shot.src}}" srcset="{{img.shot.srcset}}" width="{{img.shot.width}}" height="{{img.shot.height}}" alt="A shot">';
+  const f = await fixture({ template: page(body), pictures: true });
+  assert.deepEqual(checkSite(f), []);
+  const home = f.pages[0].html;
+  const sub = f.pages[1].html;
+  assert.match(home, /<img src="\.\/assets\/img\/shot-1600\.[0-9a-f]{10}\.webp" srcset="\.\/assets\/img\/shot-800\.[0-9a-f]{10}\.webp 800w, \.\/assets\/img\/shot-1600\.[0-9a-f]{10}\.webp 1600w" width="1600" height="1000"/);
+  assert.match(sub, /<img src="\.\.\/assets\/img\/shot-1600\./);
 });
