@@ -498,6 +498,12 @@ The guide is [architects and the plan](planning.md); the decisions are [ADR-0111
 
 The [audit](audits/phase-26-architects.md) records the real runs on a free model, what they and the reviews found, what was fixed, and what was not fixed or verified.
 
+## Guided interface · not yet released
+
+Making the app usable without knowing its vocabulary ([ADR-0113](adr/0113-a-guided-interface.md)): a Home screen to start from · New task in
+numbered steps · settings chosen rather than typed, saved as you go · clearer AI models and integrations screens · one Activity entry for the
+inbox, work and runs. Still to come: the same treatment for workflows, projects, agents, teams, memory and documents.
+
 ## Phase 27 — Command Center · v0.27.0
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
