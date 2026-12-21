@@ -4,7 +4,7 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { theme } from "../../stores/theme.svelte.ts";
   import { MODE_LABEL } from "../../theme.ts";
-  import { BrandMark, Icon, IconButton, Kbd } from "../../ui/index.ts";
+  import { Icon, IconButton, Kbd } from "../../ui/index.ts";
 
   // On macOS the window controls sit on top of this bar (titleBarStyle Overlay), so leave room for them.
   const isMac =
@@ -17,10 +17,6 @@
   data-tauri-drag-region
   class="glass relative z-30 flex h-13 shrink-0 items-center gap-3 border-b pr-3 {isMac ? 'pl-[84px]' : 'pl-4'}"
 >
-  <div data-tauri-drag-region class="flex items-center gap-2.5">
-    <BrandMark wordmark />
-    {#if store.info?.version}<span class="mono rounded-full border border-line bg-panel px-2 text-xs text-muted">{store.info.version}</span>{/if}
-  </div>
   <div data-tauri-drag-region class="flex h-full flex-1 items-center justify-center">
     <button
       type="button"

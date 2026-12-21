@@ -33,7 +33,7 @@
   style:grid-template-columns="repeat({options.length}, minmax(0, 1fr))"
 >
   <span
-    class="pointer-events-none absolute top-0.75 bottom-0.75 left-0.75 rounded-md bg-panel shadow-raised transition-transform duration-200 ease-out"
+    class="pointer-events-none absolute top-0.75 bottom-0.75 left-0.75 rounded-md bg-panel transition-transform duration-200 ease-out"
     style:width="calc((100% - 1.5px * 4) / {options.length})"
     style:transform="translateX({index * 100}%)"
     aria-hidden="true"

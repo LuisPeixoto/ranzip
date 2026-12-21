@@ -216,7 +216,7 @@ Where the app deliberately differs from `design/screens`, and why. Each line is 
 |---|---|---|
 | Settings, Memory | The controls under the page header are the kit's underline tabs, not the design's segmented control | The screens already use the kit's `Tabs`; swapping the control changes how they read and is a design decision of its own (finding F10 of the [Phase 17 audit](audits/phase-17-interface.md)) |
 | Sidebar | Command Center and Marketplace are not listed | Their phases are not shipped; a link would lead nowhere |
-| Toolbar, sidebar | No account avatar, no daily budget beside "Spend today" | No accounts or budget setting yet ([roadmap](roadmap.md#across-phases), Command Center) |
+| Toolbar, sidebar | No account avatar, no daily budget | No accounts or budget setting yet ([roadmap](roadmap.md#across-phases), Command Center) |
 | Run | "This run" lists the model, who started it and the cost, not the grants, what asks first and the limits | The run record does not return its grants and limits yet; the roadmap lists them |
 | Run | The work tree is the kit's TreeView (state, steps, time, cost bar), not a four-column table | Same facts; TreeView adds folding and keyboard navigation |
 | Documents | A *Watch* / *Stop watching* button sits beside *Sync* on each folder, and the Add-folder dialog has a *Keep it up to date* switch | The design shows the *Watching* badge only; a person has to be able to turn it on for a folder that was added before, and off |
@@ -246,7 +246,6 @@ Where the app deliberately differs from `design/screens`, and why. Each line is 
 | Workforce | A manager's card shows its on-time rate, a worker that waits shows how many, otherwise the eval score or the on-time rate; *Waiting for people* says "N approvals · M reviews", not "N for you" | The only person is you, so "for you" would say nothing; what is shown is what is measured |
 | Workforce, worker | Only *Spend this week* has a sparkline and a change; the other tiles have none. One switch turns on both the Monday plan and the Friday report | Ranzip records spend by day, not tasks or on-time rate; the schedule is one setting for a manager |
 | Workforce, kit | Radii and text sizes are the nearest step of the token scale (cards 12 px, figures 11.5 px), and the dial's tiles are 8 px | The design lint accepts tokens and scale steps only |
-| Sidebar | The foot says "N workers busy" before "waiting for you", and has no daily budget | A daily budget arrives with the Command Center (Phase 27) |
 | Inbox | A second section, *From your workforce*, lists plans and reports, proposals and calls that ran without asking, apart from what waits for a decision | The design system has no Inbox for notices; they are information, not asks, so they do not count in the bell |
 
 ### Contrast in the design system itself

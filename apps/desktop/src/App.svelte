@@ -28,6 +28,7 @@
   import Providers from "./lib/components/Providers.svelte";
   import DesignSystem from "./lib/views/DesignSystem.svelte";
   import RunView from "./lib/components/RunView.svelte";
+  import ActivityTabs from "./lib/components/shell/ActivityTabs.svelte";
   import Sidebar from "./lib/components/shell/Sidebar.svelte";
   import Toolbar from "./lib/components/shell/Toolbar.svelte";
   import { type Command, CommandPalette, Toasts } from "./lib/ui/index.ts";
@@ -211,7 +212,7 @@
       hint: server.state.replaceAll("_", " "),
       run: () => { store.showIntegrations("connected"); void integrations.open(server.name); },
     })),
-    { id: "providers", label: tr("app.providersKeys"), group: tr("app.goTo"), icon: "key", keywords: tr("app.modelsApiSettings"), run: () => store.showProviders() },
+    { id: "providers", label: tr("app.providersKeys"), group: tr("app.goTo"), icon: "cpu", keywords: tr("app.modelsApiSettings"), run: () => store.showProviders() },
     { id: "theme", label: tr("app.changeTheme"), group: tr("app.actions"), icon: "sun", hint: tr("app.lightDarkSystem"), keywords: tr("app.darkLightAppearance"), run: () => theme.cycle() },
     ...(import.meta.env.DEV ? [{ id: "design", label: tr("app.designSystem"), group: tr("app.goTo"), icon: "layers", run: () => store.showDesign() }] : []),
     ...store.runs.slice(0, 12).map((run) => ({
@@ -257,7 +258,9 @@
   <Toolbar />
   <div class="flex min-h-0 flex-1">
     <Sidebar />
-    <main class="page-wash min-w-0 flex-1 overflow-hidden bg-bg">
+    <main class="page-wash flex min-w-0 flex-1 flex-col overflow-hidden bg-bg">
+      {#if store.view === "inbox" || store.view === "work" || (store.view === "runs" && !store.selectedId)}<ActivityTabs />{/if}
+      <div class="min-h-0 flex-1">
       {#if store.info?.error}
         <div class="mx-auto max-w-xl p-10" role="alert">
           <h2 class="text-2xl font-semibold text-err">{tr("app.ranzipCouldNotStart")}</h2>
@@ -297,6 +300,7 @@
       {:else}
         <RunsPage />
       {/if}
+      </div>
     </main>
   </div>
 </div>

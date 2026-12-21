@@ -16,7 +16,7 @@ runtime itself holds no memory logic.
 | **Past work** (operational) | A short record of every run that ended: request, tools, approvals, outcome | Automatic | The few records most like the task, as untrusted data |
 
 Each run can switch memory off in parts: `--no-conversation`, `--no-memory` (facts and past work) and `--no-knowledge` on the
-command line, three switches in the desktop's New run form.
+command line, three switches in the desktop's New task form.
 
 ## Scopes
 
@@ -74,7 +74,7 @@ agent may use. The `demo` model cannot learn.
 
 Whether something is saved at once is decided by the program, not by the model:
 
-- Only a run **you asked for** saves anything at once: the chat and *New run* in the app, or the command line typed in a
+- Only a run **you asked for** saves anything at once: the chat and *New task* in the app, or the command line typed in a
   terminal. Runs from a script, the API, MCP, a workflow or a schedule leave everything waiting.
 - A run that attached a file, used a tool, recalled a document or past work, had a fenced or quoted block in your message, or
   follows such a run in its conversation, **read outside content**. Then a memory is saved only when it quotes your message and

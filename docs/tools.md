@@ -122,7 +122,7 @@ This is confinement of **paths**, not a code sandbox. The file tools run no code
 
 The git tools use your installed git on the repository whose top folder is the workspace ([ADR-0054](adr/0054-git-tool.md)).
 Grant them with `--allow-git BRANCH[:write]` (look, and with `:write` branch and commit) and `--allow-git-push REMOTE/BRANCH`,
-or with the same words as agent access (`git:feat/*:write`, `git-push:origin/feat/*`); in the app, *New run › Workspace
+or with the same words as agent access (`git:feat/*:write`, `git-push:origin/feat/*`); in the app, *New task › Workspace
 folder*. Files also need `--allow-read` and `--allow-write`.
 
 ```bash

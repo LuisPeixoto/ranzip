@@ -9,7 +9,7 @@ and hard limits. The design is in ADR [0022](adr/0022-wasm-sandbox.md).
 | Runtime | QuickJS, built into Ranzip (about 1.5 MB) | CPython 3.12 for WASI, downloaded once (about 26 MB) and checked against a fixed SHA-256 |
 | Ready | always | after `ranzip sandbox install python`, or **Install Python** in Integrations › Connections |
 
-Grant it with `--allow-code javascript` or `--allow-code python` (or the chips in the New run form).
+Grant it with `--allow-code javascript` or `--allow-code python` (or the chips in the New task form).
 
 ## Limits
 

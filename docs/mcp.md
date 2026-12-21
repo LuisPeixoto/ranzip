@@ -28,7 +28,7 @@ server is added off, and nothing it offers is used before you approve it.
    this way can do anything you can do.
 3. **Review its tools.** Ranzip starts the server, reads its tools and shows each description. A tool is not offered to
    any run until you approve it (`ranzip mcp review <name>`, or the drawer on the Integrations screen).
-4. **Grant it to a run.** `--allow 'mcp.<server>.*'` on the command line, or the server's chip in the New run form. A run
+4. **Grant it to a run.** `--allow 'mcp.<server>.*'` on the command line, or the server's chip in the New task form. A run
    sees only the servers it was granted.
 
 Tool ids are `mcp.<server>.<tool>`; the server name is the one you chose.
