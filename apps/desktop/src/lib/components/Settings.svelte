@@ -14,7 +14,7 @@
   import AssistantSettings from "./settings/AssistantSettings.svelte";
   import LongConversations from "./settings/LongConversations.svelte";
   import Permissions from "./settings/Permissions.svelte";
-  import { BrandMark, Button, Callout, Card, Field, Input, KeyValue, Page, PageHeader, Segmented, Select, Tabs, ToggleRow } from "../ui/index.ts";
+  import { BrandMark, Button, Callout, Card, ChoiceCards, Field, Icon, Input, KeyValue, Page, PageHeader, Select, Tabs, ToggleRow } from "../ui/index.ts";
 
   let tab = $state("general");
   const tabs = [
@@ -56,6 +56,18 @@
       address = h.address;
     });
   });
+  // This computer only is a choice with a port; anything else is an address a person writes.
+  const local = $derived(/^127\.0\.0\.1:\d+$/.test(address));
+  const port = $derived(local ? address.slice("127.0.0.1:".length) : "7788");
+  const ports = $derived([...new Set(["7788", "8080", "8788", "9000", port])]);
+  async function copyDataFolder() {
+    try {
+      await navigator.clipboard.writeText(store.info?.data_dir ?? "");
+      toast.ok(t("settings.pathCopied"));
+    } catch {
+      toast.err(t("settings.otherTools.notCopied"));
+    }
+  }
   const changed = $derived(host !== null && (webhooks !== host.webhooks || address.trim() !== host.address));
 
   async function saveWebhooks() {
@@ -91,7 +103,11 @@
 </script>
 
 <Page class="flex flex-col gap-5">
-  <PageHeader title={t("common.settings")} subtitle={t("settings.howRanzipLooksAnd")} glow tight />
+  <PageHeader title={t("common.settings")} subtitle={t("settings.howRanzipLooksAnd")} glow tight>
+    {#snippet actions()}
+      {#if tab !== "permissions"}<span class="inline-flex items-center gap-1.5 text-sm text-muted"><Icon name="check" size={14} />{t("settings.savedAsYouChoose")}</span>{/if}
+    {/snippet}
+  </PageHeader>
 
   <div class="flex items-start gap-6">
   <nav class="sticky top-0 hidden w-53 shrink-0 flex-col gap-0.5 @page-wide:flex" aria-label={t("common.settings")}>
@@ -114,7 +130,7 @@
   <Tabs {tabs} bind:value={tab} label={t("common.settings")} class="mb-5 @page-wide:hidden" />
 
   {#if tab === "general"}
-    <div class="card-columns">
+    <div class="flex max-w-3xl flex-col gap-4">
     <div id="settings-data" tabindex="-1">
     <Card title={t("settings.data")} icon="database">
       <KeyValue
@@ -124,6 +140,7 @@
         ]}
       />
       <p class="mt-3 text-sm text-muted">{t("settings.runsMemoryAgentsAnd")}</p>
+      <div class="mt-3"><Button size="sm" icon="copy" onclick={() => void copyDataFolder()}>{t("settings.copyPath")}</Button></div>
     </Card>
     </div>
     <div id="settings-assistant" tabindex="-1"><AssistantSettings /></div>
@@ -137,10 +154,34 @@
       <p class="mb-3 text-base text-muted"><Rich id="settings.aWorkflowCanStart">{#snippet command()}<code class="mono">ranzip serve</code>{/snippet}</Rich></p>
       <ToggleRow label={t("settings.receiveWebhooks")} description={webhooks ? t("settings.ranzipListensForRequests") : t("settings.nothingListens")} bind:checked={webhooks} />
       {#if webhooks}
-        <div class="mt-3 max-w-sm">
-          <Field label={t("common.address")} hint={t("settings.127001")}>
-            {#snippet children(f)}<Input id={f.id} mono bind:value={address} placeholder="127.0.0.1:7788" />{/snippet}
-          </Field>
+        <div class="mt-3 flex flex-wrap items-end gap-3">
+          <div class="min-w-56">
+            <Field label={t("settings.whoMayCall")} hint={t("settings.whoMayCallHint")}>
+              {#snippet children(f)}
+                <Select id={f.id} value={local ? "local" : "other"} onchange={(e) => (address = e.currentTarget.value === "local" ? `127.0.0.1:${port}` : "")}>
+                  <option value="local">{t("settings.onlyThisComputer")}</option>
+                  <option value="other">{t("settings.anotherAddress")}</option>
+                </Select>
+              {/snippet}
+            </Field>
+          </div>
+          {#if local}
+            <div class="w-32">
+              <Field label={t("settings.port")}>
+                {#snippet children(f)}
+                  <Select id={f.id} value={port} onchange={(e) => (address = `127.0.0.1:${e.currentTarget.value}`)}>
+                    {#each ports as p (p)}<option value={p}>{p}</option>{/each}
+                  </Select>
+                {/snippet}
+              </Field>
+            </div>
+          {:else}
+            <div class="min-w-56 flex-1">
+              <Field label={t("common.address")} hint={t("settings.127001")}>
+                {#snippet children(f)}<Input id={f.id} mono bind:value={address} placeholder="127.0.0.1:7788" />{/snippet}
+              </Field>
+            </div>
+          {/if}
         </div>
       {/if}
       {#if host && !host.running}<div class="mt-3"><Callout tone="warn" title={t("settings.theWorkflowHostIs")}>{t("settings.schedulesAndWebhooksAre")}</Callout></div>{/if}
@@ -154,24 +195,10 @@
   {:else if tab === "permissions"}
     <Permissions />
   {:else if tab === "appearance"}
-    <div class="card-columns">
-    <Card title={t("settings.language")} icon="globe">
-      <p class="mb-3 text-base text-muted">{t("settings.languageHint")}</p>
-      <div class="max-w-sm">
-        <Field label={t("settings.language")}>
-          {#snippet children(f)}
-            <Select id={f.id} value={language} onchange={(e) => void useLanguage(e.currentTarget.value as Preference)}>
-              <option value="system">{t("settings.languageSystem", { name: LANGUAGE_NAMES[systemLanguage()] })}</option>
-              {#each available() as code (code)}<option value={code} lang={code}>{LANGUAGE_NAMES[code]}</option>{/each}
-            </Select>
-          {/snippet}
-        </Field>
-      </div>
-      {#if onMac}<p class="mt-2 text-xs text-muted">{t("settings.languageMacNote")}</p>{/if}
-    </Card>
+    <div class="flex max-w-3xl flex-col gap-4">
     <Card title={t("settings.theme")} icon="sun">
       <p class="mb-3 text-base text-muted">{t("settings.lightIsTheDefault")}</p>
-      <Segmented
+      <ChoiceCards
         label={t("settings.theme")}
         bind:value={mode}
         options={[
@@ -180,6 +207,19 @@
           { value: "system", label: MODE_LABEL.system, icon: "monitor" },
         ]}
       />
+    </Card>
+    <Card title={t("settings.language")} icon="globe">
+      <p class="mb-3 text-base text-muted">{t("settings.languageHint")}</p>
+      <ChoiceCards
+        label={t("settings.language")}
+        value={language}
+        onchange={(v) => void useLanguage(v as Preference)}
+        options={[
+          { value: "system", label: t("settings.languageSystem", { name: LANGUAGE_NAMES[systemLanguage()] }) },
+          ...available().map((code) => ({ value: code, label: LANGUAGE_NAMES[code], lang: code })),
+        ]}
+      />
+      {#if onMac}<p class="mt-2 text-xs text-muted">{t("settings.languageMacNote")}</p>{/if}
     </Card>
     </div>
   {:else}

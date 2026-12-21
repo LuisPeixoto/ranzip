@@ -7,6 +7,7 @@ class AppSettingsStore {
   /** What is saved, or `null` until it was read. */
   value = $state<AppSettings | null>(null);
   error = $state<unknown>(null);
+  #queue: Promise<unknown> = Promise.resolve();
 
   async load(): Promise<void> {
     try {
@@ -19,9 +20,14 @@ class AppSettingsStore {
 
   /** Save a change made to a copy of what is saved. Throws what the backend refused. */
   async save(change: (settings: AppSettings) => AppSettings): Promise<AppSettings> {
-    const current = this.value ?? (await appSettings());
-    this.value = await appSettingsSet(change(structuredClone($state.snapshot(current)) as AppSettings));
-    return this.value;
+    // One after the other: a choice made while the last one is being written starts from what that one wrote.
+    const next = this.#queue.then(async () => {
+      const current = this.value ?? (await appSettings());
+      this.value = await appSettingsSet(change(structuredClone($state.snapshot(current)) as AppSettings));
+      return this.value;
+    });
+    this.#queue = next.catch(() => undefined);
+    return next;
   }
 }
 
