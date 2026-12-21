@@ -16,6 +16,9 @@ project follows [Semantic Versioning](https://semver.org).
 - **Servers at a glance.** A card shows the state, a switch, how many tools may be used and the one next step (sign in, choose tools, open or refresh).
   For a tool that only reads, *Ask first* or *Don't ask* is a visible choice, and a tool that changes things says it always asks. *Connections* is now
   *Services and accounts*.
+- **New task in steps.** What to do, who does it, what it may use and the model with its limits are numbered; tools are switched by group (with *Read
+  only* and *Recommended*), the model is a card, cost, time and steps are pills and steppers, the folder is chosen with the system dialog, and the
+  summary says what will ask for approval next to the start button. *Start run* is now **Start task**.
 - **A clearer shell** ([ADR-0113](docs/adr/0113-a-guided-interface.md)). *New run* is now **New task**; the Inbox, Work and the runs are tabs of **Activity**; *Providers* is **AI models**; the sidebar is grouped as Automate, AI team and Connect, with the mark and version at its foot instead of the spend box; buttons and the logo lost their shadows.
 - **The READMEs present the product.** In all four languages: a hero, the journey, the approval card and a closing band drawn from the logo, the fonts and the sentences of the website, with a short motion that rests when reduced motion is asked for; the idea, how it works and control up front, the highlights in five groups, every screenshot by area, the downloads of the latest release, and all 23 crates in the layout. `node site/readme-art.mjs --check` verifies the pictures ([the website guide](docs/website.md#the-art-of-the-readme)).
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fmt, t as tr } from "../i18n/index.ts";
+  import { type Key, fmt, t as tr } from "../i18n/index.ts";
   import { parseNumber } from "../numbers.ts";
   import Rich from "../i18n/Rich.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -18,7 +18,9 @@
   import { store } from "../stores/runs.svelte.ts";
   import { ago, duration, shorten } from "../format.ts";
   import { destination, grantSummary, providerName } from "../newRun.ts";
-  import { Avatar, Badge, BrandLogo, Button, Callout, Card, Checkbox, Chip, Field, Icon, Input, Kbd, KeyValue, Modal, Page, PageHeader, Segmented, Select, Switch, Textarea } from "../ui/index.ts";
+  import { type PickKind, modelPicks } from "../choices.ts";
+  import { toolGroups } from "../toolGroups.ts";
+  import { Avatar, Badge, BrandLogo, Button, Callout, Card, Checkbox, Chip, ChipChoice, ChoiceCards, Field, Icon, Input, Kbd, KeyValue, Modal, NumberStepper, Page, PageHeader, Segmented, Select, Switch, Textarea } from "../ui/index.ts";
   import StatusBadge from "./StatusBadge.svelte";
 
   const examples = [
@@ -46,7 +48,7 @@
   });
   let allowRead = $state("*");
   let allowWrite = $state("");
-  // "" means: whatever the default is (shown in the first option).
+  // "" means: whatever the default is (shown in the first card).
   let model = $state("");
   // Run as an agent: it brings its own instructions, tools and access, and this form can only narrow them.
   // One choice: nothing, an agent, or a team (`team:slug`), which runs its lead with the members to ask.
@@ -144,6 +146,51 @@
   // File and git tools need a folder and grants of their own, so they start off.
   const isOn = (id: string) => overrides[id] ?? !(id.startsWith("workspace.") || id.startsWith("git."));
 
+  const groups = $derived(toolGroups(builtinTools));
+  let opened = $state<Record<string, boolean>>({});
+  const setGroup = (tools: { id: string }[], on: boolean) => tools.forEach((t) => (overrides[t.id] = on));
+  // "Recommended" is what the form starts with: everything that needs no folder of its own.
+  const preset = $derived.by(() => {
+    if (builtinTools.every((t) => overrides[t.id] === undefined || overrides[t.id] === !(t.id.startsWith("workspace.") || t.id.startsWith("git.")))) return "recommended";
+    return builtinTools.every((t) => isOn(t.id) === t.annotations.read_only) ? "read" : "custom";
+  });
+  function choosePreset(next: string) {
+    if (next === "recommended") overrides = {};
+    else if (next === "read") overrides = Object.fromEntries(builtinTools.map((t) => [t.id, t.annotations.read_only]));
+  }
+
+  // The model: the default, the few worth naming, or any other from the list.
+  const PICK: Record<PickKind, { label: Key; icon: string }> = {
+    free: { label: "pickers.model.free", icon: "sparkles" },
+    cheap: { label: "pickers.model.cheap", icon: "activity" },
+    capable: { label: "pickers.model.capable", icon: "bot" },
+    local: { label: "pickers.model.local", icon: "monitor" },
+  };
+  const picks = $derived(modelPicks(store.models?.models ?? []));
+  const listedModel = $derived(model === "" || model === "demo" || picks.some((p) => p.model.reference === model));
+
+  // Limits: pills for the usual amounts, a stepper for the rest. Zero on a stepper means no limit of its own.
+  const BUDGETS = [0.1, 0.5, 1, 5];
+  const budgetChoices = $derived(
+    [...new Set([...BUDGETS, ...(num(budget) ? [num(budget)!] : [])])]
+      .sort((a, b) => a - b)
+      .map((n) => ({ value: String(n), label: fmt.usd2(n * 1_000_000) })),
+  );
+  // Access to the folder, in words; patterns are for who wants them.
+  let readChoice = $state<"all" | "some">("all");
+  let writeChoice = $state<"none" | "all" | "some">("none");
+  function chooseRead(next: string) {
+    readChoice = next as typeof readChoice;
+    allowRead = next === "all" ? "*" : "";
+  }
+  function chooseWrite(next: string) {
+    writeChoice = next as typeof writeChoice;
+    allowWrite = next === "all" ? "*" : "";
+  }
+  let moreReach = $state(false);
+  const stepTools = $derived(agents.cards.length || workflowChoices.length ? 3 : 2);
+  const stepModel = $derived(agentSlug ? stepTools : stepTools + 1);
+
   const how = (t: { requires_approval: boolean; annotations: { read_only: boolean } }) =>
     t.requires_approval ? tr("newRun.asksFirst") : t.annotations.read_only ? "read-only" : tr("newRun.changesThings");
   const howTone = (t: { requires_approval: boolean; annotations: { read_only: boolean } }) =>
@@ -181,6 +228,7 @@
       : builtinTools.filter((t) => isOn(t.id)),
   );
   const grants = $derived(grantSummary(grantedTools));
+  const asking = $derived(grantedTools.filter((t) => t.requires_approval));
   const recent = $derived(
     store.runs.filter((r) => (team ? r.agent?.team === team.team.slug : agentSlug ? r.agent?.slug === agentSlug : false)).slice(0, 3),
   );
@@ -281,10 +329,31 @@
 
     <div class="grid items-start gap-5 @page-wide:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)]">
       <div class="min-w-0 space-y-5">
+        <Card title={tr("newRun.whatShouldItDo")} step={1}>
+          <div class="relative">
+            <Textarea id="prompt" rows={5} bind:value={prompt} maxlength={20000} placeholder={tr("newRun.forExampleWhatIs")} aria-label={tr("newRun.whatShouldItDo")} />
+            {#if mode !== "workflow"}<AtMenu field={promptField} bind:value={prompt} workspace={workspace.trim() || undefined} onchoose={(path) => void attached.add([path])} />{/if}
+            {#if attached.dropping && mode !== "workflow"}
+              <div class="pointer-events-none absolute inset-0 grid place-items-center rounded-lg border-2 border-dashed border-accent-ink bg-accent-soft text-base font-medium text-accent-ink" role="status">
+                <span class="inline-flex items-center gap-2"><Icon name="paperclip" size={16} />{tr("attach.dropFilesToAttach")}</span>
+              </div>
+            {/if}
+          </div>
+          {#if mode !== "workflow"}<p class="mt-1.5 text-xs text-muted">{tr("newRun.plainWordsAttachDocuments")}</p>{/if}
+          <div class="mt-3 flex flex-wrap gap-2">
+            {#each examples as example}<Chip onclick={() => (prompt = example)}>{example}</Chip>{/each}
+          </div>
+          {#if mode !== "workflow"}
+            <div class="mt-4">
+              <AttachedList files={attached.files} onremove={(path) => attached.remove(path)} onattach={() => void attached.choose()} />
+            </div>
+          {/if}
+        </Card>
+
         {#if agents.cards.length || workflowChoices.length}
+          <Card title={tr("newRun.whoDoesIt")} step={2}>
           <section aria-label={tr("newRun.runAs")} class="space-y-3">
             <div class="flex flex-wrap items-center gap-3">
-              <span class="text-sm font-medium">{tr("newRun.runAs")}</span>
               <Segmented
                 label={tr("newRun.runAs")}
                 bind:value={() => mode, setMode}
@@ -343,56 +412,50 @@
               <p class="text-sm text-muted">{tr("newRun.itKeepsItsInstructions")}</p>
             {/if}
           </section>
-        {/if}
-
-        <Card title={tr("newRun.whatShouldItDo")} icon="sparkles">
-          <div class="relative">
-            <Textarea id="prompt" rows={5} bind:value={prompt} maxlength={20000} placeholder={tr("newRun.forExampleWhatIs")} aria-label={tr("newRun.whatShouldItDo")} />
-            {#if mode !== "workflow"}<AtMenu field={promptField} bind:value={prompt} workspace={workspace.trim() || undefined} onchoose={(path) => void attached.add([path])} />{/if}
-            {#if attached.dropping && mode !== "workflow"}
-              <div class="pointer-events-none absolute inset-0 grid place-items-center rounded-lg border-2 border-dashed border-accent-ink bg-accent-soft text-base font-medium text-accent-ink" role="status">
-                <span class="inline-flex items-center gap-2"><Icon name="paperclip" size={16} />{tr("attach.dropFilesToAttach")}</span>
-              </div>
-            {/if}
-          </div>
-          {#if mode !== "workflow"}<p class="mt-1.5 text-xs text-muted">{tr("newRun.plainWordsAttachDocuments")}</p>{/if}
-          <div class="mt-3 flex flex-wrap gap-2">
-            {#each examples as example}<Chip onclick={() => (prompt = example)}>{example}</Chip>{/each}
-          </div>
-          {#if mode !== "workflow"}
-            <div class="mt-4">
-              <AttachedList files={attached.files} onremove={(path) => attached.remove(path)} onattach={() => void attached.choose()} />
-            </div>
-          {/if}
-        </Card>
-
-        {#if mode !== "workflow"}
-          <Card title={tr("newRun.limits")} icon="gauge">
-            <p class="mb-3 text-sm text-muted">{agentSlug ? tr("newRun.limitsOnlyNarrow") : tr("newRun.limitsStopTheRun")}</p>
-            <div class="grid gap-4 sm:grid-cols-3">
-              <Field label={tr("newRun.budget")} hint={tr("newRun.dollarsEmptyForNone")} error={budgetOk ? null : tr("newRun.anAmountAboveZero")}>
-                {#snippet children(f)}<Input id={f.id} inputmode="decimal" icon="dollar" bind:value={budget} invalid={!budgetOk} placeholder="0.60" />{/snippet}
-              </Field>
-              <Field label={tr("newRun.time")} hint={tr("newRun.minutesOfWork")} error={minutesOk ? null : tr("newRun.oneToMinutes")}>
-                {#snippet children(f)}<Input id={f.id} inputmode="numeric" icon="clock" bind:value={minutes} invalid={!minutesOk} placeholder="5" />{/snippet}
-              </Field>
-              <Field label={tr("newRun.steps")} hint={tr("newRun.modelStepsAtMost")} error={stepsOk ? null : tr("newRun.oneToSteps")}>
-                {#snippet children(f)}<Input id={f.id} inputmode="numeric" icon="list" bind:value={steps} invalid={!stepsOk} placeholder="12" />{/snippet}
-              </Field>
-            </div>
           </Card>
         {/if}
 
         {#if !agentSlug}
-          <Card title={tr("newRun.whatItMayUse")} icon="wrench">
-            <p class="mb-3 text-sm text-muted"><Rich id="newRun.anythingMarked">{#snippet mark()}<span class="font-semibold text-fg">{tr("newRun.asksMark")}</span>{/snippet}</Rich></p>
-            <div class="flex flex-wrap gap-2">
-              {#each builtinTools as tool (tool.id)}
-                <Chip selected={isOn(tool.id)} onclick={() => (overrides[tool.id] = !isOn(tool.id))}>
-                  <span class="mono">{tool.id}</span>{#if tool.requires_approval}<span class="ml-1.5 font-semibold text-muted">{tr("newRun.asksMark")}</span>{/if}
-                </Chip>
-              {/each}
+          <Card title={tr("newRun.whatItMayUse")} step={stepTools} padding="none">
+            <div class="flex flex-wrap items-center gap-3 border-b border-line-soft px-4 py-3">
+              <p class="min-w-0 flex-1 basis-56 text-sm text-muted"><Rich id="newRun.anythingMarked">{#snippet mark()}<span class="font-semibold text-fg">{tr("newRun.asksMark")}</span>{/snippet}</Rich></p>
+              <ChipChoice
+                label={tr("newRun.presets")}
+                value={preset}
+                onchange={choosePreset}
+                options={[
+                  { value: "read", label: tr("allowance.preset.read") },
+                  { value: "recommended", label: tr("allowance.preset.recommended") },
+                  { value: "custom", label: tr("newRun.custom") },
+                ]}
+              />
             </div>
+            <ul class="divide-y divide-line-soft">
+              {#each groups as g (g.group.id)}
+                {@const on = g.tools.filter((t) => isOn(t.id)).length}
+                <li>
+                  <div class="flex items-center gap-3 px-4 py-3">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink"><Icon name={g.group.icon} size={16} /></span>
+                    <button type="button" class="min-w-0 flex-1 text-left" aria-expanded={!!opened[g.group.id]} onclick={() => (opened[g.group.id] = !opened[g.group.id])}>
+                      <span class="block text-base font-semibold">{tr(g.group.label)}</span>
+                      <span class="tnum block text-sm text-muted">{tr("newRun.toolsOn", { on, count: g.tools.length })}</span>
+                    </button>
+                    <Switch checked={on > 0} aria-label={tr(g.group.label)} onchange={(e) => setGroup(g.tools, e.currentTarget.checked)} />
+                  </div>
+                  {#if opened[g.group.id]}
+                    <ul class="bg-panel-2 px-4 py-2">
+                      {#each g.tools as tool (tool.id)}
+                        <li class="flex items-center gap-3 py-1.5">
+                          <Switch checked={isOn(tool.id)} aria-label={tool.id} onchange={(e) => (overrides[tool.id] = e.currentTarget.checked)} />
+                          <span class="mono min-w-0 flex-1 truncate text-sm">{tool.id}</span>
+                          <Badge tone={howTone(tool)}>{how(tool)}</Badge>
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
           </Card>
 
           <Card title={tr("newRun.serversAndServices")} icon="plug">
@@ -441,6 +504,9 @@
                   {integrations.sandbox?.python ? tr("newRun.runPython") : tr("newRun.runPythonInstallFirst")}
                 </Chip>
               </div>
+              <Button size="sm" variant="ghost" icon={moreReach ? "chevron-down" : "plus"} aria-expanded={moreReach} onclick={() => (moreReach = !moreReach)}>{tr("newRun.moreReach")}</Button>
+              {#if moreReach}
+                <div class="mt-3">
               <div class="grid gap-3 sm:grid-cols-2">
                 <Field label={tr("newRun.webHosts")} hint={tr("newRun.commaSeparatedForExample")}>
                   {#snippet children(f)}<Input id={f.id} mono bind:value={hosts} placeholder="none" />{/snippet}
@@ -455,24 +521,34 @@
                   {#snippet children(f)}<Input id={f.id} mono bind:value={chat} placeholder="none" />{/snippet}
                 </Field>
               </div>
+                </div>
+              {/if}
             {/if}
           </Card>
 
           <Card title={tr("newRun.workspaceFolder")} icon="folder">
             <p class="mb-3 text-sm text-muted">{tr("newRun.theFileToolsAre")}</p>
-            <div class="flex gap-2">
-              <Input class="min-w-0 flex-1" mono bind:value={workspace} placeholder={tr("common.noFolderChosen")} aria-label={tr("newRun.workspaceFolder")} />
-              <Button icon="folder" onclick={pickWorkspace}>{tr("common.choose")}</Button>
+            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line-strong px-3 py-2.5">
+              <Icon name="folder" size={16} class="text-accent-ink" />
+              <span class="mono min-w-0 flex-1 basis-48 text-sm break-all">{workspace || tr("common.noFolderChosen")}</span>
+              {#if workspace}<Button size="sm" variant="ghost" icon="x" onclick={() => (workspace = "")}>{tr("common.remove")}</Button>{/if}
+              <Button size="sm" icon="folder" onclick={pickWorkspace}>{tr("common.choose")}</Button>
             </div>
             {#if pickError}<p class="mt-2 text-sm text-err" role="alert">{pickError}</p>{/if}
             {#if workspace}
-              <div class="mt-4 grid grid-cols-2 gap-3">
-                <Field label={tr("newRun.mayReadPatterns")}>
-                  {#snippet children(f)}<Input id={f.id} mono bind:value={allowRead} placeholder={tr("newRun.orDocs")} />{/snippet}
-                </Field>
-                <Field label={tr("newRun.mayWritePatterns")}>
-                  {#snippet children(f)}<Input id={f.id} mono bind:value={allowWrite} placeholder={tr("newRun.noneOrOut")} />{/snippet}
-                </Field>
+              <div class="mt-4 space-y-3">
+                <div>
+                  <p class="mb-1.5 text-sm font-medium">{tr("newRun.mayReadPatterns")}</p>
+                  <ChipChoice label={tr("newRun.mayReadPatterns")} value={readChoice} onchange={chooseRead} options={[{ value: "all", label: tr("newRun.allOfTheFolder") }, { value: "some", label: tr("newRun.somePatterns") }]} />
+                  {#if readChoice === "some"}<Input class="mt-2 max-w-md" mono bind:value={allowRead} aria-label={tr("newRun.mayReadPatterns")} placeholder={tr("newRun.orDocs")} />{/if}
+                </div>
+                <div>
+                  <p class="mb-1.5 text-sm font-medium">{tr("newRun.mayWritePatterns")}</p>
+                  <ChipChoice label={tr("newRun.mayWritePatterns")} value={writeChoice} onchange={chooseWrite} options={[{ value: "none", label: tr("newRun.nothing") }, { value: "all", label: tr("newRun.allOfTheFolder") }, { value: "some", label: tr("newRun.somePatterns") }]} />
+                  {#if writeChoice === "some"}<Input class="mt-2 max-w-md" mono bind:value={allowWrite} aria-label={tr("newRun.mayWritePatterns")} placeholder={tr("newRun.noneOrOut")} />{/if}
+                </div>
+              </div>
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
                 <Field label={tr("newRun.gitBranches")} hint={tr("newRun.gitBranchesHint")}>
                   {#snippet children(f)}<Input id={f.id} mono bind:value={gitBranches} placeholder="none" />{/snippet}
                 </Field>
@@ -484,20 +560,45 @@
           </Card>
         {/if}
 
-        <Card title={tr("newRun.modelAndMemory")} icon="cpu">
-          <Field label={tr("newRun.whichModelAnswers")}>
-            {#snippet children(f)}
-              <Select id={f.id} bind:value={model}>
-                <option value="">{agentDetail ? tr("newRun.agentDefault") : tr("newRun.default")} ({agentDetail ? agentDetail.version.spec.models.default : defaultName})</option>
-                <option value="demo">{tr("newRun.demoBuiltInNo")}</option>
-                {#each store.models?.routes ?? [] as r}<option value={"route:" + r}>{tr("newRun.routeOption", { name: r })}</option>{/each}
-                {#each store.models?.aliases ?? [] as a}<option value={a}>{tr("newRun.aliasOption", { name: a })}</option>{/each}
-                {#each store.models?.models ?? [] as m (m.reference)}
-                  <option value={m.reference}>{[m.reference, m.local ? tr("newRun.onThisComputer") : null].filter(Boolean).join(" · ")}</option>
-                {/each}
-              </Select>
-            {/snippet}
-          </Field>
+        <Card title={tr("newRun.modelAndLimits")} step={stepModel}>
+          <p class="mb-2 text-base font-medium">{tr("newRun.whichModelAnswers")}</p>
+          <ChoiceCards
+            label={tr("newRun.whichModelAnswers")}
+            bind:value={model}
+            options={[
+              { value: "", label: agentDetail ? tr("newRun.agentDefault") : tr("newRun.default"), description: agentDetail ? agentDetail.version.spec.models.default : defaultName, icon: "sparkles" },
+              ...picks.map((p) => ({ value: p.model.reference, label: tr(PICK[p.kind].label), description: p.model.name, icon: PICK[p.kind].icon })),
+              { value: "demo", label: tr("newRun.demoBuiltInNo"), icon: "terminal" },
+            ]}
+          />
+          <div class="mt-2.5 max-w-sm">
+            <Select aria-label={tr("pickers.model.other")} value={listedModel ? "-" : model} onchange={(e) => (model = e.currentTarget.value)}>
+              <option value="-" disabled>{tr("pickers.model.other")}</option>
+              {#each store.models?.routes ?? [] as r (r)}<option value={"route:" + r}>{tr("newRun.routeOption", { name: r })}</option>{/each}
+              {#each store.models?.aliases ?? [] as a (a)}<option value={a}>{tr("newRun.aliasOption", { name: a })}</option>{/each}
+              {#each store.models?.models ?? [] as m (m.reference)}
+                <option value={m.reference}>{[m.reference, m.local ? tr("newRun.onThisComputer") : null].filter(Boolean).join(" · ")}</option>
+              {/each}
+            </Select>
+          </div>
+          {#if mode !== "workflow"}
+            <div class="mt-4 border-t border-line-soft pt-4">
+              <h4 class="text-base font-semibold">{tr("newRun.limits")}</h4>
+              <p class="mb-3 text-sm text-muted">{agentSlug ? tr("newRun.limitsOnlyNarrow") : tr("newRun.limitsStopTheRun")}</p>
+              <p class="mb-1.5 text-sm font-medium">{tr("newRun.budget")}</p>
+              <ChipChoice label={tr("newRun.budget")} value={num(budget) === null ? "none" : String(num(budget))} onchange={(v) => (budget = v === "none" ? "" : v)} options={[{ value: "none", label: tr("pickers.noLimit") }, ...budgetChoices]} />
+              <div class="mt-4 flex flex-wrap gap-6">
+                <div>
+                  <p class="mb-1.5 text-sm font-medium">{tr("newRun.time")}</p>
+                  <NumberStepper label={tr("newRun.minutesOfWork")} min={0} max={1440} step={1} format={(n) => (n === 0 ? tr("newRun.standard") : tr("newRun.minutesShort", { count: n }))} bind:value={() => num(minutes) ?? 0, (n) => (minutes = n === 0 ? "" : String(n))} />
+                </div>
+                <div>
+                  <p class="mb-1.5 text-sm font-medium">{tr("newRun.steps")}</p>
+                  <NumberStepper label={tr("newRun.modelStepsAtMost")} min={0} max={1000} step={1} format={(n) => (n === 0 ? tr("newRun.standard") : fmt.number(n))} bind:value={() => num(steps) ?? 0, (n) => (steps = n === 0 ? "" : String(n))} />
+                </div>
+              </div>
+            </div>
+          {/if}
           <div class="mt-3">
             {#if where.kind === "cloud"}
               <Callout tone="info" icon="cloud">{tr("newRun.receivesTheConversationOf", { provider: providerName(where.provider) })}</Callout>
@@ -530,11 +631,6 @@
 
         {#if store.error}<Callout tone="err">{store.error}</Callout>{/if}
 
-        <div class="sticky bottom-0 z-20 -mx-6 flex items-center justify-end gap-3 border-t border-line bg-bg/90 px-6 py-3 backdrop-blur">
-          <span class="flex items-center gap-1.5 text-xs text-muted"><Kbd>{shortcut}</Kbd> {tr("newRun.toStart")}</span>
-          {#if agentSlug && prompt.trim()}<Button type="button" variant="ghost" size="lg" icon="workflow" onclick={() => { workflowName = shorten(prompt.trim(), 40); savingAs = true; }}>{tr("newRun.saveAsWorkflow")}</Button>{/if}
-          <Button variant="primary" size="lg" icon="play" type="submit" loading={store.busy} disabled={!prompt.trim() || !limitsOk || (mode === "workflow" && !picked)}>{mode === "workflow" ? tr("newRun.runWorkflow") : tr("newRun.startRun")}</Button>
-        </div>
       </div>
 
       <aside class="space-y-5 lg:sticky lg:top-0" aria-label={tr("newRun.beforeYouStart")}>
@@ -554,6 +650,18 @@
           {#if expectedBasis}<p class="mt-2 text-xs text-faint">{expectedBasis} {tr("newRun.itIsAGuess")}</p>{/if}
           <p class="mt-3 text-xs text-muted">{tr("newRun.anythingThatChangesSomething")}</p>
         </Card>
+        {#if asking.length}
+          <Card title={tr("newRun.willAsk")} icon="shield">
+            <ul class="space-y-1.5">
+              {#each asking as t (t.id)}<li class="flex items-center gap-2 text-sm"><Icon name="check" size={13} class="text-warn" /><span class="mono">{t.id}</span></li>{/each}
+            </ul>
+          </Card>
+        {/if}
+        <div class="flex flex-col gap-2">
+          <Button variant="primary" size="lg" icon="play" type="submit" class="w-full justify-center" loading={store.busy} disabled={!prompt.trim() || !limitsOk || (mode === "workflow" && !picked)}>{mode === "workflow" ? tr("newRun.runWorkflow") : tr("newRun.startRun")}</Button>
+          {#if agentSlug && prompt.trim()}<Button type="button" variant="ghost" icon="workflow" class="w-full justify-center" onclick={() => { workflowName = shorten(prompt.trim(), 40); savingAs = true; }}>{tr("newRun.saveAsWorkflow")}</Button>{/if}
+          <p class="flex items-center justify-center gap-1.5 text-xs text-muted"><Kbd>{shortcut}</Kbd> {tr("newRun.toStart")}</p>
+        </div>
         {#if recent.length}
           <Card title={team ? tr("newRun.recentWithThisTeam") : tr("newRun.recentWithThisAgent")} icon="history" padding="none">
             <ul class="divide-y divide-line-soft">
