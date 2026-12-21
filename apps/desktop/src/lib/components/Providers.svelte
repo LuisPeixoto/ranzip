@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { fmt, t } from "../i18n/index.ts";
+  import { type Key, fmt, t } from "../i18n/index.ts";
   import { keyLabel, keyTone } from "../format.ts";
+  import { type PickKind, modelPicks } from "../choices.ts";
   import Embeddings from "./Embeddings.svelte";
   import { store } from "../stores/runs.svelte.ts";
   import { onMount } from "svelte";
@@ -17,13 +18,18 @@
 
   // The typed key lives only in this field until it is sent to the keychain, then it is cleared.
   let drafts = $state<Record<string, string>>({});
+  // The key field shows when there is no key, or when a person asks to change the saved one.
+  let changing = $state<string | null>(null);
   let removing = $state<string | null>(null);
   let confirmOpen = $state(false);
 
   async function save(name: string) {
     const key = drafts[name] ?? "";
     if (!key.trim()) return;
-    if (await store.saveKey(name, key)) drafts[name] = "";
+    if (await store.saveKey(name, key)) {
+      drafts[name] = "";
+      changing = null;
+    }
   }
 
   function askRemove(name: string) {
@@ -106,7 +112,18 @@
       await setModelEnabled(provider, m.id, !m.enabled);
       m.enabled = !m.enabled;
     });
-  const price = (p: number | null) => (p === null ? "—" : fmt.price(p));
+  // Only what the data says: a highlight is for the models the program can use now.
+  const picks = $derived(modelPicks(store.models?.models ?? []));
+  const HIGHLIGHT: Record<PickKind, Key> = { free: "pickers.model.free", cheap: "pickers.model.cheap", capable: "pickers.model.capable", local: "pickers.model.local" };
+  const known = (reference: string) => store.models?.models.find((m) => m.reference === reference);
+  const unpriced = $derived(!current?.local && providerModels.some((m) => m.input_price === null || m.output_price === null));
+  const groups = $derived(
+    [
+      { label: t("providers.inTheCloud"), rows: store.providers.filter((p) => !p.local) },
+      { label: t("pickers.model.local"), rows: store.providers.filter((p) => p.local) },
+    ].filter((g) => g.rows.length > 0),
+  );
+  const modelCount = (provider: string) => (store.models?.models ?? []).filter((m) => m.reference.startsWith(`${provider}/`)).length;
   const usedBy = (reference: string) => agents.cards.filter((c) => c.default_model === reference).length;
   const contextText = (tokens: number) => (tokens >= 1_000_000 ? `${tokens / 1_000_000}M` : `${Math.round(tokens / 1000)}k`);
 </script>
@@ -129,18 +146,21 @@
 
   <div class="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
     <ul class="space-y-2" aria-label={t("providers.providers")}>
-      {#each store.providers as p (p.name)}
-        {@const on = current?.name === p.name}
-        <li>
-          <button type="button" aria-pressed={on} onclick={() => (picked = p.name)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
-            <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-muted"><Icon name={p.local ? "laptop" : "cloud"} size={15} /></span>
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-md font-semibold">{providerName(p.name)}</span>
-              <span class="mono block truncate text-xs text-muted" title={p.url}>{p.url.replace(/^https?:\/\//, "")}</span>
-            </span>
-            <Badge tone={keyTone(p.key)} dot>{keyLabel(p.key)}</Badge>
-          </button>
-        </li>
+      {#each groups as group (group.label)}
+        <li class="px-1 pt-1 text-2xs font-semibold tracking-wider text-faint uppercase">{group.label}</li>
+        {#each group.rows as p (p.name)}
+          {@const on = current?.name === p.name}
+          <li>
+            <button type="button" aria-pressed={on} onclick={() => (picked = p.name)} class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition duration-150 {on ? 'border-accent-ink/50 bg-accent-soft' : 'border-line bg-panel hover:border-line-strong'}">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-muted"><Icon name={p.local ? "laptop" : "cloud"} size={16} /></span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-md font-semibold">{providerName(p.name)}</span>
+                <span class="block truncate text-xs text-muted" title={p.url}>{t("providers.modelCount", { count: modelCount(p.name) })}</span>
+              </span>
+              <Badge tone={keyTone(p.key)} dot>{keyLabel(p.key)}</Badge>
+            </button>
+          </li>
+        {/each}
       {/each}
     </ul>
 
@@ -160,10 +180,22 @@
           {/snippet}
           <p class="selectable mono truncate text-sm text-muted" title={p.url}>{p.kind} · {p.url}</p>
           {#if p.key_note}<p class="mt-1 text-sm text-err">{p.key_note}</p>{/if}
-          <div class="mt-4">
-            <p class="mb-1.5 text-sm font-medium">{t("providers.apiKey")}</p>
-            {#if p.key !== "not_needed" || !p.local}
-              <div class="flex flex-wrap items-center gap-2">
+          <div class="mt-4 border-t border-line-soft pt-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="min-w-0 flex-1 basis-56">
+                <p class="text-base font-medium">{t("providers.apiKey")}</p>
+                <p class="flex items-center gap-1.5 text-sm text-muted">
+                  {#if p.key === "not_needed" && p.local}{t("providers.noKeyNeededStart")}{:else}<Icon name="lock" size={12} />{t("providers.storedInTheSystem")}{/if}
+                </p>
+              </div>
+              {#if p.key === "present"}
+                <Badge tone="ok" dot>{keyLabel(p.key)}</Badge>
+                <Button size="sm" icon="key" onclick={() => (changing = changing === p.name ? null : p.name)}>{t("providers.changeKey")}</Button>
+                <Button size="sm" variant="danger" icon="trash" disabled={store.busy} onclick={() => askRemove(p.name)}>{t("providers.removeKey")}</Button>
+              {/if}
+            </div>
+            {#if (p.key !== "not_needed" || !p.local) && (p.key !== "present" || changing === p.name)}
+              <div class="mt-2.5 flex flex-wrap items-center gap-2">
                 <Input
                   class="min-w-0 flex-1"
                   type="password"
@@ -177,11 +209,7 @@
                   onkeydown={(e) => e.key === "Enter" && save(p.name)}
                 />
                 <Button variant="primary" icon="check" disabled={store.busy || !(drafts[p.name] ?? "").trim()} onclick={() => save(p.name)}>{t("providers.saveKey")}</Button>
-                {#if p.key === "present"}<Button variant="danger" icon="trash" disabled={store.busy} onclick={() => askRemove(p.name)}>{t("providers.removeKey")}</Button>{/if}
               </div>
-              <p class="mt-2 flex items-center gap-1.5 text-xs text-muted"><Icon name="lock" size={12} />{t("providers.storedInTheSystem")}</p>
-            {:else}
-              <p class="text-sm text-muted">{t("providers.noKeyNeededStart")}</p>
             {/if}
           </div>
         </Card>
@@ -200,8 +228,7 @@
                   <tr class="border-b border-line-soft bg-panel-2 text-2xs font-semibold tracking-wider text-faint uppercase">
                     <th scope="col" class="px-4 py-2">{t("common.model")}</th>
                     <th scope="col" class="px-3 py-2">{t("providers.context")}</th>
-                    <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.inPerMillion")}</th>
-                    <th scope="col" class="px-3 py-2 text-right whitespace-nowrap">{t("connect.outPerMillion")}</th>
+                    <th scope="col" class="px-3 py-2 text-right">{t("providers.pricePerMillion")}</th>
                     <th scope="col" class="hidden px-3 py-2 @4xl:table-cell">{t("connect.variants")}</th>
                     <th scope="col" class="hidden px-4 py-2 whitespace-nowrap @4xl:table-cell">{t("providers.usedBy")}</th>
                     <th scope="col" class="px-4 py-2">{t("connect.modelOn")}</th>
@@ -210,9 +237,18 @@
                 <tbody class="divide-y divide-line-soft">
                   {#each providerModels as m (m.id)}
                     {@const users = usedBy(`${p.name}/${m.id}`)}
+                    {@const info = known(`${p.name}/${m.id}`)}
+                    {@const pick = picks.find((x) => x.model.reference === `${p.name}/${m.id}`)}
                     <tr class={m.enabled ? "" : "opacity-60"}>
                       <td class="px-4 py-2.5">
-                        <span class="mono text-sm font-medium break-all">{m.id}</span>
+                        <span class="block text-base font-semibold break-words">{m.name || m.id}</span>
+                        <span class="mono block text-xs break-all text-muted">{m.id}</span>
+                        {#if pick || info?.vision}
+                          <span class="mt-1 flex flex-wrap gap-1">
+                            {#if pick}<Badge tone={pick.kind === "free" ? "ok" : "accent"}>{t(HIGHLIGHT[pick.kind])}</Badge>{/if}
+                            {#if info?.vision}<Badge tone="muted">{t("providers.readsImages")}</Badge>{/if}
+                          </span>
+                        {/if}
                         {#if m.variants.length || users}
                           <span class="mt-1 flex flex-wrap items-center gap-1 @4xl:hidden">
                             {@render variants(m.variants)}
@@ -221,8 +257,11 @@
                         {/if}
                       </td>
                       <td class="mono tnum px-3 py-2.5 text-sm text-muted">{contextText(m.context_window)}</td>
-                      <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.input_price)}</td>
-                      <td class="tnum px-3 py-2.5 text-right text-sm text-muted">{p.local ? t("connect.free") : price(m.output_price)}</td>
+                      <td class="tnum px-3 py-2.5 text-right text-sm whitespace-nowrap">
+                        {#if p.local}<Badge tone="ok">{t("pickers.model.noCost")}</Badge>
+                        {:else if m.input_price === null || m.output_price === null}<Badge tone="warn">{t("pickers.model.priceUnknown")}</Badge>
+                        {:else}{fmt.price(m.input_price)} · {fmt.price(m.output_price)}{/if}
+                      </td>
                       <td class="hidden px-3 py-2.5 text-sm @4xl:table-cell">
                         <span class="flex flex-wrap gap-1">{#if m.variants.length}{@render variants(m.variants)}{:else}<span class="text-muted">—</span>{/if}</span>
                       </td>
@@ -233,6 +272,7 @@
                 </tbody>
               </table>
             </div>
+            {#if unpriced}<p class="flex items-center gap-2 border-t border-line-soft bg-panel-2 px-4 py-2.5 text-sm text-muted"><Icon name="shield" size={13} class="text-warn" />{t("providers.unpricedRefused")}</p>{/if}
           {/if}
         </Card>
 
