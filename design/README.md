@@ -44,6 +44,7 @@ Tokens marked **v3** in their usage note were added for workflows, projects, the
 ## Space, shape and depth
 
 - A 4px grid: `space-1` 4 inside chips, `space-2` 8 between controls, `space-3` 12 for row padding, `space-4` 16 for card padding and gaps between cards, `space-6` 24 for the page gutter, `space-8` 32 between sections.
+- Buttons, segmented controls and the logo tile are flat: no drop shadow or glow. Depth is for cards, menus, dialogs and toasts.
 - Radius by role: `radius-lg` 8 for buttons, fields and the logo tile; `radius-xl` 12 for callouts, menus, workflow nodes and task cards; `radius-2xl` 16 for cards and dialogs; `radius-full` for chips, badges and dots.
 - Depth in three steps, each a contact shadow and an ambient one: `sh-1` rows and secondary buttons, `sh-2` cards that float and nodes, `sh-3` sheets and dialogs. `sh-card` is the resting card, `sh-pop` the toast, `sh-raised` adds light on the top edge of raised tiles.
 - Focus: a 2px `accent` outline offset 2px on every interactive element; fields add the soft `ring`.
@@ -64,7 +65,7 @@ Tokens marked **v3** in their usage note were added for workflows, projects, the
 
 ## Layout
 
-- The shell: a glass toolbar with the mark, the ⌘K search and the theme control; a `panel-2` sidebar grouped by Work (Runs, Workflows, Projects), Organisation (Agents, Teams, Workforce), Connect (Providers, Integrations, Memory, Documents) and Operate (Command Center, Marketplace, Settings); and the page on `bg` with a faint `page-wash` at the top.
+- The shell: a glass toolbar with the ⌘K search, the approvals bell and the theme control; a `panel-2` sidebar with **New task**, then Activity and Assistant, Automate (Workflows, Projects), AI team (Agents, Teams, Workforce), Connect (AI models, Integrations, Memory, Documents) and Settings, and the mark with the version at its foot; and the page on `bg` with a faint `page-wash` at the top.
 - Pages open with a PageHeader (title, one-sentence subtitle, at most one primary action), then content in Cards on a 16px gap.
 - Lists of things use List; one thing beside its list opens in a Drawer; a question that blocks uses a Modal.
 - Every screen takes the width of its window (see the Page component): grids add columns, and canvases and empty states take what is left. Only running text keeps near 62 characters.
