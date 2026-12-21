@@ -97,6 +97,25 @@ node site/brand.mjs     # needs Chrome; set RANZIP_CHROME to its path if it is n
 It writes `site/static/og/<language>.png` (1200 by 630) and the icons: the favicon, the one of Apple devices and the two of the
 manifest. Draw them again when the headline of a language, the logo or the fonts change.
 
+## The art of the README
+
+The four READMEs open with pictures drawn in the identity of the site: a hero, the journey from a sentence to a delivered branch,
+the approval card and a closing band, one set per language, plus six small icons. They are SVG files in `docs/readme/`, committed,
+so reading the README needs nothing:
+
+```bash
+node site/readme-art.mjs           # draw; needs Chrome (RANZIP_CHROME) and Python with fonttools and brotli (RANZIP_PYTHON)
+node site/readme-art.mjs --check   # verify what is committed; needs neither
+```
+
+The colours come from the logo through the same palette as the site, and every sentence from `site/i18n/<language>.json`, so
+the pictures and the site cannot say different things. Chrome breaks the sentences into lines with the real fonts; the fonts are
+cut down to the characters used and embedded, because a picture in a README can load nothing. Three of them move when the
+page opens (lines rise, a line is drawn, the log of an approval fills in) with the curve of the site, and each shows its finished
+state at once when the reader asks for reduced motion. `--check` fails when a picture is missing, left over,
+heavier than 140 kB, points outside itself, moves without honouring reduced motion, was drawn from other sentences or colours than
+today's, or is not shown by its README. Redraw when the headline, the sentences of the journey or the demo, the logo or the fonts change.
+
 ## The screenshots
 
 The screenshots on the landing page and in the guides are of the real app, not drawings. The ones on the landing page were

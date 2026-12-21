@@ -5,6 +5,10 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- **The READMEs present the product.** In all four languages: a hero, the journey, the approval card and a closing band drawn from the logo, the fonts and the sentences of the website, with a short motion that rests when reduced motion is asked for; the idea, how it works and control up front, the highlights in five groups, every screenshot by area, the downloads of the latest release, and all 23 crates in the layout. `node site/readme-art.mjs --check` verifies the pictures ([the website guide](docs/website.md#the-art-of-the-readme)).
+
 ### Added
 
 - **A website at [ranzip.com](https://ranzip.com)**, published with GitHub Pages ([the guide](docs/website.md)): a landing page in English, Português (Brasil), Español and 简体中文, with the colours of the logo, a journey from a sentence to a delivered branch with screenshots of the real app, and a demonstration of an approval that computes a real fingerprint in the browser. The 39 guides are pages of the site, with a table of contents, search, a light reading theme and links that stay on the site; the guides stay in English on every language, with a notice ([#198](https://github.com/LuisPeixoto/ranzip/issues/198)).

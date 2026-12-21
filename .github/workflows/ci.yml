@@ -206,4 +206,4 @@ jobs:
       - name: Test the site's build
         run: node --test "site/lib/*.test.mjs"
       - name: Build the site and check it
-        run: node site/build.mjs --check
+        run: node site/build.mjs --check && node site/readme-art.mjs --check
