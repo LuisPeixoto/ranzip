@@ -37,9 +37,9 @@ past work, documents); every desktop run belongs to a conversation, and **Contin
 ## Integrations (version 0.4)
 
 The **Integrations** screen has three tabs: **Connected** (your MCP servers, each card showing its live state, how many tools
-are ready and how many wait for your review), **Catalogue** (a reviewed list with search and categories) and **Connections**
+are ready and how many wait for your review), **Catalogue** (a reviewed list with search and categories) and **Services and accounts**
 (GitHub, GitLab, Jira, Slack, Discord, Postgres, SQLite, web APIs and webhooks, plus the code sandbox). Cards update as servers
-start, stop and fail. A server's **drawer** has its tools (approve, turn off, and for a read-only tool *don't ask before using
+start, stop and fail. A server's **drawer** has its tools (approve, turn off, and for a read-only tool *Ask first* or *Don't ask before using
 it*), what changed since you approved a tool, its details and its logs; a server that needs a sign-in has a **Sign in**
 button. Adding a server, connecting a service and importing from Claude Desktop, VS Code or Cursor are short guided flows; a
 secret you type goes straight to the keychain.
