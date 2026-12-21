@@ -29,7 +29,7 @@ A workflow adds no new way to run a model. An agent or team step creates an **or
 | After workflow | Another workflow finished, failed or ended. A chain is cut at 4, and a workflow never follows itself |
 | New ticket | An issue was created in a GitHub or GitLab repository or a Jira project, looked for every few minutes while the app or `ranzip serve` runs ([below](#new-tickets)) |
 | Task changes | A task of a project is made, or moves (into one lane or any), by anyone ([below](#tasks)) |
-| Manual | `ranzip workflow run`, *Test run*, the list, or *Run as › Workflow* in New run. What you write there arrives as `trigger.payload.prompt` |
+| Manual | `ranzip workflow run`, *Test run*, the list, or *Run as › Workflow* in New task. What you write there arrives as `trigger.payload.prompt` |
 | Agent, Team | Ask an agent (a version, a model and a cost limit are optional) or a team through its lead |
 | Run a workflow | Runs another workflow's published version and waits for it ([below](#a-workflow-inside-a-workflow)) |
 | Condition | A yes/no expression |

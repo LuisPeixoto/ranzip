@@ -14,7 +14,7 @@ ADR [0021](adr/0021-integrations-and-grants.md).
 | Code | `code.run`, `code.run_in_workspace` ([sandbox](sandbox.md)) | `execute` on `code:javascript` / `code:python` |
 
 A tool needs `use_tool` on its id **and** the permission on the resource. The `--allow-…` flags (and the "Servers and services"
-card of the New run form) give both:
+card of the New task form) give both:
 
 | Flag | Meaning |
 |---|---|

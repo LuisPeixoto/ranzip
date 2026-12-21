@@ -157,7 +157,7 @@ permissions:
 When an approval would not have been needed, [*approve and don't ask again*](permissions.md#approve-and-do-not-ask-again) writes
 the exception for you, as a new version.
 
-They apply wherever the agent runs: chat, *New run*, a task and a workflow. Some things no level loosens: a tool only a person may
+They apply wherever the agent runs: chat, *New task*, a task and a workflow. Some things no level loosens: a tool only a person may
 approve (such as `memory.remember`), an approval rule of the policy, and the agent's access, which a level never widens. A hired
 worker is held to the stricter of its level and the agent's; an agent asked by another is never freer than the one that asked; and
 an [evaluation](evals.md) stays careful whatever the agent says.
@@ -208,7 +208,7 @@ through a team that lists it.
 1. **Model.** The one asked for, else the agent's default. It must match `models.allowed`. The router drops candidates outside the
    list, so a fallback can never leave it, and the runtime checks the model that actually answered.
 2. **Instructions.** The agent's, plus an index of its skills (names and descriptions only).
-3. **Grants.** The agent's tools and access, plus the skill tools. Flags on `run` and the New run form can only **narrow** this:
+3. **Grants.** The agent's tools and access, plus the skill tools. Flags on `run` and the New task form can only **narrow** this:
    what is allowed is allowed by both sides.
 4. **Limits** are the smaller of the agent's and the request's; **memory** switches are on only if both are.
 5. **Approvals** follow the agent's [permissions](#what-it-may-do-without-asking): without any, anything that changes something
@@ -251,9 +251,9 @@ ask it and its place in the organisation (it is let go; while others answer to i
 refused). Two boxes, off until you tick them, also delete its conversations (cancelling those still going) and forget what it
 remembers. What its runs cost stays counted.
 
-## Start a run from New run
+## Start a run from New task
 
-The New run form has a **Run as** picker. With an agent chosen the form shows what the agent keeps (tools, access, skills,
+The New task form has a **Run as** picker. With an agent chosen the form shows what the agent keeps (tools, access, skills,
 limits) and the sections that can still be narrowed: the model (it must be allowed) and the memory switches. The run view shows
 an **agent · vN** chip that opens the agent's chat.
 

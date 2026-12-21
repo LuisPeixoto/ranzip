@@ -21,7 +21,7 @@ be traced. Deleting a team leaves its agents alone; deleting an agent that a tea
 ## Running a team
 
 - **Command line**: `ranzip run --team research-desk "…"` (not together with `--agent`). The lead's run is marked *team research-desk*.
-- **App**: *Chat with the team* on the team page opens the lead's chat in team mode; *New run* has the teams under **Run as**.
+- **App**: *Chat with the team* on the team page opens the lead's chat in team mode; *New task* has the teams under **Run as**.
 - **MCP**: `ranzip.run_agent` takes `team` ([mcp](mcp.md)).
 
 What changes for the lead: it gets permission to ask each member (`execute agent:MEMBER` and `use_tool agents.delegate`, narrowed like any

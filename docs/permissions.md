@@ -45,7 +45,7 @@ or [a worker's level](workforce.md#autonomy) let them run; `--approve yes` is fo
 ### Grants of agents
 
 An [agent](agents.md)'s grants are its `tools` and `access` entries, compiled with the same code as the `--allow-…` flags, plus the skill tools. A run made
-by an agent can only **narrow** them (`Grants::intersect`: allowed only if both sides allow it), whether the narrowing comes from flags, the New run form or
+by an agent can only **narrow** them (`Grants::intersect`: allowed only if both sides allow it), whether the narrowing comes from flags, the New task form or
 the server that started `ranzip mcp serve`. `skill.run` is granted only to an agent whose access has `code:…`. A skill's `allowed-tools` is shown and never
 granted. The agent's `models.allowed` list is enforced twice: the router will not plan a model outside it, and the runtime fails a run whose model is not on it.
 Evaluations additionally drop `write` grants and refuse approvals unless a case says otherwise.

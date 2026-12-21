@@ -10,17 +10,17 @@ nothing: it asks the engine and shows what comes back. Permissions, approvals an
 | Area | What you can do |
 |---|---|
 | **Runs list** | Every execution, newest first, with its state and age. Updates on its own. [Delete](persistence.md#deleting-runs) one, several or every finished one |
-| **New run** | Describe the activity, choose the tools it may use, optionally a workspace folder with read and write patterns, set a **budget**, a **time** and the most **steps** (an agent's limits can only be narrowed), and see what it will **probably cost and how long it will take** before you start |
+| **New task** | Describe the activity, choose the tools it may use, optionally a workspace folder with read and write patterns, set a **budget**, a **time** and the most **steps** (an agent's limits can only be narrowed), and see what it will **probably cost and how long it will take** before you start |
 | **Run view** | State, steps, tool calls, tokens and work time; the result or the failure; the timeline of events live |
 | **Approval card** | The tool, the exact arguments, why you are asked, and a fingerprint of the call. Approve or refuse, with an optional note |
 | **Controls** | Pause, resume and cancel |
-| **Providers & keys** | Which providers exist and their accounts, whether each has a key, save or remove a key (straight to the system keychain), test a provider. **Add provider** connects to a service from the catalogue (a key, a variable, a command, or a cloud's own sign-in); each provider lists its accounts, the models with their prices and variants (each can be turned off), the local servers found on this computer, and **Update catalogue**. A change is used from the next call on, without starting again |
-| **Model picker** | In New run: the default, a route, an alias or a model, with a note when the conversation will be sent to the cloud |
+| **AI models** | Which providers exist and their accounts, whether each has a key, save or remove a key (straight to the system keychain), test a provider. **Add provider** connects to a service from the catalogue (a key, a variable, a command, or a cloud's own sign-in); each provider lists its accounts, the models with their prices and variants (each can be turned off), the local servers found on this computer, and **Update catalogue**. A change is used from the next call on, without starting again |
+| **Model picker** | In New task: the default, a route, an alias or a model, with a note when the conversation will be sent to the cloud |
 | **Models used** | In the run view: the provider and model of every step, and any switch |
 | **Memory** | What agents [learned](memory.md#memory-that-learns) and waits for you; [the graph](memory.md#the-memory-graph); facts and preferences (search, add, edit, *still true*, forget with the runs that used it listed); **Documents** (folders, sync with progress and Stop, files that failed, try a question); **Past work** (search, open the run) |
 | **Context** | In the run view: the facts, earlier exchanges and document pieces the run was given, which search found each, and what each part of the request cost |
 | **Continue** | On a finished run: start another run in the same conversation |
-| **Embeddings** | In Providers & keys: choose the model, test it, see how much is embedded, embed everything, turn off. A cloud model needs a checkbox: your text is sent to it |
+| **Embeddings** | In AI models: choose the model, test it, see how much is embedded, embed everything, turn off. A cloud model needs a checkbox: your text is sent to it |
 
 ![The new run form](images/ui-new-run.png)
 
@@ -31,7 +31,7 @@ The same screen in the dark theme: [providers-dark.png](screenshots/providers-da
 Memory, documents and embeddings (version 0.3) are shown in the [memory](memory.md) and [documents](knowledge.md) guides.
 
 A proposal from a run to remember something has its own approval card: the sentence, where it applies and what it would replace. No
-automatic mode approves it ([memory](memory.md)). New run has three switches (earlier runs of the conversation, remembered things and
+automatic mode approves it ([memory](memory.md)). New task has three switches (earlier runs of the conversation, remembered things and
 past work, documents); every desktop run belongs to a conversation, and **Continue** reuses it.
 
 ## Integrations (version 0.4)
@@ -57,7 +57,7 @@ its method, address and body, and code shows its source.
 
 Since 0.12 a local server's drawer shows its [sandbox](mcp.md#the-sandbox-of-a-local-server); what a server
 [asks while its tool runs](mcp.md#what-a-server-may-ask-while-its-tool-runs) shows as a card in the run and in the Inbox; GitHub,
-GitLab and Jira connections can be [signed in to](integrations.md#signing-in-instead-of-pasting-a-token); New run grants
+GitLab and Jira connections can be [signed in to](integrations.md#signing-in-instead-of-pasting-a-token); New task grants
 [git](tools.md#git) in the workspace folder, and the approval of a commit or a push shows the diff; the workflow editor has the
 *New ticket* trigger and the *Pull request* step; and *Settings › General* builds the command that serves Ranzip to other MCP
 clients.
@@ -68,7 +68,7 @@ clients.
 Nothing is allowed by default. The form preselects the demo tools that need only a tool permission; the file tools start
 off because they need a workspace. Tools that change things say **asks you first**.
 
-Without a provider the app uses the built-in **demo model**. With a key under **Providers & keys** the default becomes Anthropic's model; routes and extra servers come from `providers.toml` ([providers](providers.md)). The rest of the interface (agents, teams, workflows,
+Without a provider the app uses the built-in **demo model**. With a key under **AI models** the default becomes Anthropic's model; routes and extra servers come from `providers.toml` ([providers](providers.md)). The rest of the interface (agents, teams, workflows,
 projects, the workforce, memory, documents, integrations and settings) is described in its own guide.
 
 The look of the app is described in the [design system](design-system.md): Light (default), Dark and System themes, bundled
@@ -124,7 +124,7 @@ page with six tabs:
 
 ![An agent's definition](screenshots/agent-definition-light.png)
 
-**New run** has a *Run as* picker. With an agent chosen the form shows what the agent keeps and offers only narrowing: the model (it must be allowed) and the memory
+**New task** has a *Run as* picker. With an agent chosen the form shows what the agent keeps and offers only narrowing: the model (it must be allowed) and the memory
 switches. The run view shows an **agent · vN** chip that opens the agent's chat, and **Continue** on an agent's run goes back to that chat. The Memory screen can filter by
 **Agent**, and ⌘K finds agents by name. Links in an answer open in your browser; only web and mail addresses open.
 
@@ -145,7 +145,7 @@ that are working, the answer of those that are done, and an approval inline when
 
 In the run view, a run that asked others (or was asked) has a **Work tree** card with state, steps, time and cost for each run; click one to open it. An approval asked below shows as
 **Waiting in the tree** above it, answered with the same buttons. A sub-run has a *sub-run · level N* chip that goes back up. The run list shows root runs only, with a small
-count of sub-runs, and **New run** lists the teams under *Run as*. ⌘K finds teams.
+count of sub-runs, and **New task** lists the teams under *Run as*. ⌘K finds teams.
 
 ![The team page in dark](screenshots/team-page-dark.png)
 
@@ -153,17 +153,19 @@ For reviews: `RANZIP_START_VIEW` accepts `teams`, `teams:SLUG` and `teams:SLUG/c
 
 See [orchestration](orchestration.md) and [teams](teams.md).
 
-## The shell and the design system (version 0.6.1)
+## The shell and the design system
 
-The app follows the [design system](design-system.md). The sidebar has four groups, **Work** (Inbox, Runs), **Organisation** (Agents, Teams), **Connect** (Providers, Integrations,
-Memory, Documents) and **Operate** (Settings), and shows only what has shipped. Its foot says what was spent today and how many runs are going. The toolbar has the mark and version,
-⌘K, the approvals bell (it opens the Inbox) and the theme control; ⌘N starts a new run.
+The app follows the [design system](design-system.md) ([ADR-0113](adr/0113-a-guided-interface.md)). The sidebar starts with **New task**
+(⌘N) and holds **Activity** and the **Assistant**, then **Automate** (Workflows, Projects), **AI team** (Agents, Teams, Workforce),
+**Connect** (AI models, Integrations, Memory, Documents) and **Settings**, and shows only what has shipped. Its foot has the mark and the
+version. The toolbar has ⌘K, the approvals bell (it opens the Inbox) and the theme control. **Activity** has three tabs: the *Inbox*,
+*Work* and every run.
 
 ![The Inbox](screenshots/inbox-light.png)
 
 - **Inbox** lists everything waiting for you, oldest first: tool approvals anywhere in a tree of runs (*Review* opens the run you started), what an [MCP server asks](mcp.md#what-a-server-may-ask-while-its-tool-runs) while a tool runs and servers whose tools or sign-in need a review.
 - **Runs** is the list of runs you started, with filters and the cost of what agents started for them. **A run** has the stat row, the tabs *Work tree*, *Steps*, *Events*, *Context* and
-  *Cost*, approvals on the right above a *This run* panel. **New run** starts from *Run as* (plain run, agent or team), shows what the run may use with a mark on what asks, says which
+  *Cost*, approvals on the right above a *This run* panel. **New task** starts from *Run as* (plain run, agent or team), shows what the run may use with a mark on what asks, says which
   provider receives the conversation, and summarises it under *Before you start*; ⌘↵ starts it.
 - **Providers** lists providers with their state; one shows its key, its models and its routes. **Memory** has *To approve* (what runs proposed to remember), *Facts and preferences* and
   *Past work*; **Documents** is the folders Ranzip searches. **Settings** has General, Appearance and About.
