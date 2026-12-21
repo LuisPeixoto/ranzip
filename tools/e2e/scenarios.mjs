@@ -13,24 +13,24 @@ const ranzip = (home, ...args) => execFileSync(CLI, ["--home", home, ...args], {
 const nav = (label) => `//nav//button[contains(normalize-space(.), ${JSON.stringify(label)})]`;
 const title = (text) => `//h1[normalize-space(.)=${JSON.stringify(text)}]`;
 const button = (text) => withText("button", text);
-// The sidebar's "New run" button also shows its shortcut, so its text is more than the label.
-const newRun = containingText("button", "New run");
+// The sidebar's "New task" button also shows its shortcut, so its text is more than the label.
+const tab = (label) => `//*[@role="tab"][contains(normalize-space(.), ${JSON.stringify(label)})]`;
+const newRun = containingText("button", "New task");
 
 export const scenarios = [
   {
     name: "the app starts on an empty data folder and every part of it opens",
     async run(s) {
-      await s.waitFor(nav("Runs"), { label: "the sidebar" });
+      await s.waitFor(nav("Activity"), { label: "the sidebar" });
       const pages = [
         ["Assistant", "Assistant"],
-        ["Inbox", "Inbox"],
-        ["Runs", "Runs"],
+        ["Activity", "Work"],
         ["Workflows", "Workflows"],
         ["Projects", "Projects"],
         ["Agents", "Agents"],
         ["Teams", "Teams"],
         ["Workforce", "Workforce"],
-        ["Providers", "Providers"],
+        ["AI models", "Providers"],
         ["Integrations", "Integrations"],
         ["Memory", "Memory"],
         ["Documents", "Documents"],
@@ -48,11 +48,12 @@ export const scenarios = [
     name: "a run with the demo model finishes and is listed",
     async run(s) {
       await s.clickOn(newRun);
-      await s.waitFor(title("New run"));
+      await s.waitFor(title("New task"));
       await s.clickOn(button("What time is it?"));
       await s.clickOn(button("Start run"));
       await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
-      await s.clickOn(nav("Runs"));
+      await s.clickOn(nav("Activity"));
+      await s.clickOn(tab("Runs"));
       await s.waitFor(containingText("*", "What time is it?"), { label: "the run in the list" });
     },
   },
@@ -106,10 +107,10 @@ export const scenarios = [
     },
   },
   {
-    name: "New run offers limits, a way to attach files, and an estimate that says it is rough on a new data folder",
+    name: "New task offers limits, a way to attach files, and an estimate that says it is rough on a new data folder",
     async run(s) {
       await s.clickOn(newRun);
-      await s.waitFor(title("New run"));
+      await s.waitFor(title("New task"));
       await s.waitFor(containingText("*", "Limits"), { label: "the limits card" });
       await s.waitFor(button("Attach"), { label: "the Attach button" });
       await s.clickOn(button("What time is it?"));
@@ -149,9 +150,9 @@ export const scenarios = [
     },
     async run(s) {
       await s.clickOn(newRun);
-      await s.waitFor(title("New run"));
+      await s.waitFor(title("New task"));
       const [prompt] = await s.find(`//textarea[@id="prompt"]`);
-      if (!prompt) throw new Error("New run has no prompt.");
+      if (!prompt) throw new Error("New task has no prompt.");
       await s.type(prompt, "Try it [tool:mcp.fake.echo]");
       await s.clickOn(`//button[@aria-pressed and contains(normalize-space(.), "fake")]`, { label: "the fake server" });
       await s.clickOn(button("Start run"));
@@ -188,7 +189,7 @@ export const scenarios = [
     name: "a finished run is replayed on another model and compared with the original",
     async run(s) {
       await s.clickOn(newRun);
-      await s.waitFor(title("New run"));
+      await s.waitFor(title("New task"));
       await s.clickOn(button("What time is it?"));
       await s.clickOn(button("Start run"));
       await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
@@ -440,16 +441,20 @@ export const scenarios = [
       // What opens each screen: an entry of the sidebar by its place (the words change with the language), then something in it
       // that is the person's own, which does not.
       const screens = [
-        // The button above the sidebar opens New run.
-        { xpath: "(//aside//button)[1]", name: "New run" },
-        // The entries of a built app: Assistant to Documents, then Settings (the design system is a developer build's).
-        ...Array.from({ length: 14 }, (_, i) => ({ nav: i + 1 })),
-        { nav: 1, open: "What is waiting for me?" },
-        { nav: 4, open: "Draft a note" },
-        { nav: 4, open: "What is 17*23 and save it as result" },
-        { nav: 5, open: "Incident triage" },
-        { nav: 6, open: "Operations" },
-        { nav: 7, open: "writer" },
+        // The button above the sidebar opens New task.
+        { xpath: "(//aside//button)[1]", name: "New task" },
+        // The entries of a built app: Activity to Documents, then Settings (the design system is a developer build's).
+        ...Array.from({ length: 12 }, (_, i) => ({ nav: i + 1 })),
+        // The three tabs of Activity: the inbox, work and every run.
+        { nav: 1, tab: 1 },
+        { nav: 1, tab: 2 },
+        { nav: 1, tab: 3 },
+        { nav: 2, open: "What is waiting for me?" },
+        { nav: 1, tab: 3, open: "Draft a note" },
+        { nav: 1, tab: 3, open: "What is 17*23 and save it as result" },
+        { nav: 3, open: "Incident triage" },
+        { nav: 4, open: "Operations" },
+        { nav: 5, open: "writer" },
       ];
       for (const language of ["en", "en-XA", "pt-BR", "es", "zh-CN"]) {
         await s.execute(`localStorage.setItem("ranzip.locale", ${JSON.stringify(language)}); location.reload();`);
@@ -461,10 +466,11 @@ export const scenarios = [
           await s.resize(width, height);
           for (const screen of screens) {
             await s.clickOn(screen.xpath ?? `(//nav//button)[${screen.nav}]`, { label: screen.name ?? `sidebar entry ${screen.nav}` });
+            if (screen.tab) await s.clickOn(`(//main//*[@role="tablist"]//*[@role="tab"])[${screen.tab}]`, { label: `tab ${screen.tab} of Activity` });
             if (screen.open) await s.clickOn(`(//main//*[normalize-space(text())=${JSON.stringify(screen.open)}])[1]`, { label: `“${screen.open}”` });
             await sleep(600);
             const problems = await s.execute(`return (${layoutProblems.toString()})();`);
-            const where = `${language} ${width}×${height} ${screen.name ?? `entry ${screen.nav}`}${screen.open ? ` ${screen.open}` : ""}`;
+            const where = `${language} ${width}×${height} ${screen.name ?? `entry ${screen.nav}`}${screen.tab ? ` tab ${screen.tab}` : ""}${screen.open ? ` ${screen.open}` : ""}`;
             found.push(...problems.map((p) => `${where}: ${p}`));
           }
         }
