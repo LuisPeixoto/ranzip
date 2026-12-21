@@ -24,13 +24,13 @@ export const scenarios = [
       await s.waitFor(nav("Activity"), { label: "the sidebar" });
       const pages = [
         ["Assistant", "Assistant"],
-        ["Activity", "Work"],
+        ["Activity", null],
         ["Workflows", "Workflows"],
         ["Projects", "Projects"],
         ["Agents", "Agents"],
         ["Teams", "Teams"],
         ["Workforce", "Workforce"],
-        ["AI models", "Providers"],
+        ["AI models", "AI models"],
         ["Integrations", "Integrations"],
         ["Memory", "Memory"],
         ["Documents", "Documents"],
@@ -38,7 +38,8 @@ export const scenarios = [
       ];
       for (const [item, heading] of pages) {
         await s.clickOn(nav(item), { label: `the ${item} entry in the sidebar` });
-        await s.waitFor(title(heading), { label: `the page “${heading}”` });
+        // Activity opens on the list of work, which has tabs in place of a page title.
+        await s.waitFor(heading ? title(heading) : tab("Runs"), { label: heading ? `the page “${heading}”` : "the tabs of Activity" });
         const broken = await s.find(`//*[@role="alert"]`);
         if (broken.length) throw new Error(`The ${item} page shows an alert instead of its content: ${await s.text(broken[0])}`);
       }
@@ -356,8 +357,8 @@ export const scenarios = [
   {
     name: "a provider turned off is off at once, with nothing to restart",
     async run(s) {
-      await s.clickOn(nav("Providers"));
-      await s.clickOn(`//ul[@aria-label="Providers"]//button[contains(normalize-space(.), "Ollama")]`, { label: "Ollama in the list" });
+      await s.clickOn(nav("AI models"));
+      await s.clickOn(`//ul[@aria-label="AI models"]//button[contains(normalize-space(.), "Ollama")]`, { label: "Ollama in the list" });
       const toggle = `//label[.//input[@aria-label="ollama is on"]]`;
       await s.waitFor(`${toggle}[normalize-space(.)="On"]`, { label: "Ollama on" });
       await s.clickOn(toggle, { label: "the switch" });
@@ -369,8 +370,8 @@ export const scenarios = [
   {
     name: "a built-in provider is removed and brought back from Add provider",
     async run(s) {
-      const inList = `//ul[@aria-label="Providers"]//button[contains(normalize-space(.), "Gemini")]`;
-      await s.clickOn(nav("Providers"));
+      const inList = `//ul[@aria-label="AI models"]//button[contains(normalize-space(.), "Gemini")]`;
+      await s.clickOn(nav("AI models"));
       await s.clickOn(inList, { label: "Gemini in the list" });
       await s.clickOn(button("Remove provider"));
       await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Remove provider"]`, { label: "the confirmation" });
