@@ -23,6 +23,7 @@ export const scenarios = [
     async run(s) {
       await s.waitFor(nav("Activity"), { label: "the sidebar" });
       const pages = [
+        ["Home", "Home"],
         ["Assistant", "Assistant"],
         ["Activity", null],
         ["Workflows", "Workflows"],

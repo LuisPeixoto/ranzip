@@ -20,6 +20,7 @@
   import { AGENT_TABS, type AgentTab, agents } from "./lib/stores/agents.svelte.ts";
   import AssistantPanel from "./lib/components/assistant/AssistantPanel.svelte";
   import AssistantScreen from "./lib/components/assistant/AssistantScreen.svelte";
+  import Home from "./lib/components/Home.svelte";
   import WorkScreen from "./lib/components/work/WorkScreen.svelte";
   import { work } from "./lib/stores/work.svelte.ts";
   import { panelMayToggle } from "./lib/assistantWhere.ts";
@@ -63,6 +64,7 @@
       if (forced === "light" || forced === "dark") theme.preview(forced);
       const [start, tab] = where.split(":");
       if (start === "design") store.showDesign();
+      if (start === "home") store.showHome();
       // `assistant` is the screen; `assistant:CONVERSATION` opens that conversation.
       if (start === "assistant") store.showAssistant(tab || null);
       if (start === "providers") {
@@ -134,6 +136,7 @@
   // The design system opens with Ctrl/⌘ + Shift + D in any build, so it is easy to show.
   const commands = $derived<Command[]>([
     { id: "new", label: tr("common.newRun"), group: tr("app.actions"), icon: "plus", keywords: tr("app.startCreate"), run: () => { store.continuing = null; store.showForm(); } },
+    { id: "home", label: tr("shell.sidebar.home"), group: tr("app.goTo"), icon: "gauge", run: () => store.showHome() },
     { id: "assistant", label: tr("assistant.name"), group: tr("app.goTo"), icon: "sparkles", keywords: tr("assistant.keywords"), run: () => store.showAssistant() },
     ...(store.view === "assistant" ? [] : [{ id: "assistant-panel", label: tr("assistantPanel.open"), group: tr("app.actions"), icon: "sparkles", keywords: tr("assistant.keywords"), run: () => { setTimeout(() => (store.assistantPanel = true), PALETTE_OUTRO); } }]),
     { id: "work", label: tr("work.name"), group: tr("app.goTo"), icon: "target", keywords: tr("work.keywords"), run: () => store.showWork() },
@@ -266,6 +269,8 @@
           <h2 class="text-2xl font-semibold text-err">{tr("app.ranzipCouldNotStart")}</h2>
           <p class="selectable mt-2">{store.info.error}</p>
         </div>
+      {:else if store.view === "home"}
+        <Home />
       {:else if store.view === "assistant"}
         <AssistantScreen />
       {:else if store.view === "work"}

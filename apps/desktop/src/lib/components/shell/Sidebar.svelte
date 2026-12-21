@@ -26,6 +26,7 @@
 
   <nav class="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3" aria-label={t("shell.sidebar.main")}>
     <div>
+      <NavItem icon="gauge" active={store.view === "home"} onclick={() => store.showHome()}>{t("shell.sidebar.home")}</NavItem>
       <NavItem icon="activity" active={activityOpen} count={needsYou} attention={needsYou > 0} onclick={() => (needsYou > 0 && inbox.count > 0 ? store.showInbox() : store.showWork())}>{t("shell.sidebar.activity")}</NavItem>
       <NavItem icon="sparkles" active={store.view === "assistant"} hint={panelShortcut} onclick={() => store.showAssistant()}>{t("assistant.name")}</NavItem>
     </div>

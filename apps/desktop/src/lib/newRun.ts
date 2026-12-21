@@ -31,6 +31,9 @@ export function destination(model: string, defaultRef: string | null, models: re
   return row?.local || provider === "ollama" ? { kind: "local", provider } : { kind: "cloud", provider };
 }
 
+/** Whether a built-in tool is granted unless the person says otherwise: file and git tools need a folder of their own, so they start off. */
+export const onByDefault = (id: string): boolean => !(id.startsWith("workspace.") || id.startsWith("git."));
+
 /** How many of the chosen tools ask first, and how many are granted in all. */
 export function grantSummary(tools: readonly { requires_approval: boolean }[]): { granted: number; asks: number } {
   return { granted: tools.length, asks: tools.filter((t) => t.requires_approval).length };

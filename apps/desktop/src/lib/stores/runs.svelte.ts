@@ -75,7 +75,9 @@ class RunsStore {
   error = $state<string | null>(null);
   busy = $state(false);
   /** Which screen is showing. `runs` is the list of runs, or one run when `selectedId` is set; `new` is the form that starts one. */
-  view = $state<"assistant" | "work" | "inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("assistant");
+  view = $state<"home" | "assistant" | "work" | "inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("home");
+  /** What was written on Home and carried to New task. */
+  draft = "";
   /** The panel of ⌘J, with the assistant, is open over the screen. */
   assistantPanel = $state(false);
   /** A conversation with the assistant to open when its screen shows: set by a link or a start view, read once. */
@@ -196,7 +198,13 @@ class RunsStore {
     this.view = "design";
   }
 
-  /** The Assistant: the screen the app starts on. With a conversation, that one is opened. */
+  /** Home: the screen the app starts on. */
+  showHome(): void {
+    this.view = "home";
+    this.#leaveRun();
+  }
+
+  /** The Assistant. With a conversation, that one is opened. */
   showAssistant(conversation: string | null = null): void {
     this.assistantConversation = conversation;
     this.view = "assistant";
