@@ -25,6 +25,7 @@ export function panelMayToggle(view: string, dialogOpen: boolean, panelOpen: boo
 
 // Keys are written out in full, so that the catalogue can tell which messages are used.
 const SCREENS: Record<string, Key> = {
+  home: "shell.sidebar.home",
   assistant: "assistant.name",
   inbox: "common.inbox",
   runs: "common.runs",

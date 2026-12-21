@@ -17,7 +17,7 @@
   import { integrations } from "../stores/integrations.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { ago, duration, runTitle, shorten } from "../format.ts";
-  import { destination, grantSummary, providerName } from "../newRun.ts";
+  import { destination, grantSummary, onByDefault, providerName } from "../newRun.ts";
   import { type PickKind, modelPicks } from "../choices.ts";
   import { toolGroups } from "../toolGroups.ts";
   import { Avatar, Badge, BrandLogo, Button, Callout, Card, Checkbox, Chip, ChipChoice, ChoiceCards, Field, Icon, Input, Kbd, KeyValue, Modal, NumberStepper, Page, PageHeader, Segmented, Select, Switch, Textarea } from "../ui/index.ts";
@@ -30,7 +30,9 @@
     tr("newRun.countTheWordsIn"),
   ];
 
-  let prompt = $state("");
+  let prompt = $state(store.draft);
+  // Carried over from Home once.
+  store.draft = "";
   let workspace = $state("");
   // Files the run is given to read: chosen with the button, with `@` in the prompt, or dropped on the window (ADR-0049).
   const attached = new AttachedFiles(() => workspace.trim() || undefined);
@@ -144,14 +146,14 @@
   const chosen_ = (picked: Record<string, boolean>) => Object.entries(picked).filter(([, on]) => on).map(([k]) => k);
 
   // File and git tools need a folder and grants of their own, so they start off.
-  const isOn = (id: string) => overrides[id] ?? !(id.startsWith("workspace.") || id.startsWith("git."));
+  const isOn = (id: string) => overrides[id] ?? onByDefault(id);
 
   const groups = $derived(toolGroups(builtinTools));
   let opened = $state<Record<string, boolean>>({});
   const setGroup = (tools: { id: string }[], on: boolean) => tools.forEach((t) => (overrides[t.id] = on));
   // "Recommended" is what the form starts with: everything that needs no folder of its own.
   const preset = $derived.by(() => {
-    if (builtinTools.every((t) => overrides[t.id] === undefined || overrides[t.id] === !(t.id.startsWith("workspace.") || t.id.startsWith("git.")))) return "recommended";
+    if (builtinTools.every((t) => overrides[t.id] === undefined || overrides[t.id] === onByDefault(t.id))) return "recommended";
     return builtinTools.every((t) => isOn(t.id) === t.annotations.read_only) ? "read" : "custom";
   });
   function choosePreset(next: string) {
