@@ -13,6 +13,9 @@ project follows [Semantic Versioning](https://semver.org).
 - **AI models is easier to read.** Providers are grouped as cloud and this computer, the saved key is changed with a button, and each model shows
   its name, what sets it apart and its price for reading and answering; a model with no known price says so, and that a task with a cost limit is
   refused for it.
+- **Servers at a glance.** A card shows the state, a switch, how many tools may be used and the one next step (sign in, choose tools, open or refresh).
+  For a tool that only reads, *Ask first* or *Don't ask* is a visible choice, and a tool that changes things says it always asks. *Connections* is now
+  *Services and accounts*.
 - **A clearer shell** ([ADR-0113](docs/adr/0113-a-guided-interface.md)). *New run* is now **New task**; the Inbox, Work and the runs are tabs of **Activity**; *Providers* is **AI models**; the sidebar is grouped as Automate, AI team and Connect, with the mark and version at its foot instead of the spend box; buttons and the logo lost their shadows.
 - **The READMEs present the product.** In all four languages: a hero, the journey, the approval card and a closing band drawn from the logo, the fonts and the sentences of the website, with a short motion that rests when reduced motion is asked for; the idea, how it works and control up front, the highlights in five groups, every screenshot by area, the downloads of the latest release, and all 23 crates in the layout. `node site/readme-art.mjs --check` verifies the pictures ([the website guide](docs/website.md#the-art-of-the-readme)).
 

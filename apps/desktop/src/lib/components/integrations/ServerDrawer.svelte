@@ -4,7 +4,7 @@
   import type { McpToolRow } from "../../api.ts";
   import { integrations } from "../../stores/integrations.svelte.ts";
   import SandboxSection from "./SandboxSection.svelte";
-  import { Badge, BrandLogo, Button, Callout, CodeBlock, DiffView, Drawer, KeyValue, StatusPill, Switch, Tabs, ToggleRow, cn, ConfirmDelete } from "../../ui/index.ts";
+  import { Badge, BrandLogo, Button, Callout, CodeBlock, DiffView, Drawer, KeyValue, Segmented, StatusPill, Switch, Tabs, cn, ConfirmDelete } from "../../ui/index.ts";
 
   let open = $state(true);
   const detail = $derived(integrations.detail);
@@ -124,22 +124,23 @@
                   <CodeBlock code={JSON.stringify(tool.schema, null, 2)} language="json" maxHeight={200} label={tr("integrations.serverDrawer.argumentsOf", { name: tool.name })} />
                 </div>
               {/if}
-              {#if tool.status === "pinned" && tool.can_skip_asking}
-                <ToggleRow
-                  class="pt-0 pl-8"
-                  checked={tool.trust !== "ask"}
-                  label={tr("integrations.serverDrawer.donTAskBefore")}
-                  description={tr("integrations.serverDrawer.theServerSaysIt")}
-                  onchange={(on) => void integrations.trust(detail.name, tool.name, on)}
-                />
-              {:else if tool.status === "pinned" && tool.can_skip_asking_outside}
-                <ToggleRow
-                  class="pt-0 pl-8"
-                  checked={tool.trust === "read_only_no_ask_outside"}
-                  label={tr("integrations.serverDrawer.donTAskBefore")}
-                  description={tr("integrations.serverDrawer.onlyReadsMayReachOutside")}
-                  onchange={(on) => void integrations.trust(detail.name, tool.name, on, true)}
-                />
+              {#if tool.status === "pinned" && (tool.can_skip_asking || tool.can_skip_asking_outside)}
+                {@const outside = !tool.can_skip_asking}
+                {@const skipping = outside ? tool.trust === "read_only_no_ask_outside" : tool.trust !== "ask"}
+                <div class="flex flex-wrap items-center gap-3 px-5 pb-3">
+                  <Segmented
+                    label={tr("integrations.serverDrawer.askingFor", { name: tool.name })}
+                    class="w-72"
+                    bind:value={() => (skipping ? "skip" : "ask"), (v) => void integrations.trust(detail.name, tool.name, v === "skip", outside ? true : undefined)}
+                    options={[
+                      { value: "ask", label: tr("integrations.serverDrawer.askFirst") },
+                      { value: "skip", label: tr("integrations.serverDrawer.donTAsk") },
+                    ]}
+                  />
+                  <p class="min-w-0 flex-1 basis-56 text-xs text-muted">{outside ? tr("integrations.serverDrawer.onlyReadsMayReachOutside") : tr("integrations.serverDrawer.theServerSaysIt")}</p>
+                </div>
+              {:else if tool.status === "pinned"}
+                <p class="px-5 pb-3"><Badge tone="warn">{tr("integrations.serverDrawer.alwaysAsks")}</Badge></p>
               {/if}
             </li>
           {/each}
