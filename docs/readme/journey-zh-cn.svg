@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="824" viewBox="0 0 1200 824" role="img" aria-labelledby="t d" data-source="2a4b9270159227c8">
+<title id="t">你来描述，团队来规划，你只需批准一次。</title>
+<desc id="d">1. 先写下你的要求 2. 画出界面 3. 架构师规划构建 4. 一次批准，绑定你读过的内容 5. 在副本里构建，什么都不会外流</desc>
+<style>@font-face{font-family:rz-mono;src:url(data:font/woff2;base64,d09GMgABAAAAAAMMAA8AAAAABUQAAAK0AAI2BAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVReAEQRCAqDMIJ8ATYCJAMUCxQABCAFcgcgDAcb9gNRVA92AX4kZG76aDahubUSL5TI4piVY+GR7+Lhn7Vv972ZVUmYatv0E2qVyFJVTydUsyYel6pNLHGYn9/fe+6g81FnpS/MfBjFCEUIaUtfbSExpPV/2Xfh/73F260DG8gAZNhxgu95xwkScIKB5f95nvUCiySPCsTSbQYl9BSy1kIP33YVaDbEMLFmXRwFFkqoAALNxpkgNct4h7Y31YC1EoHLrMWcOvJE1oDN+BKxhSBWgKQJ6CcAYNMqAI+NGLGo+PdfS/EvpiAgx+UARqgTQqNErwJj5NG9ZU0E+OZyG+EL9QaZJJFRxjliC4inKPg873MoXCcyQhkWEfzAqjQjbIxcHmHuiEWVDswcsbBSffX2rwT3AkJUdCA0gW404DhuA0pAsAPF0c6Z42ZmhgRNKcKiCQISVmMg/XqrCS1YGQwGnNTpoE9LUVzIn9DrCfbpcNJAVF0rwnIIFyhiCNa1XMIhpVgESNBI7xhc+Rh64t3eKnPEodC734CGN51ChkWKZtn9CzSVkfKmfl0s2u7oHNtMgaysz68pYY6/OiRcERQVGZhBgmV5RcLQkDyBMDs4ILg9Jv74Mj4FnJtCCkTi7MAMdViYOiA0UiEKCA0NiM042fdOGcx4usGi5vo8UaAku1AEN9Zjpp13Crzvvf+OMrbBpym9PtMyPiPmXxoYEBoQGQC2Soy/9iSjXOzv88mfQy6nx8xdXlNwpDAyv74OssY/+zYHe158v/5hefzy9pPng2MgkPPK7P16aytf9aexKL7Ch/c3b8CHgbc/RVR/c0h+RL0EQf0lWVNIqhnBPURkTYYMUSIkoS26iECT0QKEBtVZxViUTVI7ZyNo1T4t71AHG/T9nZqN06dYqWZV8jVgFStXqkyTaE3yVSlXKEWtavlqGANVBFnZQixEtYPyNAAA) format("woff2")}text{text-rendering:geometricPrecision}.rise{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}@keyframes rise{from{opacity:0;transform:translateY(10px)}}.draw{animation:draw 1.1s cubic-bezier(.2,.7,.2,1) .25s both}@keyframes draw{from{stroke-dashoffset:416}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs><linearGradient id="path" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="716"><stop offset="0" stop-color="#cd274f"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+<rect x=".5" y=".5" width="1199" height="823" rx="28" fill="#210120" stroke="#ffffff" stroke-opacity=".12"/>
+<rect x="72" y="78" width="30" height="1.5" fill="#df758e"/>
+<text x="118.0" y="86.0" textLength="231.7" lengthAdjust="spacingAndGlyphs" font-family='rz-mono,system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="400" font-style="normal" font-size="22.0" fill="#df758e" letter-spacing="0.88">从一句话到交付的分支</text>
+<text x="72.0" y="178.0" textLength="596.4" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="54.0" fill="#ffffff">你来描述，团队来规划，</text><text x="668.4" y="178.0" textLength="433.7" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="54.0" fill="#f6d8df">你只需批准一次。</text>
+<path class="draw" d="M112 300V716" stroke="url(#path)" stroke-width="2.5" fill="none" stroke-dasharray="416"/>
+<g class="rise" style="animation-delay:0.25s">
+<rect x="176" y="351.5" width="952" height="1" fill="#ffffff" fill-opacity=".1"/>
+<circle cx="112" cy="300" r="32" fill="#2d012c" stroke="#df758e" stroke-width="2"/>
+<text x="112" y="309" text-anchor="middle" font-family='rz-mono,monospace' font-size="26" fill="#ffffff">1</text>
+<text x="176.0" y="313.0" textLength="240.0" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="34.0" fill="#ffffff">先写下你的要求</text></g>
+<g class="rise" style="animation-delay:0.41s">
+<rect x="176" y="455.5" width="952" height="1" fill="#ffffff" fill-opacity=".1"/>
+<circle cx="112" cy="404" r="32" fill="#2d012c" stroke="#df758e" stroke-width="2"/>
+<text x="112" y="413" text-anchor="middle" font-family='rz-mono,monospace' font-size="26" fill="#ffffff">2</text>
+<text x="176.0" y="417.0" textLength="137.2" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="34.0" fill="#ffffff">画出界面</text></g>
+<g class="rise" style="animation-delay:0.57s">
+<rect x="176" y="559.5" width="952" height="1" fill="#ffffff" fill-opacity=".1"/>
+<circle cx="112" cy="508" r="32" fill="#2d012c" stroke="#df758e" stroke-width="2"/>
+<text x="112" y="517" text-anchor="middle" font-family='rz-mono,monospace' font-size="26" fill="#ffffff">3</text>
+<text x="176.0" y="521.0" textLength="240.0" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="34.0" fill="#ffffff">架构师规划构建</text></g>
+<g class="rise" style="animation-delay:0.73s">
+<rect x="176" y="663.5" width="952" height="1" fill="#ffffff" fill-opacity=".1"/>
+<circle cx="112" cy="612" r="32" fill="#ffffff" stroke="#ffffff" stroke-width="2"/>
+<text x="112" y="621" text-anchor="middle" font-family='rz-mono,monospace' font-size="26" fill="#150114">4</text>
+<text x="176.0" y="625.0" textLength="445.8" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="34.0" fill="#ffffff">一次批准，绑定你读过的内容</text></g>
+<g class="rise" style="animation-delay:0.89s">
+
+<circle cx="112" cy="716" r="32" fill="#2d012c" stroke="#df758e" stroke-width="2"/>
+<text x="112" y="725" text-anchor="middle" font-family='rz-mono,monospace' font-size="26" fill="#ffffff">5</text>
+<text x="176.0" y="729.0" textLength="480.1" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="34.0" fill="#ffffff">在副本里构建，什么都不会外流</text></g>
+</svg>

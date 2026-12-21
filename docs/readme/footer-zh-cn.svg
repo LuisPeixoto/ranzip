@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="486" viewBox="0 0 1600 486" role="img" aria-labelledby="t d" data-source="a4f1c327a8fa5e8b">
+<title id="t">下载它，在一个一次性的文件夹里试用。</title>
+<desc id="d">由你掌控的 AI 智能体运行框架。</desc>
+<style>@font-face{font-family:rz-mono;src:url(data:font/woff2;base64,d09GMgABAAAAAAMEAA8AAAAABTwAAAKtAAI2BAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVReADwRCAqDMIJ5ATYCJAMSCxIABCAFcgcgDAcb6QNRVA/eIX4kVLf1YCyj3Apzi4mZiB/Xfz6iYknr2Y9RPSlEBQ516nEoCouEt4QoPEKn4EKW/5Zks/riDvb33g26oZoJ9MMsRQhpS19tC4UhLf8Ly/73Fm+3DmwgA5Dh3QHe8+gCCTjBwPL/PM96gUWSZ1kAGPy3U6EshPM9MdxqV0G/hRbLyYAwBhR0QgsQ9FttrUKWqZ5PryoBdRCBO6vBMV3UlWoAnDYvkWmwyVGAog+4TADg1HEAz21bur9j/r+QjvlsRKBW1yyW6hLRqzCpAyvVxdy8KgR+udyGaqLblPUKlc7cItMAeYkOua7HEgowCgJKtBf4mKrTWtT9LVF2Ld3fwral+1rtx893Aoi0jCB6wSh6MIP7gE5AhuMuSEtf2UhOjpBkGeRJhoCQF0iwXaw0IAQliURCgyIRtAkZRgXSB8RipDYRDUoQ6iohr4wqwGBGsC5UQWXMpSwgJCm84Wj5PemBN22lxJEyQ+btEpIc6WRyPDEsz7dfYJmEmFf3l8msrYbGvo0YSEr6+BqyTbF29/F38QoK9ExAb6e0LFtfnzQb22RvD+/6kPCji/AY0Ff0ybCzT/ZMcPfzc/fwDXSx8/D19QhNON4zj+lMeLymrOryNDtPh+RMO1hYCxnW384wvzP/O0zYAgvF+PJExfCEkH9HTw9fj0CPeavZ3EOCzGRbjAW4fi282BKy60gj40JmYHp5GSStefVbBufefL//CdNrqsvXTgeXIGp358zvwk1nR9z+9nZ0/IC5z/cWYG724y8IaP/VwvqCbgWCzxXVAJLbjOiPkGogQYIgAaKwJt0V9FohIALU5Thp6exThlkaYdDwtHMLjbCp9x/Vb7UzsuWqViRdBV62fLnyVAlWJV2RfJlilCqWroQ00MbmUdYFW2nf77wOAA==) format("woff2")}text{text-rendering:geometricPrecision}</style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b0249"/><stop offset=".55" stop-color="#4b034e"/><stop offset="1" stop-color="#150114"/></linearGradient>
+<radialGradient id="rose" gradientUnits="userSpaceOnUse" cx="1488" cy="0" r="960"><stop offset="0" stop-color="#cd274f"/><stop offset="1" stop-color="#cd274f" stop-opacity="0"/></radialGradient>
+<radialGradient id="plum" gradientUnits="userSpaceOnUse" cx="80" cy="0" r="992"><stop offset="0" stop-color="#790355"/><stop offset="1" stop-color="#790355" stop-opacity="0"/></radialGradient>
+<radialGradient id="halo"><stop offset="0" stop-color="#f0beca" stop-opacity=".34"/><stop offset=".5" stop-color="#f0beca" stop-opacity=".09"/><stop offset=".72" stop-color="#f0beca" stop-opacity="0"/></radialGradient>
+<clipPath id="frame"><rect width="1600" height="486" rx="28"/></clipPath>
+</defs>
+<g clip-path="url(#frame)">
+<rect width="1600" height="486" fill="url(#bg)"/><rect width="1600" height="486" fill="url(#plum)"/><rect width="1600" height="486" fill="url(#rose)"/>
+<circle cx="1360" cy="48.6" r="480" fill="url(#halo)"/>
+
+</g>
+<rect x=".5" y=".5" width="1599" height="485" rx="28" fill="none" stroke="#ffffff" stroke-opacity=".12"/>
+<g transform="translate(762,46) scale(0.07421875)"><defs><linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="-77.3" y1="909.5" x2="1101.3" y2="114.5"><stop offset="0.000" stop-color="#4b0249"/><stop offset="0.167" stop-color="#4b034e"/><stop offset="0.333" stop-color="#5e0452"/><stop offset="0.500" stop-color="#790355"/><stop offset="0.667" stop-color="#960756"/><stop offset="0.833" stop-color="#b41a51"/><stop offset="1.000" stop-color="#cd274f"/></linearGradient></defs><rect width="1024" height="1024" rx="229" fill="url(#mark)"/><path fill="#fff" d="M521.6 168.5C521.2 178.5 520.9 187 520.9 197.2C520.9 320.6 607.7 404.5 607.7 543.8C607.7 653.1 544.2 736.9 470.6 810.9C488.4 758.6 496.5 729.4 496.5 672.5C496.5 524.2 423 437.9 423 349.8C423 280 476.2 217 521.6 168.5Z"/></g>
+<text x="203.6" y="222.0" textLength="265.1" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="66.0" fill="#ffffff">下载它，</text><text x="468.7" y="222.0" textLength="927.7" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="66.0" fill="#f6d8df">在一个一次性的文件夹里试用。</text>
+<text x="583.0" y="298.0" textLength="434.0" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="400" font-style="normal" font-size="30.0" fill="#f0beca">由你掌控的 AI 智能体运行框架。</text>
+<rect x="677.4" y="346" width="245.3" height="68" rx="34" fill="#ffffff"/>
+<text x="725.4" y="391.0" textLength="149.3" lengthAdjust="spacingAndGlyphs" font-family='system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif' font-weight="600" font-style="normal" font-size="30.0" fill="#150114">ranzip.com</text>
+</svg>

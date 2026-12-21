@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 1024 1024" role="img" aria-labelledby="t">
+<title id="t">agents</title>
+<defs><linearGradient id="tile-agents" gradientUnits="userSpaceOnUse" x1="-77.3" y1="909.5" x2="1101.3" y2="114.5"><stop offset="0.000" stop-color="#4b0249"/><stop offset="0.167" stop-color="#4b034e"/><stop offset="0.333" stop-color="#5e0452"/><stop offset="0.500" stop-color="#790355"/><stop offset="0.667" stop-color="#960756"/><stop offset="0.833" stop-color="#b41a51"/><stop offset="1.000" stop-color="#cd274f"/></linearGradient></defs>
+<rect width="1024" height="1024" rx="229" fill="url(#tile-agents)"/>
+<path transform="translate(212,212) scale(25)" d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.3a3.5 3.5 0 010 6.4M18 14.4c2.1.8 3.5 2.8 3.5 5.6" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
