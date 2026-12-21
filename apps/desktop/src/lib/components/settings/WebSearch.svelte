@@ -2,7 +2,7 @@
   import { type ConnectionRow, connectionAdd, connectionRemove, connectionsList, connectionTest, errorText } from "../../api.ts";
   import { t } from "../../i18n/index.ts";
   import { toast } from "../../stores/toast.svelte.ts";
-  import { Badge, Button, Card, Field, Input, Segmented } from "../../ui/index.ts";
+  import { Badge, Button, Card, ChoiceCards, Field, Input } from "../../ui/index.ts";
 
   /** The service the work looks things up with (ADR-0095): a connection to the host of its API, with the key in the keychain. The
    * key is typed once and never shown again; a piece of work uses the service only if its envelope lists the host. */
@@ -93,13 +93,17 @@
   {:else}
     <p class="mb-3 text-sm text-muted">{t("settings.webSearch.none")}</p>
   {/if}
-  <div class="mt-4 flex max-w-md flex-col gap-3">
-    <Field label={t("settings.webSearch.service")}>
-      {#snippet children()}<Segmented options={SERVICES.map((s) => ({ value: s.id, label: label(s.id) }))} bind:value={choice} label={t("settings.webSearch.service")} />{/snippet}
-    </Field>
-    <Field label={t("settings.webSearch.key")} hint={t("settings.webSearch.keyHint")}>
-      {#snippet children(f)}<Input id={f.id} aria-describedby={f.describedby} type="password" autocomplete="off" mono bind:value={key} />{/snippet}
-    </Field>
+  <div class="mt-4 flex flex-col gap-3">
+    <ChoiceCards
+      label={t("settings.webSearch.service")}
+      bind:value={choice}
+      options={SERVICES.map((s) => ({ value: s.id, label: label(s.id), description: s.host, icon: "globe" }))}
+    />
+    <div class="max-w-md">
+      <Field label={t("settings.webSearch.key")} hint={t("settings.webSearch.keyHint")}>
+        {#snippet children(f)}<Input id={f.id} aria-describedby={f.describedby} type="password" autocomplete="off" mono bind:value={key} />{/snippet}
+      </Field>
+    </div>
     <div><Button variant="primary" icon="plug" disabled={!key.trim() || busy} onclick={() => void connect()}>{t("settings.webSearch.connect")}</Button></div>
   </div>
 </Card>

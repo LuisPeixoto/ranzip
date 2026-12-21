@@ -161,6 +161,12 @@ The app follows the [design system](design-system.md) ([ADR-0113](adr/0113-a-gui
 version. The toolbar has ⌘K, the approvals bell (it opens the Inbox) and the theme control. **Activity** has three tabs: the *Inbox*,
 *Work* and every run.
 
+**Settings are chosen, not typed.** Models, costs, steps, periods, ports and limits are cards, pills, steppers and switches, and most are saved
+as you choose them. Two things still ask first: the **Permissions** ceiling is saved only with *Save*, because it decides what runs without
+asking, and turning on the deletion of old runs (or shortening its period) asks for confirmation, because `ranzip serve` applies it once a day.
+The assistant's model cards offer only models that can be used now: *Free* and *Cheapest* come from the known price, *Most capable* from the
+catalogue's tier.
+
 ![The Inbox](screenshots/inbox-light.png)
 
 - **Inbox** lists everything waiting for you, oldest first: tool approvals anywhere in a tree of runs (*Review* opens the run you started), what an [MCP server asks](mcp.md#what-a-server-may-ask-while-its-tool-runs) while a tool runs and servers whose tools or sign-in need a review.

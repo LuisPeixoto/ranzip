@@ -550,6 +550,13 @@ pub struct ModelRow {
     vision: bool,
     local: bool,
     price_known: bool,
+    /// Dollars per million tokens read and written, when the price is known.
+    input_price: Option<f64>,
+    output_price: Option<f64>,
+    /// The catalogue's quality tier from 1 to 5; `0` when it has none.
+    tier: u8,
+    /// Connected, on, allowed by the policy and able to use tools: a run could be given it now.
+    usable: bool,
 }
 
 /// The picker's choices: the aliases and routes from the configuration, then the known models.
@@ -569,6 +576,7 @@ pub fn list_models(state: State<'_, AppState>) -> Result<ModelChoices, UiError> 
     use ranzip_core::StepPhase;
     let services = services(&state)?;
     let router = &services.router;
+    let usable: std::collections::HashSet<String> = router.usable_models(&[]).into_iter().map(|m| m.selector).collect();
     let mut models: Vec<ModelRow> = router
         .known_models()
         .into_iter()
@@ -581,6 +589,10 @@ pub fn list_models(state: State<'_, AppState>) -> Result<ModelChoices, UiError> 
             vision: m.vision,
             local: router.provider(&m.provider).is_some_and(|p| p.local),
             price_known: m.price.is_some(),
+            input_price: m.price.as_ref().map(|p| p.input),
+            output_price: m.price.as_ref().map(|p| p.output),
+            tier: m.tier,
+            usable: usable.contains(&format!("{}/{}", m.provider, m.id)),
         })
         .collect();
     models.sort_by(|a, b| a.reference.cmp(&b.reference));
