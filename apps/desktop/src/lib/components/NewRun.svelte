@@ -16,7 +16,7 @@
   import { errorText } from "../api.ts";
   import { integrations } from "../stores/integrations.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
-  import { ago, duration, shorten } from "../format.ts";
+  import { ago, duration, runTitle, shorten } from "../format.ts";
   import { destination, grantSummary, providerName } from "../newRun.ts";
   import { type PickKind, modelPicks } from "../choices.ts";
   import { toolGroups } from "../toolGroups.ts";
@@ -668,7 +668,7 @@
               {#each recent as run (run.id)}
                 <li>
                   <button type="button" class="flex w-full items-center gap-2 px-4 py-2.5 text-left transition duration-150 hover:bg-hover" onclick={() => void store.select(run.id)}>
-                    <span class="min-w-0 flex-1"><span class="block truncate text-base">{shorten(run.request.prompt, 48)}</span><span class="text-xs text-muted">{ago(run.created_at, store.now)}</span></span>
+                    <span class="min-w-0 flex-1"><span class="block truncate text-base">{shorten(runTitle(run.request.prompt), 48)}</span><span class="text-xs text-muted">{ago(run.created_at, store.now)}</span></span>
                     <StatusBadge state={run.state} />
                   </button>
                 </li>

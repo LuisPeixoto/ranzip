@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "../i18n/index.ts";
-  import { ago, shorten, shortId } from "../format.ts";
+  import { ago, runTitle, shorten, shortId } from "../format.ts";
   import { inFilter, type RunFilter, runningCount, usd } from "../shell.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { Badge, Button, Checkbox, EmptyState, Icon, IconButton, Page, PageHeader, Segmented, Stat } from "../ui/index.ts";
@@ -75,10 +75,10 @@
       <ul aria-label={t("common.runs")} class="divide-y divide-line-soft overflow-hidden rounded-2xl border border-line bg-panel shadow-card">
         {#each shown as run (run.id)}
           <li class={["flex items-center gap-3 pr-3 pl-4 transition duration-150", selected.includes(run.id) ? "bg-select" : "hover:bg-hover"]}>
-            <Checkbox checked={selected.includes(run.id)} onchange={() => toggle(run.id)} aria-label={t("runsPage.selectRun", { prompt: shorten(run.request.prompt, 60) })} />
+            <Checkbox checked={selected.includes(run.id)} onchange={() => toggle(run.id)} aria-label={t("runsPage.selectRun", { prompt: shorten(runTitle(run.request.prompt), 60) })} />
             <button type="button" onclick={() => void store.select(run.id)} class="flex min-w-0 flex-1 items-center gap-3 py-3 text-left">
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-md font-medium">{shorten(run.request.prompt, 110)}</span>
+                <span class="block truncate text-md font-medium">{shorten(runTitle(run.request.prompt), 110)}</span>
                 <span class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                   <span class="mono">{shortId(run.id)}</span>
                   {#if run.agent}
@@ -94,7 +94,7 @@
               <StatusBadge state={run.state} />
               <span class="tnum min-w-20 shrink-0 text-right text-xs whitespace-nowrap text-muted">{ago(run.created_at, store.now)}</span>
             </button>
-            <IconButton label={t("runsPage.deleteRun", { prompt: shorten(run.request.prompt, 60) })} icon="trash" size="sm" onclick={() => ask([run])} />
+            <IconButton label={t("runsPage.deleteRun", { prompt: shorten(runTitle(run.request.prompt), 60) })} icon="trash" size="sm" onclick={() => ask([run])} />
           </li>
         {/each}
       </ul>
