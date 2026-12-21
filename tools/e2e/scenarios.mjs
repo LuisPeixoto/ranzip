@@ -51,7 +51,7 @@ export const scenarios = [
       await s.clickOn(newRun);
       await s.waitFor(title("New task"));
       await s.clickOn(button("What time is it?"));
-      await s.clickOn(button("Start run"));
+      await s.clickOn(button("Start task"));
       await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
       await s.clickOn(nav("Activity"));
       await s.clickOn(tab("Runs"));
@@ -64,7 +64,7 @@ export const scenarios = [
       for (const answer of ["Approve", "Refuse"]) {
         await s.clickOn(newRun);
         await s.clickOn(button("What is 17*23 and save it as result"));
-        await s.clickOn(button("Start run"));
+        await s.clickOn(button("Start task"));
         // `notes.put` asks first: the run stops at an approval card until a person answers.
         await s.waitFor(button(answer), { timeout: 60_000, label: `the ${answer} button of the approval` });
         await s.clickOn(button(answer));
@@ -156,7 +156,7 @@ export const scenarios = [
       if (!prompt) throw new Error("New task has no prompt.");
       await s.type(prompt, "Try it [tool:mcp.fake.echo]");
       await s.clickOn(`//button[@aria-pressed and contains(normalize-space(.), "fake")]`, { label: "the fake server" });
-      await s.clickOn(button("Start run"));
+      await s.clickOn(button("Start task"));
       await s.clickOn(button("Approve"), { timeout: 60_000, label: "the tool's approval" });
       // The server asks for the model and a question at once; they are answered in whatever order they appear. A card's buttons are
       // disabled while another answer is being sent, and a click on a disabled button does nothing without an error, so only
@@ -192,7 +192,7 @@ export const scenarios = [
       await s.clickOn(newRun);
       await s.waitFor(title("New task"));
       await s.clickOn(button("What time is it?"));
-      await s.clickOn(button("Start run"));
+      await s.clickOn(button("Start task"));
       await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
       await s.clickOn(button("Replay on another model"));
       await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Replay"]`, { label: "the dialog's Replay" });
@@ -272,7 +272,7 @@ export const scenarios = [
       for (let i = 0; i < 2; i++) {
         await s.clickOn(newRun);
         await s.clickOn(button("What time is it?"));
-        await s.clickOn(button("Start run"));
+        await s.clickOn(button("Start task"));
         await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
       }
       // The second run is still open: it is deleted from its page, which goes back to the list.
