@@ -445,18 +445,18 @@ export const scenarios = [
       const screens = [
         // The button above the sidebar opens New task.
         { xpath: "(//aside//button)[1]", name: "New task" },
-        // The entries of a built app: Activity to Documents, then Settings (the design system is a developer build's).
-        ...Array.from({ length: 12 }, (_, i) => ({ nav: i + 1 })),
+        // The entries of a built app: Home to Documents, then Settings (the design system is a developer build's).
+        ...Array.from({ length: 13 }, (_, i) => ({ nav: i + 1 })),
         // The three tabs of Activity: the inbox, work and every run.
-        { nav: 1, tab: 1 },
-        { nav: 1, tab: 2 },
-        { nav: 1, tab: 3 },
-        { nav: 2, open: "What is waiting for me?" },
-        { nav: 1, tab: 3, open: "Draft a note" },
-        { nav: 1, tab: 3, open: "What is 17*23 and save it as result" },
-        { nav: 3, open: "Incident triage" },
-        { nav: 4, open: "Operations" },
-        { nav: 5, open: "writer" },
+        { nav: 2, tab: 1 },
+        { nav: 2, tab: 2 },
+        { nav: 2, tab: 3 },
+        { nav: 3, open: "What is waiting for me?" },
+        { nav: 2, tab: 3, open: "Draft a note" },
+        { nav: 2, tab: 3, open: "What is 17*23 and save it as result" },
+        { nav: 4, open: "Incident triage" },
+        { nav: 5, open: "Operations" },
+        { nav: 6, open: "writer" },
       ];
       for (const language of ["en", "en-XA", "pt-BR", "es", "zh-CN"]) {
         await s.execute(`localStorage.setItem("ranzip.locale", ${JSON.stringify(language)}); location.reload();`);
