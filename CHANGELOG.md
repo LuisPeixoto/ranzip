@@ -7,6 +7,9 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **Settings you choose instead of typing.** The assistant's model is a card with its price (only models you can use now are offered), and steps,
+  cost, periods, ports and permission limits are pills and steppers. Most choices save at once; the permissions ceiling and turning on the
+  deletion of old runs still ask first.
 - **A clearer shell** ([ADR-0113](docs/adr/0113-a-guided-interface.md)). *New run* is now **New task**; the Inbox, Work and the runs are tabs of **Activity**; *Providers* is **AI models**; the sidebar is grouped as Automate, AI team and Connect, with the mark and version at its foot instead of the spend box; buttons and the logo lost their shadows.
 - **The READMEs present the product.** In all four languages: a hero, the journey, the approval card and a closing band drawn from the logo, the fonts and the sentences of the website, with a short motion that rests when reduced motion is asked for; the idea, how it works and control up front, the highlights in five groups, every screenshot by area, the downloads of the latest release, and all 23 crates in the layout. `node site/readme-art.mjs --check` verifies the pictures ([the website guide](docs/website.md#the-art-of-the-readme)).
 

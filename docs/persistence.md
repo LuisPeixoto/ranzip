@@ -334,7 +334,7 @@ tree has finished, is then **compacted** (the default) or **deleted** ([ADR-0044
 | The past work recorded from it | Kept | Removed |
 
 Lists and spend figures do not change after a compaction. A pass runs ten minutes after the app or `ranzip serve` starts and then once a day, and on demand
-(`ranzip retention show` says what a pass would do; `ranzip retention run` does it; the Settings card previews it before you save). It handles 200 runs at a
+(`ranzip retention show` says what a pass would do; `ranzip retention run` does it; the Settings card shows what is old enough as soon as you choose a period, and asks before it turns deleting on or shortens it). It handles 200 runs at a
 time, so it never holds the database for long. Schema 14 adds the `compacted` flag; a 0.10 program refuses a schema-14 database.
 
 The files a person attached to a run are stored with its request, as text with the name and the size ([ADR-0049](adr/0049-files-attached-to-a-run.md)). **Compacting** a run drops that text and keeps the name, the size and the fact that the file was given
