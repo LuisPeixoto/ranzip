@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ExecEvent } from "./api.ts";
-import { ago, describeEvent, duration, eventIcon, isFinished, isLive, isNoise, keyLabel, keyTone, servedBy, shorten, stateLabel, stateTone, tokens } from "./format.ts";
+import { ago, describeEvent, duration, eventIcon, isFinished, isLive, isNoise, keyLabel, keyTone, runTitle, servedBy, shorten, stateLabel, stateTone, tokens } from "./format.ts";
 
 const event = (kind: string, payload: Record<string, unknown> = {}): ExecEvent => ({
   seq: 1,
@@ -136,4 +136,9 @@ test("a call that ran without asking, or was only proposed, says so and why", ()
 test("an approval that also asked not to be asked again says so", () => {
   assert.equal(describeEvent(event("execution.approval.granted", { decided_by: "ada", remembered: true })).title, "Approved, and not to be asked again");
   assert.equal(describeEvent(event("execution.approval.granted", { decided_by: "ada" })).title, "Approved");
+});
+
+test("a run title leaves out the marking of outside text, and only that", () => {
+  assert.equal(runTitle('Fix <data source="item" untrusted="true">the login\n page</data>'), "Fix the login page");
+  assert.equal(runTitle("Compare <data> and <\\/data> in my file"), "Compare <data> and <\\/data> in my file");
 });

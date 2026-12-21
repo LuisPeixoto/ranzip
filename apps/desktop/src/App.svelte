@@ -32,7 +32,7 @@
   import Sidebar from "./lib/components/shell/Sidebar.svelte";
   import Toolbar from "./lib/components/shell/Toolbar.svelte";
   import { type Command, CommandPalette, Toasts } from "./lib/ui/index.ts";
-  import { shorten } from "./lib/format.ts";
+  import { runTitle, shorten } from "./lib/format.ts";
   import { appReady, onPlansChanged, workflowRuns } from "./lib/api.ts";
   import { nativeMenu } from "./lib/nativeMenu.ts";
   import { asks } from "./lib/stores/asks.svelte.ts";
@@ -217,7 +217,7 @@
     ...(import.meta.env.DEV ? [{ id: "design", label: tr("app.designSystem"), group: tr("app.goTo"), icon: "layers", run: () => store.showDesign() }] : []),
     ...store.runs.slice(0, 12).map((run) => ({
       id: `run-${run.id}`,
-      label: shorten(run.request.prompt, 70),
+      label: shorten(runTitle(run.request.prompt), 70),
       group: tr("common.runs"),
       icon: run.state === "waiting_for_approval" ? "shield" : "history",
       hint: run.state.replaceAll("_", " "),

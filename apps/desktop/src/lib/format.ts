@@ -81,6 +81,11 @@ export function elapsed(at: number, now: number = Date.now()): string {
 /** The day a timestamp holds when it stands for a date a person chose (an expiry), as `YYYY-MM-DD`: read in UTC, as it was stored. */
 export const calendarDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
+/** A prompt as a title: without the tags that mark text from outside as data (`ranzip-core/src/untrusted.rs`). Display only. */
+export function runTitle(prompt: string): string {
+  return prompt.replace(/<data source="[^"<>]*" untrusted="true">|<\/data>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function shorten(text: string, max: number): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= max ? flat : `${flat.slice(0, Math.max(0, max - 1))}…`;

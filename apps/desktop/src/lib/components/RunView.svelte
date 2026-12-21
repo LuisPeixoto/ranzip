@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fmt, t, said } from "../i18n/index.ts";
   import Rich from "../i18n/Rich.svelte";
-  import { ago, duration, isFinished, isLive, shortId, tokens } from "../format.ts";
+  import { ago, duration, isFinished, isLive, shortId, tokens, runTitle } from "../format.ts";
   import { providerCount, runSteps } from "../steps.ts";
   import { usd } from "../shell.ts";
   import { store } from "../stores/runs.svelte.ts";
@@ -150,7 +150,7 @@
       </nav>
       <div class="relative mt-2 flex flex-wrap items-end justify-between gap-4">
         <div class="min-w-0 flex-1">
-          <h1 class="selectable text-3xl leading-tight font-semibold tracking-tight break-words text-balance">{run.request.prompt}</h1>
+          <h1 class="selectable text-3xl leading-tight font-semibold tracking-tight break-words text-balance">{runTitle(run.request.prompt)}</h1>
           <p class="mt-1.5 text-base text-muted">
             {t("runView.started", { time: ago(run.created_at, store.now) })}{#if helpers > 0}{" · "}{t("runView.askedAgents", { who: team ?? run.agent?.slug ?? t("runView.thisRun"), count: helpers })}{/if}
             {#if run.request.metadata?.task}
