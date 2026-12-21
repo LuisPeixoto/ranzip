@@ -2148,7 +2148,7 @@ export const zhCN = {
   "providers.noRoutesOrAliases": "还没有路由或别名。路由指定一组按顺序尝试的模型，当某个提供商出错时运行仍能继续。",
   "providers.pasteANewKey": "粘贴新密钥以替换",
   "providers.pasteTheKey": "粘贴密钥",
-  "providers.providers": "提供商",
+  "providers.providers": "AI 模型",
   "providers.removeKey": "移除密钥",
   "providers.removeProvider": "移除提供商",
   "providers.removed": "已移除 {name}",
