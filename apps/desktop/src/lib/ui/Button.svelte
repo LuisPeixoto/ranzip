@@ -20,7 +20,7 @@
   const variants = {
     primary:
       "surface-primary hover:brightness-105",
-    secondary: "border border-line bg-panel text-fg shadow-1 raised hover:border-line-strong hover:bg-hover",
+    secondary: "border border-line bg-panel text-fg hover:border-line-strong hover:bg-hover",
     ghost: "text-muted hover:bg-hover hover:text-fg",
     danger: "border border-err/40 bg-err/8 text-err hover:bg-err/15",
     subtle: "bg-accent-soft text-accent-ink hover:bg-select",
