@@ -54,7 +54,7 @@ h1 em{font-family:${zh ? "inherit" : '"Instrument Serif",serif'};font-style:${zh
 <div class="foot"><span>${escape(kicker)}</span><b>ranzip.com</b></div>`;
 }
 
-function findChrome() {
+export function findChrome() {
   const chrome = CANDIDATES.find((c) => existsSync(c));
   if (!chrome) throw new Error("Chrome was not found. Set RANZIP_CHROME to its path.");
   return chrome;
