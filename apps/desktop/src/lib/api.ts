@@ -246,6 +246,13 @@ export interface ModelRow {
   vision: boolean;
   local: boolean;
   price_known: boolean;
+  /** Dollars per million tokens read and written; `null` when the price is not known. */
+  input_price: number | null;
+  output_price: number | null;
+  /** The catalogue's quality tier from 1 to 5; `0` when it has none. */
+  tier: number;
+  /** A run could be given it now: its provider is connected and on, the policy allows it and it can use tools. */
+  usable: boolean;
 }
 
 export interface ModelChoices {
