@@ -167,6 +167,10 @@ asking, and turning on the deletion of old runs (or shortening its period) asks 
 The assistant's model cards offer only models that can be used now: *Free* and *Cheapest* come from the known price, *Most capable* from the
 catalogue's tier.
 
+**New task** is a form in numbered steps: what to do, who does it (when you have agents or saved workflows), what it may use, and the model
+with its limits. Tools are switched by group or one by one; the folder is chosen with the system's dialog. The summary beside the form lists what
+will ask for your approval, and holds **Start task** (⌘↵).
+
 ![The Inbox](screenshots/inbox-light.png)
 
 - **Inbox** lists everything waiting for you, oldest first: tool approvals anywhere in a tree of runs (*Review* opens the run you started), what an [MCP server asks](mcp.md#what-a-server-may-ask-while-its-tool-runs) while a tool runs and servers whose tools or sign-in need a review.
