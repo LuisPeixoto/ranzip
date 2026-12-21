@@ -2151,7 +2151,7 @@ export const en = {
   "providers.noRoutesOrAliases": "No routes or aliases yet. A route names a list of models to try in order, so a run keeps going when one provider fails.",
   "providers.pasteANewKey": "Paste a new key to replace it",
   "providers.pasteTheKey": "Paste the key",
-  "providers.providers": "Providers",
+  "providers.providers": "AI models",
   "providers.removeKey": "Remove key",
   "providers.removeProvider": "Remove provider",
   "providers.removed": "{name} was removed",

@@ -2148,7 +2148,7 @@ export const es = {
   "providers.noRoutesOrAliases": "Todavía no hay rutas ni alias. Una ruta nombra una lista de modelos que se prueban en orden, para que una ejecución siga adelante cuando un proveedor falla.",
   "providers.pasteANewKey": "Pega una clave nueva para reemplazarla",
   "providers.pasteTheKey": "Pega la clave",
-  "providers.providers": "Proveedores",
+  "providers.providers": "Modelos de IA",
   "providers.removeKey": "Quitar clave",
   "providers.removeProvider": "Quitar proveedor",
   "providers.removed": "Se quitó {name}",

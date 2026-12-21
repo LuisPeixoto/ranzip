@@ -2148,7 +2148,7 @@ export const ptBR = {
   "providers.noRoutesOrAliases": "Nenhuma rota ou apelido ainda. Uma rota nomeia uma lista de modelos a tentar em ordem, para que uma execução continue quando um provedor falhar.",
   "providers.pasteANewKey": "Cole uma nova chave para substituí-la",
   "providers.pasteTheKey": "Cole a chave",
-  "providers.providers": "Provedores",
+  "providers.providers": "Modelos de IA",
   "providers.removeKey": "Remover chave",
   "providers.removeProvider": "Remover provedor",
   "providers.removed": "{name} foi removido",
