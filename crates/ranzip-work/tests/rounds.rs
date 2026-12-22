@@ -8,7 +8,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
-use ranzip_core::{RoundState, WorkStatus};
+use ranzip_core::{HeldWhy, RoundState, WorkStatus};
 use ranzip_sim::Turn;
 use serde_json::json;
 
@@ -175,4 +175,35 @@ async fn a_deliverable_that_names_a_call_that_is_not_a_command_of_this_round_is_
     assert!(after.deliverable.is_none(), "nothing was accepted: {:#?}", after.deliverable);
     let said = w.service.get(work.id).await.unwrap();
     assert_ne!(said.status, WorkStatus::Done);
+}
+
+#[tokio::test]
+async fn a_work_that_holds_test_accounts_is_neither_handed_over_nor_delivered_until_a_person_accepts_the_file() {
+    let users = r#"[{"email":"ana@example.com","password":"Test-1234"}]"#;
+    let deliver = |call: &str| Turn::call("work.deliver", json!({"summary": "Done.", "evidence": [call]}));
+    let w = world(vec![
+        Turn::call("workspace.write", json!({"path": "src/users.json", "content": users})),
+        Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
+        deliver("call_2_0"),
+        Turn::call("work.ask", json!({"question": "Keep the account?", "options": ["yes", "no"]})),
+        Turn::Say("Asked.".into()),
+        Turn::call("exec.run", json!({"program": "echo", "args": ["it", "runs"]})),
+        deliver("call_1_0"),
+        Turn::Say("Handed over.".into()),
+    ])
+    .await;
+    let work = w.service.create(request(&w)).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let work = until(&w.service, work.id, |x| x.status == WorkStatus::WaitingYou).await;
+    assert!(work.deliverable.is_none(), "handed over with a test account");
+    assert_eq!(work.held_back.len(), 1, "{:?}", work.held_back);
+    assert_eq!((work.held_back[0].path.as_str(), work.held_back[0].why), ("src/users.json", HeldWhy::Account));
+    assert!(w.service.accept_held_file(work.id, "src/users.json", "agent:coder").await.is_err());
+
+    w.service.accept_held_file(work.id, "src/users.json", "Luis").await.unwrap();
+    let decision = work.open_decisions()[0].id;
+    let hash = work.open_decisions()[0].hash.clone();
+    w.service.answer(work.id, decision, &hash, "yes", "Luis", false).await.unwrap();
+    let work = until(&w.service, work.id, |x| x.status == WorkStatus::Done).await;
+    w.service.deliver_branch(work.id).await.unwrap();
 }
