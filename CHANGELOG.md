@@ -5,36 +5,37 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-22
+
+A guided interface: the app can be used without knowing its words ([ADR-0113](docs/adr/0113-a-guided-interface.md)). Workflows, projects,
+teams, the workforce, integrations, memory and documents keep their layout for now.
+
 ### Changed
 
-- **Choose who answers in the chat.** The assistant has the choice of AI under the message box. When none is chosen it asks you to pick one
-  there, instead of sending you to another screen.
-- **The top bar always says where you are**, on every screen, and the window can be dragged by it.
-- **One focus outline.** Search, pickers and fields no longer draw a second rectangle inside their own border.
-- **Plain backgrounds.** The faint accent haze behind headers and empty states is gone from every screen.
+- **Home.** The app opens on a greeting and one box for your request. Someone who has just arrived finds ideas, ready-made agents and three
+  steps to get ready; once there are tasks, what waits for you, the figures of the period, the recent tasks and the spend per day.
+- **A top bar that says where you are.** Back and forward arrows, the screen or item on show, *Connect an AI* or the tasks running, a bell
+  with what waits for you, a theme menu, and a search that finds every task and can start a new one. The window can be dragged by it.
 - **Settings by subject.** General holds what most people change (theme with a picture of each, language, your data and the assistant);
   History, Other apps, Advanced, Permissions and About hold the rest, and a box finds a setting by name. How much the assistant may work is
   *Little*, *Normal* or *A lot*.
-- **Home for someone who has just arrived.** A greeting, one box for your request, then ideas, ready-made agents and three steps to get
-  ready. Once there are tasks, it shows what waits for you, the figures of the period, the recent tasks and the spend per day.
-- **A top bar that says where you are.** Back and forward arrows, the path to what is open, *Connect an AI* or the tasks running, a bell that
-  lists what waits for you, a theme menu with its three choices, and a search that finds every task and can start a new one with what you typed.
+- **Settings you choose instead of typing.** Steps, cost, periods, ports and permission limits are lists, pills and steppers. Most choices
+  save at once; the permissions ceiling and turning on the deletion of old runs still ask first.
+- **AI models is now *Choose your AI*.** A card for each provider, three steps to connect it (keys page, paste, test) and what you will be
+  able to use, with prices. The full list of models opens from there; accounts, backup routes, local servers, search by meaning, local models
+  only and the catalogue are under *Advanced*.
+- **Choose who answers in the chat.** The assistant has the choice of AI under the message box, and asks you to pick one there when none is
+  chosen.
 - **A default spending limit.** A new task in the app and an answer of the assistant may cost US$ 0.50 until you choose another value or *No
   limit*. A model with no known price gets no default limit, and the command line starts tasks as before.
-- **Settings you choose instead of typing.** The assistant's model is a card with its price (only models you can use now are offered), and steps,
-  cost, periods, ports and permission limits are pills and steppers. Most choices save at once; the permissions ceiling and turning on the
-  deletion of old runs still ask first.
-- **AI models is now *Choose your AI*.** A card for each provider, three steps to connect it (keys page, paste, test) and what you will be able to
-  use, with the price of a fast, a balanced and a most capable model. The full list of models opens from there, with what each costs; a model with
-  no known price says so, and that a task with a cost limit is refused for it. Accounts, backup routes, local servers, search by meaning, local
-  models only and the catalogue are under *Advanced*.
+- **Plain backgrounds and one focus outline.** The accent haze behind headers and empty states is gone, and fields no longer draw a second
+  rectangle inside their border.
 - **Servers at a glance.** A card shows the state, a switch, how many tools may be used and the one next step (sign in, choose tools, open or refresh).
   For a tool that only reads, *Ask first* or *Don't ask* is a visible choice, and a tool that changes things says it always asks. *Connections* is now
   *Services and accounts*.
 - **New task in steps.** What to do, who does it, what it may use and the model with its limits are numbered; tools are switched by group (with *Read
   only* and *Recommended*), the model is a card, cost, time and steps are pills and steppers, the folder is chosen with the system dialog, and the
   summary says what will ask for approval next to the start button. *Start run* is now **Start task**.
-- **Home.** The app now opens on a Home screen: a box to start a task (agent, model and cost limit), suggestions, how many tasks ran and what they cost, what waits for you, and recent activity.
 - **Run titles without internal markers.** A run made from outside text no longer shows `<data source="…">` in its title; the stored prompt is unchanged.
 - **A clearer shell** ([ADR-0113](docs/adr/0113-a-guided-interface.md)). *New run* is now **New task**; the Inbox, Work and the runs are tabs of **Activity**; *Providers* is **AI models**; the sidebar is grouped as Automate, AI team and Connect, with the mark and version at its foot instead of the spend box; buttons and the logo lost their shadows.
 - **The READMEs present the product.** In all four languages: a hero, the journey, the approval card and a closing band drawn from the logo, the fonts and the sentences of the website, with a short motion that rests when reduced motion is asked for; the idea, how it works and control up front, the highlights in five groups, every screenshot by area, the downloads of the latest release, and all 23 crates in the layout. `node site/readme-art.mjs --check` verifies the pictures ([the website guide](docs/website.md#the-art-of-the-readme)).

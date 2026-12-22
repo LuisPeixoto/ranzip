@@ -498,13 +498,14 @@ The guide is [architects and the plan](planning.md); the decisions are [ADR-0111
 
 The [audit](audits/phase-26-architects.md) records the real runs on a free model, what they and the reviews found, what was fixed, and what was not fixed or verified.
 
-## Guided interface · not yet released
+## ✅ Guided interface · v0.27.0
 
-Making the app usable without knowing its vocabulary ([ADR-0113](adr/0113-a-guided-interface.md)): a Home screen to start from · New task in
-numbered steps · settings chosen rather than typed, saved as you go · clearer AI models and integrations screens · one Activity entry for the
-inbox, work and runs. Still to come: the same treatment for workflows, projects, agents, teams, memory and documents.
+Making the app usable without knowing its vocabulary ([ADR-0113](adr/0113-a-guided-interface.md)): a Home screen to start from · a top bar that
+says where you are · New task in numbered steps · settings by subject, chosen rather than typed · *Choose your AI* in three steps · the choice of
+AI in the assistant's chat · a default spending limit · one Activity entry for the inbox, work and runs. Still to come: the same treatment for
+workflows, projects, teams, the workforce, integrations, memory and documents.
 
-## Phase 27 — Command Center · v0.27.0
+## Phase 27 — Command Center · v0.28.0
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
 Screens: Overview, Logs and traces, Settings (permissions and policy, members, secrets, retention, updates). Built from MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow and KeyValue.
@@ -515,7 +516,7 @@ Screens: Overview, Logs and traces, Settings (permissions and policy, members, s
 - Per-provider latency (p95) and spend; today's budget in the sidebar.
 - **Accounts, people and roles** (Owner, Approver, Viewer), behind the existing repository trait (the tenant is already part of every record). They unlock what earlier phases deferred: *Share* on projects, hiring people as workers, on-call rotations as workflow approvers, memory shared between people, and the **daily budget**.
 
-## Phase 28 — Marketplace & Ecosystem · v0.28.0
+## Phase 28 — Marketplace & Ecosystem · v0.29.0
 
 Sharing agents, skills, integrations and workflows.
 Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callout and Modal.
