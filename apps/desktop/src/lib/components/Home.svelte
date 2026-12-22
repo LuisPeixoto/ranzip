@@ -5,7 +5,7 @@
   import { type PartOfDay, dayStart, partOfDay, perDay } from "../home.ts";
   import { type Key, fmt, t } from "../i18n/index.ts";
   import type { InboxItem } from "../inbox.ts";
-  import { onByDefault } from "../newRun.ts";
+  import { DEFAULT_BUDGET, canLimit, onByDefault } from "../newRun.ts";
   import { inFilter, type RunFilter, usd } from "../shell.ts";
   import { agents } from "../stores/agents.svelte.ts";
   import { inbox } from "../stores/inbox.svelte.ts";
@@ -18,8 +18,12 @@
   let prompt = $state("");
   let agent = $state("");
   let model = $state("");
-  let budget = $state("");
+  let chosenBudget = $state<string | null>(null);
+  const defaultRef = $derived(store.models && "Ok" in store.models.default ? store.models.default.Ok : null);
+  const agentModel = $derived(agents.cards.find((c) => c.slug === agent)?.default_model ?? "");
+  const budget = $derived(chosenBudget ?? (canLimit(model || agentModel, defaultRef, store.models?.models ?? []) ? DEFAULT_BUDGET : ""));
   const BUDGETS = [0.1, 0.5, 1, 5];
+  // The values of the options are written as `String(n)`, so the default is one of them.
   const limits = $derived(budget ? { max_cost_micros: Math.round(Number(budget) * 1_000_000) } : {});
 
   function start(event: Event) {
@@ -126,7 +130,7 @@
             <option value="demo">{t("newRun.demoBuiltInNo")}</option>
             {#each store.models?.models ?? [] as m (m.reference)}<option value={m.reference}>{m.name}</option>{/each}
           </Select>
-          <Select class="w-auto" aria-label={t("newRun.budget")} bind:value={budget}>
+          <Select class="w-auto" aria-label={t("newRun.budget")} value={budget} onchange={(e) => (chosenBudget = e.currentTarget.value)}>
             <option value="">{t("pickers.noLimit")}</option>
             {#each BUDGETS as n (n)}<option value={String(n)}>{fmt.usd2(n * 1_000_000)}</option>{/each}
           </Select>

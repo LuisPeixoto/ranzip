@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorText } from "../../api.ts";
-  import { MAX_STEPS } from "../../assistantSettings.ts";
+  import { MAX_STEPS, assistantCostLimit } from "../../assistantSettings.ts";
   import { type PickKind, modelPicks } from "../../choices.ts";
   import { type Key, fmt, t } from "../../i18n/index.ts";
   import { settingsStore } from "../../stores/appSettings.svelte.ts";
@@ -44,6 +44,9 @@
       .map((micros) => ({ value: String(micros ?? ""), label: micros === null ? t("pickers.noLimit") : fmt.usd(micros) })),
   );
 
+  // What holds now: the number chosen, or the default until the person removes the limit.
+  const limit = $derived(saved ? assistantCostLimit(saved) : null);
+
   let steps = $state(30);
   $effect(() => {
     if (saved) steps = saved.max_iterations;
@@ -84,6 +87,6 @@
 
   <div class="mt-4 border-t border-line-soft pt-4">
     <p class="mb-2 text-base font-medium">{t("settings.assistant.cost")}</p>
-    <ChipChoice label={t("settings.assistant.cost")} options={costOptions} disabled={saved === null} value={String(saved?.max_cost_micros ?? "")} onchange={(v) => void change({ max_cost_micros: v === "" ? null : Number(v) })} />
+    <ChipChoice label={t("settings.assistant.cost")} options={costOptions} disabled={saved === null} value={String(limit ?? "")} onchange={(v) => void change({ max_cost_micros: v === "" ? null : Number(v), no_cost_limit: v === "" })} />
   </div>
 </Card>
