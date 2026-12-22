@@ -32,14 +32,26 @@
   import ActivityTabs from "./lib/components/shell/ActivityTabs.svelte";
   import Sidebar from "./lib/components/shell/Sidebar.svelte";
   import Toolbar from "./lib/components/shell/Toolbar.svelte";
+  import { nav } from "./lib/stores/nav.svelte.ts";
   import { type Command, CommandPalette, Toasts } from "./lib/ui/index.ts";
   import { runTitle, shorten } from "./lib/format.ts";
-  import { appReady, onPlansChanged, workflowRuns } from "./lib/api.ts";
+  import { appReady, onPlansChanged, runIndex, workflowRuns, type RunName } from "./lib/api.ts";
   import { nativeMenu } from "./lib/nativeMenu.ts";
   import { asks } from "./lib/stores/asks.svelte.ts";
 
   // The palette takes its focus back a moment after it closes; the panel opens after that, so that it keeps the focus it takes.
   const PALETTE_OUTRO = 200;
+
+  // Every task's name, read when the search opens, so it finds old ones too.
+  let taskNames = $state.raw<RunName[]>([]);
+  $effect(() => {
+    if (store.palette) void runIndex().then((names) => (taskNames = names), () => (taskNames = []));
+  });
+  function ask(text: string) {
+    store.continuing = null;
+    store.draft = text;
+    store.showForm();
+  }
 
   onMount(() => {
     // An answer given to a plan, or a step that starts asking, shows in the Inbox and the bell at once, not at the next round.
@@ -165,7 +177,7 @@
     ...projects.index.slice(0, 200).map((task) => ({
       id: `task-${task.key}`,
       label: `${task.key} ${task.title}`,
-      group: tr("common.tasks"),
+      group: tr("app.projectTasks"),
       icon: "kanban",
       hint: task.state.replaceAll("_", " "),
       keywords: task.project,
@@ -218,17 +230,22 @@
     { id: "providers", label: tr("app.providersKeys"), group: tr("app.goTo"), icon: "cpu", keywords: tr("app.modelsApiSettings"), run: () => store.showProviders() },
     { id: "theme", label: tr("app.changeTheme"), group: tr("app.actions"), icon: "sun", hint: tr("app.lightDarkSystem"), keywords: tr("app.darkLightAppearance"), run: () => theme.cycle() },
     ...(import.meta.env.DEV ? [{ id: "design", label: tr("app.designSystem"), group: tr("app.goTo"), icon: "layers", run: () => store.showDesign() }] : []),
-    ...store.runs.slice(0, 12).map((run) => ({
+    ...taskNames.map((run) => ({
       id: `run-${run.id}`,
-      label: shorten(runTitle(run.request.prompt), 70),
-      group: tr("common.runs"),
+      label: shorten(runTitle(run.title), 70),
+      group: tr("app.tasks"),
       icon: run.state === "waiting_for_approval" ? "shield" : "history",
       hint: run.state.replaceAll("_", " "),
-      run: () => { store.showRuns(); void store.select(run.id); },
+      run: () => void store.select(run.id),
     })),
   ]);
 
   function onkey(event: KeyboardEvent) {
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && (event.key === "[" || event.key === "]")) {
+      event.preventDefault();
+      nav.go(event.key === "[" ? -1 : 1);
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "k") {
       event.preventDefault();
       store.palette = !store.palette;
@@ -261,7 +278,7 @@
   <Toolbar />
   <div class="flex min-h-0 flex-1">
     <Sidebar />
-    <main class="page-wash flex min-w-0 flex-1 flex-col overflow-hidden bg-bg">
+    <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg">
       {#if store.view === "inbox" || store.view === "work" || (store.view === "runs" && !store.selectedId)}<ActivityTabs />{/if}
       <div class="min-h-0 flex-1">
       {#if store.info?.error}
@@ -310,6 +327,6 @@
   </div>
 </div>
 
-<CommandPalette bind:open={store.palette} {commands} />
+<CommandPalette bind:open={store.palette} {commands} {ask} />
 <AssistantPanel />
 <Toasts />

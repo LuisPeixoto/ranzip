@@ -20,22 +20,28 @@
   };
 
   /** ⌘K: jump to a screen, a run or a server, or do something, by typing a few letters. */
-  let { open = $bindable(false), commands }: { open?: boolean; commands: Command[] } = $props();
+  let { open = $bindable(false), commands, ask }: { open?: boolean; commands: Command[]; ask?: (query: string) => void } = $props();
 
   let query = $state("");
   let active = $state(0);
   let input = $state<HTMLInputElement | null>(null);
   const uid = $props.id();
 
-  const matches = $derived(fuzzyFilter(commands, query, (c) => `${c.label} ${c.keywords ?? ""} ${c.group}`).slice(0, 40));
-  const groups = $derived(
-    matches.reduce<{ name: string; items: { command: Command; index: number }[] }[]>((acc, command, index) => {
-      const last = acc[acc.length - 1];
-      if (last && last.name === command.group) last.items.push({ command, index });
-      else acc.push({ name: command.group, items: [{ command, index }] });
-      return acc;
-    }, []),
+  // What was typed can also be asked for: it comes first, and only fills in a new task.
+  const asking = $derived<Command[]>(
+    ask && query.trim()
+      ? [{ id: "ask", label: t("ui.commandPalette.ask", { query: query.trim() }), group: "", icon: "sparkles", hint: t("ui.commandPalette.askHint"), run: () => ask(query.trim()) }]
+      : [],
   );
+  // Grouped in the order each group first matches, so a group is never listed twice.
+  const groups = $derived.by(() => {
+    const found = [...asking, ...fuzzyFilter(commands, query, (c) => `${c.label} ${c.keywords ?? ""} ${c.group}`).slice(0, 40)];
+    let index = 0;
+    const byName = new Map<string, Command[]>();
+    for (const command of found) byName.set(command.group, [...(byName.get(command.group) ?? []), command]);
+    return [...byName].map(([name, items]) => ({ name, items: items.map((command) => ({ command, index: index++ })) }));
+  });
+  const matches = $derived(groups.flatMap((group) => group.items.map((item) => item.command)));
 
   $effect(() => {
     if (open) {
@@ -97,17 +103,17 @@
           aria-controls="{uid}-list"
           aria-activedescendant={matches.length ? `${uid}-opt-${active}` : undefined}
           aria-label={t("ui.commandPalette.typeACommand")}
-          placeholder={t("ui.commandPalette.searchRunsWorkflowsServers")}
+          placeholder={t("shell.bar.search")}
           autocomplete="off"
           spellcheck="false"
-          class="h-12 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-faint"
+          class="h-12 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-faint focus-visible:outline-none"
         />
         <Kbd>esc</Kbd>
       </div>
       <div id="{uid}-list" role="listbox" aria-label={t("ui.commandPalette.commands")} class="min-h-0 flex-1 overflow-y-auto p-2">
         {#each groups as group (group.name)}
-          <div role="group" aria-label={group.name}>
-          <p class="px-2.5 pt-2 pb-1 text-2xs font-semibold tracking-wider text-muted uppercase" aria-hidden="true">{group.name}</p>
+          <div role="group" aria-label={group.name || undefined}>
+          {#if group.name}<p class="px-2.5 pt-2 pb-1 text-2xs font-semibold tracking-wider text-muted uppercase" aria-hidden="true">{group.name}</p>{/if}
           {#each group.items as { command, index } (command.id)}
             <div
               id="{uid}-opt-{index}"

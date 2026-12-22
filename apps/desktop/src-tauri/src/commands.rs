@@ -5,8 +5,8 @@ use futures_util::StreamExt;
 use ranzip_core::MemoryStore;
 use ranzip_core::{
     Action, Approval, ApprovalDecision, ApprovalId, EraseReport, Execution, ExecutionDetail, ExecutionEngine,
-    ExecutionEvent, ExecutionId, Grants, Limits, ListFilter, NewExecution, TaskRequest, Timestamp, ToolCallRecord,
-    ToolSpec, tool_grant, workspace_grant,
+    ExecutionEvent, ExecutionId, ExecutionState, Grants, Limits, ListFilter, NewExecution, TaskRequest, Timestamp,
+    ToolCallRecord, ToolSpec, tool_grant, workspace_grant,
 };
 use ranzip_runtime::{ExecutionSummary, summarize};
 use ranzip_store::EraseOptions;
@@ -74,6 +74,31 @@ pub async fn list_runs(state: State<'_, AppState>, limit: Option<u32>) -> Result
     let filter =
         ListFilter { limit: limit.unwrap_or(50).clamp(1, 500) as usize, roots_only: true, ..ListFilter::default() };
     services.engine.list(&services.tenant, &filter).await.map_err(ui)
+}
+
+/// A task as the search lists it.
+#[derive(Serialize)]
+pub struct RunName {
+    id: String,
+    title: String,
+    state: ExecutionState,
+}
+
+/// Every task somebody asked for, newest first, by name only: what the search looks through.
+#[tauri::command]
+pub async fn run_index(state: State<'_, AppState>) -> Result<Vec<RunName>, UiError> {
+    let services = services(&state)?;
+    // The largest count every store accepts.
+    let filter = ListFilter { limit: i32::MAX as usize, roots_only: true, ..ListFilter::default() };
+    let runs = services.engine.list(&services.tenant, &filter).await.map_err(ui)?;
+    Ok(runs
+        .into_iter()
+        .map(|run| RunName {
+            id: run.id.to_string(),
+            title: run.request.prompt.chars().take(300).collect(),
+            state: run.state,
+        })
+        .collect())
 }
 
 /// What the trees started since `since` have cost, however many there are, with what learning from them cost: the sidebar's

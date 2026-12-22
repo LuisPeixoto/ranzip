@@ -62,7 +62,8 @@ GitLab and Jira connections can be [signed in to](integrations.md#signing-in-ins
 *New ticket* trigger and the *Pull request* step; and *Settings › General* builds the command that serves Ranzip to other MCP
 clients.
 
-<kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>K</kbd> opens a command palette to jump to a screen, a run or a server. See [MCP](mcp.md) and
+<kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>K</kbd> opens the search: it jumps to a screen, any task you asked for (old ones too) or a server, and
+its first line, *Ask*, puts what you typed in a new task without starting it. See [MCP](mcp.md) and
 [integrations](integrations.md).
 
 Nothing is allowed by default. The form preselects the demo tools that need only a tool permission; the file tools start
@@ -158,7 +159,8 @@ See [orchestration](orchestration.md) and [teams](teams.md).
 The app follows the [design system](design-system.md) ([ADR-0113](adr/0113-a-guided-interface.md)). The sidebar starts with **New task**
 (⌘N) and holds **Activity** and the **Assistant**, then **Automate** (Workflows, Projects), **AI team** (Agents, Teams, Workforce),
 **Connect** (AI models, Integrations, Memory, Documents) and **Settings**, and shows only what has shipped. Its foot has the mark and the
-version. The toolbar has ⌘K, the approvals bell (it opens the Inbox) and the theme control. **Activity** has three tabs: the *Inbox*,
+version. The top bar has back and forward arrows (⌘[ and ⌘]), where you are when something is open, the search, *Connect an AI* or how many
+tasks are running, the bell (what waits for you; nothing is approved from it) and the theme menu. **Activity** has three tabs: the *Inbox*,
 *Work* and every run.
 
 **Settings are chosen, not typed.** Models, costs, steps, periods, ports and limits are cards, pills, steppers and switches, and most are saved
