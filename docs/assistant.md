@@ -22,8 +22,8 @@ else: no text from the screen, so nothing that was written there can speak to th
 
 ![The panel on ⌘J](screenshots/assistant-panel-light.png)
 
-It needs a model. **Settings › Assistant** chooses it and the limits of one answer (up to 100 model steps and a
-cost, US$ 0.50 until you change or remove it; a model with no known price gets no default limit); until a model works, the screen says so and takes you to [providers](providers.md). On the command line the model is
+It needs a model. The **AI** choice under the message box picks who answers, at any time; **Settings › Assistant** has the same choice and the limits of one answer (up to 100 model steps and a
+cost, US$ 0.50 until you change or remove it; a model with no known price gets no default limit); until a model works, the screen asks you to choose one, or to connect one ([providers](providers.md)). On the command line the model is
 `--model`, else the `assistant.model` setting, else the `default` alias.
 
 ![A plan: what asks you again, what only you can do, and Approve plan](screenshots/assistant-plan-dark.png)
