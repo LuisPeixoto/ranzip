@@ -18,6 +18,7 @@
     seriesLabel = t("ui.metricTile.recentValues"),
     color = 1,
     detail,
+    bare = false,
     class: klass = "",
   }: {
     label: string;
@@ -29,6 +30,8 @@
     seriesLabel?: string;
     color?: 1 | 2 | 3 | 4 | 5;
     detail?: string;
+    /** No frame of its own: one figure of several inside a card. */
+    bare?: boolean;
     class?: string;
   } = $props();
 
@@ -45,7 +48,7 @@
   const SERIES = { 1: "text-series-1", 2: "text-series-2", 3: "text-series-3", 4: "text-series-4", 5: "text-series-5" } as const;
 </script>
 
-<div class={cn("flex min-w-0 flex-col gap-0.5 rounded-2xl border border-line bg-panel px-4 pt-3.5 pb-2.5 shadow-card", klass)}>
+<div class={cn("flex min-w-0 flex-col gap-0.5 px-4 pt-3.5 pb-2.5", !bare && "rounded-2xl border border-line bg-panel shadow-card", klass)}>
   <div class="flex items-center gap-2 text-xs text-muted">
     <Icon name={icon} size={13} class={SERIES[color]} />{label}
     {#if delta}<span class={cn("ml-auto text-xs font-semibold", toneClass(delta.tone, "text"))}>{delta.text}</span>{/if}

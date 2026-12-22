@@ -7,6 +7,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **Home for someone who has just arrived.** A greeting, one box for your request, then ideas, ready-made agents and three steps to get
+  ready. Once there are tasks, it shows what waits for you, the figures of the period, the recent tasks and the spend per day.
 - **A top bar that says where you are.** Back and forward arrows, the path to what is open, *Connect an AI* or the tasks running, a bell that
   lists what waits for you, a theme menu with its three choices, and a search that finds every task and can start a new one with what you typed.
 - **A default spending limit.** A new task in the app and an answer of the assistant may cost US$ 0.50 until you choose another value or *No

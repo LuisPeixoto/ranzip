@@ -5,7 +5,7 @@
   import { inFilter } from "../../shell.ts";
   import { currentPlace, nav } from "../../stores/nav.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { destination } from "../../newRun.ts";
+  import { noAi } from "../../newRun.ts";
   import { Icon, IconButton, Kbd, Spinner } from "../../ui/index.ts";
   import Bell from "./Bell.svelte";
   import Crumbs from "./Crumbs.svelte";
@@ -21,13 +21,7 @@
     untrack(() => nav.arrive(place));
   });
 
-  // No AI is connected: a task would be answered by the demonstration.
-  const noAi = $derived.by(() => {
-    const models = store.models;
-    if (!models) return false;
-    const chosen = "Ok" in models.default ? models.default.Ok : null;
-    return destination("", chosen, models.models).kind === "demo" && !models.models.some((m) => m.usable);
-  });
+  const demoOnly = $derived(store.models ? noAi("Ok" in store.models.default ? store.models.default.Ok : null, store.models.models) : false);
   const running = $derived(store.runs.filter((run) => inFilter(run, "running")).length);
 </script>
 
@@ -51,7 +45,7 @@
     <Kbd>{shortcut}</Kbd>
   </button>
   <div data-tauri-drag-region class="flex h-full flex-1 items-center justify-end gap-2">
-    {#if noAi}
+    {#if demoOnly}
       <button type="button" onclick={() => store.showProviders()} class="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-warn/40 bg-warn/8 px-3 text-sm font-semibold text-warn hover:bg-warn/12">
         <Icon name="plug" size={14} />{t("shell.bar.connectAi")}
       </button>

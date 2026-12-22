@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { canLimit, destination, grantSummary, providerName } from "./newRun.ts";
+import { noAi, canLimit, destination, grantSummary, providerName } from "./newRun.ts";
 
 const models = [
   { reference: "anthropic/claude-opus-5-5", local: false },
@@ -45,4 +45,11 @@ test("a default budget is not put on a model with no known price", () => {
   assert.equal(canLimit("", "a/unpriced", rows), false);
   assert.equal(canLimit("ollama/free", null, rows), true);
   assert.equal(canLimit("", null, rows), true);
+});
+
+test("no AI is said only while the demonstration is all that answers", () => {
+  assert.equal(noAi(null, []), true);
+  assert.equal(noAi(null, [{ reference: "a/b", local: false, usable: false }]), true);
+  assert.equal(noAi(null, [{ reference: "a/b", local: false, usable: true }]), false);
+  assert.equal(noAi("a/b", [{ reference: "a/b", local: false, usable: false }]), false);
 });
