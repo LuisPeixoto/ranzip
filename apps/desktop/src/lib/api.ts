@@ -2200,7 +2200,7 @@ export interface AppSettings {
   telemetry: { endpoint: string | null; header?: string | null };
   knowledge: { ocr: boolean };
   /** The assistant's model (`null` uses the default), its steps and the most one answer may cost. */
-  assistant: { model: string | null; max_iterations: number; max_cost_micros: number | null };
+  assistant: { model: string | null; max_iterations: number; max_cost_micros: number | null; no_cost_limit: boolean };
   /** The ceiling every envelope is held under; `null` until a person sets one or approves a plan that proposes one (ADR-0103). */
   allowance: Allowance | null;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { destination, grantSummary, providerName } from "./newRun.ts";
+import { canLimit, destination, grantSummary, providerName } from "./newRun.ts";
 
 const models = [
   { reference: "anthropic/claude-opus-5-5", local: false },
@@ -32,4 +32,17 @@ test("a route or an alias is routed, not guessed", () => {
 test("the grants say how many ask first", () => {
   assert.deepEqual(grantSummary([{ requires_approval: true }, { requires_approval: false }, { requires_approval: false }]), { granted: 3, asks: 1 });
   assert.deepEqual(grantSummary([]), { granted: 0, asks: 0 });
+});
+
+test("a default budget is not put on a model with no known price", () => {
+  const rows = [
+    { reference: "a/priced", price_known: true, local: false },
+    { reference: "a/unpriced", price_known: false, local: false },
+    { reference: "ollama/free", price_known: false, local: true },
+  ];
+  assert.equal(canLimit("a/priced", null, rows), true);
+  assert.equal(canLimit("a/unpriced", null, rows), false);
+  assert.equal(canLimit("", "a/unpriced", rows), false);
+  assert.equal(canLimit("ollama/free", null, rows), true);
+  assert.equal(canLimit("", null, rows), true);
 });

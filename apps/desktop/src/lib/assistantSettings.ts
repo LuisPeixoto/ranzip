@@ -3,6 +3,14 @@
 /** The most steps one answer may take, as the backend allows. */
 export const MAX_STEPS = 100;
 
+/** What one answer may cost until the person says otherwise, as the backend has it. */
+export const DEFAULT_COST_MICROS = 500_000;
+
+/** The limit that holds: the number chosen, or the default unless the person chose no limit. `null` is no limit. */
+export function assistantCostLimit(saved: { max_cost_micros: number | null; no_cost_limit: boolean }): number | null {
+  return saved.max_cost_micros ?? (saved.no_cost_limit ? null : DEFAULT_COST_MICROS);
+}
+
 /** A price typed in dollars as millionths of a dollar. Empty is `null`, no limit of its own; anything that is not a price above
  * zero is `undefined`, so the card can say what is wrong instead of saving something else. */
 export function costToMicros(text: string): number | null | undefined {

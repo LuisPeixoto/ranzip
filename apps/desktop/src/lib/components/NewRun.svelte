@@ -17,7 +17,7 @@
   import { integrations } from "../stores/integrations.svelte.ts";
   import { store } from "../stores/runs.svelte.ts";
   import { ago, duration, runTitle, shorten } from "../format.ts";
-  import { destination, grantSummary, onByDefault, providerName } from "../newRun.ts";
+  import { DEFAULT_BUDGET, canLimit, destination, grantSummary, onByDefault, providerName } from "../newRun.ts";
   import { type PickKind, modelPicks } from "../choices.ts";
   import { toolGroups } from "../toolGroups.ts";
   import { Avatar, Badge, BrandLogo, Button, Callout, Card, Checkbox, Chip, ChipChoice, ChoiceCards, Field, Icon, Input, Kbd, KeyValue, Modal, NumberStepper, Page, PageHeader, Segmented, Select, Switch, Textarea } from "../ui/index.ts";
@@ -86,8 +86,10 @@
   // Continuing a conversation from the Run view (the Continue button) or starting a new one.
   const continuing = $derived(store.continuing);
 
-  // The limits of the run. Empty means the default (or, for an agent, its own).
-  let budget = $state("");
+  // The limits of the run. Empty sets none here (an agent keeps its own). A limit chosen here only narrows an agent's.
+  let chosenBudget = $state<string | null>(null);
+  const defaultRef = $derived(store.models && "Ok" in store.models.default ? store.models.default.Ok : null);
+  const budget = $derived(chosenBudget ?? (canLimit(model || (agents.cards.find((c) => c.slug === agentSlug)?.default_model ?? ""), defaultRef, store.models?.models ?? []) ? DEFAULT_BUDGET : ""));
   let minutes = $state("");
   let steps = $state("");
   const num = (text: string) => parseNumber(text);
@@ -588,7 +590,7 @@
               <h4 class="text-base font-semibold">{tr("newRun.limits")}</h4>
               <p class="mb-3 text-sm text-muted">{agentSlug ? tr("newRun.limitsOnlyNarrow") : tr("newRun.limitsStopTheRun")}</p>
               <p class="mb-1.5 text-sm font-medium">{tr("newRun.budget")}</p>
-              <ChipChoice label={tr("newRun.budget")} value={num(budget) === null ? "none" : String(num(budget))} onchange={(v) => (budget = v === "none" ? "" : v)} options={[{ value: "none", label: tr("pickers.noLimit") }, ...budgetChoices]} />
+              <ChipChoice label={tr("newRun.budget")} value={num(budget) === null ? "none" : String(num(budget))} onchange={(v) => (chosenBudget = v === "none" ? "" : v)} options={[{ value: "none", label: tr("pickers.noLimit") }, ...budgetChoices]} />
               <div class="mt-4 flex flex-wrap gap-6">
                 <div>
                   <p class="mb-1.5 text-sm font-medium">{tr("newRun.time")}</p>

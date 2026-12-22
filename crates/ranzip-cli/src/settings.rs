@@ -203,6 +203,7 @@ fn apply(mut current: AppSettings, args: &SettingsSetArgs) -> Result<AppSettings
                 .map_err(|_| CliError("assistant.max_steps takes a number from 1 to 100.".into()))?;
         }
         "assistant.max_cost" => {
+            current.assistant.no_cost_limit = is_off(value);
             current.assistant.max_cost_micros =
                 if is_off(value) { None } else { Some(parse_usd(value).map_err(CliError)?) };
         }
@@ -245,9 +246,10 @@ fn lines(settings: &AppSettings) -> Vec<(&'static str, String)> {
         ("assistant.max_steps", settings.assistant.max_iterations.to_string()),
         (
             "assistant.max_cost",
+            // What holds for a model with a known price.
             settings
                 .assistant
-                .max_cost_micros
+                .cost_limit(true)
                 .map_or_else(|| "off".to_string(), |micros| format!("${:.2}", micros as f64 / 1_000_000.0)),
         ),
         ("design.max_cost", format!("${:.2}", settings.design.max_cost_micros as f64 / 1_000_000.0)),

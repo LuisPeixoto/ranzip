@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { costToMicros, microsToCost, stepsFrom } from "./assistantSettings.ts";
+import { assistantCostLimit, costToMicros, microsToCost, stepsFrom } from "./assistantSettings.ts";
 
 test("a cost limit typed in dollars becomes millionths of a dollar, and empty means no limit", () => {
   assert.equal(costToMicros(""), null);
@@ -44,4 +44,10 @@ test("the number of steps is a whole number from 1 to 100, as the backend allows
   assert.equal(stepsFrom("30"), 30);
   assert.equal(stepsFrom(" 7 "), 7);
   for (const bad of ["", "0", "101", "2.5", "-3", "ten", "1e1"]) assert.equal(stepsFrom(bad), undefined, bad);
+});
+
+test("the default limit holds until the person chooses no limit", () => {
+  assert.equal(assistantCostLimit({ max_cost_micros: null, no_cost_limit: false }), 500_000);
+  assert.equal(assistantCostLimit({ max_cost_micros: null, no_cost_limit: true }), null);
+  assert.equal(assistantCostLimit({ max_cost_micros: 100_000, no_cost_limit: false }), 100_000);
 });

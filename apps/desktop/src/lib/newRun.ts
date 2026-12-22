@@ -34,6 +34,16 @@ export function destination(model: string, defaultRef: string | null, models: re
 /** Whether a built-in tool is granted unless the person says otherwise: file and git tools need a folder of their own, so they start off. */
 export const onByDefault = (id: string): boolean => !(id.startsWith("workspace.") || id.startsWith("git."));
 
+/** What a task started in the app may cost until the person chooses otherwise, in dollars as the pickers hold it. */
+export const DEFAULT_BUDGET = "0.5";
+
+/** Whether the default budget may be put on a task for `model` ("" is the default model). A model with no known price is
+ * refused when a limit is set, so it gets none unless the person chooses one. */
+export function canLimit(model: string, defaultRef: string | null, models: readonly Pick<ModelRow, "reference" | "price_known" | "local">[]): boolean {
+  const row = models.find((m) => m.reference === (model || defaultRef));
+  return !row || row.local || row.price_known;
+}
+
 /** How many of the chosen tools ask first, and how many are granted in all. */
 export function grantSummary(tools: readonly { requires_approval: boolean }[]): { granted: number; asks: number } {
   return { granted: tools.length, asks: tools.filter((t) => t.requires_approval).length };

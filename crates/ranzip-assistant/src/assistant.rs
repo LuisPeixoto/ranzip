@@ -254,7 +254,7 @@ impl Platform {
         let limits = Limits {
             max_iterations: settings.max_iterations,
             max_tool_calls: settings.max_iterations.saturating_mul(2),
-            max_cost_micros: settings.max_cost_micros,
+            max_cost_micros: settings.cost_limit(self.resolver.priced(&model)),
             max_active_ms: ACTIVE_MS,
             model_timeout_ms: MODEL_MS,
             ..Limits::default()
