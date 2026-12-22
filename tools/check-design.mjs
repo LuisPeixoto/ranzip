@@ -6,6 +6,7 @@
 //     (var(--token) is fine; text-[13px], bg-[#fff], rounded-[10px], shadow-[0_1px_2px_black] are not)
 //   - a transition longer than 200 ms
 //   - an emoji in the interface
+//   - a component placed inside a select: Svelte draws none of its options and says nothing (use a snippet)
 // A real exception goes in ALLOW below with the reason beside it; an exception without a reason is itself an error.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -81,6 +82,14 @@ ALLOW.forEach((a, i) => {
   if (!a.reason || a.reason.trim().length < 10) problems.push(`allowlist entry ${a.file} “${a.text}” has no reason`);
   if (!used.has(i)) problems.push(`allowlist entry ${a.file} “${a.text}” matches nothing: remove it`);
 });
+
+// Options drawn by a component inside a select never reach the page.
+for (const path of walk(src).filter((p) => p.endsWith(".svelte"))) {
+  for (const [body] of readFileSync(path, "utf8").matchAll(/<(select|Select|HomePick)\b(?:(?!<\/\1>)[\s\S])*<\/\1>/g)) {
+    const inside = body.slice(1).match(/<([A-Z]\w*)/);
+    if (inside) problems.push(`${relative(src, path).replaceAll("\\", "/")}: <${inside[1]}> inside a select draws no options; use a snippet`);
+  }
+}
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));
