@@ -19,8 +19,8 @@
 
 <aside class="flex w-60 shrink-0 flex-col border-r border-line bg-panel-2">
   <div class="p-3">
-    <Button variant="primary" icon="plus" class="w-full justify-start" onclick={() => { store.continuing = null; store.showForm(); }}>
-      <span class="flex-1 text-left">{t("common.newRun")}</span><span class="text-xs opacity-75">{shortcut}</span>
+    <Button icon="plus" class="w-full justify-start" onclick={() => { store.continuing = null; store.showForm(); }}>
+      <span class="flex-1 text-left">{t("common.newRun")}</span><Kbd>{shortcut}</Kbd>
     </Button>
   </div>
 
