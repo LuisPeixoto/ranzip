@@ -362,6 +362,22 @@ truncated. Copies elsewhere are out of reach: a backup of the data folder, what 
 
 Copy the data folder while Ranzip is closed. SQLite files are ordinary files.
 
+## Going back to an earlier version
+
+An upgrade changes the database for good, and an older Ranzip refuses a newer one. So before the first step of an upgrade Ranzip copies the
+database beside itself, as `ranzip.sqlite.schema-<N>.bak`, where `<N>` is the schema it had ([ADR-0115](adr/0115-a-copy-before-an-upgrade.md)).
+The copy is checked and only its owner can read it. **If it cannot be made, nothing is upgraded** and Ranzip says why: free some space or fix
+the permissions of the data folder. The two newest copies are kept.
+
+To go back:
+
+1. Close Ranzip, and `ranzip serve` if it runs.
+2. Install the earlier version.
+3. In the data folder, delete `ranzip.sqlite`, `ranzip.sqlite-wal` and `ranzip.sqlite-shm`, and rename the copy to `ranzip.sqlite`.
+
+What was done after the upgrade is not in the copy. And what you delete after it, or what retention removes, **is** still in the copy: delete
+the copies in **Settings › Your data**, or with `ranzip backups delete`, when you no longer need the way back.
+
 ## Limits
 
 - One machine, one process at a time (enforced by the folder lock). A shared store for teams is a later backend behind

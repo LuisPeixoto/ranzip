@@ -316,6 +316,10 @@ Say what the run would probably cost and how long it would take, without startin
 
 `show` says what a pass would do with the current settings; `run [--dry-run]` does it now (without `--dry-run` it holds the data-folder lock). Retention is off until `retention.days` is set. See [persistence](persistence.md#retention).
 
+### `ranzip backups …`
+
+`list` shows the copies of the database made before an upgrade, newest first, with `--json` for a script; `delete` removes them all and **needs you at a terminal**, because they are the way back to an earlier version. See [persistence](persistence.md#going-back-to-an-earlier-version).
+
 ### `ranzip workflow …`, `ranzip serve`
 
 Workflows: list, show, create, edit, import, export, versions, diff, publish, rollback, enable, disable, remove, run, runs, run-show, cancel, run-delete, waits, answer, webhook, templates and add.
