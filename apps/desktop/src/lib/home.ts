@@ -27,3 +27,22 @@ export function partOfDay(now: number): PartOfDay {
   const hour = new Date(now).getHours();
   return hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 18 ? "afternoon" : "evening";
 }
+
+/** The mean time from start to finish of the completed runs, or `null` when there is none. */
+export function averageTime(runs: readonly Pick<Execution, "state" | "created_at" | "updated_at">[]): number | null {
+  const done = runs.filter((run) => run.state === "completed");
+  return done.length ? done.reduce((sum, run) => sum + Math.max(0, run.updated_at - run.created_at), 0) / done.length : null;
+}
+
+/** How many runs the period of `days` days ending today has over the one before it. */
+export function overPrevious(runs: readonly Pick<Execution, "created_at">[], now: number, days: number): number {
+  const from = dayStart(now, days - 1);
+  const before = dayStart(now, 2 * days - 1);
+  return runs.filter((r) => r.created_at >= from).length - runs.filter((r) => r.created_at >= before && r.created_at < from).length;
+}
+
+export function finishedYesterday(runs: readonly Pick<Execution, "state" | "updated_at">[], now: number): number {
+  const from = dayStart(now, 1);
+  const to = dayStart(now);
+  return runs.filter((r) => r.state === "completed" && r.updated_at >= from && r.updated_at < to).length;
+}
