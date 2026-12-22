@@ -31,7 +31,7 @@
 </script>
 
 <Page fill>
-  <PageHeader title={t("common.runs")} subtitle={t("runsPage.everythingYouAskedRanzip")} glow>
+  <PageHeader title={t("common.runs")} subtitle={t("runsPage.everythingYouAskedRanzip")}>
     {#snippet actions()}
       {#if count("finished") > 0}<Button variant="ghost" icon="trash" onclick={() => ask([], true)}>{t("runsPage.deleteAllFinished")}</Button>{/if}
       <Button variant="primary" icon="plus" onclick={() => { store.continuing = null; store.showForm(); }}>{t("common.newRun")}</Button>

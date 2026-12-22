@@ -50,7 +50,7 @@
 </script>
 
 <Page fill>
-  <PageHeader title={t("common.projects")} subtitle={t("projects.projectsPage.tasksForYouAnd")} glow>
+  <PageHeader title={t("common.projects")} subtitle={t("projects.projectsPage.tasksForYouAnd")}>
     {#snippet actions()}
       <Button icon="arrow-up" onclick={() => (importing = true)}>{t("projects.import.import")}</Button>
       <Button variant="primary" icon="plus" onclick={() => (creating = true)}>{t("projects.projectsPage.newProject")}</Button>

@@ -76,7 +76,7 @@
 </script>
 
 <Page fill>
-  <PageHeader title={t("common.integrations")} subtitle={t("integrations.integrations.connectRanzipToTools")} glow>
+  <PageHeader title={t("common.integrations")} subtitle={t("integrations.integrations.connectRanzipToTools")}>
     {#snippet actions()}
       <Button icon="download" onclick={() => (importOpen = true)}>{t("integrations.integrations.import")}</Button>
       <Button variant="primary" icon="plus" onclick={() => addFrom(null)}>{t("integrations.integrations.addAServer")}</Button>

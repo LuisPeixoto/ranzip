@@ -30,7 +30,7 @@
 </script>
 
 <Page fill>
-  <PageHeader title={t("common.inbox")} subtitle={t("inbox.everythingThatIsWaiting")} glow />
+  <PageHeader title={t("common.inbox")} subtitle={t("inbox.everythingThatIsWaiting")} />
 
   {#if items.length === 0 && notices.length === 0 && learning.waiting.length === 0}
     <EmptyState class="flex-1" icon="shield-check" title={t("inbox.nothingIsWaitingFor")} text={t("inbox.whenARunWants")} />

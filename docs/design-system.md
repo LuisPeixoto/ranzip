@@ -71,7 +71,7 @@ dialogs, `rounded-full` for chips and dots. `shadow-card` for cards, `shadow-pop
 **Motion.** 120–200 ms, `--ease-out`. Fade and scale for dialogs, fly for toasts. Everything is disabled by
 `prefers-reduced-motion`.
 
-**Utilities.** `.brand-gradient` (the logo tile, empty states), `.glow` (the haze behind a page header), `.live-dot` (a pulsing
+**Utilities.** `.brand-gradient` (the logo tile, empty states), `.live-dot` (a pulsing
 ring for something happening now), `.skeleton` (loading), `.mono` (monospace without ligatures), `.selectable` (text people
 copy: results, errors, ids).
 
@@ -227,6 +227,7 @@ Where the app deliberately differs from `design/screens`, and why. Each line is 
 | Providers | No price per million tokens, p95 latency or spend; routes show their names only | Prices and timings are not stored per model; routes live in `providers.toml` |
 | Integrations | Cards without a 24-hour history strip; filters are All and Needs attention, and Native sits on its own tab | No health history is recorded yet; `HealthGrid` is in the kit for when it is |
 | Workflows | The palette also lists *After workflow* and *Manual* under Triggers; it has no *Pull request* action and no *Add a task* action | Both trigger kinds exist in the model and the TriggerChip; no tool opens pull requests yet, and a workflow step that makes a task is left for later |
+| Every screen | No accent wash or haze behind headers and empty states | The person using it asked for a plain background; `page-wash` stays a token and nothing draws it |
 | AI models | A provider is shown by the first letter of its name, not a logo. *Ollama* and a connected provider show their state instead of the steps, and remove stays at the foot of the panel | The kit holds no marks for these services; a key is only asked for where one is used |
 | AI models | *Backup AI* shows the routes there are; they are still written in `providers.toml` | The app cannot edit routes yet |
 | Workflows | *Time saved* shows a dash until a workflow says how many minutes a run saves; *Waiting for people* names the oldest wait, not an on-call rotation | Nothing is estimated or invented; people and rotations arrive with Phase 27 |
