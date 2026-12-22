@@ -95,7 +95,7 @@ When a delegated task fails in a way a stronger model can change, Ranzip tries i
 
 - an answer that its check rejected too many times (`validation`);
 - a tool that failed in a way the model could not work around (`tool`);
-- running out of steps or of tool calls (`limit_exceeded` for iterations or tool calls);
+- running out of steps or of tool calls, or repeating the same call to no effect (`limit_exceeded` for iterations, tool calls or repetition);
 - a model that could not be reached: it does not exist any more (`not found`), or the provider kept failing or limiting it through every retry
   (a rate limit, an overload). The next class holds other models, so the task is not lost to one model's outage. The new attempt is told the reason
   like any other.
