@@ -97,6 +97,8 @@ pub fn run() {
             workforce_commands::usage_savings,
             app_settings_commands::app_settings_get,
             app_settings_commands::app_settings_set,
+            app_settings_commands::database_copies,
+            app_settings_commands::database_copies_delete,
             app_settings_commands::allowance_default,
             app_settings_commands::telemetry_set_header,
             app_settings_commands::retention_preview,
