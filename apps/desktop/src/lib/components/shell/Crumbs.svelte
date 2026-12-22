@@ -11,7 +11,32 @@
 
   type Crumb = { parent: string; up: () => void; name: string };
 
-  // Only inside something: the screens themselves already carry their title.
+  // The screen on show, by the name the sidebar gives it.
+  const screen = $derived.by((): { parent: string | null; name: string } | null => {
+    const { view, section } = currentPlace();
+    const activity = t("shell.sidebar.activity");
+    switch (view) {
+      case "home": return { parent: null, name: t("shell.sidebar.home") };
+      case "assistant": return { parent: null, name: t("assistant.name") };
+      case "work": return { parent: activity, name: t("work.name") };
+      case "inbox": return { parent: activity, name: t("common.inbox") };
+      case "runs": return { parent: activity, name: t("common.runs") };
+      case "new": return { parent: null, name: t("common.newRun") };
+      case "workflows": return { parent: null, name: t("common.workflows") };
+      case "projects": return { parent: null, name: t("common.projects") };
+      case "agents": return { parent: null, name: section === "teams" ? t("common.teams") : t("common.agents") };
+      case "workforce": return { parent: null, name: t("common.workforce") };
+      case "providers": return { parent: null, name: t("shell.sidebar.providers") };
+      case "integrations": return { parent: null, name: t("common.integrations") };
+      case "memory": return { parent: null, name: t("common.memory") };
+      case "documents": return { parent: null, name: t("common.documents") };
+      case "design": return { parent: null, name: t("shell.sidebar.designSystem") };
+      case "settings": return { parent: null, name: t("common.settings") };
+      default: return null;
+    }
+  });
+
+  // Inside something: what it is part of, as a way back, and its name.
   const crumb = $derived.by((): Crumb | null => {
     const { view, section, id } = currentPlace();
     if (!id) return null;
@@ -39,10 +64,13 @@
   });
 </script>
 
-{#if crumb}
-  <nav aria-label={t("shell.bar.whereYouAre")} class="ml-2 flex min-w-0 items-center gap-1.5 text-md">
+<nav aria-label={t("shell.bar.whereYouAre")} class="ml-2 flex min-w-0 items-center gap-1.5 text-md">
+  {#if crumb}
     <button type="button" onclick={crumb.up} class="shrink-0 rounded-md text-muted hover:text-fg">{crumb.parent}</button>
     <span class="text-faint" aria-hidden="true">/</span>
-    <span class="truncate font-semibold" aria-current="page">{crumb.name}</span>
-  </nav>
-{/if}
+  {:else if screen?.parent}
+    <span class="shrink-0 text-muted">{screen.parent}</span>
+    <span class="text-faint" aria-hidden="true">/</span>
+  {/if}
+  <span class="truncate font-semibold" aria-current="page">{crumb?.name ?? screen?.name}</span>
+</nav>

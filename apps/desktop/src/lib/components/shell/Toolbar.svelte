@@ -26,10 +26,10 @@
 </script>
 
 <header
-  data-tauri-drag-region
+  data-tauri-drag-region="deep"
   class="glass relative z-30 flex h-13 shrink-0 items-center gap-3 border-b pr-3 {isMac ? 'pl-[84px]' : 'pl-3'}"
 >
-  <div data-tauri-drag-region class="flex h-full min-w-0 flex-1 items-center">
+  <div class="flex h-full min-w-0 flex-1 items-center">
     <IconButton icon="chevron-left" label={t("shell.bar.back")} disabled={!nav.canBack} class="disabled:opacity-35" onclick={() => nav.go(-1)} />
     <IconButton icon="chevron-right" label={t("shell.bar.forward")} disabled={!nav.canForward} class="disabled:opacity-35" onclick={() => nav.go(1)} />
     <Crumbs />
@@ -44,7 +44,7 @@
     <span class="flex-1 truncate text-left">{t("shell.bar.search")}</span>
     <Kbd>{shortcut}</Kbd>
   </button>
-  <div data-tauri-drag-region class="flex h-full flex-1 items-center justify-end gap-2">
+  <div class="flex h-full flex-1 items-center justify-end gap-2">
     {#if demoOnly}
       <button type="button" onclick={() => store.showProviders()} class="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-warn/40 bg-warn/8 px-3 text-sm font-semibold text-warn hover:bg-warn/12">
         <Icon name="plug" size={14} />{t("shell.bar.connectAi")}

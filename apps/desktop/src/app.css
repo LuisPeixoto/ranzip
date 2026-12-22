@@ -284,13 +284,16 @@ button:disabled {
   opacity: 0.5;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent-ink);
-  outline-offset: 2px;
-}
-/* Something that is only focused by a program (a dialog's title, so a screen reader starts there) is not a control: no ring. */
-[tabindex="-1"]:focus-visible {
-  outline: none;
+/* In the base layer, so that a component which draws its own focus state (a field inside a bordered box) can switch this ring off. */
+@layer base {
+  ::focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+  /* Something only focused by a program (a dialog's title, so a screen reader starts there) is not a control: no ring. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
 }
 ::selection {
   background: var(--select);
