@@ -5,6 +5,11 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- **Roadmap.** Six phases of real-world testing and stabilisation (27 to 32), up to a 1.0 release candidate, come before the Command Center and the Marketplace,
+  which are now Phases 33 and 34, after 1.0 and with no version yet. The known gaps in the engineering guidelines no longer list what is already done.
+
 ## [0.27.0] - 2026-12-22
 
 A guided interface: the app can be used without knowing its words ([ADR-0113](docs/adr/0113-a-guided-interface.md)). Workflows, projects,

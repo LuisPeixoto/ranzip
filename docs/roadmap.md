@@ -7,7 +7,7 @@ Phases 1 to 9 built the product. Phases 10 to 14 made sure what was built meets 
 fixed what that found, and completed the features that were deferred. Phase 15 widens the ways to connect to a model, Phase 16 puts
 agents, their memory and what is kept under the person's control, and Phase 17 finishes the interface and adds its languages. Phase 18
 puts a conversational assistant over the whole platform, and Phase 19 turns Ranzip into a place where agents do real work for you; the
-new name, brand and responsive layout come in Phase 20, Phase 21 gives the organisation a rank and a model for every responsibility, and Phase 22 puts all of it to the test by building real software with real models, and Phase 23 lets a work run on one approval without interruptions; Phase 24 puts requirements and screens before any code of a new system, Phase 25 makes delivery prove that what was built works, and Phase 26 puts a team of architects and a plan between the screens and the code; the dashboards of the Command Center and the Marketplace come after them, on a base that has been audited.
+new name, brand and responsive layout come in Phase 20, Phase 21 gives the organisation a rank and a model for every responsibility, and Phase 22 puts all of it to the test by building real software with real models, and Phase 23 lets a work run on one approval without interruptions; Phase 24 puts requirements and screens before any code of a new system, Phase 25 makes delivery prove that what was built works, and Phase 26 puts a team of architects and a plan between the screens and the code. Phases 27 to 32 test all of it on a real system, from the app, and stabilise it up to a release candidate of 1.0; the dashboards of the Command Center and the Marketplace come after 1.0.
 
 ## ✅ Phase 1 — Harness Runtime · v0.1.0
 
@@ -38,7 +38,7 @@ HTML and PDF folders, with citations) and **past work**, found by keyword search
 model, by meaning (Ollama, OpenAI, Gemini). What was retrieved is frozen per execution. Token counts are learned per model from the
 usage providers report. Scopes: global, project, conversation. Guides: [memory](memory.md), [knowledge](knowledge.md).
 
-Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 27.
+Phase 11 added summaries of long conversations, watched folders, OCR for scanned PDFs, an on-disk vector index and attached files; memory shared between people comes in Phase 33.
 
 ## ✅ Phase 4 — Tool & Integration Engine · v0.4.0
 
@@ -108,7 +108,7 @@ Decisions: [ADR-0033](adr/0033-workflows-are-versioned-graphs-that-create-execut
 The screens add *Workflow run* to the design system, logged in `design/local-additions.md`.
 
 The **pull request** action and the **new ticket** event arrived with Phase 12. Per-period budgets and sub-workflows arrived in Phase 14. Later: an
-**on-call rotation** as the approver (needs people and accounts, Phase 27).
+**on-call rotation** as the approver (needs people and accounts, Phase 33).
 
 ## ✅ Phase 8 — Task & Project Management · v0.8.0
 
@@ -125,9 +125,9 @@ Guide: [projects](projects.md). Shipped: the model and store (schema 7), `ranzip
 Decisions: [ADR-0036](adr/0036-projects-and-tasks-are-records-that-create-runs.md) (projects and tasks are records that create runs; fixed lanes; *Needs you* is derived)
 and [ADR-0037](adr/0037-project-tools-and-the-manager.md) (project tools and the manager; a move to Done always asks).
 The screens add *Projects*, the project's *List*, *Deliverables* and *History*, *Task* and *New project* to the design system, and dependency arrows to the timeline,
-logged in `design/local-additions.md`. Until accounts exist (Phase 27) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
+logged in `design/local-additions.md`. Until accounts exist (Phase 33) the only person is you, so there is no *Share*. A task now remembers the day it went to Done (0.9.0).
 
-Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 27).
+Custom lanes, recurring tasks, workflow steps and triggers for tasks and project files arrived in Phase 14. Later: **people and sharing** (Phase 33).
 
 ## ✅ Phase 9 — AI Workforce Management · v0.9.0
 
@@ -145,7 +145,7 @@ and [ADR-0039](adr/0039-autonomy-is-decided-by-the-policy.md) (autonomy is decid
 The screens add the Workforce *List* and *Activity* tabs, *Worker*, *Hire a worker* and *Org settings* to the design system, logged in `design/local-additions.md`.
 
 Moving workers between departments, teams as workers and importing an org chart arrived in Phase 14. Later: people other than you and
-hiring them, and a **daily** budget (Phase 27, with the Command Center).
+hiring them, and a **daily** budget (Phase 33, with the Command Center).
 
 ## How a quality phase works
 
@@ -215,7 +215,7 @@ Completed: **skills with packages**, pinned, approved and sandboxed, native code
 **custom lanes** ([ADR-0068](adr/0068-project-lanes.md), schema 21), **repeating tasks** ([ADR-0069](adr/0069-repeating-tasks.md)) and **project files** ([ADR-0070](adr/0070-project-files.md)) ·
 **teams as workers** ([ADR-0071](adr/0071-teams-as-workers.md)), moving workers between departments and **org chart import** ([ADR-0072](adr/0072-org-chart-import.md)) · the first Python run no longer times out.
 
-**What is left, each tracked:** an **on-call rotation** and people (Phase 27) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/ranzip/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/ranzip/issues/26)) ·
+**What is left, each tracked:** an **on-call rotation** and people (Phase 33) · interface text still in the code on some screens ([#111](https://github.com/LuisPeixoto/ranzip/issues/111)) · validation sentences that are text, not codes ([#26](https://github.com/LuisPeixoto/ranzip/issues/26)) ·
 webhooks were not received from real GitHub or GitLab services.
 
 ## ✅ Phase 15 — Model connections · v0.15.0
@@ -396,7 +396,7 @@ Decisions: [ADR-0097](adr/0097-ranks-classes-and-structures.md), [ADR-0098](adr/
 - An `allocation.preview` read tool, to show a choice before a task runs.
 - An `organise` plan operation: `edit_worker` and `start_work` cover it.
 - The model and cost of each member on the Work organisation card.
-- A daily budget for each agent, and people other than you (hiring them, sharing): Phase 27, with the Command Center.
+- A daily budget for each agent, and people other than you (hiring them, sharing): Phase 33, with the Command Center.
 - `reports_to` changes still do not ask, although they can change a worker's derived rank. The step asks only for the autonomy and budget it touches.
 
 ## ✅ Phase 22 — Real-World Autonomous Software Engineering · v0.22.0
@@ -505,7 +505,162 @@ says where you are · New task in numbered steps · settings by subject, chosen 
 AI in the assistant's chat · a default spending limit · one Activity entry for the inbox, work and runs. Still to come: the same treatment for
 workflows, projects, teams, the workforce, integrations, memory and documents.
 
-## Phase 27 — Command Center · v0.28.0
+## The real-world test
+
+Phases 27 to 32 are one test, repeated until it passes: a whole system is built by Ranzip, from the app, and then kept in use.
+
+**The test project is Oficina**, a work-order system for a repair shop. Its roles are the attendant, the technician, the manager and the customer (through a link).
+It has order states, a quote the customer approves through a link that expires, stock that never goes below zero, photos of the equipment, a dashboard, search,
+CSV export and an audit trail. All of it is built by Ranzip; nothing is fixed by hand.
+
+## How the real-world phases are documented
+
+These rules hold for Phases 28 to 32.
+
+- **Every step has a pair of screenshots**: Ranzip's screen (how it was done) and the screen of the project being built (what came out). Until there is a running
+  system, the second one is the document or drawing that was generated.
+- **The steps** are preparation, interview, requirements and screens, architecture, the build (each round), errors (the defect and its fix), a change that was asked
+  for (before and after), proofs and review, delivery, real use (every screen, every role, on a computer and on a phone) and maintenance.
+- **Where they go:** `docs/evidence/phase-NN/ranzip/` and `docs/evidence/phase-NN/oficina/`, with the same number and name in both folders.
+- **A journal entry for each step:** what was expected, what happened, the pair of screenshots, the run id and the problem opened.
+- **Every round exports** the work report (`work report`), the calls (`work calls`), the proofs (`work proofs`) and the usage (`usage`).
+- **A throwaway `RANZIP_HOME`**, made-up data, and no key in any screenshot or file.
+- **The result** is an illustrated document, from the first request to the system in use, and the audit of the phase in `docs/audits/`.
+
+## Phase 27 — Ready for the real test · v0.28.0
+
+**Goal:** fix what would spoil the test, prepare the way it is recorded, and sort what is open.
+
+- Fix the problems below.
+- An evidence kit: the folders, the journal template and the exports of a round.
+- Triage of the open issues, and an issue for each problem that has none, the [known gaps](engineering-guidelines.md#known-gaps) marked *not opened yet* included.
+
+**Problems to solve:**
+
+- What a team writes while it tries a system can be in the delivered branch, test accounts included ([#193](https://github.com/LuisPeixoto/ranzip/issues/193)).
+- The database is migrated with no copy to go back to ([#147](https://github.com/LuisPeixoto/ranzip/issues/147)).
+- An agent can repeat the same call until its steps run out: one listing 334 times in a round of Phase 26 ([#195](https://github.com/LuisPeixoto/ranzip/issues/195)).
+- A model at its provider's limit keeps being chosen for delegated agents ([#187](https://github.com/LuisPeixoto/ranzip/issues/187)).
+- The Work screen has no end-to-end scenario ([#175](https://github.com/LuisPeixoto/ranzip/issues/175)).
+- The app cannot set aside a reported problem ([#189](https://github.com/LuisPeixoto/ranzip/issues/189)).
+- `work extend` can start a round with no model ([#190](https://github.com/LuisPeixoto/ranzip/issues/190)).
+- A round started by a short-lived program stays *running* until the app or `work continue` takes it up, and no test proves that it is taken up ([#177](https://github.com/LuisPeixoto/ranzip/issues/177)).
+- Guides are out of date: [autonomous engineering](autonomous-engineering.md) says there is no browser inside a work.
+
+**Done when:** the whole script passes with a simulated model, using only the app.
+
+## Phase 28 — Building a real system from the app · v0.29.0
+
+**Goal:** build Oficina on macOS, with real models and without a terminal.
+
+- Connect the AI and set the permissions.
+- The interview, with attachments; review; ask for a change before **Start**; build.
+- Close and reopen the app in the middle, and ask for a change during the build.
+- Check the proofs, deliver, undo and deliver again.
+- Clone into a clean folder and use the system in every role.
+- Every failure is written down before it is fixed.
+
+**Problems to solve:** the ones the run finds. It also covers what was never verified with a real model: the assistant's own examples ([#161](https://github.com/LuisPeixoto/ranzip/issues/161)) and the changes before and after **Start** ([#196](https://github.com/LuisPeixoto/ranzip/issues/196)).
+
+**Done when:** Oficina is delivered, every step has its pair of screenshots and the illustrated document is complete.
+
+## Phase 29 — Fix and repeat · v0.30.0
+
+**Goal:** fix what Phase 28 found and show that the result repeats.
+
+- Fix the critical and high findings of Phase 28.
+- Build Oficina again from nothing.
+- Try another provider, and another, smaller system.
+
+**Problems to solve**, besides the findings of Phase 28:
+
+- 84 of 217 delegated attempts failed in the SupportHub run ([audit](audits/phase-22-supporthub.md)).
+- The coordinator made 66% of the calls and spent 88% of the money in that run.
+- Screens that hold sample data cannot be proved ([#194](https://github.com/LuisPeixoto/ranzip/issues/194)).
+- The comparison of screens does not see layout ([audit](audits/phase-26-architects.md)).
+- A delivered system started with the password `admin` ([audit](audits/phase-26-architects.md)).
+- Tests that listen on a local port do not run inside a work ([#188](https://github.com/LuisPeixoto/ranzip/issues/188)).
+- A run that ends on its time limit does not mark its task as too big ([#195](https://github.com/LuisPeixoto/ranzip/issues/195)).
+- The limit of agents is per delegation ([#170](https://github.com/LuisPeixoto/ranzip/issues/170)).
+- Retention does not know which work a run belongs to ([#171](https://github.com/LuisPeixoto/ranzip/issues/171)).
+- The cost of the contained mode was never measured with a paid model ([audit](audits/phase-23-permissions.md)).
+- A model that does not exist fails only after the run is created (no issue yet).
+- The demo model answers in English and shows no plan (no issue yet).
+- What the demo model spends counts in the totals (no issue yet).
+- The error for an unknown department does not list the ones there are (no issue yet).
+- An approval is recorded as `cli:unknown` when `USER` and `USERNAME` are not set (no issue yet).
+
+**Done when:** three runs in a row reach delivery with no change to Ranzip's code on the way.
+
+## Phase 30 — Living with it: the whole platform in use · v0.31.0
+
+**Goal:** keep Oficina running, using the whole platform.
+
+| Feature | Use in Oficina | Evidence to record |
+|---|---|---|
+| GitHub and the outbox | Push the branch and open a pull request | The released items and the pull request |
+| Workflows and triggers | A new issue starts triage, a task, a fix and a pull request | The workflow run and each thing it made |
+| Teams | A maintenance team takes the fixes | The runs of the team |
+| Workforce | Collaborators with a weekly routine | A week of their activity and spend |
+| Memory | What was learned about the shop is used later | The memory and the run that used it |
+| Documents, PDF and OCR | Manuals and scanned quotes are consulted | An answer that cites them |
+| Slack or Discord | Notices about orders and failures | The message received |
+| SQLite | Questions about the data of the system | The query, its approval and its result |
+| MCP | A server the team needs for maintenance | The call and its approval |
+| Code sandbox | A calculation or a data check | The run and what it produced |
+| Evaluations | The maintenance agents are measured | The results of the suite |
+| Replay | A failed run is replayed on another model | Both runs compared |
+| Retention | Old runs are compacted or deleted | The preview and what was kept |
+
+**Problems to solve:**
+
+- Sign-in to GitHub, GitLab and Jira was tried only against mock services (no issue yet).
+- Learning, drafting and the newer agents were not run against a real model ([#144](https://github.com/LuisPeixoto/ranzip/issues/144)).
+- A failure of the telemetry export is not shown ([#51](https://github.com/LuisPeixoto/ranzip/issues/51)).
+- Some screens still have the layout from before 0.27 ([ADR-0113](adr/0113-a-guided-interface.md)).
+
+**Done when:** every feature in the table has evidence, and a week of routine runs without getting stuck.
+
+## Phase 31 — Linux and Windows · v0.32.0
+
+**Goal:** the same work on the three systems.
+
+- Linux: the application and the browser of a work, looking into Landlock's TCP port rules (kernel 6.7 and later), with a security review.
+- Windows: the isolation of [ADR-0104](adr/0104-isolating-commands-on-windows.md) and the skipped tests.
+- Repeat a small build on each system.
+
+**Problems to solve:** the application and the browser of a work run only on macOS ([#186](https://github.com/LuisPeixoto/ranzip/issues/186)) · commands cannot be isolated on Windows ([#179](https://github.com/LuisPeixoto/ranzip/issues/179)) · scripted work tests are skipped on Windows ([#180](https://github.com/LuisPeixoto/ranzip/issues/180)) · work was not tried on Windows and Linux with a real model ([#173](https://github.com/LuisPeixoto/ranzip/issues/173)).
+
+**Done when:** the same build is delivered on the three systems, or the limit is shown on screen before it starts.
+
+## Phase 32 — Release candidate · v1.0.0-rc
+
+**Goal:** a candidate for 1.0. Only fixes go in.
+
+- Failures on purpose: a killed process, a full disk, no network, an expired key, a provider's limit.
+- An update from 0.27, with the copy of the data and the way back.
+- Signed installers and automatic updates.
+- Five new people use it without help.
+- The screenshots of the README are taken again.
+
+**Problems to solve:**
+
+- The remaining security risks ([#181](https://github.com/LuisPeixoto/ranzip/issues/181)).
+- Screen reader and the screens not exercised by hand ([#145](https://github.com/LuisPeixoto/ranzip/issues/145)).
+- Translations not read by native speakers ([#174](https://github.com/LuisPeixoto/ranzip/issues/174), [#191](https://github.com/LuisPeixoto/ranzip/issues/191)).
+- Builds are not signed and do not update themselves ([distribution](distribution.md#signing-and-notarization)).
+
+**Done when**, in the same three runs in a row (these are proposed targets, to be revised after Phase 28):
+
+- at most 10% of delegated tasks fail;
+- at most 35% of the calls are the coordinator's;
+- no question is asked between **Start** and delivery;
+- no critical or high defect is found after delivery;
+- the real cost is within 25% of the estimate;
+- every feature has its evidence;
+- no critical or high problem is open.
+
+## Phase 33 — Command Center
 
 The complete interface: dashboards, monitoring, logs and observability, reports, settings and permissions.
 Screens: Overview, Logs and traces, Settings (permissions and policy, members, secrets, retention, updates). Built from MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow and KeyValue.
@@ -516,7 +671,7 @@ Screens: Overview, Logs and traces, Settings (permissions and policy, members, s
 - Per-provider latency (p95) and spend; today's budget in the sidebar.
 - **Accounts, people and roles** (Owner, Approver, Viewer), behind the existing repository trait (the tenant is already part of every record). They unlock what earlier phases deferred: *Share* on projects, hiring people as workers, on-call rotations as workflow approvers, memory shared between people, and the **daily budget**.
 
-## Phase 28 — Marketplace & Ecosystem · v0.29.0
+## Phase 34 — Marketplace & Ecosystem
 
 Sharing agents, skills, integrations and workflows.
 Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callout and Modal.
@@ -525,12 +680,16 @@ Screens: Browse, listing, publish. Built from ListingCard, Tabs, Stepper, Callou
 - Every item lists the permissions it asks for before install, and nothing is granted until a person says so.
 - The listing page and the publish flow.
 
-**Numbering.** Phase 16 was added in December 2026, and the assistant took Phase 18 afterwards. Architecture decisions and audits written before call the interface phase 16 and the Command Center 17 or 18; the Autonomous AI Work Environment took Phase 19 in December 2026, and the new name and layout took Phase 20, and Hierarchical AI Workforce & Intelligent Model Allocation took Phase 21, Real-World Autonomous Software Engineering took Phase 22, Permissions without interruption took Phase 23, Requirements and screens took Phase 24, Verified quality took Phase 25, and Architects and planning took Phase 26, so the Command Center is now Phase 27 and the Marketplace Phase 28.
+**Numbering.** Phase 16 was added in December 2026, and the assistant took Phase 18 afterwards. The Autonomous AI Work Environment then took Phase 19, the new name
+and layout Phase 20, Hierarchical AI Workforce & Intelligent Model Allocation Phase 21, Real-World Autonomous Software Engineering Phase 22, Permissions without
+interruption Phase 23, Requirements and screens Phase 24, Verified quality Phase 25, Architects and planning Phase 26, and the six phases of real-world testing and
+stabilisation Phases 27 to 32. The Command Center is now Phase 33 and the Marketplace Phase 34, both after 1.0 and with no version yet. Architecture decisions, audits
+and CHANGELOG entries written earlier keep the numbers of their day (the interface as 16; the Command Center as 17, 18, 19, 20 or 27; the Marketplace as 28, among others).
 
 ## Across phases
 
-- **Signed releases and automatic updates** (see [distribution](distribution.md)).
-- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 27).
+- **Signed releases and automatic updates** (see [distribution](distribution.md)), planned in Phase 32.
+- **Organisations and a shared store** for teams, behind the existing repository trait (the tenant is already part of every record). People and roles arrive with the Command Center (Phase 33).
 
 ## Ideas
 
