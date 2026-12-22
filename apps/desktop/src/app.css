@@ -104,7 +104,9 @@
 }
 
 /* Light is the default theme. */
-:root {
+/* The attribute selectors let a part of a screen show the other theme (the theme thumbnails of Settings). */
+:root,
+[data-theme="light"] {
   color-scheme: light;
   /* design-tokens:light:begin */
   --ui-font-sans: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, Roboto, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
@@ -184,7 +186,8 @@
   --page-wash: radial-gradient(1100px 380px at 12% -120px, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-theme="dark"] {
   color-scheme: dark;
 
   /* design-tokens:dark:begin */
