@@ -1036,6 +1036,7 @@ impl WorkService {
                 activity: None,
                 rank: Some(ranzip_core::Rank::Strategic),
                 structure_class: None,
+                avoid: &[],
             };
             if let Some(choice) = allocator.allocate(&asked).await.filter(|c| c.allocated)
                 && self.resolver.candidates(&choice.selector).is_ok_and(|c| !c.is_empty())

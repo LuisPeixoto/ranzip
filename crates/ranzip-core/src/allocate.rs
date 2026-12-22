@@ -523,13 +523,18 @@ pub fn decide(
     if !allocated {
         return Escalation::Stay { reason: StayReason::NotAllocated };
     }
-    // A model that could not be reached, or no longer exists, is tried again on the next class too: that is another model, so the task
-    // is not lost to an outage or to the limit of one provider. A refusal, a wrong key or an invalid request still never moves it.
-    if !(is_capability_failure(kind, limit) || (unavailable && kind == FailureKind::Model)) {
+    // A model that could not be reached, or no longer exists, is replaced, so the task is not lost to an outage or to the limit of one
+    // provider. A refusal, a wrong key or an invalid request still never moves it.
+    let replace = unavailable && kind == FailureKind::Model;
+    if !(is_capability_failure(kind, limit) || replace) {
         return Escalation::Stay { reason: StayReason::NotCapability };
     }
     if tries >= policy.max_escalations {
         return Escalation::Stay { reason: StayReason::TriedEnough };
+    }
+    // Another model of the same class first: the choice goes to a class above when the class has no other.
+    if replace {
+        return Escalation::Retry { class: class.min(policy.max_class) };
     }
     match class.up() {
         Some(next) if next <= policy.max_class => Escalation::Retry { class: next },
@@ -973,17 +978,17 @@ mod tests {
     }
 
     #[test]
-    fn a_model_that_could_not_be_reached_is_tried_again_on_the_next_class_and_nothing_else_about_a_model_is() {
+    fn a_model_that_could_not_be_reached_is_replaced_in_its_own_class_first_and_nothing_else_about_a_model_is() {
         use FailureKind::*;
         let policy = AllocationPolicy::default();
-        let retry = Escalation::Retry { class: ModelClass::Standard };
+        let retry = Escalation::Retry { class: ModelClass::Economy };
         assert_eq!(decide(Model, None, true, ModelClass::Economy, 0, true, &policy), retry);
         // Only a model failure is moved by an outage: nothing else says it is one, and an answer or a limit is not.
         assert_eq!(
             decide(Internal, None, true, ModelClass::Economy, 0, true, &policy),
             Escalation::Stay { reason: StayReason::NotCapability }
         );
-        // The same limits as for any escalation: a person's model, the count, the top class and a policy that is off.
+        // The same limits as for any escalation: a person's model, the count, a policy that is off; the top class has other models too.
         assert_eq!(
             decide(Model, None, true, ModelClass::Economy, 0, false, &policy),
             Escalation::Stay { reason: StayReason::NotAllocated }
@@ -994,7 +999,7 @@ mod tests {
         );
         assert_eq!(
             decide(Model, None, true, ModelClass::Advanced, 0, true, &policy),
-            Escalation::Stay { reason: StayReason::AtTheTop }
+            Escalation::Retry { class: ModelClass::Advanced }
         );
         let off = AllocationPolicy { escalation: false, ..AllocationPolicy::default() };
         assert_eq!(

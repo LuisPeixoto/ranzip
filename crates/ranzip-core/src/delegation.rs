@@ -53,6 +53,8 @@ pub mod meta {
     pub const TRIES: &str = "alloc.tries";
     /// The child this attempt replaces, when it is a retry.
     pub const ESCALATED_FROM: &str = "alloc.escalated_from";
+    /// The models earlier attempts at this task could not reach, separated by commas: they are not chosen for it again.
+    pub const AVOIDED: &str = "alloc.avoided";
     /// The classes the structure of a piece of work gives its agents, as `agent=class,agent=class`.
     pub const STRUCTURE: &str = "alloc.structure";
     /// The work a run belongs to, so its spend is counted for it.
@@ -426,6 +428,8 @@ pub struct AllocationRequest<'a> {
     pub rank: Option<crate::allocation::Rank>,
     /// The class the structure of the work gives the agent, when the work has one.
     pub structure_class: Option<ModelClass>,
+    /// Models not to choose: the ones earlier attempts at this task could not reach.
+    pub avoid: &'a [String],
 }
 
 /// Chooses the model of a delegated child (ADR-0098). Implemented by the workforce and given to the planner after both exist; with none,
