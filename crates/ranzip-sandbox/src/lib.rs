@@ -12,9 +12,10 @@ pub mod job;
 pub mod runner;
 pub mod service;
 pub mod tool;
+pub mod trial;
 
 pub mod container;
 pub use check_tool::CheckTool;
-pub use exec_tool::{AppPlan, ExecConfig, exec_state_dir, exec_tools, plan_app, plan_app_in, shown_line};
+pub use exec_tool::{AppPlan, ExecConfig, exec_state_dir, exec_tools, plan_trial, shown_line};
 pub use runner::{Language, Limits, Outcome, Run, Sandbox, SandboxError, StopReason};
 pub use tool::sandbox_tools;

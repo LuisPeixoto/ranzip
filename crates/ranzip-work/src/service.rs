@@ -962,6 +962,7 @@ impl WorkService {
         let dir = self.copies_dir().join(work.id.to_string());
         if let Some(space) = &work.workspace {
             let copy_dir = PathBuf::from(&space.copy);
+            ranzip_sandbox::trial::forget(&self.exec, &copy_dir);
             let _ = std::fs::remove_dir_all(self.exec.state_for(&copy_dir));
             if copy_dir.exists() {
                 copy::remove_copy(&copy_dir, &self.copies_dir().join(work.id.to_string())).map_err(tool_error)?;
