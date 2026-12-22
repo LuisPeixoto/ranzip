@@ -230,13 +230,13 @@ Where the app deliberately differs from `design/screens`, and why. Each line is 
 | Every screen | No accent wash or haze behind headers and empty states | The person using it asked for a plain background; `page-wash` stays a token and nothing draws it |
 | AI models | A provider is shown by the first letter of its name, not a logo. *Ollama* and a connected provider show their state instead of the steps, and remove stays at the foot of the panel | The kit holds no marks for these services; a key is only asked for where one is used |
 | AI models | *Backup AI* shows the routes there are; they are still written in `providers.toml` | The app cannot edit routes yet |
-| Workflows | *Time saved* shows a dash until a workflow says how many minutes a run saves; *Waiting for people* names the oldest wait, not an on-call rotation | Nothing is estimated or invented; people and rotations arrive with Phase 27 |
+| Workflows | *Time saved* shows a dash until a workflow says how many minutes a run saves; *Waiting for people* names the oldest wait, not an on-call rotation | Nothing is estimated or invented; people and rotations arrive with Phase 33 |
 | Workflow editor | *Who decides* is not a field: an approval is answered by the person using Ranzip. The On switch sits in the settings of the workflow, and a *Runs* button sits beside *Versions* | There are no accounts or rotations yet; the run view opens from the Runs drawer, as the design system says |
 | Workflows list | Bars are as tall as the run was long (square root, at least 40%) | The design system draws bars of different heights without saying why; duration is the one real figure |
 | Memory | A *To approve* tab replaces the proposals list; no *Scopes* tab | Proposals are approvals of `memory.remember`, answered here or in the run |
 | Agents | No evaluation score on a card, no Mine, Templates or Archived filters | The card does not carry the latest score, where an agent came from, or archived agents |
 | Agent chat | The rail shows the team or the agent and the cost so far, not *Sources cited* or *Memory used* | Citations and the memory a chat used are not exposed per conversation yet |
-| Project board, timeline | No *Share* button; *Ask the manager* (when the project has one) and a settings button stand in its place | There are no accounts or other people until Phase 27 |
+| Project board, timeline | No *Share* button; *Ask the manager* (when the project has one) and a settings button stand in its place | There are no accounts or other people until Phase 33 |
 | Projects | A person is a round avatar with a person icon, not initials; the *People* filter shows the tasks you have | Ranzip does not know a name to take initials from, and the only person is you |
 | Projects | An agent's face is the emoji and colour of its record, not an icon | The kit's Avatar draws agents that way everywhere |
 | Board | A card drops its due date for a deliverables count once it is Done, and its parts wrap in a narrow lane | The design system shows the Done count and no completion date; a task does not record when it finished |

@@ -40,8 +40,8 @@ Every screen of Ranzip at version 1.0, the components it is built from, and the 
 | 23 · Permissions | The ceiling a person sets once, in Settings › Permissions, and the one a plan proposes under its envelope | Card, Field, Checkbox, ToggleRow, Callout, AllowanceCard, EnvelopeCard | Save |
 | 21 · Allocation | How models are chosen: the policy, spend by model, agent or project, how each model did and where a cheaper class did as well | Segmented, Stat, Card, Table, Badge, Callout, Field, Switch, AutonomyDial | Save |
 | 21 · Allocation | How a piece of work is arranged: who leads, class and model of each member, cost by member, steps up and changes | Card, List, Avatar, Badge, Sparkbar, Callout | — |
-| 10 · Command Center | Overview, costs, logs, health, reports, settings and permissions | MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow, KeyValue | Export report |
-| 11 · Marketplace | Browse, listing, publish | ListingCard, Tabs, Stepper, Callout, Modal | Install |
+| 33 · Command Center | Overview, costs, logs, health, reports, settings and permissions | MetricTile, ChartPanel, LogStream, HealthGrid, ToggleRow, KeyValue | Export report |
+| 34 · Marketplace | Browse, listing, publish | ListingCard, Tabs, Stepper, Callout, Modal | Install |
 
 ## Rules that hold across surfaces
 

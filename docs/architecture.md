@@ -247,7 +247,7 @@ Not part of the product, but part of how it is kept honest ([testing](testing.md
 
 | Phase | Plugs into |
 |---|---|
-| 19 Command Center | The full interface over events and queries: dashboards, logs, reports, settings and permissions |
-| 20 Marketplace | Packaging of agents, skills and workflows |
+| 33 Command Center | The full interface over events and queries: dashboards, logs, reports, settings and permissions |
+| 34 Marketplace | Packaging of agents, skills and workflows |
 
-Phases 1 to 18 are shipped; each is a section of the [roadmap](roadmap.md).
+Phases 1 to 26 are shipped, and Phases 27 to 32 test and stabilise them; each is a section of the [roadmap](roadmap.md).
