@@ -11,7 +11,7 @@
   import { AttachedFiles } from "../../stores/attachments.svelte.ts";
   import AttachedList from "../attachments/AttachedList.svelte";
   import HomePick from "../HomePick.svelte";
-  import AssistantModelOptions from "./AssistantModelOptions.svelte";
+  import { modelOptions } from "./AssistantModelOptions.svelte";
   import { settingsStore } from "../../stores/appSettings.svelte.ts";
   import { Badge, Button, Callout, ChatBubble, Chip, Composer, EmptyState, Icon, Markdown, PlanCard, ReasoningBlock, ToolCallCard, WorkCard } from "../../ui/index.ts";
   import type { ToolStatus } from "../../ui/ToolCallCard.svelte";
@@ -219,7 +219,7 @@
             {/if}
             {#if connected}
               <HomePick label={t("assistant.answeredBy")} value={chosen} onchange={(v) => void answerWith(v)}>
-                <AssistantModelOptions current={chosen} unset={problem && !chosen ? t("assistant.pickOne") : undefined} />
+                {@render modelOptions(chosen, problem && !chosen ? t("assistant.pickOne") : t("pickers.model.default"))}
               </HomePick>
             {/if}
           {/snippet}
