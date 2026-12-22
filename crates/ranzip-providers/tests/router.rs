@@ -749,3 +749,37 @@ async fn a_model_the_catalogue_does_not_know_is_not_sent_images_either() {
     ask(&w.router, with_image("other/unknown-model")).await.unwrap();
     assert_eq!(w.other.pictures.lock()[0].0, 0);
 }
+
+/// The models allocation is offered now.
+fn offered(router: &Router) -> Vec<String> {
+    router.usable_models(&["big/*".to_string()]).into_iter().map(|m| m.selector).collect()
+}
+
+#[tokio::test]
+async fn a_model_at_its_providers_limit_is_not_offered_to_allocation_while_another_can_be() {
+    let w = world("", vec![err(ModelErrorKind::RateLimited), err(ModelErrorKind::RateLimited)]);
+    assert_eq!(offered(&w.router), ["big/cheap", "big/smart"]);
+    assert!(ask(&w.router, request("big/cheap")).await.is_err());
+    assert_eq!(offered(&w.router), ["big/smart"]);
+    // With every one resting they are all offered: something has to be tried.
+    assert!(ask(&w.router, request("big/smart")).await.is_err());
+    assert_eq!(offered(&w.router), ["big/cheap", "big/smart"]);
+}
+
+#[tokio::test]
+async fn a_model_limited_again_and_again_rests_longer_each_time_and_an_answer_starts_over() {
+    let limited = || err(ModelErrorKind::RateLimited);
+    let w = world("", vec![limited(), limited(), limited(), Ok(()), limited()]);
+    let resting = |w: &World| !offered(&w.router).contains(&"big/cheap".to_string());
+    for rest in [15_000, 30_000, 60_000] {
+        assert!(ask(&w.router, request("big/cheap")).await.is_err());
+        w.clock.advance(rest - 1);
+        assert!(resting(&w), "still resting just before {rest} ms");
+        w.clock.advance(1);
+        assert!(!resting(&w), "back after {rest} ms");
+    }
+    assert!(ask(&w.router, request("big/cheap")).await.is_ok());
+    assert!(ask(&w.router, request("big/cheap")).await.is_err());
+    w.clock.advance(15_000);
+    assert!(!resting(&w), "an answer started the count again");
+}
