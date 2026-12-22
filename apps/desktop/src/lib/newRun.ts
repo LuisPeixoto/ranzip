@@ -39,6 +39,11 @@ export function noAi(defaultRef: string | null, models: readonly Pick<ModelRow, 
 /** Whether a built-in tool is granted unless the person says otherwise: file and git tools need a folder of their own, so they start off. */
 export const onByDefault = (id: string): boolean => !(id.startsWith("workspace.") || id.startsWith("git."));
 
+/** What a task started from Home may use: the built-in and memory tools that are on by default, never a connected server's. */
+export function homeTools(tools: readonly { id: string; source?: { kind: string } | null }[]): string[] {
+  return tools.filter((tool) => (!tool.source || tool.source.kind === "builtin" || tool.source.kind === "memory") && onByDefault(tool.id)).map((tool) => tool.id);
+}
+
 /** What a task started in the app may cost until the person chooses otherwise, in dollars as the pickers hold it. */
 export const DEFAULT_BUDGET = "0.5";
 
