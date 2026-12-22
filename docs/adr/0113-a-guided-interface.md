@@ -34,3 +34,12 @@ The command line starts tasks as before: there a limit is what was asked for.
 
 **Security review.** The default only lowers what a run may spend. It grants no tool, path or permission, and it cannot raise a limit: an
 agent's own limit still wins when it is smaller. Tests cover the default, its removal, a chosen number and the model without a price.
+
+## Starting a task from Home
+
+Home has one box and a **Start** button, which starts a task without opening New task.
+
+**Security review.** It grants what New task grants before the person touches anything: the built-in and memory tools, without the file
+and git tools, and no connected server, database, host or folder. A call that changes something still waits for approval, and the
+default spending limit applies. *Permissions* opens New task with what was typed, to grant more or less. Tests cover what is refused:
+file and git tools, and tools of connected servers.

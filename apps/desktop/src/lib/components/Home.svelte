@@ -4,7 +4,7 @@
   import { ago, elapsed, runTitle, shorten } from "../format.ts";
   import { type PartOfDay, averageTime, dayStart, finishedYesterday, overPrevious, partOfDay, perDay } from "../home.ts";
   import { type Key, fmt, t } from "../i18n/index.ts";
-  import { DEFAULT_BUDGET, canLimit, noAi, onByDefault } from "../newRun.ts";
+  import { DEFAULT_BUDGET, canLimit, homeTools, noAi } from "../newRun.ts";
   import { usd } from "../shell.ts";
   import { AttachedFiles } from "../stores/attachments.svelte.ts";
   import { agents } from "../stores/agents.svelte.ts";
@@ -50,7 +50,7 @@
     else
       void store.start({
         prompt: text,
-        allow_tools: store.tools.filter((tool) => (!tool.source || tool.source.kind === "builtin" || tool.source.kind === "memory") && onByDefault(tool.id)).map((tool) => tool.id),
+        allow_tools: homeTools(store.tools),
         model: model || undefined,
         // Nothing beyond the built-in tools: no server, database, host or folder.
         integrations: { mcp: [], db: [], code: [], http: [], repo: [], jira: [], chat: [], git: [], git_push: [] },

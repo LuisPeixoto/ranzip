@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { noAi, canLimit, destination, grantSummary, providerName } from "./newRun.ts";
+import { noAi, canLimit, destination, grantSummary, homeTools, onByDefault, providerName } from "./newRun.ts";
 
 const models = [
   { reference: "anthropic/claude-opus-5-5", local: false },
@@ -52,4 +52,15 @@ test("no AI is said only while the demonstration is all that answers", () => {
   assert.equal(noAi(null, [{ reference: "a/b", local: false, usable: false }]), true);
   assert.equal(noAi(null, [{ reference: "a/b", local: false, usable: true }]), false);
   assert.equal(noAi("a/b", [{ reference: "a/b", local: false, usable: false }]), false);
+});
+
+test("file and git tools start off, and everything else built in starts on", () => {
+  for (const id of ["workspace.write", "workspace.read", "git.push", "git.commit"]) assert.equal(onByDefault(id), false, id);
+  for (const id of ["time.now", "notes.put", "memory.remember"]) assert.equal(onByDefault(id), true, id);
+});
+
+test("a task started from Home gets no file or git tool and nothing from a connected server", () => {
+  const tool = (id: string, kind?: string) => ({ id, source: kind ? { kind } : null });
+  const granted = homeTools([tool("time.now"), tool("memory.remember", "memory"), tool("workspace.write"), tool("git.push", "builtin"), tool("tickets.create", "mcp"), tool("shop.query", "db")]);
+  assert.deepEqual(granted, ["time.now", "memory.remember"]);
 });

@@ -60,6 +60,17 @@ export const scenarios = [
     },
   },
   {
+    name: "a task written on Home starts and finishes",
+    async run(s) {
+      await s.clickOn(nav("Home"));
+      await s.waitFor("//form//textarea", { label: "the box on Home" });
+      const [box] = await s.find("//form//textarea");
+      await s.type(box, "What time is it?");
+      await s.clickOn(button("Start"));
+      await s.waitFor(containingText("*", "Completed"), { timeout: 60_000, label: "the run to complete" });
+    },
+  },
+  {
     name: "a change waits for a person, and an answer lets the run go on",
     async run(s) {
       for (const answer of ["Approve", "Refuse"]) {
