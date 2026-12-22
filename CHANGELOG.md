@@ -7,6 +7,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **A top bar that says where you are.** Back and forward arrows, the path to what is open, *Connect an AI* or the tasks running, a bell that
+  lists what waits for you, a theme menu with its three choices, and a search that finds every task and can start a new one with what you typed.
 - **A default spending limit.** A new task in the app and an answer of the assistant may cost US$ 0.50 until you choose another value or *No
   limit*. A model with no known price gets no default limit, and the command line starts tasks as before.
 - **Settings you choose instead of typing.** The assistant's model is a card with its price (only models you can use now are offered), and steps,

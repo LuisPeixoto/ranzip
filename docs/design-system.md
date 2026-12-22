@@ -113,7 +113,7 @@ the Command Center) and are available now.
 
 ## Themes
 
-Light is the default. The toolbar button cycles light → dark → system, and the choice is remembered (`localStorage`, key
+Light is the default. The top bar's menu chooses light, dark or the same as the system, and the choice is remembered (`localStorage`, key
 `ranzip.appearance`). `src/early.ts` sets the theme before the first paint, and the native window background follows it, so
 there is no flash. In a development build, `VITE_START_THEME=dark` forces a theme without saving it.
 
