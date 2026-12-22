@@ -23,7 +23,7 @@ export const scenarios = [
     async run(s) {
       await s.waitFor(nav("Activity"), { label: "the sidebar" });
       const pages = [
-        ["Home", "Home"],
+        ["Home", null, `//label[normalize-space(.)="Your request"]`],
         ["Assistant", "Assistant"],
         ["Activity", null],
         ["Workflows", "Workflows"],
@@ -37,10 +37,10 @@ export const scenarios = [
         ["Documents", "Documents"],
         ["Settings", "Settings"],
       ];
-      for (const [item, heading] of pages) {
+      for (const [item, heading, mark] of pages) {
         await s.clickOn(nav(item), { label: `the ${item} entry in the sidebar` });
         // Activity opens on the list of work, which has tabs in place of a page title.
-        await s.waitFor(heading ? title(heading) : tab("Runs"), { label: heading ? `the page “${heading}”` : "the tabs of Activity" });
+        await s.waitFor(mark ?? (heading ? title(heading) : tab("Runs")), { label: mark ? `the ${item} page` : heading ? `the page “${heading}”` : "the tabs of Activity" });
         const broken = await s.find(`//*[@role="alert"]`);
         if (broken.length) throw new Error(`The ${item} page shows an alert instead of its content: ${await s.text(broken[0])}`);
       }

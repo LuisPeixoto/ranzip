@@ -36,6 +36,8 @@
   let workspace = $state("");
   // Files the run is given to read: chosen with the button, with `@` in the prompt, or dropped on the window (ADR-0049).
   const attached = new AttachedFiles(() => workspace.trim() || undefined);
+  if (store.draftFiles.length) void attached.add(store.draftFiles);
+  store.draftFiles = [];
   let promptField = $state<HTMLTextAreaElement | undefined>();
   let stopDrops: (() => void) | null = null;
   onMount(async () => {

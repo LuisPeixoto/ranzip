@@ -78,6 +78,8 @@ class RunsStore {
   view = $state<"home" | "assistant" | "work" | "inbox" | "runs" | "workflows" | "projects" | "workforce" | "new" | "providers" | "memory" | "documents" | "settings" | "design" | "integrations" | "agents">("home");
   /** What was written on Home and carried to New task. */
   draft = "";
+  /** The files chosen on Home and carried to New task with it. */
+  draftFiles: string[] = [];
   /** The panel of ⌘J, with the assistant, is open over the screen. */
   assistantPanel = $state(false);
   /** A conversation with the assistant to open when its screen shows: set by a link or a start view, read once. */
