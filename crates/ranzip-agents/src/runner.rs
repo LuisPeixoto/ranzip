@@ -17,12 +17,20 @@ use serde_json::Value;
 pub trait ModelResolver: Send + Sync {
     /// The `(provider, model)` candidates a name resolves to, or why it does not.
     fn candidates(&self, model: &str) -> Result<Vec<(Option<String>, String)>, String>;
+    /// Whether what a call to `model` costs is known. A cost limit cannot be kept on a model without a price.
+    fn priced(&self, _model: &str) -> bool {
+        true
+    }
 }
 
 impl ModelResolver for Router {
     fn candidates(&self, model: &str) -> Result<Vec<(Option<String>, String)>, String> {
         let resolved = self.resolve(model, StepPhase::Start)?;
         Ok(resolved.candidates.iter().map(|c| (Some(c.provider.clone()), c.model.clone())).collect())
+    }
+
+    fn priced(&self, model: &str) -> bool {
+        ranzip_core::ModelGateway::describe(self, model).is_none_or(|profile| profile.priced)
     }
 }
 

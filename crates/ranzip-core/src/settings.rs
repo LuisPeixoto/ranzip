@@ -166,13 +166,26 @@ pub struct AssistantSettings {
     pub model: Option<String>,
     /// The most model steps of one answer.
     pub max_iterations: u32,
-    /// The most one answer may cost, in millionths of a dollar. `None` sets no limit of its own.
+    /// The most one answer may cost, in millionths of a dollar. `None` leaves it to [`AssistantSettings::cost_limit`].
     pub max_cost_micros: Option<u64>,
+    /// The person chose no limit. Without this, and without a number, the default limit holds.
+    pub no_cost_limit: bool,
+}
+
+/// What one answer of the assistant may cost until a person says otherwise: US$ 0.50.
+pub const DEFAULT_ASSISTANT_COST_MICROS: u64 = 500_000;
+
+impl AssistantSettings {
+    /// The limit of one answer. `priced` says whether the model's price is known: the default limit is not put on a model
+    /// whose cost cannot be counted, because the run would be refused. A number a person chose always holds.
+    pub fn cost_limit(&self, priced: bool) -> Option<u64> {
+        self.max_cost_micros.or((!self.no_cost_limit && priced).then_some(DEFAULT_ASSISTANT_COST_MICROS))
+    }
 }
 
 impl Default for AssistantSettings {
     fn default() -> Self {
-        Self { model: None, max_iterations: 30, max_cost_micros: None }
+        Self { model: None, max_iterations: 30, max_cost_micros: None, no_cost_limit: false }
     }
 }
 
@@ -367,10 +380,28 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_is_limited_until_a_person_removes_the_limit() {
+        let old: AppSettings = serde_json::from_str(r#"{"assistant":{"max_cost_micros":null}}"#).unwrap();
+        assert_eq!(old.assistant.cost_limit(true), Some(DEFAULT_ASSISTANT_COST_MICROS));
+        // A model with no known price would be refused with a limit, so the default does not put one on it.
+        assert_eq!(old.assistant.cost_limit(false), None);
+        let unlimited = AssistantSettings { no_cost_limit: true, ..AssistantSettings::default() };
+        let text = serde_json::to_string(&unlimited).unwrap();
+        assert_eq!(serde_json::from_str::<AssistantSettings>(&text).unwrap().cost_limit(true), None);
+        // A number somebody chose holds, priced or not.
+        let chosen = AssistantSettings { max_cost_micros: Some(100_000), ..AssistantSettings::default() };
+        assert_eq!((chosen.cost_limit(true), chosen.cost_limit(false)), (Some(100_000), Some(100_000)));
+    }
+
+    #[test]
     fn the_assistant_s_choices_are_bounded() {
         let with = |model: Option<&str>, steps: u32, cost: Option<u64>| {
-            let assistant =
-                AssistantSettings { model: model.map(String::from), max_iterations: steps, max_cost_micros: cost };
+            let assistant = AssistantSettings {
+                model: model.map(String::from),
+                max_iterations: steps,
+                max_cost_micros: cost,
+                no_cost_limit: false,
+            };
             AppSettings { assistant, ..AppSettings::default() }.validate()
         };
         assert!(with(Some("local/small"), 1, Some(1)).is_ok());
