@@ -92,8 +92,9 @@ export const scenarios = [
     async run(s) {
       await s.clickOn(nav("Settings"));
       await s.waitFor(title("Settings"));
-      for (const card of ["Long conversations", "Keep runs", "Telemetry"]) {
-        await s.waitFor(containingText("*", card), { label: `the “${card}” card` });
+      for (const [section, card] of [["History", "Keep runs"], ["Advanced", "Telemetry"], ["General", "Summarise long conversations"]]) {
+        await s.clickOn(nav(section), { label: `the ${section} section` });
+        await s.waitFor(containingText("*", card), { label: `the “${card}” setting` });
       }
       // Reaching a switch with the keyboard moves the page's own scroll area, never the window: the app once left the screen.
       const moved = await s.execute(`

@@ -7,6 +7,9 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **Settings by subject.** General holds what most people change (theme with a picture of each, language, your data and the assistant);
+  History, Other apps, Advanced, Permissions and About hold the rest, and a box finds a setting by name. How much the assistant may work is
+  *Little*, *Normal* or *A lot*.
 - **Home for someone who has just arrived.** A greeting, one box for your request, then ideas, ready-made agents and three steps to get
   ready. Once there are tasks, it shows what waits for you, the figures of the period, the recent tasks and the spend per day.
 - **A top bar that says where you are.** Back and forward arrows, the path to what is open, *Connect an AI* or the tasks running, a bell that

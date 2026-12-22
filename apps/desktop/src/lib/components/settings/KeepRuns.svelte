@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fmt, t } from "../../i18n/index.ts";
+  import { destroys } from "../../retention.ts";
   import { type RetentionReport, errorText, retentionPreview, retentionRun } from "../../api.ts";
   import { settingsStore } from "../../stores/appSettings.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
@@ -51,10 +52,6 @@
     return () => clearTimeout(timer);
   });
 
-  /** A shorter period, or turning deletion on, while runs would be deleted: `ranzip serve` applies what is saved once a day. */
-  const destroys = (next: { days: number | null; mode: Mode }) =>
-    next.mode === "delete" && next.days !== null && (saved?.mode !== "delete" || saved.days === null || next.days < saved.days);
-
   async function write(next: { days: number | null; mode: Mode }) {
     try {
       await settingsStore.save((s) => ({ ...s, retention: next }));
@@ -68,7 +65,7 @@
   function choose(next: { days: number | null; mode: Mode }) {
     days = next.days;
     mode = next.mode;
-    if (destroys(next)) pending = next;
+    if (destroys(saved, next)) pending = next;
     else void write(next);
   }
 

@@ -324,7 +324,7 @@ command line during a model call is tested too. Several connections writing at o
 
 ## Retention
 
-Off until a number of days is set (**Settings › General › Keep runs**, or `ranzip settings set retention.days 90`). A finished run older than that, whose whole
+Off until a number of days is set (**Settings › History › Keep runs**, or `ranzip settings set retention.days 90`). A finished run older than that, whose whole
 tree has finished, is then **compacted** (the default) or **deleted** ([ADR-0044](adr/0044-retention-of-finished-runs.md)):
 
 | | Compact | Delete |
