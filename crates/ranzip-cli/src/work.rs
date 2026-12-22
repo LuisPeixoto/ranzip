@@ -835,18 +835,36 @@ async fn proofs_of(
         require_person("Accepting a criterion is your decision, so it needs you at a terminal.")?;
     }
     let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
-    for criterion in &args.accept {
-        eprintln!(
-            "This accepts {criterion} by your name: no proof will be asked of it before the work is handed over."
-        );
-        if !yes_or_no(format!("Accept {criterion}?")).await {
+    for named in &args.accept {
+        let held = app.work.get(args.id).await?.held_back.into_iter().find(|f| &f.path == named);
+        let asked = match &held {
+            Some(file) => {
+                eprintln!(
+                    "{} is held back: {}. This accepts it by your name, as it is now, and it is handed over with the work.",
+                    one_line(&file.path),
+                    file.why.said()
+                );
+                format!("Hand over {}?", one_line(&file.path))
+            }
+            None => {
+                eprintln!(
+                    "This accepts {named} by your name: no proof will be asked of it before the work is handed over."
+                );
+                format!("Accept {named}?")
+            }
+        };
+        if !yes_or_no(asked).await {
             eprintln!("Nothing was accepted.");
             app.shutdown().await;
             return Ok(Exit::Waiting);
         }
-        app.work.accept_criterion(args.id, criterion, &decider()).await?;
+        match held {
+            Some(_) => app.work.accept_held_file(args.id, named, &decider()).await?,
+            None => app.work.accept_criterion(args.id, named, &decider()).await?,
+        }
     }
     let view = if args.run { app.work.run_proofs(args.id).await? } else { app.work.proofs_view(args.id).await? };
+    let held = app.work.get(args.id).await?.held_back;
     if printer.json {
         println!("{}", serde_json::to_string(&view).map_err(|e| CliError(e.to_string()))?);
     } else if !view.required {
@@ -869,6 +887,16 @@ async fn proofs_of(
             println!("(no browser can be run here, so the approved screens are not compared)");
         }
     }
+    if !printer.json {
+        for file in &held {
+            let state = match &file.accepted_by {
+                Some(by) => format!("accepted by {}", one_line(by)),
+                None => "held back".to_string(),
+            };
+            println!("{:<8} {} {state}: {}", "file", one_line(&file.path), file.why.said());
+        }
+    }
     app.shutdown().await;
-    Ok(if view.all_hold() { Exit::Done } else { Exit::Waiting })
+    let kept_out = held.iter().any(|f| f.accepted_by.is_none());
+    Ok(if view.all_hold() && !kept_out { Exit::Done } else { Exit::Waiting })
 }

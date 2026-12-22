@@ -2326,7 +2326,7 @@ pub enum WorkCommand {
     Report(WorkReportArgs),
     /// Report a problem found in what the work made, so the next round has to fix it and prove it. It goes on with `work continue`.
     Problem(WorkProblemArgs),
-    /// How each acceptance criterion and each approved screen stands on proof, from the records of the work. `--run` runs every proof again on the copy as it stands; `--accept R3.2` accepts, by your name, a criterion no machine can prove (needs you at a terminal).
+    /// How each acceptance criterion and each approved screen stands on proof, from the records of the work. `--run` runs every proof again on the copy as it stands; `--accept R3.2` accepts, by your name, a criterion no machine can prove, and `--accept data/users.json` a file that is held back as test data (both need you at a terminal).
     Proofs(WorkProofsArgs),
     /// Add the work's branch to your repository, after reading what it handed over. Needs you at a terminal.
     Deliver(WorkIdArg),
@@ -2536,8 +2536,9 @@ pub struct WorkProofsArgs {
     /// Run every proof again, on the copy as it stands. Nothing is handed over.
     #[arg(long)]
     pub run: bool,
-    /// Accept this criterion by your name (`R3.2`) because no machine can prove it. Several may be given.
-    #[arg(long, value_name = "CRITERION")]
+    /// Accept by your name a criterion no machine can prove (`R3.2`), or a file that is held back as test data (its path). Several may
+    /// be given.
+    #[arg(long, value_name = "CRITERION|FILE")]
     pub accept: Vec<String>,
 }
 
