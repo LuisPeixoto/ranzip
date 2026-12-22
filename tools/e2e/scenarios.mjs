@@ -12,6 +12,8 @@ const ranzip = (home, ...args) => execFileSync(CLI, ["--home", home, ...args], {
 
 // The sidebar only: the path in the top bar is a navigation too, with a button of its own.
 const nav = (label) => `//aside//nav//button[contains(normalize-space(.), ${JSON.stringify(label)})]`;
+// The sections of Settings, which have a navigation of their own.
+const section = (label) => `//nav[@aria-label="Settings"]//button[contains(normalize-space(.), ${JSON.stringify(label)})]`;
 const title = (text) => `//h1[normalize-space(.)=${JSON.stringify(text)}]`;
 const button = (text) => withText("button", text);
 // The sidebar's "New task" button also shows its shortcut, so its text is more than the label.
@@ -104,8 +106,8 @@ export const scenarios = [
     async run(s) {
       await s.clickOn(nav("Settings"));
       await s.waitFor(title("Settings"));
-      for (const [section, card] of [["History", "Keep runs"], ["Advanced", "Telemetry"], ["General", "Summarise long conversations"]]) {
-        await s.clickOn(nav(section), { label: `the ${section} section` });
+      for (const [name, card] of [["History", "Keep runs"], ["Advanced", "Telemetry"], ["General", "Summarise long conversations"]]) {
+        await s.clickOn(section(name), { label: `the ${name} section` });
         await s.waitFor(containingText("*", card), { label: `the “${card}” setting` });
       }
       // Reaching a switch with the keyboard moves the page's own scroll area, never the window: the app once left the screen.
