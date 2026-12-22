@@ -7,6 +7,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **A default spending limit.** A new task in the app and an answer of the assistant may cost US$ 0.50 until you choose another value or *No
+  limit*. A model with no known price gets no default limit, and the command line starts tasks as before.
 - **Settings you choose instead of typing.** The assistant's model is a card with its price (only models you can use now are offered), and steps,
   cost, periods, ports and permission limits are pills and steppers. Most choices save at once; the permissions ceiling and turning on the
   deletion of old runs still ask first.
