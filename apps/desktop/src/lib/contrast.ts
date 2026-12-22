@@ -41,7 +41,9 @@ export function readTokens(block: string): Record<string, string> {
 }
 
 /** The token blocks of app.css: the light theme under `:root`, the dark one under `:root[data-theme="dark"]`. */
-export function readThemes(css: string): { light: Record<string, string>; dark: Record<string, string> } {
+export function readThemes(text: string): { light: Record<string, string>; dark: Record<string, string> } {
+  // A checkout on Windows ends its lines with CRLF.
+  const css = text.replaceAll("\r\n", "\n");
   const dark = css.match(/:root\[data-theme="dark"\],\n\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/);
   const light = css.match(/\n:root,\n\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/);
   if (!light || !dark) throw new Error("app.css has no light and dark token blocks");
