@@ -7,6 +7,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **The top bar always says where you are**, on every screen, and the window can be dragged by it.
+- **One focus outline.** Search, pickers and fields no longer draw a second rectangle inside their own border.
 - **Plain backgrounds.** The faint accent haze behind headers and empty states is gone from every screen.
 - **Settings by subject.** General holds what most people change (theme with a picture of each, language, your data and the assistant);
   History, Other apps, Advanced, Permissions and About hold the rest, and a box finds a setting by name. How much the assistant may work is

@@ -156,6 +156,9 @@ See [orchestration](orchestration.md) and [teams](teams.md).
 
 ## The shell and the design system
 
+The top bar says where you are (the screen, and inside something, what it is part of) and moves the window when dragged. For that the
+window is granted `core:window:allow-start-dragging`, which lets the interface start moving its own window and nothing else.
+
 The app follows the [design system](design-system.md) ([ADR-0113](adr/0113-a-guided-interface.md)). The sidebar starts with **New task**
 (⌘N) and holds **Activity** and the **Assistant**, then **Automate** (Workflows, Projects), **AI team** (Agents, Teams, Workforce),
 **Connect** (AI models, Integrations, Memory, Documents) and **Settings**, and shows only what has shipped. Its foot has the mark and the
