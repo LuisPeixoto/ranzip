@@ -39,7 +39,7 @@ follows the usual rules: HTTPS, or HTTP to this computer, never a name and passw
 The catalogue comes from a public registry of services and models (MIT licence) and ships with the release, pinned by size and
 SHA-256: its notice is in the data file. Prices are US dollars per million tokens; **a model with price tiers carries the highest
 tier**, so an estimate is never lower than the bill, and a model with no price has none. `ranzip provider catalogue --update` (or
-*Advanced → List of services and prices → **Update catalogue*** in the app) downloads a newer one **when you ask**, checks it, shows what changes and keeps it beside your data
+**Update catalogue** in the app, under *Advanced*) downloads a newer one **when you ask**, checks it, shows what changes and keeps it beside your data
 only when you agree. Nothing is fetched during a run.
 
 A few services are listed but cannot be connected yet, and say why: **Claude on Vertex AI** (Vertex's own prediction protocol),
