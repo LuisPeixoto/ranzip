@@ -10,6 +10,9 @@
   import { toast } from "../../stores/toast.svelte.ts";
   import { AttachedFiles } from "../../stores/attachments.svelte.ts";
   import AttachedList from "../attachments/AttachedList.svelte";
+  import HomePick from "../HomePick.svelte";
+  import AssistantModelOptions from "./AssistantModelOptions.svelte";
+  import { settingsStore } from "../../stores/appSettings.svelte.ts";
   import { Badge, Button, Callout, ChatBubble, Chip, Composer, EmptyState, Icon, Markdown, PlanCard, ReasoningBlock, ToolCallCard, WorkCard } from "../../ui/index.ts";
   import type { ToolStatus } from "../../ui/ToolCallCard.svelte";
 
@@ -23,6 +26,26 @@
 
   const items = $derived(assistant.items);
   const problem = $derived(assistant.readiness?.problem ?? null);
+  const chosen = $derived(settingsStore.value?.assistant.model ?? "");
+  const connected = $derived((store.models?.models ?? []).some((m) => m.usable));
+  $effect(() => {
+    untrack(() => {
+      void store.refreshProviders();
+      if (!settingsStore.value) void settingsStore.load();
+    });
+  });
+
+  /** Who answers from now on, the same choice Settings has: it is kept. */
+  async function answerWith(model: string) {
+    try {
+      await settingsStore.save((s) => ({ ...s, assistant: { ...s.assistant, model: model || null } }));
+      await assistant.checkReady();
+    } catch (error) {
+      toast.err(errorText(error));
+      await settingsStore.load();
+    }
+  }
+
   const TRY = [t("assistant.try.waiting"), t("assistant.try.failed"), t("assistant.try.tasks"), t("assistant.try.team")];
 
   // Files the assistant may read with the next message: a summary of a system to build, a spreadsheet of its data (ADR-0105). Chosen
@@ -169,11 +192,13 @@
   <div class="shrink-0 border-t border-line-soft bg-bg/70 pt-3 pb-4 backdrop-blur {compact ? 'px-4' : 'px-6'}">
     <div class="mx-auto max-w-3xl">
       {#if problem && !assistant.loading}
-        <Callout tone="warn" title={t("assistant.noModelTitle")}>
-          <p>{said(problem)}</p>
-          {#snippet actions()}<Button size="sm" variant="primary" onclick={() => goTo("providers")}>{t("assistant.openProviders")}</Button>{/snippet}
+        <Callout tone="warn" class="mb-3" title={connected ? t("assistant.chooseAi") : t("assistant.connectFirst")}>
+          <p>{chosen ? said(problem) : connected ? t("assistant.chooseAiHint") : t("assistant.connectFirstHint")}</p>
+          {#snippet actions()}
+            {#if !connected}<Button size="sm" variant="primary" onclick={() => goTo("providers")}>{t("home.setup.connect")}</Button>{/if}
+          {/snippet}
         </Callout>
-      {:else}
+      {/if}
         {#if attached.files.length > 0}
           <div class="mb-2">
             <AttachedList files={attached.files} onremove={(path) => attached.remove(path)} onattach={() => void attached.choose()} disabled={assistant.sending} compact />
@@ -183,7 +208,7 @@
           bind:value={assistant.draft}
           onsend={send}
           onstop={assistant.working ? () => void assistant.stopAnswer() : undefined}
-          busy={assistant.sending || !assistant.ready}
+          busy={assistant.sending || !assistant.ready || problem !== null}
           placeholder={assistant.ready ? t("assistant.placeholder") : t("assistant.waitingForThisAnswer")}
           label={t("assistant.message")}
         >
@@ -192,10 +217,13 @@
             {#if attached.files.length === 0}
               <Button variant="ghost" size="sm" icon="paperclip" disabled={assistant.sending} onclick={() => void attached.choose()}>{t("attach.attach")}</Button>
             {/if}
-            {#if assistant.model}<Badge tone="muted">{assistant.model}</Badge>{/if}
+            {#if connected}
+              <HomePick label={t("assistant.answeredBy")} value={chosen} onchange={(v) => void answerWith(v)}>
+                <AssistantModelOptions current={chosen} unset={problem && !chosen ? t("assistant.pickOne") : undefined} />
+              </HomePick>
+            {/if}
           {/snippet}
         </Composer>
-      {/if}
     </div>
   </div>
 </div>

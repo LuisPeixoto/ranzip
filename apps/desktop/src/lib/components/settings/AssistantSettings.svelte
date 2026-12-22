@@ -8,6 +8,7 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Icon, Segmented, Select, Switch } from "../../ui/index.ts";
+  import AssistantModelOptions from "../assistant/AssistantModelOptions.svelte";
   import SettingRow from "./SettingRow.svelte";
 
   const saved = $derived(settingsStore.value?.assistant ?? null);
@@ -19,14 +20,7 @@
     void store.refreshProviders();
   });
 
-  const price = (m: (typeof models)[number]) =>
-    m.local ? t("pickers.model.noCost") : m.price_known ? t("pickers.model.price", { read: fmt.usd((m.input_price ?? 0) * 1e6), write: fmt.usd((m.output_price ?? 0) * 1e6) }) : t("pickers.model.priceUnknown");
-
-  // What can be chosen, and whatever is saved even if it cannot be used now.
   const current = $derived(saved?.model ?? "");
-  const usable = $derived(models.filter((m) => m.usable));
-  const extra = $derived([...(store.models?.routes ?? []).map((r) => `route:${r}`), ...(store.models?.aliases ?? [])]);
-  const missing = $derived(current !== "" && !usable.some((m) => m.reference === current) && !extra.includes(current));
 
   const EFFORTS = [10, 30, 60];
   const efforts = $derived([
@@ -74,10 +68,7 @@
     {/if}
     <SettingRow id="settings-assistant" title={t("settings.assistant.model")} hint={t("settings.assistant.intro")}>
       <Select class="w-64" aria-label={t("settings.assistant.model")} disabled={saved === null} value={current} onchange={(e) => void change({ model: e.currentTarget.value === "" ? null : e.currentTarget.value })}>
-        <option value="">{t("pickers.model.default")}</option>
-        {#each usable as m (m.reference)}<option value={m.reference}>{m.name} · {price(m)}</option>{/each}
-        {#each extra as reference (reference)}<option value={reference}>{reference}</option>{/each}
-        {#if missing}<option value={current}>{current}</option>{/if}
+        <AssistantModelOptions {current} />
       </Select>
     </SettingRow>
     <SettingRow id="settings-steps" title={t("settings.assistant.effort")} hint={t("settings.assistant.upToSteps", { count: steps })}>

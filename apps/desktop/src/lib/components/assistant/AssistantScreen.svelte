@@ -139,7 +139,7 @@
       <p class="mt-4 mb-1.5 text-2xs font-semibold tracking-wider text-faint uppercase">{t("assistant.details")}</p>
       <KeyValue
         items={[
-          { key: t("assistant.key.model"), value: assistant.model ?? "–", mono: true },
+          { key: t("assistant.key.model"), value: assistant.model === "default" ? t("pickers.model.default") : (assistant.model ?? "–") },
           { key: t("assistant.key.spent"), value: usd(assistant.spent), mono: true },
           { key: t("assistant.key.reads"), value: assistant.reads, mono: true },
         ]}
