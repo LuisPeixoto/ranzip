@@ -34,7 +34,7 @@
   }
 </script>
 
-<Card title={t("connect.accounts")} icon="users">
+<Card bare title={t("connect.accounts")} icon="users">
   {#snippet actions()}
     <Button size="sm" icon="plus" onclick={() => (adding = true)}>{t("connect.addAccount")}</Button>
   {/snippet}

@@ -33,7 +33,7 @@
   const names: Record<string, string> = { ollama: t("connect.server.ollama"), lmstudio: t("connect.server.lmstudio"), vllm: t("connect.server.vllm") };
 </script>
 
-<Card title={t("connect.localServers")} icon="laptop">
+<Card bare title={t("connect.localServers")} icon="laptop">
   {#snippet actions()}
     <Button size="sm" icon="refresh" disabled={busy} onclick={look}>{found ? t("connect.lookAgain") : t("connect.lookForServers")}</Button>
   {/snippet}
