@@ -10,7 +10,8 @@ const CLI = resolve(process.env.RANZIP_CLI ?? "target/debug/ranzip");
 const FAKE_MCP = resolve(process.env.RANZIP_FAKE_MCP ?? "target/debug/ranzip-fake-mcp");
 const ranzip = (home, ...args) => execFileSync(CLI, ["--home", home, ...args], { env: { ...process.env, RANZIP_SECRETS: "env" }, stdio: "inherit" });
 
-const nav = (label) => `//nav//button[contains(normalize-space(.), ${JSON.stringify(label)})]`;
+// The sidebar only: the path in the top bar is a navigation too, with a button of its own.
+const nav = (label) => `//aside//nav//button[contains(normalize-space(.), ${JSON.stringify(label)})]`;
 const title = (text) => `//h1[normalize-space(.)=${JSON.stringify(text)}]`;
 const button = (text) => withText("button", text);
 // The sidebar's "New task" button also shows its shortcut, so its text is more than the label.
@@ -473,13 +474,13 @@ export const scenarios = [
       for (const language of ["en", "en-XA", "pt-BR", "es", "zh-CN"]) {
         await s.execute(`localStorage.setItem("ranzip.locale", ${JSON.stringify(language)}); location.reload();`);
         await sleep(1500);
-        await s.waitFor("//nav//button", { label: `the sidebar in ${language}` });
+        await s.waitFor("//aside//nav//button", { label: `the sidebar in ${language}` });
         // Wide windows are where space is wasted, which does not depend on the language: they are tried in the first one.
         const wide = language === "en" ? [[1920, 1080], [2560, 1440]] : [];
         for (const [width, height] of [[960, 600], [1280, 820], [1440, 900], ...wide]) {
           await s.resize(width, height);
           for (const screen of screens) {
-            await s.clickOn(screen.xpath ?? `(//nav//button)[${screen.nav}]`, { label: screen.name ?? `sidebar entry ${screen.nav}` });
+            await s.clickOn(screen.xpath ?? `(//aside//nav//button)[${screen.nav}]`, { label: screen.name ?? `sidebar entry ${screen.nav}` });
             if (screen.tab) await s.clickOn(`(//main//*[@role="tablist"]//*[@role="tab"])[${screen.tab}]`, { label: `tab ${screen.tab} of Activity` });
             if (screen.open) await s.clickOn(`(//main//*[normalize-space(text())=${JSON.stringify(screen.open)}])[1]`, { label: `“${screen.open}”` });
             await sleep(600);
