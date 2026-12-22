@@ -331,7 +331,7 @@
 
 <form class="h-full min-h-0" onsubmit={submit}>
   <Page>
-    <PageHeader title={tr("common.newRun")} subtitle={tr("newRun.sayWhatYouWant")} glow />
+    <PageHeader title={tr("common.newRun")} subtitle={tr("newRun.sayWhatYouWant")} />
 
     <div class="grid items-start gap-5 @page-wide:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)]">
       <div class="min-w-0 space-y-5">

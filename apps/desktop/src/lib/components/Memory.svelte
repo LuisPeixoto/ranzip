@@ -138,7 +138,6 @@
   <PageHeader
     title={t("common.memory")}
     subtitle={t("memory.whatRanzipRemembersBetween")}
-    glow
     tight
   >
     {#snippet actions()}

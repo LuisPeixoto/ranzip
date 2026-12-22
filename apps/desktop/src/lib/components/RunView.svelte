@@ -130,7 +130,6 @@
   <DeleteRuns bind:open={deleting} runs={[run]} />
   <Page>
     <header class="relative mb-5">
-      <span class="glow -top-20 -left-16 size-56" aria-hidden="true"></span>
       <nav aria-label={t("runView.whereYouAre")} class="relative flex flex-wrap items-center gap-2 text-sm text-muted">
         <button type="button" class="inline-flex items-center gap-1 transition hover:text-fg" onclick={() => store.showRuns()}><Icon name="history" size={13} />{t("common.runs")}</button>
         <Icon name="chevron-right" size={12} class="text-faint" />

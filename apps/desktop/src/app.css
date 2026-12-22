@@ -306,18 +306,6 @@ button:disabled {
   --brand-grad: linear-gradient(56deg, #4b0249 0%, #4b034e 17%, #5e0452 33%, #790355 50%, #960756 67%, #b41a51 83%, #cd274f 100%);
   background: var(--brand-grad);
 }
-.glow {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 9999px;
-  filter: blur(64px);
-  opacity: 0.14;
-  background: var(--accent);
-}
-:root[data-theme="dark"] .glow {
-  opacity: 0.2;
-}
-
 /* v2 surfaces. Glass is for the toolbar and the command palette only; it falls back to a solid panel without blur. */
 .glass {
   background: var(--panel);
@@ -346,10 +334,6 @@ button:disabled {
 }
 .brand-tile {
   color: #fff;
-}
-.page-wash {
-  background-image: var(--page-wash);
-  background-repeat: no-repeat;
 }
 .tnum {
   font-variant-numeric: tabular-nums;

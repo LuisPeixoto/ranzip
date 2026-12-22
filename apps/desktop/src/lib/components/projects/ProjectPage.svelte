@@ -99,7 +99,6 @@
     <div class="flex flex-col gap-3" aria-busy="true" aria-label={tr("projects.projectPage.loadingTheProject")}><Skeleton class="h-8 w-64" /><Skeleton class="h-4 w-96" /><Skeleton class="mt-6 h-72 w-full" /></div>
   {:else}
     <header class="relative mb-4 flex flex-wrap items-end gap-4 border-b border-line-soft pb-4">
-      <span class="glow -top-20 -left-16 size-56" aria-hidden="true"></span>
       <div class="relative min-w-60 flex-1">
         <nav aria-label={tr("common.breadcrumb")} class="mb-0.5 flex items-center gap-1.5 text-xs text-muted">
           <button type="button" class="inline-flex items-center gap-1.5 rounded outline-none hover:text-fg focus-visible:underline" onclick={() => store.showProjects()}><Icon name="kanban" size={13} />{tr("common.projects")}</button>

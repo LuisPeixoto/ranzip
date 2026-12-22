@@ -8,7 +8,6 @@
   <PageHeader
     title={t("common.documents")}
     subtitle={t("documents.foldersRanzipCanSearch")}
-    glow
     tight
   />
   <Knowledge />

@@ -93,7 +93,6 @@
       subtitle={agents.section === "teams"
         ? tr("agents.agents.agentsThatWorkTogether")
         : tr("agents.agents.reusableAiWorkersEach")}
-      glow
     >
       {#snippet actions()}
         {#if agents.section === "agents"}

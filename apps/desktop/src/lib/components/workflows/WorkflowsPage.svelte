@@ -99,7 +99,7 @@
 </script>
 
 <Page fill>
-  <PageHeader title={tr("common.workflows")} subtitle={tr("workflows.workflowsPage.triggersAgentsConditionsAnd")} glow>
+  <PageHeader title={tr("common.workflows")} subtitle={tr("workflows.workflowsPage.triggersAgentsConditionsAnd")}>
     {#snippet actions()}
       <Button icon="store" onclick={openTemplates}>{tr("workflows.workflowsPage.templates")}</Button>
       <Button variant="primary" icon="plus" onclick={() => (creating = true)}>{tr("workflows.workflowsPage.newWorkflow")}</Button>
