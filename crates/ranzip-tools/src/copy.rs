@@ -385,6 +385,42 @@ pub async fn summary(dir: &Path, base: &str, branch: &str, cancel: &Cancellation
     Ok(summary)
 }
 
+/// Every file the commit `tip` of the copy holds that `base` did not hold as it is, with the name git gives its content.
+pub async fn added_or_changed(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    cancel: &CancellationToken,
+) -> Result<Vec<(String, String)>, ToolError> {
+    plain_commit(base)?;
+    plain_commit(tip)?;
+    let copy = open_copy(dir, cancel).await?;
+    let listed = listing(&copy, ["diff-tree", "-r", "-z", "--no-renames", base, tip], cancel).await?;
+    let mut fields = listed.split('\0');
+    let mut found = Vec::new();
+    while let (Some(head), Some(path)) = (fields.next(), fields.next()) {
+        let parts: Vec<&str> = head.split(' ').collect();
+        if let [_, _, _, object, kind] = parts[..]
+            && kind != "D"
+        {
+            found.push((path.to_string(), object.to_string()));
+        }
+    }
+    Ok(found)
+}
+
+/// The start of the content of a file of the copy, by the name git gives it, as text.
+pub async fn content(dir: &Path, object: &str, cancel: &CancellationToken) -> Result<String, ToolError> {
+    plain_commit(object)?;
+    let copy = open_copy(dir, cancel).await?;
+    let out = copy.run_with(["cat-file", "blob", object], None, &[], MAX_LOOKED_AT, cancel, LOCAL_TIMEOUT).await?;
+    // Cut at the cap, git may not end well; what was read is still looked at.
+    if !out.ok && !out.cut {
+        return Err(failed(format!("Git said: {}", out.stderr)));
+    }
+    Ok(out.stdout)
+}
+
 /// The patch the work made on `branch` since `base`, of one file or of all, cut at the size of a reply. Says whether it was cut.
 pub async fn patch(
     dir: &Path,
@@ -565,6 +601,9 @@ pub async fn deliver(
     result?;
     Ok(tip)
 }
+
+/// How much of a file is looked into for accounts.
+const MAX_LOOKED_AT: usize = 2 * 1024 * 1024;
 
 /// The most of a listing of files a rewrite reads; more is refused, since a list cut short would leave files unfiltered.
 const MAX_LISTING: usize = 8 * 1024 * 1024;
