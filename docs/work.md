@@ -90,6 +90,16 @@ ranzip work undo <ID>
 What can wait is what the envelope names in `outbox` (`git-push:origin/feat/*`, `repo:github:owner/repo:write`, `chat:slack:#releases:write`, `http:hooks.example.com`, `mcp:server`, `jira:KEY:write`, `db:NAME:write`) and the ceiling admits.
 A call the outbox does not name is refused; a call whose arguments hold a secret is refused, never kept. A push needs its branch in your repository first, so Deliver adds the branch, then sends.
 
+### What a work hands over
+
+Your repository gets the files that were reviewed and their history, not what the team went through to get there ([ADR-0114](adr/0114-what-a-work-hands-over.md)):
+
+- A system that is started to be tried (`app.start`, a proof with a page or a screen) runs in a throwaway copy of the files.
+- A hand-over and a delivery are refused while the work holds a file that running the system wrote, a database, or a data file with an account and its password, a password hash or sessions. The **Review** lists them, and so does `work proofs`; you accept one that is meant to be delivered with its **Accept** button or `work proofs <ID> --accept <path>`. An agent cannot.
+- The delivered branch has the same commits, but data files appear only as reviewed and a file that did not reach the end appears in none of them.
+
+This goes by the form of the data, so read the branch before you merge it: an account written into code, or a password in a plain text file, is not recognised.
+
 ## What happens
 
 1. For a repository, Ranzip makes **a copy** (a clone, on a branch of its own, from the last commit; your uncommitted changes are not in it) and never touches your folder.
