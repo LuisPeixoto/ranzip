@@ -6,7 +6,7 @@
   import type { Severity, Work } from "../../api.ts";
   import { severityLook } from "../../review.ts";
   import { oneLine, visibleText } from "../../plan.ts";
-  import { canAccept, isApprovedPicture, proofCounts, reviewRows, statusLook } from "../../proofs.ts";
+  import { canAccept, heldKeys, isApprovedPicture, proofCounts, reviewRows, statusLook } from "../../proofs.ts";
   import { work } from "../../stores/work.svelte.ts";
   import { Badge, Button, Callout, Icon, Spinner } from "../../ui/index.ts";
   import ProofPicture from "./ProofPicture.svelte";
@@ -41,6 +41,9 @@
   const counts = $derived(view ? proofCounts(view) : { held: 0, total: 0 });
   const reviews = $derived(reviewRows(item.reviews, view?.tip ?? null));
   let open = $state<string | null>(null);
+  // Files that are not handed over until a person says so (ADR-0114).
+  const held = $derived(item.held_back ?? []);
+  let accepting = $state<string | null>(null);
 </script>
 
 <section class="px-4 py-3" aria-labelledby="review-proofs">
@@ -134,6 +137,32 @@
         {/each}
       </ul>
     {/if}
+  {/if}
+
+  {#if held.length > 0}
+    <p class="mt-3 mb-1 text-xs font-medium tracking-wide text-faint uppercase">{t("review.held.title")}</p>
+    <p class="mb-2 text-sm text-muted">{t("review.held.about")}</p>
+    <ul class="divide-y divide-line-soft rounded-xl border border-line">
+      {#each held as file (`${file.path}:${file.object}`)}
+        <li class="px-3 py-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="mono min-w-0 grow basis-1/2 text-sm break-all">{visibleText(file.path)}</span>
+            <Badge tone={file.accepted_by ? "ok" : "warn"}>{t(heldKeys[file.why])}</Badge>
+            {#if !file.accepted_by && accepting !== file.path}
+              <Button size="sm" icon="check" aria-label={t("review.held.acceptOf", { file: oneLine(file.path) })} disabled={work.busy || item.status === "running"} onclick={() => (accepting = file.path)}>{t("review.proofs.accept")}</Button>
+            {/if}
+          </div>
+          {#if file.accepted_by}<p class="mt-1 text-xs break-words text-muted">{t("review.proofs.acceptedBy", { who: oneLine(file.accepted_by) })}</p>{/if}
+          {#if accepting === file.path}
+            <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.held.acceptOf", { file: oneLine(file.path) })}>
+              <p class="min-w-0 flex-1 text-sm break-words">{t("review.held.confirm", { file: oneLine(file.path) })}</p>
+              <Button size="sm" variant="ghost" onclick={() => (accepting = null)}>{t("common.cancel")}</Button>
+              <Button size="sm" icon="check" disabled={work.busy} onclick={() => { accepting = null; void work.acceptFile(item.id, file.path, t("review.held.accepted", { file: oneLine(file.path) })); }}>{t("review.proofs.confirm")}</Button>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
   {/if}
 
   <p class="mt-3 mb-1 text-xs font-medium tracking-wide text-faint uppercase">{t("review.reviews.title")}</p>

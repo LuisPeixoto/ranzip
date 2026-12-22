@@ -41,3 +41,12 @@ export function reviewRows(reviews: readonly WorkCodeReview[] | undefined, tip: 
     .map((review) => ({ review: { ...review, findings: review.findings ?? [] }, current: tip !== null && review.tree === tip }))
     .sort((a, b) => Number(b.current) - Number(a.current) || b.review.at - a.review.at);
 }
+
+/** Why a file is held back as test data (ADR-0114), as the Review says it. */
+export const heldKeys = {
+  written: "review.held.why.written",
+  database: "review.held.why.database",
+  password_hash: "review.held.why.password_hash",
+  account: "review.held.why.account",
+  session: "review.held.why.session",
+} as const satisfies Record<string, Key>;
