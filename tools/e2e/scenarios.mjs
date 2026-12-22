@@ -31,7 +31,7 @@ export const scenarios = [
         ["Agents", "Agents"],
         ["Teams", "Teams"],
         ["Workforce", "Workforce"],
-        ["AI models", "AI models"],
+        ["AI models", "Choose your AI"],
         ["Integrations", "Integrations"],
         ["Memory", "Memory"],
         ["Documents", "Documents"],
@@ -370,7 +370,7 @@ export const scenarios = [
     },
   },
   {
-    name: "a built-in provider is removed and brought back from Add provider",
+    name: "a built-in provider is removed and brought back from Other provider",
     async run(s) {
       const inList = `//ul[@aria-label="AI models"]//button[contains(normalize-space(.), "Gemini")]`;
       await s.clickOn(nav("AI models"));
@@ -379,7 +379,7 @@ export const scenarios = [
       await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Remove provider"]`, { label: "the confirmation" });
       await s.waitFor(containingText("*", "Gemini was removed"), { label: "the notice" });
       if ((await s.find(inList)).length) throw new Error("Gemini is still listed after it was removed.");
-      await s.clickOn(button("Add provider"));
+      await s.clickOn(button("Other provider"));
       await s.clickOn(`//div[@role="dialog"]//button[normalize-space(.)="Bring back"]`, { label: "bringing it back" });
       await s.waitFor(inList, { label: "Gemini listed again" });
     },
