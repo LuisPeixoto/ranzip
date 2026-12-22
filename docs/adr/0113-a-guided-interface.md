@@ -25,3 +25,12 @@ make it easier to act on.
 Screens are redone one at a time: the shell, Settings, AI models, Integrations, Home and New task. The others keep their layout and take
 the new shell and controls. Choosing from prices needs `list_models` to return them. No rule of the engine changes: approvals, grants and
 limits stay in Rust.
+
+## A default spending limit
+
+A new task in the app and an answer of the assistant may cost US$ 0.50 until the person chooses otherwise. *No limit* is one choice away,
+and it is remembered. A model with no known price gets no default, because a run with a limit on it is refused before anything is sent.
+The command line starts tasks as before: there a limit is what was asked for.
+
+**Security review.** The default only lowers what a run may spend. It grants no tool, path or permission, and it cannot raise a limit: an
+agent's own limit still wins when it is smaller. Tests cover the default, its removal, a chosen number and the model without a price.
