@@ -7,6 +7,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **Choose who answers in the chat.** The assistant has the choice of AI under the message box. When none is chosen it asks you to pick one
+  there, instead of sending you to another screen.
 - **The top bar always says where you are**, on every screen, and the window can be dragged by it.
 - **One focus outline.** Search, pickers and fields no longer draw a second rectangle inside their own border.
 - **Plain backgrounds.** The faint accent haze behind headers and empty states is gone from every screen.
