@@ -8,7 +8,7 @@
   import { store } from "../../stores/runs.svelte.ts";
   import { toast } from "../../stores/toast.svelte.ts";
   import { Button, Icon, Segmented, Select, Switch } from "../../ui/index.ts";
-  import AssistantModelOptions from "../assistant/AssistantModelOptions.svelte";
+  import { modelOptions } from "../assistant/AssistantModelOptions.svelte";
   import SettingRow from "./SettingRow.svelte";
 
   const saved = $derived(settingsStore.value?.assistant ?? null);
@@ -68,7 +68,7 @@
     {/if}
     <SettingRow id="settings-assistant" title={t("settings.assistant.model")} hint={t("settings.assistant.intro")}>
       <Select class="w-64" aria-label={t("settings.assistant.model")} disabled={saved === null} value={current} onchange={(e) => void change({ model: e.currentTarget.value === "" ? null : e.currentTarget.value })}>
-        <AssistantModelOptions {current} />
+        {@render modelOptions(current, t("pickers.model.default"))}
       </Select>
     </SettingRow>
     <SettingRow id="settings-steps" title={t("settings.assistant.effort")} hint={t("settings.assistant.upToSteps", { count: steps })}>
