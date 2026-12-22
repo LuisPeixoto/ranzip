@@ -118,7 +118,7 @@ Schedules, events, webhooks, timers and runs that were waiting need something aw
 one program owns the data folder, so only one host exists.
 
 - A schedule that fires while nothing runs is **skipped and recorded** ("Missed 3 runs while Ranzip was closed"), not replayed: a morning report is not sent at night.
-- Webhooks are **off** until you turn them on (Settings › General, or `ranzip serve --webhooks`). They listen on `127.0.0.1:7788` unless you give another address.
+- Webhooks are **off** until you turn them on (Settings › Other apps, or `ranzip serve --webhooks`). They listen on `127.0.0.1:7788` unless you give another address.
 
 ### New tickets
 

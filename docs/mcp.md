@@ -184,7 +184,7 @@ an outside agent can *read* what you told Ranzip to remember, never change it. `
 `ranzip.status`, `ranzip.result`, `ranzip.runs`, `ranzip.approvals` and `ranzip.cancel`; it takes the data-folder lock for as long as
 it runs, runs use the tools, files and limits the flags give them, and a run that needs an approval waits for it **in Ranzip**
 unless you also give `--allow-approvals`. In Claude Code, for example: `claude mcp add ranzip -- ranzip mcp serve`. The app builds
-the command for you in *Settings › General › Use Ranzip from other tools*.
+the command for you in *Settings › Other apps › Use Ranzip from other tools*.
 
 **Answering approvals from the client.** `--allow-approvals` (with `--allow-runs`) adds `ranzip.answer_approval`
 `{execution_id, approval_id, call_hash, approve, note?, wait_seconds?}`; `ranzip.approvals` gives the ids and the hash. Every

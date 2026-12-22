@@ -59,7 +59,7 @@ Since 0.12 a local server's drawer shows its [sandbox](mcp.md#the-sandbox-of-a-l
 [asks while its tool runs](mcp.md#what-a-server-may-ask-while-its-tool-runs) shows as a card in the run and in the Inbox; GitHub,
 GitLab and Jira connections can be [signed in to](integrations.md#signing-in-instead-of-pasting-a-token); New task grants
 [git](tools.md#git) in the workspace folder, and the approval of a commit or a push shows the diff; the workflow editor has the
-*New ticket* trigger and the *Pull request* step; and *Settings › General* builds the command that serves Ranzip to other MCP
+*New ticket* trigger and the *Pull request* step; and *Settings › Other apps* builds the command that serves Ranzip to other MCP
 clients.
 
 <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>K</kbd> opens the search: it jumps to a screen, any task you asked for (old ones too) or a server, and
@@ -186,7 +186,9 @@ will ask for your approval, and holds **Start task** (⌘↵).
   *Cost*, approvals on the right above a *This run* panel. **New task** starts from *Run as* (plain run, agent or team), shows what the run may use with a mark on what asks, says which
   provider receives the conversation, and summarises it under *Before you start*; ⌘↵ starts it.
 - **Providers** lists providers with their state; one shows its key, its models and its routes. **Memory** has *To approve* (what runs proposed to remember), *Facts and preferences* and
-  *Past work*; **Documents** is the folders Ranzip searches. **Settings** has General, Appearance and About.
+  *Past work*; **Documents** is the folders Ranzip searches. **Settings** has General (theme, language, your data and the assistant),
+  Permissions, History (how long finished runs are kept), Other apps (the MCP command and webhooks), Advanced (telemetry, web search) and
+  About, with a box that finds a setting by name.
 
 ![A run and its tree](screenshots/run-tree-light.png)
 
@@ -260,7 +262,7 @@ For reviews, `RANZIP_START_VIEW` accepts `assistant`, `assistant:CONVERSATION` a
 ## Text and languages
 
 Every sentence a person reads is in one catalogue, `apps/desktop/src/lib/i18n/messages.en.ts`, and reaches the screen through `t("key")`; no component holds a sentence of its own. English is the source, and the fallback for any key
-another language lacks. The app speaks **English, Português (Brasil), Español and 简体中文**, and follows the system's language until you choose one in **Settings › Appearance**. A message is a sentence with `{placeholders}`, or its plural forms for a message that counts something (`{ one: "{count} task", other: "{count} tasks" }`, chosen by the language's own plural rules, so a language with three
+another language lacks. The app speaks **English, Português (Brasil), Español and 简体中文**, and follows the system's language until you choose one in **Settings › General**. A message is a sentence with `{placeholders}`, or its plural forms for a message that counts something (`{ one: "{count} task", other: "{count} tasks" }`, chosen by the language's own plural rules, so a language with three
 forms only needs its own). Money, numbers, percentages, dates, times, weekdays, lists and sizes go through `fmt` (`Intl` in the active language), never through a hand-written helper, and a duration or a relative time is a message too (`format.min`, `format.hMin`).
 
 ```svelte
@@ -315,6 +317,6 @@ that is worth a look. See [workforce](workforce.md). `RANZIP_START_VIEW=workforc
 
 *Workflows* sits in the Work group of the sidebar. It has the list (what starts each workflow, its last 14 runs, version, state and an On switch), the editor (palette, canvas,
 inspector, versions, runs, test run and publish) and the run view (the canvas with the state of every step and the card of the step that waits). Waits for a person also appear in the Inbox, New
-run can run a workflow (*Run as › Workflow*) or save a run as one (*Save as workflow*), a run started by a workflow links back to it, and Settings › General turns webhooks on. The app hosts the
+run can run a workflow (*Run as › Workflow*) or save a run as one (*Save as workflow*), a run started by a workflow links back to it, and Settings › Other apps turns webhooks on. The app hosts the
 triggers while it is open. See [workflows](workflows.md).
 
