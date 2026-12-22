@@ -629,6 +629,15 @@ export const teamRuns = (slug: string) => invoke<Execution[]>("team_runs", { slu
 /** Run a finished execution again on another model. */
 export const replayRun = (id: string, model: string, live: boolean) => invoke<Execution>("replay_run", { id, model, live });
 export const listRuns = (limit = 50) => invoke<Execution[]>("list_runs", { limit });
+
+/** A task as the search lists it. */
+export interface RunName {
+  id: string;
+  /** The start of what was asked. */
+  title: string;
+  state: ExecutionState;
+}
+export const runIndex = () => invoke<RunName[]>("run_index");
 /** What the runs started since `since` have cost, in micro-dollars, however many there are. */
 export const spendSince = (since: number) => invoke<number>("spend_since", { since });
 export const runDetail = (id: string) => invoke<RunDetail>("run_detail", { id });
