@@ -68,3 +68,7 @@ test("contrast helper agrees with known values", () => {
   assert.equal(Math.round(contrast("#000000", "#ffffff")), 21);
   assert.equal(contrast("#777777", "#777777"), 1);
 });
+
+test("the token blocks are found in a file with Windows line endings", () => {
+  assert.deepEqual(readThemes(css.replaceAll("\r\n", "\n").replaceAll("\n", "\r\n")), themes);
+});
