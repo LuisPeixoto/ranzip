@@ -120,7 +120,7 @@
           {#each people.slice(0, 5) as who (whoKey(who))}<WhoAvatar {who} />{/each}
         </AvatarStack>
         {#if board?.manager_run}
-          <button type="button" class="outline-none" aria-label={tr("projects.projectPage.isPlanningOpenIts", { managerName })} onclick={() => void store.select(board.manager_run?.execution ?? "")}>
+          <button type="button" class="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent-ink/60" aria-label={tr("projects.projectPage.isPlanningOpenIts", { managerName })} onclick={() => void store.select(board.manager_run?.execution ?? "")}>
             <Badge tone={board.manager_run.waiting ? "warn" : "info"} live>{managerName} {board.manager_run.waiting ? tr("projects.projectPage.waitsForYou") : tr("projects.projectPage.isPlanning")}</Badge>
           </button>
         {:else if manager}

@@ -161,7 +161,7 @@
 
   <div class="grid items-start gap-6 {firstUse && done < steps.length ? '@page-wide:grid-cols-[minmax(0,1fr)_minmax(320px,26rem)]' : ''}">
     <div class="min-w-0 space-y-6">
-      <form onsubmit={start} class="rounded-2xl border border-line-strong bg-panel p-5 shadow-card">
+      <form onsubmit={start} class="rounded-2xl border border-line-strong bg-panel p-5 shadow-card focus-within:border-accent-ink">
         <label for="home-prompt" class="text-sm text-muted">{t("home.request")}</label>
         <textarea
           id="home-prompt"

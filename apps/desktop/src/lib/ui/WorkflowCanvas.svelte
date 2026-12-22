@@ -279,7 +279,7 @@
   role="application"
   aria-label={t("ui.workflowCanvas.workflowCanvasStepsArrow", { length: spec.steps.length })}
   tabindex="0"
-  class={cn("relative h-full min-h-80 touch-none overflow-hidden border border-line bg-panel-2 outline-none select-none", klass)}
+  class={cn("relative h-full min-h-80 touch-none overflow-hidden border border-line bg-panel-2 outline-none select-none focus-visible:ring-2 focus-visible:ring-accent-ink/60 focus-visible:ring-inset", klass)}
   style:background-image="radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--faint) 45%, transparent) 1px, transparent 0)"
   style:background-size="{16 * view.zoom}px {16 * view.zoom}px"
   style:background-position="{view.panX}px {view.panY}px"
