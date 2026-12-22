@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.26.0 -->
+<!-- ranzip-readme-version: 0.27.0 -->
 <p align="center">
 <a href="https://ranzip.com/zh-cn/"><img src="docs/readme/hero-zh-cn.svg" width="100%" alt="Ranzip. 智能体做真正的工作，遵守你定的规则。" /></a>
 </p>
@@ -124,6 +124,8 @@ Ranzip 就是这一切之下的基础设施。它不绑定任何一个模型，�
 - **一套代码，三大系统。**Rust 核心，Tauri 外壳，在 macOS、Windows 和 Linux 上测试。
 
 ## 截图
+
+下面的图片截取于 0.27.0 之前：顶部栏、首页、设置、AI 模型和助手的输入框现在的样子已经不同。
 
 ### 助手与工作
 

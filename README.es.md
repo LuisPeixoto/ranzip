@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.26.0 -->
+<!-- ranzip-readme-version: 0.27.0 -->
 <p align="center">
 <a href="https://ranzip.com/es/"><img src="docs/readme/hero-es.svg" width="100%" alt="Ranzip. Agentes que hacen trabajo real, bajo las reglas que tú pones." /></a>
 </p>
@@ -124,6 +124,8 @@ Nada está permitido por defecto, y todo queda registrado. Esta es la tarjeta de
 - **Una sola base de código, tres sistemas.** Núcleo en Rust, shell en Tauri, probado en macOS, Windows y Linux.
 
 ## Capturas de pantalla
+
+Las imágenes de abajo son anteriores a la versión 0.27.0: la barra superior, Inicio, Ajustes, los modelos de IA y la caja de mensaje del asistente se ven distintos.
 
 ### Asistente y trabajo
 

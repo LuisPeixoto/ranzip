@@ -124,6 +124,8 @@ Nothing is allowed by default, and everything is recorded. This is the approval 
 
 ## Screenshots
 
+The pictures below were taken before 0.27.0: the top bar, Home, Settings, AI models and the assistant's message box look different now.
+
 ### Assistant and work
 
 <table>
