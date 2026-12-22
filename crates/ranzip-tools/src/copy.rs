@@ -411,7 +411,9 @@ pub async fn patch(
     Ok((out.stdout, out.cut))
 }
 
-/// Put the work's branch in the original repository as a new branch of the same name, and say the commit it is at. `expected_tip` is
+/// Put the work's branch in the original repository as a new branch of the same name, and say the commit it is at. What is put there is
+/// the history rebuilt by [`rewrite`]: the same commits, without what was in the copy on the way and is not in what was reviewed, so
+/// test data never reaches the person's repository. `base` is the commit the copy started from. `expected_tip` is
 /// the commit that was reviewed: if the branch has moved since, nothing is delivered. The original's own files, branches and settings
 /// are not changed, and what is checked out stays. A branch that is already there is replaced only when it is still at
 /// `delivered_before`, the commit an earlier delivery put there, the new commit comes after it and no working tree has it checked
@@ -420,12 +422,17 @@ pub async fn deliver(
     source: &Path,
     dir: &Path,
     branch: &str,
+    base: &str,
     expected_tip: &str,
     delivered_before: Option<&str>,
     cancel: &CancellationToken,
 ) -> Result<String, ToolError> {
     plain_name("branch", branch)?;
+    plain_commit(base)?;
     plain_commit(expected_tip)?;
+    if let Some(before) = delivered_before {
+        plain_commit(before)?;
+    }
     let copy = open_copy(dir, cancel).await?;
     let own = format!("refs/heads/{branch}");
     let tip = copy
@@ -440,6 +447,11 @@ pub async fn deliver(
             "The branch of the copy has changed since it was looked at, so it was not delivered. Look at it again.",
         ));
     }
+    let reviewed = tip;
+    let tip = rewrite(&copy, base, &reviewed, delivered_before, cancel).await?;
+    // Only this ref is fetched, so nothing but what it reaches leaves the copy.
+    let outgoing = format!("refs/ranzip/deliver/{branch}");
+    copy.ok(["update-ref", outgoing.as_str(), tip.as_str()], cancel).await?;
     let original = Repo::open(Some(source), cancel).await?;
     let taken = || {
         failed(format!(
@@ -466,7 +478,7 @@ pub async fn deliver(
     // Fetched into a ref of Ranzip's own with every object checked, then made the branch only if there is none: two things that would
     // meet in between (the person making the same branch) cannot be overwritten.
     let incoming = format!("refs/ranzip/incoming/{branch}");
-    let refspec = format!("+{own}:{incoming}");
+    let refspec = format!("+{outgoing}:{incoming}");
     let fetched = original
         .run(
             [
@@ -552,6 +564,197 @@ pub async fn deliver(
     let _ = original.run(["update-ref", "-d", incoming.as_str()], None, cancel, LOCAL_TIMEOUT).await;
     result?;
     Ok(tip)
+}
+
+/// The most of a listing of files a rewrite reads; more is refused, since a list cut short would leave files unfiltered.
+const MAX_LISTING: usize = 8 * 1024 * 1024;
+
+/// Extensions of files that hold data and not code. Only their final version is ever delivered: a version on the way may hold the
+/// records and accounts a team made while it tried the system.
+const DATA_EXTENSIONS: [&str; 11] =
+    ["json", "jsonl", "ndjson", "csv", "tsv", "yaml", "yml", "sql", "db", "sqlite", "sqlite3"];
+
+/// Whether the file at `path` is one that holds data, by its name. A binary file is taken as data whatever its name.
+pub fn is_data_file(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.rsplit_once('.').is_some_and(|(_, ext)| DATA_EXTENSIONS.iter().any(|d| ext.eq_ignore_ascii_case(d)))
+}
+
+async fn listing<I, S>(copy: &Repo, args: I, cancel: &CancellationToken) -> Result<String, ToolError>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<std::ffi::OsStr>,
+{
+    let out = copy.run_with(args, None, &[], MAX_LISTING, cancel, LOCAL_TIMEOUT).await?;
+    if !out.ok {
+        return Err(failed(format!("Git said: {}", out.stderr)));
+    }
+    if out.cut {
+        return Err(failed("The work changed too many files to prepare its history, so nothing was delivered."));
+    }
+    Ok(out.stdout)
+}
+
+/// The paths of `listed` (the `-z` output of `diff-tree` or `ls-tree`) with the mode and object of each.
+fn entries_of(listed: &str) -> std::collections::HashMap<String, String> {
+    let mut found = std::collections::HashMap::new();
+    for entry in listed.split('\0') {
+        let Some((head, path)) = entry.split_once('\t') else { continue };
+        let mut parts = head.split(' ');
+        if let (Some(mode), Some(_kind), Some(object)) = (parts.next(), parts.next(), parts.next()) {
+            found.insert(path.to_string(), format!("{mode} {object}"));
+        }
+    }
+    found
+}
+
+/// Make, in the copy, the history that is delivered for `tip` and say its last commit. Each commit since what was delivered before (or
+/// since `base`) is made again with the same message, author and date, holding:
+///
+/// - a file of the reviewed tree as that commit had it, or, for a data or binary file, as the reviewed tree has it;
+/// - a file that is not in the reviewed tree only as `base` had it, so what was added on the way appears nowhere.
+///
+/// A commit the filtering leaves with no change is dropped. The last tree must be the reviewed one, or nothing is delivered. Commits that need no
+/// filtering come out identical, and the same input always gives the same commits.
+async fn rewrite(
+    copy: &Repo,
+    base: &str,
+    tip: &str,
+    delivered_before: Option<&str>,
+    cancel: &CancellationToken,
+) -> Result<String, ToolError> {
+    // What was delivered before stays as it is; the new commits go on from it, from the commit of the copy it was made of.
+    let (mut parent, from) = match delivered_before {
+        Some(before) => {
+            let made_of = format!("refs/ranzip/delivered/{before}^{{commit}}");
+            let found =
+                copy.run(["rev-parse", "--verify", "-q", made_of.as_str()], None, cancel, LOCAL_TIMEOUT).await?;
+            // A delivery made before histories were rebuilt put a commit of the copy itself there.
+            let from = if found.ok { found.stdout.trim().to_string() } else { before.to_string() };
+            let ancestor =
+                copy.run(["merge-base", "--is-ancestor", from.as_str(), tip], None, cancel, LOCAL_TIMEOUT).await?;
+            if ancestor.ok { (before.to_string(), from) } else { (base.to_string(), base.to_string()) }
+        }
+        None => (base.to_string(), base.to_string()),
+    };
+    let range = format!("{from}..{tip}");
+    let commits = listing(copy, ["rev-list", "--reverse", "--first-parent", range.as_str()], cancel).await?;
+    let wanted_tree = copy.ok(["rev-parse", &format!("{tip}^{{tree}}")], cancel).await?.stdout.trim().to_string();
+    let index = copy.root().join(".git").join("ranzip-delivery-index");
+    for commit in commits.lines() {
+        let status =
+            listing(copy, ["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", commit, tip], cancel).await?;
+        let numbers = listing(
+            copy,
+            ["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", "--numstat", commit, tip],
+            cancel,
+        )
+        .await?;
+        let binary: std::collections::HashSet<&str> =
+            numbers.split('\0').filter_map(|e| e.strip_prefix("-\t-\t")).collect();
+        // What to change in this commit's tree: `None` asks for the version of `base`.
+        let mut changes: Vec<(String, Option<String>)> = Vec::new();
+        let mut fields = status.split('\0');
+        while let (Some(head), Some(path)) = (fields.next(), fields.next()) {
+            let parts: Vec<&str> = head.trim_start_matches(':').split(' ').collect();
+            let [_, mode_in_tip, _, object_in_tip, kind] = parts[..] else {
+                return Err(failed("Git listed a change Ranzip cannot read, so nothing was delivered."));
+            };
+            match kind {
+                // Not in this commit: nothing of it to filter.
+                "A" => {}
+                "D" => changes.push((path.to_string(), None)),
+                _ if is_data_file(path) || binary.contains(path) => {
+                    changes.push((path.to_string(), Some(format!("{mode_in_tip} {object_in_tip}"))));
+                }
+                _ => {}
+            }
+        }
+        let gone: Vec<&str> = changes.iter().filter(|(_, to)| to.is_none()).map(|(p, _)| p.as_str()).collect();
+        let at_base = if gone.is_empty() {
+            std::collections::HashMap::new()
+        } else {
+            let mut args = vec!["ls-tree", "-r", "-z", "--full-tree", base, "--"];
+            args.extend(gone);
+            entries_of(&listing(copy, args, cancel).await?)
+        };
+        let envs: [(&str, &std::ffi::OsStr); 1] = [("GIT_INDEX_FILE", index.as_os_str())];
+        let in_index = async |args: &[&str], input: Option<&str>| {
+            let out = copy.run_with(args, input, &envs, MAX_LISTING, cancel, LOCAL_TIMEOUT).await?;
+            if out.ok { Ok(out.stdout) } else { Err(failed(format!("Git said: {}", out.stderr))) }
+        };
+        in_index(&["read-tree", commit], None).await?;
+        if !changes.is_empty() {
+            let zero = "0".repeat(tip.len());
+            let lines: String = changes
+                .into_iter()
+                .map(|(path, to)| {
+                    let entry = to.or_else(|| at_base.get(&path).cloned()).unwrap_or_else(|| format!("0 {zero}"));
+                    format!("{entry}\t{path}\0")
+                })
+                .collect();
+            in_index(&["update-index", "-z", "--index-info"], Some(&lines)).await?;
+        }
+        let tree = in_index(&["write-tree"], None).await?.trim().to_string();
+        // Dropped only when the filtering left it with nothing: a commit that changed nothing as it was stays.
+        if tree == copy.ok(["rev-parse", &format!("{parent}^{{tree}}")], cancel).await?.stdout.trim() {
+            let trees = [format!("{commit}^{{tree}}"), format!("{commit}^^{{tree}}")];
+            let out = copy.ok(["rev-parse", &trees[0], &trees[1]], cancel).await?.stdout;
+            let mut lines = out.lines();
+            if lines.next() != lines.next() {
+                continue;
+            }
+        }
+        parent = commit_like(copy, commit, &tree, &parent, cancel).await?;
+    }
+    let _ = std::fs::remove_file(&index);
+    if copy.ok(["rev-parse", &format!("{parent}^{{tree}}")], cancel).await?.stdout.trim() != wanted_tree {
+        return Err(failed(
+            "The history could not be prepared without changing what was looked at, so nothing was delivered.",
+        ));
+    }
+    copy.ok(["update-ref", &format!("refs/ranzip/delivered/{parent}"), tip], cancel).await?;
+    Ok(parent)
+}
+
+/// A commit with `tree` on `parent`, with the message, author and committer of `original`.
+async fn commit_like(
+    copy: &Repo,
+    original: &str,
+    tree: &str,
+    parent: &str,
+    cancel: &CancellationToken,
+) -> Result<String, ToolError> {
+    let format = "--format=%an%x00%ae%x00%ad%x00%cn%x00%ce%x00%cd%x00%B";
+    let said = listing(copy, ["log", "-1", "--date=raw", format, original], cancel).await?;
+    let parts: Vec<&str> = said.splitn(7, '\0').collect();
+    let [author, email, date, committer, committer_email, committed, message] = parts[..] else {
+        return Err(failed("A commit of the copy could not be read."));
+    };
+    let envs: [(&str, &std::ffi::OsStr); 6] = [
+        ("GIT_AUTHOR_NAME", author.as_ref()),
+        ("GIT_AUTHOR_EMAIL", email.as_ref()),
+        ("GIT_AUTHOR_DATE", date.as_ref()),
+        ("GIT_COMMITTER_NAME", committer.as_ref()),
+        ("GIT_COMMITTER_EMAIL", committer_email.as_ref()),
+        ("GIT_COMMITTER_DATE", committed.as_ref()),
+    ];
+    // `log` ends what it prints with a newline of its own.
+    let message = message.strip_suffix('\n').unwrap_or(message);
+    let made = copy
+        .run_with(
+            ["-c", "commit.gpgsign=false", "commit-tree", tree, "-p", parent],
+            Some(message),
+            &envs,
+            MAX_LISTING,
+            cancel,
+            LOCAL_TIMEOUT,
+        )
+        .await?;
+    if !made.ok {
+        return Err(failed(format!("Git did not commit: {}", made.stderr)));
+    }
+    Ok(made.stdout.trim().to_string())
 }
 
 /// Take back what [`deliver`] did: remove the branch it put in the original repository, and only that. The branch is removed only if it

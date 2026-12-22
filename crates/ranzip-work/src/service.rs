@@ -2072,10 +2072,17 @@ impl WorkService {
         let cancel = CancellationToken::new();
         // Asked twice for the same hand-over, the branch that is there is refused as any other.
         let before = work.delivered.as_deref().filter(|_| deliverable.delivered_at.is_none());
-        let got =
-            copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, before, &cancel)
-                .await
-                .map_err(tool_error)?;
+        let got = copy::deliver(
+            Path::new(&space.repository),
+            Path::new(&space.copy),
+            &space.branch,
+            &space.base,
+            &tip,
+            before,
+            &cancel,
+        )
+        .await
+        .map_err(tool_error)?;
         let now = self.now();
         self.update(id, |w| {
             if let Some(d) = w.deliverable.as_mut() {
