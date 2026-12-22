@@ -169,10 +169,11 @@ asking, and turning on the deletion of old runs (or shortening its period) asks 
 The assistant's model cards offer only models that can be used now: *Free* and *Cheapest* come from the known price, *Most capable* from the
 catalogue's tier.
 
-**Home** is where the app opens. Write what you want, choose who does it, the model and a cost limit, and press **Start**: the task gets the
-same permissions New task starts with, and **Files and permissions** takes what you wrote to New task when you want to change them. Below are the
-figures for today, 7 or 30 days, recent activity, what waits for you (answered in the Inbox, never here), the spend of the last 14 days, your
-agents and your connections.
+**Home** is where the app opens. Write your request, choose who does it, the AI and how much it may spend, **attach** files if you like, and
+press **Start**: the task gets the built-in tools that read, calculate and remember; files, git and everything connected stay off until you
+allow them with **Permissions**, which opens **New task** with what you wrote and attached. Before the first task, Home offers ideas, a few
+ready-made agents and three steps to get ready (an AI, an agent, your tools). After it, Home shows what waits for you (with the exact call),
+the figures of the period (tasks, completed, average time, spend), the recent tasks and the spend per day.
 
 **New task** is a form in numbered steps: what to do, who does it (when you have agents or saved workflows), what it may use, and the model
 with its limits. Tools are switched by group or one by one; the folder is chosen with the system's dialog. The summary beside the form lists what
