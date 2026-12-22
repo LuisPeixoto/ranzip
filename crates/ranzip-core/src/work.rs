@@ -599,6 +599,10 @@ pub struct Work {
     /// The criteria a person accepted by name because no machine can prove them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub acceptances: Vec<crate::proof::Acceptance>,
+    /// The files that are not handed over unless a person accepts them: written by the running system, or holding accounts
+    /// (ADR-0114).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_back: Vec<crate::leftover::HeldFile>,
     /// The reviews of what was built, by agents that wrote none of it (ADR-0110). Each one is about one commit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reviews: Vec<crate::code_review::CodeReview>,
@@ -807,6 +811,7 @@ impl Work {
             proofs: Vec::new(),
             screen_proofs: Vec::new(),
             acceptances: Vec::new(),
+            held_back: Vec::new(),
             reviews: Vec::new(),
             design_rounds: 0,
             created_at: now,
@@ -1444,6 +1449,43 @@ impl Work {
             self.acceptances.push(crate::proof::Acceptance { criterion: criterion.to_string(), by, at: now });
             self.updated_at = now;
         }
+        Ok(())
+    }
+
+    /// Keep the files found that are not handed over, and say which of them no person has accepted. An acceptance is of one
+    /// content of one file, and stays for when that content comes back.
+    pub fn hold_back(
+        &mut self,
+        found: Vec<crate::leftover::HeldFile>,
+        now: Timestamp,
+    ) -> Vec<crate::leftover::HeldFile> {
+        self.held_back.retain(|f| f.accepted_by.is_some());
+        let mut open = Vec::new();
+        for file in found {
+            if self.held_back.iter().any(|f| f.path == file.path && f.object == file.object) {
+                continue;
+            }
+            open.push(file);
+        }
+        self.held_back.extend(open.iter().take(crate::leftover::MAX_HELD).cloned());
+        self.updated_at = now;
+        open
+    }
+
+    /// A person lets a file that was held back be handed over, by name. Only a person, never an agent.
+    pub fn accept_file(&mut self, path: &str, by: &str, now: Timestamp) -> Result<()> {
+        let by = text("Who accepts", by, 100)?;
+        if crate::access_request::claims_to_be_an_agent(&by) {
+            return invalid("Only a person lets a file that was held back be handed over.");
+        }
+        let mut found = false;
+        for file in self.held_back.iter_mut().filter(|f| f.path == path && f.accepted_by.is_none()) {
+            (file.accepted_by, file.accepted_at, found) = (Some(by.clone()), Some(now), true);
+        }
+        if !found {
+            return invalid(format!("No file called {path} is being held back."));
+        }
+        self.updated_at = now;
         Ok(())
     }
 
