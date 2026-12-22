@@ -43,6 +43,7 @@ pub mod project;
 pub mod proof;
 pub mod reason;
 pub mod redact;
+pub mod repetition;
 pub mod repository;
 pub mod scratch;
 pub mod secret;

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use ranzip_core::repetition::{self, Effects, Repetitions};
 use ranzip_core::{
     Approval, ApprovalId, ApprovalStatus, Checkpoint, Commit, DelegateRequest, Error, EventKind, Execution,
     ExecutionEngine, ExecutionId, ExecutionResult, ExecutionState, ExecutionView, Failure, FailureKind, FinishReason,
@@ -348,7 +349,36 @@ impl Run {
             return Err(Stop::Done);
         }
         self.tick_time();
+        self.check_repetition().await?;
         self.check_limits().await
+    }
+
+    /// The calls of the run that keep giving the same result (see [`ranzip_core::repetition`]).
+    fn repetitions(&self) -> Repetitions<'_> {
+        Repetitions::of(&self.records, |tool| {
+            self.engine.inner.tools.get(tool).map_or_else(Effects::default, |t| Effects {
+                may_change: !t.spec().annotations.read_only,
+                open_world: t.spec().annotations.open_world,
+            })
+        })
+    }
+
+    /// What is added to the result of this call when it has happened too often.
+    fn repetition_note(&self, call: &ToolCallId) -> String {
+        let times = self.records.iter().find(|r| &r.call_id == call).map_or(0, |r| self.repetitions().times(r));
+        if times >= repetition::WARN_AT { repetition::warning(times) } else { String::new() }
+    }
+
+    /// Stop a run that goes on making a call that gets it nowhere. A replay that takes its results from the record did that once already.
+    async fn check_repetition(&mut self) -> Step {
+        if matches!(self.exec.replay, Some(Replay { tools: ReplayTools::Recorded, .. })) {
+            return Ok(());
+        }
+        let Some((tool, times)) = self.repetitions().stuck() else { return Ok(()) };
+        let message = format!(
+            "Stopped: {tool} gave the same result {times} times with nothing else changing. Say what to do differently, or change what it depends on."
+        );
+        Err(self.fail(Failure::limit(LimitKind::Repetition, message)).await)
     }
 
     /// Fail the run when it passed a limit, unless it is a sub-run that can take what its siblings left unspent (ADR-0058).
@@ -1199,7 +1229,11 @@ impl Run {
             record.finished_at = Some(now);
             record
         });
-        self.state.transcript.push(Message::tool_result(call.id.clone(), message.clone(), true));
+        if let Some(record) = &record {
+            self.upsert_record(record.clone());
+        }
+        let shown = format!("{message}{}", self.repetition_note(&call.id));
+        self.state.transcript.push(Message::tool_result(call.id.clone(), shown, true));
         self.state.pending.retain(|p| p.id != call.id);
         let mut payload = json!({ "call_id": call.id, "tool": call.tool, "reason": message, "by": by });
         if kind == EventKind::ToolSuggested {
@@ -1211,7 +1245,6 @@ impl Run {
         let event = self.event(kind, payload);
         let mut extras = Extras::checkpoint();
         if let Some(record) = record {
-            self.upsert_record(record.clone());
             extras.tool_calls.push(record);
         }
         self.commit(&[], vec![event], extras).await
@@ -1303,9 +1336,9 @@ impl Run {
                     let shown = self.keep_images(output.images).await;
                     done.status = ToolCallStatus::Succeeded;
                     done.result = Some(output.value);
-                    self.state
-                        .transcript
-                        .push(Message::tool_result(call.id.clone(), text.clone(), false).with_images(shown));
+                    self.upsert_record(done.clone());
+                    let noted = format!("{text}{}", self.repetition_note(&call.id));
+                    self.state.transcript.push(Message::tool_result(call.id.clone(), noted, false).with_images(shown));
                     let mut payload = json!({ "call_id": call.id, "tool": call.tool, "duration_ms": took_ms, "output_bytes": text.len() });
                     if !asked.is_empty() {
                         payload["server_requests"] = json!(asked);
@@ -1331,7 +1364,9 @@ impl Run {
                     let message = error.to_string();
                     done.status = ToolCallStatus::Failed;
                     done.error = Some(message.clone());
-                    self.state.transcript.push(Message::tool_result(call.id.clone(), message.clone(), true));
+                    self.upsert_record(done.clone());
+                    let noted = format!("{message}{}", self.repetition_note(&call.id));
+                    self.state.transcript.push(Message::tool_result(call.id.clone(), noted, true));
                     let mut payload = json!({ "call_id": call.id, "tool": call.tool, "duration_ms": took_ms, "error": message, "attempts": attempt });
                     if !asked.is_empty() {
                         payload["server_requests"] = json!(asked);
