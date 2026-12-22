@@ -14,13 +14,13 @@ nothing: it asks the engine and shows what comes back. Permissions, approvals an
 | **Run view** | State, steps, tool calls, tokens and work time; the result or the failure; the timeline of events live |
 | **Approval card** | The tool, the exact arguments, why you are asked, and a fingerprint of the call. Approve or refuse, with an optional note |
 | **Controls** | Pause, resume and cancel |
-| **AI models** | Which providers exist and their accounts, whether each has a key, save or remove a key (straight to the system keychain), test a provider. **Add provider** connects to a service from the catalogue (a key, a variable, a command, or a cloud's own sign-in); each provider lists its accounts, the models with their prices and variants (each can be turned off), the local servers found on this computer, and **Update catalogue**. A change is used from the next call on, without starting again |
+| **AI models** | *Choose your AI*: a card for each provider with a button to connect it, and under it the steps for the one picked (open its keys page, paste the key, which goes straight to the system keychain, test and connect) beside three of its models with their prices per million tokens. The full list, with each model turned on or off, opens from there. **Other provider** connects to any service of the catalogue (a key, a variable, a command, or a cloud's own sign-in). Under *Advanced*: more than one account, backup routes, local servers, search by meaning, local models only and **Update catalogue**. A change is used from the next call on, without starting again |
 | **Model picker** | In New task: the default, a route, an alias or a model, with a note when the conversation will be sent to the cloud |
 | **Models used** | In the run view: the provider and model of every step, and any switch |
 | **Memory** | What agents [learned](memory.md#memory-that-learns) and waits for you; [the graph](memory.md#the-memory-graph); facts and preferences (search, add, edit, *still true*, forget with the runs that used it listed); **Documents** (folders, sync with progress and Stop, files that failed, try a question); **Past work** (search, open the run) |
 | **Context** | In the run view: the facts, earlier exchanges and document pieces the run was given, which search found each, and what each part of the request cost |
 | **Continue** | On a finished run: start another run in the same conversation |
-| **Embeddings** | In AI models: choose the model, test it, see how much is embedded, embed everything, turn off. A cloud model needs a checkbox: your text is sent to it |
+| **Embeddings** | In AI models, under *Advanced*, *Search by meaning*: choose the model, test it, see how much is embedded, embed everything, turn off. A cloud model needs a checkbox: your text is sent to it |
 
 ![The new run form](images/ui-new-run.png)
 

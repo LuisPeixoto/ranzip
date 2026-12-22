@@ -19,9 +19,10 @@ project follows [Semantic Versioning](https://semver.org).
 - **Settings you choose instead of typing.** The assistant's model is a card with its price (only models you can use now are offered), and steps,
   cost, periods, ports and permission limits are pills and steppers. Most choices save at once; the permissions ceiling and turning on the
   deletion of old runs still ask first.
-- **AI models is easier to read.** Providers are grouped as cloud and this computer, the saved key is changed with a button, and each model shows
-  its name, what sets it apart and its price for reading and answering; a model with no known price says so, and that a task with a cost limit is
-  refused for it.
+- **AI models is now *Choose your AI*.** A card for each provider, three steps to connect it (keys page, paste, test) and what you will be able to
+  use, with the price of a fast, a balanced and a most capable model. The full list of models opens from there, with what each costs; a model with
+  no known price says so, and that a task with a cost limit is refused for it. Accounts, backup routes, local servers, search by meaning, local
+  models only and the catalogue are under *Advanced*.
 - **Servers at a glance.** A card shows the state, a switch, how many tools may be used and the one next step (sign in, choose tools, open or refresh).
   For a tool that only reads, *Ask first* or *Don't ask* is a visible choice, and a tool that changes things says it always asks. *Connections* is now
   *Services and accounts*.
