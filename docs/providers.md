@@ -120,8 +120,8 @@ timeouts, cache lifetimes, variants and a provider policy are described in [Conn
 The router filters the candidates (provider turned on, `local_only`, needed capabilities, the conversation fits the
 window), orders them, and tries them in turn. It moves on after: unavailable or overloaded, rate limited, a bad or missing
 key, model not found, context too long, or a refusal. It does **not** move on after an invalid request (it would fail
-everywhere) or when you cancel. A model that just failed rests for a short time (longer after a rate limit that said how
-long to wait) and goes last. Each switch is an `execution.model.fallback` event with the reason.
+everywhere) or when you cancel. A model that just failed rests for a short time and goes last; a rate limit makes it rest
+longer each time it comes back ([allocation](allocation.md#escalation)). Each switch is an `execution.model.fallback` event with the reason.
 
 ## Models and numbers
 

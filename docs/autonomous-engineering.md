@@ -60,7 +60,7 @@ Change it with `ranzip work mode <ID> manual|automatic|bypass`; you must be at a
 - It builds a project that runs on the machine's own tools and a public package registry with no install scripts. It cannot open a network socket or a browser inside the work, so a test that needs one
   cannot run there; check the interface yourself.
 - Agents work in rounds of at most 200 model steps, and each delegated task has a share of steps, tool calls and money. A task that is too large ends on a limit; tell the coordinator (a problem or
-  an answer) to cut it smaller. A task that fails for want of capability is tried again on the next class, and one that a provider keeps limiting is tried on another model of its class.
+  an answer) to cut it smaller. A task that fails for want of capability is tried again on the next class, and one that a provider keeps limiting is tried on another model of its class, or a class above when the class has no other.
 - Lower agents use cheaper or free models. A free model is slower, may be limited and may be gone tomorrow; the run records which model answered each call.
 - The coordinator does much of the work itself. Count on it: the first run's coordinator made two calls in three.
 - Problems have a severity, an owner, a cause, a fix and a proof. Reporting one that the work missed is how you steer it.
