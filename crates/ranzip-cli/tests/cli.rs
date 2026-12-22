@@ -1501,3 +1501,22 @@ fn recover_is_quiet_about_a_plan_that_waits_and_survives_a_run_that_is_gone() {
     assert_eq!(code(&quiet), 0, "{}", text(&quiet.stderr));
     assert!(text(&quiet.stderr).contains("Nothing to recover."), "{}", text(&quiet.stderr));
 }
+
+#[test]
+fn the_copies_of_the_database_are_listed_and_only_a_person_deletes_them() {
+    let z = Ranzip::new();
+    let none = z.run(&["backups", "list"]);
+    assert_eq!(code(&none), 0, "{}", text(&none.stderr));
+    assert!(text(&none.stderr).contains("No copies"), "{}", text(&none.stderr));
+    std::fs::create_dir_all(z.home()).unwrap();
+    let copy = z.home().join("ranzip.sqlite.schema-31.bak");
+    std::fs::write(&copy, b"as it was").unwrap();
+    let listed: Value = serde_json::from_slice(&z.run(&["backups", "list", "--json"]).stdout).expect("backups json");
+    assert_eq!(listed[0]["schema"], 31);
+    assert_eq!(listed[0]["bytes"], 9);
+    // A script cannot delete the way back.
+    let refused = z.run_with(&["backups", "delete"], "y\n");
+    assert_ne!(code(&refused), 0);
+    assert!(text(&refused.stderr).contains("needs you at a terminal"), "{}", text(&refused.stderr));
+    assert!(copy.exists());
+}

@@ -25,7 +25,7 @@ fn at_terminal() -> bool {
     on_terminal(&std::io::stdin()) && on_terminal(&std::io::stderr())
 }
 
-fn require_person(otherwise: &str) -> Result<(), CliError> {
+pub(crate) fn require_person(otherwise: &str) -> Result<(), CliError> {
     if at_terminal() { Ok(()) } else { Err(CliError(otherwise.to_string())) }
 }
 
