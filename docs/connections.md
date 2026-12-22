@@ -16,7 +16,7 @@ ranzip provider connect groq              # asks for the key (hidden), adds the 
 ranzip provider test groq                 # asks the provider which models it has; sends no conversation
 ```
 
-In the desktop app it is **Providers → Add provider**: search the catalogue, choose how to sign in, fill in what the service asks
+In the desktop app it is **AI models → Other provider**: search the catalogue, choose how to sign in, fill in what the service asks
 for (see the [design](../design/components/ScreenConnectProvider/README.md)). The provider is added to `providers.toml`, the account
 to the database and the secret to the keychain. A new provider is used after the app starts again, and the screen says so.
 
@@ -39,7 +39,7 @@ follows the usual rules: HTTPS, or HTTP to this computer, never a name and passw
 The catalogue comes from a public registry of services and models (MIT licence) and ships with the release, pinned by size and
 SHA-256: its notice is in the data file. Prices are US dollars per million tokens; **a model with price tiers carries the highest
 tier**, so an estimate is never lower than the bill, and a model with no price has none. `ranzip provider catalogue --update` (or
-**Update catalogue** in the app) downloads a newer one **when you ask**, checks it, shows what changes and keeps it beside your data
+*Advanced → List of services and prices → **Update catalogue*** in the app) downloads a newer one **when you ask**, checks it, shows what changes and keeps it beside your data
 only when you agree. Nothing is fetched during a run.
 
 A few services are listed but cannot be connected yet, and say why: **Claude on Vertex AI** (Vertex's own prediction protocol),
@@ -217,7 +217,7 @@ Runs and what they cost stay, and so do keys in environment variables. Agents th
 saying there is no such provider, until they are given another model. The `deny_providers` and `allow_providers` lists are left as
 they are, so removing a provider never allows another one.
 
-A removed built-in provider is written as `removed = ["gemini"]` in `providers.toml`. **Add provider** offers to bring it back, and so
+A removed built-in provider is written as `removed = ["gemini"]` in `providers.toml`. **Other provider** offers to bring it back, and so
 does `ranzip provider enable gemini`; connecting a service under that name brings it back too.
 
 ## When a change is used

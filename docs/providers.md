@@ -51,7 +51,7 @@ echo "$KEY" | ranzip provider set-key anthropic --stdin    # for scripts
 ranzip provider remove-key anthropic
 ```
 
-The desktop app has the same in **AI models**: the key goes from the field to the keychain and is never shown again.
+The desktop app has the same in **AI models**: pick a provider, paste the key and choose **Test and connect**; the key goes from the field to the keychain and is never shown again.
 
 An environment variable also works: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, or the variable named by
 `api_key_env` for a custom provider. **A saved account, and a key saved with `set-key`, win over the environment** (this changed in

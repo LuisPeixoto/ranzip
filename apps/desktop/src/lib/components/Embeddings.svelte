@@ -97,7 +97,7 @@
 </script>
 
 <div id="embeddings">
-<Card title={t("embeddings.searchByMeaning")} icon="sparkles">
+<Card bare title={t("embeddings.searchByMeaning")} icon="sparkles">
   <p class="text-sm text-muted">
     <Rich id="embeddings.keywordSearchAlwaysWorks">{#snippet model()}<code class="mono">ollama/all-minilm</code>{/snippet}</Rich>
   </p>

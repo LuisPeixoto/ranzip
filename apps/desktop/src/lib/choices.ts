@@ -36,3 +36,27 @@ export function modelPicks(models: readonly ModelRow[]): ModelPick[] {
   }
   return picks;
 }
+
+export type OfferKind = "fast" | "balanced" | "capable";
+
+interface Offerable {
+  id: string;
+  input_price: number | null;
+  output_price: number | null;
+  /** The catalogue's quality tier from 1 to 5; `0` when it has none. */
+  tier: number;
+}
+
+/** Three models to show a person before they connect a provider: the cheapest, one of the middle tier and the cheapest of the top
+ * tier. Only priced models, and only what the data tells apart. */
+export function providerOffers<T extends Offerable>(models: readonly T[]): { kind: OfferKind; model: T }[] {
+  const price = (m: T) => (m.input_price ?? 0) + (m.output_price ?? 0);
+  // A dated id is a snapshot of a model that is also listed by its name, so it is not offered.
+  const priced = models.filter((m) => !/-\d{8}$/.test(m.id) && m.input_price !== null && m.output_price !== null).sort((a, b) => price(a) - price(b) || a.id.localeCompare(b.id));
+  const tiers = [...new Set(priced.map((m) => m.tier).filter((t) => t > 0))].sort((a, b) => b - a);
+  const fast = priced[0];
+  const capable = tiers.length > 1 ? priced.find((m) => m.tier === tiers[0]) : undefined;
+  const balanced = tiers.length > 2 ? priced.find((m) => m.tier === tiers[Math.floor(tiers.length / 2)]) : undefined;
+  const found: [OfferKind, T | undefined][] = [["fast", fast], ["balanced", balanced], ["capable", capable]];
+  return found.flatMap(([kind, model], i) => (model && !found.slice(0, i).some(([, other]) => other === model) ? [{ kind, model }] : []));
+}

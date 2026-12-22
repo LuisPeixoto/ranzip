@@ -10,6 +10,7 @@
     step,
     padding = "md",
     interactive = false,
+    bare = false,
     actions,
     footer,
     class: klass = "",
@@ -21,6 +22,8 @@
     step?: number;
     padding?: "none" | "sm" | "md";
     interactive?: boolean;
+    /** Inside a section that already has a frame and names it: no frame and no title, only the actions and the content. */
+    bare?: boolean;
     actions?: Snippet;
     footer?: Snippet;
     class?: string;
@@ -32,12 +35,14 @@
 
 <section
   class={cn(
-    "overflow-hidden rounded-2xl border border-line bg-panel shadow-card",
+    !bare && "overflow-hidden rounded-2xl border border-line bg-panel shadow-card",
     interactive && "transition duration-150 ease-out hover:-translate-y-px hover:border-line-strong hover:shadow-3",
     klass,
   )}
 >
-  {#if title || actions}
+  {#if bare}
+    {#if actions}<div class="mb-3 flex justify-end gap-2">{@render actions()}</div>{/if}
+  {:else if title || actions}
     <header class="flex items-center gap-2 border-b border-line-soft bg-panel-2 px-4 py-3">
       {#if step !== undefined}<span class="tnum grid size-5.5 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-fg" aria-hidden="true">{step}</span>
       {:else if icon}<Icon name={icon} size={15} class="text-accent-ink" />{/if}
@@ -45,6 +50,6 @@
       {@render actions?.()}
     </header>
   {/if}
-  <div class={pad[padding]}>{@render children?.()}</div>
+  <div class={bare ? "" : pad[padding]}>{@render children?.()}</div>
   {#if footer}<footer class="border-t border-line-soft bg-panel-2 px-4 py-2.5">{@render footer()}</footer>{/if}
 </section>
