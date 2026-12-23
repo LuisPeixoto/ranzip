@@ -996,6 +996,7 @@ impl WorkService {
     /// and deciding (the first round is the hardest), within what the router can use. Without an allocator, the default model.
     async fn round_model(
         &self,
+        work: &Work,
         number: u32,
         share_micros: u64,
     ) -> Result<(String, std::collections::BTreeMap<String, String>)> {
@@ -1021,7 +1022,7 @@ impl WorkService {
                 .map(|(provider, model)| provider.map_or(model.clone(), |p| format!("{p}/{model}")))
                 .collect();
             if allowed.is_empty() {
-                return Ok((self.model()?, metadata));
+                return Ok((self.model_or_the_last(work, named).await?, metadata));
             }
             let asked = ranzip_core::AllocationRequest {
                 tenant: &self.tenant,
@@ -1050,7 +1051,25 @@ impl WorkService {
                 return Ok((choice.selector, metadata));
             }
         }
-        Ok((self.model()?, metadata))
+        Ok((self.model_or_the_last(work, named).await?, metadata))
+    }
+
+    /// The model a person named, or the default; with neither, the model the last round of this work ran on.
+    async fn model_or_the_last(&self, work: &Work, named: bool) -> Result<String> {
+        let none = match self.model() {
+            Ok(model) => return Ok(model),
+            Err(error) => error,
+        };
+        if named {
+            return Err(none);
+        }
+        for run in work.rounds.iter().rev().filter_map(|r| r.execution) {
+            let Ok(last) = self.engine.get(&self.tenant, run).await else { continue };
+            if self.resolver.candidates(&last.request.model).is_ok_and(|c| !c.is_empty()) {
+                return Ok(last.request.model);
+            }
+        }
+        Err(none)
     }
 
     /// The run that does a round. The caller creates and starts it.
@@ -1069,7 +1088,7 @@ impl WorkService {
         if let Some(structure) = &work.structure {
             metadata.insert(ranzip_core::delegation::meta::STRUCTURE.to_string(), structure.encode_lines());
         }
-        let (model, chosen) = self.round_model(number, left.cost_micros).await?;
+        let (model, chosen) = self.round_model(work, number, left.cost_micros).await?;
         metadata.extend(chosen);
         let workspace = self.workspace_dir(work);
         std::fs::create_dir_all(&workspace)
@@ -1114,6 +1133,14 @@ impl WorkService {
     /// Start the next round, only from one of these states. It is refused when the envelope is spent, a question is open or a round is
     /// running.
     async fn begin(&self, id: WorkId, from: &[WorkStatus]) -> Result<Work> {
+        // A round with no model would be spent doing nothing, so that is looked at before one is opened.
+        let before = self.get(id).await?;
+        if from.contains(&before.status) && before.running_round().is_none() && before.open_decisions().is_empty() {
+            let number = before.rounds.len() as u32 + 1;
+            if let Err(why) = self.round_model(&before, number, before.remaining().cost_micros).await {
+                return self.hold_for_a_model(id, &why).await;
+            }
+        }
         let now = self.now();
         let (work, number) = self.update(id, |w| w.begin_round_from(from, now)).await?;
         self.note(id, WorkEventKind::RoundStarted, &format!("Round {number} started.")).await;
@@ -1121,6 +1148,27 @@ impl WorkService {
         Box::pin(self.sync_board(id)).await;
         Box::pin(self.launch(&work, number)).await;
         self.get(id).await
+    }
+
+    /// Keep the work where it is, with why no round was started. One that was running waits for a person.
+    async fn hold_for_a_model(&self, id: WorkId, why: &Error) -> Result<Work> {
+        let why = format!(
+            "No round was started, and none was spent. {why} Name a model (`--model` on the command line) or set a default, then continue."
+        );
+        let now = self.now();
+        let note = why.clone();
+        let (work, ()) = self
+            .update(id, |w| {
+                if w.status == WorkStatus::Running {
+                    return w.become_(WorkStatus::WaitingYou, Some(note.clone()), now);
+                }
+                w.note = Some(note.clone());
+                w.updated_at = now;
+                Ok(())
+            })
+            .await?;
+        self.note(id, WorkEventKind::Note, &why).await;
+        Ok(work)
     }
 
     /// Make and start the run of a round. When that cannot be done the round fails, and a person is told why, so nothing is left
@@ -1973,7 +2021,7 @@ impl WorkService {
     pub async fn resume(&self, id: WorkId) -> Result<Work> {
         self.note(id, WorkEventKind::Resumed, "Continued by a person.").await;
         use WorkStatus::*;
-        self.begin(id, &[Paused, Stopped, Done, Failed, WaitingYou]).await
+        self.begin(id, &[Planned, Paused, Stopped, Done, Failed, WaitingYou]).await
     }
 
     /// A person answers a question the work asked. When it was the last one open, the next round starts with the answer.
