@@ -57,8 +57,9 @@ Change it with `ranzip work mode <ID> manual|automatic|bypass`; you must be at a
 
 ## What it can and cannot do today
 
-- It builds a project that runs on the machine's own tools and a public package registry with no install scripts. It cannot open a network socket or a browser inside the work, so a test that needs one
-  cannot run there; check the interface yourself.
+- It builds a project that runs on the machine's own tools and a public package registry with no install scripts. On macOS a work can start the system on
+  one port of this machine and open it in a browser to prove its criteria ([verification](verification.md)); Linux and Windows cannot yet
+  ([#186](https://github.com/LuisPeixoto/ranzip/issues/186)), so there a test that needs a socket or a browser cannot run inside the work.
 - Agents work in rounds of at most 200 model steps, and each delegated task has a share of steps, tool calls and money. A task that is too large ends on a limit; tell the coordinator (a problem or
   an answer) to cut it smaller. A task that fails for want of capability is tried again on the next class, and one that a provider keeps limiting is tried on another model of its class, or a class above when the class has no other.
 - Lower agents use cheaper or free models. A free model is slower, may be limited and may be gone tomorrow; the run records which model answered each call.
@@ -67,5 +68,5 @@ Change it with `ranzip work mode <ID> manual|automatic|bypass`; you must be at a
 
 ## Gaps
 
-The list is in the [audit](audits/phase-22-supporthub.md#gaps-that-remain). The ones that matter most to a person using this: the Work screen does not show the permission mode or the problems; a work is not
-linked to a project's tasks; and agents with narrow read access fail when they list a folder.
+The list of the first real run is in its [audit](audits/phase-22-supporthub.md#gaps-that-remain); some of it was fixed since. What still matters most to a
+person using this: a work with no plan is not linked to a project's tasks, and agents with narrow read access fail when they list a folder.
