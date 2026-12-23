@@ -113,6 +113,8 @@ Whatever the limit, one model call ends after 600 000 ms in all (the longest the
 - `pause` takes effect at the next step boundary. A paused execution keeps its checkpoint. `resume` queues it again.
 - Pausing an execution that is waiting for approval is refused: it is already suspended.
 - Closing the program (`shutdown`) is **not** a cancel: work stays where it was and `recover` continues it.
+- A call that was running, to a tool that is not safe to repeat, waits for a person when the run is taken up. In a `contained` work, a call
+  that acts only inside the copy and the sandbox instead goes back to the agent as failed, saying it is not known whether it finished.
 
 ## Structured answers
 

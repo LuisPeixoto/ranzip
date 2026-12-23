@@ -136,6 +136,11 @@ within the policy and any cap. Models for the agents' own tasks are chosen the s
 also after you closed the app. *Widen the envelope* shows each limit before and after and counts from the next round; a limit cannot go below what was used. *Delete the copy* removes the
 copy and what builds made there and keeps the record.
 
+**A program that ends in the middle of a round.** The round is not lost. The app takes it up when it opens, and on the command line
+`ranzip work continue <ID> --wait` or `ranzip serve` does. The commands that start a round (`answer`, `start`, `revise`, `extend`) do not wait
+for it, and say so. In a `contained` work, a command or edit that was running when the program stopped is not asked about: the agent is told
+it is not known whether it finished, and decides. What reaches outside the computer is always asked.
+
 ## Lessons
 
 A round may propose a **lesson** (a command that works, a decision). It waits in **Memory** for your say and is used nowhere until you approve it; approved lessons are offered to later work on the
