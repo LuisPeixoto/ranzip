@@ -5,6 +5,38 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Phase 27: ready for the real test.
+
+For an upgrade: the database is copied before a migration changes it.
+
+### Added
+
+- **A copy of the database before it is upgraded** ([#147](https://github.com/LuisPeixoto/ranzip/issues/147)), with the way back in
+  [persistence](docs/persistence.md) ([ADR-0115](docs/adr/0115-a-copy-before-an-upgrade.md)). The two newest copies are kept; see and delete them in **Settings › Your data** or on the command line. A
+  copy still holds what you delete later.
+- **Leave a reported problem as it is** from the review in the app, with a reason ([#189](https://github.com/LuisPeixoto/ranzip/issues/189)). The team
+  cannot reopen or rewrite what a person decided.
+- An end-to-end scenario takes a piece of work from the request to the delivery with a scripted model
+  ([#175](https://github.com/LuisPeixoto/ranzip/issues/175)), and `docs/evidence/` holds the rules and the script of the real-world phases.
+
+### Fixed
+
+- **Test data is not delivered** ([#193](https://github.com/LuisPeixoto/ranzip/issues/193), [ADR-0114](docs/adr/0114-what-a-work-hands-over.md)). The running
+  system and the page proofs use a throwaway copy, files that hold accounts, sessions or databases are held back until a person accepts them, and the delivered
+  branch is rewritten by the platform, one commit per round, without the files that are not in its final version. An old version of a **code** file
+  with an account written by hand stays in the history.
+- **An agent that repeats a call with the same result** is warned and then the round ends with the reason ([runtime](docs/runtime.md)).
+  Running the tests again after an edit does not count.
+- **A model at its provider's limit is routed around** ([#187](https://github.com/LuisPeixoto/ranzip/issues/187)): it rests, longer each time, and a task tries
+  another model of the same class before a higher one.
+- **A round cut short is taken up** ([#177](https://github.com/LuisPeixoto/ranzip/issues/177)); in a contained work a command interrupted inside the copy no longer
+  asks a person, and the commands that start a round say how it goes on.
+- **No round is spent without a model** ([#190](https://github.com/LuisPeixoto/ranzip/issues/190)): the last round's model is used, or nothing starts and the reason
+  is shown.
+- The delivery names the branch, not its commit.
+- The Work screen counts the rounds of the build against the build's limits (the suggested wider limit was refused), offers **Deliver** and
+  **Continue** only when they can work, and gives confirmations and problems room to be read.
+
 ### Changed
 
 - **Roadmap.** Six phases of real-world testing and stabilisation (27 to 32), up to a 1.0 release candidate, come before the Command Center and the Marketplace,

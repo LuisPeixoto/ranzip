@@ -436,7 +436,15 @@ fn organisation_section(work: &Work, structure: &ranzip_core::Structure) -> Stri
 pub fn prompt(work: &Work, number: u32, lessons: &[String], builders: &BTreeMap<String, TaskSize>) -> String {
     let left = work.remaining();
     let mut out = String::new();
-    out.push_str(&format!("Round {number} of at most {}.\n\n", work.envelope.max_rounds));
+    // After Start the rounds of the design do not count against the build's limit, and the coordinator must not think it is past it.
+    match work.design_rounds {
+        0 => out.push_str(&format!("Round {number} of at most {}.\n\n", work.envelope.max_rounds)),
+        design => out.push_str(&format!(
+            "Round {number}. The first {design} designed the system, so this is round {} of at most {} of the build.\n\n",
+            number.saturating_sub(design),
+            work.envelope.max_rounds
+        )),
+    }
     out.push_str(&format!("GOAL\n{}\n\n", work.goal));
     if !work.criteria.is_empty() {
         out.push_str("HOW TO TELL IT WAS MET\n");
@@ -727,6 +735,14 @@ mod tests {
         w.envelope.outbox.clear();
         let old = prompt(&w, 1, &[], &BTreeMap::new());
         assert!(old.contains("none (every command asks the person)") && !old.contains("OUTBOX"), "{old}");
+    }
+
+    #[test]
+    fn after_start_the_round_is_counted_as_the_build_counts_it() {
+        let mut w = work(&["read:*"], &[]);
+        w.design_rounds = 5;
+        let record = prompt(&w, 6, &[], &BTreeMap::new());
+        assert!(record.contains("this is round 1 of at most 5 of the build."), "{record}");
     }
 
     #[test]

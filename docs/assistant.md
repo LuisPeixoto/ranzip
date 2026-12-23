@@ -142,8 +142,7 @@ These five are run, scripted, in the tests ([testing](testing.md#the-assistant))
 - A plan has at most 60 steps; its text is limited (title 120 characters, summary 2,000, a step's reason 300) and so is its size
   (64 KB for a step, 512 KB for the plan). Ranzip keeps up to 2,000 plans: past that, the oldest plan that is over is dropped to make room, and with 2,000 still open a new one is refused.
 - A conversation has one open plan at a time.
-- Conversations cannot yet be renamed or deleted ([#163](https://github.com/LuisPeixoto/ranzip/issues/163)); a run of the five examples with a
-  real model is tracked in [#161](https://github.com/LuisPeixoto/ranzip/issues/161).
+- A run of the five examples with a real model is tracked in [#161](https://github.com/LuisPeixoto/ranzip/issues/161).
 - It reads everything in Ranzip that you can read, including the instructions of agents. Over MCP, think before turning it on
   ([MCP](mcp.md)).
 
