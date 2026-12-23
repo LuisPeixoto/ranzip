@@ -116,6 +116,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             let hash = question.hash.clone();
             let work = app.work.answer(args.id, args.question, &hash, &args.text, &decider(), false).await?;
             say(printer, &work, "Answered.");
+            carry_on(&work);
             app.shutdown().await;
             Ok(Exit::Done)
         }
@@ -153,6 +154,7 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             }
             let work = app.work.start_build(args.id, &args.hash, &decider(), false).await?;
             say(printer, &work, "The build started.");
+            carry_on(&work);
             app.shutdown().await;
             Ok(Exit::Done)
         }
@@ -175,7 +177,8 @@ pub async fn work(home: &Path, tenant: TenantId, printer: Printer, command: Work
             } else {
                 app.work.revise(args.id, &args.text, &decider()).await?
             };
-            say(printer, &work, "Asked. A round changes the documents; `ranzip serve` keeps it moving.");
+            say(printer, &work, "Asked. A round changes the documents.");
+            carry_on(&work);
             app.shutdown().await;
             Ok(Exit::Done)
         }
@@ -331,6 +334,16 @@ fn say(printer: Printer, work: &Work, sentence: &str) {
     }
 }
 
+/// A command that starts a round ends before the round does: say how it is carried on.
+fn carry_on(work: &Work) {
+    if work.status == WorkStatus::Running {
+        eprintln!(
+            "This command does not wait. `ranzip work continue {} --wait` or `ranzip serve` carries the round to its end.",
+            work.id
+        );
+    }
+}
+
 async fn list(home: &Path, tenant: &TenantId, printer: Printer, args: WorkListArgs) -> Result<Exit, CliError> {
     use WorkStatus::*;
     let app = open_engine(home, tenant, &ModelArgs::default_demo())?;
@@ -387,6 +400,7 @@ async fn extend(home: &Path, tenant: TenantId, printer: Printer, args: WorkExten
         app.shutdown().await;
         return Ok(exit);
     }
+    carry_on(&work);
     app.shutdown().await;
     Ok(Exit::Done)
 }

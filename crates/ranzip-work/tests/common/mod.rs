@@ -149,7 +149,6 @@ const CREW: [(&str, &str); 2] = [("coder", "Writes the code."), ("reviewer", "Re
 
 async fn world_in_with(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> World {
     let base = std::fs::canonicalize(dir.path()).unwrap();
-    let home = base.join("home");
     let original = base.join("project");
     std::fs::create_dir_all(original.join("src")).unwrap();
     git(&original, &["init", "--quiet", "--initial-branch=main"]);
@@ -159,7 +158,23 @@ async fn world_in_with(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> 
     std::fs::write(original.join("src/lib.rs"), "pub fn one() -> u32 { 1 }\n").unwrap();
     git(&original, &["add", "."]);
     git(&original, &["commit", "--quiet", "-m", "Start"]);
+    wired(dir, turns, crew).await
+}
 
+/// The program started again on the same folder, after the one before stopped without tidying up.
+#[allow(dead_code)]
+pub async fn restarted(before: World, turns: Vec<Turn>) -> World {
+    let World { _dir, engine, .. } = before;
+    engine.abort();
+    drop(engine);
+    wired(_dir, turns, false).await
+}
+
+/// The services over the folder `dir`, which already holds the project.
+async fn wired(dir: tempfile::TempDir, turns: Vec<Turn>, crew: bool) -> World {
+    let base = std::fs::canonicalize(dir.path()).unwrap();
+    let home = base.join("home");
+    let original = base.join("project");
     let tenant = TenantId::local();
     let secrets: Arc<dyn SecretStore> = Arc::new(Secrets::new());
     let registry = Arc::new(InMemoryToolRegistry::new());

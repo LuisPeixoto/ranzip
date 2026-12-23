@@ -361,3 +361,42 @@ fn a_new_system_in_its_requirements_shows_its_stage_and_only_a_person_at_a_termi
     let value: Value = serde_json::from_str(text(&z.run(&["--json", "work", "show", &id]).stdout).trim()).unwrap();
     assert_eq!(value["stage"], "requirements", "nothing started");
 }
+
+/// #177: a command that starts a round leaves it in its checkpoint and ends, and says how it goes on; a program killed while it follows
+/// the round leaves it where the next one takes it up.
+#[cfg(unix)]
+#[test]
+fn a_round_left_by_one_program_or_cut_by_a_kill_is_carried_to_its_end_by_the_next() {
+    let z = Ranzip::new();
+    let (id, _) = z.seed();
+    let id = id.to_string();
+    let script = z.dir.path().join("script.json");
+    let turns = r#"[{"delay": {"ms": 4000, "then": {"say": "Settled on 10."}}}, {"say": "Nothing left."}, {"say": "Nothing left."}]"#;
+    std::fs::write(&script, turns).unwrap();
+    let model = format!("script:{}", script.display());
+
+    let answered = z.start(&["work", "answer", &id, "1", "10", "--model", &model], "y\n", true);
+    assert_eq!(code(&answered), 0, "{}", said(&answered));
+    assert!(text(&answered.stderr).contains(&format!("ranzip work continue {id} --wait")), "{}", said(&answered));
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ranzip"))
+        .arg("--home")
+        .arg(z.home())
+        .args(["work", "continue", &id, "--wait", "--model", &model])
+        .env_remove("RANZIP_HOME")
+        .env("RANZIP_SECRETS", "env")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start ranzip");
+    std::thread::sleep(Duration::from_millis(2500));
+    child.kill().expect("SIGKILL");
+    assert!(!child.wait().unwrap().success(), "it was killed, not finished");
+
+    let finished = z.run(&["work", "continue", &id, "--wait", "--model", &model]);
+    let shown = z.run(&["--json", "work", "show", &id]);
+    let value: Value = serde_json::from_str(text(&shown.stdout).trim()).unwrap();
+    assert_eq!(value["rounds"][1]["state"], "done", "{} {value}", said(&finished));
+    assert_eq!(value["rounds"][1]["summary"], "Settled on 10.");
+}

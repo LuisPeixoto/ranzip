@@ -8,7 +8,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
-use ranzip_core::{HeldWhy, RoundState, WorkStatus};
+use ranzip_core::{ExecutionEngine, HeldWhy, RoundState, WorkStatus};
 use ranzip_sim::Turn;
 use serde_json::json;
 
@@ -206,4 +206,39 @@ async fn a_work_that_holds_test_accounts_is_neither_handed_over_nor_delivered_un
     w.service.answer(work.id, decision, &hash, "yes", "Luis", false).await.unwrap();
     let work = until(&w.service, work.id, |x| x.status == WorkStatus::Done).await;
     w.service.deliver_branch(work.id).await.unwrap();
+}
+
+/// #177: the program stops while a command of a contained round is running. The next one takes the round up, puts no question to
+/// anybody, tells the agent the command was cut short, and the work is finished.
+#[cfg(not(windows))]
+#[tokio::test]
+async fn a_contained_round_cut_short_in_a_command_is_taken_up_and_finished_without_asking() {
+    let w = world(vec![Turn::call("exec.run", json!({"program": "sleep", "args": ["30"]}))]).await;
+    let mut asked = request(&w);
+    asked.envelope.permissions = ranzip_core::PermissionMode::Contained;
+    let work = w.service.create(asked).await.unwrap();
+    w.service.start_round(work.id).await.unwrap();
+    let running = until(&w.service, work.id, |x| x.running_round().is_some_and(|r| r.execution.is_some())).await;
+    let run = running.running_round().unwrap().execution.unwrap();
+    let started = std::time::Instant::now();
+    while w.engine.get(&ranzip_core::TenantId::local(), run).await.unwrap().state
+        != ranzip_core::ExecutionState::WaitingForTool
+    {
+        assert!(started.elapsed() < std::time::Duration::from_secs(20), "the command never started");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+
+    // The new program reads the rest of what the model would have said.
+    let mut rest = the_round_that_works();
+    // The command that was cut took a call of its own, so the proof is the fourth.
+    rest[3] =
+        Turn::call("work.deliver", json!({"summary": "Added src/two.rs and ran the check.", "evidence": ["call_4_0"]}));
+    let w = restarted(w, rest).await;
+    w.engine.recover().await.unwrap();
+    let done = until(&w.service, work.id, |x| x.status != WorkStatus::Running).await;
+    assert_eq!(done.status, WorkStatus::Done, "{done:#?}");
+    assert!(w.service.approvals_for_person(work.id).await.unwrap().is_empty());
+    assert_eq!(done.rounds.len(), 1, "the round went on: it was not started over");
+    let told = w.model.requests().remove(0);
+    assert!(told.messages.iter().any(|m| m.content.contains("not known whether it finished")));
 }
