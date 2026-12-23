@@ -125,8 +125,8 @@ fn write_copy(conn: &Connection, database: &Path, part: &Path) -> Result<(), Str
     if schema >= LATEST {
         return std::fs::remove_file(part).map_err(|e| e.to_string());
     }
-    // Made to last before the database changes.
-    std::fs::File::open(part).and_then(|f| f.sync_all()).map_err(|e| e.to_string())?;
+    // Made to last before the database changes. Opened for writing: Windows refuses to flush a file opened only to be read.
+    std::fs::OpenOptions::new().write(true).open(part).and_then(|f| f.sync_all()).map_err(|e| e.to_string())?;
     std::fs::rename(part, beside(database, &format!(".schema-{schema}.bak"))).map_err(|e| e.to_string())
 }
 
