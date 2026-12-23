@@ -270,6 +270,7 @@ pub fn run() {
             work_commands::work_run_proofs,
             work_commands::work_accept_criterion,
             work_commands::work_accept_file,
+            work_commands::work_set_problem_aside,
             work_commands::work_proof_picture,
             work_commands::work_deliver,
             work_commands::work_outbox,

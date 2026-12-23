@@ -80,6 +80,7 @@ export const zhCNBackend = {
   "said.aPathHoldsNoSpaces_2a24fb": "路径不能包含空格、反斜杠或控制字符；请用百分号编码来写。",
   "said.aPersonHasToApprove_330034": "必须由人批准技能 {name} 的软件包，它的脚本才能使用它们（在“智能体”的“技能”中批准，或运行 `ranzip skill approve {name}`）。",
   "said.aPersonMustConfirmThat_8cf0f7": "必须由人确认这些步骤可以不先询问就运行：{a1}。",
+  "said.aPersonLeftThisProblem_cf79dc": "有人决定保留此问题的现状。团队不会重新打开它，也不会更改该决定。",
   "said.aPersonReportedThisProblem_62e9a2": "这个问题是由某人报告的：要么修复并证明，要么由此人决定保持原样。团队不能搁置它，也不能降低其严重程度。",
   "said.aPictureInAFile_fe879d": "文件中的图片写作 `data:image/png;base64,…`，jpeg 或 webp 同理。",
   "said.aPictureIsAtMost_eb48a3": "图片最大为 {a1} KB。",

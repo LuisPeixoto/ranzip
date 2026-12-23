@@ -443,6 +443,20 @@ pub struct Problem {
     /// less serious.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub outside: bool,
+    /// The person who left it as it is, and why. Only [`Work::set_problem_aside`] writes it, so no agent's words stand for a person's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub set_aside: Option<SetAside>,
+}
+
+/// A person's decision to leave a problem as it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetAside {
+    /// Who decided: a person, never an agent.
+    pub by: String,
+    /// The reason they gave.
+    pub reason: String,
+    /// When.
+    pub at: Timestamp,
 }
 
 /// What is said when a problem is recorded.
@@ -1197,6 +1211,7 @@ impl Work {
             fixed_at: None,
             retest: None,
             outside: false,
+            set_aside: None,
         });
         self.updated_at = now;
         Ok(id)
@@ -1223,6 +1238,7 @@ impl Work {
         };
         problem.status = ProblemStatus::WontFix;
         problem.cause = Some(format!("Set aside by {by}: {reason}"));
+        problem.set_aside = Some(SetAside { by, reason, at: now });
         self.updated_at = now;
         Ok(())
     }
@@ -1234,6 +1250,11 @@ impl Work {
             return invalid(format!("There is no problem {} in this work.", change.id));
         };
         let mut next = self.problems[at].clone();
+        if next.set_aside.is_some() {
+            return invalid(
+                "A person left this problem as it is. The team does not reopen it or change what was decided.",
+            );
+        }
         if next.outside {
             let smaller = change.severity.is_some_and(|s| {
                 !matches!(s, Severity::Critical | Severity::High)
@@ -2748,6 +2769,12 @@ mod tests {
         w.set_problem_aside(id, "Fine for now", "Luis", now).unwrap();
         assert!(w.problems_in_the_way().is_empty());
         assert!(w.set_problem_aside(99, "Fine", "Luis", now).is_err());
+        // What a person decided stays decided: the team does not reopen it, and does not rewrite who left it or why.
+        let reopen = ProblemChange { id, status: Some(ProblemStatus::Open), ..Default::default() };
+        assert!(w.change_problem(reopen, now).is_err());
+        let rewrite = ProblemChange { id, cause: Some("Set aside by you: ship it".into()), ..Default::default() };
+        assert!(w.change_problem(rewrite, now).is_err());
+        assert!(w.problems[0].cause.as_deref().is_some_and(|c| c.contains("Fine for now")));
         // What the team found itself it may still leave as it is, and an older record reads as not from outside.
         let own = w
             .record_problem(1, NewProblem { text: "x".into(), severity: Severity::High, ..Default::default() }, now)

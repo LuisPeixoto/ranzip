@@ -80,6 +80,7 @@ export const esBackend = {
   "said.aPathHoldsNoSpaces_2a24fb": "Una ruta no puede tener espacios, barras invertidas ni caracteres de control; escríbelos codificados con porcentaje.",
   "said.aPersonHasToApprove_330034": "Una persona tiene que aprobar los paquetes de la habilidad {name} antes de que sus scripts puedan usarlos (Agentes, Habilidades, o `ranzip skill approve {name}`).",
   "said.aPersonMustConfirmThat_8cf0f7": "Una persona debe confirmar que estos pasos se ejecutan sin preguntar antes: {a1}.",
+  "said.aPersonLeftThisProblem_cf79dc": "Una persona dejó este problema como está. El equipo no lo reabre ni cambia lo que se decidió.",
   "said.aPersonReportedThisProblem_62e9a2": "Una persona informó este problema: se corrige y se prueba, o la persona lo deja como está. El equipo no lo descarta ni lo considera menos grave.",
   "said.aPictureInAFile_fe879d": "Una imagen en un archivo es `data:image/png;base64,…`, o lo mismo para jpeg o webp.",
   "said.aPictureIsAtMost_eb48a3": "Una imagen puede pesar como máximo {a1} KB.",

@@ -80,6 +80,7 @@ export const ptBRBackend = {
   "said.aPathHoldsNoSpaces_2a24fb": "Um caminho não contém espaços, barras invertidas nem caracteres de controle; escreva-os codificados com porcentagem.",
   "said.aPersonHasToApprove_330034": "Uma pessoa precisa aprovar os pacotes da habilidade {name} antes que os scripts dela possam usá-los (Agentes, Habilidades, ou `ranzip skill approve {name}`).",
   "said.aPersonMustConfirmThat_8cf0f7": "Uma pessoa precisa confirmar que estes passos são executados sem perguntar antes: {a1}.",
+  "said.aPersonLeftThisProblem_cf79dc": "Uma pessoa deixou este problema como está. A equipe não o reabre nem muda o que foi decidido.",
   "said.aPersonReportedThisProblem_62e9a2": "Uma pessoa relatou este problema: ele é corrigido e provado, ou a pessoa o deixa como está. A equipe não o descarta nem o trata como menos grave.",
   "said.aPictureInAFile_fe879d": "Uma imagem em um arquivo é `data:image/png;base64,…`, ou o equivalente para jpeg ou webp.",
   "said.aPictureIsAtMost_eb48a3": "Uma imagem tem no máximo {a1} KB.",

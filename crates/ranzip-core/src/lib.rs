@@ -185,8 +185,8 @@ pub use tool::{
 };
 pub use work::{
     Activity, ActivityStatus, Decision, Evidence, Extension, Judgement, NewProblem, NewWork, Problem, ProblemChange,
-    ProblemStatus, Remaining, Round, RoundOutcome, RoundState, Severity, Spent, Verdict, Work, WorkDeliverable,
-    WorkEvent, WorkEventKind, WorkFilter, WorkKind, WorkStatus, WorkStore, Workspace,
+    ProblemStatus, Remaining, Round, RoundOutcome, RoundState, SetAside, Severity, Spent, Verdict, Work,
+    WorkDeliverable, WorkEvent, WorkEventKind, WorkFilter, WorkKind, WorkStatus, WorkStore, Workspace,
 };
 pub use workflow::{
     Ask, BudgetPeriod, CodeHost, Confirm, Confirmation, Day, Edge, EventOn, Fired, MAX_ACTIVE_STEPS, MAX_CHAIN,
