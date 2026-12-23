@@ -417,8 +417,10 @@ struct Failing(&'static str);
 impl ModelAllocator for Failing {
     async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice> {
         let (selector, class) = match request.at_least {
-            None | Some(ModelClass::Economy) => (self.0, ModelClass::Economy),
-            Some(ModelClass::Standard) => ("mid/y", ModelClass::Standard),
+            None | Some(ModelClass::Economy) if !request.avoid.iter().any(|a| a == self.0) => {
+                (self.0, ModelClass::Economy)
+            }
+            None | Some(ModelClass::Economy | ModelClass::Standard) => ("mid/y", ModelClass::Standard),
             Some(ModelClass::Advanced) => ("big/z", ModelClass::Advanced),
         };
         Some(Choice { selector: selector.into(), class, reasons: vec![Why::WorkerClass], allocated: true })
@@ -456,6 +458,52 @@ async fn a_task_whose_model_is_gone_or_stays_rate_limited_moves_to_the_next_clas
     assert_eq!(kids.len(), 1, "a wrong key is not a reason to change the model");
     assert!(!kids[0].failure.as_ref().unwrap().unavailable);
     assert_eq!(kids[0].state, S::Failed);
+}
+
+/// Several models a class: the first of the class asked for that is not to be avoided.
+struct Shelf(Vec<(ModelClass, &'static str)>);
+
+#[async_trait]
+impl ModelAllocator for Shelf {
+    async fn allocate(&self, request: &AllocationRequest<'_>) -> Option<Choice> {
+        let floor = request.at_least.unwrap_or(ModelClass::Economy);
+        let (class, selector) =
+            self.0.iter().find(|(class, name)| *class >= floor && !request.avoid.iter().any(|a| a == name))?;
+        Some(Choice { selector: (*selector).into(), class: *class, reasons: vec![Why::WorkerClass], allocated: true })
+    }
+
+    async fn policy(&self, _tenant: &TenantId) -> Option<AllocationPolicy> {
+        Some(AllocationPolicy { max_escalations: 3, ..AllocationPolicy::default() })
+    }
+}
+
+#[tokio::test]
+async fn a_model_that_cannot_be_reached_is_replaced_by_another_of_its_class_first() {
+    use ModelClass::{Advanced, Standard};
+    const ANY: &[&str] = &["demo", "gone/*", "limited/*", "mid/*", "big/*"];
+    // At the top class there is nothing stronger, and another model of the same class does the task.
+    for weak in ["gone/x", "limited/x"] {
+        let w = world(ANY, 50_000).await;
+        w.planner.set_allocator(Some(Arc::new(Shelf(vec![(Advanced, weak), (Advanced, "big/z")]))));
+        let done = w.run("LEAD find it").await;
+        let kids = w.children(done.id).await;
+        assert_eq!(kids.len(), 2, "{weak}");
+        assert_eq!(kids[1].request.model, "big/z", "{weak}");
+        assert_eq!(kids[1].state, S::Completed, "{weak}");
+        assert!(kids[1].request.metadata["alloc.reasons"].contains("unavailable_before"), "{weak}");
+    }
+    // With none other in the class, the class above is used, and a model that failed is not asked again.
+    let w = world(ANY, 50_000).await;
+    let shelf = vec![(Standard, "gone/x"), (Advanced, "limited/y"), (Advanced, "big/z")];
+    w.planner.set_allocator(Some(Arc::new(Shelf(shelf))));
+    let done = w.run("LEAD find it").await;
+    let models: Vec<String> = w.children(done.id).await.into_iter().map(|k| k.request.model).collect();
+    assert_eq!(models, ["gone/x", "limited/y", "big/z"]);
+    // With nothing left to ask, the task stays failed.
+    let w = world(ANY, 50_000).await;
+    w.planner.set_allocator(Some(Arc::new(Shelf(vec![(Advanced, "limited/x")]))));
+    let done = w.run("LEAD find it").await;
+    assert_eq!(w.children(done.id).await.len(), 1);
 }
 
 #[tokio::test]

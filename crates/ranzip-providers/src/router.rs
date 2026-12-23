@@ -84,6 +84,19 @@ struct Table {
     default_selector: RwLock<Option<String>>,
 }
 
+/// Why a model is not asked first for a while.
+#[derive(Clone, Copy, Debug)]
+struct Rest {
+    until: Timestamp,
+    /// How many times in a row it was limited: each one doubles the rest, and an answer starts over.
+    limited: u32,
+}
+
+/// The rest after the first rate limit, when the provider asks for no more.
+const LIMIT_REST_MS: u64 = 15_000;
+/// The longest a model rests for being limited again and again. A provider that asks for longer is obeyed.
+const LONGEST_REST_MS: u64 = 30 * 60 * 1_000;
+
 /// The routing table and the gateways behind it.
 pub struct Router {
     accounts: Option<Arc<dyn AccountLabels>>,
@@ -91,7 +104,7 @@ pub struct Router {
     /// What discovery found, kept so a table that replaces this one knows it too.
     discovered: Mutex<BTreeMap<(String, String), ModelInfo>>,
     local_only: bool,
-    cooldowns: Mutex<HashMap<(String, String), Timestamp>>,
+    cooldowns: Mutex<HashMap<(String, String), Rest>>,
     clock: Arc<dyn Clock>,
 }
 
@@ -265,6 +278,18 @@ impl Router {
         }
         out.sort_by(|a, b| a.selector.cmp(&b.selector));
         out.dedup_by(|a, b| a.selector == b.selector);
+        // A model that is resting would fail the task it is given, so it is left out, unless that would leave nothing to try.
+        let now = self.clock.now();
+        let cooldowns = self.cooldowns.lock();
+        let resting = |m: &ranzip_core::ModelOption| {
+            m.selector
+                .split_once('/')
+                .and_then(|(p, id)| cooldowns.get(&(p.to_string(), id.to_string())))
+                .is_some_and(|rest| rest.until > now)
+        };
+        if out.iter().any(|m| !resting(m)) {
+            out.retain(|m| !resting(m));
+        }
         out
     }
 
@@ -473,20 +498,40 @@ impl Router {
         self.cooldowns
             .lock()
             .get(&(candidate.provider.clone(), candidate.model.clone()))
-            .is_some_and(|until| *until > now)
+            .is_some_and(|rest| rest.until > now)
+    }
+
+    /// It answered: what was counted against it is forgotten.
+    fn rested(&self, candidate: &Candidate) {
+        self.cooldowns.lock().remove(&(candidate.provider.clone(), candidate.model.clone()));
     }
 
     fn cool_down(&self, candidate: &Candidate, error: &ModelError) {
-        let wait_ms = match error {
+        let (asked_ms, limit) = match error {
             ModelError::Provider { kind: ModelErrorKind::RateLimited, retry_after_ms, .. } => {
-                retry_after_ms.unwrap_or(0).max(15_000)
+                (retry_after_ms.unwrap_or(0), true)
             }
-            ModelError::Provider { kind: ModelErrorKind::Unavailable, .. } | ModelError::Transient { .. } => 5_000,
-            ModelError::Provider { kind: ModelErrorKind::Auth, .. } => 10_000,
+            ModelError::Provider { kind: ModelErrorKind::Unavailable, .. } | ModelError::Transient { .. } => {
+                (5_000, false)
+            }
+            ModelError::Provider { kind: ModelErrorKind::Auth, .. } => (10_000, false),
             _ => return,
         };
-        let until = self.clock.now().plus_millis(wait_ms);
-        self.cooldowns.lock().insert((candidate.provider.clone(), candidate.model.clone()), until);
+        let now = self.clock.now();
+        let mut cooldowns = self.cooldowns.lock();
+        let rest = cooldowns
+            .entry((candidate.provider.clone(), candidate.model.clone()))
+            .or_insert(Rest { until: now, limited: 0 });
+        let mut wait_ms = asked_ms;
+        if limit {
+            // Calls that were already on their way when it was limited are the same limit, not one more.
+            if rest.until <= now || rest.limited == 0 {
+                rest.limited = rest.limited.saturating_add(1);
+            }
+            let grown = LIMIT_REST_MS.saturating_mul(1 << rest.limited.saturating_sub(1).min(20));
+            wait_ms = wait_ms.max(grown.min(LONGEST_REST_MS));
+        }
+        rest.until = rest.until.max(now.plus_millis(wait_ms));
     }
 }
 
@@ -589,6 +634,7 @@ impl ModelGateway for Router {
             table.address(&candidate, &mut attempt_request);
             match entry.gateway.generate_live(attempt_request, cancel.clone(), sink.clone()).await {
                 Ok(mut response) => {
+                    self.rested(&candidate);
                     attempts.push(RouteAttempt {
                         provider: candidate.provider.clone(),
                         model: candidate.model.clone(),

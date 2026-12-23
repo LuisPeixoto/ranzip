@@ -62,7 +62,8 @@ impl ModelAllocator for WorkforceAllocator {
         let has_reports = workers.iter().any(|w| w.reports_to.as_ref() == Some(request.agent));
         // The rank in this piece of work, when it has one, is the more specific.
         let rank = request.rank.or_else(|| worker.map(|w| w.effective_rank(has_reports))).unwrap_or(Rank::Specialist);
-        let models = self.catalog.usable_models(request.allowed);
+        let mut models = self.catalog.usable_models(request.allowed);
+        models.retain(|m| !request.avoid.contains(&m.selector));
         if models.is_empty() {
             return None;
         }

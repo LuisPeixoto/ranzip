@@ -91,14 +91,19 @@ own definition carries is removed when a run is prepared.
 
 ## Escalation
 
-When a delegated task fails in a way a stronger model can change, Ranzip tries it again once, on the next class. A stronger model can change:
+When a delegated task fails in a way a stronger model can change, Ranzip tries it again, at most as many times as the policy says: on the next class when a stronger model can change the failure, and first on another model of the same class when the model could not be reached. It does so after:
 
 - an answer that its check rejected too many times (`validation`);
 - a tool that failed in a way the model could not work around (`tool`);
 - running out of steps or of tool calls, or repeating the same call to no effect (`limit_exceeded` for iterations, tool calls or repetition);
 - a model that could not be reached: it does not exist any more (`not found`), or the provider kept failing or limiting it through every retry
-  (a rate limit, an overload). The next class holds other models, so the task is not lost to one model's outage. The new attempt is told the reason
-  like any other.
+  (a rate limit, an overload). Another model of the same class is tried, and one of a class above only when the class has no other, the top
+  class included. A model that could not be reached is not chosen for that task again, and the allocation reasons of the new attempt say
+  `unavailable_before`.
+
+A model at a provider's limit is also left out of allocation for other tasks while it rests, unless every model that could be chosen is
+resting. The rest is 15 seconds after the first limit and doubles each time it is limited again after resting, up to 30 minutes, or as long as
+the provider asks when that is longer. An answer starts the count over. The count is kept in memory, so it starts over when the program does.
 
 It **never** escalates for a refusal of the provider, a wrong key or an invalid request (another model would be refused the same), an internal error,
 a person refusing something, running out of cost, tokens or time, or a cancel. It escalates only a task whose model allocation chose. A model you named is left alone.

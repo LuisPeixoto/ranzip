@@ -61,6 +61,7 @@ impl AgentPlanner {
         share_micros: Option<u64>,
         key: &str,
         at_least: Option<ModelClass>,
+        avoid: &[String],
     ) -> Option<(String, std::collections::BTreeMap<String, String>)> {
         let allocator = self.allocator.read().clone()?;
         let above: Vec<String> =
@@ -91,9 +92,10 @@ impl AgentPlanner {
                 activity,
                 rank: member.map(|m| m.rank),
                 structure_class: member.and_then(|m| m.class),
+                avoid,
             })
             .await
-            .filter(|c| c.allocated)?;
+            .filter(|c| c.allocated && !avoid.contains(&c.selector))?;
         // Every model the name can fall back to must be one both lists allow.
         let candidates = self.resolver.candidates(&choice.selector).ok()?;
         if candidates.is_empty() || candidates.iter().any(|(p, n)| !model_allowed(&allowed, p.as_deref(), n)) {
@@ -367,7 +369,17 @@ impl DelegationPlanner for AgentPlanner {
         }
         let mut again = task.clone();
         again.task = retry_prompt(task, failed);
+        let mut avoid: Vec<String> = failed
+            .request
+            .metadata
+            .get(meta::AVOIDED)
+            .map(|list| list.split(',').map(str::to_string).collect())
+            .unwrap_or_default();
+        if failure.unavailable {
+            avoid.push(failed.request.model.clone());
+        }
         let retry = RetryOf {
+            avoid,
             at_least: to,
             from: failed.id.to_string(),
             tries: tries.saturating_add(1),
@@ -391,6 +403,8 @@ impl DelegationPlanner for AgentPlanner {
 
 /// A task that is tried again on a stronger class.
 struct RetryOf {
+    /// Models not to choose again.
+    avoid: Vec<String>,
     at_least: ModelClass,
     /// The attempt it takes over from.
     from: String,
@@ -543,12 +557,19 @@ impl AgentPlanner {
                     limits.max_cost_micros,
                     &own_key,
                     retry.as_ref().map(|r| r.at_least),
+                    retry.as_ref().map_or(&[][..], |r| &r.avoid),
                 )
                 .await;
             if let Some((_, extra)) = &chosen {
                 metadata.extend(extra.clone());
             }
             if let Some(retry) = &retry {
+                if !retry.avoid.is_empty() {
+                    metadata.insert(meta::AVOIDED.to_string(), retry.avoid.join(","));
+                    if let Some(reasons) = metadata.get_mut(meta::REASONS) {
+                        reasons.push_str(",unavailable_before");
+                    }
+                }
                 metadata.insert(meta::TRIES.to_string(), retry.tries.to_string());
                 metadata.insert(meta::ESCALATED_FROM.to_string(), retry.from.clone());
             }

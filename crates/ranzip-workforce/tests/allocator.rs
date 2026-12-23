@@ -104,6 +104,7 @@ impl Rig {
                 activity: None,
                 rank: None,
                 structure_class: None,
+                avoid: &[],
             })
             .await
     }
