@@ -40,6 +40,10 @@ export class Session {
     return this.call("GET", `/element/${id}/text`);
   }
 
+  async clear(id) {
+    await this.call("POST", `/element/${id}/clear`, {});
+  }
+
   async type(id, text) {
     await this.call("POST", `/element/${id}/value`, { text });
   }
