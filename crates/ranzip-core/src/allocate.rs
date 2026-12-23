@@ -494,12 +494,14 @@ impl StayReason {
 }
 
 /// Whether a failure is one that a more capable model can change: an answer that kept being rejected, a tool that kept failing, or
-/// running out of steps or tool calls. An outage, a refusal, an internal error, running out of money, tokens or time, and a person
+/// running out of steps or tool calls, or going round in circles. An outage, a refusal, an internal error, running out of money, tokens or time, and a person
 /// saying no are not.
 pub fn is_capability_failure(kind: FailureKind, limit: Option<LimitKind>) -> bool {
     match kind {
         FailureKind::Validation | FailureKind::Tool => true,
-        FailureKind::LimitExceeded => matches!(limit, Some(LimitKind::Iterations | LimitKind::ToolCalls)),
+        FailureKind::LimitExceeded => {
+            matches!(limit, Some(LimitKind::Iterations | LimitKind::ToolCalls | LimitKind::Repetition))
+        }
         FailureKind::Model | FailureKind::Rejected | FailureKind::Internal => false,
     }
 }
@@ -956,6 +958,7 @@ mod tests {
         assert_eq!(go(Tool, None), retry);
         assert_eq!(go(LimitExceeded, Some(LimitKind::Iterations)), retry);
         assert_eq!(go(LimitExceeded, Some(LimitKind::ToolCalls)), retry);
+        assert_eq!(go(LimitExceeded, Some(LimitKind::Repetition)), retry);
         for (kind, limit) in [
             (Model, None),
             (Rejected, None),

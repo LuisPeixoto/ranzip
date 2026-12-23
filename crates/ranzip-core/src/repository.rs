@@ -54,7 +54,7 @@ pub struct Checkpoint {
 }
 
 /// Where a tool call stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ToolCallStatus {
     /// The model asked; nothing decided yet.

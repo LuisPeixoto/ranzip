@@ -80,6 +80,15 @@ that names it.
 | `max_model_attempts` | 3 | Tries for one model call that fails with a temporary error |
 | `max_validation_retries` | 1 | Times a rejected final answer goes back to the model |
 
+### Repeating a call to no effect
+
+A run also stops when it keeps making a call that gets it nowhere: the same tool with the same arguments and the same result, or the same
+error. From the third time on, the model reads with the result that calling it again will not help; at the tenth, the run fails with the
+limit `repetition`. The count starts again when a call that may change something succeeds with a result not seen before, so running the
+tests again after an edit never counts, and going round two calls does. A tool that reaches something outside (most MCP tools, a command
+that is not confined, `app.start`) is only warned about, because asking a service until it is done is normal. A result that is different
+every time, such as one that carries a clock, is not recognised as the same. The limit cannot be borrowed and has no setting.
+
 A call that crosses a token or cost limit completes; the execution stops right after it.
 
 Whatever the limit, one model call ends after 600 000 ms in all (the longest the providers' HTTP clients wait). Progress is text reaching the live sink, so a response that is only a tool call, which streams no text, has the whole `model_timeout_ms` to arrive.

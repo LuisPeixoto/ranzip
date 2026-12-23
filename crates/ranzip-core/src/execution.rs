@@ -149,6 +149,8 @@ pub enum LimitKind {
     Cost,
     /// `max_active_ms`.
     ActiveTime,
+    /// The same call kept giving the same result (see [`crate::repetition`]).
+    Repetition,
 }
 
 /// What an execution has consumed.
