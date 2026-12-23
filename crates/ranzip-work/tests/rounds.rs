@@ -8,7 +8,9 @@ mod common;
 use std::path::Path;
 
 use common::*;
-use ranzip_core::{ExecutionEngine, HeldWhy, RoundState, WorkStatus};
+#[cfg(not(windows))]
+use ranzip_core::ExecutionEngine;
+use ranzip_core::{HeldWhy, RoundState, WorkStatus};
 use ranzip_sim::Turn;
 use serde_json::json;
 
