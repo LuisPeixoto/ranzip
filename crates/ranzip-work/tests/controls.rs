@@ -97,10 +97,10 @@ async fn a_round_that_cannot_start_asks_a_person_and_leaves_nothing_running() {
     // The model stops being usable after the work was made (a key was removed): the round asks a person and leaves nothing running.
     w.service.set_settings(WorkSettings { model: Some("refused-model".into()), max_iterations: 10 });
     let after = w.service.start_round(work.id).await.unwrap();
-    assert_eq!(after.status, WorkStatus::WaitingYou);
-    assert_eq!(after.rounds[0].state, RoundState::Failed);
-    assert!(after.rounds[0].failure.as_deref().unwrap().contains("refused-model"), "{:?}", after.rounds[0].failure);
-    assert!(after.running_round().is_none());
+    // No round is opened, so none is spent: the work stays as it was, with the reason.
+    assert_eq!(after.status, WorkStatus::Planned);
+    assert!(after.rounds.is_empty(), "{:?}", after.rounds);
+    assert!(after.note.as_deref().is_some_and(|n| n.contains("refused-model")), "{:?}", after.note);
 }
 
 #[tokio::test]

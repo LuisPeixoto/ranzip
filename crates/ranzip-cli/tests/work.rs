@@ -62,6 +62,7 @@ impl Ranzip {
             .env_remove("RANZIP_HOME")
             .env_remove("RANZIP_TEST_TERMINAL")
             .env("RANZIP_SECRETS", "env")
+            .env_remove("ANTHROPIC_API_KEY")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -399,4 +400,42 @@ fn a_round_left_by_one_program_or_cut_by_a_kill_is_carried_to_its_end_by_the_nex
     let value: Value = serde_json::from_str(text(&shown.stdout).trim()).unwrap();
     assert_eq!(value["rounds"][1]["state"], "done", "{} {value}", said(&finished));
     assert_eq!(value["rounds"][1]["summary"], "Settled on 10.");
+}
+
+/// #190: a command that would start a round with no model to use keeps what the person said, spends no round and says why. Once a
+/// round has run, its model is used again when none is named.
+#[test]
+fn without_a_model_no_round_is_spent_and_later_the_last_rounds_model_is_used() {
+    let z = Ranzip::new();
+    let (id, _) = z.seed();
+    let id = id.to_string();
+    let show = || -> Value {
+        let shown = z.run(&["--json", "work", "show", &id]);
+        serde_json::from_str(text(&shown.stdout).trim()).unwrap()
+    };
+
+    let answered = z.start(&["work", "answer", &id, "1", "10"], "y\n", true);
+    assert_eq!(code(&answered), 0, "{}", said(&answered));
+    let work = show();
+    assert_eq!(work["decisions"][0]["answer"], "10", "what was said is kept");
+    assert_eq!(work["rounds"].as_array().unwrap().len(), 1, "no round was spent: {work}");
+    assert_eq!(work["status"], "waiting_you");
+    assert!(
+        text(&answered.stderr).contains("No round was started") && text(&answered.stderr).contains("--model"),
+        "{}",
+        said(&answered)
+    );
+
+    let named = z.run(&["work", "continue", &id, "--model", "demo"]);
+    assert_eq!(code(&named), 0, "{}", said(&named));
+    assert_eq!(code(&z.run(&["work", "pause", &id])), 0);
+    let after = show();
+    let rounds = after["rounds"].as_array().unwrap().len();
+    assert!(rounds >= 2, "{} {after}", said(&named));
+
+    let unnamed = z.run(&["work", "continue", &id]);
+    let last = show();
+    let latest = last["rounds"].as_array().unwrap();
+    assert!(latest.len() > rounds, "{} {last}", said(&unnamed));
+    assert_eq!(latest[latest.len() - 1]["failure"], Value::Null, "{last}");
 }

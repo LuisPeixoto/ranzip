@@ -33,7 +33,7 @@
 
   const look = $derived(workLook(row.status));
   const bars = $derived(meters(row));
-  const actions = $derived(workActions(row.status));
+  const actions = $derived(workActions(row.status, row.open_questions));
   const asks = $derived(row.status === "waiting_you" && row.open_questions > 0);
   const take = $derived(row.status === "done" && row.handed_over);
 </script>

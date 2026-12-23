@@ -111,6 +111,10 @@ test("what a person can do follows the state, and a running one cannot have its 
   assert.equal(workActions("done").continue, true);
   assert.equal(workActions("done").pause, false);
   assert.equal(workActions("waiting_you").pause, false);
+  // Waiting with a question is answered, not continued; with none, the person can ask for the next round.
+  assert.equal(workActions("waiting_you", 1).continue, false);
+  assert.equal(workActions("waiting_you", 0).continue, true);
+  assert.equal(workActions("planned").continue, true);
   assert.equal(isOpen("waiting_you"), true);
   assert.equal(isOpen("done"), false);
 });

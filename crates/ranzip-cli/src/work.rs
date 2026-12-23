@@ -331,6 +331,9 @@ fn say(printer: Printer, work: &Work, sentence: &str) {
         println!("{}", json!({"work": work.id.to_string(), "status": work.status.as_str()}));
     } else {
         eprintln!("{sentence} “{}” is {}.", one_line(&work.title), work.status.as_str());
+        if let Some(note) = &work.note {
+            eprintln!("  {}", one_line(note));
+        }
     }
 }
 
