@@ -1679,6 +1679,8 @@ export interface WorkProblem {
   fix: string | null;
   fixed_at: number | null;
   retest: WorkEvidence | null;
+  /** The person who left it as it is, and why. Written by the platform only. */
+  set_aside?: { by: string; reason: string; at: number };
 }
 
 /** What the coordinator, or an agent above, decided about a call that needed a yes. `superior`: an agent above the one that asked
@@ -1846,6 +1848,7 @@ export const workRunProofs = (id: string) => invoke<ProofsView>("work_run_proofs
 /** Accept, by the person's name, a criterion no machine can prove. */
 export const workAcceptCriterion = (id: string, criterion: string) => invoke<ProofsView>("work_accept_criterion", { id, criterion });
 export const workAcceptFile = (id: string, path: string) => invoke<void>("work_accept_file", { id, path });
+export const workSetProblemAside = (id: string, problem: number, reason: string) => invoke<void>("work_set_problem_aside", { id, problem, reason });
 /** A picture a proof kept, as a `data:` address. */
 export const workProofPicture = (id: string, hash: string) => invoke<string>("work_proof_picture", { id, hash });
 /** Add the branch to the person's repository. Nothing is merged or pushed. Resolves with the branch's name. */

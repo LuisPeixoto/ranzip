@@ -80,6 +80,7 @@ export const backend = {
   "said.aPageIsAPath_e9fb6b": "A page is a path of the application, starting with / (for example /tickets).",
   "said.aPathHoldsNoSpaces_2a24fb": "A path holds no spaces, backslashes or control characters; write them percent-encoded.",
   "said.aPersonHasToApprove_330034": "A person has to approve the packages of the skill {name} before its scripts can use them (Agents, Skills, or `ranzip skill approve {name}`).",
+  "said.aPersonLeftThisProblem_cf79dc": "A person left this problem as it is. The team does not reopen it or change what was decided.",
   "said.aPersonMustConfirmThat_8cf0f7": "A person must confirm that these steps run without asking first: {a1}.",
   "said.aPersonReportedThisProblem_62e9a2": "A person reported this problem: it is fixed and proved, or the person leaves it as it is. The team does not set it aside or call it less serious.",
   "said.aPictureInAFile_fe879d": "A picture in a file is `data:image/png;base64,…`, or the same for jpeg or webp.",

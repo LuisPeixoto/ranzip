@@ -3,14 +3,15 @@
 
   import { ago } from "../../format.ts";
   import { fmt, t } from "../../i18n/index.ts";
-  import type { Work } from "../../api.ts";
+  import type { Work, WorkProblem } from "../../api.ts";
   import { work } from "../../stores/work.svelte.ts";
-  import { chosenItems, defaultSelection, finishPlan, hasWork, isDelivered, keepSelection, outboxGroups, problemStatusText, severityLook, sortedProblems, standingCount, superiorRows } from "../../review.ts";
+  import { chosenItems, defaultSelection, finishPlan, hasWork, isDelivered, keepSelection, outboxGroups, problemStatusText, severityLook, isStanding, sortedProblems, standingCount, superiorRows } from "../../review.ts";
   import { commandText, oneLine } from "../../work.ts";
   import { Badge, Button, Callout, Card, Icon, Spinner } from "../../ui/index.ts";
   import DeliverDialog from "./DeliverDialog.svelte";
   import OutboxList from "./OutboxList.svelte";
   import Proofs from "./Proofs.svelte";
+  import SetAsideDialog from "./SetAsideDialog.svelte";
   import UndoDeliveryDialog from "./UndoDeliveryDialog.svelte";
 
   /**
@@ -60,6 +61,8 @@
 
   let delivering = $state(false);
   let undoing = $state(false);
+  let settingAside = $state(false);
+  let leaving = $state<WorkProblem | null>(null);
 
   async function discard(entry: { id: string; preview: string }) {
     await work.discardItem(item.id, entry.id, t("review.outbox.discarded"));
@@ -145,9 +148,15 @@
                 <p class="mt-1 text-xs break-words text-muted">
                   {t("review.problems.foundIn", { round: p.round })}{#if p.owner} · {t("review.problems.owner", { agent: oneLine(p.owner) })}{/if}
                 </p>
-                {#if p.cause}<p class="mt-0.5 text-xs break-words text-muted">{t("review.problems.cause", { text: oneLine(p.cause) })}</p>{/if}
+                {#if p.set_aside}<p class="mt-0.5 text-xs break-words text-muted">{t("review.problems.setAsideBy", { who: p.set_aside.by === "desktop" ? t("review.problems.you") : oneLine(p.set_aside.by), reason: oneLine(p.set_aside.reason) })}</p>
+                {:else if p.cause}<p class="mt-0.5 text-xs break-words text-muted">{t("review.problems.cause", { text: oneLine(p.cause) })}</p>{/if}
                 {#if p.fix}<p class="mt-0.5 text-xs break-words text-muted">{t("review.problems.fix", { text: oneLine(p.fix) })}</p>{/if}
                 {#if p.retest}<p class="mono mt-0.5 text-xs break-all text-muted">{t("review.problems.retest", { command: commandText(p.retest.command), code: p.retest.exit_code })}</p>{/if}
+                {#if isStanding(p) && p.id > 0}
+                  <div class="mt-1.5 flex justify-end">
+                    <Button size="sm" variant="ghost" disabled={work.busy} onclick={() => ((leaving = p), (settingAside = true))}>{t("review.problems.leave")}</Button>
+                  </div>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -210,3 +219,4 @@
 
 <DeliverDialog bind:open={delivering} {item} items={work.outbox} {selected} />
 <UndoDeliveryDialog bind:open={undoing} {item} />
+{#if leaving}{#key leaving.id}<SetAsideDialog bind:open={settingAside} {item} problem={leaving} />{/key}{/if}

@@ -29,6 +29,7 @@ import {
   workRunProofs,
   workAcceptCriterion,
   workAcceptFile,
+  workSetProblemAside,
   workPause,
   workReplan,
   workReplanApprove,
@@ -226,6 +227,8 @@ class WorkStore {
   discard = (id: string, done: string) => this.#act(done, () => workDiscard(id));
   /** The person lets a file that was held back as test data be handed over. */
   acceptFile = (id: string, path: string, done: string) => this.#act(done, () => workAcceptFile(id, path));
+  /** The person leaves a problem as it is, saying why. */
+  setProblemAside = (id: string, problem: number, reason: string, done: string) => this.#act(done, () => workSetProblemAside(id, problem, reason));
   /** The answer to a question, with the fingerprint of the question that was shown. */
   answer = (id: string, question: number, hash: string, text: string, done: string) => this.#act(done, () => workAnswer(id, question, hash, text));
   extend = (id: string, envelope: Envelope, done: string) => this.#act(done, () => workExtend(id, envelope));
