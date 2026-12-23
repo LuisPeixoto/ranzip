@@ -1,8 +1,7 @@
 # Phase 27: ready for the real test
 
-**Status: not passed yet.** The problems of the phase are fixed, each with a test that failed before the fix. The exit criterion, the whole
-script with a simulated model using only the application, is not met: preparation fails and three steps were not rehearsed
-([Done when](#done-when)).
+**Status: released with part of the exit criterion not met.** The problems of the phase are fixed, each with a test that failed before the
+fix. Of the script, steps 10, 16 and 17 were not rehearsed with the simulated model ([Done when](#done-when)); Phase 28 runs them first.
 
 ## The problems
 
@@ -15,14 +14,16 @@ script with a simulated model using only the application, is not met: preparatio
 | A round cut short ([#177](https://github.com/LuisPeixoto/ranzip/issues/177)) | No test, and, found here, a contained work asked a person about a command cut short inside the copy | Taken up without asking, only there | `a_contained_round_cut_short_in_a_command_is_taken_up_and_finished_without_asking`, `outside_a_contained_work_a_call_cut_short_that_reaches_outside_still_asks` |
 | `work extend` with no model ([#190](https://github.com/LuisPeixoto/ranzip/issues/190)) | The round was counted before the model was looked for | The last round's model, or no round and the reason | `without_a_model_no_round_is_spent_and_later_the_last_rounds_model_is_used` |
 | No way to set a problem aside in the app ([#189](https://github.com/LuisPeixoto/ranzip/issues/189)) | The command and the button did not exist; found here, the team could reopen a person's decision | A button that asks for the reason; the decision is out of the team's reach | `what_a_person_reported_is_not_set_aside_or_made_smaller_by_the_team` |
-| No end-to-end scenario for the Work screen ([#175](https://github.com/LuisPeixoto/ranzip/issues/175)) | — | `tools/e2e/work-scenario.mjs` with a scripted model | Runs only on Linux in CI: see [Not verified](#not-verified) |
+| No end-to-end scenario for the Work screen ([#175](https://github.com/LuisPeixoto/ranzip/issues/175)) | — | `tools/e2e/work-scenario.mjs` with a scripted model | Passed on Linux in CI ([run 51323654738](https://github.com/LuisPeixoto/ranzip/actions/runs/51323654738), 26 of 26) |
 | Guides out of date | — | [autonomous engineering](../autonomous-engineering.md), [assistant](../assistant.md), the known gaps | `node tools/check-docs.mjs` checks links, not truth |
 
 ### Found on the way and fixed
 
 The delivery printed a commit where it named the branch. The envelope counted the design rounds against the build's limits, so the suggested wider
 limit was refused, and the coordinator was told "Round 6 of at most 2". **Continue** and **Deliver** were offered when they could not work. Two
-confirmations, a problem's text and the title of the proofs were unreadable in Portuguese.
+confirmations, a problem's text and the title of the proofs were unreadable in Portuguese. The rehearsal from the application found that the
+default model could not be set there, that the models loaded in a local server could not be chosen, and that the Inbox said a design waiting
+for review had spent its envelope.
 
 ## Security reviews
 
@@ -43,7 +44,7 @@ confirmations, a problem's text and the title of the proofs were unreadable in P
 
 | Step of the [script](../evidence/phase-28-script.md) | Result | Proof ([journal](../evidence/phase-27/journal.md)) |
 |---|---|---|
-| 01 Preparation | **Fails**: no way to set the default model in the app | pictures 01 and 01b of the second rehearsal |
+| 01 Preparation | Passed, after the default model could be chosen in the app (it failed before) | pictures 01c, 03b and 04b |
 | 02 to 07 Interview to Start | Passed | pictures 02 to 07 |
 | 08 Close and reopen | Passed | the record: round 6 finished after the restart |
 | 09 Questions, 11 Envelope, 12 Errors, 13 Proofs and review | Passed after the fixes named above | pictures 11 to 13 |
@@ -57,8 +58,7 @@ The first rehearsal prepared the provider and the agents from the command line; 
 
 | Finding | Why it matters for Phase 28 |
 |---|---|
-| The app cannot set the default model (`default_for` in `ranzip-providers/src/registry.rs` gives one only for Anthropic) | **Blocks it** with any other provider, without editing a file |
-| The chat offers the catalogue's models for a local server, not the ones it has | A real server would refuse the request |
+| The list of a local server still holds the catalogue's models beside the ones it has | Choosing one it has not loaded fails at the request |
 | Why a work waits is written in English in a translated app | Reading only |
 | The list of works counts build rounds; the header of one counts every round | Reading only |
 
@@ -69,7 +69,7 @@ The first rehearsal prepared the provider and the agents from the command line; 
 | Issue | Verdict | Where and why |
 |---|---|---|
 | #147, #177, #187, #189, #190, #193 | Resolved in this phase | Table above; close when the branches are in `main` |
-| #175 | Resolved when the end-to-end run passes | Scenario written, not yet run |
+| #175 | Resolved in this phase | The scenario passed on Linux; close when in `main` |
 | #195 | One of four items resolved | Phase 29: a time limit does not mark its task; rounds left are not shown. Ignored files shared by proofs: with #172 |
 | #161, #196 | Phase 28 | Need real models |
 | #170, #171, #188, #194 | Phase 29 | Named by the roadmap |
@@ -95,8 +95,8 @@ The first rehearsal prepared the provider and the agents from the command line; 
 
 ### Issues to open (drafts)
 
-1. The app cannot set the default model *(before Phase 28)*.
-2. The chat offers the catalogue's models for a local server.
+1. The list of a local server offers catalogue models it does not have.
+2. Rehearse a change during the build and maintenance with the simulated model, and give it a system that runs.
 3. Why a work waits is English in a translated app.
 4. A work with no plan is not linked to a project's tasks.
 5. An old version of a code file with an account stays in a delivered branch.
@@ -109,7 +109,8 @@ The first rehearsal prepared the provider and the agents from the command line; 
 
 ## Not verified
 
-- The end-to-end Work scenario has not run: it needs Linux (`tauri-driver`).
+- The end-to-end Work scenario runs on Linux only (`tauri-driver`); it was written and fixed against CI, not run here.
+- The default-model setting and the Inbox wording were seen on macOS in Portuguese, dark theme, 1280×820 only.
 - No real model was used.
 - Linux and Windows: the tests ran on macOS only. `ranzip-core` passes `clippy` for both; the other crates do not cross-compile here (C
   libraries), so their few `cfg` branches were not compiled.

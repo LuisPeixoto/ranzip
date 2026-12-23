@@ -19,7 +19,17 @@ The work is `01a2a243-edd5-760d-8fc6-eca5541b1f4c`. Steps keep the numbers of th
   the application has no way to set one: it exists only with an Anthropic key or with `[alias] default` written in `providers.toml`. It was
   written by hand to go on. The chat also offers the catalogue's models for the local server, not the one the server has.
 - **Pictures:** `ranzip/01-preparation-local-server.png`, `ranzip/01b-no-default-model.png`, `ranzip/03-plan-from-the-app.png`
-- **Problem:** not opened yet (two problems).
+- **Problem:** not opened yet (two problems). Both were fixed later in the phase (01b below), except the catalogue models listed beside the server's.
+
+## 01b · Preparation from the application (third rehearsal)
+
+- **Date:** 2026-12-23
+- **Expected:** the step that failed, after the fix.
+- **Happened:** as expected, from the application and with no file edited: the server was added under **Local servers**, its own model was
+  chosen under **AI models › Default model**, the request was answered, the plan approved, and the design waited for review. The Inbox had
+  said its envelope was spent; it now says it waits for review.
+- **Pictures:** `ranzip/01c-default-model.png`, `ranzip/03b-plan-with-the-default-model.png`, `ranzip/04b-inbox-waits-for-review.png`
+- **Problem:** none opened; fixed in the phase.
 
 ## 08 · Close and reopen (second rehearsal)
 
