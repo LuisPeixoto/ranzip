@@ -34,6 +34,7 @@ For an upgrade: the database is copied before a migration changes it.
 - **No round is spent without a model** ([#190](https://github.com/LuisPeixoto/ranzip/issues/190)): the last round's model is used, or nothing starts and the reason
   is shown.
 - The delivery names the branch, not its commit.
+- After **Start** the coordinator is told its round of the build; it counted the design rounds against the build's limit.
 - The Work screen counts the rounds of the build against the build's limits (the suggested wider limit was refused), offers **Deliver** and
   **Continue** only when they can work, and gives confirmations and problems room to be read.
 

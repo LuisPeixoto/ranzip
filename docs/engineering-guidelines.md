@@ -409,5 +409,7 @@ These guidelines ask for things Ranzip does not have yet. Each one is tracked, a
 | Long conversations are summarised within one run; the exchanges of earlier runs of a conversation are still dropped when the window is full | 7 | [#49](https://github.com/LuisPeixoto/ranzip/issues/49) |
 | The sentences in which the platform says why a work waits or a round failed are English in a translated interface | 11 | not opened yet |
 | An old version of a code file with an account written by hand stays in the history of a delivered branch ([ADR-0114](adr/0114-what-a-work-hands-over.md)) | 6 | not opened yet |
+| The app cannot set the default model: without an Anthropic key or a hand-written `[alias] default`, a work cannot start | 3, 4 | not opened yet |
+| For a local server the chat offers the models of the catalogue, not the ones the server has | 4 | not opened yet |
 | The webhook settings are in `settings.json`, the rest of the program's settings in the database | 10 | [#50](https://github.com/LuisPeixoto/ranzip/issues/50) |
 | A failing telemetry export is not shown to the person who turned it on | 12 | [#51](https://github.com/LuisPeixoto/ranzip/issues/51) |
