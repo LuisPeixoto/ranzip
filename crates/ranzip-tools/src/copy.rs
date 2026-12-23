@@ -679,7 +679,8 @@ async fn rewrite(
     let range = format!("{from}..{tip}");
     let commits = listing(copy, ["rev-list", "--reverse", "--first-parent", range.as_str()], cancel).await?;
     let wanted_tree = copy.ok(["rev-parse", &format!("{tip}^{{tree}}")], cancel).await?.stdout.trim().to_string();
-    let index = copy.root().join(".git").join("ranzip-delivery-index");
+    // Given to git, which does not take the form Windows canonicalises a path to.
+    let index = for_git(copy.root()).join(".git").join("ranzip-delivery-index");
     for commit in commits.lines() {
         let status =
             listing(copy, ["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", commit, tip], cancel).await?;
