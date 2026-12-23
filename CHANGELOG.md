@@ -5,6 +5,10 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Testing a provider no longer erases prices.** A provider that only lists model names (OpenCode Go and most OpenAI-compatible services) replaced what the catalogue knew, so a model lost its price and context window and a money limit could not hold.
+
 ## [0.28.0] - 2026-12-23
 
 Ready for the real test: what would have spoiled building a real system from the app is fixed
