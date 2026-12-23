@@ -26,7 +26,7 @@ let failures = 0;
 for (const scenario of scenarios) {
   const home = mkdtempSync(join(tmpdir(), "ranzip-e2e-"));
   // A scenario may fill the data folder with the command line before the app opens it.
-  scenario.setup?.(home);
+  await scenario.setup?.(home);
   // The driver starts the app, so the app inherits the driver's environment: a throwaway data folder, never the person's own,
   // and keys from the environment only, never the keychain of whoever runs this.
   const driver = spawn("tauri-driver", [...(nativeDriver ? ["--native-driver", nativeDriver] : []), "--port", String(PORT)], {
@@ -59,6 +59,7 @@ for (const scenario of scenarios) {
     }
   } finally {
     await session?.end();
+    await scenario.teardown?.();
     driver.kill();
     await sleep(500);
     rmSync(home, { recursive: true, force: true });
