@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { Plan, PlanStep, Approval, ServerRow, TreeApproval } from "./api.ts";
 import type { TaskNeed, WfWait } from "./api.ts";
 import type { WorkRow } from "./api.ts";
-import { approvalItems, askItems, oldestFirst, outboxItems, planItems, sendsToRead, serverItems, targetOf, taskItems, workflowItems } from "./inbox.ts";
+import { approvalItems, askItems, oldestFirst, outboxItems, planItems, sendsToRead, serverItems, targetOf, taskItems, workItems, workflowItems } from "./inbox.ts";
 
 const approval = (id: string, at: number, status: Approval["status"] = "pending", args: unknown = { path: "notes/a.md" }): Approval => ({
   id,
@@ -169,6 +169,7 @@ const workRow = (id: string, status: WorkRow["status"], updated_at = 10, title =
   title,
   kind: "software",
   status,
+  stage: "building",
   note: null,
   conversation: "c",
   rounds: 1,
@@ -219,4 +220,10 @@ test("the works to read are the ones never read, the ones that changed, and the 
   // The limit counts the newest finished works, whether or not they need reading.
   assert.deepEqual(sendsToRead(rows, known, 2), ["new"]);
   assert.deepEqual(sendsToRead([], {}), []);
+});
+
+test("a design that waits for Start asks for a review, not for more room", () => {
+  const [design, spent] = workItems([{ ...workRow("design", "waiting_you", 2), stage: "awaiting_approval" }, { ...workRow("spent", "waiting_you", 1), stage: "building" }]);
+  assert.equal(design.kind === "work" && design.what, "review");
+  assert.equal(spent.kind === "work" && spent.what, "limit");
 });

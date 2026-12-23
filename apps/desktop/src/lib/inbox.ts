@@ -51,8 +51,8 @@ export type InboxItem =
       id: string;
       work: string;
       title: string;
-      /** `outbox`: a finished work has items waiting for you to send. `doubt`: one may already have gone out, and only you can say. */
-      what: "question" | "limit" | "outbox" | "doubt";
+      /** `review`: the design waits for Start. `outbox`: a finished work has items waiting for you to send. `doubt`: one may already have gone out, and only you can say. */
+      what: "question" | "review" | "limit" | "outbox" | "doubt";
       /** How many questions wait. */
       questions: number;
       /** How many items wait in the outbox (for `outbox`) or are in doubt (for `doubt`). */
@@ -178,11 +178,11 @@ export function planItems(plans: readonly Plan[]): InboxItem[] {
   });
 }
 
-/** One item per piece of work that waits for a person: a question, or an envelope that is spent. */
+/** One item per piece of work that waits for a person: a question, a design to review, or an envelope that is spent. */
 export function workItems(rows: readonly WorkRow[]): InboxItem[] {
   return rows
     .filter((r) => r.status === "waiting_you")
-    .map((r): InboxItem => ({ kind: "work", id: `work:${r.id}`, work: r.id, title: shorten(oneLine(r.title), 80), what: r.open_questions > 0 ? "question" : "limit", questions: r.open_questions, sends: 0, at: r.updated_at }));
+    .map((r): InboxItem => ({ kind: "work", id: `work:${r.id}`, work: r.id, title: shorten(oneLine(r.title), 80), what: r.open_questions > 0 ? "question" : r.stage === "awaiting_approval" ? "review" : "limit", questions: r.open_questions, sends: 0, at: r.updated_at }));
 }
 
 /** What a finished piece of work still holds in its outbox: how many items wait, and how many may already have gone out. */

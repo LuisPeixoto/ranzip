@@ -3670,6 +3670,7 @@ export const en = {
   "plan.op.stop_work": "Stop work {name}",
   "plan.envelopeLine": "Envelope: {line}",
   "inbox.workAsks": { one: "asks you a question", other: "asks you {count} questions" },
+  "inbox.workReview": "waits for your review before anything is built",
   "inbox.workLimit": "needs more room: its envelope is spent",
   "inbox.reviewWork": "Review the work {title}",
   "ui.workCard.label": "Work: {title}",

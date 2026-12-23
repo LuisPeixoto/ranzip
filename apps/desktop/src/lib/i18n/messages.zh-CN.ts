@@ -3667,6 +3667,7 @@ export const zhCN = {
   "plan.op.stop_work": "停止工作 {name}",
   "plan.envelopeLine": "范围：{line}",
   "inbox.workAsks": { other: "向你提出了 {count} 个问题" },
+  "inbox.workReview": "等待你审阅后才开始构建",
   "inbox.workLimit": "需要更多额度：范围已用尽",
   "inbox.reviewWork": "查看工作 {title}",
   "ui.workCard.label": "工作：{title}",
