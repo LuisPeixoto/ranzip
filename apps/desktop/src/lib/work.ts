@@ -97,13 +97,28 @@ export function waitingReason(work: { note: string | null; rounds: readonly { fa
 }
 
 /** What a person can do with a piece of work in a state. The answers are on the question and the envelope, not here. */
-export function workActions(status: WorkStatus, questions = 0): { pause: boolean; stop: boolean; continue: boolean; discard: boolean } {
+export function workActions(status: WorkStatus, free = false): { pause: boolean; stop: boolean; continue: boolean; discard: boolean } {
   return {
     pause: status === "running",
     stop: status === "running" || status === "waiting_you" || status === "paused" || status === "planned",
-    // A round may not have started for want of a model: the work is then planned or waiting with nothing to answer.
-    continue: status === "paused" || status === "stopped" || status === "failed" || status === "done" || ((status === "planned" || status === "waiting_you") && questions === 0),
+    // A round may not have started for want of a model: `free` says a work that is planned or waiting asks nothing of the person.
+    continue: status === "paused" || status === "stopped" || status === "failed" || status === "done" || ((status === "planned" || status === "waiting_you") && free),
     discard: status !== "running",
+  };
+}
+
+/** What has been spent against the envelope in force, as the platform counts it: after Start, the rounds of the design are not the
+ * build's, and what judging calls cost is. */
+export function spentOf(work: {
+  rounds: readonly { number: number; cost_micros: number; active_ms: number }[];
+  design_rounds?: number;
+  judging_cost_micros?: number;
+}): { cost_micros: number; active_ms: number; rounds: number } {
+  const counted = work.rounds.filter((r) => r.number > (work.design_rounds ?? 0));
+  return {
+    cost_micros: counted.reduce((n, r) => n + r.cost_micros, work.judging_cost_micros ?? 0),
+    active_ms: counted.reduce((n, r) => n + r.active_ms, 0),
+    rounds: counted.length,
   };
 }
 

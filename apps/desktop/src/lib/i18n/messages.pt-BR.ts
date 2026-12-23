@@ -4167,6 +4167,7 @@ export const ptBR = {
   "review.deliver.nothingDone": "Nada foi feito.",
   "review.deliver.stillRunning": "O trabalho ainda está rodando. Entregue quando ele terminar.",
   "review.deliver.nothingToDo": "Nada a entregar: a branch já está no seu repositório e nenhum item está marcado.",
+  "review.deliver.nothingYet": "Ainda não há o que entregar: o trabalho não entregou nada.",
   "review.footer.branch": "Adiciona a branch {branch} ao seu repositório.",
   "review.footer.moves": "Avança a branch {branch} no seu repositório para o trabalho novo.",
   "review.footer.noBranch": "Nenhuma branch a adicionar.",

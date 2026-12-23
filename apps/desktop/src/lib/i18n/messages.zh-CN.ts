@@ -4167,6 +4167,7 @@ export const zhCN = {
   "review.deliver.nothingDone": "什么也没有做。",
   "review.deliver.stillRunning": "工作仍在运行。等它结束后再交付。",
   "review.deliver.nothingToDo": "没有可交付的内容：分支已在你的仓库中，也没有勾选任何项目。",
+  "review.deliver.nothingYet": "还没有可交付的内容：工作尚未提交任何成果。",
   "review.footer.branch": "把分支 {branch} 添加到你的仓库。",
   "review.footer.moves": "将你仓库中的分支 {branch} 前移到新的工作成果。",
   "review.footer.noBranch": "没有要添加的分支。",

@@ -4170,6 +4170,7 @@ export const en = {
   "review.deliver.nothingDone": "Nothing was done.",
   "review.deliver.stillRunning": "The work is still running. Deliver when it has finished.",
   "review.deliver.nothingToDo": "Nothing to deliver: the branch is already in your repository and no item is ticked.",
+  "review.deliver.nothingYet": "Nothing to deliver yet: the work has not handed anything over.",
   "review.footer.branch": "Adds the branch {branch} to your repository.",
   "review.footer.moves": "Moves the branch {branch} in your repository on to the new work.",
   "review.footer.noBranch": "No branch to add.",

@@ -48,7 +48,7 @@
 
 <section class="px-4 py-3" aria-labelledby="review-proofs">
   <div class="mb-2 flex flex-wrap items-center gap-2">
-    <h4 id="review-proofs" class="min-w-0 flex-1 text-sm font-semibold">{t("review.proofs.title")}</h4>
+    <h4 id="review-proofs" class="flex-1 text-sm font-semibold">{t("review.proofs.title")}</h4>
     {#if view?.required}
       <Badge tone={counts.held === counts.total ? "ok" : "warn"}>{t("review.proofs.counts", { held: counts.held, total: counts.total })}</Badge>
       <Button size="sm" icon="refresh" disabled={work.provingId !== null || ranElsewhere || item.status === "running"} onclick={() => work.runProofs(item.id)}>{t("review.proofs.run")}</Button>
@@ -84,7 +84,7 @@
           </div>
           {#if confirming === c.criterion}
             <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.proofs.acceptOf", { criterion: c.criterion })}>
-              <p class="min-w-0 flex-1 text-sm">{t("review.proofs.confirmAccept", { criterion: c.criterion })}</p>
+              <p class="min-w-0 flex-1 basis-56 text-sm">{t("review.proofs.confirmAccept", { criterion: c.criterion })}</p>
               <Button size="sm" variant="ghost" onclick={() => (confirming = null)}>{t("common.cancel")}</Button>
               <Button size="sm" icon="check" disabled={work.busy} onclick={() => { confirming = null; void work.acceptCriterion(item.id, c.criterion, t("review.proofs.accepted", { criterion: c.criterion })); }}>{t("review.proofs.confirm")}</Button>
             </div>
@@ -120,7 +120,7 @@
             {#if s.accepted_by}<p class="mt-1 text-xs break-words text-muted">{t("review.proofs.acceptedBy", { who: oneLine(s.accepted_by) })}</p>{/if}
             {#if confirming === s.screen}
               <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.proofs.acceptOf", { criterion: oneLine(s.screen) })}>
-                <p class="min-w-0 flex-1 text-sm">{t("review.proofs.confirmAccept", { criterion: oneLine(s.screen) })}</p>
+                <p class="min-w-0 flex-1 basis-56 text-sm">{t("review.proofs.confirmAccept", { criterion: oneLine(s.screen) })}</p>
                 <Button size="sm" variant="ghost" onclick={() => (confirming = null)}>{t("common.cancel")}</Button>
                 <Button size="sm" icon="check" disabled={work.busy} onclick={() => { confirming = null; void work.acceptCriterion(item.id, s.screen, t("review.proofs.accepted", { criterion: oneLine(s.screen) })); }}>{t("review.proofs.confirm")}</Button>
               </div>
@@ -155,7 +155,7 @@
           {#if file.accepted_by}<p class="mt-1 text-xs break-words text-muted">{t("review.proofs.acceptedBy", { who: oneLine(file.accepted_by) })}</p>{/if}
           {#if accepting === file.path}
             <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.held.acceptOf", { file: oneLine(file.path) })}>
-              <p class="min-w-0 flex-1 text-sm break-words">{t("review.held.confirm", { file: oneLine(file.path) })}</p>
+              <p class="min-w-0 flex-1 basis-56 text-sm break-words">{t("review.held.confirm", { file: oneLine(file.path) })}</p>
               <Button size="sm" variant="ghost" onclick={() => (accepting = null)}>{t("common.cancel")}</Button>
               <Button size="sm" icon="check" disabled={work.busy} onclick={() => { accepting = null; void work.acceptFile(item.id, file.path, t("review.held.accepted", { file: oneLine(file.path) })); }}>{t("review.proofs.confirm")}</Button>
             </div>
