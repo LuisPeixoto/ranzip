@@ -1,0 +1,6 @@
+R1.1     proved
+R1.2     proved
+R2.1     proved
+screen   book.html accepted
+screen   index.html accepted
+screen   rooms.html accepted
