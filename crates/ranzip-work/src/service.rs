@@ -2099,8 +2099,8 @@ impl WorkService {
             .map_err(tool_error)
     }
 
-    /// Put the work's branch in the person's repository, as a new branch. Only what was handed over and looked at: the commit that
-    /// was delivered.
+    /// Put the work's branch in the person's repository, as a new branch, and give its name. Only what was handed over and looked
+    /// at: the commit that was delivered.
     pub async fn deliver_branch(&self, id: WorkId) -> Result<String> {
         let work = self.get(id).await?;
         if work.stage.is_design() {
@@ -2145,7 +2145,7 @@ impl WorkService {
         })
         .await?;
         self.note(id, WorkEventKind::Branch, &format!("The branch {} is in the repository.", space.branch)).await;
-        Ok(got)
+        Ok(space.branch)
     }
 
     /// Take back a delivery: remove the branch [`WorkService::deliver_branch`] put in the person's repository, if it is still what was

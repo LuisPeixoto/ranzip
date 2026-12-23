@@ -29,8 +29,8 @@ async fn a_piece_of_work_can_start_in_a_new_repository_that_has_no_commit_and_de
     let done = until(&w.service, work.id, |x| x.status == WorkStatus::Done).await;
     let deliverable = done.deliverable.as_ref().unwrap();
     assert_eq!((deliverable.files_changed, deliverable.added), (1, 1));
-    let tip = w.service.deliver_branch(work.id).await.unwrap();
-    assert_eq!(git(&fresh, &["rev-parse", &space.branch]), tip);
+    assert_eq!(w.service.deliver_branch(work.id).await.unwrap(), space.branch);
+    assert_eq!(git(&fresh, &["rev-parse", &space.branch]).len(), 40);
     assert!(!fresh.join("src/two.rs").exists(), "the person's folder is as it was");
 }
 
@@ -75,8 +75,8 @@ async fn a_piece_of_work_is_done_in_a_round_and_its_proof_is_read_from_the_recor
         assert!(kinds.contains(&wanted), "{wanted:?} in {kinds:?}");
     }
     // The branch reaches the repository only when asked, and as a new branch.
-    let tip = w.service.deliver_branch(work.id).await.unwrap();
-    assert_eq!(git(&w.original, &["rev-parse", &space.branch]), tip);
+    assert_eq!(w.service.deliver_branch(work.id).await.unwrap(), space.branch, "a person is told the branch's name");
+    let tip = git(&w.original, &["rev-parse", &space.branch]);
     assert_eq!(git(&w.original, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
     assert!(!w.original.join("src/two.rs").exists(), "the person's files are as they were");
     let kept = w.service.get(work.id).await.unwrap();
@@ -97,7 +97,8 @@ async fn a_delivery_is_taken_back_by_a_person_only_while_the_branch_is_what_was_
     // Nothing delivered, nothing to take back; and an agent's name is not a person's.
     let none = w.service.undo_delivery(work.id, "Luis").await.unwrap_err().to_string();
     assert!(none.contains("nothing to take back"), "{none}");
-    let tip = w.service.deliver_branch(work.id).await.unwrap();
+    w.service.deliver_branch(work.id).await.unwrap();
+    let tip = git(&w.original, &["rev-parse", &space.branch]);
     assert!(w.service.undo_delivery(work.id, "agent:coordinator@x").await.is_err());
     assert!(w.service.undo_delivery(work.id, "  ").await.is_err());
     assert_eq!(git(&w.original, &["rev-parse", &space.branch]), tip, "still there");
@@ -122,16 +123,16 @@ async fn a_delivery_is_taken_back_by_a_person_only_while_the_branch_is_what_was_
     assert_eq!(git(&w.original, &["branch", "--format=%(refname:short)"]), "main");
     let back = w.service.get(work.id).await.unwrap();
     assert!(back.deliverable.unwrap().delivered_at.is_none() && back.delivered.is_none());
-    let again = w.service.deliver_branch(work.id).await.unwrap();
-    assert_eq!(again, tip);
+    w.service.deliver_branch(work.id).await.unwrap();
+    assert_eq!(git(&w.original, &["rev-parse", &space.branch]), tip);
     // The person removed the branch by hand: taking it back is still answered, and the record stops saying "delivered".
     git(&w.original, &["branch", "--quiet", "-D", &space.branch]);
     let gone = w.service.undo_delivery(work.id, "Luis").await.expect("a branch that is already gone is taken back");
     assert_eq!(gone, space.branch);
     assert!(w.service.get(work.id).await.unwrap().deliverable.unwrap().delivered_at.is_none());
     assert!(w.service.undo_delivery(work.id, &"x".repeat(129)).await.is_err(), "who is bounded like everywhere else");
-    let again = w.service.deliver_branch(work.id).await.unwrap();
-    assert_eq!(again, tip);
+    w.service.deliver_branch(work.id).await.unwrap();
+    assert_eq!(git(&w.original, &["rev-parse", &space.branch]), tip);
     let journal: Vec<String> = w.service.events(work.id, 0, 100).await.unwrap().into_iter().map(|e| e.text).collect();
     assert!(journal.iter().any(|t| t.contains("Luis took the branch") && t.contains("back out")), "{journal:?}");
 }
