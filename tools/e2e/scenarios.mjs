@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { layoutProblems } from "./layout.mjs";
 import { containingText, sleep, withText } from "./webdriver.mjs";
+import { workScenario } from "./work-scenario.mjs";
 
 // The command line and the test MCP server the job builds, for scenarios that need data already there.
 const CLI = resolve(process.env.RANZIP_CLI ?? "target/debug/ranzip");
@@ -495,4 +496,5 @@ export const scenarios = [
       if (found.length) throw new Error(`${found.length} layout problem(s):\n        ${found.slice(0, 40).join("\n        ")}`);
     },
   },
+  workScenario(ranzip),
 ];
