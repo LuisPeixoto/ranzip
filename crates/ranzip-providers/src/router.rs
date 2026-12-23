@@ -365,7 +365,7 @@ impl Table {
                     "script" => self.resolve("sim/script", phase, depth + 1),
                     "default" => match self.default_selector.read().as_deref() {
                         Some(target) => self.resolve(target, phase, depth + 1),
-                        None => Err("No default model is set. Name one with --model provider/model, or add `default = \"…\"` under [alias] in providers.toml.".into()),
+                        None => Err("No default model is set. Choose one under AI models in the app, name one with --model provider/model, or add `default = \"…\"` under [alias] in providers.toml.".into()),
                     },
                     other => Err(format!("“{other}” is not a model, an alias or a route. Try provider/model, such as anthropic/claude-opus-5-5.")),
                 }

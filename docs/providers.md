@@ -72,6 +72,10 @@ as `{env:NAME}` or `{secret:NAME}`.
 
 `ranzip models` lists what is known; `ranzip models --available` asks each provider that has a key (or runs here);
 `ranzip models disable provider/model` keeps a model out.
+In the app, **AI models › Default model** writes and clears that alias. A piece of work needs a default: without one, and without
+an Anthropic key, it cannot start. For a server on this computer the list includes the models the server says it has, which the app
+asks for when it opens and when the server is added.
+
 The model of every step, and every switch, is recorded in the events and shown in `ranzip show` and the desktop run view.
 
 ## `providers.toml`

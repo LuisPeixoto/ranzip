@@ -33,6 +33,9 @@ For an upgrade: the database is copied before a migration changes it.
   asks a person, and the commands that start a round say how it goes on.
 - **No round is spent without a model** ([#190](https://github.com/LuisPeixoto/ranzip/issues/190)): the last round's model is used, or nothing starts and the reason
   is shown.
+- **The default model can be chosen in the app**, under AI models. Without it a piece of work could not start with any provider but
+  Anthropic unless `providers.toml` was edited by hand. The models a server on this computer says it has can be chosen too.
+- A design that waits for **Start** is listed in the Inbox as waiting for your review, not as out of room.
 - The delivery names the branch, not its commit.
 - After **Start** the coordinator is told its round of the build; it counted the design rounds against the build's limit.
 - The Work screen counts the rounds of the build against the build's limits (the suggested wider limit was refused), offers **Deliver** and

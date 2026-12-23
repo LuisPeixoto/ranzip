@@ -5,11 +5,12 @@
   import Embeddings from "./Embeddings.svelte";
   import { store } from "../stores/runs.svelte.ts";
   import { onMount, type Snippet } from "svelte";
-  import { type ProviderModel, type ProviderRemoval, type ProviderRow, errorText, listProviderModels, openExternal, providerRemoval, removeProvider, setLocalOnly, setModelEnabled, setProviderEnabled } from "../api.ts";
+  import { type ProviderModel, type ProviderRemoval, type ProviderRow, errorText, listProviderModels, openExternal, providerRemoval, removeProvider, setDefaultModel, setLocalOnly, setModelEnabled, setProviderEnabled } from "../api.ts";
   import { providerSummary } from "../deletion.ts";
   import { providerAccounts } from "../stores/providers.svelte.ts";
   import { toast } from "../stores/toast.svelte.ts";
-  import { Badge, Button, Callout, Card, Chip, Icon, Input, Modal, Page, PageHeader, Switch } from "../ui/index.ts";
+  import { Badge, Button, Callout, Card, Chip, Field, Icon, Input, Modal, Page, PageHeader, Select, Switch } from "../ui/index.ts";
+  import { modelOptions } from "./assistant/AssistantModelOptions.svelte";
   import ConfirmDelete from "../ui/ConfirmDelete.svelte";
   import AccountsCard from "./providers/AccountsCard.svelte";
   import CatalogueUpdate from "./providers/CatalogueUpdate.svelte";
@@ -120,6 +121,10 @@
   const modelCount = (provider: string) => (store.models?.models ?? []).filter((m) => m.reference.startsWith(`${provider}/`)).length;
   const usedBy = (reference: string) => agents.cards.filter((c) => c.default_model === reference).length;
   const contextText = (tokens: number) => (tokens >= 1_000_000 ? `${tokens / 1_000_000}M` : `${Math.round(tokens / 1000)}k`);
+
+  // What `default` means: what was chosen here, or else what the program takes by itself (an Anthropic key).
+  const effective = $derived(store.models && "Ok" in store.models.default ? store.models.default.Ok : "");
+  const chosenDefault = $derived(store.models?.aliases.includes("default") ? effective : "");
 
   const demoOnly = $derived(store.models ? noAi("Ok" in store.models.default ? store.models.default.Ok : null, store.models.models) : false);
   const ABOUT: Record<string, Key> = { anthropic: "providers.about.anthropic", openai: "providers.about.openai", gemini: "providers.about.gemini", ollama: "providers.about.ollama" };
@@ -370,6 +375,19 @@
           {/if}
         </Card>
       {/if}
+    {/if}
+
+    {#if store.models && !demoOnly}
+      <Card>
+        <Field label={t("providers.default.title")} hint={t("providers.default.hint")}>
+          {#snippet children({ id, describedby })}
+            <Select {id} aria-describedby={describedby} value={chosenDefault} onchange={(e) => change(() => setDefaultModel((e.currentTarget as HTMLSelectElement).value || null))}>
+              {@render modelOptions(chosenDefault, effective ? t("providers.default.automatic", { model: effective }) : t("providers.default.none"))}
+            </Select>
+          {/snippet}
+        </Field>
+        {#if !effective}<div class="mt-3"><Callout tone="warn">{t("providers.default.needed")}</Callout></div>{/if}
+      </Card>
     {/if}
 
     <section aria-labelledby="providers-advanced">

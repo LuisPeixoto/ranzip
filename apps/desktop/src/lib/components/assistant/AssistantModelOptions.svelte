@@ -10,7 +10,7 @@
   const price = (m: ModelRow) =>
     m.local ? t("pickers.model.noCost") : m.price_known ? t("pickers.model.price", { read: fmt.usd((m.input_price ?? 0) * 1e6), write: fmt.usd((m.output_price ?? 0) * 1e6) }) : t("pickers.model.priceUnknown");
   const usable = () => (store.models?.models ?? []).filter((m) => m.usable);
-  const extra = () => [...(store.models?.routes ?? []).map((r) => `route:${r}`), ...(store.models?.aliases ?? [])];
+  const extra = () => [...(store.models?.routes ?? []).map((r) => `route:${r}`), ...(store.models?.aliases ?? []).filter((a) => a !== "default")];
   const providers = () => [...new Set(usable().map((m) => m.reference.slice(0, m.reference.indexOf("/"))))];
 </script>
 

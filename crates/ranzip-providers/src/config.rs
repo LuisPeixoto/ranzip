@@ -564,6 +564,30 @@ impl ProvidersConfig {
         all
     }
 
+    /// Choose what `default` means, as `provider/model` or `route:name`, or forget the choice. Without one, a piece of work has no
+    /// model to start with unless there is an Anthropic key.
+    pub fn set_default(&mut self, reference: Option<&str>) -> Result<(), String> {
+        let Some(reference) = reference else {
+            self.alias.remove("default");
+            return Ok(());
+        };
+        match Selector::parse(reference)? {
+            Selector::Model { provider, .. } => {
+                if !self.instances().iter().any(|p| p.name == provider && p.enabled) {
+                    return Err(format!("No provider called “{provider}” is turned on."));
+                }
+            }
+            Selector::Route(name) => {
+                if !self.routes.iter().any(|r| r.name == name) {
+                    return Err(format!("There is no route called “{name}”."));
+                }
+            }
+            Selector::Alias(_) => return Err("The default is a model or a route, not a short name.".into()),
+        }
+        self.alias.insert("default".into(), reference.to_string());
+        Ok(())
+    }
+
     /// Leave a provider out: its entry (a built-in one is listed as removed), the model numbers written for it, and every
     /// route candidate and alias that pointed at it. What the policy allows and denies is left as it is, so that removing a
     /// provider never allows more than before.
@@ -807,6 +831,19 @@ impl ProvidersConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_default_is_a_model_or_a_route_that_can_be_used_and_can_be_forgotten() {
+        let mut config = ProvidersConfig::parse(SAMPLE).unwrap();
+        config.set_default(Some("anthropic/claude-haiku-5-5")).unwrap();
+        assert_eq!(config.alias["default"], "anthropic/claude-haiku-5-5");
+        for wrong in ["nobody/model", "route:nothing", "fast", "default", ""] {
+            assert!(config.set_default(Some(wrong)).is_err(), "{wrong}");
+        }
+        assert_eq!(config.alias["default"], "anthropic/claude-haiku-5-5", "a refusal changes nothing");
+        config.set_default(None).unwrap();
+        assert!(!config.alias.contains_key("default"));
+    }
 
     const SAMPLE: &str = r#"
 local_only = false

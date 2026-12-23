@@ -592,6 +592,7 @@ export const revokeAccountCommand = (id: string) => invoke<void>("revoke_account
 export const connectProvider = (input: ConnectInput) => invoke<ConnectOutcome>("connect_provider", { input });
 export const setProviderEnabled = (name: string, enabled: boolean) => invoke<void>("set_provider_enabled", { name, enabled });
 export const setModelEnabled = (provider: string, model: string, enabled: boolean) => invoke<void>("set_model_enabled", { provider, model, enabled });
+export const setDefaultModel = (reference: string | null) => invoke<void>("set_default_model", { reference });
 export const setLocalOnly = (on: boolean) => invoke<void>("set_local_only", { on });
 export const listProviderModels = (provider: string) => invoke<ProviderModel[]>("list_provider_models", { provider });
 export const detectLocal = () => invoke<DetectedServer[]>("detect_local");
