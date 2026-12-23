@@ -172,6 +172,16 @@ node tools/e2e/run.mjs target/debug/ranzip-desktop          # drives it through 
 `tools/e2e/webdriver.mjs` is a small client for the W3C WebDriver protocol (just `fetch`), `scenarios.mjs` holds the flows, and `run.mjs` gives each scenario a fresh data folder and a fresh app. A failing scenario leaves a screenshot and the
 page's source in `e2e-artifacts/`, which the **End-to-end** workflow uploads. Scenarios use what a person sees (a button's text, a page's title), so they break when the interface's words change: that is on purpose, and the fix is one line.
 
+**A model that is not real.** `tools/e2e/fake-model.mjs` answers over the same protocol as any OpenAI-compatible provider, from a script of
+turns chosen by the role that asks (the assistant, the coordinator, each agent). The application reaches it as a provider written in
+`providers.toml`, so the product has no switch for tests. The Work scenario (`work-scenario.mjs`, script in `work-script.mjs`) takes a piece of
+work from the request to the delivery, reads the delivered git history for test data, and measures the Work screen at 960×600 in the four
+languages. On Linux there is no browser inside a work, so it proves criteria by command. The same script can be rehearsed by hand:
+
+```bash
+node tools/e2e/fake-model.mjs SCRIPT.mjs PORT LOG   # SCRIPT.mjs exports `lanes`
+```
+
 **The limits.** Only Linux drives the flows. WebKit's web view on macOS has no WebDriver, so macOS only checks that the built app starts and loads its interface (`RANZIP_SMOKE`, the `app_ready` command). On Windows the app starts and loads, but `msedgedriver` never finds the web view's debugging port on the runner, so Windows has the same launch check until [#27](https://github.com/LuisPeixoto/ranzip/issues/27) is solved. The interface code is the same on all three.
 
 ## Benchmarks
