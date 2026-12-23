@@ -1728,6 +1728,15 @@ export interface ProofsView {
   screens: { screen: string; status: ProofStatus; detail: string | null; accepted_by: string | null; images: ProofImage[] }[];
 }
 
+/** A file that is not handed over unless a person accepts it: written by the running system, or holding accounts (ADR-0114). */
+export interface WorkHeldFile {
+  path: string;
+  why: "written" | "database" | "password_hash" | "account" | "session";
+  object: string;
+  accepted_by?: string | null;
+  accepted_at?: number | null;
+}
+
 export interface Work {
   id: string;
   title: string;
@@ -1766,6 +1775,7 @@ export interface Work {
   reviews?: WorkCodeReview[];
   /** The proofs that were added (ADR-0109). Left out of the record when there are none; the Review reads how they stand from `work_proofs`. */
   proofs?: unknown[];
+  held_back?: WorkHeldFile[];
   design_rounds?: number;
   /** The architects of a new system, the tasks of its build and a change that waits (ADR-0111, ADR-0112). */
   architects?: string[];
@@ -1835,6 +1845,7 @@ export const workProofs = (id: string) => invoke<ProofsView>("work_proofs", { id
 export const workRunProofs = (id: string) => invoke<ProofsView>("work_run_proofs", { id });
 /** Accept, by the person's name, a criterion no machine can prove. */
 export const workAcceptCriterion = (id: string, criterion: string) => invoke<ProofsView>("work_accept_criterion", { id, criterion });
+export const workAcceptFile = (id: string, path: string) => invoke<void>("work_accept_file", { id, path });
 /** A picture a proof kept, as a `data:` address. */
 export const workProofPicture = (id: string, hash: string) => invoke<string>("work_proof_picture", { id, hash });
 /** Add the branch to the person's repository. Nothing is merged or pushed. Resolves with the branch's name. */

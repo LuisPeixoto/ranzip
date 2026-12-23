@@ -133,7 +133,7 @@ async fn a_repository_with_no_commit_starts_the_copy_from_an_empty_commit_of_its
     let tip = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().expect("something changed");
     let changes = summary(&copy.dir, &copy.base, &copy.branch, &token()).await.unwrap();
     assert_eq!(changes.total_files, 1);
-    let delivered = deliver(&empty, &copy.dir, &copy.branch, &tip, None, &token()).await.unwrap();
+    let delivered = deliver(&empty, &copy.dir, &copy.branch, &copy.base, &tip, None, &token()).await.unwrap();
     assert_eq!(delivered, tip);
     assert_eq!(git(&empty, &["rev-parse", "refs/heads/ranzip/work-new-1"]), tip);
     // A folder that is not a repository at all is still refused.
@@ -203,7 +203,8 @@ async fn the_branch_is_put_in_the_original_only_when_asked_and_never_over_one_th
     let tip = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
     write(&rig.original.join("README.md"), "# edited by the person meanwhile\n");
     let before_head = git(&rig.original, &["rev-parse", "HEAD"]);
-    let delivered = deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, None, &token()).await.unwrap();
+    let delivered =
+        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &copy.base, &tip, None, &token()).await.unwrap();
     assert_eq!(delivered, tip);
     assert_eq!(git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]), tip);
     // What the person had checked out and edited is exactly as it was.
@@ -214,11 +215,15 @@ async fn the_branch_is_put_in_the_original_only_when_asked_and_never_over_one_th
     // A second delivery under the same name is refused and changes nothing.
     write(&copy.dir.join("src/lib.rs"), "changed again\n");
     let second = checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().unwrap();
-    let again =
-        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &second, None, &token()).await.unwrap_err().to_string();
+    let again = deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &copy.base, &second, None, &token())
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(again.contains("already has a branch"), "{again}");
     assert_eq!(git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]), tip);
-    assert!(deliver(&rig.original, &copy.dir, "ranzip/no-such-branch", &tip, None, &token()).await.is_err());
+    assert!(
+        deliver(&rig.original, &copy.dir, "ranzip/no-such-branch", &copy.base, &tip, None, &token()).await.is_err()
+    );
     assert_eq!(
         git(&rig.original, &["for-each-ref", "refs/ranzip"]),
         "",
@@ -233,18 +238,24 @@ async fn a_change_after_a_delivery_moves_the_delivered_branch_forward_and_nothin
     let branch = "ranzip/work-demo-1";
     write(&copy.dir.join("src/lib.rs"), "changed\n");
     let first = checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
-    deliver(&rig.original, &copy.dir, branch, &first, None, &token()).await.unwrap();
+    deliver(&rig.original, &copy.dir, branch, &copy.base, &first, None, &token()).await.unwrap();
     // Delivered before and still there: a later hand-over that changed no file, or a delivery whose record was not written, has
     // nothing to move and is not held up.
     for before in [&first, &copy.base] {
-        assert_eq!(deliver(&rig.original, &copy.dir, branch, &first, Some(before), &token()).await.unwrap(), first);
+        assert_eq!(
+            deliver(&rig.original, &copy.dir, branch, &copy.base, &first, Some(before), &token()).await.unwrap(),
+            first
+        );
     }
     write(&copy.dir.join("src/lib.rs"), "changed again\n");
     let second = checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().unwrap();
     let at = || git(&rig.original, &["rev-parse", "refs/heads/ranzip/work-demo-1"]);
     let refused = |before: Option<String>| {
         let (original, dir, second) = (rig.original.clone(), copy.dir.clone(), second.clone());
-        async move { deliver(&original, &dir, branch, &second, before.as_deref(), &token()).await.unwrap_err().to_string() }
+        let base = copy.base.clone();
+        async move {
+            deliver(&original, &dir, branch, &base, &second, before.as_deref(), &token()).await.unwrap_err().to_string()
+        }
     };
     // Checked out, here or in another working tree, it is the person's to leave.
     git(&rig.original, &["checkout", "--quiet", branch]);
@@ -289,7 +300,8 @@ async fn a_change_after_a_delivery_moves_the_delivered_branch_forward_and_nothin
     git(&rig.original, &["symbolic-ref", "--delete", "refs/heads/ranzip/work-demo-1"]);
     git(&rig.original, &["checkout", "--quiet", "main"]);
     git(&rig.original, &["branch", "-f", branch, &first]);
-    let delivered = deliver(&rig.original, &copy.dir, branch, &second, Some(&first), &token()).await.unwrap();
+    let delivered =
+        deliver(&rig.original, &copy.dir, branch, &copy.base, &second, Some(&first), &token()).await.unwrap();
     assert_eq!((delivered, at()), (second.clone(), second.clone()));
     assert_eq!(git(&rig.original, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
     assert_eq!(git(&rig.original, &["for-each-ref", "refs/ranzip"]), "");
@@ -307,7 +319,7 @@ async fn a_delivered_branch_is_taken_back_only_while_it_is_what_was_delivered_an
         !undeliver(&rig.original, "ranzip/work-demo-1", &tip, &token()).await.unwrap(),
         "no branch: it was not removed now"
     );
-    deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &tip, None, &token()).await.unwrap();
+    deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &copy.base, &tip, None, &token()).await.unwrap();
     git(&rig.original, &["branch", "mine"]);
     write(&rig.original.join("README.md"), "# edited by the person meanwhile\n");
 
@@ -356,7 +368,9 @@ async fn a_copy_whose_configuration_was_changed_to_run_something_is_not_used() {
     for refused in [
         checkpoint(&copy.dir, &copy.branch, "x", &token()).await.map(|_| ()),
         summary(&copy.dir, &copy.base, &copy.branch, &token()).await.map(|_| ()),
-        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &copy.base, None, &token()).await.map(|_| ()),
+        deliver(&rig.original, &copy.dir, "ranzip/work-demo-1", &copy.base, &copy.base, None, &token())
+            .await
+            .map(|_| ()),
     ] {
         assert!(refused.unwrap_err().to_string().contains("fsmonitor"));
     }
@@ -463,12 +477,14 @@ async fn the_work_is_reviewed_and_delivered_on_its_own_branch_and_only_the_commi
         &copy.dir,
         &["-c", "user.name=x", "-c", "user.email=x@x", "commit", "--quiet", "--allow-empty", "-m", "sneaked in"],
     );
-    let late =
-        deliver(&rig.original, &copy.dir, &copy.branch, &reviewed, None, &token()).await.unwrap_err().to_string();
+    let late = deliver(&rig.original, &copy.dir, &copy.branch, &copy.base, &reviewed, None, &token())
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(late.contains("has changed since it was looked at"), "{late}");
     assert_eq!(git(&rig.original, &["branch", "--format=%(refname:short)"]), "main");
     let now = git(&copy.dir, &["rev-parse", "HEAD"]);
-    assert_eq!(deliver(&rig.original, &copy.dir, &copy.branch, &now, None, &token()).await.unwrap(), now);
+    assert_eq!(deliver(&rig.original, &copy.dir, &copy.branch, &copy.base, &now, None, &token()).await.unwrap(), now);
 }
 
 #[cfg(unix)]
@@ -517,4 +533,51 @@ async fn a_new_project_is_refused_where_it_would_touch_what_is_there() {
         assert!(text.contains(why), "{path:?}: {text}");
     }
     assert_eq!(std::fs::read_to_string(base.join("full/notes.txt")).unwrap(), "mine");
+}
+
+#[tokio::test]
+async fn what_was_in_the_copy_on_the_way_and_is_not_in_the_end_never_reaches_the_persons_repository() {
+    let rig = rig();
+    let copy = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-demo-1", &token()).await.unwrap();
+    let branch = "ranzip/work-demo-1";
+    // A round that left test accounts, a database and a draft of the data the system ships with.
+    write(&copy.dir.join("data/users.json"), "[{\"password\":\"TEST-ACCOUNT-1\"}]\n");
+    write(&copy.dir.join("data/rooms.json"), "[\"TEST-ROOM\"]\n");
+    std::fs::write(copy.dir.join("app.db"), b"SQLite format 3\0TEST-ROW\0").unwrap();
+    write(&copy.dir.join("src/lib.rs"), "first version\n");
+    checkpoint(&copy.dir, &copy.branch, "Round 1", &token()).await.unwrap().unwrap();
+    // The next one takes them away.
+    std::fs::remove_file(copy.dir.join("data/users.json")).unwrap();
+    std::fs::remove_file(copy.dir.join("app.db")).unwrap();
+    write(&copy.dir.join("data/rooms.json"), "[]\n");
+    write(&copy.dir.join("src/lib.rs"), "second version\n");
+    let tip = checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().unwrap();
+
+    let delivered = deliver(&rig.original, &copy.dir, branch, &copy.base, &tip, None, &token()).await.unwrap();
+
+    let all = git(&rig.original, &["log", "-p", "--text", "--format=%s", &delivered]);
+    for left in ["TEST-ACCOUNT-1", "TEST-ROOM", "TEST-ROW", "users.json", "app.db"] {
+        assert!(!all.contains(left), "{left} is still in the history:\n{all}");
+    }
+    assert_eq!(git(&rig.original, &["log", "--format=%s", &delivered]), "Round 2\nRound 1\nStart");
+    assert!(all.contains("first version"), "the history of the code is kept:\n{all}");
+    assert_eq!(
+        git(&rig.original, &["rev-parse", &format!("{delivered}^{{tree}}")]),
+        git(&copy.dir, &["rev-parse", &format!("{tip}^{{tree}}")]),
+        "what is delivered is what was looked at"
+    );
+
+    // What comes later goes on from what was delivered, filtered the same way, and delivering twice changes nothing.
+    write(&copy.dir.join("data/users.json"), "[{\"password\":\"TEST-ACCOUNT-2\"}]\n");
+    checkpoint(&copy.dir, &copy.branch, "Round 3", &token()).await.unwrap().unwrap();
+    std::fs::remove_file(copy.dir.join("data/users.json")).unwrap();
+    write(&copy.dir.join("src/lib.rs"), "third version\n");
+    let later = checkpoint(&copy.dir, &copy.branch, "Round 4", &token()).await.unwrap().unwrap();
+    let moved =
+        deliver(&rig.original, &copy.dir, branch, &copy.base, &later, Some(&delivered), &token()).await.unwrap();
+    git(&rig.original, &["merge-base", "--is-ancestor", &delivered, &moved]);
+    assert!(!git(&rig.original, &["log", "-p", "--format=%s", &moved]).contains("TEST-ACCOUNT"));
+    let again =
+        deliver(&rig.original, &copy.dir, branch, &copy.base, &later, Some(&delivered), &token()).await.unwrap();
+    assert_eq!(again, moved);
 }

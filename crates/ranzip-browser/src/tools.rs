@@ -15,7 +15,8 @@ use base64::Engine as _;
 use ranzip_core::{Action, Permission, Tool, ToolAnnotations, ToolContext, ToolError, ToolSpec};
 use ranzip_sandbox::confine::enforced;
 use ranzip_sandbox::service::{Service, ServiceSpec, free_port};
-use ranzip_sandbox::{ExecConfig, plan_app};
+use ranzip_sandbox::trial::Trial;
+use ranzip_sandbox::{ExecConfig, plan_trial};
 use serde_json::{Value, json};
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -34,6 +35,8 @@ fn failed(message: impl Into<String>) -> ToolError {
 
 struct Session {
     app: Option<Service>,
+    /// The throwaway copy the application runs in (ADR-0114).
+    trial: Option<Trial>,
     browser: Option<Browser>,
     viewport: Viewport,
     used: Instant,
@@ -72,6 +75,7 @@ impl Sessions {
             .or_insert_with(|| {
                 Arc::new(AsyncMutex::new(Session {
                     app: None,
+                    trial: None,
                     browser: None,
                     viewport: Viewport::Desktop,
                     used: Instant::now(),
@@ -121,6 +125,12 @@ async fn stop(session: &mut Session) {
     }
     if let Some(mut app) = session.app.take() {
         app.stop().await;
+    }
+    // A copy that cannot be counted now is left there, and counted when the list is next read.
+    if let Some(trial) = session.trial.take()
+        && let Err(e) = trial.end()
+    {
+        tracing::warn!("the copy an application ran in was not counted: {e}");
     }
 }
 
@@ -273,11 +283,17 @@ impl BrowserTool {
 
     async fn start_app(&self, ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
         let port = free_port().map_err(|e| failed(format!("No port could be chosen: {e}")))?;
-        let plan = plan_app(&self.config, ctx, &args, port)?;
-        let session = sessions().of(&plan.root);
+        let root = workspace(ctx)?;
+        let session = sessions().of(&root);
         let mut open = session.lock().await;
         // One application a work: the first, and the browser that was looking at it, end.
         stop(&mut open).await;
+        // It runs in a copy made now, so what it writes is never committed with the work (ADR-0114).
+        let trial = Trial::make(&self.config, &root, "app")
+            .map_err(|e| failed(format!("No copy to run the application in could be made: {e}")))?;
+        let tree = trial.tree.clone();
+        open.trial = Some(trial);
+        let plan = plan_trial(&self.config, &root, &tree, &args, port)?;
         let ready = plan.ready_seconds.map_or(READY, Duration::from_secs);
         let mut service = Service::start(
             &plan.native,
@@ -301,17 +317,13 @@ impl BrowserTool {
             "port": port,
             "listening_on": format!("http://127.0.0.1:{port}"),
             "next": "Use browser.open with a path of the application, such as \"/\".",
+            "note": "It runs in a throwaway copy of the files as they are now: start it again to see later changes. What it writes is discarded, and no file it writes may be handed over.",
             "output": tail(&started_logs),
         }))
     }
 
     async fn browser_call(&self, ctx: &ToolContext, args: Value) -> Result<Value, ToolError> {
-        let root = std::fs::canonicalize(
-            ctx.workspace_root
-                .as_ref()
-                .ok_or_else(|| failed("No workspace folder is configured for this execution."))?,
-        )
-        .map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
+        let root = workspace(ctx)?;
         let session = sessions().of(&root);
         let mut open = session.lock().await;
         open.used = Instant::now();
@@ -326,7 +338,9 @@ impl BrowserTool {
             Kind::AppStop => {
                 let had = open.app.is_some() || open.browser.is_some();
                 stop(&mut open).await;
-                Ok(json!({"stopped": had}))
+                let wrote = ranzip_sandbox::trial::written(&self.config, &root)
+                    .map_err(|e| failed(format!("What the application wrote could not be read: {e}")))?;
+                Ok(json!({"stopped": had, "wrote": wrote.iter().take(50).collect::<Vec<_>>()}))
             }
             Kind::Close => {
                 if let Some(mut browser) = open.browser.take() {
@@ -407,6 +421,13 @@ impl BrowserTool {
             Kind::AppStart => unreachable!("handled by the caller"),
         }
     }
+}
+
+/// The work's copy, with links followed.
+fn workspace(ctx: &ToolContext) -> Result<PathBuf, ToolError> {
+    let root =
+        ctx.workspace_root.as_ref().ok_or_else(|| failed("No workspace folder is configured for this execution."))?;
+    std::fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))
 }
 
 fn tail(text: &str) -> String {

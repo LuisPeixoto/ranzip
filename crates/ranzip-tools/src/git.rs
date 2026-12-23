@@ -135,6 +135,11 @@ impl Repo {
         Self { root, isolated: false }
     }
 
+    /// The top folder of the repository.
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// The null device, which git reads as an empty file.
     const NOTHING: &'static str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
@@ -188,8 +193,26 @@ impl Repo {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        self.run_with(args, input, &[], MAX_OUTPUT, cancel, timeout).await
+    }
+
+    /// [`Repo::run`] with variables set for this run only and a cap of its own on what is kept of the output.
+    pub(crate) async fn run_with<I, S>(
+        &self,
+        args: I,
+        input: Option<&str>,
+        envs: &[(&str, &OsStr)],
+        cap: usize,
+        cancel: &CancellationToken,
+        timeout: Duration,
+    ) -> Result<Output, ToolError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
         let mut command = Self::command(&self.root, self.isolated);
         command
+            .envs(envs.iter().copied())
             .args(args)
             .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
@@ -207,7 +230,7 @@ impl Repo {
                 }
             };
             let (out, err) = (child.stdout.take(), child.stderr.take());
-            let (_, (stdout, cut), (stderr, _)) = tokio::join!(write, capped(out, MAX_OUTPUT), capped(err, 4096));
+            let (_, (stdout, cut), (stderr, _)) = tokio::join!(write, capped(out, cap), capped(err, 4096));
             let status = child.wait().await;
             (status, stdout, stderr, cut)
         };

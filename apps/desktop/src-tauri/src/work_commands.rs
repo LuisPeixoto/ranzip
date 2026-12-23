@@ -307,6 +307,12 @@ pub async fn work_accept_criterion(
     services.work.proofs_view(work_id).await.map_err(text)
 }
 
+/// The person lets a file that was held back as test data be handed over, by name. A command of the window only (ADR-0114).
+#[tauri::command]
+pub async fn work_accept_file(state: State<'_, AppState>, id: String, path: String) -> Result<(), UiError> {
+    state.services()?.work.accept_held_file(id_of(&id)?, &path, PERSON).await.map_err(text)
+}
+
 /// A picture a proof kept, as a `data:` address the page may show.
 #[tauri::command]
 pub async fn work_proof_picture(state: State<'_, AppState>, id: String, hash: String) -> Result<String, UiError> {

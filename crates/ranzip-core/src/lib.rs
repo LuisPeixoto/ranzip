@@ -28,6 +28,7 @@ pub mod image;
 pub mod integrations;
 pub mod learning;
 pub mod ledger;
+pub mod leftover;
 pub mod memory;
 pub mod message;
 pub mod model;
@@ -121,6 +122,7 @@ pub use integrations::{
 };
 pub use learning::{LearnChange, LearnedItem, Learning, LearningMode, LearningPass, LearningRun, PERSON_LABEL};
 pub use ledger::{Assignment, LedgerStore, MOST_USAGE_ROWS, Spend, TaskRecord, UsageBy, UsageQuery, UsageRow};
+pub use leftover::{HeldFile, HeldWhy, holds_accounts};
 pub use memory::{
     ChunkView, Corpus, DocState, DocStatus, DocumentWrite, KnowledgeRoot, MAX_WAITING_PER_SCOPE, MemoryChange,
     MemoryFilter, MemoryItem, MemoryKind, MemoryOptions, MemoryOrigin, MemoryPatch, MemorySettings, MemoryStatus,

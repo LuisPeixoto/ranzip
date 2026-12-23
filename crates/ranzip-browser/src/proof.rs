@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use ranzip_core::{AppSpec, PageWords, ProofStep, compare_screen, describe_screen_check};
 use ranzip_sandbox::service::{Service, ServiceSpec, free_port};
-use ranzip_sandbox::{ExecConfig, plan_app_in};
+use ranzip_sandbox::trial::Trial;
+use ranzip_sandbox::{ExecConfig, plan_trial};
 use serde_json::{Value, json};
 
 use crate::session::{Browser, Launch, PageReport, Viewport, browser_dir};
@@ -41,6 +42,8 @@ struct Run {
     browser: Browser,
     /// The browser's profile folder, which only this proof uses.
     own_dir: PathBuf,
+    /// The throwaway copy the application runs in (ADR-0114).
+    trial: Trial,
 }
 
 impl Run {
@@ -53,7 +56,10 @@ impl Run {
         if let Some(seconds) = app.ready_seconds {
             args["ready_seconds"] = json!(seconds);
         }
-        let plan = plan_app_in(config, root, &args, port).map_err(|e| match e {
+        let root = std::fs::canonicalize(root).map_err(|e| format!("The workspace folder cannot be used: {e}"))?;
+        let trial = Trial::make(config, &root, &format!("proof-{port}"))
+            .map_err(|e| format!("No copy to try the system in could be made: {e}"))?;
+        let plan = plan_trial(config, &root, &trial.tree, &args, port).map_err(|e| match e {
             ranzip_core::ToolError::Failed(t) | ranzip_core::ToolError::Retryable(t) => t,
         })?;
         let ready = plan.ready_seconds.map_or(Duration::from_secs(30), Duration::from_secs);
@@ -74,7 +80,7 @@ impl Run {
         let chrome = crate::chrome::find_chrome().ok_or_else(|| {
             "No browser was found. Install Google Chrome, Chromium or Edge, or set RANZIP_CHROME to the file of one.".to_string()
         })?;
-        let state = ranzip_sandbox::exec_state_dir(config, &plan.root);
+        let state = ranzip_sandbox::exec_state_dir(config, &root);
         let own_dir = browser_dir(&state).join(format!("proof-{port}"));
         let _ = std::fs::remove_dir_all(&own_dir);
         let launched = Browser::launch(Launch {
@@ -86,7 +92,7 @@ impl Run {
         })
         .await;
         match launched {
-            Ok(browser) => Ok(Run { service, browser, own_dir }),
+            Ok(browser) => Ok(Run { service, browser, own_dir, trial }),
             Err(e) => {
                 service.stop().await;
                 let _ = std::fs::remove_dir_all(&own_dir);
@@ -100,6 +106,10 @@ impl Run {
         self.service.stop().await;
         // A profile is a few hundred megabytes of cache after a walk, and every hand-over runs every proof again.
         let _ = std::fs::remove_dir_all(&self.own_dir);
+        // A copy that cannot be counted now is left there, and counted when the list is next read.
+        if let Err(e) = self.trial.end() {
+            tracing::warn!("the copy a proof ran in was not counted: {e}");
+        }
     }
 }
 

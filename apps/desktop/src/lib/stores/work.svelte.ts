@@ -28,6 +28,7 @@ import {
   workProofs,
   workRunProofs,
   workAcceptCriterion,
+  workAcceptFile,
   workPause,
   workReplan,
   workReplanApprove,
@@ -223,6 +224,8 @@ class WorkStore {
   stopWork = (id: string, done: string) => this.#act(done, () => workStop(id));
   resume = (id: string, done: string) => this.#act(done, () => workContinue(id));
   discard = (id: string, done: string) => this.#act(done, () => workDiscard(id));
+  /** The person lets a file that was held back as test data be handed over. */
+  acceptFile = (id: string, path: string, done: string) => this.#act(done, () => workAcceptFile(id, path));
   /** The answer to a question, with the fingerprint of the question that was shown. */
   answer = (id: string, question: number, hash: string, text: string, done: string) => this.#act(done, () => workAnswer(id, question, hash, text));
   extend = (id: string, envelope: Envelope, done: string) => this.#act(done, () => workExtend(id, envelope));

@@ -61,7 +61,7 @@
   }
   // The Review is for work that has something for the person to look at: a hand-over, a problem, a decision of an agent above or an outbox.
   // Not before the build: then the review of the requirements and screens is the one decision, and nothing can be delivered (ADR-0105).
-  const reviewing = $derived(!!item && (item.stage ?? "building") === "building" && (item.deliverable !== null || item.problems.length > 0 || (item.proofs?.length ?? 0) > 0 || (item.reviews?.length ?? 0) > 0 || (item.judgements?.length ?? 0) > 0 || work.outbox.length > 0));
+  const reviewing = $derived(!!item && (item.stage ?? "building") === "building" && (item.deliverable !== null || item.problems.length > 0 || (item.proofs?.length ?? 0) > 0 || (item.held_back?.length ?? 0) > 0 || (item.reviews?.length ?? 0) > 0 || (item.judgements?.length ?? 0) > 0 || work.outbox.length > 0));
 
   // A link from the Inbox asks for the Review of the work it opens.
   $effect(() => {

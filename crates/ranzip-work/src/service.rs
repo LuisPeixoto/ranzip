@@ -962,6 +962,7 @@ impl WorkService {
         let dir = self.copies_dir().join(work.id.to_string());
         if let Some(space) = &work.workspace {
             let copy_dir = PathBuf::from(&space.copy);
+            ranzip_sandbox::trial::forget(&self.exec, &copy_dir);
             let _ = std::fs::remove_dir_all(self.exec.state_for(&copy_dir));
             if copy_dir.exists() {
                 copy::remove_copy(&copy_dir, &self.copies_dir().join(work.id.to_string())).map_err(tool_error)?;
@@ -2069,13 +2070,21 @@ impl WorkService {
             deliverable.tip.clone().ok_or_else(|| Error::InvalidInput("The deliverable has no commit.".into()))?;
         self.proofs_hold_on(&work, &tip).await?;
         self.review_holds_on(&work, &tip).await?;
+        Box::pin(self.data_gate(&work, &tip)).await?;
         let cancel = CancellationToken::new();
         // Asked twice for the same hand-over, the branch that is there is refused as any other.
         let before = work.delivered.as_deref().filter(|_| deliverable.delivered_at.is_none());
-        let got =
-            copy::deliver(Path::new(&space.repository), Path::new(&space.copy), &space.branch, &tip, before, &cancel)
-                .await
-                .map_err(tool_error)?;
+        let got = copy::deliver(
+            Path::new(&space.repository),
+            Path::new(&space.copy),
+            &space.branch,
+            &space.base,
+            &tip,
+            before,
+            &cancel,
+        )
+        .await
+        .map_err(tool_error)?;
         let now = self.now();
         self.update(id, |w| {
             if let Some(d) = w.deliverable.as_mut() {
@@ -2334,6 +2343,7 @@ impl WorkService {
         standing_problems(&work)?;
         self.proof_gate(id).await?;
         self.review_gate(id).await?;
+        Box::pin(self.gate_before_hand_over(id, number)).await?;
         let evidence = self.evidence(&work, execution, call_ids).await?;
         let unbuilt = work.unbuilt_tasks();
         if !unbuilt.is_empty() {
@@ -2362,6 +2372,24 @@ impl WorkService {
             .await?;
         self.note(id, WorkEventKind::Delivered, "A deliverable was handed over.").await;
         saved.deliverable.ok_or_else(|| Error::Internal("The deliverable was not kept.".into()))
+    }
+
+    /// Commit what is in the copy, so what is looked at is what would be handed over, and refuse it while it holds test data.
+    async fn gate_before_hand_over(&self, id: WorkId, number: u32) -> Result<()> {
+        let work = self.get(id).await?;
+        let Some(space) = &work.workspace else { return Ok(()) };
+        let dir = PathBuf::from(&space.copy);
+        let message = format!("Round {number}: {}", work.title);
+        let cancel = CancellationToken::new();
+        if copy::checkpoint(&dir, &space.branch, &message, &cancel).await.map_err(tool_error)?.is_some() {
+            self.update(id, |w| {
+                w.round_changed_the_copy();
+                Ok(())
+            })
+            .await?;
+        }
+        let tip = copy::branch_tip(&dir, &space.branch, &cancel).await.map_err(tool_error)?;
+        self.data_gate(&work, &tip).await
     }
 
     /// A line about where a piece of work stands, as JSON, for a tool or a screen.

@@ -355,3 +355,32 @@ async fn a_page_that_refuses_what_was_typed_is_not_broken_but_one_that_opens_ref
     let opened = run_screen(&rig.config, &rig.root, &app(), "/refused", None, &[], approved).await.unwrap();
     assert!(!opened.passed && opened.detail.contains("BROKEN"), "{}", opened.detail);
 }
+
+/// A system that keeps what it is told in its own folder, as most do.
+const KEEPS_DATA: &str = r#"
+const fs = require('fs');
+const http = require('http');
+fs.mkdirSync('data', { recursive: true });
+fs.writeFileSync('data/users.json', '[{"email":"test@example.com","password":"test-password-1"}]');
+http.createServer((req, res) => {
+  res.setHeader('content-type', 'text/html; charset=utf-8');
+  res.end('<!doctype html><meta charset=utf-8><h1>Rooms</h1>');
+}).listen(process.env.PORT, '127.0.0.1');
+"#;
+
+#[tokio::test]
+async fn what_a_system_writes_while_it_is_tried_never_reaches_the_copy_of_the_work_and_is_named() {
+    let Some(rig) = rig(KEEPS_DATA) else { return };
+    let app = AppSpec { program: "node".into(), args: vec!["server.js".into()], cwd: None, ready_seconds: None };
+    let walked = run_walk(&rig.config, &rig.root, &app, "/", None, &[], &["Rooms".into()]).await.unwrap();
+    assert!(walked.passed, "{}", walked.detail);
+    assert!(!rig.root.join("data").exists(), "a proof wrote in the copy of the work");
+
+    let started = rig.call("app.start", json!({"program": "node", "args": ["server.js"]})).await.unwrap();
+    assert_eq!(started["started"], true, "{started}");
+    let stopped = rig.call("app.stop", json!({})).await.unwrap();
+    assert!(!rig.root.join("data").exists(), "the application wrote in the copy of the work");
+    assert_eq!(stopped["wrote"], json!(["data/users.json"]), "{stopped}");
+    let written = ranzip_sandbox::trial::written(&rig.config, &rig.root).unwrap();
+    assert!(written.contains("data/users.json"), "{written:?}");
+}

@@ -166,7 +166,11 @@ fn state_of(config: &ExecConfig, root: &Path) -> PathBuf {
 
 /// The confinement of a command in `root`, with the caches in a folder of their own.
 fn confinement(config: &ExecConfig, root: &Path, network: bool) -> Result<Native, ToolError> {
-    let state = state_of(config, root);
+    confinement_with(config, state_of(config, root), root, network)
+}
+
+/// [`confinement`] with the folder of the caches said, for a program run in a copy made to try the work's system.
+fn confinement_with(config: &ExecConfig, state: PathBuf, root: &Path, network: bool) -> Result<Native, ToolError> {
     std::fs::create_dir_all(&state).map_err(|e| failed(format!("The folder for caches could not be made: {e}")))?;
     let mut native = Native::new(state, Vec::new(), network, Some(&config.data_home))
         .with_own_folders([(root.to_path_buf(), true)])
@@ -449,15 +453,18 @@ pub struct AppPlan {
     pub env: Vec<(String, OsString)>,
 }
 
-/// Check a call of `app.start` and make the plan for it. The arguments are those of `exec.run` without the limits, and `ready_seconds`.
-pub fn plan_app(config: &ExecConfig, ctx: &ToolContext, args: &Value, port: u16) -> Result<AppPlan, ToolError> {
-    let root = workspace_of(ctx)?;
-    plan_app_in(config, &root, args, port)
-}
-
-/// [`plan_app`] for a folder given directly, for a caller that runs the application by itself and not for a tool call.
-pub fn plan_app_in(config: &ExecConfig, root: &Path, args: &Value, port: u16) -> Result<AppPlan, ToolError> {
-    let root = std::fs::canonicalize(root).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
+/// Check a call of `app.start` and make the plan to run the application of the work at `work` in `tree`, a copy made to try it
+/// ([`crate::trial`]). The arguments are those of `exec.run` without the limits, and `ready_seconds`. The caches are those of the
+/// work, so nothing is built again for having been copied.
+pub fn plan_trial(
+    config: &ExecConfig,
+    work: &Path,
+    tree: &Path,
+    args: &Value,
+    port: u16,
+) -> Result<AppPlan, ToolError> {
+    let root = std::fs::canonicalize(tree).map_err(|e| failed(format!("The workspace folder cannot be used: {e}")))?;
+    let state = state_of(config, work);
     let mut args = args.clone();
     let ready_seconds = match args.as_object_mut().and_then(|o| o.remove("ready_seconds")) {
         None | Some(Value::Null) => None,
@@ -485,7 +492,7 @@ pub fn plan_app_in(config: &ExecConfig, root: &Path, args: &Value, port: u16) ->
             ));
         }
     }
-    let native = confinement(config, &root, false)?.with_loopback(port);
+    let native = confinement_with(config, state, &root, false)?.with_loopback(port);
     let env = environment(&native, true);
     Ok(AppPlan { root, cwd, program: asked.program, args: asked.args, ready_seconds, native, env })
 }

@@ -5,7 +5,10 @@
 
 use std::time::{Duration, Instant};
 
-use ranzip_core::{AppSpec, CriterionProof, Image, ImageRef, ProofKind, ProofRun, ProofStep, ScreenProof};
+use ranzip_core::{
+    AppSpec, CriterionProof, HeldFile, HeldWhy, Image, ImageRef, ProofKind, ProofRun, ProofStep, ScreenProof,
+    holds_accounts,
+};
 use serde::Serialize;
 
 use super::*;
@@ -153,6 +156,48 @@ impl WorkService {
             return Err(Error::Internal("A proof ran outside the copies of the works.".into()));
         }
         copy::put_back(dir, &space.branch, &CancellationToken::new()).await.map_err(tool_error)
+    }
+
+    /// Refuse the commit `tip` while it adds or changes a file that running the system wrote, or a data file that holds accounts,
+    /// and keep what was found for a person to read (ADR-0114).
+    pub(crate) async fn data_gate(&self, work: &Work, tip: &str) -> Result<()> {
+        let Some(space) = &work.workspace else { return Ok(()) };
+        let dir = PathBuf::from(&space.copy);
+        let cancel = CancellationToken::new();
+        let written = ranzip_sandbox::trial::written(&self.exec, &dir)
+            .map_err(|e| Error::Internal(format!("What the running system wrote could not be read: {e}")))?;
+        let now = self.now();
+        let mut found = Vec::new();
+        for (path, object) in copy::added_or_changed(&dir, &space.base, tip, &cancel).await.map_err(tool_error)? {
+            let why = if written.contains(&path) {
+                Some(HeldWhy::Written)
+            } else {
+                holds_accounts(&path, &copy::content(&dir, &object, &cancel).await.map_err(tool_error)?)
+            };
+            if let Some(why) = why {
+                found.push(HeldFile { path, why, object, accepted_by: None, accepted_at: None });
+            }
+        }
+        if found.is_empty() && work.held_back.iter().all(|f| f.accepted_by.is_some()) {
+            return Ok(());
+        }
+        let (_, open) = self.update(work.id, |w| Ok(w.hold_back(found.clone(), now))).await?;
+        if open.is_empty() {
+            return Ok(());
+        }
+        let listed: Vec<String> = open.iter().take(20).map(|f| format!("{} ({})", f.path, f.why.said())).collect();
+        Err(Error::InvalidInput(format!(
+            "These files look like test data, which is not handed over: {}. Take them out of the copy (name them in .gitignore, or have the system make them when it starts). A person may accept one by name if it is meant to be delivered.",
+            listed.join("; ")
+        )))
+    }
+
+    /// A person lets a file that was held back be handed over, by name.
+    pub async fn accept_held_file(&self, id: WorkId, path: &str, by: &str) -> Result<()> {
+        let now = self.now();
+        self.update(id, |w| w.accept_file(path, by, now)).await?;
+        self.note(id, WorkEventKind::Note, &format!("{by} accepted {path} to be handed over.")).await;
+        Ok(())
     }
 
     /// The criteria and the screens a hand-over has to find proved: those of the approved requirements and screens, for a work that was
