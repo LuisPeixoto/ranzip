@@ -27,7 +27,8 @@ default = "fake/worker"
 
 /**
  * Answer by lanes. A lane is `{ name, match, turns }`: the first lane whose `match` is found in the system prompt takes its next turn.
- * A turn is `{ say }`, `{ call: [tool, args] }`, or a function of the request that gives one. A request with no lane, or a lane with no
+ * A turn is `{ say }`, `{ call: [tool, args] }`, or a function of the request that gives one; `delay` (milliseconds) makes it slow, and a
+ * slow turn whose caller goes away is given again to the next one, so that a rehearsal can close the application in the middle of a round. A request with no lane, or a lane with no
  * turns left, is answered with a sentence that says so, and kept in `unexpected`.
  */
 export function startFakeModel(lanes, { port = 0, log } = {}) {
@@ -43,7 +44,7 @@ export function startFakeModel(lanes, { port = 0, log } = {}) {
       turn = { say: "The script has nothing more for me." };
     }
     if (log) appendFileSync(log, JSON.stringify({ lane: lane?.name ?? null, system: system.slice(0, 160), last: textOf(request.messages.at(-1)?.content).slice(0, 600), turn }) + "\n");
-    return turn;
+    return { turn, lane };
   };
   const server = createServer((req, res) => {
     let body = "";
@@ -52,18 +53,27 @@ export function startFakeModel(lanes, { port = 0, log } = {}) {
       if (req.method === "GET" && req.url.endsWith("/models")) return json(res, { data: [{ id: "worker", object: "model" }] });
       if (req.method !== "POST" || !req.url.endsWith("/chat/completions")) return json(res, { error: { message: "no such path" } }, 404);
       const request = JSON.parse(body);
-      const turn = next(request);
-      const delta = turn.call
-        ? { tool_calls: [{ index: 0, id: `fake_${++calls}`, type: "function", function: { name: turn.call[0].replaceAll(".", "_"), arguments: JSON.stringify(turn.call[1] ?? {}) } }] }
-        : { content: turn.say };
-      const chunks = [
-        { model: "worker", choices: [{ index: 0, delta }] },
-        { model: "worker", choices: [{ index: 0, delta: {}, finish_reason: turn.call ? "tool_calls" : "stop" }] },
-        { model: "worker", choices: [], usage: { prompt_tokens: 100, completion_tokens: 20 } },
-      ];
-      res.writeHead(200, { "content-type": "text/event-stream" });
-      for (const chunk of chunks) res.write(`data: ${JSON.stringify(chunk)}\n\n`);
-      res.end("data: [DONE]\n\n");
+      const { turn, lane } = next(request);
+      const answer = () => {
+        const delta = turn.call
+          ? { tool_calls: [{ index: 0, id: `fake_${++calls}`, type: "function", function: { name: turn.call[0].replaceAll(".", "_"), arguments: JSON.stringify(turn.call[1] ?? {}) } }] }
+          : { content: turn.say };
+        const chunks = [
+          { model: "worker", choices: [{ index: 0, delta }] },
+          { model: "worker", choices: [{ index: 0, delta: {}, finish_reason: turn.call ? "tool_calls" : "stop" }] },
+          { model: "worker", choices: [], usage: { prompt_tokens: 100, completion_tokens: 20 } },
+        ];
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        for (const chunk of chunks) res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+        res.end("data: [DONE]\n\n");
+      };
+      if (!turn.delay) return answer();
+      const timer = setTimeout(answer, turn.delay);
+      res.on("close", () => {
+        if (res.writableEnded) return;
+        clearTimeout(timer);
+        lane?.turns.unshift({ ...turn, delay: 0 });
+      });
     });
   });
   return new Promise((ready) => server.listen(port, "127.0.0.1", () => ready({ port: server.address().port, unexpected, close: () => server.close() })));
