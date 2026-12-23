@@ -45,7 +45,7 @@ export function workScenario(ranzip) {
     },
     async run(s) {
       const tell = async (text) => {
-        const box = await s.waitFor(`//textarea[@aria-label="Message to the assistant"]`, { label: "the assistant's box" });
+        const box = await s.waitFor(`//textarea[@id=//label[normalize-space(.)="Message to the assistant"]/@for]`, { label: "the assistant's box" });
         await s.type(box, text);
         await s.clickOn(`//button[@aria-label="Send" and not(@disabled)]`, { label: "Send" });
       };
