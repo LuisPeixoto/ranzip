@@ -155,7 +155,7 @@
           {#if file.accepted_by}<p class="mt-1 text-xs break-words text-muted">{t("review.proofs.acceptedBy", { who: oneLine(file.accepted_by) })}</p>{/if}
           {#if accepting === file.path}
             <div class="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2" role="group" aria-label={t("review.held.acceptOf", { file: oneLine(file.path) })}>
-              <p class="min-w-0 flex-1 text-sm break-words">{t("review.held.confirm", { file: oneLine(file.path) })}</p>
+              <p class="min-w-0 flex-1 basis-56 text-sm break-words">{t("review.held.confirm", { file: oneLine(file.path) })}</p>
               <Button size="sm" variant="ghost" onclick={() => (accepting = null)}>{t("common.cancel")}</Button>
               <Button size="sm" icon="check" disabled={work.busy} onclick={() => { accepting = null; void work.acceptFile(item.id, file.path, t("review.held.accepted", { file: oneLine(file.path) })); }}>{t("review.proofs.confirm")}</Button>
             </div>

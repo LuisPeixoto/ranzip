@@ -140,9 +140,9 @@
             {#each problems as p, i (`${p.id}:${p.round}:${i}`)}
               {@const sev = severityLook(p.severity)}
               <li class="px-3 py-2.5">
-                <div class="flex items-start gap-2">
+                <div class="flex flex-wrap items-start gap-2">
                   <Badge tone={sev.tone} class="mt-0.5 shrink-0">{sev.text}</Badge>
-                  <p class="min-w-0 flex-1 break-words">{oneLine(p.text)}</p>
+                  <p class="min-w-0 flex-1 basis-40 break-words">{oneLine(p.text)}</p>
                   <Badge tone={p.status === "verified" ? "ok" : p.status === "wont_fix" ? "muted" : "warn"} class="mt-0.5 shrink-0">{problemStatusText(p.status)}</Badge>
                 </div>
                 <p class="mt-1 text-xs break-words text-muted">
