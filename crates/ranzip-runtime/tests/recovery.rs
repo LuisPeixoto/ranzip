@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::*;
-use ranzip_core::{ExecutionEngine, ExecutionState as S, ToolCallStatus};
+use ranzip_core::{Envelope, ExecutionEngine, ExecutionState as S, NewExecution, PermissionMode, ToolCallStatus};
 use ranzip_runtime::{Engine, EngineConfig, InMemoryToolRegistry, MemoryRepository};
 use ranzip_sim::{ScriptedModel, Turn};
 use serde_json::json;
@@ -129,6 +129,66 @@ async fn a_crash_during_a_tool_that_may_not_be_repeated_asks_a_person_before_run
     answer(&second, started.id, true, None).await;
     assert_eq!(settled(&second, started.id).await.state, S::Completed);
     assert_eq!(again.count(), 1);
+}
+
+fn contained() -> Envelope {
+    Envelope {
+        max_cost_micros: 1_000_000,
+        max_active_minutes: 10,
+        max_rounds: 1,
+        max_agents: 1,
+        agents: vec!["coder".into()],
+        disk_mb: 1_000,
+        permissions: PermissionMode::Contained,
+        ..Envelope::default()
+    }
+}
+
+#[tokio::test]
+async fn in_a_contained_work_a_call_cut_short_inside_the_copy_goes_back_to_the_agent_and_nobody_is_asked() {
+    let (first, repo) = engine_that_will_crash(
+        vec![Turn::call("slow", json!({}))],
+        registry_of(vec![Counting::new("slow", Behaviour::Slow(Duration::from_secs(30)))]),
+    );
+    let new = NewExecution { envelope: Some(contained()), ..request("go", &["slow"]) };
+    let started = first.submit(new).await.unwrap();
+    wait_for_state(&first, started.id, S::WaitingForTool).await;
+    first.abort();
+
+    let again = Counting::new("slow", Behaviour::Slow(Duration::from_millis(5)));
+    let (second, model) = restarted(&repo, vec![Turn::Say("done".into())], registry_of(vec![again.clone()]), true);
+    let report = second.recover().await.unwrap();
+    assert_eq!((report.requeued, report.needs_decision), (vec![started.id], vec![]));
+
+    let done = settled(&second, started.id).await;
+    assert_eq!(done.state, S::Completed, "{:?}", done.failure);
+    assert_eq!(again.count(), 0, "it is the agent that says whether to run it again");
+    let request = model.requests().remove(0);
+    assert!(
+        request
+            .messages
+            .iter()
+            .any(|m| m.tool_call_id.is_some() && m.content.contains("not known whether it finished")),
+        "the agent is told what happened"
+    );
+    let record = &second.detail(&local(), started.id).await.unwrap().tool_calls[0];
+    assert_eq!(record.status, ToolCallStatus::Failed);
+}
+
+#[tokio::test]
+async fn outside_a_contained_work_a_call_cut_short_that_reaches_outside_still_asks() {
+    let slow = || Counting::new("post", Behaviour::Outside(Duration::from_secs(30)));
+    let (first, repo) = engine_that_will_crash(vec![Turn::call("post", json!({}))], registry_of(vec![slow()]));
+    let mut envelope = contained();
+    // A contained work never runs such a call (it waits in the outbox), so this is a work of another mode.
+    envelope.permissions = PermissionMode::Bypass;
+    let started = first.submit(NewExecution { envelope: Some(envelope), ..request("go", &["post"]) }).await.unwrap();
+    wait_for_state(&first, started.id, S::WaitingForTool).await;
+    first.abort();
+    let again = slow();
+    let (second, _) = restarted(&repo, vec![Turn::Say("done".into())], registry_of(vec![again.clone()]), true);
+    assert_eq!(second.recover().await.unwrap().needs_decision, vec![started.id]);
+    assert_eq!(again.count(), 0);
 }
 
 #[tokio::test]

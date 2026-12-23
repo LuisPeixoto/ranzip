@@ -31,6 +31,8 @@ pub enum Behaviour {
     /// Fails with a retryable error this many times, then works.
     Flaky(u32),
     Fails,
+    /// Like `Slow`, but it reaches something outside this computer.
+    Outside(Duration),
     /// Like `Slow`, but declared safe to repeat.
     SlowRead(Duration),
 }
@@ -49,6 +51,9 @@ impl Counting {
             Behaviour::Echo | Behaviour::Flaky(_) | Behaviour::SlowRead(_) => ToolAnnotations::safe_read(),
             Behaviour::Write => {
                 ToolAnnotations { read_only: false, destructive: true, idempotent: false, open_world: false }
+            }
+            Behaviour::Outside(_) => {
+                ToolAnnotations { read_only: false, destructive: false, idempotent: false, open_world: true }
             }
             Behaviour::Slow(_) | Behaviour::Fails => {
                 ToolAnnotations { read_only: false, destructive: false, idempotent: false, open_world: false }
@@ -74,7 +79,7 @@ impl Tool for Counting {
         match &self.behaviour {
             Behaviour::Echo => Ok(json!({ "echo": args.get("text").cloned().unwrap_or(Value::Null) })),
             Behaviour::Write => Ok(json!({ "written": args["path"] })),
-            Behaviour::Slow(time) | Behaviour::SlowRead(time) => {
+            Behaviour::Slow(time) | Behaviour::Outside(time) | Behaviour::SlowRead(time) => {
                 tokio::select! {
                     _ = tokio::time::sleep(*time) => Ok(json!({"slept": true})),
                     _ = ctx.cancel.cancelled() => Err(ToolError::Failed("stopped".into())),

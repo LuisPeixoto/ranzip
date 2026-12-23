@@ -41,6 +41,9 @@ pub(crate) enum Stop {
 /// The most of a call's reasoning that is kept.
 const MAX_REASONING_BYTES: usize = 64 * 1024;
 
+/// How the error of a call that the program's stopping cut short begins.
+pub(crate) const INTERRUPTED: &str = "Ranzip stopped";
+
 /// The reasoning to keep, and whether it was cut.
 fn bounded_reasoning(thought: &str) -> (Option<&str>, bool) {
     if thought.len() <= MAX_REASONING_BYTES {
@@ -1036,6 +1039,17 @@ impl Run {
             );
             self.upsert_record(record.clone());
             self.commit(&[], vec![event], Extras { tool_calls: vec![record], ..Extras::default() }).await?;
+        }
+
+        // A call that was cut short and settled when the run was taken up again is only reported to the agent, never made again.
+        if let Some(error) = self
+            .records
+            .iter()
+            .find(|r| r.call_id == call.id && r.status == ToolCallStatus::Failed)
+            .and_then(|r| r.error.clone())
+            .filter(|e| e.starts_with(INTERRUPTED))
+        {
+            return self.settle_failed(&call, error, EventKind::ToolFailed, "recovery").await;
         }
 
         // A replay that takes its results from the record runs nothing at all: not the tool, not its approval, not a sub-run.

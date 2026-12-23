@@ -10,6 +10,7 @@ use async_trait::async_trait;
 use futures_util::FutureExt;
 use futures_util::stream::BoxStream;
 use parking_lot::Mutex;
+use ranzip_core::PermissionMode;
 use ranzip_core::{
     AppSettings, Approval, ApprovalDecision, ApprovalId, ApprovalStatus, Borrowed, ChildResult, Clock, Commit,
     ContextBuilder, ContextSettings, CreateOutcome, DelegateRequest, DelegateTask, DelegationPlanner, Error, EventKind,
@@ -28,6 +29,7 @@ use crate::context::DefaultContextBuilder;
 use crate::events::{EventBus, follow};
 use crate::policy::DefaultPolicy;
 use crate::retry::RetryPolicy;
+use crate::run::INTERRUPTED;
 use crate::scheduler::LocalScheduler;
 use crate::tools::InMemoryToolRegistry;
 use crate::validators::{NonEmptyValidator, OutputSchemaValidator};
@@ -1371,13 +1373,54 @@ impl Engine {
     async fn take_over(&self, state: ExecutionState, id: ExecutionId) -> Result<TakeOver> {
         if state == ExecutionState::WaitingForTool {
             let records = self.inner.repository.tool_calls(id).await?;
-            if let Some(record) = records.into_iter().find(|r| r.status == ToolCallStatus::Started && !r.idempotent) {
+            if let Some(mut record) = records.into_iter().find(|r| r.status == ToolCallStatus::Started && !r.idempotent)
+            {
+                if self.stays_inside(id, &record.tool).await? {
+                    record.status = ToolCallStatus::Failed;
+                    record.error = Some(format!(
+                        "{INTERRUPTED} while {} was running, so it is not known whether it finished. Look at what it did before doing it again.",
+                        record.tool
+                    ));
+                    record.finished_at = Some(self.now());
+                    self.update(id, |execution, now| {
+                        execution.apply(Trigger::Recover, now)?;
+                        Ok(Change {
+                            events: vec![
+                                self.event(EventKind::Recovered, json!({ "interrupted": record.call_id })),
+                                self.event(EventKind::Queued, json!({})),
+                            ],
+                            tool_calls: vec![record.clone()],
+                            approvals: Vec::new(),
+                        })
+                    })
+                    .await?;
+                    return Ok(TakeOver::Requeued);
+                }
                 self.ask_about_unknown_outcome(id, record).await?;
                 return Ok(TakeOver::NeedsDecision);
             }
         }
         self.mark_recovered(id).await?;
         Ok(TakeOver::Requeued)
+    }
+
+    /// Whether, in a contained work (ADR-0103), this tool acts only inside the copy and the sandbox. Such a work puts no question to
+    /// anybody about what stays inside, and a crash is no reason to start: the agent is told and decides.
+    async fn stays_inside(&self, id: ExecutionId, tool: &str) -> Result<bool> {
+        let contained = self
+            .inner
+            .repository
+            .load(id)
+            .await?
+            .and_then(|e| e.envelope)
+            .is_some_and(|e| e.permissions == PermissionMode::Contained);
+        // A tool that is not here (a server still connecting) is not known to stay inside.
+        Ok(contained
+            && self
+                .inner
+                .tools
+                .get(tool)
+                .is_some_and(|t| !t.spec().annotations.open_world && !ranzip_core::outbound(t.spec())))
     }
 
     /// Move the execution back to `Queued` with the events that say so. The caller queues it for a worker once it has let go of the lease.
