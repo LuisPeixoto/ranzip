@@ -100,3 +100,32 @@ async fn a_server_that_was_never_seen_has_no_list_to_fall_back_to() {
     let listing = found.iter().find(|l| l.provider == "vllm").unwrap();
     assert!(listing.models.is_err());
 }
+
+#[tokio::test]
+async fn the_models_of_the_local_servers_are_learned_and_stay_after_the_settings_change() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"data": [{"id": "my-own-model", "object": "model"}]})),
+        )
+        .mount(&server)
+        .await;
+    let config = ProvidersConfig::parse(&format!(
+        "[[provider]]\nname = \"lmstudio\"\nkind = \"lmstudio\"\nbase_url = \"{}/v1\"\n",
+        server.uri()
+    ))
+    .unwrap();
+    let connect = Connect::new(
+        SqliteAccountStore::open_in_memory().unwrap(),
+        Arc::new(MemoryStore::new()),
+        EnvStore::with_reader(Arc::new(|_| None)),
+    );
+    let router = ranzip_connect::build_router(&config, &connect, None, false).unwrap();
+    let offered = || router.usable_models(&[]).into_iter().any(|m| m.selector == "lmstudio/my-own-model");
+    assert!(!offered(), "the catalogue does not know it");
+    connect.learn_local(&router, &CancellationToken::new()).await;
+    assert!(offered(), "the server said it has it");
+    ranzip_connect::reload_router(&router, &config, &connect, None).unwrap();
+    assert!(offered(), "and a change of settings does not forget it");
+}

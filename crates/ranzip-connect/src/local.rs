@@ -84,6 +84,24 @@ impl Connect {
         found.into_iter().map(|d| self.remember(router, d)).collect()
     }
 
+    /// Teach the router which models the servers on this computer have: the catalogue cannot know what a person loaded in
+    /// one, so without this it could not be chosen. A server that is off keeps its last good list, and none is waited for long.
+    pub async fn learn_local(&self, router: &Router, cancel: &CancellationToken) {
+        for entry in router.providers() {
+            let Some(discover) = entry.discover.as_ref().filter(|_| entry.local && entry.config.enabled) else {
+                continue;
+            };
+            let models = match tokio::time::timeout(Duration::from_secs(4), discover.discover(cancel)).await {
+                Ok(listed) => listed.map_err(|e| e.to_string()),
+                Err(_) => Err("The server did not answer in time.".into()),
+            };
+            if let Ok(models) = &models {
+                router.learn(models.clone());
+            }
+            self.remember(router, Discovered { provider: entry.config.name.clone(), models });
+        }
+    }
+
     fn remember(&self, router: &Router, found: Discovered) -> Listing {
         let local = router.provider(&found.provider).is_some_and(|p| p.local);
         let name = found.provider.clone();
