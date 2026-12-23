@@ -10,6 +10,31 @@ The work is `01a2a243-edd5-760d-8fc6-eca5541b1f4c`. Steps keep the numbers of th
 - **Pictures:** `ranzip/01-preparation.png` to `ranzip/07-start.png`
 - **Problem:** none.
 
+## 01 · Preparation from the application (second rehearsal)
+
+- **Date:** 2026-12-23
+- **Expected:** a new data folder, a model connected and the agents added, all from the application.
+- **Happened:** **failed**. The model (the scripted one, on LM Studio's port) was found and added under **AI models › Local servers**, and the
+  agents were added from the ready ones. There was then no default model, so the plan was refused ("The coordinator cannot use default"), and
+  the application has no way to set one: it exists only with an Anthropic key or with `[alias] default` written in `providers.toml`. It was
+  written by hand to go on. The chat also offers the catalogue's models for the local server, not the one the server has.
+- **Pictures:** `ranzip/01-preparation-local-server.png`, `ranzip/01b-no-default-model.png`, `ranzip/03-plan-from-the-app.png`
+- **Problem:** not opened yet (two problems).
+
+## 08 · Close and reopen (second rehearsal)
+
+- **Date:** 2026-12-23
+- **Expected:** the application is closed in the middle of a round and the round goes on when it opens.
+- **Happened:** as expected: round 6 finished after the restart, with no approval asked. The record showed the coordinator being told "Round 6
+  of at most 2"; fixed in this phase.
+- **Pictures:** `ranzip/08-close-and-reopen.png` (before closing)
+- **Problem:** none opened; the counting was fixed in the phase.
+
+## 10, 16 and 17 · Not rehearsed
+
+A change during the build, real use and maintenance were not rehearsed: the scripted model has no turns for the first and the last, and builds
+no system that runs.
+
 ## 09 and 11 · Question and envelope
 
 - **Date:** 2026-12-23

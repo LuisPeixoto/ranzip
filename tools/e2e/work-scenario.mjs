@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { providersToml, startFakeModel } from "./fake-model.mjs";
 import { layoutProblems } from "./layout.mjs";
 import { containingText, sleep, withText } from "./webdriver.mjs";
-import { lanes, SCREENS, WORDS } from "./work-script.mjs";
+import { lanes, WORDS } from "./work-script.mjs";
 
 const button = (text) => withText("button", text);
 const enabled = (text) => `//button[normalize-space(.)=${JSON.stringify(text)} and not(@disabled)]`;
@@ -45,10 +45,13 @@ export function workScenario(ranzip) {
     },
     async run(s) {
       const tell = async (text) => {
-        const box = await s.waitFor(`//textarea[@aria-label="Message to the assistant"]`, { label: "the assistant's box" });
+        const box = await s.waitFor(`//textarea[@id=//label[normalize-space(.)="Message to the assistant"]/@for]`, { label: "the assistant's box" });
         await s.type(box, text);
         await s.clickOn(`//button[@aria-label="Send" and not(@disabled)]`, { label: "Send" });
       };
+      // The language is kept by the web view, not by the data folder: the scenario before this one leaves another.
+      await s.execute(`localStorage.setItem("ranzip.locale", "en"); location.reload();`);
+      await sleep(1500);
       await s.clickOn(nav("Assistant"));
       await tell(WORDS.request);
       await s.waitFor(containingText("*", WORDS.question), { label: "the interview's question", ...ROUNDS });
@@ -85,17 +88,14 @@ export function workScenario(ranzip) {
       await s.clickOn(`//div[@role="dialog"]//label[normalize-space(.)=${JSON.stringify(WORDS.answer)}]`, { label: "the option" });
       await s.clickOn(inDialog("Answer"));
 
-      // The second round spends the envelope. Before widening it: the reported problem, and the screens no browser can prove here.
+      // The second round spends the envelope. Before widening it: the reported problem.
       await s.waitFor(enabled("Widen envelope"), { label: "the spent envelope", ...ROUNDS });
       await s.clickOn(enabled("Leave as it is"));
       await s.type(await s.waitFor(`//div[@role="dialog"]//textarea`), WORDS.reason);
       await s.clickOn(inDialog("Leave it"));
       await s.waitFor(containingText("*", WORDS.reason), { label: "the reason beside the problem" });
-      for (const screen of SCREENS) {
-        const accept = `Accept ${screen} by name`;
-        await s.clickOn(`//button[@aria-label=${JSON.stringify(accept)} and not(@disabled)]`, { label: accept });
-        await s.clickOn(`//div[@role="group" and @aria-label=${JSON.stringify(accept)}]//button[normalize-space(.)="Yes, accept" and not(@disabled)]`, { label: `confirming ${screen}` });
-      }
+      // The scenarios drive Linux, where no browser runs inside a work (ADR-0108): the screens are not compared, and the review says so.
+      await s.waitFor(containingText("div", "the approved screens are not compared"), { label: "the screens that cannot be compared here" });
       await s.clickOn(enabled("Widen envelope"));
       const rounds = await s.waitFor(`//div[@role="dialog"]${field("Rounds", "input")}`, { label: "the rounds field" });
       await s.clickOn(`//div[@role="dialog"]${field("Rounds", "input")}`);
