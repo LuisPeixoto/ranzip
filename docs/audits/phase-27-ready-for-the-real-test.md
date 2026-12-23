@@ -107,11 +107,22 @@ The first rehearsal prepared the provider and the agents from the command line; 
 10. An approval is recorded as `cli:unknown` without `USER` and `USERNAME` *(Phase 29)*.
 11. Sign-in to GitHub, GitLab and Jira was tried only against mock services *(Phase 30)*.
 
+## Found by CI before the tag
+
+The first CI run of the merged phase on Windows failed, and no release was made from it
+([run 51347863479](https://github.com/LuisPeixoto/ranzip/actions/runs/51347863479)). Both product faults were new in this phase:
+
+- The copy made before a database upgrade was flushed through a read-only handle, which Windows refuses, so an existing
+  database could not be upgraded there.
+- A delivery gave git its temporary index in the `\\?\` form of a path, so no work could be delivered there.
+
+The tests that existed failed for both and pass after the fixes. A third failure was a test that needs a command to run,
+which Windows refuses (ADR-0104).
+
 ## Not verified
 
 - The end-to-end Work scenario runs on Linux only (`tauri-driver`); it was written and fixed against CI, not run here.
 - The default-model setting and the Inbox wording were seen on macOS in Portuguese, dark theme, 1280×820 only.
 - No real model was used.
-- Linux and Windows: the tests ran on macOS only. `ranzip-core` passes `clippy` for both; the other crates do not cross-compile here (C
-  libraries), so their few `cfg` branches were not compiled.
+- Linux and Windows: the tests ran on macOS only on this machine; the other two systems are covered by CI, not by hand.
 - The Work screen was seen at 960×600 only in Portuguese; screen reader and keyboard were not tried.
