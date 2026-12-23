@@ -10,7 +10,9 @@ use std::path::Path;
 use common::*;
 #[cfg(not(windows))]
 use ranzip_core::ExecutionEngine;
-use ranzip_core::{HeldWhy, RoundState, WorkStatus};
+#[cfg(not(windows))]
+use ranzip_core::HeldWhy;
+use ranzip_core::{RoundState, WorkStatus};
 use ranzip_sim::Turn;
 use serde_json::json;
 
@@ -180,6 +182,7 @@ async fn a_deliverable_that_names_a_call_that_is_not_a_command_of_this_round_is_
     assert_ne!(said.status, WorkStatus::Done);
 }
 
+#[cfg(not(windows))] // Its proof is a command, which the sandbox refuses there (ADR-0104).
 #[tokio::test]
 async fn a_work_that_holds_test_accounts_is_neither_handed_over_nor_delivered_until_a_person_accepts_the_file() {
     let users = r#"[{"email":"ana@example.com","password":"Test-1234"}]"#;
