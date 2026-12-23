@@ -209,6 +209,8 @@ async fn open(home: &Path) -> Result<Arc<Services>, UiError> {
     let secrets = accounts.secrets();
     let sim: Arc<dyn ranzip_core::ModelGateway> = Arc::new(DemoModel::new());
     let router = Arc::new(ranzip_connect::build_router(&providers, &accounts, Some(sim.clone()), false)?);
+    // What a server on this computer has loaded is in no catalogue. Asked before anything resumes; one that is off refuses at once.
+    accounts.learn_local(&router, &tokio_util::sync::CancellationToken::new()).await;
     let database = database_path(home);
     let memory_store = Arc::new(SqliteMemoryStore::open(&database).map_err(ui)?);
     let gateway: Arc<dyn ranzip_core::ModelGateway> = router.clone();

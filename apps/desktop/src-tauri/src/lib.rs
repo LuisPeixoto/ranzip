@@ -173,6 +173,7 @@ pub fn run() {
             provider_commands::check_catalogue,
             provider_commands::apply_catalogue,
             provider_commands::reload_providers,
+            provider_commands::set_default_model,
             provider_commands::provider_removal,
             provider_commands::remove_provider,
             provider_commands::removed_providers,

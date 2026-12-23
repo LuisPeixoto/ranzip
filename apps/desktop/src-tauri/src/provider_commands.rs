@@ -59,17 +59,26 @@ async fn in_background<T: Send + 'static>(
     tokio::task::spawn_blocking(move || work(&services)).await.map_err(ui)?
 }
 
+/// Ask the servers on this computer which models they have, so that they can be chosen (see `Connect::learn_local`).
+async fn learn_local(state: &AppState) -> Result<(), UiError> {
+    let services = state.services_arc()?;
+    services.accounts.learn_local(&services.router, &tokio_util::sync::CancellationToken::new()).await;
+    Ok(())
+}
+
 /// Use what was changed in `providers.toml` outside the app. Says whether anything had changed.
 #[tauri::command]
 pub async fn reload_providers(state: State<'_, AppState>) -> Result<bool, UiError> {
-    in_background(&state, |services| {
+    let changed = in_background(&state, |services| {
         if load(services)? == *services.router.config() {
             return Ok(false);
         }
         reread(services)?;
         Ok(true)
     })
-    .await
+    .await?;
+    learn_local(&state).await?;
+    Ok(changed)
 }
 
 /// A setting a service asks for.
@@ -405,7 +414,8 @@ pub async fn set_provider_enabled(state: State<'_, AppState>, name: String, enab
             Ok(())
         })
     })
-    .await
+    .await?;
+    learn_local(&state).await
 }
 
 #[tauri::command]
@@ -426,6 +436,15 @@ pub async fn set_model_enabled(
             config.models.push(info);
             Ok(())
         })
+    })
+    .await
+}
+
+/// What `default` means: the model a task, the assistant and a piece of work use when none is named.
+#[tauri::command]
+pub async fn set_default_model(state: State<'_, AppState>, reference: Option<String>) -> Result<(), UiError> {
+    in_background(&state, move |services| {
+        change(services, |config| config.set_default(reference.as_deref()).map_err(UiError::message))
     })
     .await
 }
@@ -624,7 +643,8 @@ pub async fn add_local(state: State<'_, AppState>, kind: String, url: String) ->
             Ok(())
         })
     })
-    .await
+    .await?;
+    learn_local(&state).await
 }
 
 /// What a new catalogue changes.
