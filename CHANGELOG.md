@@ -5,7 +5,11 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Phase 27: ready for the real test.
+## [0.28.0] - 2026-12-23
+
+Ready for the real test: what would have spoiled building a real system from the app is fixed
+([audit](docs/audits/phase-27-ready-for-the-real-test.md)). A change during the build, real use of a delivered system and a maintenance
+request were not rehearsed with the simulated model; the next phase runs them first.
 
 For an upgrade: the database is copied before a migration changes it.
 

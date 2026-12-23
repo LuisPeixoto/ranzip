@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.27.0 -->
+<!-- ranzip-readme-version: 0.28.0 -->
 <p align="center">
 <a href="https://ranzip.com/zh-cn/"><img src="docs/readme/hero-zh-cn.svg" width="100%" alt="Ranzip. 智能体做真正的工作，遵守你定的规则。" /></a>
 </p>

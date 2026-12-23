@@ -1,4 +1,4 @@
-<!-- ranzip-readme-version: 0.27.0 -->
+<!-- ranzip-readme-version: 0.28.0 -->
 <p align="center">
 <a href="https://ranzip.com/es/"><img src="docs/readme/hero-es.svg" width="100%" alt="Ranzip. Agentes que hacen trabajo real, bajo las reglas que tú pones." /></a>
 </p>
