@@ -750,6 +750,7 @@ export const zhCNBackend = {
   "said.noDefaultModelIsSet_8f0f7e": "尚未设置默认模型。请在应用的“AI 模型”中选择一个，用 --model provider/model 指定，或在 providers.toml 的 [alias] 下添加 `default = \"…\"`。",
   "said.noProviderCalledIsTurned_9cc5c1": "没有名为“{provider}”且已启用的提供商。",
   "said.theDefaultIsAModel_f856f0": "默认值应为模型或路由，而不是简称。",
+  "said.theServerDidNotAnswer_8392b0": "服务器未能及时响应。",
   "said.noEmbeddingsModelIsSet_4a7d97": "尚未设置嵌入模型。",
   "said.noEnvelopeWasProposedFor_dd33f6": "没有为构建提议范围。",
   "said.noFileCalledIsBeing_036743": "没有名为 {path} 的文件被保留。",

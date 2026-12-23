@@ -750,6 +750,7 @@ export const ptBRBackend = {
   "said.noDefaultModelIsSet_8f0f7e": "Nenhum modelo padrão está definido. Escolha um em Modelos de IA no app, indique um com --model provider/model, ou adicione `default = \"…\"` em [alias] no providers.toml.",
   "said.noProviderCalledIsTurned_9cc5c1": "Nenhum provedor chamado “{provider}” está ativado.",
   "said.theDefaultIsAModel_f856f0": "O padrão é um modelo ou uma rota, não um apelido.",
+  "said.theServerDidNotAnswer_8392b0": "O servidor não respondeu a tempo.",
   "said.noEmbeddingsModelIsSet_4a7d97": "Nenhum modelo de embeddings está definido.",
   "said.noEnvelopeWasProposedFor_dd33f6": "Nenhum envelope foi proposto para a construção.",
   "said.noFileCalledIsBeing_036743": "Nenhum arquivo chamado {path} está retido.",
