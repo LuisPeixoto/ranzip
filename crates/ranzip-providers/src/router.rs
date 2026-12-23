@@ -198,13 +198,17 @@ impl Router {
         self.table().config.clone()
     }
 
-    /// Learn about models found by discovery. What the configuration says about a model wins over what discovery says.
+    /// Learn about models found by discovery. What the configuration says about a model wins over what discovery says, and
+    /// so does what the catalogue knows over a listing that only gives a name (assumed numbers, no price).
     pub fn learn(&self, models: Vec<ModelInfo>) {
         let table = self.table();
         let mut discovered = self.discovered.lock();
         let mut catalog = table.catalog.write();
         for model in models {
             if table.config.models.iter().any(|m| m.provider == model.provider && m.id == model.id) {
+                continue;
+            }
+            if model.assumed && catalog.get(&model.provider, &model.id).is_some_and(|known| !known.assumed) {
                 continue;
             }
             if catalog.insert(model.clone()).is_ok() {
