@@ -88,8 +88,9 @@ The first releases are **not signed or notarized**. See [distribution](distribut
 
 ## "There is no default model" or runs use the demo model
 
-No provider has a key and no `default` alias is set. Store a key (`ranzip provider set-key anthropic`), set
-`default = "ollama/<model>"` under `[alias]` in `providers.toml`, or pass `--model`.
+No provider has a key and no `default` alias is set. In the app, choose one under **AI models › Default model**. On the command
+line, store a key (`ranzip provider set-key anthropic`), set `default = "ollama/<model>"` under `[alias]` in `providers.toml`, or
+pass `--model`.
 
 ## `authentication` or "no key" for a provider
 
@@ -328,7 +329,8 @@ refused too. Add the access or the member, and run again.
 
 ## A sub-run says "No default model is set"
 
-A sub-run uses its own agent's model, not the lead's. A starter member such as `researcher` uses the app's default model, so set one (an alias named `default` in `providers.toml`, see [providers](providers.md), or change the agent's model) before
+A sub-run uses its own agent's model, not the lead's. A starter member such as `researcher` uses the app's default model, so set one (**AI models › Default model** in the app, or an alias named `default` in `providers.toml`, see [providers](providers.md);
+or change the agent's model) before
 running the team.
 
 ## "…is not an agent any more" when running a team
