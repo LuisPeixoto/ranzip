@@ -49,6 +49,9 @@ export function workScenario(ranzip) {
         await s.type(box, text);
         await s.clickOn(`//button[@aria-label="Send" and not(@disabled)]`, { label: "Send" });
       };
+      // The language is kept by the web view, not by the data folder: the scenario before this one leaves another.
+      await s.execute(`localStorage.setItem("ranzip.locale", "en"); location.reload();`);
+      await sleep(1500);
       await s.clickOn(nav("Assistant"));
       await tell(WORDS.request);
       await s.waitFor(containingText("*", WORDS.question), { label: "the interview's question", ...ROUNDS });
