@@ -527,7 +527,7 @@ These rules hold for Phases 28 to 32.
 - **A throwaway `RANZIP_HOME`**, made-up data, and no key in any screenshot or file.
 - **The result** is an illustrated document, from the first request to the system in use, and the audit of the phase in `docs/audits/`.
 
-## Phase 27 — Ready for the real test · v0.28.0
+## ✅ Phase 27 — Ready for the real test · v0.28.0
 
 **Goal:** fix what would spoil the test, prepare the way it is recorded, and sort what is open.
 
@@ -548,6 +548,9 @@ These rules hold for Phases 28 to 32.
 - Guides are out of date: [autonomous engineering](autonomous-engineering.md) says there is no browser inside a work.
 
 **Done when:** the whole script passes with a simulated model, using only the app.
+
+**Not wholly met** ([audit](audits/phase-27-ready-for-the-real-test.md#done-when)): a change during the build, real use and maintenance
+(steps 10, 16 and 17) were not rehearsed. Phase 28 runs them first.
 
 ## Phase 28 — Building a real system from the app · v0.29.0
 

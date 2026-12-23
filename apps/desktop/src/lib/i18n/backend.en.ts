@@ -1434,6 +1434,7 @@ export const backend = {
   "said.theSecurityTokenServiceDid_584531": "The security token service did not return keys.",
   "said.theServerBrokeTheProtocol_4d474b": "The server broke the protocol: {a1}",
   "said.theServerCouldNotBe_21f6b8": "The server could not be started: {a1}",
+  "said.theServerDidNotAnswer_8392b0": "The server did not answer in time.",
   "said.theServerDidNotAnswer_b8b572": "The server did not answer in time: {a1}",
   "said.theServerIsNotRunning_8a8690": "The server is not running.",
   "said.theServerNeedsYouTo_fb234f": "The server needs you to sign in: {a1}",

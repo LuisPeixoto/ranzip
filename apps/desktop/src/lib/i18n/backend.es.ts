@@ -750,6 +750,7 @@ export const esBackend = {
   "said.noDefaultModelIsSet_8f0f7e": "No hay ningún modelo predeterminado. Elige uno en Modelos de IA en la app, indica uno con --model provider/model, o añade `default = \"…\"` en [alias] de providers.toml.",
   "said.noProviderCalledIsTurned_9cc5c1": "No hay ningún proveedor llamado “{provider}” activado.",
   "said.theDefaultIsAModel_f856f0": "El predeterminado es un modelo o una ruta, no un nombre corto.",
+  "said.theServerDidNotAnswer_8392b0": "El servidor no respondió a tiempo.",
   "said.noEmbeddingsModelIsSet_4a7d97": "No hay ningún modelo de embeddings configurado.",
   "said.noEnvelopeWasProposedFor_dd33f6": "No se propuso ningún sobre para la construcción.",
   "said.noFileCalledIsBeing_036743": "Ningún archivo llamado {path} está retenido.",
