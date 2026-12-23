@@ -85,6 +85,9 @@ pub enum Command {
     /// Keep finished runs for a while, then compact or delete them (see `settings set retention.days`).
     #[command(subcommand)]
     Retention(RetentionCommand),
+    /// The copies of the database made before an upgrade, which are the way back to an earlier version.
+    #[command(subcommand)]
+    Backups(BackupsCommand),
     /// The ceiling every plan is held under: how much money, time and access any piece of work may be given, and what may wait in the
     /// outbox for you. Changing it needs you at a terminal.
     #[command(subcommand)]
@@ -3434,6 +3437,15 @@ pub enum RetentionCommand {
     Show,
     /// Do a pass now. With `--dry-run` it only says what it would do.
     Run(RetentionRunArgs),
+}
+
+/// What `ranzip backups` does.
+#[derive(Debug, Subcommand)]
+pub enum BackupsCommand {
+    /// The copies kept, newest first, with their size and place.
+    List,
+    /// Delete every copy, with what was deleted since and is still in them. Needs you at a terminal.
+    Delete,
 }
 
 /// Options for `retention run`.

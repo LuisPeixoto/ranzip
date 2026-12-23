@@ -890,6 +890,10 @@ pub fn migrate(conn: &mut Connection) -> Result<(), String> {
             "This database was made by a newer version of Ranzip (schema {current}; this one understands up to {LATEST}). Update Ranzip to open it."
         ));
     }
+    // A database that already holds something is copied before it changes (ADR-0115). A new one has nothing to go back to.
+    if current > 0 && current < LATEST {
+        crate::schema_copy::before_upgrade(conn)?;
+    }
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(|e| e.to_string())?;
         // Another program may have taken this step while this one waited for the lock.
@@ -932,6 +936,107 @@ fn scrub(conn: &mut Connection) -> rusqlite::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A database as an earlier version left it, at `schema`, with one run in it.
+    fn older(path: &std::path::Path, schema: usize) {
+        let conn = Connection::open(path).unwrap();
+        for (index, sql) in MIGRATIONS.iter().enumerate().take(schema) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as u32 + 1).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO executions (id, tenant, conversation, state, version, idempotency_key, created_at, doc) VALUES ('kept','local','c1','completed',1,NULL,1,'{}')",
+            [],
+        )
+        .unwrap();
+    }
+
+    fn open(path: &std::path::Path) -> Result<(), String> {
+        let mut conn = Connection::open(path).unwrap();
+        conn.busy_timeout(Duration::from_secs(5)).unwrap();
+        super::use_wal(&conn).unwrap();
+        migrate(&mut conn)
+    }
+
+    fn runs(path: &std::path::Path) -> (u32, i64) {
+        let conn = Connection::open(path).unwrap();
+        (version(&conn), conn.query_row("SELECT COUNT(*) FROM executions", [], |r| r.get(0)).unwrap())
+    }
+
+    fn files(dir: &std::path::Path) -> Vec<String> {
+        let mut names: Vec<String> =
+            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.retain(|n| !n.ends_with("-wal") && !n.ends_with("-shm"));
+        names.sort();
+        names
+    }
+
+    const BEFORE: u32 = LATEST - 1;
+
+    #[test]
+    fn a_database_is_copied_before_it_is_upgraded_and_the_copy_is_the_way_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ranzip.sqlite");
+        older(&path, BEFORE as usize);
+        open(&path).unwrap();
+        let copy = dir.path().join(format!("ranzip.sqlite.schema-{BEFORE}.bak"));
+        assert_eq!(files(dir.path()), ["ranzip.sqlite".to_string(), format!("ranzip.sqlite.schema-{BEFORE}.bak")]);
+        assert_eq!(runs(&copy), (BEFORE, 1), "the copy is the database as it was");
+        assert_eq!(runs(&path), (LATEST, 1));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&copy).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        // The way back: the copy takes the place of the database, without the log of the newer one.
+        for name in ["ranzip.sqlite-wal", "ranzip.sqlite-shm"] {
+            let _ = std::fs::remove_file(dir.path().join(name));
+        }
+        std::fs::rename(&copy, &path).unwrap();
+        assert_eq!(runs(&path), (BEFORE, 1));
+        open(&path).unwrap();
+        assert_eq!(runs(&path), (LATEST, 1));
+        assert!(copy.exists(), "upgrading again copies again");
+    }
+
+    #[test]
+    fn a_new_database_and_one_that_is_up_to_date_are_not_copied() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ranzip.sqlite");
+        open(&path).unwrap();
+        open(&path).unwrap();
+        assert_eq!(files(dir.path()), ["ranzip.sqlite"]);
+    }
+
+    #[test]
+    fn without_a_copy_the_database_is_not_upgraded() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ranzip.sqlite");
+        older(&path, BEFORE as usize);
+        // Something in the way of the copy, as a full disk or a folder that cannot be written would be.
+        let blocked = dir.path().join(format!("ranzip.sqlite.schema-{BEFORE}.bak"));
+        std::fs::create_dir_all(blocked.join("in-the-way")).unwrap();
+        let refused = open(&path).unwrap_err();
+        assert!(refused.contains("nothing was changed"), "{refused}");
+        assert_eq!(runs(&path), (BEFORE, 1));
+        assert!(!files(dir.path()).iter().any(|n| n.ends_with(".part")), "{:?}", files(dir.path()));
+    }
+
+    #[test]
+    fn two_programs_upgrading_together_leave_a_copy_of_the_database_as_it_was() {
+        for _ in 0..10 {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("ranzip.sqlite");
+            older(&path, BEFORE as usize);
+            std::thread::scope(|scope| {
+                let both = [scope.spawn(|| open(&path)), scope.spawn(|| open(&path))];
+                for one in both {
+                    one.join().unwrap().unwrap();
+                }
+            });
+            assert_eq!(runs(&dir.path().join(format!("ranzip.sqlite.schema-{BEFORE}.bak"))), (BEFORE, 1));
+        }
+    }
 
     fn version(conn: &Connection) -> u32 {
         conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap()

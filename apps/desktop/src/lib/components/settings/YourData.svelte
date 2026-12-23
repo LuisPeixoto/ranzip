@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { errorText } from "../../api.ts";
-  import { t } from "../../i18n/index.ts";
+  import { type DatabaseCopy, databaseCopies, deleteDatabaseCopies, errorText } from "../../api.ts";
+  import { fmt, t } from "../../i18n/index.ts";
   import { type Retention, destroys } from "../../retention.ts";
   import { settingsStore } from "../../stores/appSettings.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
@@ -36,6 +36,30 @@
     attempt += 1;
   }
 
+  let copies = $state<DatabaseCopy[]>([]);
+  let deleting = $state(false);
+  const copiesSize = $derived(copies.reduce((sum, c) => sum + c.bytes, 0));
+
+  async function readCopies() {
+    try {
+      copies = await databaseCopies();
+    } catch (e) {
+      toast.err(errorText(e));
+    }
+  }
+  void readCopies();
+
+  async function removeCopies() {
+    deleting = false;
+    try {
+      await deleteDatabaseCopies();
+      toast.ok(t("settings.copies.deleted"));
+    } catch (e) {
+      toast.err(errorText(e));
+    }
+    await readCopies();
+  }
+
   async function copyDataFolder() {
     try {
       await navigator.clipboard.writeText(store.info?.data_dir ?? "");
@@ -60,6 +84,20 @@
         </Select>
       {/key}
     </SettingRow>
+    <SettingRow id="settings-copies" title={t("settings.copies.title")} hint={t("settings.copies.hint")}>
+      {#if copies.length === 0}
+        <span class="text-base text-muted">{t("settings.copies.none")}</span>
+      {:else}
+        <div class="flex flex-col items-end gap-2">
+          <ul class="text-right text-sm text-muted">
+            {#each copies as copy (copy.path)}
+              <li title={copy.path}>{t("settings.copies.one", { date: fmt.stamp(copy.made_at * 1000), size: fmt.bytes(copy.bytes) })}</li>
+            {/each}
+          </ul>
+          <Button icon="trash" onclick={() => (deleting = true)}>{t("settings.copies.delete")}</Button>
+        </div>
+      {/if}
+    </SettingRow>
   </div>
 </section>
 
@@ -68,5 +106,13 @@
   {#snippet footer()}
     <Button onclick={keep}>{t("common.cancel")}</Button>
     <Button variant="danger" onclick={() => { const next = pending; pending = null; if (next) void write(next); }}>{t("settings.turnOnDeleting")}</Button>
+  {/snippet}
+</Modal>
+
+<Modal bind:open={deleting} title={t("settings.copies.delete")} icon="trash" size="sm">
+  <p class="text-base text-muted">{t("settings.copies.confirm", { count: copies.length, size: fmt.bytes(copiesSize) })}</p>
+  {#snippet footer()}
+    <Button onclick={() => (deleting = false)}>{t("common.cancel")}</Button>
+    <Button variant="danger" onclick={() => void removeCopies()}>{t("settings.copies.delete")}</Button>
   {/snippet}
 </Modal>

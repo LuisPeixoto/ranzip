@@ -13,6 +13,39 @@ pub async fn app_settings_get(state: State<'_, AppState>) -> Result<AppSettings,
     Ok(state.services()?.app_settings.get())
 }
 
+/// A copy of the database made before an upgrade.
+#[derive(serde::Serialize)]
+pub struct DatabaseCopy {
+    path: String,
+    schema: u32,
+    bytes: u64,
+    /// Seconds since 1970.
+    made_at: u64,
+}
+
+/// The copies kept, newest first. Read from the data folder, so they can be seen even when the engine did not start.
+#[tauri::command]
+pub fn database_copies(state: State<'_, AppState>) -> Result<Vec<DatabaseCopy>, UiError> {
+    let copies = ranzip_store::schema_copies(&ranzip_store::database_path(&state.home))
+        .map_err(|e| UiError::message(e.to_string()))?;
+    Ok(copies
+        .into_iter()
+        .map(|c| DatabaseCopy {
+            path: c.path.display().to_string(),
+            schema: c.schema,
+            bytes: c.bytes,
+            made_at: c.made_at,
+        })
+        .collect())
+}
+
+/// Delete every copy. Only the window calls this, after a person confirmed it.
+#[tauri::command]
+pub fn database_copies_delete(state: State<'_, AppState>) -> Result<usize, UiError> {
+    ranzip_store::remove_schema_copies(&ranzip_store::database_path(&state.home))
+        .map_err(|e| UiError::message(e.to_string()))
+}
+
 /// The ceiling a person starts from: what a work may ask for without a larger one being set (ADR-0103).
 #[tauri::command]
 pub fn allowance_default() -> ranzip_core::Allowance {

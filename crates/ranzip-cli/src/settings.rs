@@ -6,7 +6,7 @@ use ranzip_core::{AppSettings, Clock, RetentionMode, RetentionReport, SettingsSt
 use ranzip_store::{DataDirLock, SqliteRetention, SqliteSettingsStore, database_path};
 
 use crate::app::CliError;
-use crate::cli::{RetentionCommand, RetentionRunArgs, SettingsCommand, SettingsSetArgs, parse_usd};
+use crate::cli::{BackupsCommand, RetentionCommand, RetentionRunArgs, SettingsCommand, SettingsSetArgs, parse_usd};
 use crate::follow::{Exit, Printer};
 
 /// Run one `settings` command. Changing a setting holds the data-folder lock, like every command that writes.
@@ -78,6 +78,48 @@ pub async fn retention(
         println!("{}", serde_json::json!({"enabled": true, "dry_run": dry_run, "report": report}));
     } else {
         println!("{}", describe(&report, &settings, dry_run));
+    }
+    Ok(Exit::Done)
+}
+
+/// Run `ranzip backups`.
+pub async fn backups(home: &Path, printer: Printer, command: BackupsCommand) -> Result<Exit, CliError> {
+    let database = database_path(home);
+    let read = |e: std::io::Error| CliError(format!("The copies could not be read: {e}"));
+    let copies = ranzip_store::schema_copies(&database).map_err(read)?;
+    match command {
+        BackupsCommand::List if printer.json => {
+            let items: Vec<_> = copies
+                .iter()
+                .map(
+                    |c| serde_json::json!({"path": c.path, "schema": c.schema, "bytes": c.bytes, "made_at": c.made_at}),
+                )
+                .collect();
+            println!("{}", serde_json::Value::Array(items));
+        }
+        BackupsCommand::List if copies.is_empty() => {
+            eprintln!("No copies. One is made before a newer Ranzip upgrades the database.");
+        }
+        BackupsCommand::List => {
+            for c in &copies {
+                println!("schema {:<4} {:>8.1} MB  {}", c.schema, c.bytes as f64 / 1e6, c.path.display());
+            }
+        }
+        BackupsCommand::Delete if copies.is_empty() => eprintln!("There is no copy to delete."),
+        BackupsCommand::Delete => {
+            crate::work::require_person("Deleting the copies removes your way back, so it needs you at a terminal.")?;
+            eprintln!(
+                "{} cop(ies) would be deleted. After that an earlier version cannot open your data.",
+                copies.len()
+            );
+            if !crate::follow::ask("Delete them?".into()).await {
+                eprintln!("Nothing was deleted.");
+                return Ok(Exit::Waiting);
+            }
+            let removed = ranzip_store::remove_schema_copies(&database)
+                .map_err(|e| CliError(format!("Not every copy could be deleted: {e}")))?;
+            eprintln!("{removed} deleted.");
+        }
     }
     Ok(Exit::Done)
 }

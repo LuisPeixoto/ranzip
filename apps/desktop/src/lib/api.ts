@@ -2240,6 +2240,15 @@ export interface RetentionReport {
 }
 
 export const appSettings = () => invoke<AppSettings>("app_settings_get");
+/** A copy of the database made before an upgrade: the way back to an earlier version. */
+export interface DatabaseCopy {
+  path: string;
+  schema: number;
+  bytes: number;
+  made_at: number;
+}
+export const databaseCopies = () => invoke<DatabaseCopy[]>("database_copies");
+export const deleteDatabaseCopies = () => invoke<number>("database_copies_delete");
 /** The ceiling a person starts from. */
 export const allowanceDefault = () => invoke<Allowance>("allowance_default");
 export const telemetrySetHeader = (name: string | null, value: string | null) =>
