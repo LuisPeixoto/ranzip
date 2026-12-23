@@ -171,7 +171,9 @@ each retry with the reason the provider gave, and each run that ended in a failu
 so a work that ended is not finished while it is open. It is taken to `fixed` and `verified` the usual way, with a retest that the platform reads from the record. Reporting does not widen anything the work may do, so it needs no terminal;
 going on with the work is `work continue`.
 
-The team works on a problem reported from outside, but cannot mark it `wont_fix` or call a critical or high one less serious: it fixes it and proves the fix, or asks you. To leave it as it is, say so yourself: `ranzip work problem <ID> "<reason>" --set-aside <N>`, at a terminal.
+The team works on a problem reported from outside, but cannot mark it `wont_fix` or call a critical or high one less serious: it fixes it and proves the fix, or asks you. To leave it as it is, say so yourself: `ranzip work problem <ID> "<reason>" --set-aside <N>`, at a terminal. In the app, **Review › Problems found** has **Leave as it is** on each open problem; it asks for the reason.
+
+A problem you set aside shows who did and why, and the team can neither reopen it nor rewrite either. Only the window and a terminal can set one aside: no tool and no MCP server does.
 
 ## The report
 
