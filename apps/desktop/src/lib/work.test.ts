@@ -28,6 +28,7 @@ import {
   waitingCount,
   widened,
   workActions,
+  spentOf,
   workLook,
 } from "./work.ts";
 
@@ -111,10 +112,11 @@ test("what a person can do follows the state, and a running one cannot have its 
   assert.equal(workActions("done").continue, true);
   assert.equal(workActions("done").pause, false);
   assert.equal(workActions("waiting_you").pause, false);
-  // Waiting with a question is answered, not continued; with none, the person can ask for the next round.
-  assert.equal(workActions("waiting_you", 1).continue, false);
-  assert.equal(workActions("waiting_you", 0).continue, true);
-  assert.equal(workActions("planned").continue, true);
+  // Waiting for an answer, a wider envelope or Start is not continued: only when nothing is asked of the person can they ask for a round.
+  assert.equal(workActions("waiting_you").continue, false);
+  assert.equal(workActions("waiting_you", true).continue, true);
+  assert.equal(workActions("planned", true).continue, true);
+  assert.equal(workActions("planned").continue, false);
   assert.equal(isOpen("waiting_you"), true);
   assert.equal(isOpen("done"), false);
 });
@@ -291,4 +293,10 @@ test("tasks are shown under who does them, and a change that says nothing is non
   assert.equal(hasChanges(null), false);
   assert.equal(hasChanges({ added: [], changed: [], removed: [], affected: [] }), false);
   assert.equal(hasChanges({ added: [], changed: [], removed: ["T2"], affected: [] }), true);
+});
+
+test("after Start, the rounds of the design are not counted against the build's limits", () => {
+  const rounds = [1, 2, 3].map((n) => ({ number: n, cost_micros: n * 10, active_ms: n }));
+  assert.deepEqual(spentOf({ rounds, design_rounds: 2, judging_cost_micros: 5 }), { cost_micros: 35, active_ms: 3, rounds: 1 });
+  assert.deepEqual(spentOf({ rounds }), { cost_micros: 60, active_ms: 6, rounds: 3 });
 });

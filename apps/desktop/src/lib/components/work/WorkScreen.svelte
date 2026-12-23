@@ -5,7 +5,7 @@
   import { fmt, t } from "../../i18n/index.ts";
   import { work } from "../../stores/work.svelte.ts";
   import { store } from "../../stores/runs.svelte.ts";
-  import { kindLabel, meters, minutes, nowLine, oneLine, roundLook, share, shortId, workActions, workLook, waitingReason } from "../../work.ts";
+  import { kindLabel, meters, minutes, nowLine, oneLine, roundLook, share, shortId, workActions, workLook, waitingReason, spentOf } from "../../work.ts";
   import { ActivityList, Badge, Button, Callout, Card, ConfirmDelete, EmptyState, EnvelopeCard, Icon, KeyValue, PageHeader, Sparkbar, Tabs } from "../../ui/index.ts";
   import ChangesDialog from "./ChangesDialog.svelte";
   import ExtendDialog from "./ExtendDialog.svelte";
@@ -21,11 +21,12 @@
   const item = $derived(work.view?.work ?? null);
   const row = $derived(item ? (work.rows.find((r) => r.id === item.id) ?? null) : null);
   const look = $derived(item ? workLook(item.status) : null);
-  const actions = $derived(item ? workActions(item.status, item.stage === "awaiting_approval" ? 1 : item.decisions.filter((d) => d.answer === null).length) : null);
   const bars = $derived(row ? meters(row) : []);
   const openQuestions = $derived(item ? item.decisions.filter((d) => d.answer === null) : []);
   const spentUp = $derived(!!work.view && item?.status === "waiting_you" && openQuestions.length === 0 && (work.view.left_cost_micros === 0 || work.view.left_active_ms === 0 || work.view.left_rounds === 0));
-  const used = $derived(item ? { cost_micros: item.rounds.reduce((n, r) => n + r.cost_micros, 0), active_ms: item.rounds.reduce((n, r) => n + r.active_ms, 0), rounds: item.rounds.length } : { cost_micros: 0, active_ms: 0, rounds: 0 });
+  // Nothing is asked of the person: no question, no spent limit, no review waiting for Start.
+  const actions = $derived(item ? workActions(item.status, openQuestions.length === 0 && !spentUp && item.stage !== "awaiting_approval") : null);
+  const used = $derived(item ? spentOf(item) : { cost_micros: 0, active_ms: 0, rounds: 0 });
 
   let asking = $state(false);
   let widening = $state(false);

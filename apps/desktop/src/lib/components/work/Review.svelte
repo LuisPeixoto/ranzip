@@ -53,11 +53,11 @@
   const FILES = 6;
   const changes = $derived(work.changes);
 
-  const plan = $derived(finishPlan({ branch: item.workspace?.branch ?? null, delivered, before: item.delivered != null, items: work.outbox, selected }));
+  const plan = $derived(finishPlan({ branch: item.deliverable ? (item.workspace?.branch ?? null) : null, delivered, before: item.delivered != null, items: work.outbox, selected }));
   const running = $derived(item.status === "running");
   const canDeliver = $derived(!running && !work.busy && work.provingId === null && hasWork(plan));
   const sending = $derived(chosenItems(work.outbox, selected).length);
-  const why = $derived(running ? t("review.deliver.stillRunning") : !hasWork(plan) ? t("review.deliver.nothingToDo") : null);
+  const why = $derived(running ? t("review.deliver.stillRunning") : !hasWork(plan) ? t(item.deliverable ? "review.deliver.nothingToDo" : "review.deliver.nothingYet") : null);
 
   let delivering = $state(false);
   let undoing = $state(false);
@@ -130,7 +130,7 @@
       <!-- Problems -->
       <section class="px-4 py-3" aria-labelledby="review-problems">
         <div class="mb-2 flex flex-wrap items-center gap-2">
-          <h4 id="review-problems" class="min-w-0 flex-1 text-sm font-semibold">{t("review.problems.title")}</h4>
+          <h4 id="review-problems" class="flex-1 text-sm font-semibold">{t("review.problems.title")}</h4>
           {#if problems.length > 0}<Badge tone={standingCount(item.problems) > 0 ? "warn" : "ok"}>{t("review.problems.standing", { count: standingCount(item.problems) })}</Badge>{/if}
         </div>
         {#if problems.length === 0}

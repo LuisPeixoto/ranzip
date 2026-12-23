@@ -4167,6 +4167,7 @@ export const es = {
   "review.deliver.nothingDone": "No se hizo nada.",
   "review.deliver.stillRunning": "El trabajo sigue corriendo. Entrega cuando termine.",
   "review.deliver.nothingToDo": "Nada que entregar: la branch ya está en tu repositorio y no hay ningún elemento marcado.",
+  "review.deliver.nothingYet": "Aún no hay nada que entregar: el trabajo no ha entregado nada.",
   "review.footer.branch": "Añade la branch {branch} a tu repositorio.",
   "review.footer.moves": "Avanza la branch {branch} de tu repositorio hasta el trabajo nuevo.",
   "review.footer.noBranch": "No hay branch que añadir.",
