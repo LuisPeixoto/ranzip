@@ -97,11 +97,12 @@ export function waitingReason(work: { note: string | null; rounds: readonly { fa
 }
 
 /** What a person can do with a piece of work in a state. The answers are on the question and the envelope, not here. */
-export function workActions(status: WorkStatus): { pause: boolean; stop: boolean; continue: boolean; discard: boolean } {
+export function workActions(status: WorkStatus, questions = 0): { pause: boolean; stop: boolean; continue: boolean; discard: boolean } {
   return {
     pause: status === "running",
     stop: status === "running" || status === "waiting_you" || status === "paused" || status === "planned",
-    continue: status === "paused" || status === "stopped" || status === "failed" || status === "done",
+    // A round may not have started for want of a model: the work is then planned or waiting with nothing to answer.
+    continue: status === "paused" || status === "stopped" || status === "failed" || status === "done" || ((status === "planned" || status === "waiting_you") && questions === 0),
     discard: status !== "running",
   };
 }

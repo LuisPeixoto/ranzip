@@ -21,7 +21,7 @@
   const item = $derived(work.view?.work ?? null);
   const row = $derived(item ? (work.rows.find((r) => r.id === item.id) ?? null) : null);
   const look = $derived(item ? workLook(item.status) : null);
-  const actions = $derived(item ? workActions(item.status) : null);
+  const actions = $derived(item ? workActions(item.status, item.stage === "awaiting_approval" ? 1 : item.decisions.filter((d) => d.answer === null).length) : null);
   const bars = $derived(row ? meters(row) : []);
   const openQuestions = $derived(item ? item.decisions.filter((d) => d.answer === null) : []);
   const spentUp = $derived(!!work.view && item?.status === "waiting_you" && openQuestions.length === 0 && (work.view.left_cost_micros === 0 || work.view.left_active_ms === 0 || work.view.left_rounds === 0));
@@ -144,7 +144,7 @@
                 {t("work.callout.limitText")}
                 {#snippet actions()}<Button size="sm" variant="primary" icon="sliders" onclick={() => (widening = true)}>{t("work.envelope.widen")}</Button>{/snippet}
               </Callout>
-            {:else if item.status === "failed" || (item.status === "waiting_you" && !(item.brief && (item.stage ?? "building") !== "building"))}
+            {:else if item.status === "failed" || (item.status === "planned" && item.note) || (item.status === "waiting_you" && !(item.brief && (item.stage ?? "building") !== "building"))}
               <!-- Before the build the requirements card says why it waits. -->
               <Callout tone={item.status === "failed" ? "err" : "warn"} title={item.status === "failed" ? t("work.callout.failed") : t("work.callout.waiting")}>
                 {#each reason as line (line)}<p class="break-words">{oneLine(line)}</p>{/each}
