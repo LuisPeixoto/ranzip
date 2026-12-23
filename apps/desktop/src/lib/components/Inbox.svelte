@@ -75,7 +75,7 @@
               </span>
             {:else if item.kind === "work"}
               <span class="min-w-0 flex-1">
-                <span class="flex items-baseline gap-2 truncate"><span class="truncate text-base font-semibold">{item.title}</span><span class="shrink-0 text-sm text-muted">{item.what === "question" ? t("inbox.workAsks", { count: item.questions }) : item.what === "outbox" ? t("inbox.workOutbox", { count: item.sends }) : item.what === "doubt" ? t("inbox.workDoubt", { count: item.sends }) : t("inbox.workLimit")}</span></span>
+                <span class="flex items-baseline gap-2 truncate"><span class="truncate text-base font-semibold">{item.title}</span><span class="shrink-0 text-sm text-muted">{item.what === "question" ? t("inbox.workAsks", { count: item.questions }) : item.what === "review" ? t("inbox.workReview") : item.what === "outbox" ? t("inbox.workOutbox", { count: item.sends }) : item.what === "doubt" ? t("inbox.workDoubt", { count: item.sends }) : t("inbox.workLimit")}</span></span>
                 <span class="mt-0.5 block truncate text-xs text-muted"><span class="tnum">{ago(item.at, store.now)}</span></span>
               </span>
             {:else if item.kind === "task"}

@@ -3667,6 +3667,7 @@ export const ptBR = {
   "plan.op.stop_work": "Parar o trabalho {name}",
   "plan.envelopeLine": "Envelope: {line}",
   "inbox.workAsks": { one: "faz uma pergunta a você", other: "faz {count} perguntas a você" },
+  "inbox.workReview": "espera a sua revisão antes de construir",
   "inbox.workLimit": "precisa de mais espaço: o envelope acabou",
   "inbox.reviewWork": "Revisar o trabalho {title}",
   "ui.workCard.label": "Trabalho: {title}",

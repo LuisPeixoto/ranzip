@@ -3667,6 +3667,7 @@ export const es = {
   "plan.op.stop_work": "Detener el trabajo {name}",
   "plan.envelopeLine": "Sobre: {line}",
   "inbox.workAsks": { one: "te hace una pregunta", other: "te hace {count} preguntas" },
+  "inbox.workReview": "espera tu revisión antes de construir",
   "inbox.workLimit": "necesita más margen: su sobre se agotó",
   "inbox.reviewWork": "Revisar el trabajo {title}",
   "ui.workCard.label": "Trabajo: {title}",
