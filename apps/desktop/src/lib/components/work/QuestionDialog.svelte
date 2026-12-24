@@ -54,11 +54,13 @@
           {/each}
         </div>
       {/if}
-      <Field label={question.options.length > 0 ? t("work.question.ownWords") : t("work.question.yourAnswer")}>
-        {#snippet children({ id: fieldId, describedby })}
-          <Textarea id={fieldId} aria-describedby={describedby} rows={2} bind:value={own} />
-        {/snippet}
-      </Field>
+      {#if question.options.length === 0}
+        <Field label={t("work.question.yourAnswer")}>
+          {#snippet children({ id: fieldId, describedby })}
+            <Textarea id={fieldId} aria-describedby={describedby} rows={2} bind:value={own} />
+          {/snippet}
+        </Field>
+      {/if}
       <p class="mono text-xs text-faint">{t("work.question.fingerprint", { hash: shortHash(question.hash) })}</p>
     </div>
   {/if}

@@ -3845,7 +3845,6 @@ export const en = {
   "work.question.asked": "Asked in round {round}. The work waits for your answer and goes on with it.",
   "work.question.theQuestion": "The question",
   "work.question.options": "Options",
-  "work.question.ownWords": "Or answer in your own words",
   "work.question.yourAnswer": "Your answer",
   "work.question.fingerprint": "question {hash}",
   "work.question.answered": "Answered.",

@@ -9,6 +9,8 @@ project follows [Semantic Versioning](https://semver.org).
 
 - **An answer typed to a question of a work stays in the box.** The screen behind reads the work again every few seconds, and each
   read cleared what had been typed and the option chosen, so an answer in your own words could not be written.
+- **A question with options no longer offers a box for your own words.** Only the offered options are accepted, so whatever was
+  typed there was refused.
 
 ## [0.28.0] - 2026-12-23
 

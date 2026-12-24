@@ -3842,7 +3842,6 @@ export const ptBR = {
   "work.question.asked": "Feita na rodada {round}. O trabalho espera a sua resposta e continua com ela.",
   "work.question.theQuestion": "A pergunta",
   "work.question.options": "Opções",
-  "work.question.ownWords": "Ou responda com as suas palavras",
   "work.question.yourAnswer": "Sua resposta",
   "work.question.fingerprint": "pergunta {hash}",
   "work.question.answered": "Respondido.",
