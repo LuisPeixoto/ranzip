@@ -105,6 +105,8 @@ This goes by the form of the data, so read the branch before you merge it: an ac
 1. For a repository, Ranzip makes **a copy** (a clone, on a branch of its own, from the last commit; your uncommitted changes are not in it) and never touches your folder.
 2. A **coordinator** works in **rounds**: it splits the goal into activities, asks the agents of the envelope (in parallel when the parts are independent), has one review another's
    work, runs commands in the sandbox with the network off, and hands over. After each round the copy is committed as a checkpoint.
+   A file named like the temporary file of a write (`.<name>.ranzip-<16 hex digits>.tmp`), which a write interrupted by the app
+   closing leaves behind, is never committed; one committed earlier leaves the branch with the next checkpoint. It stays on disk.
 3. A **question** ends the round and waits for you. A **failure** is tried again after a pause with the reason; three failed rounds, or two that change nothing, ask you.
 4. **Software is handed over with proof**: a command that ran and exited 0, read by Ranzip from what ran, plus the diff worked out from the copy.
 5. You see a **branch** and a diff in the **Review**. **Deliver** adds the branch to your repository as a new branch (nothing is merged; after a later change to the work, it moves that branch forward, only while it is still what was delivered and is not checked out), and sends only the items of the outbox that you ticked; then merge the branch yourself. **Undo delivery** removes the branch again while it is still what was delivered.

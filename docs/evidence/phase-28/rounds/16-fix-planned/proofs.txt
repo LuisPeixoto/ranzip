@@ -1,0 +1,156 @@
+R1.1     stale
+R1.2     stale
+R1.3     stale
+R1.4     stale
+R1.5     stale
+R1.6     stale
+R2.1     stale
+R2.2     stale
+R2.3     stale
+R2.4     stale
+R2.5     stale
+R2.6     stale
+R2.7     stale
+R3.1     stale
+R3.2     stale
+R3.3     stale
+R3.4     stale
+R3.5     stale
+R3.6     stale
+R3.7     stale
+R3.8     stale
+R4.1     stale
+R4.2     stale
+R4.3     stale
+R4.4     stale
+R4.5     stale
+R4.6     stale
+R5.1     stale
+R5.2     stale
+R5.3     stale
+R5.4     stale
+R5.5     stale
+R5.6     stale
+R5.7     stale
+R6.1     stale
+R6.2     stale
+R6.3     stale
+R6.4     stale
+R6.5     stale
+R6.6     stale
+R7.1     stale
+R7.2     stale
+R7.3     stale
+R7.4     stale
+R7.5     stale
+R7.6     stale
+R8.1     stale
+R8.2     stale
+R8.3     stale
+R8.4     stale
+R8.5     stale
+R8.6     stale
+R8.7     stale
+R9.1     stale
+R9.2     stale
+R9.3     stale
+R9.4     stale
+R9.5     stale
+R9.6     stale
+R10.1    stale
+R10.2    stale
+R10.3    stale
+R10.4    stale
+R10.5    stale
+R10.6    stale
+R11.1    stale
+R11.2    stale
+R11.3    stale
+R11.4    stale
+R11.5    stale
+R11.6    stale
+R12.1    stale
+R12.2    stale
+R12.3    stale
+R12.4    stale
+R12.5    stale
+R12.6    stale
+R12.7    stale
+R13.1    stale
+R13.2    stale
+R13.3    stale
+R13.4    stale
+R13.5    stale
+R13.6    stale
+R14.1    stale
+R14.2    stale
+R14.3    stale
+R14.4    stale
+R14.5    stale
+R14.6    stale
+R14.7    stale
+R15.1    stale
+R15.2    stale
+R15.3    stale
+R15.4    stale
+R15.5    stale
+R15.6    stale
+R16.1    stale
+R16.2    stale
+R16.3    stale
+R16.4    stale
+R16.5    stale
+R16.6    stale
+R17.1    stale
+R17.2    stale
+R17.3    stale
+R17.4    stale
+R17.5    stale
+R17.6    stale
+R18.1    stale
+R18.2    stale
+R18.3    stale
+R18.4    stale
+R18.5    stale
+R18.6    stale
+R19.1    stale
+R19.2    stale
+R19.3    stale
+R19.4    stale
+R19.5    stale
+R19.6    stale
+R20.1    stale
+R20.2    stale
+R20.3    stale
+R20.4    stale
+R20.5    stale
+R20.6    stale
+R21.1    stale
+R21.2    stale
+R21.3    stale
+R21.4    stale
+R21.5    stale
+R21.6    stale
+screen   s01-first-run-setup.html stale
+screen   s02-sign-in.html stale
+screen   s03-orders-list.html failed
+         after typed “Manager User” in Your name, then typed “manager” in Username, then typed “password1234” in Password (at least 12 characters), then typed “password1234” in Confirm password, then click Create manager account, then typed “manager” in Username, then typed “password1234” in Password, then click Sign in: 4 of 11 controls missing: Clear search; WO-0001 <customer> <equipment> Received 2026-02-14 09:30 UTC; WO-0002 <customer> <equipment> Diagnosing 2026-02-14 11:05 UTC; WO-0003 <customer> <equipment> In repair 2026-02-13 16:40 UTC
+screen   s04-new-order.html stale
+screen   s05-order-detail.html unproved
+screen   s06-quote-editor.html unproved
+screen   s07-customer-quote-link.html unproved
+screen   s07-quote-approved.html unproved
+screen   s07-quote-expired.html unproved
+screen   s07-quote-rejected.html unproved
+screen   s07-quote-unknown.html failed
+         after typed “Manager User” in Your name, then typed “manager” in Username, then typed “password1234” in Password (at least 12 characters), then typed “password1234” in Confirm password, then click Create manager account: headings missing: Quote
+screen   s08-stock.html failed
+         after typed “Manager User” in Your name, then typed “manager” in Username, then typed “password1234” in Password (at least 12 characters), then typed “password1234” in Confirm password, then click Create manager account, then typed “manager” in Username, then typed “password1234” in Password, then click Sign in, then click Stock: headings missing: <part name>; <part name>. 2 of 12 controls missing: Edit part; Record part taken
+screen   s09-users.html failed
+         after typed “Manager User” in Your name, then typed “manager” in Username, then typed “password1234” in Password (at least 12 characters), then typed “password1234” in Confirm password, then click Create manager account, then typed “manager” in Username, then typed “password1234” in Password, then click Sign in, then click Users: headings missing: <username> <name>; <username> <name>; <username> <name>. 1 of 13 controls missing: Reactivate user
+screen   s10-dashboard.html failed
+         after typed “Manager User” in Your name, then typed “manager” in Username, then typed “password1234” in Password (at least 12 characters), then typed “password1234” in Confirm password, then click Create manager account, then typed “manager” in Username, then typed “password1234” in Password, then click Sign in, then click Dashboard: 9 of 18 controls missing: Received 0; Diagnosing 0; Quote sent 0; Approved 0; Rejected 0; In repair 0; Ready 0; Delivered 0; Cancelled 0
+screen   s11-audit-trail.html failed
+         after typed “Manager User” in Your name, then typed “manager” in Username, then typed “password1234” in Password (at least 12 characters), then typed “password1234” in Confirm password, then click Create manager account, then typed “manager” in Username, then typed “password1234” in Password, then click Sign in, then click Audit trail: headings missing: 2026-02-14 11:05 UTC; 2026-02-14 10:40 UTC; 2026-02-14 09:30 UTC. 1 of 10 controls missing: Show older entries
+screen   s12-csv-export.html stale
+screen   s13-my-account.html stale

@@ -415,6 +415,7 @@ export const esBackend = {
   "said.gitCouldNotBeStarted_cbfde9": "No se pudo iniciar Git: {e}",
   "said.gitDidNotCommit_720b34": "Git no hizo el commit: {a1} {a2}",
   "said.gitDidNotCommit_b40f34": "Git no hizo el commit: {a1}",
+  "said.gitDidNotLeaveOut_ad45e0": "Git no dejó fuera los archivos temporales: {a1}",
   "said.gitFailed_776cde": "Git falló: {e}",
   "said.gitIsNotInstalledOn_0ab73b": "Git no está instalado en esta computadora.",
   "said.gitListedAChangeRanzip_97f2ee": "Git listó un cambio que Ranzip no puede leer, así que no se entregó nada.",

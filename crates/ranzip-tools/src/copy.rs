@@ -16,7 +16,7 @@ use std::time::Duration;
 use ranzip_core::ToolError;
 use tokio_util::sync::CancellationToken;
 
-use crate::git::{LOCAL_TIMEOUT, Repo, failed, for_git, plain_name};
+use crate::git::{LOCAL_TIMEOUT, MAX_OUTPUT, Repo, failed, for_git, plain_name};
 use crate::workspace::RelativePath;
 
 /// How long a clone, or a fetch of a branch into the original, may take.
@@ -281,6 +281,9 @@ pub async fn make_copy(
     Ok(WorkCopy { dir, branch: branch.to_string(), base, dirty })
 }
 
+/// The temporary files of the workspace tools' writes (`.<name>.ranzip-<16 hex digits>.tmp`), wherever they are in a copy.
+const TEMPORARY_FILES: &str = ":(glob)**/.*.ranzip-????????????????.tmp";
+
 /// Commit what is in the copy as it stands, under the name Ranzip, and say the commit, or `None` when nothing changed. The copy must be
 /// on `branch`.
 pub async fn checkpoint(
@@ -301,6 +304,22 @@ pub async fn checkpoint(
     }
     refuse_nested_repositories(dir)?;
     copy.ok(["add", "--all", "--ignore-errors"], cancel).await?;
+    // A write that was interrupted leaves its temporary file beside the target. It is not part of the work: take it out of what is
+    // committed, one that an earlier checkpoint took in included. The file stays on disk, so a write going on right now is not hurt.
+    // Pathspecs are literal in every other run; this one is a fixed pattern of Ranzip's own, so it is read as one.
+    let dropped = copy
+        .run_with(
+            ["rm", "--cached", "--quiet", "--force", "--ignore-unmatch", "--", TEMPORARY_FILES],
+            None,
+            &[("GIT_LITERAL_PATHSPECS", "0".as_ref())],
+            MAX_OUTPUT,
+            cancel,
+            LOCAL_TIMEOUT,
+        )
+        .await?;
+    if !dropped.ok {
+        return Err(failed(format!("Git did not leave out the temporary files: {}", dropped.stderr)));
+    }
     if copy
         .ok(["status", "--porcelain=v1", "-z", "--untracked-files=no", "--ignore-submodules=all"], cancel)
         .await?

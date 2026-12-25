@@ -415,6 +415,7 @@ export const zhCNBackend = {
   "said.gitCouldNotBeStarted_cbfde9": "无法启动 Git：{e}",
   "said.gitDidNotCommit_720b34": "Git 未提交：{a1} {a2}",
   "said.gitDidNotCommit_b40f34": "Git 没有提交：{a1}",
+  "said.gitDidNotLeaveOut_ad45e0": "Git 未能排除临时文件：{a1}",
   "said.gitFailed_776cde": "Git 失败：{e}",
   "said.gitIsNotInstalledOn_0ab73b": "本机未安装 Git。",
   "said.gitListedAChangeRanzip_97f2ee": "Git 列出了一项 Ranzip 无法读取的更改，因此没有交付任何内容。",

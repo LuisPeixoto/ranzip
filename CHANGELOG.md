@@ -5,6 +5,22 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-24
+
+A real system, Oficina, was built from the app with a real model, delivered, used in every role and maintained
+([audit](docs/audits/phase-28-building-oficina.md), [the run](docs/evidence/phase-28/README.md)). What blocked the run is fixed here; the other
+findings are [#202](https://github.com/LuisPeixoto/ranzip/issues/202) to [#210](https://github.com/LuisPeixoto/ranzip/issues/210).
+
+### Fixed
+
+- **Testing a provider no longer erases prices.** A provider that only lists model names (OpenCode Go and most OpenAI-compatible services) replaced what the catalogue knew, so a model lost its price and context window and a money limit could not hold.
+- **An answer typed to a question of a work stays in the box.** The screen behind reads the work again every few seconds, and each
+  read cleared what had been typed and the option chosen, so an answer in your own words could not be written.
+- **A question with options no longer offers a box for your own words.** Only the offered options are accepted, so whatever was
+  typed there was refused.
+- A piece of work no longer commits the temporary file of a write that was interrupted (the app closed in the middle of it), and
+  takes out one that an earlier round committed.
+
 ## [0.28.0] - 2026-12-23
 
 Ready for the real test: what would have spoiled building a real system from the app is fixed

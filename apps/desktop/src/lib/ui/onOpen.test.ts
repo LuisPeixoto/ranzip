@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { openingEdge } from "./onOpen.ts";
+import { changeEdge, openingEdge } from "./onOpen.ts";
 
 test("fills once when it opens, however often it is asked again while open", () => {
   const edge = openingEdge();
@@ -38,4 +38,17 @@ test("no dialog fills its fields in an effect that follows what it reads", () =>
     return [...effects].some((m) => /^\s+[a-zA-Z_]\w* = (?!await)/m.test(m[1]));
   });
   assert.deepEqual(offenders, []);
+});
+
+test("the same question read again does not clear the answer, another one does", () => {
+  const edge = changeEdge();
+  let cleared = 0;
+  const clear = () => cleared++;
+  edge("work:aaa", clear);
+  edge("work:aaa", clear);
+  edge(null, clear);
+  edge("work:aaa", clear);
+  assert.equal(cleared, 1);
+  edge("work:bbb", clear);
+  assert.equal(cleared, 2);
 });

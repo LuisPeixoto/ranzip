@@ -2752,76 +2752,6 @@ fn parse_path_pattern(text: &str) -> Result<String, String> {
     ranzip_core::validate_workspace_pattern(text).map(|()| text.to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use clap::CommandFactory;
-
-    use super::*;
-
-    #[test]
-    fn the_command_line_definition_is_consistent() {
-        Cli::command().debug_assert();
-    }
-
-    #[test]
-    fn models_are_demo_or_a_script_file() {
-        assert_eq!("demo".parse::<ModelChoice>().unwrap(), ModelChoice::Demo);
-        assert_eq!("script:a/b.json".parse::<ModelChoice>().unwrap(), ModelChoice::Script("a/b.json".into()));
-        for good in ["anthropic/claude-opus-5-5", "route:fast", "default", "ollama/qwen3:8b"] {
-            assert_eq!(good.parse::<ModelChoice>().unwrap(), ModelChoice::Reference(good.into()), "{good}");
-        }
-        for bad in ["", "script:", "Demo", "a b", "route:"] {
-            assert!(bad.parse::<ModelChoice>().is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn bad_values_are_refused_with_a_reason() {
-        assert!(parse_tenant("a/b").is_err());
-        assert!(parse_execution_id("nope").is_err());
-        assert!(parse_state("sleeping").unwrap_err().contains("waiting_for_approval"));
-        assert!(parse_prompt("  ").is_err());
-        assert!(parse_tool_pattern("math evaluate").is_err());
-        assert!(parse_tool_pattern("files.*").is_ok());
-        for bad in ["/etc/*", "../x", "a\\b", "C:/x", ""] {
-            assert!(parse_path_pattern(bad).is_err(), "{bad}");
-        }
-        assert!(parse_path_pattern("docs/*").is_ok());
-    }
-
-    #[test]
-    fn run_parses_its_options() {
-        let cli = Cli::try_parse_from([
-            "ranzip",
-            "run",
-            "What is 2+2?",
-            "--allow",
-            "math.evaluate",
-            "--allow",
-            "notes.*",
-            "--approve",
-            "never",
-            "--max-iterations",
-            "5",
-            "--allow-read",
-            "docs/*",
-        ])
-        .unwrap();
-        let Command::Run(run) = cli.command else { panic!("run") };
-        assert_eq!(run.allow, vec!["math.evaluate", "notes.*"]);
-        assert_eq!((run.approve, run.max_iterations), (Some(ApproveMode::Never), Some(5)));
-        assert_eq!(run.allow_read, vec!["docs/*"]);
-        assert_eq!(cli.tenant, TenantId::local());
-    }
-
-    #[test]
-    fn out_of_range_numbers_are_refused_by_the_parser() {
-        assert!(Cli::try_parse_from(["ranzip", "run", "x", "--max-iterations", "0"]).is_err());
-        assert!(Cli::try_parse_from(["ranzip", "run", "x", "--max-iterations", "100000"]).is_err());
-        assert!(Cli::try_parse_from(["ranzip", "list", "--limit", "0"]).is_err());
-    }
-}
-
 /// What `ranzip workflow` does.
 #[derive(Debug, Subcommand)]
 pub enum WorkflowCommand {
@@ -3799,4 +3729,74 @@ pub struct UsageEstimateArgs {
     /// How many days to look back.
     #[arg(long, value_name = "DAYS", default_value_t = 30)]
     pub days: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+
+    use super::*;
+
+    #[test]
+    fn the_command_line_definition_is_consistent() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn models_are_demo_or_a_script_file() {
+        assert_eq!("demo".parse::<ModelChoice>().unwrap(), ModelChoice::Demo);
+        assert_eq!("script:a/b.json".parse::<ModelChoice>().unwrap(), ModelChoice::Script("a/b.json".into()));
+        for good in ["anthropic/claude-opus-5-5", "route:fast", "default", "ollama/qwen3:8b"] {
+            assert_eq!(good.parse::<ModelChoice>().unwrap(), ModelChoice::Reference(good.into()), "{good}");
+        }
+        for bad in ["", "script:", "Demo", "a b", "route:"] {
+            assert!(bad.parse::<ModelChoice>().is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn bad_values_are_refused_with_a_reason() {
+        assert!(parse_tenant("a/b").is_err());
+        assert!(parse_execution_id("nope").is_err());
+        assert!(parse_state("sleeping").unwrap_err().contains("waiting_for_approval"));
+        assert!(parse_prompt("  ").is_err());
+        assert!(parse_tool_pattern("math evaluate").is_err());
+        assert!(parse_tool_pattern("files.*").is_ok());
+        for bad in ["/etc/*", "../x", "a\\b", "C:/x", ""] {
+            assert!(parse_path_pattern(bad).is_err(), "{bad}");
+        }
+        assert!(parse_path_pattern("docs/*").is_ok());
+    }
+
+    #[test]
+    fn run_parses_its_options() {
+        let cli = Cli::try_parse_from([
+            "ranzip",
+            "run",
+            "What is 2+2?",
+            "--allow",
+            "math.evaluate",
+            "--allow",
+            "notes.*",
+            "--approve",
+            "never",
+            "--max-iterations",
+            "5",
+            "--allow-read",
+            "docs/*",
+        ])
+        .unwrap();
+        let Command::Run(run) = cli.command else { panic!("run") };
+        assert_eq!(run.allow, vec!["math.evaluate", "notes.*"]);
+        assert_eq!((run.approve, run.max_iterations), (Some(ApproveMode::Never), Some(5)));
+        assert_eq!(run.allow_read, vec!["docs/*"]);
+        assert_eq!(cli.tenant, TenantId::local());
+    }
+
+    #[test]
+    fn out_of_range_numbers_are_refused_by_the_parser() {
+        assert!(Cli::try_parse_from(["ranzip", "run", "x", "--max-iterations", "0"]).is_err());
+        assert!(Cli::try_parse_from(["ranzip", "run", "x", "--max-iterations", "100000"]).is_err());
+        assert!(Cli::try_parse_from(["ranzip", "list", "--limit", "0"]).is_err());
+    }
 }

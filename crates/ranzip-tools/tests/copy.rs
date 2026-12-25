@@ -581,3 +581,23 @@ async fn what_was_in_the_copy_on_the_way_and_is_not_in_the_end_never_reaches_the
         deliver(&rig.original, &copy.dir, branch, &copy.base, &later, Some(&delivered), &token()).await.unwrap();
     assert_eq!(again, moved);
 }
+
+#[tokio::test]
+async fn a_checkpoint_never_commits_what_an_interrupted_write_left_behind() {
+    // A write goes to a temporary file that is renamed over the target. A process that stops in between leaves the temporary one.
+    let rig = rig();
+    let copy = make_copy(&rig.original, &rig.copies.join("w1"), "ranzip/work-demo-1", &token()).await.unwrap();
+    let left = "docs/.api.md.ranzip-18f45438ee73feb2.tmp";
+    write(&copy.dir.join(left), "half of a file\n");
+    assert_eq!(checkpoint(&copy.dir, &copy.branch, "Only the leftover", &token()).await.unwrap(), None);
+    // One that an earlier checkpoint already committed leaves the branch with the next one.
+    git(&copy.dir, &["add", "--force", left]);
+    git(&copy.dir, &["-c", "user.name=Ranzip", "-c", "user.email=ranzip@localhost", "commit", "--quiet", "-m", "Old"]);
+    write(&copy.dir.join("src/new.rs"), "fn x() {}\n");
+    write(&copy.dir.join("notes.ranzip-plan.tmp"), "a file of the project that only looks alike\n");
+    checkpoint(&copy.dir, &copy.branch, "Round 2", &token()).await.unwrap().expect("something changed");
+    let tracked = git(&copy.dir, &["ls-files"]);
+    assert!(!tracked.contains(left), "{tracked}");
+    assert!(tracked.contains("src/new.rs") && tracked.contains("notes.ranzip-plan.tmp"), "{tracked}");
+    assert!(copy.dir.join(left).exists(), "nothing is deleted from the disk");
+}

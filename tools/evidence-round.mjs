@@ -32,6 +32,16 @@ export function keysUnder(folder) {
   });
 }
 
+/** What `cli` prints. `partial` is the exit code by which it says that not everything holds yet: its output is still the record. */
+export function outputOf(cli, args, partial) {
+  try {
+    return execFileSync(cli, args, { encoding: "utf8", env: { ...process.env, RANZIP_SECRETS: "env" }, stdio: ["ignore", "pipe", "inherit"] });
+  } catch (error) {
+    if (partial !== undefined && error.status === partial) return error.stdout;
+    throw error;
+  }
+}
+
 function main(args) {
   const at = args.indexOf("--cli");
   const cli = resolve(at >= 0 ? args.splice(at, 2)[1] : "target/debug/ranzip");
@@ -41,13 +51,14 @@ function main(args) {
     return 2;
   }
   mkdirSync(folder, { recursive: true });
-  for (const [file, command] of [
+  for (const [file, command, partial] of [
     ["report.md", ["work", "report", work]],
     ["calls.txt", ["work", "calls", work]],
-    ["proofs.txt", ["work", "proofs", work]],
+    // Exits 3 while a criterion is unproved, which is every round before the last.
+    ["proofs.txt", ["work", "proofs", work], 3],
     ["usage.txt", ["usage", "--by", "work", "--days", "30"]],
   ]) {
-    const out = execFileSync(cli, ["--home", resolve(home), ...command], { encoding: "utf8", env: { ...process.env, RANZIP_SECRETS: "env" }, stdio: ["ignore", "pipe", "inherit"] });
+    const out = outputOf(cli, ["--home", resolve(home), ...command], partial);
     writeFileSync(join(folder, file), out);
     console.log(`wrote ${join(folder, file)}`);
   }

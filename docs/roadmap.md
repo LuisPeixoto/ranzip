@@ -552,7 +552,7 @@ These rules hold for Phases 28 to 32.
 **Not wholly met** ([audit](audits/phase-27-ready-for-the-real-test.md#done-when)): a change during the build, real use and maintenance
 (steps 10, 16 and 17) were not rehearsed. Phase 28 runs them first.
 
-## Phase 28 — Building a real system from the app · v0.29.0
+## ✅ Phase 28 — Building a real system from the app · v0.29.0
 
 **Goal:** build Oficina on macOS, with real models and without a terminal.
 
@@ -567,11 +567,15 @@ These rules hold for Phases 28 to 32.
 
 **Done when:** Oficina is delivered, every step has its pair of screenshots and the illustrated document is complete.
 
+**Met on macOS** ([audit](audits/phase-28-building-oficina.md), [the run](evidence/phase-28/README.md)): Oficina was delivered, used in every
+role and maintained. Two defects of Ranzip blocked the run and were fixed during it. The findings left are
+[#202](https://github.com/LuisPeixoto/ranzip/issues/202) to [#210](https://github.com/LuisPeixoto/ranzip/issues/210).
+
 ## Phase 29 — Fix and repeat · v0.30.0
 
 **Goal:** fix what Phase 28 found and show that the result repeats.
 
-- Fix the critical and high findings of Phase 28.
+- Fix the critical and high findings of Phase 28: [#202](https://github.com/LuisPeixoto/ranzip/issues/202), [#203](https://github.com/LuisPeixoto/ranzip/issues/203) and [#209](https://github.com/LuisPeixoto/ranzip/issues/209).
 - Build Oficina again from nothing.
 - Try another provider, and another, smaller system.
 

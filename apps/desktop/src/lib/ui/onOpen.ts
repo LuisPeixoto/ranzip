@@ -10,3 +10,14 @@ export function openingEdge(): (open: boolean, fill: () => void) => void {
     if (opening) fill();
   };
 }
+
+/** Calls `fill` when `key` names something other than the last thing it named. A record read again is the same thing under a new
+ * object, so what a person typed for it stays. `null` (nothing shown) changes nothing. */
+export function changeEdge(): (key: string | null, fill: () => void) => void {
+  let last: string | null = null;
+  return (key, fill) => {
+    if (key === null || key === last) return;
+    last = key;
+    fill();
+  };
+}
