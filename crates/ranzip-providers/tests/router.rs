@@ -479,6 +479,29 @@ async fn learning_a_discovered_model_makes_it_known() {
     assert!(w.router.known_models().iter().any(|m| m.id == "discovered"));
 }
 
+#[tokio::test]
+async fn a_listing_that_says_nothing_does_not_replace_what_the_catalogue_knows() {
+    let mut catalog = Catalog::empty();
+    catalog.insert(model("box", "known", 1_000_000, true, 3, Latency::Standard, Some(0.6))).unwrap();
+    let router = Router::new(
+        vec![entry("box", ProviderKind::OpenaiChat, Some("https://one.example"), Fake::always_ok("box"))],
+        ProvidersConfig::default(),
+        catalog,
+    );
+    let listed = |id: &str| ModelInfo {
+        assumed: true,
+        price: None,
+        ..model("box", id, 128_000, true, 3, Latency::Standard, None)
+    };
+
+    router.learn(vec![listed("known"), listed("new")]);
+
+    let known = router.model_info("box", "known").unwrap();
+    assert_eq!(known.context_window, 1_000_000);
+    assert!(known.price.is_some(), "a money limit needs the price");
+    assert!(router.model_info("box", "new").is_some(), "a model the catalogue does not have is still learned");
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // An agent's allow-list (ADR-0027)
 
