@@ -5,6 +5,7 @@
   import { shortHash } from "../../plan.ts";
   import { oneLine } from "../../work.ts";
   import { Button, Field, Modal, Textarea } from "../../ui/index.ts";
+  import { onChange } from "../../ui/onOpen.svelte.ts";
 
   /** A question the work asked. Only a person answers it, and the answer is bound to the fingerprint of the question that was shown:
    * the same dialog opens from the Inbox. */
@@ -17,12 +18,15 @@
 
   let chosen = $state<string | null>(null);
   let own = $state("");
-  // Each question starts with nothing chosen.
-  $effect(() => {
-    void question?.id;
-    chosen = null;
-    own = "";
-  });
+  // Each question starts with nothing chosen. The screen behind reads the work again every few seconds, so follow the question's
+  // fingerprint, never the object.
+  onChange(
+    () => (question ? `${id}:${question.hash}` : null),
+    () => {
+      chosen = null;
+      own = "";
+    },
+  );
   const answer = $derived((own.trim() || chosen || "").trim());
 
   async function give() {
@@ -50,11 +54,13 @@
           {/each}
         </div>
       {/if}
-      <Field label={question.options.length > 0 ? t("work.question.ownWords") : t("work.question.yourAnswer")}>
-        {#snippet children({ id: fieldId, describedby })}
-          <Textarea id={fieldId} aria-describedby={describedby} rows={2} bind:value={own} />
-        {/snippet}
-      </Field>
+      {#if question.options.length === 0}
+        <Field label={t("work.question.yourAnswer")}>
+          {#snippet children({ id: fieldId, describedby })}
+            <Textarea id={fieldId} aria-describedby={describedby} rows={2} bind:value={own} />
+          {/snippet}
+        </Field>
+      {/if}
       <p class="mono text-xs text-faint">{t("work.question.fingerprint", { hash: shortHash(question.hash) })}</p>
     </div>
   {/if}

@@ -8,6 +8,10 @@ project follows [Semantic Versioning](https://semver.org).
 ### Fixed
 
 - **Testing a provider no longer erases prices.** A provider that only lists model names (OpenCode Go and most OpenAI-compatible services) replaced what the catalogue knew, so a model lost its price and context window and a money limit could not hold.
+- **An answer typed to a question of a work stays in the box.** The screen behind reads the work again every few seconds, and each
+  read cleared what had been typed and the option chosen, so an answer in your own words could not be written.
+- **A question with options no longer offers a box for your own words.** Only the offered options are accepted, so whatever was
+  typed there was refused.
 
 ## [0.28.0] - 2026-12-23
 

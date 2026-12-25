@@ -3842,7 +3842,6 @@ export const es = {
   "work.question.asked": "Hecha en la ronda {round}. El trabajo espera tu respuesta y sigue con ella.",
   "work.question.theQuestion": "La pregunta",
   "work.question.options": "Opciones",
-  "work.question.ownWords": "O responde con tus propias palabras",
   "work.question.yourAnswer": "Tu respuesta",
   "work.question.fingerprint": "pregunta {hash}",
   "work.question.answered": "Respondido.",

@@ -3842,7 +3842,6 @@ export const zhCN = {
   "work.question.asked": "在第 {round} 轮提出。工作在等你的回答，并会据此继续。",
   "work.question.theQuestion": "问题",
   "work.question.options": "选项",
-  "work.question.ownWords": "或用你自己的话回答",
   "work.question.yourAnswer": "你的回答",
   "work.question.fingerprint": "问题 {hash}",
   "work.question.answered": "已回答。",
