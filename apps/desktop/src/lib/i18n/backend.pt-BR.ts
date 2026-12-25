@@ -415,6 +415,7 @@ export const ptBRBackend = {
   "said.gitCouldNotBeStarted_cbfde9": "Não foi possível iniciar o Git: {e}",
   "said.gitDidNotCommit_720b34": "O Git não fez o commit: {a1} {a2}",
   "said.gitDidNotCommit_b40f34": "O git não fez o commit: {a1}",
+  "said.gitDidNotLeaveOut_ad45e0": "O Git não deixou de fora os arquivos temporários: {a1}",
   "said.gitFailed_776cde": "O Git falhou: {e}",
   "said.gitIsNotInstalledOn_0ab73b": "O Git não está instalado neste computador.",
   "said.gitListedAChangeRanzip_97f2ee": "O git listou uma mudança que o Ranzip não consegue ler, então nada foi entregue.",

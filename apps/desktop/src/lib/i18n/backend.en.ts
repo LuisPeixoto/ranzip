@@ -416,6 +416,7 @@ export const backend = {
   "said.gitCouldNotBeStarted_cbfde9": "Git could not be started: {e}",
   "said.gitDidNotCommit_720b34": "Git did not commit: {a1} {a2}",
   "said.gitDidNotCommit_b40f34": "Git did not commit: {a1}",
+  "said.gitDidNotLeaveOut_ad45e0": "Git did not leave out the temporary files: {a1}",
   "said.gitFailed_776cde": "Git failed: {e}",
   "said.gitIsNotInstalledOn_0ab73b": "Git is not installed on this computer.",
   "said.gitListedAChangeRanzip_97f2ee": "Git listed a change Ranzip cannot read, so nothing was delivered.",
