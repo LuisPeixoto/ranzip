@@ -1,0 +1,4 @@
+Spend by work · last 30 days · $9.35 in 3969 calls
+  01a2a736-0b71-7182-b444-ec32c…     $9.34   3927 calls   51348586 tokens  100%
+  (none)                           $0.0055      6 calls      30572 tokens    0%
+  01a2aaf1-8a5f-75af-857d-1a836…   $0.0000     36 calls     191176 tokens    0%
