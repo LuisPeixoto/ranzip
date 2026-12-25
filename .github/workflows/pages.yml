@@ -1,7 +1,8 @@
 name: Website
 
 # Builds the website in site/ (the landing page and the guides of docs/) and publishes it with GitHub Pages at https://ranzip.com.
-# The site is built again on every release, because the version and the download names come from the release.
+# The site is built again on every release, because the version and the download names come from the release. A release runs on its tag,
+# which the github-pages environment does not let deploy, so the release only starts this workflow again on main.
 
 on:
   push:
@@ -28,8 +29,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  redeploy:
+    name: Publish from main
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
     name: Build
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
