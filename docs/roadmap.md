@@ -552,7 +552,7 @@ These rules hold for Phases 28 to 32.
 **Not wholly met** ([audit](audits/phase-27-ready-for-the-real-test.md#done-when)): a change during the build, real use and maintenance
 (steps 10, 16 and 17) were not rehearsed. Phase 28 runs them first.
 
-## Phase 28 — Building a real system from the app · v0.29.0
+## ✅ Phase 28 — Building a real system from the app · v0.29.0
 
 **Goal:** build Oficina on macOS, with real models and without a terminal.
 
