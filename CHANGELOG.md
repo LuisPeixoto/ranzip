@@ -5,6 +5,11 @@ project follows [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- A piece of work no longer commits the temporary file of a write that was interrupted (the app closed in the middle of it), and
+  takes out one that an earlier round committed.
+
 ## [0.28.0] - 2026-12-23
 
 Ready for the real test: what would have spoiled building a real system from the app is fixed
