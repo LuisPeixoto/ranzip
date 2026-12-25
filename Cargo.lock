@@ -4604,7 +4604,7 @@ name = "ranzip-agents"
 version = "0.29.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "flate2",
  "futures-util",
  "jsonschema",
@@ -4677,7 +4677,7 @@ name = "ranzip-browser"
 version = "0.29.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "libc",
  "parking_lot",
  "ranzip-core",
@@ -4731,7 +4731,7 @@ dependencies = [
 name = "ranzip-connect"
 version = "0.29.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "dirs 6.0.0",
  "parking_lot",
  "ranzip-core",
@@ -4771,7 +4771,7 @@ dependencies = [
 name = "ranzip-desktop"
 version = "0.29.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "parking_lot",
  "ranzip-agents",
@@ -4846,7 +4846,7 @@ name = "ranzip-integrations"
 version = "0.29.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "hmac 0.12.1",
  "html2text",
@@ -4880,7 +4880,7 @@ name = "ranzip-mcp"
 version = "0.29.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "getrandom 0.3.4",
@@ -4956,7 +4956,7 @@ dependencies = [
 name = "ranzip-oauth"
 version = "0.29.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "getrandom 0.3.4",
  "ranzip-core",
  "ranzip-net",
@@ -4998,7 +4998,7 @@ name = "ranzip-providers"
 version = "0.29.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "crc32fast",
  "futures-util",
@@ -5028,7 +5028,7 @@ name = "ranzip-runtime"
 version = "0.29.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "jsonschema",
  "parking_lot",
@@ -5109,7 +5109,7 @@ name = "ranzip-tools"
 version = "0.29.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "globset",
  "ignore",
  "parking_lot",
