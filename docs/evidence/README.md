@@ -43,7 +43,7 @@ never the key, and fails. It does not read pictures: looking at them is yours.
 
 ## The scripts
 
-- [Phase 28](phase-28-script.md): the numbered steps.
+- [Phase 28](phase-28-script.md): the numbered steps. The run is in [`phase-28/`](phase-28/README.md).
 
 A script can be rehearsed with a model that is not real: `node tools/e2e/fake-model.mjs SCRIPT.mjs PORT LOG` serves a script of answers over
 the same protocol as any provider ([testing](../testing.md)). The rehearsal of phase 27 is in [`phase-27/`](phase-27/README.md).
